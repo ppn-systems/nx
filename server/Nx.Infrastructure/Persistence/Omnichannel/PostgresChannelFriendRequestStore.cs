@@ -262,6 +262,8 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
                     ErrorCode = await reader.IsDBNullAsync(8, ct).ConfigureAwait(false) ? null : reader.GetString(8),
                     CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
                     UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),
+                    ConversationId = await reader.ReadNullableGuidAsync(11, ct).ConfigureAwait(false),
+                    Seq = await reader.IsDBNullAsync(12, ct).ConfigureAwait(false) ? null : reader.GetInt64(12),
                 };
             }
         }
@@ -349,7 +351,9 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
             Add(cmd, (short)ChannelFriendRequestStatus.Pending);
             Add(cmd, nowUtc - commandLifetime - grace);
             Add(cmd, (short)ConnectorCommandKind.UndoFriendRequest);
-            int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            Add(cmd, (short)ConnectorCommandKind.AcceptFriendRequest);
+            Add(cmd, (short)ConnectorCommandKind.DeclineFriendRequest);
+            int changed = (int)(long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed;
         }

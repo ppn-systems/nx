@@ -15,6 +15,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
@@ -66,52 +67,25 @@ public sealed class ChannelRecallMenuTimelineTests
         }
     }
 
-    [Fact]
-    public async Task CustomerMessage_IsNotOffered()
-    {
-        Harness h = await Harness.CreateAsync(Own() with { IsMine = false, SenderId = s_peer }).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.False(h.Entry().CanRecallMessage);
-        }
-    }
-
-    [Fact]
-    public async Task InternalNote_IsNotOffered()
-    {
-        Harness h = await Harness.CreateAsync(Own() with { IsInternalNote = true }).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.False(h.Entry().CanRecallMessage);
-        }
-    }
-
-    [Fact]
-    public async Task AlreadyRecalled_IsNotOffered()
-    {
-        Harness h = await Harness.CreateAsync(Own() with { IsRecalled = true, Body = string.Empty }).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.False(h.Entry().CanRecallMessage);
-        }
-    }
-
     [Theory]
-    [InlineData(MessageDeliveryState.Failed)]
-    [InlineData(MessageDeliveryState.PartiallySent)]
-    public async Task UnsentDeliveryStates_AreNotOffered(MessageDeliveryState state)
+    [InlineData("customer message")]
+    [InlineData("internal note")]
+    [InlineData("already recalled")]
+    [InlineData("failed")]
+    [InlineData("partially sent")]
+    [InlineData("oversee room")]
+    public async Task IsNotOffered(string name)
     {
-        Harness h = await Harness.CreateAsync(Own() with { DeliveryState = state }).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
+        ChatMessageItem message = name switch
         {
-            Assert.False(h.Entry().CanRecallMessage);
-        }
-    }
-
-    [Fact]
-    public async Task OverseeRoom_IsNotOffered()
-    {
-        Harness h = await Harness.CreateAsync(Own(), oversee: true).ConfigureAwait(true);
+            "customer message" => Own() with { IsMine = false, SenderId = s_peer },
+            "internal note" => Own() with { IsInternalNote = true },
+            "already recalled" => Own() with { IsRecalled = true, Body = string.Empty },
+            "failed" => Own() with { DeliveryState = MessageDeliveryState.Failed },
+            "partially sent" => Own() with { DeliveryState = MessageDeliveryState.PartiallySent },
+            _ => Own(),
+        };
+        Harness h = await Harness.CreateAsync(message, oversee: name == "oversee room").ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             Assert.False(h.Entry().CanRecallMessage);
@@ -153,6 +127,7 @@ public sealed class ChannelRecallMenuTimelineTests
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
     public async Task InternalChat_KeepsTodaysRules(bool mine, bool moderator, bool expected)
     {
         ChatMessageItem msg = Own() with { IsMine = mine, SenderId = mine ? s_me : s_peer };
@@ -160,16 +135,6 @@ public sealed class ChannelRecallMenuTimelineTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Assert.Equal(expected, h.Entry().CanRecallMessage);
-        }
-    }
-
-    [Fact]
-    public async Task InternalChat_ModeratorMayRecallOthers()
-    {
-        Harness h = await Harness.CreateAsync(Own() with { IsMine = false, SenderId = s_peer }, null, role: RoomMemberRole.Moderator).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.True(h.Entry().CanRecallMessage);
         }
     }
 
@@ -227,21 +192,7 @@ public sealed class ChannelRecallMenuTimelineTests
             Guid secondRoomId = default)
         {
             IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-            _ = session.Account.Returns(new ServerAccountDescriptor
-            {
-                ScopeKey = "0123456789abcdef",
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            });
+            SessionStub.SignIn(session, s_me);
             List<string> perms = [OmnichannelPermissions.Read];
             if (handle)
             {
@@ -271,11 +222,9 @@ public sealed class ChannelRecallMenuTimelineTests
                 LastReadSeq = 1,
                 LastActivityAtUtc = s_now,
             };
-            _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(
                 secondRoomId == Guid.Empty ? [room] : [room, room with { RoomId = secondRoomId, Title = "Phòng hai" }]));
             _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([message]));
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             LocalizationService loc = new();
             WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
             await vm.InitializeAsync().ConfigureAwait(true);

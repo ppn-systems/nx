@@ -43,7 +43,7 @@ internal sealed record ZaloRuntimeServices(
 }
 
 /// <summary>
-/// One live Zalo listener for one channel account. Message events are queued on a bounded channel (no I/O on
+/// One live Zalo listener for one channel account. Message and friend events are queued in order on one bounded channel (no I/O on
 /// the Zalo.Net listener thread); status events drive the account state machine. Only a refused login, an expired
 /// session, a duplicate connection and unreadable material end in <c>needs_relogin</c>, which needs a human. Every
 /// other fault leaves the account degraded and ends the runtime; the supervisor starts a new one after a delay.
@@ -78,7 +78,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
     // Cancels the listener: armed while it is not connected, re-armed by everything the library reports.
     private readonly CancellationTokenSource _silence;
-    private readonly Channel<ZaloMessageEvent> _messages = Channel.CreateBounded<ZaloMessageEvent>(
+    private readonly Channel<Delivery> _messages = Channel.CreateBounded<Delivery>(
         new BoundedChannelOptions(MessageQueueCapacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
@@ -230,6 +230,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         Task? messageTask = null;
         ZaloBackfillCoordinator? coordinator = null;
         EventHandler<ZaloMessageEvent>? onMessage = null;
+        EventHandler<ZaloFriendEvent>? onFriend = null;
         EventHandler<ZaloSessionStatusChanged>? onStatus = null;
         string faultReason = "connect_failed";
         string? fault = null;
@@ -249,6 +250,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 onMessage = this.OnMessage;
                 onStatus = this.OnStatus;
                 client.MessageReceived += onMessage;
+                onFriend = this.OnFriend;
+                client.FriendEventReceived += onFriend;
                 client.StatusChanged += onStatus;
 
                 IZaloClient listener = client;
@@ -335,6 +338,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             if (client is not null)
             {
                 client.MessageReceived -= onMessage;
+                client.FriendEventReceived -= onFriend;
                 client.StatusChanged -= onStatus;
             }
 
@@ -439,13 +443,19 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     }
 
     // Runs on the Zalo.Net listener thread: no I/O here, only the in-memory queue (blocks when full = back-pressure).
-    private void OnMessage(object? sender, ZaloMessageEvent message)
+    private void OnMessage(object? sender, ZaloMessageEvent message) => this.Queue(new Delivery(message, null, string.Empty));
+
+    // The key is made here, once, so that every try to store the event uses the same one.
+    private void OnFriend(object? sender, ZaloFriendEvent friend)
+        => this.Queue(new Delivery(null, friend, ZaloInboundMapper.FriendEventKey(friend)));
+
+    private void Queue(Delivery delivery)
     {
-        if (!_messages.Writer.TryWrite(message))
+        if (!_messages.Writer.TryWrite(delivery))
         {
             try
             {
-                _messages.Writer.WriteAsync(message, _cts.Token).AsTask().GetAwaiter().GetResult();
+                _messages.Writer.WriteAsync(delivery, _cts.Token).AsTask().GetAwaiter().GetResult();
             }
             catch (Exception ex) when (ex is OperationCanceledException or ChannelClosedException)
             {
@@ -504,8 +514,15 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: a failed write is recovered by the listener's history replay, so one bad message must not stop the reader.")]
     private async Task ReadMessagesAsync(CancellationToken ct)
     {
-        await foreach (ZaloMessageEvent message in _messages.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
+        await foreach (Delivery delivery in _messages.Reader.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
         {
+            if (delivery.Friend is { } friend)
+            {
+                await this.StoreFriendEventAsync(friend, delivery.EventKey, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            ZaloMessageEvent message = delivery.Message!;
             try
             {
                 InboundOutcome outcome = await _services.Inbound.HandleAsync(_organizationId, _channelAccountId, message, ct, _session).ConfigureAwait(false);
@@ -531,6 +548,37 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             {
                 // The listener replays recent history, so a lost write is recovered by the next replay.
                 _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
+            }
+        }
+    }
+
+    // Nobody knows that Zalo sends a friend event again, so it is tried until it is stored or the runtime stops.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: the write is retried, whatever failed.")]
+    private async Task StoreFriendEventAsync(ZaloFriendEvent friend, string eventKey, CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await _services.Inbound.HandleFriendAsync(_organizationId, _channelAccountId, friend, eventKey, ct, _session).ConfigureAwait(false);
+                return;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
+            }
+
+            try
+            {
+                await Task.Delay(s_stateRetry, _services.Time, ct).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
             }
         }
     }
@@ -656,6 +704,8 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
             // Cancelled on stop.
         }
     }
+
+    private readonly record struct Delivery(ZaloMessageEvent? Message, ZaloFriendEvent? Friend, string EventKey);
 
     private readonly record struct LostConnection(TimeSpan Lasted, int Count);
 

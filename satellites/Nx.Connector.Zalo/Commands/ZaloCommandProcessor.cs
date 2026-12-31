@@ -63,7 +63,8 @@ internal sealed class ZaloCommandProcessor
         ZaloProxyFactory? proxies = null,
         IEgressProxyStore? proxyAssignments = null,
         ZaloPollCommandHandler? polls = null,
-        ZaloPollActionCommandHandler? pollActions = null)
+        ZaloPollActionCommandHandler? pollActions = null,
+        IChannelFriendInviteStore? invites = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
@@ -85,7 +86,7 @@ internal sealed class ZaloCommandProcessor
         _poll = polls;
         _pollActions = pollActions;
         _proxyCheck = new ZaloProxyCheckCommandHandler(proxies, _results);
-        _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger, callTimeout);
+        _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger, callTimeout, invites);
         _time = time;
         _logger = logger;
     }
@@ -216,6 +217,8 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.FindUserByPhone => _friend is null ? this.UnsupportedAsync(command) : _friend.FindAsync(command, ct),
             ConnectorCommandKind.SendFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.SendAsync(command, ct),
             ConnectorCommandKind.UndoFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.UndoAsync(command, ct),
+            ConnectorCommandKind.AcceptFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.AcceptAsync(command, ct),
+            ConnectorCommandKind.DeclineFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.DeclineAsync(command, ct),
             _ => this.UnsupportedAsync(command),
         };
 

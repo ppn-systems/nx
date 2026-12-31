@@ -331,6 +331,45 @@ internal static partial class DataSubjectSql
           AND (note <> '' OR (done_at IS NULL AND cancelled_at IS NULL));
         """;
 
+    // $3 now. An open card is closed without an answer, so that a command still waiting for it refuses itself.
+    internal const string CloseContactFriendInvites = $"""
+        UPDATE omni_friend_invite
+        SET state = {ChannelFriendInviteStateNoLongerOpen}, note = 0, answer_request_id = NULL,
+            closed_at = $3, version = version + 1
+        WHERE organization_id = $1
+          AND state <= {ChannelFriendInviteStateDeclining}
+          AND conversation_id IN (
+                SELECT c.id FROM omni_conversation c
+                WHERE c.organization_id = $1
+                  AND c.contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2)));
+        """;
+
+    internal const string ClearContactFriendInviteControlIds = """
+        UPDATE omni_friend_invite
+        SET control_id = NULL
+        WHERE organization_id = $1
+          AND control_id IS NOT NULL
+          AND conversation_id IN (
+                SELECT c.id FROM omni_conversation c
+                WHERE c.organization_id = $1
+                  AND c.contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2)));
+        """;
+
+    internal const string ClearContactStrangerMarks = """
+        UPDATE omni_conversation
+        SET is_stranger = false
+        WHERE organization_id = $1
+          AND contact_id IN (SELECT id FROM omni_contact WHERE organization_id = $1 AND (id = $2 OR merged_into_id = $2))
+          AND is_stranger;
+        """;
+
+    // $2 the contact's provider ids. The ledger rows stay for the limits, without the person.
+    internal const string ScrubContactFriendRequests = """
+        UPDATE omni_channel_friend_request
+        SET provider_user_id = NULL
+        WHERE organization_id = $1 AND provider_user_id = ANY($2::text[]);
+        """;
+
     // $2 contact, $3 batch. Notes (direction 3) and outbound messages are never selected.
     internal const string BlankInboundMessages = $"""
         WITH victims AS (

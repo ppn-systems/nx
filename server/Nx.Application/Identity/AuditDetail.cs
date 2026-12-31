@@ -7,7 +7,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using Nx.Abstractions.Storage;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Contracts.Storage;
 using Nx.Domain.Identity;
 
 namespace Nx.Application.Identity;
@@ -252,6 +254,137 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>A shown page of the file library: the filters as ids and numbers, how many rows, how many from 1-1.</summary>
+    public static string FileList(LibraryListFilter filter, int count, int fromDirect)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("sort", (byte)filter.Sort);
+            if (filter.Place != LibraryPlace.Any)
+            {
+                w.WriteNumber("placeKind", (byte)filter.Place);
+            }
+
+            if (filter.Kind != LibraryFileKind.Any)
+            {
+                w.WriteNumber("mediaKind", (byte)filter.Kind);
+            }
+
+            if (filter.SenderId != Guid.Empty)
+            {
+                w.WriteString("senderId", filter.SenderId);
+            }
+
+            if (filter.RoomId != Guid.Empty)
+            {
+                w.WriteString("roomId", filter.RoomId);
+            }
+
+            if (filter.FromUtc is { } from)
+            {
+                w.WriteNumber("fromUnixMs", from.ToUnixTimeMilliseconds());
+            }
+
+            if (filter.ToUtc is { } to)
+            {
+                w.WriteNumber("toUnixMs", to.ToUnixTimeMilliseconds());
+            }
+
+            if (filter.MinSizeBytes > 0)
+            {
+                w.WriteNumber("minSizeBytes", filter.MinSizeBytes);
+            }
+
+            w.WriteNumber("count", count);
+            w.WriteNumber("fromDirect", fromDirect);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>The files of one sender whose links for tiles were given: object ids and their number.</summary>
+    public static string FileLinks(IReadOnlyList<Guid> objectIds)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("count", objectIds.Count);
+            w.WriteStartArray("objectIds");
+            for (int i = 0; i < objectIds.Count; i++)
+            {
+                w.WriteStringValue(objectIds[i]);
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>Files whose links were refused: closed ones, staff records and exports.</summary>
+    public static string FileRefused(IReadOnlyList<Guid> objectIds)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("refusedCount", objectIds.Count);
+            w.WriteStartArray("objectIds");
+            for (int i = 0; i < objectIds.Count; i++)
+            {
+                w.WriteStringValue(objectIds[i]);
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>One file that was opened or downloaded. An empty id is left out.</summary>
+    public static string LibraryFile(Guid objectId, Guid messageId, Guid placeId)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("objectId", objectId);
+            if (messageId != Guid.Empty)
+            {
+                w.WriteString("messageId", messageId);
+            }
+
+            if (placeId != Guid.Empty)
+            {
+                w.WriteString("roomId", placeId);
+            }
+
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>The hour's limit of files was reached.</summary>
+    public static string FileLimitReached(int limit)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("fileLimit", limit);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     public static string RoleDeleted(string slug)
     {
         using MemoryStream stream = new();
@@ -344,6 +477,27 @@ internal static class AuditDetail
             w.WriteStartObject();
             w.WriteString("channelAccountId", channelAccountId);
             w.WriteString("requestId", requestId);
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
+    /// <summary>Answer to a received friend request: ids only.</summary>
+    public static string FriendInvite(System.Guid channelAccountId, System.Guid conversationId, System.Guid messageId, System.Guid? requestId)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("channelAccountId", channelAccountId);
+            w.WriteString("conversationId", conversationId);
+            w.WriteString("messageId", messageId);
+            if (requestId is { } request)
+            {
+                w.WriteString("requestId", request);
+            }
+
             w.WriteEndObject();
         }
 

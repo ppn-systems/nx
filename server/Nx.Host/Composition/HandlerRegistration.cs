@@ -139,6 +139,11 @@ internal static class HandlerRegistration
         {
             _ = builder.MapHandlers(() => new StorageUsageHandlers(storageUsageService, registry));
         }
+
+        if (services.FileLibrary is { } fileLibraryService)
+        {
+            _ = builder.MapHandlers(() => new FileLibraryHandlers(fileLibraryService, registry));
+        }
     }
 
     private static void MapOmnichannel(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
@@ -214,6 +219,11 @@ internal static class HandlerRegistration
         if (services.OmnichannelFriendRequests is { } friendService)
         {
             _ = builder.MapHandlers(() => new OmnichannelFriendRequestHandlers(friendService, registry));
+        }
+
+        if (services.OmnichannelFriendInvites is { } inviteService)
+        {
+            _ = builder.MapHandlers(() => new OmnichannelFriendInviteHandlers(inviteService, registry));
         }
     }
 }

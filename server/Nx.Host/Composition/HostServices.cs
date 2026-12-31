@@ -23,6 +23,9 @@ internal sealed record HostServices
     /// <summary>Gets the storage use and limit service.</summary>
     public IStorageUsageService? StorageUsage { get; init; }
 
+    /// <summary>Gets the file library.</summary>
+    public IFileLibraryService? FileLibrary { get; init; }
+
     /// <summary>Gets the omnichannel service.</summary>
     public IOmnichannelService? Omnichannel { get; init; }
 
@@ -57,6 +60,9 @@ internal sealed record HostServices
 
     /// <summary>Gets the manual friend lookup and friend request service.</summary>
     public IChannelFriendRequestService? OmnichannelFriendRequests { get; init; }
+
+    /// <summary>Gets the service that answers received friend requests.</summary>
+    public IChannelFriendInviteService? OmnichannelFriendInvites { get; init; }
 
     /// <summary>Gets the channel poll service, when omnichannel is configured.</summary>
     public IChannelPollService? OmnichannelPolls { get; init; }

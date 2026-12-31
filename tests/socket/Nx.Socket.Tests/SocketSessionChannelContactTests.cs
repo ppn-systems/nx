@@ -17,9 +17,6 @@ public sealed class SocketSessionChannelContactTests
     [Fact]
     public void GetContact_PopulatesAndMapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.GetContact, GetContact.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.GetContactReply, GetContactReply.StaticOpCode);
-
         Guid id = Guid.CreateVersion7();
         using GetContact req = new();
         ChannelContactSocketClient.PopulateGetContact(req, id);
@@ -46,7 +43,6 @@ public sealed class SocketSessionChannelContactTests
     [Fact]
     public void UpdateContact_Populates()
     {
-        Assert.Equal(OmnichannelOpCode.UpdateContact, UpdateContact.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using UpdateContact req = new();
         ChannelContactSocketClient.PopulateUpdateContact(req, id, "Lan", "0901234567");
@@ -64,8 +60,6 @@ public sealed class SocketSessionChannelContactTests
     [Fact]
     public void ListPhoneDuplicates_PopulatesAndMapsReply()
     {
-        Assert.Equal((ushort)0x40F0, ListPhoneDuplicates.StaticOpCode);
-        Assert.Equal((ushort)0x40F1, ListPhoneDuplicatesReply.StaticOpCode);
         Guid contact = Guid.CreateVersion7();
         using ListPhoneDuplicates req = new();
         ChannelContactSocketClient.PopulateListPhoneDuplicates(req, contact);
@@ -104,8 +98,6 @@ public sealed class SocketSessionChannelContactTests
     [Fact]
     public void MergeContacts_Populates()
     {
-        Assert.Equal((ushort)0x4058, MergeContacts.StaticOpCode);
-
         Guid target = Guid.CreateVersion7();
         Guid a = Guid.CreateVersion7();
         Guid b = Guid.CreateVersion7();

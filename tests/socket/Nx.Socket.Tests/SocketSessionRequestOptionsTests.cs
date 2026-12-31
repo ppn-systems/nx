@@ -100,7 +100,6 @@ public sealed class SocketSessionRequestOptionsTests
             s => s.Rooms.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),
             s => s.Labels.DeleteConversationLabelAsync(id),
             s => s.Messages.SetTypingAsync(id, true),
-            s => s.DeviceSessions.SignOutSessionAsync(),
             s => s.DeviceSessions.ChangeOwnPasswordAsync("a", "b"),
             s => s.Compliance.AcknowledgePrivacyNoticeAsync(1),
             s => s.Rooms.RemoveRoomMemberAsync(id, Guid.CreateVersion7()),
@@ -109,40 +108,10 @@ public sealed class SocketSessionRequestOptionsTests
 
         foreach (Func<SocketSession, Task> call in calls)
         {
-            RequestOptions options = await CaptureAsync(call).ConfigureAwait(true);
-            Assert.True(options.FailOnDirective);
-            Assert.False(options.RetryOnRejection);
-            Assert.Equal(0, options.RetryCount);
-        }
-    }
-
-    [Fact]
-    public async Task MutationCalls_UseDefaultTimeoutExceptSignOut()
-    {
-        Guid id = Guid.CreateVersion7();
-        Func<SocketSession, Task>[] defaultTimeoutCalls =
-        [
-            s => s.Rooms.JoinPublicChannelAsync(id),
-            s => s.Rooms.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),
-            s => s.Rooms.LeaveRoomAsync(id),
-            s => s.Messages.MarkRoomReadAsync(id, 1),
-            s => s.Labels.DeleteConversationLabelAsync(id),
-            s => s.Labels.SetRoomConversationLabelsAsync(id),
-            s => s.Messages.SetTypingAsync(id, true),
-            s => s.DeviceSessions.ChangeOwnPasswordAsync("a", "b"),
-            s => s.Compliance.AcknowledgePrivacyNoticeAsync(1),
-            s => s.Rooms.RemoveRoomMemberAsync(id, Guid.CreateVersion7()),
-            s => s.Rooms.SetRoomMemberRoleAsync(id, Guid.CreateVersion7(), RoomMemberRole.Member),
-        ];
-
-        foreach (Func<SocketSession, Task> call in defaultTimeoutCalls)
-        {
-            RequestOptions options = await CaptureAsync(call).ConfigureAwait(true);
-            Assert.Equal(10_000, options.TimeoutMs);
+            AssertNoRetry(await CaptureAsync(call).ConfigureAwait(true), timeoutMs: 10_000);
         }
 
-        RequestOptions signOut = await CaptureAsync(s => s.DeviceSessions.SignOutSessionAsync()).ConfigureAwait(true);
-        Assert.Equal(3_000, signOut.TimeoutMs);
+        AssertNoRetry(await CaptureAsync(s => s.DeviceSessions.SignOutSessionAsync()).ConfigureAwait(true), timeoutMs: 3_000);
     }
 
     [Fact]
@@ -176,6 +145,14 @@ public sealed class SocketSessionRequestOptionsTests
         {
             _ = await Assert.ThrowsAsync<ObjectDisposedException>(call).ConfigureAwait(true);
         }
+    }
+
+    private static void AssertNoRetry(RequestOptions options, int timeoutMs)
+    {
+        Assert.True(options.FailOnDirective);
+        Assert.False(options.RetryOnRejection);
+        Assert.Equal(0, options.RetryCount);
+        Assert.Equal(timeoutMs, options.TimeoutMs);
     }
 
     private static async Task<RequestOptions> CaptureAsync(Func<SocketSession, Task> call)

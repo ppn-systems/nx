@@ -146,6 +146,19 @@ public static class Permissions
     /// <summary>Open the protected values of staff records; works only with <see cref="StaffRecordRead"/> (never granted implicitly).</summary>
     public const string StaffRecordReveal = "staff.record.reveal";
 
+    /// <summary>
+    /// See the list of every stored file in the file library and open those of public channels and of conversations with
+    /// customers, profile pictures and logos. Of a file of a private channel or of a 1-1 message only the sender, time, kind
+    /// and size show (never granted implicitly by wildcard or inheritance).
+    /// </summary>
+    public const string ComplianceFileRead = "compliance.file.read";
+
+    /// <summary>
+    /// Delete files of messages in the file library, those that are not opened there included; works only with
+    /// <see cref="ComplianceFileRead"/> (never granted implicitly).
+    /// </summary>
+    public const string ComplianceFileDelete = "compliance.file.delete";
+
     private static readonly FrozenSet<string> s_allNodes = FrozenSet.ToFrozenSet(
         [
             SessionManageOwn,
@@ -191,6 +204,8 @@ public static class Permissions
             StaffRecordRead,
             StaffRecordManage,
             StaffRecordReveal,
+            ComplianceFileRead,
+            ComplianceFileDelete,
         ],
         StringComparer.OrdinalIgnoreCase);
 
@@ -206,7 +221,16 @@ public static class Permissions
             || string.Equals(node, ComplianceErase, StringComparison.OrdinalIgnoreCase)
             || string.Equals(node, OmnichannelFriendRequestSend, StringComparison.OrdinalIgnoreCase)
             || string.Equals(node, ChatRoomAdminister, StringComparison.OrdinalIgnoreCase)
-            || IsStaffRecordNode(node);
+            || IsStaffRecordNode(node)
+            || IsFileLibraryNode(node);
+
+    /// <summary>Returns true for the nodes of the file library: only a standing owner grants them, and no role inherits them.</summary>
+    public static bool IsFileLibraryNode(string node)
+        => string.Equals(node, ComplianceFileRead, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(node, ComplianceFileDelete, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Returns true for the nodes only a standing owner grants.</summary>
+    public static bool IsOwnerOnlyNode(string node) => IsStaffRecordNode(node) || IsFileLibraryNode(node);
 
     /// <summary>Returns true for the nodes of staff records, which only a standing owner grants.</summary>
     public static bool IsStaffRecordNode(string node)

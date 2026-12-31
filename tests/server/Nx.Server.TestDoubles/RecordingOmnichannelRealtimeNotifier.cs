@@ -337,6 +337,9 @@ public sealed class RecordingOmnichannelRealtimeNotifier :
     public IReadOnlyList<(OrganizationId OrganizationId, MemberId RequestedBy, Guid CommandId, ChannelPollReadOutcome Outcome)> PollReadsFinished
         => this.Snapshot(_pollReadsFinished);
 
+    public Task PublishChannelFriendInviteChangedAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct = default)
+        => Task.CompletedTask;
+
     public Task PublishChannelPollChangedAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct = default)
     {
         lock (_gate)

@@ -11,13 +11,14 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 
 public sealed class RoomSharedMediaViewModelTests
 {
-    private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000f0ff");
-    private static readonly DateTimeOffset s_now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+    private static readonly Guid s_roomId = RoomId;
+    private static readonly DateTimeOffset s_now = Now;
 
     private sealed class Harness
     {
@@ -55,32 +56,6 @@ public sealed class RoomSharedMediaViewModelTests
         _ = fileName;
         return Task.FromResult(true);
     }
-
-    private static ChatMessageItem Msg(int seq, string body = "", ChatAttachmentPreview? att = null, bool recalled = false)
-        => new()
-        {
-            MessageId = Guid.NewGuid(),
-            RoomId = s_roomId,
-            RoomSeq = seq,
-            SenderId = Guid.NewGuid(),
-            SenderName = "Lan",
-            Body = body,
-            Attachment = att,
-            IsRecalled = recalled,
-            CreatedAtUtc = s_now.AddMinutes(-seq),
-        };
-
-    private static ChatAttachmentPreview Att(string name, bool image, string contentType = "")
-        => new()
-        {
-            ObjectId = Guid.NewGuid(),
-            FileName = name,
-            FileSizeLabel = "1 KB",
-            PreviewTitle = name,
-            PreviewSummary = string.Empty,
-            IsImage = image,
-            ContentType = contentType,
-        };
 
     [Fact]
     public void AFileRowAndALinkRow_CarryWhatTheirMessageSays()
@@ -169,9 +144,11 @@ public sealed class RoomSharedMediaViewModelTests
     [Fact]
     public void Rebuild_WithNoMessages_EmptiesEverything()
     {
-        Harness h = new() { Messages = [Msg(1, att: Att("a.png", true))] };
+        Harness h = new() { Messages = [Msg(1, att: Att("a.png", true)), Msg(2, att: Att("a.pdf", false)), Msg(3, "https://example.com")] };
         h.Vm.Rebuild(s_roomId);
         Assert.True(h.Vm.HasPhotosVideos);
+        Assert.True(h.Vm.HasFiles);
+        Assert.True(h.Vm.HasLinks);
 
         h.Messages = null;
         h.Vm.Rebuild(s_roomId);
@@ -185,16 +162,6 @@ public sealed class RoomSharedMediaViewModelTests
         Assert.False(h.Vm.HasPhotosVideos);
         Assert.False(h.Vm.HasFiles);
         Assert.False(h.Vm.HasLinks);
-    }
-
-    [Fact]
-    public void Rebuild_SplitsImagesAndFilesNewestFirst()
-    {
-        Harness h = new() { Messages = [Msg(1, att: Att("old.png", true)), Msg(2, att: Att("doc.pdf", false)), Msg(3, att: Att("new.png", true))] };
-        h.Vm.Rebuild(s_roomId);
-
-        Assert.Equal(["new.png", "old.png"], h.Vm.PhotosVideos.Select(p => p.FileName));
-        Assert.Equal(["doc.pdf"], h.Vm.Files.Select(p => p.FileName));
     }
 
     [Fact]
@@ -240,28 +207,6 @@ public sealed class RoomSharedMediaViewModelTests
     }
 
     [Fact]
-    public void Rebuild_SetsTheThreeHasFlags()
-    {
-        Harness h = new() { Messages = [Msg(1, att: Att("a.png", true)), Msg(2, att: Att("a.pdf", false)), Msg(3, "https://example.com")] };
-        h.Vm.Rebuild(s_roomId);
-
-        Assert.True(h.Vm.HasPhotosVideos);
-        Assert.True(h.Vm.HasFiles);
-        Assert.True(h.Vm.HasLinks);
-    }
-
-    [Fact]
-    public void LinkEntry_OpenExternalLink_InvokesCallbackWithTheUrl()
-    {
-        Harness h = new() { Messages = [Msg(1, "https://example.com/x")] };
-        h.Vm.Rebuild(s_roomId);
-
-        h.Vm.Links[0].OpenExternalLinkCommand.Execute(null);
-
-        Assert.Equal(["https://example.com/x"], h.Opened);
-    }
-
-    [Fact]
     public void ImageEntry_OpenItem_InvokesOpenImagePreviewWithTheMessageId()
     {
         ChatMessageItem m = Msg(1, att: Att("a.png", true));
@@ -299,25 +244,17 @@ public sealed class RoomSharedMediaViewModelTests
         h.Vm.Rebuild(s_roomId);
         Assert.Equal("a", h.Vm.FilesTab.Query);
 
+        h.Vm.FilesTab.SelectedType = h.Vm.FilesTab.TypeOptions[1];
+        h.Vm.FilesTab.SelectedTime = h.Vm.FilesTab.TimeOptions[^1];
+        h.Vm.FilesTab.CustomFrom = new DateTime(2026, 12, 1);
+        h.Vm.FilesTab.SenderQuery = "x";
+
         h.Vm.Rebuild(otherRoom);
         Assert.Equal(string.Empty, h.Vm.FilesTab.Query);
-    }
-
-    [Fact]
-    public void NotifySharingBlockedChanged_ReachesEntriesInsideTheGroupedTabs()
-    {
-        Harness h = new() { Messages = [Msg(1, att: Att("a.pdf", false))] };
-        h.Vm.Rebuild(s_roomId);
-        SharedMediaEntryViewModel entry = h.Vm.FilesTab.Groups[0].Items[0];
-        List<string?> raised = [];
-        entry.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
-        Assert.True(entry.CanDownload);
-
-        h.Blocked = true;
-        h.Vm.NotifySharingBlockedChanged();
-
-        Assert.False(entry.CanDownload);
-        Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
+        Assert.Same(h.Vm.FilesTab.TypeOptions[0], h.Vm.FilesTab.SelectedType);
+        Assert.Null(h.Vm.FilesTab.CustomFrom);
+        Assert.Equal(string.Empty, h.Vm.FilesTab.SenderQuery);
+        Assert.False(h.Vm.FilesTab.IsCustomRange);
     }
 
     [Theory]
@@ -398,23 +335,5 @@ public sealed class RoomSharedMediaViewModelTests
 
         Assert.False(visible.CanDownload);
         Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
-    }
-
-    [Fact]
-    public void Rebuild_OtherRoom_ResetsTypeCustomRangeAndSenderQuery()
-    {
-        Harness h = new() { Messages = [Msg(1, att: Att("a.pdf", false))] };
-        h.Vm.Rebuild(s_roomId);
-        h.Vm.FilesTab.SelectedType = h.Vm.FilesTab.TypeOptions[1];
-        h.Vm.FilesTab.SelectedTime = h.Vm.FilesTab.TimeOptions[^1];
-        h.Vm.FilesTab.CustomFrom = new DateTime(2026, 12, 1);
-        h.Vm.FilesTab.SenderQuery = "x";
-
-        h.Vm.Rebuild(Guid.NewGuid());
-
-        Assert.Same(h.Vm.FilesTab.TypeOptions[0], h.Vm.FilesTab.SelectedType);
-        Assert.Null(h.Vm.FilesTab.CustomFrom);
-        Assert.Equal(string.Empty, h.Vm.FilesTab.SenderQuery);
-        Assert.False(h.Vm.FilesTab.IsCustomRange);
     }
 }

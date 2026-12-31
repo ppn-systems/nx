@@ -216,6 +216,7 @@ services:
       # Zalo feature switches, here and in connector-zalo: leave empty: on; 0 turns one off.
       NX_CHANNEL_POLL_READ_ENABLED: ${NX_CHANNEL_POLL_READ_ENABLED:-}
       NX_CHANNEL_POLL_ACTIONS_ENABLED: ${NX_CHANNEL_POLL_ACTIONS_ENABLED:-}
+      NX_CHANNEL_FRIEND_ANSWER_ENABLED: ${NX_CHANNEL_FRIEND_ANSWER_ENABLED:-}
       # Root of every Nalix directory, as in migrate-init. Deliberately not a volume: what Nalix keeps there is
       # generated again at start, and its list of banned client addresses (personal data) ends with the container.
       NALIX_BASE_PATH: /tmp/nx-nalix

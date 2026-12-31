@@ -205,17 +205,17 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
     public async Task ClaimPushJobs_WithALongBacklog_ReadsRoomsAndMembershipsByKey()
     {
         (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("plan").ConfigureAwait(true);
-        // Enough rows that the planner would rather hash both tables than read them once per row.
+        // Without OFFSET 0 the planner hashes both tables already at this size; keep the seed small, the whole insert is one command.
         await this.ExecAsync(
             $"""
             INSERT INTO member (organization_id, id, display_name, organization_role, status)
-            SELECT '{organization.Value}', md5('m' || g)::uuid, 'x', 1, 1 FROM generate_series(1, 2000) g;
+            SELECT '{organization.Value}', md5('m' || g)::uuid, 'x', 1, 1 FROM generate_series(1, 200) g;
             INSERT INTO room (organization_id, id, kind, name, created_by)
-            SELECT '{organization.Value}', md5('r' || g)::uuid, 3, 'r', '{member.Value}' FROM generate_series(1, 5000) g;
+            SELECT '{organization.Value}', md5('r' || g)::uuid, 3, 'r', '{member.Value}' FROM generate_series(1, 500) g;
             INSERT INTO room_member (organization_id, room_id, member_id)
-            SELECT '{organization.Value}', md5('r' || r)::uuid, md5('m' || ((r + i) % 2000 + 1))::uuid FROM generate_series(1, 5000) r, generate_series(1, 20) i;
+            SELECT '{organization.Value}', md5('r' || r)::uuid, md5('m' || ((r + i) % 200 + 1))::uuid FROM generate_series(1, 500) r, generate_series(1, 10) i;
             INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at)
-            SELECT '{organization.Value}', gen_random_uuid(), '{member.Value}', md5('r' || (g % 5000 + 1))::uuid, g, 1, now() - interval '1 minute' FROM generate_series(1, 20000) g;
+            SELECT '{organization.Value}', gen_random_uuid(), '{member.Value}', md5('r' || (g % 500 + 1))::uuid, g, 1, now() - interval '1 minute' FROM generate_series(1, 2000) g;
             ANALYZE room;
             ANALYZE room_member;
             ANALYZE notification_outbox;

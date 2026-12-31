@@ -36,6 +36,7 @@ internal static class Startup
         Action<INetworkApplicationBuilder>? configureExtraHandlers = null,
         IStorageService? storageService = null,
         IStorageUsageService? storageUsageService = null,
+        IFileLibraryService? fileLibraryService = null,
         Func<OmnichannelNotifiers, IOmnichannelService>? omnichannelFactory = null,
         Func<OmnichannelNotifiers, IAgentPresence, IRoutingService>? omniRoutingFactory = null,
         IAudienceResolver? omniAudienceResolver = null,
@@ -64,7 +65,8 @@ internal static class Startup
         IInboxFilterService? inboxFilterService = null,
         ICustomerBookService? customerBookService = null,
         Func<IChannelPollService>? omniPollFactory = null,
-        Func<IChannelPollActionService>? omniPollActionFactory = null)
+        Func<IChannelPollActionService>? omniPollActionFactory = null,
+        Func<IChannelFriendInviteService>? omniFriendInviteFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -131,6 +133,7 @@ internal static class Startup
             Chat = chatServices,
             Storage = storageService,
             StorageUsage = storageUsageService,
+            FileLibrary = fileLibraryService,
             Omnichannel = omnichannelService,
             CareReports = careReportService,
             CustomerList = customerListService,
@@ -143,6 +146,7 @@ internal static class Startup
             OmnichannelInbox = omniInboxService,
             OmnichannelFollowUps = omniFollowUpService,
             OmnichannelFriendRequests = omniFriendRequestService,
+            OmnichannelFriendInvites = omniFriendInviteFactory?.Invoke(),
             OmnichannelPolls = omniPollFactory?.Invoke(),
             OmnichannelPollActions = omniPollActionFactory?.Invoke(),
             OmnichannelProxies = omniProxyService,

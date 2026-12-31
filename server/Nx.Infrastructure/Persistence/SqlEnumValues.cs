@@ -57,6 +57,10 @@ internal static class SqlEnumValues
 
     public const string AuditTargetKindStaffRecord = "14";
 
+    // The rows of the file library: 103 to 108.
+    public const string AuditActionFileListViewed = "103";
+    public const string AuditActionFileFiguresViewed = "108";
+
     public const string MessageDirectionInbound = "1";
     public const string MessageDirectionInternalNote = "3";
 
@@ -169,4 +173,29 @@ internal static class SqlEnumValues
 
     public const string DealLostReasonNone = "0";
     public const string DealLostReasonMerged = "6";
+
+    /// <summary><c>omni_friend_invite.state</c> of a card that waits for an answer.</summary>
+    public const string ChannelFriendInviteStateWaiting = "1";
+
+    /// <summary><c>omni_friend_invite.state</c> of a card that is being declined, the last of the open states.</summary>
+    public const string ChannelFriendInviteStateDeclining = "3";
+    public const string ChannelFriendInviteStateNoLongerOpen = "6";
+
+    public const string ChannelFriendRequestStatusPending = "1";
+
+    public const string ChannelFriendRequestKindAccept = "4";
+    public const string ChannelFriendRequestKindDecline = "5";
+
+    public const string LibraryPlaceAny = "0";
+    public const string LibraryPlaceChannel = "1";
+    public const string LibraryPlaceDirect = "2";
+    public const string LibraryPlaceCustomer = "3";
+    public const string LibraryPlaceProfile = "4";
+    public const string LibraryPlaceStaffRecord = "5";
+    public const string LibraryPlaceDataExport = "6";
+    public const string LibraryPlaceUnused = "7";
+    public const string LibraryFileKindPicture = "1";
+    public const string LibraryFileKindVideo = "2";
+    public const string LibraryFileKindAudio = "3";
+    public const string LibraryFileKindDocument = "4";
 }

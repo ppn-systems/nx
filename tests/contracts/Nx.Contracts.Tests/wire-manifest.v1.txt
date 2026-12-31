@@ -217,7 +217,7 @@
 0x4001 Nx.Contracts.Omnichannel.Linking.S2C.StartQrLoginReply | 0:Status:OpStatus | 1:LoginId:Guid
 0x4002 Nx.Contracts.Omnichannel.Linking.C2S.CancelQrLogin | 0:LoginId:Guid
 0x4004 Nx.Contracts.Omnichannel.Accounts.C2S.ListChannelAccounts | 
-0x4005 Nx.Contracts.Omnichannel.Accounts.S2C.ListChannelAccountsReply | 0:Status:OpStatus | 1:Accounts:ChannelAccountWire[] | 2:CallerCanManage:Boolean | 3:PollFeatures:ChannelPollFeatures
+0x4005 Nx.Contracts.Omnichannel.Accounts.S2C.ListChannelAccountsReply | 0:Status:OpStatus | 1:Accounts:ChannelAccountWire[] | 2:CallerCanManage:Boolean | 3:PollFeatures:ChannelPollFeatures | 4:FriendAnswersEnabled:Boolean
 0x4006 Nx.Contracts.Omnichannel.Accounts.C2S.DisconnectChannelAccount | 0:ChannelAccountId:Guid
 0x4008 Nx.Contracts.Omnichannel.Accounts.C2S.ReconnectChannelAccount | 0:ChannelAccountId:Guid
 0x400A Nx.Contracts.Omnichannel.Accounts.C2S.SetChannelAccountManager | 0:ChannelAccountId:Guid | 1:ManagerMemberId:Guid
@@ -265,6 +265,8 @@
 0x4073 Nx.Contracts.Omnichannel.FriendRequests.C2S.UndoChannelFriendRequest | 0:ChannelAccountId:Guid | 1:SendRequestId:Guid
 0x4074 Nx.Contracts.Omnichannel.FriendRequests.C2S.GetChannelFriendRequest | 0:RequestId:Guid
 0x4075 Nx.Contracts.Omnichannel.FriendRequests.S2C.GetChannelFriendRequestReply | 0:Status:OpStatus | 1:RequestStatus:ChannelFriendRequestStatus | 2:DisplayName:String | 3:ErrorCode:String
+0x4076 Nx.Contracts.Omnichannel.FriendRequests.C2S.AnswerChannelFriendInvite | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Answer:ChannelFriendInviteAnswer
+0x4077 Nx.Contracts.Omnichannel.FriendRequests.S2C.AnswerChannelFriendInviteReply | 0:Status:OpStatus | 1:Refusal:ChannelFriendRequestRefusal | 2:Invite:ChannelFriendInviteWire
 0x4080 Nx.Contracts.Omnichannel.Conversations.C2S.GetGroupParticipants | 0:ConversationId:Guid
 0x4081 Nx.Contracts.Omnichannel.Conversations.S2C.GetGroupParticipantsReply | 0:Status:OpStatus | 1:GroupMemberCount:Int32 | 2:Truncated:Boolean | 3:Participants:GroupParticipantWire[]
 0x4082 Nx.Contracts.Omnichannel.Conversations.C2S.LoadOlderConversationHistory | 0:ConversationId:Guid | 1:BeforeSeq:Int64 | 2:Limit:Int32
@@ -361,6 +363,7 @@
 0x4820 Nx.Contracts.Omnichannel.Polls.S2C.ChannelPollChangedEvent | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Poll:ChannelPollWire
 0x4821 Nx.Contracts.Omnichannel.Polls.S2C.ChannelPollReadFinishedEvent | 0:CommandId:Guid | 1:Outcome:ChannelPollReadOutcome
 0x4822 Nx.Contracts.Omnichannel.Polls.S2C.ChannelPollActionFinishedEvent | 0:ClientRequestId:Guid | 1:Kind:ChannelPollActionKind | 2:Outcome:ChannelPollActionStatus
+0x4823 Nx.Contracts.Omnichannel.FriendRequests.S2C.ChannelFriendInviteChangedEvent | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Invite:ChannelFriendInviteWire
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
 0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid
@@ -375,6 +378,12 @@
 0x600D Nx.Contracts.Storage.S2C.RequestObjectUploadLinkReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:Url:String | 3:ContentType:String | 4:Headers:StorageLinkHeaderWire[]
 0x600E Nx.Contracts.Storage.C2S.RequestObjectDownloadLink | 0:ObjectId:Guid
 0x600F Nx.Contracts.Storage.S2C.RequestObjectDownloadLinkReply | 0:Status:OpStatus | 1:Url:String
+0x6010 Nx.Contracts.Storage.C2S.ListLibraryFiles | 0:Sort:LibrarySort | 1:Place:LibraryPlace | 2:Kind:LibraryFileKind | 3:SenderMemberId:Guid | 4:RoomId:Guid | 5:FromUnixMs:Int64 | 6:ToUnixMs:Int64 | 7:MinSizeBytes:Int64 | 8:AfterObjectId:Guid | 9:AfterSizeBytes:Int64 | 10:Limit:Int32
+0x6011 Nx.Contracts.Storage.S2C.ListLibraryFilesReply | 0:Status:OpStatus | 1:Items:LibraryFileWire[] | 2:HasMore:Boolean
+0x6012 Nx.Contracts.Storage.C2S.RequestLibraryFigures | 
+0x6013 Nx.Contracts.Storage.S2C.RequestLibraryFiguresReply | 0:Status:OpStatus | 1:Totals:LibraryTotalWire[] | 2:Senders:LibrarySenderWire[] | 3:Places:LibraryPlaceWire[] | 4:AsOfUnixMs:Int64
+0x6014 Nx.Contracts.Storage.C2S.RequestLibraryLinks | 0:ObjectIds:Guid[] | 1:Intent:LibraryLinkIntent
+0x6015 Nx.Contracts.Storage.S2C.RequestLibraryLinksReply | 0:Status:OpStatus | 1:Links:LibraryLinkWire[]
 0x7F00 Nx.Contracts.Common.MutationResult | 0:Status:OpStatus | 1:RequestOpCode:UInt16
 0x7F01 Nx.Contracts.Common.Wire.C2S.WireHello | 0:ProtocolVersion:UInt16 | 1:Platform:ClientPlatform | 2:Build:String
 0x7F02 Nx.Contracts.Common.Wire.S2C.WireHelloReply | 0:Status:WireHelloStatus | 1:RequiredVersion:UInt16

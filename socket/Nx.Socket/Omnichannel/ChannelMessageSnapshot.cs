@@ -31,6 +31,7 @@ namespace Nx.Socket.Omnichannel;
 /// <param name="ModSeq">Wire field of the same name.</param>
 /// <param name="FailureReason">Wire field of the same name.</param>
 /// <param name="Poll">The provider poll the message is, or <see langword="null"/>.</param>
+/// <param name="FriendInvite">The friend request card the message is, or <see langword="null"/>.</param>
 public sealed record ChannelMessageSnapshot(
     Guid MessageId,
     Guid ConversationId,
@@ -53,4 +54,5 @@ public sealed record ChannelMessageSnapshot(
     string SenderDisplayName = "",
     long ModSeq = 0,
     DeliveryFailureReason FailureReason = DeliveryFailureReason.None,
-    ChannelPollSnapshot? Poll = null);
+    ChannelPollSnapshot? Poll = null,
+    ChannelFriendInviteSnapshot? FriendInvite = null);

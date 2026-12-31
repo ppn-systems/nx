@@ -94,6 +94,8 @@ public static class AuditText
         AuditAction.AnnouncementEnded,
         AuditAction.RoomHistoryClearedForEveryone,
         AuditAction.RoomDeleted,
+        AuditAction.FileListViewed, AuditAction.FileLinksGiven, AuditAction.FileOpened, AuditAction.FileDownloaded,
+        AuditAction.FileFiguresViewed,
         AuditAction.DealStagesChanged,
         AuditAction.CustomerListExported,
         AuditAction.CustomersImported,
@@ -102,6 +104,9 @@ public static class AuditText
         AuditAction.ChannelPollEnded,
         AuditAction.ChannelPollCreated,
         AuditAction.ChannelPollActionRefused,
+        AuditAction.FriendInviteAccepted,
+        AuditAction.FriendInviteDeclined,
+        AuditAction.FriendInviteDismissed,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -143,6 +148,9 @@ public static class AuditText
         AuditAction.StaffFileAdded, AuditAction.StaffFileOpened, AuditAction.StaffFileDownloaded,
         AuditAction.StaffFileChanged, AuditAction.StaffFileDeleted, AuditAction.StaffReminderChanged,
         AuditAction.ChannelPollVoted, AuditAction.ChannelPollEnded, AuditAction.ChannelPollCreated, AuditAction.ChannelPollActionRefused,
+        AuditAction.FriendInviteAccepted, AuditAction.FriendInviteDeclined, AuditAction.FriendInviteDismissed,
+        AuditAction.FileListViewed, AuditAction.FileLinksGiven, AuditAction.FileOpened, AuditAction.FileDownloaded,
+        AuditAction.FileFiguresViewed,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
@@ -156,6 +164,7 @@ public static class AuditText
     public static string? UnnamedSentenceKey(AuditAction action)
         => action is (>= AuditAction.OrganizationUnitCreated and <= AuditAction.OrganizationUnitMembersChanged)
             or (>= AuditAction.TagCreated and <= AuditAction.QuickReplyDeleted)
+            or (>= AuditAction.FileLinksGiven and <= AuditAction.FileDownloaded)
             ? $"Audit_SentenceUnnamed_{(byte)action}"
             : null;
 
@@ -186,6 +195,9 @@ public static class AuditText
         "filters" => FilterKey(value),
         "owner" or "closed" => YesNoKey(value),
         "fileKind" => FileKindKey(value),
+        "sort" => value is "1" or "2" ? "Audit_LibrarySort_" + value : null,
+        "placeKind" => value is "1" or "2" or "3" or "4" or "5" or "6" or "7" ? "Audit_LibraryPlace_" + value : null,
+        "mediaKind" => value is "1" or "2" or "3" or "4" ? "Audit_LibraryKind_" + value : null,
         "reminder" => value is "contract" or "paper" or "retention" ? "Audit_Reminder_" + value : null,
         "change" => action == AuditAction.StaffReminderChanged && value is "hidden" or "shown" ? "Audit_Reminder_" + value : null,
         "kind" => action is AuditAction.OrganizationUnitCreated or AuditAction.OrganizationUnitUpdated or AuditAction.OrganizationUnitDeleted

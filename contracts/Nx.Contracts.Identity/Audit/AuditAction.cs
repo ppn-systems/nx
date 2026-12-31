@@ -280,4 +280,28 @@ public enum AuditAction : byte
 
     /// <summary>A poll act was refused by a limit or a pause (the row carries the refusal code).</summary>
     ChannelPollActionRefused = 99,
+
+    /// <summary>A received friend request was asked to be accepted (ids only).</summary>
+    FriendInviteAccepted = 100,
+
+    /// <summary>A received friend request was asked to be declined (ids only).</summary>
+    FriendInviteDeclined = 101,
+
+    /// <summary>A card of a received friend request was closed without asking the provider (ids only).</summary>
+    FriendInviteDismissed = 102,
+
+    /// <summary>A page of the file library was shown (the row carries the filters as ids and counts).</summary>
+    FileListViewed = 103,
+
+    /// <summary>Links to the originals of one sender's files were given, or refused by the hour's limit.</summary>
+    FileLinksGiven = 104,
+
+    /// <summary>A link to look at one file of the library was given.</summary>
+    FileOpened = 105,
+
+    /// <summary>A link to save one file of the library was given.</summary>
+    FileDownloaded = 106,
+
+    /// <summary>The figures of the file library were shown.</summary>
+    FileFiguresViewed = 108,
 }
