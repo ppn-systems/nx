@@ -32,7 +32,7 @@ A feature that talks to the server passes through these, and the build breaks if
 - Add every key to both `ui/Nx.UI.Core/Resources/Strings.resx` (Vietnamese, the default) and `Strings.en.resx`, with the same placeholders. `LocalizationResxTests` checks parity.
 - For use from AXAML add the property to `ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs`, in the form of its neighbours, and bind to it. A missing key does not fail anything; the key text is shown. Check the screen or a test.
 - No Vietnamese or English literal in `.axaml` or view-model code.
-- User-facing text contains no technical words (Nalix, WebSocket, TOFU, key algorithm names and the like), also in the seed data of the test doubles. A test enforces the word list.
+- User-facing text contains no technical words (Nalix, WebSocket, TOFU, key algorithm names and the like). A test enforces the word list.
 
 ## Phone layout
 

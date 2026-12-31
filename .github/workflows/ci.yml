@@ -605,7 +605,7 @@ jobs:
           dotnet tool install --global wix --version 5.0.2
           wix extension add --global WixToolset.UI.wixext/5.0.2
 
-      # packages.yml runs the same two scripts around its signing; here they also start the app on its sample data.
+      # packages.yml runs the same two scripts around its signing; here the program is also started each way it can draw.
       - name: Publish, check and pack both editions
         id: publish
         shell: pwsh

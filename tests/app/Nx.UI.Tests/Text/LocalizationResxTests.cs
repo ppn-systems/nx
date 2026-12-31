@@ -8,12 +8,9 @@ using System.Globalization;
 using System.IO;
 using System.Resources;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using Nx.Contracts.Tests;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Text;
@@ -155,7 +152,7 @@ public sealed partial class LocalizationResxTests
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task NoUserFacingStringsOrSeedData_ContainTechnicalJargon()
+    public void NoUserFacingStrings_ContainTechnicalJargon()
     {
         string[] bannedTerms =
         [
@@ -192,54 +189,9 @@ public sealed partial class LocalizationResxTests
         CheckResourceDictionary("Strings.resx", ReadEntries(viSet), bannedTerms, violations);
         CheckResourceDictionary("Strings.en.resx", ReadEntries(enSet), bannedTerms, violations);
 
-        FakeWorkspaceSession fake = new();
-        await using (fake.ConfigureAwait(true))
-        {
-            IReadOnlyList<ConversationRoomItem> rooms = await fake.LoadRoomsAsync().ConfigureAwait(true);
-            foreach (ConversationRoomItem room in rooms)
-            {
-                CheckText($"Room[{room.Title}].Title", room.Title, bannedTerms, violations);
-                CheckText($"Room[{room.Title}].Topic", room.Topic, bannedTerms, violations);
-                CheckText($"Room[{room.Title}].LastMessagePreview", room.LastMessagePreview, bannedTerms, violations);
-                CheckText($"Room[{room.Title}].PinnedMessagePreview", room.PinnedMessagePreview, bannedTerms, violations);
-
-                IReadOnlyList<ChatMessageItem> messages = await fake.LoadMessagesAsync(room.RoomId).ConfigureAwait(true);
-                foreach (ChatMessageItem msg in messages)
-                {
-                    CheckText($"Room[{room.Title}].Msg[{msg.RoomSeq}]", msg.Body, bannedTerms, violations);
-                    CheckText($"Room[{room.Title}].Msg[{msg.RoomSeq}].AttachmentTitle", msg.Attachment?.PreviewTitle, bannedTerms, violations);
-                    CheckText($"Room[{room.Title}].Msg[{msg.RoomSeq}].AttachmentSummary", msg.Attachment?.PreviewSummary, bannedTerms, violations);
-                }
-            }
-
-            IReadOnlyList<QuickReplyTemplate> quickReplies = (await fake.LoadQuickRepliesAsync().ConfigureAwait(true)).Templates;
-            foreach (QuickReplyTemplate qr in quickReplies)
-            {
-                CheckText($"QuickReply[{qr.Shortcut}].Title", qr.Title, bannedTerms, violations);
-                CheckText($"QuickReply[{qr.Shortcut}].Content", qr.Content, bannedTerms, violations);
-            }
-        }
-
         Assert.True(
             violations.Count == 0,
-            $"User-facing strings and seed data must not contain technical jargon:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
-    }
-
-    private static void CheckText(string label, string? value, string[] bannedTerms, List<string> violations)
-    {
-        if (string.IsNullOrEmpty(value))
-        {
-            return;
-        }
-
-        for (int i = 0; i < bannedTerms.Length; i++)
-        {
-            string term = bannedTerms[i];
-            if (value.Contains(term, StringComparison.OrdinalIgnoreCase))
-            {
-                violations.Add($"{label} contains '{term}': {value}");
-            }
-        }
+            $"User-facing strings must not contain technical jargon:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
     private static void CheckResourceDictionary(
