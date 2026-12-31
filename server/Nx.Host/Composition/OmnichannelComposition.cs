@@ -49,6 +49,7 @@ internal static class OmnichannelComposition
             Media = new PostgresMediaObjectStore(dataSource),
             Markers = new PostgresConversationMarkerStore(dataSource),
             GroupParticipants = new PostgresGroupParticipantStore(dataSource),
+            PollActions = new PostgresOmniPollActionStore(dataSource),
         };
     }
 
@@ -393,6 +394,20 @@ internal static class OmnichannelComposition
 
         CallerAccessGuard guard = new(members, stores.Conversations);
         return new ChannelPollService(stores.Messages, stores.Accounts, stores.Commands, guard, settings, time);
+    }
+
+    /// <summary>Creates the service that queues votes, ends and creates of polls.</summary>
+    internal static ChannelPollActionService CreateChannelPollActionService(
+        OmnichannelStores stores,
+        IMemberDirectoryReader members,
+        IIdentityAuditWriter audit,
+        ChannelPollSettings settings,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(stores);
+
+        CallerAccessGuard guard = new(members, stores.Conversations);
+        return new ChannelPollActionService(stores.Messages, stores.Accounts, stores.PollActions, audit, guard, settings, time);
     }
 
     /// <summary>Creates the manual friend lookup and friend request service.</summary>

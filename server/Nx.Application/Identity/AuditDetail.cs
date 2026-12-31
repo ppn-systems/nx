@@ -56,6 +56,32 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>A poll act: its kind, the ids it is about and, when it was refused, the code. Never a question, option or choice.</summary>
+    public static string ChannelPollAction(byte kind, Guid conversationId, Guid requestId, Guid? messageId, string? refusal = null)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("kind", kind);
+            w.WriteString("conversationId", conversationId);
+            w.WriteString("requestId", requestId);
+            if (messageId is { } message)
+            {
+                w.WriteString("messageId", message);
+            }
+
+            if (refusal is not null)
+            {
+                w.WriteString("code", refusal);
+            }
+
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     /// <summary>The names of the changed fields of a staff record, never their values.</summary>
     public static string StaffFieldsChanged(IReadOnlyList<string> fields)
     {

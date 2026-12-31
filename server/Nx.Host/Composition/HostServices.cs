@@ -61,6 +61,9 @@ internal sealed record HostServices
     /// <summary>Gets the channel poll service, when omnichannel is configured.</summary>
     public IChannelPollService? OmnichannelPolls { get; init; }
 
+    /// <summary>Gets the channel poll action service, when omnichannel is configured.</summary>
+    public IChannelPollActionService? OmnichannelPollActions { get; init; }
+
     /// <summary>Gets the egress proxy service.</summary>
     public IEgressProxyService? OmnichannelProxies { get; init; }
 

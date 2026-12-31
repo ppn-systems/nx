@@ -19,7 +19,8 @@ internal static class MessageSql
                failure_reason,
                poll_provider_id, poll_option_texts, poll_option_counts, poll_option_chosen,
                poll_options_cut, poll_is_multiple, poll_is_anonymous, poll_is_result_hidden, poll_is_own, poll_is_closed,
-               poll_is_outdated, poll_closes_at, poll_refreshed_at, poll_version
+               poll_is_outdated, poll_closes_at, poll_refreshed_at, poll_version,
+               poll_option_ids, poll_created_by, poll_last_vote_by, poll_last_vote_at
         """;
 
     // Every column of the poll carries a prefix, so MessageColumns stay unambiguous without qualifying them.
@@ -30,7 +31,8 @@ internal static class MessageSql
                    p.is_multiple AS poll_is_multiple, p.is_anonymous AS poll_is_anonymous, p.is_result_hidden AS poll_is_result_hidden,
                    p.is_own AS poll_is_own, p.is_closed AS poll_is_closed, p.is_outdated AS poll_is_outdated,
                    p.closes_at AS poll_closes_at, p.refreshed_at AS poll_refreshed_at,
-                   p.version AS poll_version
+                   p.version AS poll_version, p.option_ids AS poll_option_ids, p.created_by_member_id AS poll_created_by,
+                   p.last_vote_member_id AS poll_last_vote_by, p.last_vote_at AS poll_last_vote_at
             FROM omni_poll AS p
             WHERE p.organization_id = omni_message.organization_id
               AND p.conversation_id = omni_message.conversation_id AND p.seq = omni_message.seq) AS poll ON true

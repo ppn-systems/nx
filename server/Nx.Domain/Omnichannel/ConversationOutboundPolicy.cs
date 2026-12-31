@@ -10,7 +10,7 @@ namespace Nx.Domain.Omnichannel;
 /// <summary>
 /// The single decision of which conversation kinds an agent may act on outbound. A direct conversation accepts every
 /// action; a group conversation accepts send, reaction, recall and seen only when the channel's capability row has
-/// <c>Groups</c>. An undefined conversation kind or an undefined action fails closed.
+/// <c>Groups</c>; polls are for a group with <c>Polls</c> only. An undefined conversation kind or an undefined action fails closed.
 /// </summary>
 public static class ConversationOutboundPolicy
 {
@@ -24,7 +24,9 @@ public static class ConversationOutboundPolicy
         ArgumentNullException.ThrowIfNull(capabilities);
         return kind switch
         {
-            ChannelConversationKind.Direct => true,
+            // Polls exist in groups only.
+            ChannelConversationKind.Direct => action != AgentOutboundAction.Poll,
+            ChannelConversationKind.Group when action == AgentOutboundAction.Poll => capabilities.Groups && capabilities.Polls,
             ChannelConversationKind.Group => capabilities.Groups && action is AgentOutboundAction.Send or AgentOutboundAction.Reaction or AgentOutboundAction.Recall or AgentOutboundAction.Seen,
             _ => false,
         };

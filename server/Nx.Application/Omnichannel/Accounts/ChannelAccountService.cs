@@ -200,7 +200,8 @@ public sealed class ChannelAccountService : IChannelAccountService
             OpStatus.Ok,
             accounts,
             canManage,
-            _polls.ReadEnabled ? ChannelPollFeatures.Read : ChannelPollFeatures.None);
+            (_polls.ReadEnabled ? ChannelPollFeatures.Read : ChannelPollFeatures.None)
+                | (_polls.ActionsEnabled ? ChannelPollFeatures.Act : ChannelPollFeatures.None));
     }
 
     /// <inheritdoc />
