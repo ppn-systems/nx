@@ -4,7 +4,6 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:profile="clr-namespace:Nx.UI.ViewModels.Workspace.Profile;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
              x:Class="Nx.UI.Components.Views.ProfileModalView"
              x:DataType="profile:ProfileModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
@@ -69,9 +68,13 @@
                                             </LinearGradientBrush>
                                         </Border.Background>
                                     </Border>
-                                    <Image Source="{Binding Card.CoverBytes, Converter={x:Static conv:ByteArrayToBitmapConverter.Instance}}"
-                                           Stretch="UniformToFill"
-                                           IsVisible="{Binding Card.HasCoverImage}" />
+                                    <!-- Decoded off the UI thread for the 420 by 132 it is shown at; the colours stand there meanwhile. -->
+                                    <controls:ThumbnailImage Bytes="{Binding Card.CoverBytes}"
+                                                             DecodeWidth="420"
+                                                             DecodeHeight="132"
+                                                             DropsFormerPicture="True"
+                                                             Stretch="UniformToFill"
+                                                             IsVisible="{Binding Card.HasCoverImage}" />
                                     <Button AutomationProperties.Name="{Binding L.ProfileUploadCoverTooltip}" Command="{Binding Changes.UploadCoverCommand}"
                                             IsVisible="{Binding IsOwnProfile}"
                                             HorizontalAlignment="Right"

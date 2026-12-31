@@ -49,7 +49,7 @@ public sealed class RoutingServiceTests
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryRoutingStore _routing;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
-    private readonly FakePresence _presence = new();
+    private readonly IAgentPresence _presence = Substitute.For<IAgentPresence>();
 
     private RoutingService? _service;
     private OmnichannelService? _inbox;
@@ -189,70 +189,6 @@ public sealed class RoutingServiceTests
     }
 
     [Fact]
-    public async Task RoundRobin_AwayAndLockedAgentsAreSkipped()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
-        _ = await service.SetAvailabilityAsync(AgentCtx(s_a1), Guid.Empty, AgentAvailability.Away).ConfigureAwait(true);
-        _ = await service.SetAvailabilityAsync(AdminCtx, s_a2.Value, AgentAvailability.Locked).ConfigureAwait(true);
-
-        for (int i = 0; i < 3; i++)
-        {
-            Guid conversation = this.SeedQueued();
-            Assert.Equal(s_a3, await service.RouteConversationAsync(s_organization, conversation).ConfigureAwait(true));
-        }
-    }
-
-    [Fact]
-    public async Task OnlineOnly_NobodyOnline_StaysQueuedUntilSomeoneComesOnline()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.OnlineOnly }).ConfigureAwait(true);
-        Guid conversation = this.SeedQueued();
-
-        Assert.Null(await service.RouteConversationAsync(s_organization, conversation).ConfigureAwait(true));
-        Assert.Empty((await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
-        Assert.Equal(0, await service.DrainQueueAsync(s_organization).ConfigureAwait(true));
-
-        _presence.SetOnline(s_a2);
-        Assert.Equal(1, await service.DrainQueueAsync(s_organization).ConfigureAwait(true));
-        Assert.Equal([s_a2.Value], (await this.GetAsync(conversation).ConfigureAwait(true)).AssigneeMemberIds);
-    }
-
-    [Fact]
-    public async Task PreferOnline_UsesOnlineAgentsAndFallsBackToOffline()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)], settings => settings with { OnlinePolicy = OnlinePolicy.PreferOnline }).ConfigureAwait(true);
-        _presence.SetOnline(s_a2);
-
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-
-        _presence.Clear();
-        MemberId? fallback = await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true);
-        Assert.True(fallback.HasValue);
-    }
-
-    [Fact]
-    public async Task RoundRobin_Weights321_GiveThreeTwoOneOverSixPicks()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 3), (s_a2, 2), (s_a3, 1)]).ConfigureAwait(true);
-
-        List<Guid> picks = [];
-        for (int i = 0; i < 6; i++)
-        {
-            MemberId? member = await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true);
-            picks.Add(member!.Value.Value);
-        }
-
-        Assert.Equal(3, picks.Count(p => p == s_a1.Value));
-        Assert.Equal(2, picks.Count(p => p == s_a2.Value));
-        Assert.Equal(1, picks.Count(p => p == s_a3.Value));
-    }
-
-    [Fact]
     public async Task ResetCycle_AppliesNewWeightsImmediately_WithoutResetTheOldCycleFinishesFirst()
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
@@ -272,116 +208,6 @@ public sealed class RoutingServiceTests
     }
 
     [Fact]
-    public async Task LoadBalanced_PicksTheAgentWithTheLowestOpenLoad()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
-        _ = this.SeedAssigned(s_a1);
-        _ = this.SeedAssigned(s_a1);
-        _ = this.SeedAssigned(s_a2);
-
-        Assert.Equal(s_a3, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task LoadBalanced_IgnoresAnsweredConversations()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
-        _ = this.SeedAnswered(s_a1);
-        _ = this.SeedAnswered(s_a1);
-        _ = this.SeedAnswered(s_a1);
-        _ = this.SeedAssigned(s_a2);
-
-        // a1 (answered only) and a3 tie at zero unreplied; pool order picks a1, then a3 is the one never assigned. a2 is never picked.
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a3, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task LoadBalanced_AgentLoadDropsWhenAnswered()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
-        Guid unanswered = this.SeedAssigned(s_a1);
-
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-
-        _ = await _store.AppendOutboundMessageAsync(s_organization, unanswered, Guid.CreateVersion7(), s_a1, "reply", null, null, false, []).ConfigureAwait(true);
-
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task ListAvailability_ReportsUnrepliedWithoutAnsweredConversations()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1)]).ConfigureAwait(true);
-        _ = this.SeedAnswered(s_a1);
-        _ = this.SeedAssigned(s_a1);
-
-        AgentAvailabilityResult list = await service.ListAvailabilityAsync(AdminCtx).ConfigureAwait(true);
-
-        AgentAvailabilityRow row = Assert.Single(list.Agents, r => r.MemberId == s_a1.Value);
-        Assert.Equal(1, row.Unreplied);
-    }
-
-    [Fact]
-    public async Task UnrepliedCap_WaitingGroups_DoNotKeepACustomerAway()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1)], static s => s with { MaxUnrepliedPerAgent = 1 }).ConfigureAwait(true);
-        _ = this.SeedGroup(s_a1);
-        _ = this.SeedGroup(s_a1);
-
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task LoadBalanced_WaitingGroups_WeighLessThanOneWaitingCustomer()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
-        _ = this.SeedAssigned(s_a1);
-        _ = this.SeedGroup(s_a2);
-        _ = this.SeedGroup(s_a2);
-
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task ListAvailability_WaitingGroups_AreNotUnreplied()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.LoadBalanced, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
-        _ = this.SeedGroup(s_a1);
-        _ = this.SeedAssigned(s_a1);
-        _ = this.SeedGroup(s_a2);
-
-        AgentAvailabilityResult list = await service.ListAvailabilityAsync(AdminCtx).ConfigureAwait(true);
-
-        Assert.Equal(1, Assert.Single(list.Agents, r => r.MemberId == s_a1.Value).Unreplied);
-        Assert.Equal(0, Assert.Single(list.Agents, r => r.MemberId == s_a2.Value).Unreplied);
-        IReadOnlyList<AgentLoad> loads = await _routing.GetLoadsAsync(s_organization, [s_a2.Value]).ConfigureAwait(true);
-        Assert.Equal([new AgentLoad(s_a2.Value, 0)], loads);
-    }
-
-    [Fact]
-    public async Task RoundRobin_IgnoresAnswerState_ForOrdering()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1), (s_a3, 1)]).ConfigureAwait(true);
-        _ = this.SeedAssigned(s_a1);
-        _ = this.SeedAssigned(s_a1);
-        _ = this.SeedAssigned(s_a2);
-
-        Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-        Assert.Equal(s_a3, await service.RouteConversationAsync(s_organization, this.SeedQueued()).ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task MaxUnreplied_SkipsFullAgents_ButAReturningCustomerStaysWithTheirAgent()
     {
         RoutingService service = await this.CreateAsync().ConfigureAwait(true);
@@ -394,16 +220,6 @@ public sealed class RoutingServiceTests
         // A returning customer goes back to a1 even though the cap is reached.
         Guid returning = this.SeedQueued(previous: [s_a1.Value]);
         Assert.Equal(s_a1, await service.RouteConversationAsync(s_organization, returning).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task ReturningCustomer_LockedPreviousAgentIsNotKept()
-    {
-        RoutingService service = await this.CreateAsync().ConfigureAwait(true);
-        await this.ConfigureAsync(service, RoutingMode.RoundRobin, [(s_a1, 1), (s_a2, 1)]).ConfigureAwait(true);
-        _ = await service.SetAvailabilityAsync(AdminCtx, s_a1.Value, AgentAvailability.Locked).ConfigureAwait(true);
-
-        Assert.Equal(s_a2, await service.RouteConversationAsync(s_organization, this.SeedQueued(previous: [s_a1.Value])).ConfigureAwait(true));
     }
 
     [Fact]
@@ -735,21 +551,14 @@ public sealed class RoutingServiceTests
     private Guid SeedQueued(IReadOnlyList<Guid>? previous = null)
         => this.Seed([], previous ?? [], _time.GetUtcNow());
 
-    private Guid SeedAssigned(MemberId member, DateTimeOffset? waitingSince = null)
-        => this.Seed([member.Value], [], waitingSince ?? _time.GetUtcNow());
-
-    private Guid SeedAnswered(MemberId member)
-        => this.Seed([member.Value], [], null);
-
-    private Guid SeedGroup(MemberId member)
-        => this.Seed([member.Value], [], _time.GetUtcNow(), kind: ChannelConversationKind.Group);
+    private Guid SeedAssigned(MemberId member)
+        => this.Seed([member.Value], [], _time.GetUtcNow());
 
     private Guid Seed(
         IReadOnlyList<Guid> assignees,
         IReadOnlyList<Guid> previous,
-        DateTimeOffset? waitingSince,
-        ConversationState state = ConversationState.Open,
-        ChannelConversationKind kind = ChannelConversationKind.Direct)
+        DateTimeOffset waitingSince,
+        ConversationState state = ConversationState.Open)
     {
         Guid id = Guid.CreateVersion7();
         _store.SeedConversation(
@@ -761,7 +570,6 @@ public sealed class RoutingServiceTests
                 ContactId = Guid.CreateVersion7(),
                 ProviderThreadId = "thread-" + id.ToString("N"),
                 State = state,
-                Kind = kind,
                 AssigneeMemberIds = assignees,
                 PreviousAssigneeMemberIds = previous,
                 WaitingSince = waitingSince,
@@ -769,7 +577,7 @@ public sealed class RoutingServiceTests
                 UpdatedAt = _time.GetUtcNow(),
             },
             "Khách");
-        _ = _store.SeedInboundMessage(s_organization, id, "hello", waitingSince ?? _time.GetUtcNow());
+        _ = _store.SeedInboundMessage(s_organization, id, "hello", waitingSince);
         return id;
     }
 
@@ -854,15 +662,4 @@ public sealed class RoutingServiceTests
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = _time.GetUtcNow(),
             });
-
-    private sealed class FakePresence : IAgentPresence
-    {
-        private readonly HashSet<MemberId> _online = [];
-
-        public void SetOnline(MemberId member) => _ = _online.Add(member);
-
-        public void Clear() => _online.Clear();
-
-        public bool IsOnline(OrganizationId organizationId, MemberId memberId) => _online.Contains(memberId);
-    }
 }

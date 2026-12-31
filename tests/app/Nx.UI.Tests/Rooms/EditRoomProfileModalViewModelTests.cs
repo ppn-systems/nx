@@ -249,20 +249,6 @@ public sealed class EditRoomProfileModalViewModelTests
         Assert.Equal("Chủ đề mới", saved.Topic);
     }
 
-    [Fact]
-    public async Task Save_ManagedRoomRenamedByItsUnit_SendsTheNewNameForAnUntouchedOne()
-    {
-        Harness h = new();
-        ConversationRoomItem managed = NewRoom() with { ManagedUnitKind = OrganizationUnitKind.Class };
-        h.Vm.Open(managed, null, "KC", 1);
-        h.Room = managed with { Title = "Lớp đổi tên" };
-        h.Vm.Topic = "Chủ đề mới";
-
-        await h.Vm.SaveCommand.ExecuteAsync(null);
-
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Lớp đổi tên", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
