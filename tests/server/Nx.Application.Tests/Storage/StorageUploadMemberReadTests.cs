@@ -19,6 +19,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Storage;

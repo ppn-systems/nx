@@ -9,6 +9,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
 using Xunit;
 

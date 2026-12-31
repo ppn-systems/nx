@@ -10,9 +10,10 @@ using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Board;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Board;

@@ -5,9 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Contracts.Chat.Messages;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Server.TestDoubles.Chat;

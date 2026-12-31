@@ -9,11 +9,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Board;
+using Nx.Abstractions.Chat.Contacts;
+using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
-using Nx.Application.Chat;
+using Nx.Application.Chat.Board;
+using Nx.Application.Chat.Rooms;
 using Nx.Application.Storage;
 using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Board;
@@ -24,7 +27,10 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Board;
+using Nx.Domain.Chat.Contacts;
+using Nx.Domain.Chat.Messages;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Storage;
@@ -196,7 +202,7 @@ public sealed class DeletedRoomAccessTests
         IEnumerable<string> found = typeof(IRoomSyncService).Assembly.GetTypes()
             .Where(t => t.IsInterface
                 && t.Name.EndsWith("Service", StringComparison.Ordinal)
-                && (t.Namespace == typeof(IRoomSyncService).Namespace || t == typeof(IStorageService)))
+                && (t.Namespace!.StartsWith("Nx.Abstractions.Chat.", StringComparison.Ordinal) || t == typeof(IStorageService)))
             .SelectMany(t => t.GetMethods().Where(TakesARoom).Select(m => $"{t.Name}.{m.Name}"));
 
         Assert.Equal(
@@ -387,7 +393,7 @@ public sealed class DeletedRoomAccessTests
 
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 
-        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, Nx.Abstractions.Persistence.Chat.MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludedConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishRoomMessageChangedAsync(OrganizationId organizationId, MessageRecord message, Nx.Abstractions.Persistence.Chat.Messages.MessageHiddenMembers hiddenFrom, RoomTimelineEventKind kind, ulong? excludedConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task JoinAuthenticatedGroupsAsync(ulong connectionKey, OrganizationId organizationId, MemberId memberId, CancellationToken ct = default) => Task.CompletedTask;
 
@@ -407,7 +413,7 @@ public sealed class DeletedRoomAccessTests
 
         public Task PublishOwnPollVoteAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId, MessageId messageId, PollRecord poll, ulong exceptConnectionKey, CancellationToken ct = default) => Task.CompletedTask;
 
-        public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, Nx.Abstractions.Persistence.Chat.MessageHiddenMembers hiddenFrom, CancellationToken ct = default) => Task.CompletedTask;
+        public Task PublishPollChangedAsync(OrganizationId organizationId, RoomId roomId, MessageId messageId, PollRecord poll, Nx.Abstractions.Persistence.Chat.Messages.MessageHiddenMembers hiddenFrom, CancellationToken ct = default) => Task.CompletedTask;
 
         public Task DisconnectDeviceSessionAsync(OrganizationId organizationId, MemberId memberId, DeviceSessionId sessionId, Nx.Contracts.Identity.Sessions.SessionRevokeReason reason, CancellationToken ct = default) => Task.CompletedTask;
 

@@ -6,10 +6,12 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Contacts;
+using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Members;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

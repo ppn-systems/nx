@@ -8,7 +8,13 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Application.Chat.Board;
+using Nx.Application.Chat.Messages;
+using Nx.Application.Chat.Rooms;
+using Nx.Infrastructure.Persistence.Chat.Board;
+using Nx.Infrastructure.Persistence.Chat.Contacts;
+using Nx.Infrastructure.Persistence.Chat.Messages;
+using Nx.Infrastructure.Persistence.Chat.Rooms;
 
 namespace Nx.Host.Composition;
 

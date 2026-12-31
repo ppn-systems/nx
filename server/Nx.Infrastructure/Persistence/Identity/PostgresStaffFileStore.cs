@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Infrastructure.Persistence.Storage;
 
 namespace Nx.Infrastructure.Persistence.Identity;
 

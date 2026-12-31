@@ -15,6 +15,7 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Realtime;
 using NSubstitute;
+using Nx.Handlers.Realtime.Notifiers;
 using Xunit;
 
 namespace Nx.Host.Tests.Realtime;

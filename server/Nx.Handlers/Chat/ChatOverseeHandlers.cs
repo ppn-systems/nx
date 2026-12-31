@@ -6,7 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Rooms;
 using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Oversee.C2S;
 using Nx.Contracts.Chat.Oversee.S2C;

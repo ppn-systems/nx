@@ -5,13 +5,14 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Contacts;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Chat;
+using Nx.Abstractions.Persistence.Chat.Contacts;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 

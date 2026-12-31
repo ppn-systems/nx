@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Identity.Members;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Identifiers;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Contacts;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Contacts;

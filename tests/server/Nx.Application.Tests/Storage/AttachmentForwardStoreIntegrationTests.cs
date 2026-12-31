@@ -12,8 +12,8 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Retention;
+using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -54,7 +54,7 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, RoomId source, _, MemberId member, Guid sourceId) = await this.ArrangeAsync("facts", 2).ConfigureAwait(true);
         StorageObjectId objectId = new(sourceId);
-        Nx.Abstractions.Persistence.Chat.ChatStoreAppendRequest request = _db.Request(source, member, "with file");
+        Nx.Abstractions.Persistence.Chat.Messages.ChatStoreAppendRequest request = _db.Request(source, member, "with file");
         Guid clientId = request.ClientMessageId!.Value;
 
         AttachmentSendFacts? before = await _store.GetAttachmentSendFactsAsync(organization, objectId, member, clientId).ConfigureAwait(true);
@@ -63,7 +63,7 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
         Assert.False(before.AlreadySent);
         Assert.False(before.ReferencedByMessage);
 
-        Nx.Abstractions.Persistence.Chat.ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, request).ConfigureAwait(true);
+        Nx.Abstractions.Persistence.Chat.Messages.ChatStoreAppendResult sent = await _db.Timeline.AppendMessageAsync(organization, request).ConfigureAwait(true);
 
         AttachmentSendFacts? stored = await _store.GetAttachmentSendFactsAsync(organization, objectId, member, clientId).ConfigureAwait(true);
         Assert.True(stored!.AlreadySent);

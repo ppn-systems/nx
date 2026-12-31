@@ -3,12 +3,12 @@
 
 using System;
 using System.Threading.Tasks;
-using Nx.Abstractions.Chat;
+using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Xunit;
 

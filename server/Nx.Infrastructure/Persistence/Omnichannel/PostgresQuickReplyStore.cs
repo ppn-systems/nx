@@ -14,6 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Storage;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 

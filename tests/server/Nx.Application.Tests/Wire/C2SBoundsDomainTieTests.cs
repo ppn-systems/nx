@@ -36,6 +36,7 @@ using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Storage.C2S;
 using Nx.Domain.Chat;
+using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.QuickReplies;

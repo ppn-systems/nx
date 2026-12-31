@@ -9,13 +9,13 @@ using NSubstitute;
 using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
-using Nx.Application.Chat;
+using Nx.Application.Chat.Rooms;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity;
 using Xunit;
 

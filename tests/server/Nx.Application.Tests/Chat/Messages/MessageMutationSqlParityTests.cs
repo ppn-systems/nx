@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Chat.Messages;
-using Nx.Infrastructure.Persistence.Chat;
+using Nx.Infrastructure.Persistence.Chat.Messages;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Messages;

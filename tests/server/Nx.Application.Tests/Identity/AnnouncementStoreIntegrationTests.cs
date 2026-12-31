@@ -10,7 +10,7 @@ using Npgsql;
 using Nx.Application.Tests.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
-using Nx.Domain.Chat;
+using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Push;
