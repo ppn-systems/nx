@@ -5002,7 +5002,8 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
     });
     await page.waitForURL(/files\?kind=picture$/, { timeout: 15000 });
     await page.waitForSelector('#files-grid .file-mark--lock', { state: 'detached', timeout: 15000 });
-    const card = page.locator('#files-grid [data-card]').first();
+    // The run's other steps keep pictures of their own: this is the newest of the ones seeded here.
+    const card = page.locator('#files-grid [data-card]:has-text("Ảnh hoạt động thử")').first();
     await card.click();
     await page.waitForFunction(() => { const c = document.getElementById('files-picture'); return c && !c.hidden && c.width > 0; },
         null, { timeout: 30000 });
