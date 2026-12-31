@@ -25,14 +25,17 @@ public sealed class RowListBox : ListBox
     private static readonly object s_outgoing = new();
     private static readonly object s_note = new();
 
-    // The pointers that are down on the list.
-    private readonly HashSet<IPointer> _pressed = [];
+    // The pointers that are down on the list, with what they went down on.
+    private readonly Dictionary<IPointer, Visual> _pressed = [];
+
+    // Those whose row was given another item since.
+    private readonly HashSet<IPointer> _stale = [];
 
     /// <summary>Initializes a new <see cref="RowListBox"/>.</summary>
     public RowListBox()
     {
-        this.AddHandler(PointerPressedEvent, (_, e) => _ = _pressed.Add(e.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
-        this.AddHandler(PointerReleasedEvent, (_, e) => _ = _pressed.Remove(e.Pointer), RoutingStrategies.Tunnel, handledEventsToo: true);
+        this.AddHandler(PointerPressedEvent, this.OnAnyPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
+        this.AddHandler(PointerReleasedEvent, this.OnAnyReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
     /// <inheritdoc />
@@ -78,11 +81,12 @@ public sealed class RowListBox : ListBox
     protected override void ClearContainerForItemOverride(Control element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        foreach (IPointer pointer in _pressed)
+        foreach ((IPointer pointer, Visual source) in _pressed)
         {
-            // What was pressed must not be clicked, or held, as part of the next item.
-            if (pointer.Captured is Visual held && (held == element || element.IsVisualAncestorOf(held)))
+            // What was pressed must not be clicked, chosen or held as part of the next item.
+            if (source == element || element.IsVisualAncestorOf(source))
             {
+                _ = _stale.Add(pointer);
                 pointer.Capture(null);
             }
         }
@@ -97,6 +101,22 @@ public sealed class RowListBox : ListBox
         // Set, not cleared: a cleared one is inherited from the list.
         element.DataContext = null;
         element.ClearValue(IsSelectedProperty);
+    }
+
+    private void OnAnyPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _ = _stale.Remove(e.Pointer);
+        if (e.Source is Visual source)
+        {
+            _pressed[e.Pointer] = source;
+        }
+    }
+
+    // A lift over the row that now shows another item would choose that one.
+    private void OnAnyReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _ = _pressed.Remove(e.Pointer);
+        e.Handled |= _stale.Remove(e.Pointer);
     }
 
     private static void Close(Control part)

@@ -44,8 +44,13 @@ internal static class BubbleHold
         // show, a right click stays what it was.
         bubble.AddHandler(
             Control.ContextRequestedEvent,
-            (_, e) => e.Handled = !actions.IsEffectivelyVisible
-                && ShowMenu(actions, bubble, byFinger: pressed?.Type == PointerType.Touch),
+            (sender, e) =>
+            {
+                // A request of the pointer that went down on another message is dropped; one of the keyboard has no
+                // position.
+                e.Handled = (e.TryGetPosition(bubble, out _) && pressed is not null && !ReferenceEquals(bubble.DataContext, pressedFor))
+                    || (!actions.IsEffectivelyVisible && ShowMenu(actions, bubble, byFinger: pressed?.Type == PointerType.Touch));
+            },
             RoutingStrategies.Tunnel);
     }
 
