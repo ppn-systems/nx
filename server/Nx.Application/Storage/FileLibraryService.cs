@@ -12,6 +12,7 @@ using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Storage;
+using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Customers;
@@ -111,8 +112,8 @@ public sealed class FileLibraryService : IFileLibraryService
         }
 
         return rows.Count > limit
-            ? new LibraryListOutcome(OpStatus.Ok, [.. rows.Take(limit).Select(Masked)], true)
-            : new LibraryListOutcome(OpStatus.Ok, [.. rows.Select(Masked)], false);
+            ? new LibraryListOutcome(OpStatus.Ok, [.. rows.Take(limit).Select(r => Shown(context, r))], true)
+            : new LibraryListOutcome(OpStatus.Ok, [.. rows.Select(r => Shown(context, r))], false);
     }
 
     /// <inheritdoc />
@@ -135,7 +136,7 @@ public sealed class FileLibraryService : IFileLibraryService
         await _store
             .RecordAsync(organizationId, Audit(context, AuditAction.FileFiguresViewed, null, _time.GetUtcNow()), ct)
             .ConfigureAwait(false);
-        return new LibraryFiguresOutcome(OpStatus.Ok, Masked(snapshot.Sums), snapshot.ReadAt);
+        return new LibraryFiguresOutcome(OpStatus.Ok, Shown(context, snapshot.Sums), snapshot.ReadAt);
     }
 
     /// <inheritdoc />
@@ -163,6 +164,7 @@ public sealed class FileLibraryService : IFileLibraryService
         DateTimeOffset now = _time.GetUtcNow();
         Dictionary<Guid, OpStatus> answers = asked.ToDictionary(static id => id, static _ => OpStatus.NotFound);
         List<LibrarySource> given = [];
+        List<LibrarySource> refused = [];
         LibraryGrant? grant = null;
         bool written = false;
         try
@@ -177,9 +179,13 @@ public sealed class FileLibraryService : IFileLibraryService
                         List<LibrarySource> allowed = [];
                         foreach (LibrarySource source in found)
                         {
-                            // A staff record's file and an export are opened only by their own audited requests.
-                            if (source.Place is LibraryPlace.StaffRecord or LibraryPlace.DataExport
-                                || (intent == LibraryLinkIntent.Download && source.SharingBlocked))
+                            // Closed files, staff records and exports: refused to everyone, with nothing signed.
+                            if (!FileLibraryPolicy.MayOpen(source.Place, source.RoomKind, source.Purpose))
+                            {
+                                answers[source.ObjectId.Value] = OpStatus.Forbidden;
+                                refused.Add(source);
+                            }
+                            else if (intent == LibraryLinkIntent.Download && source.SharingBlocked)
                             {
                                 answers[source.ObjectId.Value] = OpStatus.Forbidden;
                             }
@@ -202,7 +208,7 @@ public sealed class FileLibraryService : IFileLibraryService
                             }
                         }
 
-                        return AuditLinks(context, intent, given, grant.ReportLimit, now);
+                        return AuditLinks(context, intent, given, refused, grant.ReportLimit, now);
                     },
                     ct)
                 .ConfigureAwait(false);
@@ -223,8 +229,18 @@ public sealed class FileLibraryService : IFileLibraryService
             OpStatus.Ok,
             [
                 .. asked.Select(id => links.TryGetValue(id, out StorageLink? link)
-                    ? new LibraryLinkResult(id, OpStatus.Ok, link.Url, named ? sources[id].FileName : string.Empty)
-                    : new LibraryLinkResult(id, sources.ContainsKey(id) ? OpStatus.Unavailable : answers[id], string.Empty, string.Empty)),
+                    ? new LibraryLinkResult(
+                        id,
+                        OpStatus.Ok,
+                        link.Url,
+                        named ? sources[id].FileName : string.Empty,
+                        named ? sources[id].GroupMemberName : string.Empty)
+                    : new LibraryLinkResult(
+                        id,
+                        sources.ContainsKey(id) ? OpStatus.Unavailable : answers[id],
+                        string.Empty,
+                        string.Empty,
+                        string.Empty)),
             ]);
     }
 
@@ -244,6 +260,7 @@ public sealed class FileLibraryService : IFileLibraryService
         RequestContext context,
         LibraryLinkIntent intent,
         List<LibrarySource> given,
+        List<LibrarySource> refused,
         bool limitReached,
         DateTimeOffset now)
     {
@@ -267,6 +284,12 @@ public sealed class FileLibraryService : IFileLibraryService
                 context, action, AuditDetail.LibraryFile(s.ObjectId.Value, s.MessageId, s.PlaceId), now, Member(s.SenderId))));
         }
 
+        if (refused.Count > 0)
+        {
+            rows.Add(Audit(
+                context, AuditAction.FileLinksGiven, AuditDetail.FileRefused([.. refused.Select(static s => s.ObjectId.Value)]), now));
+        }
+
         if (limitReached)
         {
             rows.Add(Audit(context, AuditAction.FileLinksGiven, AuditDetail.FileLimitReached(HourLimit), now));
@@ -286,21 +309,53 @@ public sealed class FileLibraryService : IFileLibraryService
         => AuditLogEntry.Create(context.OrganizationId, context.MemberId, action, now, targetMemberId: sender, detailJson: detail);
 
     // A customer's shown name is often their phone number, which a list does not show whole.
-    private static string Shown(string name)
+    private static string Masked(string name)
         => VietnamesePhoneDetector.TryDetect(name, out string phone) ? CustomerBookRules.MaskPhone(phone) : name;
 
-    private static LibraryFileRow Masked(LibraryFileRow row)
-        => row with
-        {
-            PlaceName = row.Place == LibraryPlace.Customer ? Shown(row.PlaceName) : row.PlaceName,
-            SenderName = row.SenderIsCustomer ? Shown(row.SenderName) : row.SenderName,
-        };
+    // A private channel is named only where the page of chat rooms would name it to the same member: with the right to
+    // administer rooms, and not once it is deleted.
+    private static bool MayName(RequestContext context, bool isDeleted)
+        => !isDeleted && RoomAdministrationPolicy.CanAdminister(context.Permissions);
 
-    private static LibraryFigures Masked(LibraryFigures figures)
+    private static LibraryFileRow Shown(RequestContext context, LibraryFileRow row)
+    {
+        LibraryFileRow shown = row with
+        {
+            PlaceName = row.Place == LibraryPlace.Customer ? Masked(row.PlaceName) : row.PlaceName,
+            SenderName = row.SenderIsCustomer ? Masked(row.SenderName) : row.SenderName,
+            MayOpen = FileLibraryPolicy.MayOpen(row.Place, row.RoomKind, row.Purpose),
+        };
+        if (!FileLibraryPolicy.IsClosed(row.Place, row.RoomKind, row.Purpose))
+        {
+            return shown;
+        }
+
+        // Of a closed file: who, when, kind and size. A 1-1 room has no name and no id here.
+        bool named = row.PlaceIsPrivate && MayName(context, row.PlaceIsDeleted);
+        return shown with
+        {
+            MessageId = Guid.Empty,
+            PlaceId = named ? row.PlaceId : Guid.Empty,
+            PlaceName = named ? row.PlaceName : string.Empty,
+            FileName = string.Empty,
+            ContentType = string.Empty,
+            Width = 0,
+            Height = 0,
+            HasText = false,
+            IsAlsoElsewhere = false,
+        };
+    }
+
+    private static LibraryFigures Shown(RequestContext context, LibraryFigures figures)
         => figures with
         {
-            Senders = [.. figures.Senders.Select(static s => s.IsCustomer ? s with { Name = Shown(s.Name) } : s)],
-            Places = [.. figures.Places.Select(static p => p.Place == LibraryPlace.Customer ? p with { Name = Shown(p.Name) } : p)],
+            Senders = [.. figures.Senders.Select(static s => s.IsCustomer ? s with { Name = Masked(s.Name) } : s)],
+            Places =
+            [
+                .. figures.Places.Select(p => p.Place == LibraryPlace.Customer
+                    ? p with { Name = Masked(p.Name) }
+                    : p.IsPrivate && !MayName(context, p.IsDeleted) ? p with { PlaceId = Guid.Empty, Name = string.Empty } : p),
+            ],
         };
 
     // What is not ready when the shared limit ends has no entry: the caller may ask again.

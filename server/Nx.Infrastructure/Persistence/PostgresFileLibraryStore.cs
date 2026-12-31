@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Storage;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -117,6 +118,10 @@ public sealed class PostgresFileLibraryStore : IFileLibraryStore
                             FileName = reader.GetString(17),
                             HasText = reader.GetBoolean(18),
                             IsAlsoElsewhere = reader.GetBoolean(19),
+                            RoomKind = Room(reader.GetInt32(20)),
+                            PlaceIsPrivate = Room(reader.GetInt32(20)) == RoomKind.PrivateChannel,
+                            Purpose = (StorageObjectPurpose)reader.GetInt32(21),
+                            SenderIsGroupMember = reader.GetBoolean(22),
                         });
                     }
                 }
@@ -165,6 +170,9 @@ public sealed class PostgresFileLibraryStore : IFileLibraryStore
                             ContentType = reader.GetString(7),
                             SizeBytes = reader.GetInt64(8),
                             FileName = reader.GetString(9),
+                            RoomKind = Room(reader.GetInt32(10)),
+                            Purpose = (StorageObjectPurpose)reader.GetInt32(11),
+                            GroupMemberName = reader.GetString(12),
                         });
                     }
                 }
@@ -222,15 +230,21 @@ public sealed class PostgresFileLibraryStore : IFileLibraryStore
                     else if (row == 2)
                     {
                         senderSums.Add(new LibrarySenderSum(
-                            reader.GetGuid(1), reader.GetString(4), reader.GetBoolean(6), reader.GetBoolean(7), count, bytes));
+                            reader.GetGuid(1),
+                            reader.GetString(4),
+                            reader.GetBoolean(6),
+                            reader.GetBoolean(7),
+                            reader.GetInt32(5) == 1,
+                            count,
+                            bytes));
                     }
                     else
                     {
                         placeSums.Add(new LibraryPlaceSum(
-                            reader.GetGuid(1),
+                            Id(reader, 1),
                             (LibraryPlace)reader.GetInt32(2),
                             reader.GetString(4),
-                            reader.GetString(5),
+                            Room(reader.GetInt32(5)) == RoomKind.PrivateChannel,
                             reader.GetBoolean(6),
                             reader.GetBoolean(7),
                             count,
@@ -317,6 +331,9 @@ public sealed class PostgresFileLibraryStore : IFileLibraryStore
                 (int)LibraryFileKind.Picture, (int)LibraryFileKind.Video, (int)LibraryFileKind.Audio,
                 (int)LibraryFileKind.Document,
             ];
+
+    private static RoomKind? Room(int kind)
+        => Enum.IsDefined((RoomKind)kind) ? (RoomKind)kind : null;
 
     private static Guid Id(NpgsqlDataReader reader, int column)
         => reader.IsDBNull(column) ? Guid.Empty : reader.GetGuid(column);

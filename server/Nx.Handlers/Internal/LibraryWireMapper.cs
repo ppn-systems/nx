@@ -44,12 +44,14 @@ internal static class LibraryWireMapper
             Kind = r.Kind,
             PlaceId = r.PlaceId,
             PlaceName = r.PlaceName,
+            PlaceIsPrivate = r.PlaceIsPrivate,
             PlaceIsArchived = r.PlaceIsArchived,
             PlaceIsDeleted = r.PlaceIsDeleted,
             SenderId = r.SenderId,
             SenderName = r.SenderName,
             SenderIsErased = r.SenderIsErased,
             SenderIsCustomer = r.SenderIsCustomer,
+            SenderIsGroupMember = r.SenderIsGroupMember,
             CreatedAtUnixMs = r.CreatedAtUtc.ToUnixTimeMilliseconds(),
             SizeBytes = r.SizeBytes,
             Width = r.Width,
@@ -58,6 +60,7 @@ internal static class LibraryWireMapper
             FileName = r.FileName,
             HasText = r.HasText,
             IsAlsoElsewhere = r.IsAlsoElsewhere,
+            MayOpen = r.MayOpen,
         })];
         reply.HasMore = outcome.HasMore;
     }
@@ -79,6 +82,7 @@ internal static class LibraryWireMapper
             Name = s.Name,
             IsErased = s.IsErased,
             IsCustomer = s.IsCustomer,
+            IsGroupMember = s.IsGroupMember,
             Count = s.Count,
             SizeBytes = s.SizeBytes,
         })];
@@ -87,7 +91,7 @@ internal static class LibraryWireMapper
             PlaceId = p.PlaceId,
             Place = p.Place,
             Name = p.Name,
-            OtherName = p.OtherName,
+            IsPrivate = p.IsPrivate,
             IsArchived = p.IsArchived,
             IsDeleted = p.IsDeleted,
             Count = p.Count,
@@ -105,6 +109,7 @@ internal static class LibraryWireMapper
             Status = l.Status,
             Url = l.Url,
             FileName = l.FileName,
+            SenderName = l.SenderName,
         })];
     }
 

@@ -50,12 +50,14 @@ public sealed record LibraryFileSnapshot(
     LibraryFileKind Kind,
     Guid PlaceId,
     string PlaceName,
+    bool PlaceIsPrivate,
     bool PlaceIsArchived,
     bool PlaceIsDeleted,
     Guid SenderId,
     string SenderName,
     bool SenderIsErased,
     bool SenderIsCustomer,
+    bool SenderIsGroupMember,
     long CreatedAtUnixMs,
     long SizeBytes,
     int Width,
@@ -63,7 +65,8 @@ public sealed record LibraryFileSnapshot(
     string ContentType,
     string FileName,
     bool HasText,
-    bool IsAlsoElsewhere)
+    bool IsAlsoElsewhere,
+    bool MayOpen)
 {
     /// <summary>The type's name only: what it holds is personal.</summary>
     public override string ToString() => nameof(LibraryFileSnapshot);
@@ -85,6 +88,7 @@ public sealed record LibrarySenderSnapshot(
     string Name,
     bool IsErased,
     bool IsCustomer,
+    bool IsGroupMember,
     long Count,
     long SizeBytes)
 {
@@ -97,7 +101,7 @@ public sealed record LibraryPlaceSnapshot(
     Guid PlaceId,
     LibraryPlace Place,
     string Name,
-    string OtherName,
+    bool IsPrivate,
     bool IsArchived,
     bool IsDeleted,
     long Count,
@@ -116,7 +120,7 @@ public sealed record LibraryFiguresSnapshot(
     long AsOfUnixMs);
 
 /// <summary>The answer for one file.</summary>
-public sealed record LibraryLinkSnapshot(Guid ObjectId, OpStatus Status, string Url, string FileName)
+public sealed record LibraryLinkSnapshot(Guid ObjectId, OpStatus Status, string Url, string FileName, string SenderName)
 {
     /// <summary>The type's name only: the URL is a credential and the file name is personal.</summary>
     public override string ToString() => nameof(LibraryLinkSnapshot);

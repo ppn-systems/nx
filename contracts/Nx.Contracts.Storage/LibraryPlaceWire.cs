@@ -6,7 +6,7 @@ using Nalix.Abstractions.Serialization;
 
 namespace Nx.Contracts.Storage;
 
-/// <summary>Files of one room or customer conversation.</summary>
+/// <summary>Files of one channel or customer conversation, or of all 1-1 rooms together.</summary>
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class LibraryPlaceWire
@@ -22,13 +22,13 @@ public sealed partial class LibraryPlaceWire
     [SerializeOrder(1)]
     public LibraryPlace Place { get; set; }
 
-    /// <summary>Name of the channel or conversation, or of one person of a 1-1 conversation.</summary>
+    /// <summary>Name of the channel or conversation; empty for the 1-1 rooms together and where the reader is not told.</summary>
     [SerializeOrder(2)]
     public string Name { get; set; } = string.Empty;
 
-    /// <summary>Name of the other person of a 1-1 conversation.</summary>
+    /// <summary>The channel is private.</summary>
     [SerializeOrder(3)]
-    public string OtherName { get; set; } = string.Empty;
+    public bool IsPrivate { get; set; }
 
     /// <summary>The channel is archived.</summary>
     [SerializeOrder(4)]

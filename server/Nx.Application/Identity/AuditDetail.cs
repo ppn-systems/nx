@@ -326,6 +326,27 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>Files whose links were refused: closed ones, staff records and exports.</summary>
+    public static string FileRefused(IReadOnlyList<Guid> objectIds)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("refusedCount", objectIds.Count);
+            w.WriteStartArray("objectIds");
+            for (int i = 0; i < objectIds.Count; i++)
+            {
+                w.WriteStringValue(objectIds[i]);
+            }
+
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     /// <summary>One file that was opened or downloaded. An empty id is left out.</summary>
     public static string LibraryFile(Guid objectId, Guid messageId, Guid placeId)
     {

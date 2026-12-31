@@ -33,7 +33,10 @@ internal static class FileLibrarySql
             ORDER BY visible DESC, m.created_at LIMIT 1) AS msg ON true
         LEFT JOIN LATERAL (
             SELECT x.id, x.conversation_id, x.sender_member_id, x.direction, COALESCE(x.body, '') <> '' AS has_text,
-                   x.attachment_file_name AS file_name, x.recalled_at IS NULL AS visible
+                   x.attachment_file_name AS file_name, x.recalled_at IS NULL AS visible, x.sender_display_name AS member_name,
+                   x.sender_provider_user_id IS NOT NULL AND EXISTS (
+                       SELECT 1 FROM omni_conversation AS g
+                       WHERE g.organization_id = $1 AND g.id = x.conversation_id AND g.kind = {ChannelConversationKindGroup}) AS by_member
             FROM omni_message AS x
             WHERE x.organization_id = $1 AND x.attachment_object_id = o.id AND msg.visible IS NOT TRUE
               AND o.purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
@@ -75,13 +78,19 @@ internal static class FileLibrarySql
                    k.place, {Kind} AS file_kind,
                    CASE WHEN msg.visible THEN msg.id WHEN om.visible THEN om.id END AS message_id,
                    CASE WHEN msg.visible THEN msg.room_id
-                        WHEN o.purpose = {StorageObjectPurposeRoomAvatar} THEN o.room_id END AS room_id,
+                        WHEN o.purpose = {StorageObjectPurposeRoomAvatar} THEN
+                            (SELECT a.id FROM room AS a WHERE a.organization_id = $1 AND a.avatar_object_id = o.id LIMIT 1)
+                        END AS room_id,
                    CASE WHEN msg.visible IS NOT TRUE AND om.visible THEN om.conversation_id END AS conversation_id,
                    CASE WHEN k.place IN ({LibraryPlaceStaffRecord}, {LibraryPlaceDataExport}) THEN NULL
                         WHEN msg.visible THEN msg.sender_id
                         WHEN om.visible THEN om.sender_member_id
                         ELSE o.uploader_id END AS member_id,
-                   COALESCE(msg.visible IS NOT TRUE AND om.visible AND om.direction = {MessageDirectionInbound}, false) AS from_customer,
+                   COALESCE(msg.visible IS NOT TRUE AND om.visible AND om.direction = {MessageDirectionInbound}
+                            AND NOT om.by_member, false) AS from_customer,
+                   COALESCE(msg.visible IS NOT TRUE AND om.visible AND om.direction = {MessageDirectionInbound}
+                            AND om.by_member, false) AS from_member, o.purpose,
+                   CASE WHEN msg.visible IS NOT TRUE AND om.visible AND om.by_member THEN om.member_name END AS member_name,
                    COALESCE(CASE WHEN msg.visible THEN msg.has_text ELSE om.has_text END, false) AS has_text
         """;
 
@@ -106,15 +115,17 @@ internal static class FileLibrarySql
     private const string PageHead = $"""
         SELECT p.id, p.message_id, p.place, p.file_kind, COALESCE(p.room_id, p.conversation_id),
                CASE WHEN p.conversation_id IS NOT NULL THEN COALESCE(ct.display_name, '')
-                    WHEN r.kind = {RoomKindDirect} THEN COALESCE(peer.display_name, '')
+                    WHEN r.kind = {RoomKindDirect} THEN ''
                     ELSE COALESCE(r.name, '') END,
                r.closed_at IS NOT NULL, r.archived_at IS NOT NULL, p.member_id,
-               CASE WHEN p.from_customer THEN COALESCE(ct.display_name, '') ELSE COALESCE(sender.display_name, '') END,
+               CASE WHEN p.from_customer THEN COALESCE(ct.display_name, '')
+                    WHEN p.from_member THEN '' ELSE COALESCE(sender.display_name, '') END,
                sender.erased_at IS NOT NULL, p.from_customer, p.created_at, p.size_bytes, p.image_width, p.image_height,
                p.content_type, p.file_name, p.has_text,
                EXISTS (SELECT 1 FROM storage_object AS e
                        WHERE e.organization_id = $1 AND e.object_key = p.object_key AND e.id <> p.id
-                         AND e.status = {StorageObjectStatusCommitted})
+                         AND e.status = {StorageObjectStatusCommitted}),
+               COALESCE(r.kind, 0)::int, p.purpose::int, p.from_member
         FROM (
         """;
 
@@ -122,8 +133,6 @@ internal static class FileLibrarySql
         ) AS p
         LEFT JOIN room AS r ON r.organization_id = $1 AND r.id = p.room_id
         LEFT JOIN member AS sender ON sender.organization_id = $1 AND sender.id = p.member_id
-        LEFT JOIN member AS peer ON peer.organization_id = $1
-            AND peer.id = CASE WHEN r.dm_low = p.member_id THEN r.dm_high ELSE r.dm_low END
         LEFT JOIN omni_conversation AS cv ON cv.organization_id = $1 AND cv.id = p.conversation_id
         LEFT JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = cv.contact_id
         """;
@@ -316,13 +325,15 @@ internal static class FileLibrarySql
     // $3 the files asked for.
     internal const string ListForLinks = $"""
         SELECT p.id, p.place, p.message_id, COALESCE(p.room_id, p.conversation_id), p.member_id, p.sharing_blocked,
-               p.object_key, p.content_type, p.size_bytes, p.file_name
+               p.object_key, p.content_type, p.size_bytes, p.file_name, COALESCE(r.kind, 0)::int, p.purpose::int,
+               COALESCE(p.member_name, '')
         FROM (
             SELECT {Picked}, COALESCE(msg.visible AND msg.sharing_blocked, false) AS sharing_blocked
             FROM storage_object AS o {Holders} {Place}
             WHERE o.organization_id = $1 AND o.status = {StorageObjectStatusCommitted} AND o.id = ANY($3)
               AND k.place <> {LibraryPlaceAny}
-        ) AS p;
+        ) AS p
+        LEFT JOIN room AS r ON r.organization_id = $1 AND r.id = p.room_id;
         """;
 
     // For the transaction of the figures only.
@@ -354,13 +365,16 @@ internal static class FileLibrarySql
                        WHEN msg.object_id IS NOT NULL OR om.object_id IS NOT NULL THEN {LibraryPlaceAny}
                        WHEN q.object_id IS NOT NULL THEN {LibraryPlaceCustomer}
                        ELSE {LibraryPlaceUnused} END AS place,
-                   CASE WHEN msg.visible THEN msg.room_id WHEN om.visible THEN om.conversation_id END AS place_id,
+                   -- All 1-1 rooms are one place: none of them is counted alone.
+                   CASE WHEN msg.visible THEN CASE WHEN msg.room_kind <> {RoomKindDirect} THEN msg.room_id END
+                        WHEN om.visible THEN om.conversation_id END AS place_id,
                    CASE WHEN o.purpose IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile}) THEN NULL
                         WHEN msg.visible THEN msg.sender_id
                         WHEN om.visible THEN om.sender_member_id
                         ELSE o.uploader_id END AS member_id,
                    CASE WHEN msg.visible IS NOT TRUE AND om.visible AND om.direction = {MessageDirectionInbound}
-                        THEN om.conversation_id END AS customer_conversation_id
+                        THEN om.conversation_id END AS customer_conversation_id,
+                   COALESCE(msg.visible IS NOT TRUE AND om.visible AND om.by_member, false) AS from_member
             FROM storage_object AS o
             LEFT JOIN (
                 SELECT m.attachment_object_id AS object_id, m.room_id, m.sender_id, r.kind AS room_kind,
@@ -370,8 +384,10 @@ internal static class FileLibrarySql
                 WHERE m.organization_id = $1 AND m.attachment_object_id IS NOT NULL) AS msg ON msg.object_id = o.id
             LEFT JOIN (
                 SELECT x.attachment_object_id AS object_id, x.conversation_id, x.sender_member_id, x.direction,
-                       x.recalled_at IS NULL AS visible
+                       x.recalled_at IS NULL AS visible,
+                       x.sender_provider_user_id IS NOT NULL AND g.kind = {ChannelConversationKindGroup} AS by_member
                 FROM omni_message AS x
+                JOIN omni_conversation AS g ON g.organization_id = $1 AND g.id = x.conversation_id
                 WHERE x.organization_id = $1 AND x.attachment_object_id IS NOT NULL) AS om ON om.object_id = o.id
             LEFT JOIN avatar AS a ON a.object_id = o.id
             LEFT JOIN kept AS q ON q.object_id = o.id
@@ -379,41 +395,38 @@ internal static class FileLibrarySql
         ),
         file AS (
             SELECT DISTINCT ON (p.object_key) p.size_bytes, p.file_kind, p.place, p.place_id,
-                   COALESCE(p.member_id, cv.contact_id) AS sender_id,
-                   p.member_id IS NULL AND cv.contact_id IS NOT NULL AS from_customer
+                   COALESCE(p.member_id, CASE WHEN p.from_member THEN p.customer_conversation_id ELSE cv.contact_id END) AS sender_id,
+                   p.member_id IS NULL AND cv.contact_id IS NOT NULL AND NOT p.from_member AS from_customer, p.from_member
             FROM placed AS p
             LEFT JOIN omni_conversation AS cv ON cv.organization_id = $1 AND cv.id = p.customer_conversation_id
             WHERE p.place <> {LibraryPlaceAny}
             ORDER BY p.object_key, p.created_at, p.id
         ),
         sums AS (
-            SELECT GROUPING(place, file_kind, sender_id, place_id) AS grouped, place, file_kind, sender_id, from_customer,
+            SELECT GROUPING(place, file_kind, sender_id, place_id) AS grouped, place, file_kind, sender_id, from_customer, from_member,
                    place_id, count(*) AS files, COALESCE(sum(size_bytes), 0)::bigint AS bytes
             FROM file
-            GROUP BY GROUPING SETS ((place, file_kind), (sender_id, from_customer), (place_id, place))
+            GROUP BY GROUPING SETS ((place, file_kind), (sender_id, from_customer, from_member), (place_id, place))
         )
-        SELECT 1 AS kind, NULL::uuid AS id, place, file_kind, ''::text AS name, ''::text AS other_name, false AS first_flag,
+        SELECT 1 AS kind, NULL::uuid AS id, place, file_kind, ''::text AS name, 0 AS detail, false AS first_flag,
                false AS second_flag, files, bytes
         FROM sums WHERE grouped = 3
         UNION ALL
         SELECT 2, t.sender_id, 0, 0,
-               COALESCE(CASE WHEN t.from_customer THEN c.display_name ELSE u.display_name END, ''), '',
-               u.erased_at IS NOT NULL, t.from_customer, t.files, t.bytes
-        FROM (SELECT sender_id, from_customer, files, bytes FROM sums WHERE grouped = 13 AND sender_id IS NOT NULL
+               COALESCE(CASE WHEN t.from_customer THEN c.display_name ELSE u.display_name END, ''),
+               t.from_member::int, u.erased_at IS NOT NULL, t.from_customer, t.files, t.bytes
+        FROM (SELECT sender_id, from_customer, from_member, files, bytes FROM sums WHERE grouped = 13 AND sender_id IS NOT NULL
               ORDER BY bytes DESC, sender_id LIMIT $3) AS t
-        LEFT JOIN member AS u ON u.organization_id = $1 AND u.id = t.sender_id AND NOT t.from_customer
+        LEFT JOIN member AS u ON u.organization_id = $1 AND u.id = t.sender_id AND NOT t.from_customer AND NOT t.from_member
         LEFT JOIN omni_contact AS c ON c.organization_id = $1 AND c.id = t.sender_id AND t.from_customer
         UNION ALL
         SELECT 3, t.place_id, t.place, 0,
-               CASE WHEN t.place = {LibraryPlaceCustomer} THEN COALESCE(c.display_name, '')
-                    WHEN r.kind = {RoomKindDirect} THEN COALESCE(low.display_name, '')
-                    ELSE COALESCE(r.name, '') END,
-               COALESCE(high.display_name, ''), r.closed_at IS NOT NULL, r.archived_at IS NOT NULL, t.files, t.bytes
-        FROM (SELECT place_id, place, files, bytes FROM sums WHERE grouped = 6 AND place_id IS NOT NULL
+               CASE WHEN t.place = {LibraryPlaceCustomer} THEN COALESCE(c.display_name, '') ELSE COALESCE(r.name, '') END,
+               COALESCE(r.kind, 0)::int, r.closed_at IS NOT NULL, r.archived_at IS NOT NULL, t.files, t.bytes
+        FROM (SELECT place_id, place, files, bytes FROM sums
+              WHERE grouped = 6 AND (place_id IS NOT NULL OR place = {LibraryPlaceDirect})
               ORDER BY bytes DESC, place_id LIMIT $4) AS t
         LEFT JOIN room AS r ON r.organization_id = $1 AND r.id = t.place_id
-        LEFT JOIN member AS low ON low.organization_id = $1 AND low.id = r.dm_low
-        LEFT JOIN member AS high ON high.organization_id = $1 AND high.id = r.dm_high
         LEFT JOIN omni_conversation AS cv ON cv.organization_id = $1 AND cv.id = t.place_id
         LEFT JOIN omni_contact AS c ON c.organization_id = $1 AND c.id = cv.contact_id
         ORDER BY kind, bytes DESC, id, place, file_kind;

@@ -22,9 +22,9 @@ public sealed record LibraryListOutcome(OpStatus Status, IReadOnlyList<LibraryFi
 public sealed record LibraryFiguresOutcome(OpStatus Status, LibraryFigures? Figures, DateTimeOffset ReadAt);
 
 /// <summary>The answer for one file of a link request.</summary>
-public sealed record LibraryLinkResult(Guid ObjectId, OpStatus Status, string Url, string FileName)
+public sealed record LibraryLinkResult(Guid ObjectId, OpStatus Status, string Url, string FileName, string SenderName)
 {
-    /// <summary>The type's name only: the URL is a credential and the file name is personal.</summary>
+    /// <summary>The type's name only: the URL is a credential and the names are personal.</summary>
     public override string ToString() => nameof(LibraryLinkResult);
 }
 

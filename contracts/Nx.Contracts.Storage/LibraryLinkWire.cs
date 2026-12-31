@@ -30,4 +30,8 @@ public sealed partial class LibraryLinkWire
     /// <summary>File name, when opening or downloading.</summary>
     [SerializeOrder(3)]
     public string FileName { get; set; } = string.Empty;
+
+    /// <summary>Name of the group chat member who sent it, when opening or downloading.</summary>
+    [SerializeOrder(4)]
+    public string SenderName { get; set; } = string.Empty;
 }

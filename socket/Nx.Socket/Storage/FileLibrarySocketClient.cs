@@ -85,12 +85,14 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
                 f.Kind,
                 f.PlaceId,
                 f.PlaceName,
+                f.PlaceIsPrivate,
                 f.PlaceIsArchived,
                 f.PlaceIsDeleted,
                 f.SenderId,
                 f.SenderName,
                 f.SenderIsErased,
                 f.SenderIsCustomer,
+                f.SenderIsGroupMember,
                 f.CreatedAtUnixMs,
                 f.SizeBytes,
                 f.Width,
@@ -98,7 +100,8 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
                 f.ContentType,
                 f.FileName,
                 f.HasText,
-                f.IsAlsoElsewhere))],
+                f.IsAlsoElsewhere,
+                f.MayOpen))],
             reply.HasMore);
 
     internal static LibraryFiguresSnapshot ToFigures(RequestLibraryFiguresReply reply)
@@ -114,13 +117,14 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
                 s.Name,
                 s.IsErased,
                 s.IsCustomer,
+                s.IsGroupMember,
                 s.Count,
                 s.SizeBytes))],
             [.. reply.Places.Select(static p => new LibraryPlaceSnapshot(
                 p.PlaceId,
                 p.Place,
                 p.Name,
-                p.OtherName,
+                p.IsPrivate,
                 p.IsArchived,
                 p.IsDeleted,
                 p.Count,
@@ -128,5 +132,5 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
             reply.AsOfUnixMs);
 
     internal static LibraryLinksSnapshot ToLinks(RequestLibraryLinksReply reply)
-        => new(reply.Status, [.. reply.Links.Select(static l => new LibraryLinkSnapshot(l.ObjectId, l.Status, l.Url, l.FileName))]);
+        => new(reply.Status, [.. reply.Links.Select(static l => new LibraryLinkSnapshot(l.ObjectId, l.Status, l.Url, l.FileName, l.SenderName))]);
 }

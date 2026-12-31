@@ -30,11 +30,15 @@ public sealed partial class LibrarySenderWire
     [SerializeOrder(3)]
     public bool IsCustomer { get; set; }
 
-    /// <summary>Files.</summary>
+    /// <summary>The files of the members of one customer group chat, who are not named.</summary>
     [SerializeOrder(4)]
+    public bool IsGroupMember { get; set; }
+
+    /// <summary>Files.</summary>
+    [SerializeOrder(5)]
     public long Count { get; set; }
 
     /// <summary>Their stored bytes.</summary>
-    [SerializeOrder(5)]
+    [SerializeOrder(6)]
     public long SizeBytes { get; set; }
 }

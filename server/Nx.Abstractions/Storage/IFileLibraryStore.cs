@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -69,6 +70,9 @@ public sealed record LibraryFileRow
     /// <summary>Name of the place (never logged).</summary>
     public string PlaceName { get; init; } = string.Empty;
 
+    /// <summary>The place is a private channel.</summary>
+    public bool PlaceIsPrivate { get; init; }
+
     /// <summary>The channel is archived.</summary>
     public bool PlaceIsArchived { get; init; }
 
@@ -86,6 +90,18 @@ public sealed record LibraryFileRow
 
     /// <summary>A customer sent it.</summary>
     public bool SenderIsCustomer { get; init; }
+
+    /// <summary>A member of a customer group chat sent it, who is not named here.</summary>
+    public bool SenderIsGroupMember { get; init; }
+
+    /// <summary>Kind of the room as it is now, or <see langword="null"/> when there is no room of a known kind.</summary>
+    public RoomKind? RoomKind { get; init; }
+
+    /// <summary>What the file was stored for.</summary>
+    public required StorageObjectPurpose Purpose { get; init; }
+
+    /// <summary>The library may give a link to it.</summary>
+    public bool MayOpen { get; init; }
 
     /// <summary>When the file was stored.</summary>
     public required DateTimeOffset CreatedAtUtc { get; init; }
@@ -136,6 +152,15 @@ public sealed record LibrarySource
     /// <summary>The room forbids sharing.</summary>
     public bool SharingBlocked { get; init; }
 
+    /// <summary>Kind of the room as it is now, or <see langword="null"/> when there is no room of a known kind.</summary>
+    public RoomKind? RoomKind { get; init; }
+
+    /// <summary>What the file was stored for.</summary>
+    public required StorageObjectPurpose Purpose { get; init; }
+
+    /// <summary>Name of the group chat member who sent it (never logged), or empty.</summary>
+    public string GroupMemberName { get; init; } = string.Empty;
+
     /// <summary>Key in the object store (never logged).</summary>
     public required string ObjectKey { get; init; }
 
@@ -156,14 +181,21 @@ public sealed record LibrarySource
 public sealed record LibraryTotal(LibraryPlace Place, LibraryFileKind Kind, long Count, long SizeBytes);
 
 /// <summary>Files of one sender.</summary>
-public sealed record LibrarySenderSum(Guid SenderId, string Name, bool IsErased, bool IsCustomer, long Count, long SizeBytes);
+public sealed record LibrarySenderSum(
+    Guid SenderId,
+    string Name,
+    bool IsErased,
+    bool IsCustomer,
+    bool IsGroupMember,
+    long Count,
+    long SizeBytes);
 
-/// <summary>Files of one room or customer conversation.</summary>
+/// <summary>Files of one channel or customer conversation, or of all 1-1 rooms together.</summary>
 public sealed record LibraryPlaceSum(
     Guid PlaceId,
     LibraryPlace Place,
     string Name,
-    string OtherName,
+    bool IsPrivate,
     bool IsArchived,
     bool IsDeleted,
     long Count,
