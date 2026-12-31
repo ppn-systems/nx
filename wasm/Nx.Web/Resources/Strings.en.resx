@@ -81,6 +81,7 @@
   <data name="Common_Close" xml:space="preserve"><value>Close</value></data>
   <data name="Members_Filter" xml:space="preserve"><value>Search by name or email</value></data>
   <data name="Members_Name" xml:space="preserve"><value>Name</value></data>
+  <data name="Members_ShowMore" xml:space="preserve"><value>Show more</value></data>
   <data name="Members_Email" xml:space="preserve"><value>Email</value></data>
   <data name="Members_Add" xml:space="preserve"><value>Add employee</value></data>
   <data name="Members_Roles" xml:space="preserve"><value>Roles</value></data>
