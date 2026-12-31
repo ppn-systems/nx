@@ -3873,6 +3873,9 @@
   <data name="ContactsFriendsNoneText" xml:space="preserve">
     <value>No friends yet.</value>
   </data>
+  <data name="ContactsLoadFailed" xml:space="preserve">
+    <value>Couldn’t load your contacts.</value>
+  </data>
   <data name="ContactsGroupsNoneText" xml:space="preserve">
     <value>You are in no group yet.</value>
   </data>

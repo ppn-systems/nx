@@ -18,6 +18,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.PictureScene;
 
 namespace Nx.UI.Tests.Omnichannel;
 

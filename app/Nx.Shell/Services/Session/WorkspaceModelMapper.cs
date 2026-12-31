@@ -24,7 +24,7 @@ internal static class WorkspaceModelMapper
         Guid currentMemberId,
         string currentDisplayName,
         LocalizationService loc)
-        => new(MapMessage(s, currentMemberId, currentDisplayName, loc), s.ModSeq, s.ExpiresAtUnixMs);
+        => new(MapMessage(s, currentMemberId, currentDisplayName, loc), s.ModSeq);
 
     public static ChatMessageItem MapMessage(
         ChatMessageSnapshot s,

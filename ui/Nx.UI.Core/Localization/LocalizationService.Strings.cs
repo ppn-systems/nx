@@ -2638,6 +2638,9 @@ public sealed partial class LocalizationService
     /// <summary>Localized <c>ContactsFriendsNoneText</c>.</summary>
     public string ContactsFriendsNoneText => this.Get(nameof(this.ContactsFriendsNoneText));
 
+    /// <summary>Localized <c>ContactsLoadFailed</c>.</summary>
+    public string ContactsLoadFailed => this.Get(nameof(this.ContactsLoadFailed));
+
     /// <summary>Localized <c>ContactsGroupsNoneText</c>.</summary>
     public string ContactsGroupsNoneText => this.Get(nameof(this.ContactsGroupsNoneText));
 

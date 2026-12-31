@@ -128,3 +128,14 @@ public sealed record LibraryLinkSnapshot(Guid ObjectId, OpStatus Status, string 
 
 /// <summary>The answers of a link request.</summary>
 public sealed record LibraryLinksSnapshot(OpStatus Status, IReadOnlyList<LibraryLinkSnapshot> Links);
+
+/// <summary>What happened to one file of a deletion.</summary>
+public sealed record LibraryDeletionItemSnapshot(Guid ObjectId, OpStatus Status);
+
+/// <summary>The answer of a deletion.</summary>
+public sealed record LibraryDeletionSnapshot(
+    OpStatus Status,
+    IReadOnlyList<LibraryDeletionItemSnapshot> Items,
+    int CopiesDeleted,
+    long FreedBytes,
+    bool KeptElsewhere);

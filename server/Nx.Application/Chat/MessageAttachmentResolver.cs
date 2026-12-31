@@ -18,8 +18,12 @@ namespace Nx.Application.Chat;
 
 /// <summary>
 /// Outcome of resolving the attachment of a send: <see cref="Attachment"/> is meaningful only when <see cref="Status"/> is <see cref="OpStatus.Ok"/>.
+/// <see cref="ForwardedObjectId"/> names the object a forward was made from.
 /// </summary>
-internal readonly record struct MessageAttachmentResolution(OpStatus Status, StorageObjectRecord? Attachment);
+internal readonly record struct MessageAttachmentResolution(
+    OpStatus Status,
+    StorageObjectRecord? Attachment,
+    StorageObjectId? ForwardedObjectId = null);
 
 /// <summary>
 /// Resolves the storage object a new message may carry, including authorizing and cloning an object forwarded from another message.
@@ -169,6 +173,6 @@ internal sealed class MessageAttachmentResolver
             return Refused(OpStatus.Invalid);
         }
 
-        return new MessageAttachmentResolution(OpStatus.Ok, clone);
+        return new MessageAttachmentResolution(OpStatus.Ok, clone, referenced.Id);
     }
 }

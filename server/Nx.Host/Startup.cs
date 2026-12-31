@@ -66,7 +66,8 @@ internal static class Startup
         ICustomerBookService? customerBookService = null,
         Func<IChannelPollService>? omniPollFactory = null,
         Func<IChannelPollActionService>? omniPollActionFactory = null,
-        Func<IChannelFriendInviteService>? omniFriendInviteFactory = null)
+        Func<IChannelFriendInviteService>? omniFriendInviteFactory = null,
+        Func<IRealtimePublisher, IMemberPermissionResolver, IFileDeletionService>? fileDeletionFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -127,6 +128,10 @@ internal static class Startup
         IEgressProxyService? omniProxyService = omniProxyFactory?.Invoke();
         IDataSubjectService? dataSubjectService = dataSubjectFactory is not null ? dataSubjectFactory(realtimePublisher) : null;
 
+        IFileDeletionService? fileDeletionService = fileDeletionFactory is not null && identityServices is not null
+            ? fileDeletionFactory(realtimePublisher, identityServices.PermissionResolver)
+            : null;
+
         HostServices services = new()
         {
             Identity = identityServices,
@@ -134,6 +139,7 @@ internal static class Startup
             Storage = storageService,
             StorageUsage = storageUsageService,
             FileLibrary = fileLibraryService,
+            FileDeletion = fileDeletionService,
             Omnichannel = omnichannelService,
             CareReports = careReportService,
             CustomerList = customerListService,

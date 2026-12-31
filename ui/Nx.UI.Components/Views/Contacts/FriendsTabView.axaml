@@ -5,6 +5,7 @@
              xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Contacts"
              x:Class="Nx.UI.Components.Views.Contacts.FriendsTabView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
@@ -52,7 +53,7 @@
         <!-- A phone says the tab's name in its tab bar, so not again here. -->
         <TextBlock Grid.Row="0"
                    IsVisible="{Binding !Navigation.IsCompactLayout}"
-                   Text="{Binding Contacts.Friends.FriendsHeaderText}"
+                   Text="{Binding Contacts.FriendsHeading}"
                    FontSize="13.5"
                    FontWeight="SemiBold"
                    Margin="0,0,0,14"
@@ -156,7 +157,7 @@
         <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
             <Grid Grid.Column="0">
                 <TextBlock Text="{Binding L.ContactsFriendsNoneText}"
-                           IsVisible="{Binding Contacts.Friends.HasNoFriends}"
+                           IsVisible="{Binding Contacts.SaysNoFriends}"
                            FontSize="13"
                            Margin="0,24"
                            TextWrapping="Wrap"
@@ -171,6 +172,10 @@
                            VerticalAlignment="Top"
                            HorizontalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextMuted}" />
+
+                <parts:ContactsLoadStateView IsSkeleton="True"
+                                             IsLoading="{Binding Contacts.ShowsFriendsLoading}"
+                                             IsFailed="{Binding Contacts.IsLoadFailed}" />
 
                 <ListBox x:Name="FriendsListBox"
                          ItemsSource="{Binding Contacts.Friends.FriendRows}"

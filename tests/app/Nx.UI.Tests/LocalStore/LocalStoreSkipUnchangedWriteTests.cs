@@ -57,14 +57,14 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
     {
         SqliteLocalWorkspaceStore store = this._store!;
         List<ConversationRoomItem> rooms = [Room("a"), Room("b")];
-        await store.ReplaceRoomsAsync(rooms).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
         long baseline = this.LogCount();
         Assert.Equal(2L, baseline);
 
-        await store.ReplaceRoomsAsync([Room("a", rooms[0].RoomId), Room("b", rooms[1].RoomId)]).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([Room("a", rooms[0].RoomId), Room("b", rooms[1].RoomId)]).ConfigureAwait(true);
         Assert.Equal(baseline, this.LogCount());
 
-        await store.ReplaceRoomsAsync([Room("a", rooms[0].RoomId), Room("b changed", rooms[1].RoomId)]).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([Room("a", rooms[0].RoomId), Room("b changed", rooms[1].RoomId)]).ConfigureAwait(true);
         Assert.Equal(baseline + 1, this.LogCount());
     }
 
@@ -74,16 +74,16 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "hello");
-        await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5)]).ConfigureAwait(true);
         long baseline = this.LogCount();
 
-        await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5)]).ConfigureAwait(true);
         Assert.Equal(baseline, this.LogCount());
 
-        await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "edited" }, 6, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "edited" }, 6)]).ConfigureAwait(true);
         Assert.Equal(baseline + 1, this.LogCount());
 
-        await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "stale" }, 4, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "stale" }, 4)]).ConfigureAwait(true);
         Assert.Equal(baseline + 1, this.LogCount());
     }
 
@@ -93,13 +93,13 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "hello");
-        await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5)]).ConfigureAwait(true);
         long baseline = this.LogCount();
 
-        await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "edited same mod" }, 5, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "edited same mod" }, 5)]).ConfigureAwait(true);
         Assert.Equal(baseline + 1, this.LogCount());
 
-        await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "edited same mod" }, 5, 99_000)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage((message with { Body = "edited same mod" }).EndingAt(99_000), 5)]).ConfigureAwait(true);
         Assert.Equal(baseline + 2, this.LogCount());
     }
 

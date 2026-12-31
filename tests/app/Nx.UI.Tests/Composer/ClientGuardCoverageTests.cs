@@ -71,6 +71,7 @@ public sealed class ClientGuardCoverageTests
         ["GetInboxCounts.MaxChannelAccountIds"] = "no account is sent; the filter bar reads every account",
         ["ListCustomerBook.MaxTagIds"] = "no screen sends it yet; prompts 704 and 705 build the filter of the book of customers, add the client limit and remove this entry",
         ["ListCustomerBook.MaxChannelAccountIds"] = "no screen sends it yet; prompts 704 and 705 build the filter of the book of customers, add the client limit and remove this entry",
+        ["DeleteLibraryFiles.MaxObjectIds"] = "only the Blazor portal is to send it, from the page of the file library (prompt 802), in batches of at most that many; not guarded by ComposerLimits",
         ["RequestLibraryLinks.MaxObjectIds"] = "only the Blazor portal sends it, from the page of the file library (prompt 801), in batches of that many; not guarded by ComposerLimits",
         ["GiveSignIn.MaxRoleGrants"] = "only the Blazor portal sends it; not guarded by ComposerLimits",
         ["ImportCustomers.MaxLines"] = "only the Blazor portal sends it, in packets of that many; not guarded by ComposerLimits",

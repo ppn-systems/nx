@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -146,8 +147,10 @@ public sealed class ConnectorRunLoopTests
         await waiting.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         // The budget timer is registered right after whenIdle returns; advance the fake clock until it fires (no real sleeping).
+        long started = Stopwatch.GetTimestamp();
         while (!run.IsCompleted)
         {
+            Assert.True(Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(30), "The loop did not stop at its budget within 30 s.");
             time.Advance(ShutdownTiming.RunBudget);
             await Task.Yield();
         }

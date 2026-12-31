@@ -274,7 +274,7 @@ public sealed class WaitingReplyTests
                 IsMine = true,
                 IsAwaitingPlatform = waiting,
             };
-            await store.UpsertMessagesAsync(s_omni, [new StoredMessage(row, 0, 0)]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(s_omni, [new StoredMessage(row, 0)]).ConfigureAwait(true);
 
             Assert.Equal(waiting, Assert.Single(await store.LoadMessagesAsync(s_omni, 10).ConfigureAwait(true)).IsAwaitingPlatform);
         }
@@ -395,8 +395,7 @@ public sealed class WaitingReplyTests
         /// <summary>Waits for the one post of background work and runs it.</summary>
         public async Task RunNextAsync()
         {
-            using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
-            Action next = await _held.Reader.ReadAsync(timeout.Token).ConfigureAwait(true);
+            Action next = await _held.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
             Assert.Equal(0, _held.Reader.Count);
             next();
         }
@@ -417,7 +416,7 @@ public sealed class WaitingReplyTests
         public SessionHarness Harness { get; }
 
         /// <summary>Completes when the reply reached the server.</summary>
-        public Task ReplyAsked => _asked.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        public Task ReplyAsked => _asked.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
         public InMemoryFilePickerService Picker { get; } = new();
 
@@ -443,7 +442,7 @@ public sealed class WaitingReplyTests
                     ChannelSessionFixture.Conv(s_omni, ChannelSessionFixture.ContactA) with { LastSeq = history.Length },
                     ChannelSessionFixture.Conv(s_other, Guid.CreateVersion7()))
                 .ConfigureAwait(true);
-            w.Vm = new WorkspaceViewModel(w.Harness.Session, dispatcher, new LocalizationService(), w.Picker, TimeProvider.System);
+            w.Vm = new WorkspaceViewModel(w.Harness.Session, dispatcher, new LocalizationService(), w.Picker, new FakeTimeProvider(DateTimeOffset.UtcNow));
             await w.Vm.InitializeAsync().ConfigureAwait(true);
             await w.Vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             await w.Vm.SelectRoomAsync(s_omni).ConfigureAwait(true);

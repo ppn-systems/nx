@@ -81,7 +81,7 @@ internal sealed class ChatReactionSessionService
         List<ReactionSummaryItem> updated = Apply(current, mine, remove ? null : canonical);
         try
         {
-            await _store.UpsertMessagesAsync(roomId, [new StoredMessage(message with { Reactions = updated }, message.ModSeq, 0)], ct).ConfigureAwait(false);
+            await _store.UpsertMessagesAsync(roomId, [new StoredMessage(message with { Reactions = updated }, message.ModSeq)], ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

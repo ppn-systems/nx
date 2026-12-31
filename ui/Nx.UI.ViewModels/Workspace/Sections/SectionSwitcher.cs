@@ -245,7 +245,7 @@ internal sealed class SectionSwitcher : IDisposable
 
         if (section == WorkspaceSection.Contacts)
         {
-            await _contacts.RefreshAsync().ConfigureAwait(true);
+            await _contacts.ReadForPageAsync().ConfigureAwait(true);
             return;
         }
 

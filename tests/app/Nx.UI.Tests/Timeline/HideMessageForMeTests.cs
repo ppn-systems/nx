@@ -48,7 +48,7 @@ public sealed class HideMessageForMeTests
         string path = Path.Combine(dir, "scope", "workspace.db");
         Guid room = Guid.NewGuid();
         Guid[] ids = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
-        StoredMessage[] rows = [.. ids.Select((id, i) => new StoredMessage(Message(room, id, i + 1), i + 1, 0))];
+        StoredMessage[] rows = [.. ids.Select((id, i) => new StoredMessage(Message(room, id, i + 1), i + 1))];
         try
         {
             SqliteLocalWorkspaceStore sqlite = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
@@ -133,7 +133,7 @@ public sealed class HideMessageForMeTests
         _ = socket.Messages.HideMessageForMeAsync(room, ok, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = socket.Messages.HideMessageForMeAsync(room, denied, Arg.Any<CancellationToken>()).Returns(OpStatus.NotFound);
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
-        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, ok, 1), 1, 0), new StoredMessage(Message(room, denied, 2), 2, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, ok, 1), 1), new StoredMessage(Message(room, denied, 2), 2)]).ConfigureAwait(true);
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         RoomManagementSessionService service = new(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store, static (_, _) => { });

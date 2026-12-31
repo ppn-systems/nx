@@ -14,12 +14,12 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.PictureScene;
 
 namespace Nx.UI.Tests.Omnichannel;
 
@@ -52,7 +52,7 @@ public sealed class InboxFilterViewModelTests
 
     private async Task<SectionScene> StartAsync(int customerRooms = 3, string[]? permissions = null, Action<SectionScene>? arrange = null)
     {
-        SectionScene scene = new(1, customerRooms, 1, new SynchronousUIDispatcher(), inbox: _inbox);
+        SectionScene scene = new(1, customerRooms, 1, new SingleThreadUIDispatcher(), inbox: _inbox);
         if (permissions is not null)
         {
             _ = scene.Session.OmnichannelPermissions.Returns(Granted(permissions));
@@ -90,19 +90,9 @@ public sealed class InboxFilterViewModelTests
     private static long Unix(string utc)
         => DateTimeOffset.Parse(utc, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal).ToUnixTimeMilliseconds();
 
-    private static async Task UntilAsync(Func<bool> done)
-    {
-        for (int i = 0; i < 500 && !done(); i++)
-        {
-            await Task.Delay(10).ConfigureAwait(true);
-        }
-
-        Assert.True(done());
-    }
-
     private InboxFilter Asked => _inbox.Reads[^1].Filter;
 
-    [Fact]
+    [SingleThreadFact]
     public async Task EachFilter_ReachesTheRequest()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -149,7 +139,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AColleague_IsSearched_ChosenAndSent_AndTheMemberIsNotAmongThem()
     {
         SectionScene scene = await this.StartAsync(
@@ -185,7 +175,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ThreeFiltersTogether_AreAskedInOneRequest_AndCountedOnTheButton()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -212,7 +202,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TheAnswerOfAnOlderWish_DoesNotLand()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -227,13 +217,13 @@ public sealed class InboxFilterViewModelTests
             Assert.Equal([Id(8)], Rows(scene));
 
             held.SetResult();
-            await Task.Delay(20).ConfigureAwait(true);
+            await Task.Yield();
 
             Assert.Equal([Id(8)], Rows(scene));
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task APushBetweenRequestAndAnswer_WinsOverTheAnswer()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -254,7 +244,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AConversationThatStopsMatching_Leaves_ButTheOneOnScreenStaysUntilAnotherIsOpened()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -275,7 +265,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task APushedConversation_ThatMatches_IsInsertedByTime_OrMovedUp(bool known)
@@ -293,7 +283,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task APushedConversation_BelowTheRowsRead_WaitsForItsPage()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -308,7 +298,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task APush_UnderAFilterOnlyTheServerCanDecide_IsReadAgain_AtMostOnceInTwoSeconds()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -329,13 +319,20 @@ public sealed class InboxFilterViewModelTests
             await UntilAsync(() => _inbox.Reads.Count == 2).ConfigureAwait(true);
             await UntilAsync(() => Rows(scene).SequenceEqual([Id(2)])).ConfigureAwait(true);
 
-            scene.Time.Advance(TimeSpan.FromSeconds(10));
-            await Task.Delay(20).ConfigureAwait(true);
+            // The next push waits for the two seconds after that re-read.
+            Push(scene, Unread(9));
+            scene.Time.AssertNoTimerFires(TimeSpan.FromSeconds(1));
             Assert.Equal(2, _inbox.Reads.Count);
+            scene.Time.Advance(TimeSpan.FromSeconds(1));
+            await UntilAsync(() => _inbox.Reads.Count == 3).ConfigureAwait(true);
+
+            // Up to just short of the numbers' own timer: nothing more was pushed, so nothing more is read.
+            scene.Time.AssertNoTimerFires(TimeSpan.FromSeconds(5.9));
+            Assert.Equal(3, _inbox.Reads.Count);
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ARereadThatDropsTheConversationOnScreen_KeepsItUntilAnotherIsOpened()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -358,7 +355,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task Paging_ReadsOnAfterTheKey_ShowsNoneTwice_AndReadsAsManyAgain()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -386,7 +383,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task APageOfAnOlderWish_NeverLands()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -409,7 +406,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task UntilTheServerAnswers_WhatTheDeviceCanDecideShows_AndStaysWithARetryWithoutAnAnswer()
     {
         SectionScene scene = await this.StartAsync(arrange: static s => s.Rooms[s.Rooms.FindIndex(r => r.RoomId == Id(1))] = Unread(1)).ConfigureAwait(true);
@@ -440,7 +437,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task WithNothingToShow_TheEmptyStateSaysThereIsNoAnswer_AndItsRetryAsksAgain()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -470,7 +467,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ClearingTheEmptyState_AlsoTakesThePanelsChoicesAway()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -486,7 +483,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TheRowsKeepTheServersOrder_PinnedOnesToo_AndTheSearchBoxNarrowsThem()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -503,7 +500,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task WhatAFilterReads_StaysWithTheFilter()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -522,7 +519,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task OpeningARowTheListDoesNotHold_AsksForTheConversation()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -539,7 +536,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AGoneConversation_LeavesTheRows_AlsoWhenTheAnswerStillNamesIt()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -559,7 +556,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AReconnect_ReadsTheRowsAndTheNumbersAgain()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -580,7 +577,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData("me", "0")]
     [InlineData("nobody", "2")]
     [InlineData("week", "2,1")]
@@ -628,7 +625,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task APushThatWasGoneBeforeTheAnswer_DoesNotReturnWithIt()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -647,7 +644,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AFailedNextPage_IsAskedAgainOnlyByRetry_AfterTheSameKey()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -667,7 +664,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AnotherWish_CancelsTheRereadThatWasWaiting()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -677,14 +674,13 @@ public sealed class InboxFilterViewModelTests
             Push(scene, Unread(0));
             Phone(scene, InboxPhoneFilter.WithoutPhone);
 
-            scene.Time.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(50).ConfigureAwait(true);
+            scene.Time.AssertNoTimerFires(TimeSpan.FromSeconds(5));
 
             Assert.Equal(2, _inbox.Reads.Count);
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task WithTheLongestWaitingFirst_ANewMessageDoesNotMoveTheRowUp()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -699,7 +695,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AMarkerOfARowTheListDoesNotHold_ChangesItsRow()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -716,7 +712,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ARowReadOnThisDevice_LeavesTheUnreadRows()
     {
         SectionScene scene = await this.StartAsync(arrange: static s =>
@@ -736,7 +732,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task APushDuringARead_BelowTheLastRowRead_WaitsForItsPage()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -760,7 +756,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TheRowOnScreen_ThatALaterPageLists_StaysWhenAnotherIsOpened()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -787,7 +783,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ACountThatAnswersAfterTheRightWentAway_IsNotShown()
     {
         _inbox.Totals = new InboxTotals(OpStatus.Ok, 4, 5, 6);
@@ -802,13 +798,13 @@ public sealed class InboxFilterViewModelTests
             scene.Session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(none);
 
             held.SetResult();
-            await Task.Delay(50).ConfigureAwait(true);
+            await Task.Yield();
 
             Assert.DoesNotContain(List(scene).FilterTabs, static t => t.HasCount);
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TheGapBetweenRereads_GrowsWithThePagesShown()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -823,8 +819,7 @@ public sealed class InboxFilterViewModelTests
             Assert.Equal(2, _inbox.Reads.Count);
 
             Push(scene, Room(1));
-            scene.Time.Advance(TimeSpan.FromSeconds(3.9));
-            await Task.Delay(50).ConfigureAwait(true);
+            scene.Time.AssertNoTimerFires(TimeSpan.FromSeconds(3.9));
             Assert.Equal(2, _inbox.Reads.Count);
 
             scene.Time.Advance(TimeSpan.FromSeconds(0.2));
@@ -832,7 +827,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ARowTheListDoesNotHold_CanStillBePinned()
     {
         SectionScene scene = await this.StartAsync(permissions: [OmnichannelPermissions.Read, OmnichannelPermissions.Assign]).ConfigureAwait(true);
@@ -849,7 +844,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task ADisposedWorkspace_AsksNothingMore()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -859,13 +854,12 @@ public sealed class InboxFilterViewModelTests
         int totals = _inbox.TotalReads;
 
         await scene.DisposeAsync().ConfigureAwait(true);
-        scene.Time.Advance(TimeSpan.FromSeconds(30));
-        await Task.Delay(50).ConfigureAwait(true);
+        scene.Time.AssertNoTimerFires(TimeSpan.FromSeconds(30));
 
         Assert.Equal((reads, totals), (_inbox.Reads.Count, _inbox.TotalReads));
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AnotherLanguage_RenamesTheChoices()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -877,7 +871,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TheNumbers_AreReadWhenTheSectionOpens_ShownCapped_AndAtMostOnceInTenSeconds()
     {
         _inbox.Totals = new InboxTotals(OpStatus.Ok, 120, 3, 4);
@@ -902,7 +896,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task TheNumbers_AreNotReadOutOfView_AndReadOnceBackInView()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -923,7 +917,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task LeavingTheSection_ClearsEveryFilter()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -947,7 +941,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task LosingTheRightToRead_ClosesTheFilter_AndNothingOfItsRowsRemains(bool refusedByTheServer)
@@ -980,7 +974,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task LosingTheCustomerRights_LeavesTheTeamChatsTabAlone()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -997,7 +991,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task WithheldCustomerConversations_CloseTheFilter()
     {
         SectionScene scene = await this.StartAsync().ConfigureAwait(true);
@@ -1015,7 +1009,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task AnEleventhTag_IsRefusedWithAWord_AndNeverSent()
     {
         List<ConversationLabelItem> tags = [.. Enumerable.Range(0, 11).Select(static i => new ConversationLabelItem
@@ -1052,7 +1046,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Fact]
+    [SingleThreadFact]
     public async Task UntilTheServerAnswers_TagsAreDecidedByWhatTheTagsName()
     {
         Guid tag = Guid.Parse("01930000-0000-7000-8000-000000009301");
@@ -1070,7 +1064,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData("2026-03-29", "2026-03-28T23:00Z", "2026-03-29T22:00Z")]
     [InlineData("2026-10-25", "2026-10-24T22:00Z", "2026-10-25T23:00Z")]
     public async Task ADayTheClocksChange_IsStillOneWholeDay(string day, string from, string to)
@@ -1087,7 +1081,7 @@ public sealed class InboxFilterViewModelTests
         }
     }
 
-    [Theory]
+    [SingleThreadTheory]
     [InlineData(0, "2026-03-29T01:00Z")]
     [InlineData(1, "2026-10-24T22:00Z")]
     public void AMidnightTheClocksSkipOrRepeat_StillBeginsTheDay(int which, string expected)

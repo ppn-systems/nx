@@ -65,6 +65,9 @@ public sealed partial class SqliteLocalWorkspaceStore
         try
         {
             await Task.Delay(TrimDelay, _time, ct).ConfigureAwait(false);
+
+            // Before the trim, which leaves expired rows to the purge.
+            await this.RepairEndsAsync(ct).ConfigureAwait(false);
             Queue<string> rooms = await _queue.RunAsync(this.ReadTrimRoomsAsync, ct).ConfigureAwait(false);
             while (rooms.Count > 0)
             {

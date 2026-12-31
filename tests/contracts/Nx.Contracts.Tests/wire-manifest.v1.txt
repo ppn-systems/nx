@@ -384,6 +384,8 @@
 0x6013 Nx.Contracts.Storage.S2C.RequestLibraryFiguresReply | 0:Status:OpStatus | 1:Totals:LibraryTotalWire[] | 2:Senders:LibrarySenderWire[] | 3:Places:LibraryPlaceWire[] | 4:AsOfUnixMs:Int64
 0x6014 Nx.Contracts.Storage.C2S.RequestLibraryLinks | 0:ObjectIds:Guid[] | 1:Intent:LibraryLinkIntent
 0x6015 Nx.Contracts.Storage.S2C.RequestLibraryLinksReply | 0:Status:OpStatus | 1:Links:LibraryLinkWire[]
+0x6016 Nx.Contracts.Storage.C2S.DeleteLibraryFiles | 0:ObjectIds:Guid[] | 1:WithCopies:Boolean
+0x6017 Nx.Contracts.Storage.S2C.DeleteLibraryFilesReply | 0:Status:OpStatus | 1:Items:LibraryDeletionWire[] | 2:CopiesDeleted:Int32 | 3:FreedBytes:Int64 | 4:KeptElsewhere:Boolean
 0x7F00 Nx.Contracts.Common.MutationResult | 0:Status:OpStatus | 1:RequestOpCode:UInt16
 0x7F01 Nx.Contracts.Common.Wire.C2S.WireHello | 0:ProtocolVersion:UInt16 | 1:Platform:ClientPlatform | 2:Build:String
 0x7F02 Nx.Contracts.Common.Wire.S2C.WireHelloReply | 0:Status:WireHelloStatus | 1:RequiredVersion:UInt16

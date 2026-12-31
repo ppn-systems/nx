@@ -447,7 +447,7 @@ internal sealed class OmnichannelRoomSessionService(
             {
                 ChatMessageItem item = OmnichannelModelMapper.MapMessage(
                     outcome.Messages[i], room, state.Account.MemberId, state.Account.DisplayName, names, loc);
-                stored.Add(new StoredMessage(item, item.ChangeSeq, 0));
+                stored.Add(new StoredMessage(item, item.ChangeSeq));
             }
 
             long replacedUpTo = cursor == 0 ? outcome.Cursor : 0;

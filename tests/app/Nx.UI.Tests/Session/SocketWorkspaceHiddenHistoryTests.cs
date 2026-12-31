@@ -70,8 +70,8 @@ public sealed class SocketWorkspaceHiddenHistoryTests
             ChatMessageItem older = (await store.LoadMessagesAsync(s_room, 200).ConfigureAwait(true))[1];
             await store.UpsertMessagesAsync(s_room,
             [
-                new StoredMessage(older with { QuoteReply = new QuoteReplyPreview(Guid.NewGuid(), "An", "đã xoá") }, 2, 0),
-                new StoredMessage(reply with { QuoteReply = new QuoteReplyPreview(Id(3), "An", "tin 3") }, 4, 0),
+                new StoredMessage(older with { QuoteReply = new QuoteReplyPreview(Guid.NewGuid(), "An", "đã xoá") }, 2),
+                new StoredMessage(reply with { QuoteReply = new QuoteReplyPreview(Id(3), "An", "tin 3") }, 4),
             ]).ConfigureAwait(true);
             IReadOnlyList<ChatMessageItem> after = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
             _ = await session.LoadMessagesAsync(s_other).ConfigureAwait(true);

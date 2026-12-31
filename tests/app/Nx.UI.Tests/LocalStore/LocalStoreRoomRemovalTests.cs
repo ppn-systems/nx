@@ -73,16 +73,16 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
     {
         ConversationRoomItem removed = Room();
         ConversationRoomItem kept = Room();
-        await store.ReplaceRoomsAsync([removed, kept]).ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([removed, kept]).ConfigureAwait(true);
         List<Guid> removedMessages = [];
         Guid keptMessage = Guid.Empty;
         foreach (ConversationRoomItem room in new[] { removed, kept })
         {
             ChatMessageItem old = Message(room.RoomId, 1);
             ChatMessageItem current = Message(room.RoomId, 2);
-            await store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(old, 1, 0)]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(room.RoomId, [new StoredMessage(old, 1)]).ConfigureAwait(true);
             await store.SetSavedAttachmentPathAsync(old.MessageId, savedPath).ConfigureAwait(true);
-            await store.ApplyRoomSyncAsync(room.RoomId, [new StoredMessage(current, 2, 0)], replaceRoomMessages: true).ConfigureAwait(true);
+            await store.ApplyRoomSyncAsync(room.RoomId, [new StoredMessage(current, 2)], replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
             await store.SetSavedAttachmentPathAsync(current.MessageId, savedPath).ConfigureAwait(true);
 
             // Saving the dropped message's file again must not lose the room it belongs to.
@@ -103,7 +103,7 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
     }
 
     private static Task RemoveAsync(ILocalWorkspaceStore store, Seeded seeded, bool byRoomListReplace)
-        => byRoomListReplace ? store.ReplaceRoomsAsync([seeded.KeptRoom]) : store.RemoveRoomAsync(seeded.Removed);
+        => byRoomListReplace ? store.ReplaceRoomListAsync([seeded.KeptRoom]) : store.RemoveRoomAsync(seeded.Removed);
 
     private static async Task AssertPathsAsync(ILocalWorkspaceStore store, Seeded seeded)
     {

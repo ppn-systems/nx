@@ -3873,6 +3873,9 @@
   <data name="ContactsFriendsNoneText" xml:space="preserve">
     <value>Chưa có bạn bè.</value>
   </data>
+  <data name="ContactsLoadFailed" xml:space="preserve">
+    <value>Không tải được danh bạ.</value>
+  </data>
   <data name="ContactsGroupsNoneText" xml:space="preserve">
     <value>Bạn chưa ở nhóm nào.</value>
   </data>

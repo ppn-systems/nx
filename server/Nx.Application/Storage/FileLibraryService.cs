@@ -260,6 +260,9 @@ public sealed class FileLibraryService : IFileLibraryService
             ]);
     }
 
+    /// <summary>Drops the held figures of an organization, after files of it were deleted.</summary>
+    public void Forget(OrganizationId organizationId) => _figures.Forget(organizationId);
+
     private static OpStatus Guard(RequestContext context)
     {
         if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)

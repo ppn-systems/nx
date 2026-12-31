@@ -98,6 +98,14 @@ internal sealed class TestProxy : IAsyncDisposable
                 {
                     await this.ServeHttpProxyAsync(stream).ConfigureAwait(false);
                 }
+
+                // Closing at once can reset the connection before the client has read the answer, so the proxy ends
+                // its own side and reads until the client ends the other.
+                client.Client.Shutdown(SocketShutdown.Send);
+                byte[] rest = new byte[256];
+                while (await stream.ReadAsync(rest, _stop.Token).ConfigureAwait(false) > 0)
+                {
+                }
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or EndOfStreamException)
             {

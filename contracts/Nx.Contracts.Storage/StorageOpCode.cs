@@ -68,4 +68,10 @@ public static class StorageOpCode
 
     /// <summary>Server reply carrying one answer for each file.</summary>
     public const ushort RequestLibraryLinksReply = 0x6015;
+
+    /// <summary>Client request to delete files of chat messages.</summary>
+    public const ushort DeleteLibraryFiles = 0x6016;
+
+    /// <summary>Server reply carrying what happened to each file.</summary>
+    public const ushort DeleteLibraryFilesReply = 0x6017;
 }

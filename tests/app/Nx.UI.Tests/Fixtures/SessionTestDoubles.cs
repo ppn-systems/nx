@@ -415,8 +415,6 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
     public Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default)
         => this.ThrowOnLoadRooms ? throw new InvalidOperationException("store failed") : _inner.LoadRoomsAsync(ct);
 
-    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default) => _inner.ReplaceRoomsAsync(rooms, ct);
-
     public IRoomListReplacement BeginRoomListReplacement() => new HeldReplacement(_inner.BeginRoomListReplacement(), this);
 
     public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)
@@ -471,8 +469,6 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
     }
 
     public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default) => _inner.UpsertMessagesAsync(roomId, messages, ct);
-
-    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default) => _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, ct);
 
     public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)
         => this.ThrowOnRemovals ? throw new InvalidOperationException("store failed") : _inner.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, removals, ct);
