@@ -12,6 +12,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using Nx.Install;
 using Nx.Install.Abstractions;
@@ -255,6 +256,7 @@ public sealed class InstallerRulesTests
         using InstallerMachine machine = new();
         List<bool> asked = [];
         bool fail = true;
+        HeardByWindow window = new();
         SetupActions actions = new(
             machine.Brand,
             machine.Locations,
@@ -269,12 +271,22 @@ public sealed class InstallerRulesTests
                 served = served with { PipeName = served.PipeName!.Trim('"') };
                 return new ServedWorker(Task.Run(() => WorkerChannel.ServeAsync(
                     served,
-                    (_, _, _) => fail ? throw new InstallFailedException(InstallFailure.Network) : Task.CompletedTask,
+                    async (progress, _, _) =>
+                    {
+                        // A real worker is another process and takes its time. This one stays until the window hears it,
+                        // or it could end before the window saw it connect.
+                        progress.Report(new InstallProgress(InstallStage.Downloading, 0));
+                        await window.NextAsync().ConfigureAwait(false);
+                        if (fail)
+                        {
+                            throw new InstallFailedException(InstallFailure.Network);
+                        }
+                    },
                     static () => false)));
             },
             static (_, _, _) => -1);
         InstallCommand install = new(InstallOperation.Install);
-        Task Run() => actions.RunAsync(install, deleteData: false, new Progress<InstallProgress>(), CancellationToken.None);
+        Task Run() => actions.RunAsync(install, deleteData: false, window, CancellationToken.None);
 
         _ = await Assert.ThrowsAsync<InstallFailedException>(Run).ConfigureAwait(true);
         fail = false;
@@ -282,6 +294,15 @@ public sealed class InstallerRulesTests
         await Run().ConfigureAwait(true);
 
         Assert.Equal([false, false, true], asked);
+    }
+
+    private sealed class HeardByWindow : IProgress<InstallProgress>
+    {
+        private readonly Channel<InstallProgress> _heard = Channel.CreateUnbounded<InstallProgress>();
+
+        public void Report(InstallProgress value) => _ = _heard.Writer.TryWrite(value);
+
+        public Task NextAsync() => _heard.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     private sealed class ServedWorker(Task<int> exit) : IWorkerProcess

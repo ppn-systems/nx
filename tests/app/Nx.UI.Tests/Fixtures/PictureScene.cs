@@ -7,6 +7,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -271,12 +272,11 @@ internal sealed class PictureScene : IAsyncDisposable
         => this.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(r => r.MessageId == message.MessageId);
 
     /// <summary>Waits for what a background load posts back to the test thread.</summary>
-    public static async Task UntilAsync(Func<bool> condition)
+    public static async Task UntilAsync(Func<bool> condition, [CallerArgumentExpression(nameof(condition))] string? what = null)
     {
-        using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(30));
-        while (!condition())
+        for (long start = Environment.TickCount64; !condition(); await Task.Delay(5).ConfigureAwait(true))
         {
-            await Task.Delay(5, timeout.Token).ConfigureAwait(true);
+            Assert.True(Environment.TickCount64 - start < 30_000, $"Not within 30 s: {what}");
         }
     }
 

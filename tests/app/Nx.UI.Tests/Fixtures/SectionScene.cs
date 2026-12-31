@@ -7,7 +7,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -82,7 +81,7 @@ internal sealed class SectionScene : IAsyncDisposable
     public WorkspaceViewModel Workspace { get; }
 
     /// <summary>The workspace's clock.</summary>
-    public FakeTimeProvider Time { get; } = new(Now);
+    public CountingTimeProvider Time { get; } = new(Now);
 
     public static Guid InternalId(int number) => Guid.Parse($"01930000-0000-7000-8000-0000000{number + 10000:D5}");
 
