@@ -267,7 +267,6 @@
             <StackPanel Grid.Column="4" Classes="header-actions" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding Room.HasSelectedRoom}">
                 <!-- Desktop Header Buttons -->
                 <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
-                        IsVisible="{Binding !Navigation.IsCompactLayout}"
                         AutomationProperties.Name="{Binding L.QuickActionAddMembersLabel}"
                         ToolTip.Tip="{Binding L.QuickActionAddMembersLabel}"
                         Width="34"
@@ -276,6 +275,12 @@
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="{DynamicResource Nx.SurfacePill}"
                         Foreground="{DynamicResource Nx.TextSecondary}">
+                    <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="!Navigation.IsCompactLayout" />
+                            <Binding Path="Room.CanAddMembers" />
+                        </MultiBinding>
+                    </Button.IsVisible>
                     <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="16" Height="16" />
                 </Button>
                 <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"

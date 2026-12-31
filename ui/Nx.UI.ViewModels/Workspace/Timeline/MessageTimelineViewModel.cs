@@ -524,7 +524,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             RoomAvatarBytes = room.AvatarBytes ?? _room.ActiveRoomAvatarBytes,
             MemberPictureIds = this.MemberPictureIds(),
             PictureOf = this.SenderPicture,
-            OpenInviteMembers = () => _room.AddMembersModal.OpenCommand.Execute(null),
+            OpenInviteMembers = _room.MayAddMembers(room) ? () => _room.AddMembersModal.OpenCommand.Execute(null) : null,
             SavedPathOf = messageId => _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null,
             SeenByLabelOf = _room.Presence.SeenByLabel,
             IsCachedLocally = _session.IsObjectCachedLocally,

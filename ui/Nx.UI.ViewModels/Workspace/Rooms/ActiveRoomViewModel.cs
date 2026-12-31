@@ -78,7 +78,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.AddMembersModal = new AddRoomMembersModalViewModel(
             session,
             loc,
-            () => cache.FindRoom(this.ActiveRoomId) is not null && this.IsGroupOrChannel,
+            () => this.MayAddMembers(cache.FindRoom(this.ActiveRoomId)),
             () => this.ActiveRoomId,
             cache.FindRoom,
             () => session.Account.MemberId,
@@ -137,6 +137,10 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             roomId => omnichannel().Fail(OmnichannelAction.Tag, roomId, OpStatus.Forbidden),
             (roomId, status) => omnichannel().Fail(OmnichannelAction.Tag, roomId, status));
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
+
+        // The workspace disposes its session with itself, so nothing is left to take these off.
+        session.OrganizationAdminChanged += _ => dispatcher.Post(this.FollowCallerRights);
+        session.OrganizationProfileChanged += () => dispatcher.Post(this.FollowCallerRights);
     }
 
     /// <summary>Raised when a change here shows in the conversation list.</summary>
@@ -275,7 +279,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.RoomActions.SharingBlocked.IsBlocked = room.IsSharingBlocked;
         this.RoomActions.NotifyLevel.Refresh();
 
-        this.ShowRights(room);
+        _ = this.ShowRights(room);
 
         this.RoomMembers.ShowCount(room.MemberCount, members.Count);
         this.Management.Load(room);
@@ -283,10 +287,58 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.QuickLabels.Rebuild(room);
     }
 
+    private const string ManageMembersPermission = "chat.room.manage_members";
+
+    // The room CanAddMembers was last computed for.
+    private Guid _addRightRoomId;
+
+    /// <summary>
+    /// The client's copy of the server's <c>RoomAuthorizer.CanAddMembers</c>, with closed and oversee: a room owner or
+    /// moderator who holds the permission, or an organization admin in a public channel; never in a unit's group.
+    /// </summary>
+    internal bool MayAddMembers(ConversationRoomItem? room)
+        => room is
+        {
+            Kind: ConversationKind.PublicChannel or ConversationKind.PrivateChannel,
+            ManagedUnitKind: OrganizationUnitKind.None,
+            IsClosed: false,
+            IsOverseeReadOnly: false,
+        }
+            && ((room.MyRole is RoomMemberRole.Owner or RoomMemberRole.Moderator
+                    && _session.Account.EffectivePermissions.Contains(ManageMembersPermission))
+                || (room.Kind == ConversationKind.PublicChannel && _session.Account.IsOrganizationAdmin));
+
+    // True when the answer changed for the room that was already shown.
+    private bool ShowAddRight(ConversationRoomItem room)
+    {
+        bool may = this.MayAddMembers(room);
+        bool changed = _addRightRoomId == room.RoomId && may != this.CanAddMembers;
+        _addRightRoomId = room.RoomId;
+        this.CanAddMembers = may;
+        if (!may && this.AddMembersModal.IsOpen)
+        {
+            this.AddMembersModal.CloseCommand.Execute(null);
+        }
+
+        return changed;
+    }
+
+    // The caller's permissions or organization role changed, with no change of the room.
+    private void FollowCallerRights()
+    {
+        if (_cache.FindRoom(this.ActiveRoomId) is { } room
+            && this.ShowAddRight(room)
+            && _cache.TryGetRoomMessages(room.RoomId, out _))
+        {
+            this.TimelineInvalidated?.Invoke(room);
+        }
+    }
+
     // What the member may do in the room follows their role in it, on opening and on every change.
-    private void ShowRights(ConversationRoomItem room)
+    private bool ShowRights(ConversationRoomItem room)
     {
         this.IsGroupOrChannel = room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel;
+        this.IsManagedRoom = this.IsGroupOrChannel && room.ManagedUnitKind != OrganizationUnitKind.None;
         this.CanManageActiveRoom = this.IsGroupOrChannel && room.MyRole is RoomMemberRole.Owner or RoomMemberRole.Moderator;
         this.RoomActions.SharingBlocked.Refresh();
         this.CanEditActiveRoomInfo = room.Section == WorkspaceSection.Omnichannel
@@ -294,6 +346,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             : !this.IsGroupOrChannel
                 || (!room.IsClosed
                     && (this.CanManageActiveRoom || (room.MemberPermissions & RoomMemberPermissions.ChangeNameAndAvatar) != 0));
+        return this.ShowAddRight(room);
     }
 
     /// <summary>Removes the "not saved" notices when another room, or this one again, is opened.</summary>
@@ -333,6 +386,10 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.IsPostingRestricted = false;
         this.CanManageActiveRoom = false;
         this.CanEditActiveRoomInfo = false;
+        this.IsManagedRoom = false;
+        this.CanAddMembers = false;
+        _addRightRoomId = Guid.Empty;
+        this.AddMembersModal.CloseCommand.Execute(null);
         this.HasPinnedBanner = false;
         this.PinnedBannerText = string.Empty;
         this.PinnedBannerMessageId = Guid.Empty;
@@ -360,7 +417,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ShowSendState(room);
         this.ShowPinnedAndSubtitle(room);
         this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
-        this.ShowRights(room);
+        bool addRightChanged = this.ShowRights(room);
+        this.EditRoomProfileModal.Follow(room);
 
         // The list on screen may be older than the new count, so it does not count here.
         if (before.MemberCount != room.MemberCount)
@@ -369,7 +427,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         }
 
         bool roleChanged = before.MyRole != room.MyRole;
-        if (roleChanged)
+        if (roleChanged || before.ManagedUnitKind != room.ManagedUnitKind)
         {
             this.RoomMembers.Rebuild(_cache.ActiveMembers, this.CanManageActiveRoom);
         }
@@ -377,7 +435,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.Management.Load(room);
 
         // Which rows offer editing follows the right to post, and which offer removing follows the role.
-        if ((roleChanged || wasRestricted != this.IsPostingRestricted) && _cache.TryGetRoomMessages(room.RoomId, out _))
+        if ((roleChanged || addRightChanged || wasRestricted != this.IsPostingRestricted) && _cache.TryGetRoomMessages(room.RoomId, out _))
         {
             this.TimelineInvalidated?.Invoke(room);
         }
@@ -562,6 +620,14 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanChangeRoomSettings))]
     public partial bool CanManageActiveRoom { get; set; }
+
+    /// <summary>True when the caller may add members to the open room; every way to the dialog follows it.</summary>
+    [ObservableProperty]
+    public partial bool CanAddMembers { get; set; }
+
+    /// <summary>True in a group that follows an organization unit: its members and name come from the admin portal.</summary>
+    [ObservableProperty]
+    public partial bool IsManagedRoom { get; set; }
 
     /// <summary>True when the caller may change the room's settings or delete it: a closed room is reopened first.</summary>
     public bool CanChangeRoomSettings => this.CanManageActiveRoom && !this.IsRoomClosed;

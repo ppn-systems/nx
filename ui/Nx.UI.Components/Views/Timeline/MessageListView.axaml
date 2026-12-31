@@ -207,6 +207,7 @@
                             </StackPanel>
                             <StackPanel Spacing="9">
                                 <Button Command="{Binding InviteCommand}"
+                                        IsVisible="{Binding InviteCommand, Converter={x:Static ObjectConverters.IsNotNull}}"
                                         HorizontalAlignment="Left"
                                         Padding="0"
                                         BorderThickness="0"

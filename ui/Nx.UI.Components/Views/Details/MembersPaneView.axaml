@@ -6,7 +6,9 @@
              x:Class="Nx.UI.Components.Views.Details.MembersPaneView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="10" Margin="14,12">
+        <TextBlock x:Name="ManagedMembersNotice" Text="{Binding L.ManagedRoomMembersNotice}" IsVisible="{Binding Room.IsManagedRoom}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
         <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
+                IsVisible="{Binding Room.CanAddMembers}"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Center"
                 Padding="10,8"

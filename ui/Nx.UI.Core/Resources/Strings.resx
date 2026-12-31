@@ -1209,6 +1209,12 @@
   <data name="AddMembersModalTitle" xml:space="preserve">
     <value>Thêm thành viên</value>
   </data>
+  <data name="ManagedRoomMembersNotice" xml:space="preserve">
+    <value>Đây là nhóm tự động theo đơn vị. Thành viên được quản lý ở trang Quản trị.</value>
+  </data>
+  <data name="ManagedRoomNameNotice" xml:space="preserve">
+    <value>Tên nhóm theo tên đơn vị, đổi ở trang Quản trị.</value>
+  </data>
   <data name="AddMembersSearchPlaceholder" xml:space="preserve">
     <value>Nhập tên để tìm đồng nghiệp</value>
   </data>

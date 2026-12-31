@@ -54,7 +54,7 @@ internal sealed class TimelineProjectionContext
     /// <summary>The bytes of a picture object, or <see langword="null"/> after asking for one not held yet.</summary>
     public required Func<Guid, byte[]?> PictureOf { get; init; }
 
-    public required Action OpenInviteMembers { get; init; }
+    public required Action? OpenInviteMembers { get; init; }
 
     public required Func<Guid, string?> SavedPathOf { get; init; }
 
