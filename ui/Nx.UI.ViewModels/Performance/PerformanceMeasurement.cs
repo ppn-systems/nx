@@ -78,10 +78,13 @@ public sealed class PerformanceMeasurement : IDisposable
 
         long now = _time.GetTimestamp();
         bool hidden = _isHidden();
-        if (_hasFrame && !hidden && !_wasHidden)
+        TimeSpan gap = _time.GetElapsedTime(_lastFrame, now);
+
+        // A gap longer than a whole run is a computer that slept, not a frame.
+        if (_hasFrame && !hidden && !_wasHidden && gap <= PerformanceViewModel.Longest)
         {
             // While a room opens its frames are the room's: no list counts them.
-            _recorder.Frame(_time.GetElapsedTime(_lastFrame, now), _opening == Guid.Empty ? _moved : 0);
+            _recorder.Frame(gap, _opening == Guid.Empty ? _moved : 0);
         }
 
         _hasFrame = true;

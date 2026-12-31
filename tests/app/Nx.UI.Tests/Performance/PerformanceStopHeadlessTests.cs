@@ -7,13 +7,16 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Performance;
+using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Performance;
@@ -55,9 +58,13 @@ public sealed class PerformanceStopHeadlessTests
                 ScrollViewer scroller = scene.ScrollerOf<ListBox>("TimelineListBox");
                 Guid[] rooms = [.. scene.Vm.ConversationList.Conversations.Select(c => c.RoomId)];
                 scene.Start();
+                WorkspaceViewModel workspace = scene.Vm;
                 PerformanceMeasurement measurement = scene.Shell.Performance.Measurement!;
                 scene.Scroll(scroller);
                 Assert.Equal(1, time.Running);
+                long heard = measurement.Reached;
+                ScrollAList(scene);
+                Assert.Equal(heard + 1, measurement.Reached);
 
                 switch (way)
                 {
@@ -79,7 +86,7 @@ public sealed class PerformanceStopHeadlessTests
                         break;
                 }
 
-                AssertLetGo(scene, time, measurement);
+                AssertLetGo(scene, time, measurement, workspace);
                 Assert.Equal(numbersStay, scene.Shell.Performance.HasReport);
                 if (numbersStay)
                 {
@@ -108,13 +115,14 @@ public sealed class PerformanceStopHeadlessTests
             scene =>
             {
                 scene.Start();
+                WorkspaceViewModel workspace = scene.Vm;
                 PerformanceMeasurement measurement = scene.Shell.Performance.Measurement!;
 
                 sinceBoot = Nx.UI.ViewModels.Shell.AppShellViewModel.OfflineCloseAfter;
                 scene.Frame(1_000);
 
                 Assert.Null(scene.Shell.ActiveWorkspace);
-                AssertLetGo(scene, time, measurement);
+                AssertLetGo(scene, time, measurement, workspace);
                 Assert.False(scene.Shell.Performance.HasReport);
                 return Task.CompletedTask;
             },
@@ -124,8 +132,9 @@ public sealed class PerformanceStopHeadlessTests
             sinceBoot: () => sinceBoot);
     }
 
-    // The frame that was asked for before the end still comes; no other follows, and a scroll reaches nothing.
-    private static void AssertLetGo(PerformanceScene scene, TimerCountingTime time, PerformanceMeasurement measurement)
+    // The frame that was asked for before the end still comes; no other follows. A scroll and a change of the
+    // workspace reach nothing, also after a sign-out or a closed account, when no list is left to scroll.
+    private static void AssertLetGo(PerformanceScene scene, TimerCountingTime time, PerformanceMeasurement measurement, WorkspaceViewModel workspace)
     {
         Assert.Null(scene.Shell.Performance.Measurement);
         Assert.False(scene.Shell.Performance.IsMeasuring);
@@ -133,15 +142,20 @@ public sealed class PerformanceStopHeadlessTests
         long reached = measurement.Reached;
         scene.Frame();
         scene.Frame();
-        if (scene.Shell.ActiveWorkspace is not null)
-        {
-            foreach (ScrollViewer scroller in scene.ScrollersInView())
-            {
-                scene.Scroll(scroller);
-            }
-        }
+        ScrollAList(scene);
+        workspace.Navigation.IsMobileConversationOpen = !workspace.Navigation.IsMobileConversationOpen;
 
         Assert.Equal(reached, measurement.Reached);
+    }
+
+    // Says that a list of messages moved, from a stand-in put under the app's view.
+    private static void ScrollAList(PerformanceScene scene)
+    {
+        Panel under = scene.View.GetVisualDescendants().OfType<Panel>().First();
+        Border list = new() { Name = "TimelineListBox" };
+        under.Children.Add(list);
+        list.RaiseEvent(new ScrollChangedEventArgs(default, new Vector(0, 6), default));
+        _ = under.Children.Remove(list);
     }
 
     /// <summary>Counts the measurement's own timer, known by its length.</summary>

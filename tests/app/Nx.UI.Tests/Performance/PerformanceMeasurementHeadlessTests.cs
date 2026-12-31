@@ -129,12 +129,33 @@ public sealed class PerformanceMeasurementHeadlessTests
             },
             width);
 
+    // A computer that slept with the app in front: a gap longer than a whole run is no frame.
+    [Fact]
+    public Task AGapLongerThanARun_IsNoFrame()
+    {
+        SleepingTime time = new();
+        return PerformanceScene.RunAsync(
+            scene =>
+            {
+                scene.Start();
+                scene.Frame(40);
+
+                // The run's own timer has not fired yet when the first frame after the sleep comes.
+                time.Slept = TimeSpan.FromHours(1);
+                scene.Frame();
+
+                Assert.Equal("40", scene.Stop()["other.worst_ms"]);
+                return Task.CompletedTask;
+            },
+            clock: time);
+    }
+
     [Fact]
     public Task AFrameOfTheMeasurement_AllocatesNothing()
         => PerformanceScene.RunAsync(scene =>
         {
             scene.Start();
-            _ = Measure(scene, 100);
+            _ = Measure(scene, 1_000);
 
             long allocated = Measure(scene, 40_000);
 
@@ -227,5 +248,13 @@ public sealed class PerformanceMeasurementHeadlessTests
         scene.Clipboard.ClipboardText = null;
         await scene.Shell.Performance.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
         return Assert.IsType<string>(scene.Clipboard.ClipboardText);
+    }
+
+    /// <summary>A clock whose timestamps can leap ahead of its timers, as after a sleep.</summary>
+    private sealed class SleepingTime : Microsoft.Extensions.Time.Testing.FakeTimeProvider
+    {
+        public TimeSpan Slept { get; set; }
+
+        public override long GetTimestamp() => base.GetTimestamp() + (long)(this.Slept.TotalSeconds * this.TimestampFrequency);
     }
 }
