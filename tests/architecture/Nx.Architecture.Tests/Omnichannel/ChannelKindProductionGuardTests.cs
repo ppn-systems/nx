@@ -55,8 +55,8 @@ public sealed class ChannelKindProductionGuardTests
         string[] portal = ChannelKindUsageScanner.EnumeratePortalFiles();
         // A scan that stopped reading the pages or the view models would pass without looking at them.
         string[] relative = [.. portal.Select(ChannelKindUsageScanner.Relative)];
-        Assert.Contains("wasm/Nx.Web.ViewModels/Screens/ChannelAccountsScreen.cs", relative);
-        Assert.Contains("wasm/Nx.Web/Pages/Channels.razor", relative);
+        Assert.Contains("wasm/Nx.Web.ViewModels/Screens/Omnichannel/ChannelAccountsScreen.cs", relative);
+        Assert.Contains("wasm/Nx.Web/Pages/Omnichannel/Channels.razor", relative);
         offenders = [.. offenders, .. Offenders(portal)];
 
         Assert.Empty(offenders);
@@ -97,7 +97,7 @@ public sealed class ChannelKindProductionGuardTests
     {
         string[] offenders = [.. ChannelKindUsageScanner.EnumeratePortalFiles()
             .Select(static f => (Path: f, Relative: ChannelKindUsageScanner.Relative(f)))
-            .Where(static f => f.Relative != "wasm/Nx.Web.ViewModels/Screens/ChannelPresentationTable.cs")
+            .Where(static f => f.Relative != "wasm/Nx.Web.ViewModels/Screens/Omnichannel/ChannelPresentationTable.cs")
             .Where(static f =>
             {
                 string text = File.ReadAllText(f.Path);

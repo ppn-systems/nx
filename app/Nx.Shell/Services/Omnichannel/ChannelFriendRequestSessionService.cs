@@ -8,8 +8,8 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.Shell.Services.Omnichannel;
 

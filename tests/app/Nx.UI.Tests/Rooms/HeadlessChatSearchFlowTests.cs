@@ -9,11 +9,11 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Rooms;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;

@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
-             xmlns:core="clr-namespace:Nx.UI.Core.Models;assembly=Nx.UI.Core"
+             xmlns:core="clr-namespace:Nx.UI.Core.Workspace;assembly=Nx.UI.Core"
              x:Class="Nx.UI.Components.Views.Settings.SettingsMobileMenuView"
              x:DataType="vm:SettingsViewModel"
              ClipToBounds="False">

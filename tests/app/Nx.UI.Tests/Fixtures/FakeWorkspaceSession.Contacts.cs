@@ -6,8 +6,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
 

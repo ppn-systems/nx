@@ -7,7 +7,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Localization;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;

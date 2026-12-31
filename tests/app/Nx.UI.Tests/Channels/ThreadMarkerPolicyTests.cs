@@ -3,7 +3,9 @@
 
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Channels;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

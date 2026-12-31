@@ -10,7 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Shell.Services.Storage;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Xunit;
 
 namespace Nx.UI.Tests.Storage;

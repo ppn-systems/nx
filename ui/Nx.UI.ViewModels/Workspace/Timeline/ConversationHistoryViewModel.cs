@@ -10,11 +10,14 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Rooms;
 using Nx.UI.ViewModels.Workspace.State;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 

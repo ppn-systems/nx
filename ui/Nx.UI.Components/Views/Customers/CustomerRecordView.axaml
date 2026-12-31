@@ -7,7 +7,7 @@
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
              x:Class="Nx.UI.Components.Views.Customers.CustomerRecordView"
-             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
+             xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.Details;assembly=Nx.UI.ViewModels"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
         <Style Selector="Button.record">

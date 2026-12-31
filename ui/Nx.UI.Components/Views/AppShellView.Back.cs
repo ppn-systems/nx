@@ -11,13 +11,15 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Composer.Panels;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 using Nx.UI.ViewModels.Workspace.Profile;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 
 namespace Nx.UI.Components.Views;
 

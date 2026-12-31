@@ -11,7 +11,8 @@ using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.UI.Core.Channels;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.Shell.Services.Omnichannel;
 

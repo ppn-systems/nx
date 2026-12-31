@@ -5,10 +5,13 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Abstractions;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.ViewModels.Workspace.Pictures;
+using Nx.UI.ViewModels.Workspace.Pictures.Abstractions;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
+using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 

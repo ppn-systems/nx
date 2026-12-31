@@ -9,7 +9,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 namespace Nx.UI.Components.Views.Timeline;
 

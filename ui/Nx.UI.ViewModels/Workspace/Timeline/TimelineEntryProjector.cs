@@ -8,8 +8,16 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace;
+using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
+using Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 

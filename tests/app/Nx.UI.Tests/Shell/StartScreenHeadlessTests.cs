@@ -15,7 +15,7 @@ using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Xunit;

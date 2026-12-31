@@ -6,8 +6,11 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
 

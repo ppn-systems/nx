@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Shell.Platform.ContentProtection.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Platform;
 
 namespace Nx.Shell.Platform.ContentProtection;
 

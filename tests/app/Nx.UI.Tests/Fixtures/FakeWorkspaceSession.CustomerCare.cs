@@ -10,8 +10,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.UI.Tests.Fixtures;
 

@@ -5,8 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.Core.Messages;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;

@@ -7,8 +7,10 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Channels;

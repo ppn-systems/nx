@@ -8,8 +8,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace.Contacts;

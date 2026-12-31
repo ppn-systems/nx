@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;

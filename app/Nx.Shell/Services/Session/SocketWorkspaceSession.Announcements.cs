@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
 using Nx.Socket.Identity;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 

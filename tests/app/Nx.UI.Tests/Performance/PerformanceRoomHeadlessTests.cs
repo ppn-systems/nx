@@ -6,7 +6,8 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Performance;

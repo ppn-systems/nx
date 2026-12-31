@@ -11,8 +11,8 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Storage;
 

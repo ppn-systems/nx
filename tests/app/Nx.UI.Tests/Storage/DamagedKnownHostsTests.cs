@@ -14,7 +14,7 @@ using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.SignIn;
 using Nx.UI.Storage.Trust;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Onboarding;

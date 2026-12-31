@@ -9,10 +9,12 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Omnichannel;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;

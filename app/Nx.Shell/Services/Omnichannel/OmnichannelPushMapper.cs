@@ -10,7 +10,8 @@ using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Contacts;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.Shell.Services.Omnichannel;
 

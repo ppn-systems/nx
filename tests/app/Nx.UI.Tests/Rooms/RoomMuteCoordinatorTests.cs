@@ -9,10 +9,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;

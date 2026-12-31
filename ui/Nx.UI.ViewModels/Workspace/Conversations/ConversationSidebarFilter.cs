@@ -6,9 +6,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
-using Nx.UI.Core.Services;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;

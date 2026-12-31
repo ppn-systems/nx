@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
-             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"

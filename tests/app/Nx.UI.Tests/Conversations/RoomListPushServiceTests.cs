@@ -13,7 +13,7 @@ using Nx.Shell.Services.Conversations;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Rooms;
 using Xunit;
 

@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
 namespace Nx.UI.ViewModels.Workspace.State;
 

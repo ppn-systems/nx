@@ -4,7 +4,7 @@
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Identity.Sessions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Services;
+using Nx.UI.Core.SignIn;
 
 namespace Nx.UI.ViewModels.Onboarding;
 

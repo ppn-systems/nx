@@ -6,7 +6,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Input.Platform;
 using Avalonia.Controls;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 namespace Nx.UI.Components.Behaviors;
 

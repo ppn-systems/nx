@@ -8,12 +8,16 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
-using Nx.UI.ViewModels.Workspace.Rooms;
+using Nx.UI.ViewModels.Workspace.Notices;
+using Nx.UI.ViewModels.Workspace.Pictures;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 

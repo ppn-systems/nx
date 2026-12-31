@@ -3,8 +3,8 @@
 
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
-using Nx.UI.Core.Text;
-using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.Core.Text.Search;
+using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
 namespace Nx.UI.ViewModels.Workspace;
 

@@ -11,12 +11,12 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Composer.Panels;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;

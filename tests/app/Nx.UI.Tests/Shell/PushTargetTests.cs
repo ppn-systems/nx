@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Shell.Push;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Shell.Notifications;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;

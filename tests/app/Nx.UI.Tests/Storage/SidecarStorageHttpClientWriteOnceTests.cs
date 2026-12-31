@@ -19,7 +19,7 @@ using Nx.Contracts.Storage;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Storage;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

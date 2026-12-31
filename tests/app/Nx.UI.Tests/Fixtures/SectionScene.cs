@@ -10,9 +10,16 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;

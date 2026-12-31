@@ -14,7 +14,7 @@ using Nx.Shell.Services.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Storage;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Contacts;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

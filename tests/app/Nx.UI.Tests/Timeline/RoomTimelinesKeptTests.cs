@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Extensions.Time.Testing;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 

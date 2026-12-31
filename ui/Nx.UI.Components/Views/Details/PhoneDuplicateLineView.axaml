@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Details.PhoneDuplicateLineView"
              x:DataType="omnichannel:PhoneDuplicateViewModel">
     <UserControl.Styles>

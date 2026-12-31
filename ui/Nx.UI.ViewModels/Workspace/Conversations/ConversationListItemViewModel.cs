@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Channels;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;

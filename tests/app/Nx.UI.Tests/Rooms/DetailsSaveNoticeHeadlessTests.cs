@@ -18,12 +18,14 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;

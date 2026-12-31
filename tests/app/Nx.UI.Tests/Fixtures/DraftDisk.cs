@@ -7,8 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using NSubstitute;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
 
 namespace Nx.UI.Tests.Fixtures;

@@ -4,8 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Storage;
+using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
 

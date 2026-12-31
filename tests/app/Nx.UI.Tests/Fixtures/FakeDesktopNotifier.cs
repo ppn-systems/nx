@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures;
 

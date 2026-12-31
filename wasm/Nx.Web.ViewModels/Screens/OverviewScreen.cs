@@ -16,6 +16,12 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Socket.Omnichannel;
 using Nx.Socket.Storage;
+using Nx.Web.ViewModels.Screens.AuditLog;
+using Nx.Web.ViewModels.Screens.Crm.Reports;
+using Nx.Web.ViewModels.Screens.Omnichannel;
+using Nx.Web.ViewModels.Screens.Organization;
+using Nx.Web.ViewModels.Screens.People;
+using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens;

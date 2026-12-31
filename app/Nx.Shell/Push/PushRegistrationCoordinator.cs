@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Push.Abstractions;
 using Nx.Socket.Abstractions;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 
 namespace Nx.Shell.Push;
 

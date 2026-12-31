@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Channels;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 

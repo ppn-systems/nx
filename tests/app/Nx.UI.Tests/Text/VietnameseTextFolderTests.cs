@@ -4,7 +4,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Text;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 using Xunit;
 
 namespace Nx.UI.Tests.Text;

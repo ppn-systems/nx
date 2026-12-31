@@ -11,12 +11,15 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Platform.Abstractions;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using SkiaSharp;
 
 namespace Nx.UI.Tests.Timeline;

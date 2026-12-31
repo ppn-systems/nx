@@ -3,7 +3,7 @@
 
 using System;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations;
 

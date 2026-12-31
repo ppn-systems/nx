@@ -12,9 +12,10 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Views.Workspace;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Conversations.Labels;
+using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
 namespace Nx.UI.Components.Views;
 

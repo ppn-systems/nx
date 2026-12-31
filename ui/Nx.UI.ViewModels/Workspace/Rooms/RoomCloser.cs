@@ -2,10 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Notices;
+using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
+using Nx.UI.ViewModels.Workspace.State;
 using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms;

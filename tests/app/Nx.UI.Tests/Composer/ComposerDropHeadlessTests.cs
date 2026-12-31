@@ -21,14 +21,15 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Rooms;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;

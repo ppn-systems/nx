@@ -18,7 +18,7 @@ using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Tags.C2S;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.Search;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 

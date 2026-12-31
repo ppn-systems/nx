@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 
 namespace Nx.Shell.Services.Session;
 

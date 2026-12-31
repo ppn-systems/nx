@@ -18,8 +18,11 @@ using Nx.Shell.Services.Session;
 using Nx.Shell.Services.Timeline;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.SignIn;
+using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Xunit;
 

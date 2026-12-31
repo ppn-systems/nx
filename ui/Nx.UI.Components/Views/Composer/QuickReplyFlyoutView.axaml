@@ -2,7 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
-             xmlns:text="clr-namespace:Nx.UI.Core.Text;assembly=Nx.UI.Core"
+             xmlns:panels="clr-namespace:Nx.UI.ViewModels.Workspace.Composer.Panels;assembly=Nx.UI.ViewModels"
+             xmlns:text="clr-namespace:Nx.UI.Core.Text.MessageText;assembly=Nx.UI.Core"
              x:Class="Nx.UI.Components.Views.Composer.QuickReplyFlyoutView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Width="356"
@@ -180,7 +181,7 @@
                     <ItemsControl ItemsSource="{Binding MessageComposer.QuickReplyLibrary.FilteredQuickReplyEntries}"
                                   IsVisible="{Binding MessageComposer.QuickReplyLibrary.HasFilteredQuickReplies}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="composer:QuickReplyEntryViewModel">
+                            <DataTemplate x:DataType="panels:QuickReplyEntryViewModel">
                                 <Border Margin="0,0,0,6"
                                         Background="{DynamicResource Nx.Surface}"
                                         BorderBrush="{DynamicResource Nx.Border}"

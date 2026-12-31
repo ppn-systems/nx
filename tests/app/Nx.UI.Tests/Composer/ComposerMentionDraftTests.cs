@@ -4,6 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.ViewModels.Workspace.Composer.Suggestions;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;

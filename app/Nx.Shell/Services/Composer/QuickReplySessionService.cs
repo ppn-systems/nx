@@ -12,7 +12,7 @@ using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
 
 namespace Nx.Shell.Services.Composer;
 

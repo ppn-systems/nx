@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 

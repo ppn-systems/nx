@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Text;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 

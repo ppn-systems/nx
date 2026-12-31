@@ -17,7 +17,7 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Chat;
 using Nx.Socket.Omnichannel;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Xunit;

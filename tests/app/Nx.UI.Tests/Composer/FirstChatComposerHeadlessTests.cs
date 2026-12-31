@@ -10,7 +10,7 @@ using Avalonia.Headless;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;

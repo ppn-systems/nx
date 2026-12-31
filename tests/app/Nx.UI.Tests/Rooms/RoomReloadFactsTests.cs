@@ -5,8 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.Core.Rooms;
+using Nx.UI.ViewModels.Workspace.Pictures;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;

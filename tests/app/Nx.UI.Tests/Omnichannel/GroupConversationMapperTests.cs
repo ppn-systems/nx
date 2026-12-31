@@ -9,9 +9,11 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

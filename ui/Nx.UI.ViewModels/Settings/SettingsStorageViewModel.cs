@@ -6,9 +6,9 @@ using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Storage;
+using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Settings;

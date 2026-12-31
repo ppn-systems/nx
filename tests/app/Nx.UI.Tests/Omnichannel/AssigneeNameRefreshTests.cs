@@ -7,11 +7,12 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;

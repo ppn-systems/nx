@@ -10,7 +10,8 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Identity;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 
 namespace Nx.UI.Storage.LocalStore;
 

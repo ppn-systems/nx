@@ -9,9 +9,9 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Composer;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.ViewModels.Workspace.Composer.Panels;
 using Xunit;
 
 namespace Nx.UI.Tests.Composer;

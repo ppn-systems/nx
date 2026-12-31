@@ -9,7 +9,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 
@@ -67,7 +67,7 @@ public sealed class PhoneMessageLayoutHeadlessTests
 
             ListBox list = host.Find<ListBox>("TimelineListBox");
             ListBoxItem[] rows = [.. list.GetVisualDescendants().OfType<ListBoxItem>()
-                .Where(i => i.DataContext is ViewModels.Workspace.Timeline.MessageEntryViewModel or ViewModels.Workspace.Timeline.SystemEventEntryViewModel)];
+                .Where(i => i.DataContext is ViewModels.Workspace.Timeline.Rows.MessageEntryViewModel or ViewModels.Workspace.Timeline.Rows.SystemEventEntryViewModel)];
             Assert.Equal(messages.Count, rows.Length);
 
             List<string> outside = [];

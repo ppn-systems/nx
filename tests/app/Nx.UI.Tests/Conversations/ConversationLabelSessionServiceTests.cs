@@ -8,7 +8,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Conversations;
 using Nx.Socket.Abstractions;
-using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Storage.Abstractions;
 using Xunit;
 
 namespace Nx.UI.Tests.Conversations;

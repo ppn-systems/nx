@@ -16,12 +16,12 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Views.Details;
-using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Omnichannel;
+using Nx.UI.ViewModels.Workspace.Omnichannel.Assignment;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;

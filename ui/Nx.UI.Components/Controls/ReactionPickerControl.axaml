@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline;assembly=Nx.UI.ViewModels"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
+             xmlns:messageActions="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.MessageActions;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Controls.ReactionPickerControl"
              x:DataType="timeline:MessageEntryViewModel">
     <Button x:Name="TriggerButton"
@@ -31,7 +32,7 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="timeline:ReactionChoiceViewModel">
+                            <DataTemplate x:DataType="messageActions:ReactionChoiceViewModel">
                                 <Button Content="{Binding Emoji}"
                                         Command="{Binding Command}"
                                         AutomationProperties.Name="{Binding AccessibleName}"

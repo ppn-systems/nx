@@ -8,8 +8,11 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
+using Nx.UI.Core.Workspace;
 
 namespace Nx.Shell.Services.Omnichannel;
 

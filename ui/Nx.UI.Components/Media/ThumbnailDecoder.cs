@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 using Avalonia.Media.Imaging;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 
 namespace Nx.UI.Components.Media;
 

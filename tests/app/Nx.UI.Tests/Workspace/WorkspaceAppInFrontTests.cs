@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests.Workspace;

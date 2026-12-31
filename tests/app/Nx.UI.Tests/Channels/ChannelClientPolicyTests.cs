@@ -12,9 +12,11 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Timeline;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 using Harness = Nx.UI.Tests.Timeline.ChannelRecallMenuTimelineTests.Harness;
 

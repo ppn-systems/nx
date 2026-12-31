@@ -12,7 +12,7 @@ using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
 using Avalonia.Styling;
 using Nx.UI.Components.Services;
-using Nx.UI.Core.Text;
+using Nx.UI.Core.Text.MessageText;
 
 namespace Nx.UI.Components.Controls;
 

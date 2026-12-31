@@ -8,10 +8,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;
@@ -263,7 +266,7 @@ public sealed class RoomStatePrependedRowsTests
     /// <summary>The cache is internal to the view-model assembly, so tests reach it by reflection (as the mute tests do).</summary>
     private sealed class CacheHandle
     {
-        private static readonly Type s_type = typeof(WorkspaceViewModel).Assembly.GetType("Nx.UI.ViewModels.Workspace.RoomStateCache", throwOnError: true)!;
+        private static readonly Type s_type = typeof(WorkspaceViewModel).Assembly.GetType("Nx.UI.ViewModels.Workspace.State.RoomStateCache", throwOnError: true)!;
         private readonly object _cache = Activator.CreateInstance(s_type, nonPublic: true)!;
         private readonly LocalizationService _loc = new();
 

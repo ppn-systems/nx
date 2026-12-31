@@ -12,7 +12,7 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.Details;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

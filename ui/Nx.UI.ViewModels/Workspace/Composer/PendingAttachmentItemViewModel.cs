@@ -5,8 +5,8 @@ using System;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nx.UI.Core.Models;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.Core.Messages;
+using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 

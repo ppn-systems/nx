@@ -12,7 +12,9 @@ using Avalonia.Media;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.SignIn;
 using Xunit;
 
 namespace Nx.UI.Tests.Shell;

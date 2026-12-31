@@ -12,8 +12,10 @@ using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Timeline;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
+using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
@@ -275,8 +277,8 @@ public sealed class PhoneChatHeadlessTests
         AssertNoSmallText(host);
     }
 
-    private static ViewModels.Workspace.Timeline.MessageEntryViewModel MessageEntryViewModelFirst(WorkspaceViewModel vm)
-        => vm.MessageTimeline.TimelineEntries.OfType<ViewModels.Workspace.Timeline.MessageEntryViewModel>().First();
+    private static ViewModels.Workspace.Timeline.Rows.MessageEntryViewModel MessageEntryViewModelFirst(WorkspaceViewModel vm)
+        => vm.MessageTimeline.TimelineEntries.OfType<ViewModels.Workspace.Timeline.Rows.MessageEntryViewModel>().First();
 
     private static ConversationRoomItem AsCustomer(ConversationRoomItem room)
         => room with

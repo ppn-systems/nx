@@ -16,7 +16,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Media;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Workspace.Timeline;
+using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline;

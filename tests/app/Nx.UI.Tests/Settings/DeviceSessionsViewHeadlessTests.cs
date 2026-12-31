@@ -14,7 +14,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Settings;
-using Nx.UI.Core.Models;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
