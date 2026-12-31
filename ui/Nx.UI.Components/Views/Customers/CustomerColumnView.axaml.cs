@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Controls;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 
@@ -78,6 +79,7 @@ public partial class CustomerColumnView : UserControl
         if (change.Property == ShowsStepProperty || change.Property == HidesHeaderProperty)
         {
             ColumnHeader.IsVisible = this.ShowsStep && !this.HidesHeader;
+            CardSkeleton.Kind = this.ShowsStep ? SkeletonKind.BoardCards : SkeletonKind.CustomerRows;
         }
     }
 

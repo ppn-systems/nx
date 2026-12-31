@@ -63,8 +63,13 @@
                 <TextBlock x:Name="ColumnCount" Grid.Column="2" Text="{Binding CountText}" AutomationProperties.AccessibilityView="Raw"
                            FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
             </Grid>
-            <ListBox x:Name="CardList" Grid.Row="1"
-                     ItemsSource="{Binding Rows}"
+            <controls:SkeletonRows x:Name="CardSkeleton" Grid.Row="1" Kind="CustomerRows" Margin="6,4,6,8"
+                                   IsTouch="{Binding $parent[customerViews:CustomerSectionView].((vm:WorkspaceViewModel)DataContext).Navigation.IsCompactLayout, FallbackValue=False}"
+                                   Fill="{DynamicResource Nx.Skeleton}" IsVisible="{Binding Screen.IsSkeleton, FallbackValue=False}" />
+            <customerViews:AgedRows x:Name="CardRows" Grid.Row="1" IsOld="{Binding Screen.IsOld, FallbackValue=False}"
+                                    IsVisible="{Binding !Screen.IsSkeleton, FallbackValue=True}">
+            <ListBox x:Name="CardList"
+                     ItemsSource="{Binding Screen.Shown}"
                      SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="6,4,6,8"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      AutoScrollToSelectedItem="False">
@@ -118,6 +123,7 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            </customerViews:AgedRows>
         </Grid>
     </Border>
 </UserControl>

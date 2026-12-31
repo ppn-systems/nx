@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
@@ -48,6 +49,11 @@
         <Style Selector=".touch TextBlock.number">
             <Setter Property="FontSize" Value="15" />
         </Style>
+        <!-- Not drawn yet, so that nothing on screen moves when the care card takes its height. -->
+        <Style Selector="StackPanel#CustomerRecordPanels.held, .touch Border#CustomerRecordIdentity.held, .touch Border#CustomerRecordDetails.held">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsEnabled" Value="False" />
+        </Style>
         <Style Selector=".touch Grid.phoneLine">
             <Setter Property="MinHeight" Value="48" />
         </Style>
@@ -67,19 +73,41 @@
             BorderBrush="{DynamicResource Nx.Border}" BorderThickness="1,0,0,0">
         <Grid RowDefinitions="Auto,*">
             <Border Background="{DynamicResource Nx.SidebarBg}" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1" Padding="8,6">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+                <Grid x:Name="CustomerRecordHeader" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8" MinHeight="36">
                     <Button x:Name="CustomerRecordBackButton" Classes="record" Background="Transparent" Padding="8"
                             IsVisible="{Binding Navigation.IsCompactLayout}" Command="{Binding Customers.Record.CloseCommand}"
                             AutomationProperties.Name="{Binding Customers.Record.BackText}" ToolTip.Tip="{Binding Customers.Record.BackText}">
                         <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="14" Height="14" />
                     </Button>
-                    <TextBlock x:Name="CustomerRecordName" Grid.Column="1" Text="{Binding Customers.Record.Name}" VerticalAlignment="Center"
-                               AutomationProperties.HeadingLevel="2" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button x:Name="CustomerMessageButton" Grid.Column="2" Classes="record primary"
+                    <!-- What the row already knew: there before anything is read. -->
+                    <controls:AvatarBadgeControl x:Name="CustomerRecordPicture" Grid.Column="1" VerticalAlignment="Center"
+                                                 Initials="{Binding Customers.Record.Initials}" ColorIndex="{Binding Customers.Record.ColorIndex}"
+                                                 ImageBytes="{Binding Customers.Record.AvatarBytes}" ChannelBadgeText="{Binding Customers.Record.ChannelBadgeText}"
+                                                 AvatarSize="32" InitialsFontSize="11" />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock x:Name="CustomerRecordName" Text="{Binding Customers.Record.Name}"
+                                   AutomationProperties.HeadingLevel="2" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <Panel>
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !CustomerCare.IsLoaded}">
+                                <Ellipse Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center" IsVisible="{Binding Customers.Record.HasStep}"
+                                         Fill="{Binding Customers.Record.StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                <TextBlock x:Name="CustomerRecordRowStep" Grid.Column="1" Text="{Binding Customers.Record.StepName}" FontSize="12"
+                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding CustomerCare.IsLoaded}">
+                                <Ellipse Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center"
+                                         IsVisible="{Binding CustomerCare.FoldedStep, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                         Fill="{Binding CustomerCare.FoldedStepColor, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                <TextBlock x:Name="CustomerRecordStep" Grid.Column="1" Text="{Binding CustomerCare.FoldedStep}" FontSize="12"
+                                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </Grid>
+                        </Panel>
+                    </StackPanel>
+                    <Button x:Name="CustomerMessageButton" Grid.Column="3" Classes="record primary"
                             IsVisible="{Binding Customers.Record.HasConversation}" Command="{Binding Customers.Record.MessageCommand}"
                             Content="{Binding Customers.Record.MessageText}" AutomationProperties.Name="{Binding Customers.Record.MessageText}" />
-                    <Button x:Name="CustomerRecordCloseButton" Grid.Column="3" Classes="record" Background="Transparent" Padding="8"
+                    <Button x:Name="CustomerRecordCloseButton" Grid.Column="4" Classes="record" Background="Transparent" Padding="8"
                             IsVisible="{Binding !Navigation.IsCompactLayout}" Command="{Binding Customers.Record.CloseCommand}"
                             AutomationProperties.Name="{Binding Customers.Record.CloseText}" ToolTip.Tip="{Binding Customers.Record.CloseText}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" />
@@ -96,7 +124,7 @@
                                IsVisible="{Binding !Customers.Record.HasConversation}" TextWrapping="Wrap" FontSize="12" Margin="14,8,14,0"
                                Foreground="{DynamicResource Nx.TextMuted}" />
 
-                    <Border x:Name="CustomerRecordIdentity" IsVisible="{Binding Customers.Record.IsReady}" Background="{DynamicResource Nx.SidebarBg}" Padding="14,12">
+                    <Border x:Name="CustomerRecordIdentity" IsVisible="{Binding Customers.Record.IsReady}" Classes.held="{Binding CustomerCare.IsHoldingLayout}" Background="{DynamicResource Nx.SidebarBg}" Padding="14,12">
                         <StackPanel Spacing="8">
                             <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}" ColorIndex="{Binding Room.ActiveRoomColorIndex}"
                                                          ImageBytes="{Binding Room.ActiveRoomAvatarBytes}" ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
@@ -161,7 +189,7 @@
                     </Border>
 
                     <Border x:Name="CustomerRecordDetails" IsVisible="{Binding RecordDetails.IsVisible}" Background="{DynamicResource Nx.SidebarBg}"
-                            Classes.underPhone="{Binding RecordDetails.HasPhone}">
+                            Classes.underPhone="{Binding RecordDetails.HasPhone}" Classes.held="{Binding CustomerCare.IsHoldingLayout}">
                         <StackPanel Spacing="6">
                             <StackPanel Spacing="6" IsVisible="{Binding !RecordDetails.IsEditing}">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -200,7 +228,7 @@
 
                     <details:CustomerCareCardView x:Name="CustomerRecordCare" IsVisible="{Binding CustomerCare.IsVisible}" />
 
-                    <StackPanel x:Name="CustomerRecordPanels" IsVisible="{Binding Customers.Record.IsReady}" Spacing="5">
+                    <StackPanel x:Name="CustomerRecordPanels" IsVisible="{Binding Customers.Record.IsReady}" Classes.held="{Binding CustomerCare.IsHoldingLayout}" Spacing="5">
                         <views:CustomerChannelsCardView />
                         <details:AssigneeSectionView />
                     </StackPanel>

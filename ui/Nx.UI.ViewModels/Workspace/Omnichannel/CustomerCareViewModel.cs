@@ -14,6 +14,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Omnichannel;
@@ -96,6 +97,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskChanged(contact, task))));
         }
 
+        this.Waiting = new LoadingPlaceholder(time, dispatcher.Post);
+        this.Waiting.PropertyChanged += (_, _) => this.OnPropertyChanged(nameof(this.IsHoldingLayout));
         _stages.Changed += this.OnStagesChanged;
         _loc.LocaleChanged += this.OnLocaleChanged;
         _room.PropertyChanged += this.OnRoomChanged;
@@ -105,8 +108,15 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     /// <summary>The form of the next task.</summary>
     public CustomerTaskFormViewModel TaskForm { get; }
 
+    /// <summary>The placeholder of the card while the customer is read.</summary>
+    public LoadingPlaceholder Waiting { get; }
+
+    /// <summary>True until the card can stand as it will: what is below it is not drawn yet, so it never jumps.</summary>
+    public bool IsHoldingLayout => this.IsVisible && (this.Waiting.IsShown || (!this.IsLoaded && !this.HasLoadFailed));
+
     /// <summary>True when the card is there: one customer, and the member may read.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHoldingLayout))]
     public partial bool IsVisible { get; private set; }
 
     /// <summary>True when the member may change things; otherwise the card only shows them.</summary>
@@ -115,10 +125,12 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     /// <summary>True once both reads of this customer answered.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHoldingLayout))]
     public partial bool IsLoaded { get; private set; }
 
     /// <summary>True when a read got no usable answer.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsHoldingLayout))]
     public partial bool HasLoadFailed { get; private set; }
 
     /// <summary>The name of the step on the folded section's line; empty without an open deal.</summary>
@@ -342,6 +354,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     public void Dispose()
     {
         _disposed = true;
+        this.Waiting.Close();
         _clock.Dispose();
         foreach (IDisposable subscription in _subscriptions)
         {
@@ -398,6 +411,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _pendingStageId = Guid.Empty;
         _openIn = Guid.Empty;
         this.OpenTask = null;
+        this.Waiting.Stop();
         _edited = null;
         _kept = null;
         this.IsLoaded = false;
@@ -417,12 +431,18 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         int taskChanges = _taskChanges;
         Dictionary<Guid, long> before = _deals.ToDictionary(static d => d.DealId, static d => d.Version);
         _stages.EnsureLoaded();
-        CustomerDeals deals = await SaveCall
-            .RunAsync(() => _client!.LoadDealsAsync(contact), new CustomerDeals(OpStatus.Unavailable, []))
-            .ConfigureAwait(true);
-        CustomerTasks tasks = await SaveCall
-            .RunAsync(() => _client!.LoadTasksAsync(contact), new CustomerTasks(OpStatus.Unavailable, null, []))
-            .ConfigureAwait(true);
+        if (!this.IsLoaded && !this.HasLoadFailed)
+        {
+            this.Waiting.Begin();
+        }
+
+        // Both are asked at once: one does not wait for the other.
+        Task<CustomerDeals> dealsRead = SaveCall
+            .RunAsync(() => _client!.LoadDealsAsync(contact), new CustomerDeals(OpStatus.Unavailable, []));
+        Task<CustomerTasks> tasksRead = SaveCall
+            .RunAsync(() => _client!.LoadTasksAsync(contact), new CustomerTasks(OpStatus.Unavailable, null, []));
+        CustomerDeals deals = await dealsRead.ConfigureAwait(true);
+        CustomerTasks tasks = await tasksRead.ConfigureAwait(true);
         if (generation != _generation || _disposed)
         {
             return;
@@ -445,6 +465,14 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         this.HasLoadFailed = !ok;
         this.Show();
+        if (ok)
+        {
+            this.Waiting.End();
+        }
+        else
+        {
+            this.Waiting.Stop();
+        }
     }
 
     // A deal pushed while the read was under way is newer than what the read answers.
