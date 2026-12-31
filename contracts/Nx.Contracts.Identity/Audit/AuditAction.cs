@@ -268,4 +268,16 @@ public enum AuditAction : byte
 
     /// <summary>A reminder of a staff record was hidden for a while or shown again.</summary>
     StaffReminderChanged = 95,
+
+    /// <summary>A vote was sent to a poll of a channel group (ids and codes only, never the question, an option or the choice).</summary>
+    ChannelPollVoted = 96,
+
+    /// <summary>A poll of a channel group was asked to end.</summary>
+    ChannelPollEnded = 97,
+
+    /// <summary>A poll was asked to be created in a channel group.</summary>
+    ChannelPollCreated = 98,
+
+    /// <summary>A poll act was refused by a limit or a pause (the row carries the refusal code).</summary>
+    ChannelPollActionRefused = 99,
 }

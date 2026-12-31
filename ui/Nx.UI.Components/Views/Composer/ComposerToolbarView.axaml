@@ -263,7 +263,7 @@
 
                 <!-- 8. More Composer Tools (Poll, Reminder, Note) -->
                 <Button ToolTip.Tip="{Binding L.ComposerMoreToolsTooltip}"
-                        IsVisible="{Binding !Room.IsOmnichannelRoom}"
+                        IsVisible="{Binding MessageComposer.OffersPollTool}"
                         AutomationProperties.Name="{Binding L.ComposerMoreToolsTooltip}"
                         Width="32"
                         Height="30"
@@ -296,6 +296,7 @@
                                         </StackPanel>
                                     </Button>
                                     <Button Command="{Binding MessageComposer.QuickBoardModal.OpenReminderCommand}"
+                                            IsVisible="{Binding !Room.IsOmnichannelRoom}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"
@@ -307,6 +308,7 @@
                                         </StackPanel>
                                     </Button>
                                     <Button Command="{Binding MessageComposer.QuickBoardModal.OpenNoteCommand}"
+                                            IsVisible="{Binding !Room.IsOmnichannelRoom}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
                                             Padding="10,8"

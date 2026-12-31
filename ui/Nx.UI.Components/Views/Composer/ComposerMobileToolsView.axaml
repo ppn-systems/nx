@@ -41,7 +41,7 @@
             </Button>
 
             <!-- 4. Poll -->
-            <Button Command="{Binding MessageComposer.OpenCreatePollCommand}" IsVisible="{Binding !Room.IsOmnichannelRoom}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
+            <Button Command="{Binding MessageComposer.OpenCreatePollCommand}" IsVisible="{Binding MessageComposer.OffersPollTool}" Background="Transparent" Padding="4" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="6" HorizontalAlignment="Center">
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile3}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Poll}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />

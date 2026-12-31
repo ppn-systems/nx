@@ -109,4 +109,13 @@ public interface IMessageRowActions
 
     /// <summary>Asks for the results of the platform poll of the row.</summary>
     Task RefreshChannelPollAsync(MessageEntryViewModel row);
+
+    /// <summary>What the member marked and asked for on the platform poll of the row.</summary>
+    ChannelPollActState ChannelPollAct(MessageEntryViewModel row);
+
+    /// <summary>Sends the whole choice for the platform poll of the row, once.</summary>
+    Task VoteChannelPollAsync(MessageEntryViewModel row, IReadOnlyList<int> positions);
+
+    /// <summary>Asks before the platform poll of the row is ended.</summary>
+    void AskEndChannelPoll(MessageEntryViewModel row);
 }

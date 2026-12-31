@@ -206,9 +206,9 @@ internal static class HandlerRegistration
             _ = builder.MapHandlers(() => new OmnichannelInboxFilterHandlers(inboxFilterService, registry));
         }
 
-        if (services.OmnichannelPolls is { } pollService)
+        if (services.OmnichannelPolls is { } pollService && services.OmnichannelPollActions is { } pollActionService)
         {
-            _ = builder.MapHandlers(() => new OmnichannelPollHandlers(pollService, registry));
+            _ = builder.MapHandlers(() => new OmnichannelPollHandlers(pollService, pollActionService, registry));
         }
 
         if (services.OmnichannelFriendRequests is { } friendService)

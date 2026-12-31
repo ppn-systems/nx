@@ -98,6 +98,10 @@ public static class AuditText
         AuditAction.CustomerListExported,
         AuditAction.CustomersImported,
         AuditAction.DealPipelinesChanged,
+        AuditAction.ChannelPollVoted,
+        AuditAction.ChannelPollEnded,
+        AuditAction.ChannelPollCreated,
+        AuditAction.ChannelPollActionRefused,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -138,6 +142,7 @@ public static class AuditText
         AuditAction.StaffRecordDeleted, AuditAction.StaffRetentionChanged,
         AuditAction.StaffFileAdded, AuditAction.StaffFileOpened, AuditAction.StaffFileDownloaded,
         AuditAction.StaffFileChanged, AuditAction.StaffFileDeleted, AuditAction.StaffReminderChanged,
+        AuditAction.ChannelPollVoted, AuditAction.ChannelPollEnded, AuditAction.ChannelPollCreated, AuditAction.ChannelPollActionRefused,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
@@ -172,6 +177,8 @@ public static class AuditText
         // A role held or inherited is stored as its code; a system role has a name of its own.
         "roles" or "inherits" => RoleNaming.SystemKey(value),
         "refusal" => RefusalKey(value),
+        "pollAct" => value is "vote" or "end" or "create" ? "Audit_PollAct_" + value : null,
+        "pollLimit" => value is "paused" or "too_soon" or "group_limit" or "minute_limit" or "daily_limit" ? "Audit_PollLimit_" + value : null,
         "reason" => value == "8" ? "Audit_SessionReason_8" : null,
         "maxDevices" => value == "0" ? "SignInRules_Devices_NoLimit" : null,
         "failure" => FailureKey(value),
