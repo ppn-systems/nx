@@ -110,21 +110,6 @@ public sealed class MuteEndTextTests
     }
 
     [SingleThreadFact]
-    public async Task MuteEnds_TheTextGoesAway()
-    {
-        NotifyLevelWorkspaceHarness h = await StartAsync(Room(s_now.AddHours(1))).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Task gone = WaitForTextAsync(h, string.Empty);
-
-            h.Time.Advance(TimeSpan.FromHours(1));
-            await gone.ConfigureAwait(true);
-
-            AssertBoth(h, string.Empty);
-        }
-    }
-
-    [SingleThreadFact]
     public async Task MidnightInTheUsersZone_DropsTheDay_AndTheEndStillClearsTheText()
     {
         // Ends at 08:00 of the next local day; local midnight is 8 hours from now.

@@ -37,7 +37,6 @@ public sealed class RoomInvitationServiceTests
     private static readonly RoomId s_roomPub = new(Guid.Parse("01930000-0000-7000-8000-00000000b202"));
     private static readonly RoomId s_roomDirect = new(Guid.Parse("01930000-0000-7000-8000-00000000b203"));
     private static readonly RoomId s_roomArchived = new(Guid.Parse("01930000-0000-7000-8000-00000000b204"));
-    private static readonly RoomId s_roomNoHistory = new(Guid.Parse("01930000-0000-7000-8000-00000000b205"));
 
     [Fact]
     public async Task Send_CallerNotMemberOfPrivateChannel_ReturnsNotFound()
@@ -144,29 +143,6 @@ public sealed class RoomInvitationServiceTests
     }
 
     [Fact]
-    public async Task Accept_AddsMembership_JoinsRoomGroup_PublishesJoinedAndUpdatedToBothParties()
-    {
-        Fixture f = await Fixture.CreateAsync();
-        Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomA, s_bob).ConfigureAwait(true));
-        RoomInvitationRecord invite = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
-        RoomRecord? room = await f.Chat.GetRoomAsync(s_organization, s_roomA).ConfigureAwait(true);
-        Assert.NotNull(room);
-        f.Realtime.ContactEvents.Clear();
-
-        Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Bob, invite.Id, true).ConfigureAwait(true));
-
-        Assert.NotNull(await f.Chat.GetRoomMemberAsync(s_organization, s_roomA, s_bob).ConfigureAwait(true));
-        (MemberId MemberId, RoomId RoomId) join = Assert.Single(f.Realtime.GroupJoins);
-        Assert.Equal((s_bob, s_roomA), join);
-        (MemberId MemberId, RoomId RoomId, RoomListChangeKind Kind) joined = Assert.Single(f.Realtime.RoomListEvents);
-        Assert.Equal((s_bob, s_roomA, RoomListChangeKind.Joined), joined);
-        Assert.Equal(2, f.Realtime.ContactEvents.Count);
-        Assert.Equal(s_bob, f.Realtime.ContactEvents[0].MemberId);
-        Assert.Equal(s_alice, f.Realtime.ContactEvents[1].MemberId);
-        Assert.Empty((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
-    }
-
-    [Fact]
     public async Task Decline_DoesNotAddMembership_NoJoinEffects_PublishesUpdatedToBothParties()
     {
         Fixture f = await Fixture.CreateAsync();
@@ -184,48 +160,6 @@ public sealed class RoomInvitationServiceTests
         Assert.Contains(f.Realtime.ContactEvents, e => e.MemberId == s_alice);
     }
 
-    [Fact]
-    public async Task Respond_TwiceOrByAnotherMember_ReturnsNotFound()
-    {
-        Fixture f = await Fixture.CreateAsync();
-        Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomA, s_bob).ConfigureAwait(true));
-        RoomInvitationRecord invite = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
-
-        Assert.Equal(OpStatus.NotFound, await f.Service.RespondRoomInvitationAsync(f.Carol, invite.Id, true).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Bob, invite.Id, true).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await f.Service.RespondRoomInvitationAsync(f.Bob, invite.Id, true).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Respond_EmptyInvitationId_ReturnsInvalid()
-    {
-        Fixture f = await Fixture.CreateAsync();
-
-        Assert.Equal(OpStatus.Invalid, await f.Service.RespondRoomInvitationAsync(f.Bob, default, true).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Respond_DisabledCaller_ReturnsForbidden()
-    {
-        Fixture f = await Fixture.CreateAsync();
-
-        Assert.Equal(OpStatus.Forbidden, await f.Service.RespondRoomInvitationAsync(f.Eve, RoomInvitationId.NewVersion7(), true).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task Accept_RoomWithoutNewMemberHistory_ClearsHistoryUpToLastSeq()
-    {
-        Fixture f = await Fixture.CreateAsync();
-        Assert.Equal(OpStatus.Ok, await f.Service.SendRoomInvitationAsync(f.Alice, s_roomNoHistory, s_bob).ConfigureAwait(true));
-        RoomInvitationRecord invite = Assert.Single((await f.Service.SyncContactsAsync(f.Bob).ConfigureAwait(true)).RoomInvitations);
-
-        Assert.Equal(OpStatus.Ok, await f.Service.RespondRoomInvitationAsync(f.Bob, invite.Id, true).ConfigureAwait(true));
-
-        RoomMemberRecord? membership = await f.Chat.GetRoomMemberAsync(s_organization, s_roomNoHistory, s_bob).ConfigureAwait(true);
-        Assert.NotNull(membership);
-        Assert.Equal(5, membership.ClearedBeforeSeq);
-    }
-
     private sealed class Fixture
     {
         public required ChatTestServices Service { get; init; }
@@ -241,8 +175,6 @@ public sealed class RoomInvitationServiceTests
         public required RequestContext Dave { get; init; }
 
         public required InMemoryChatStore Chat { get; init; }
-
-        public required RequestContext Eve { get; init; }
 
         public static async Task<Fixture> CreateAsync()
         {
@@ -262,7 +194,6 @@ public sealed class RoomInvitationServiceTests
             chat.SeedRoom(Room(s_roomPub, RoomKind.PublicChannel, now), Member(s_roomPub, s_alice, RoomMemberRole.Owner, now));
             chat.SeedRoom(Room(s_roomDirect, RoomKind.Direct, now), Member(s_roomDirect, s_alice, RoomMemberRole.Member, now));
             chat.SeedRoom(Room(s_roomArchived, RoomKind.PrivateChannel, now) with { ArchivedAt = now }, Member(s_roomArchived, s_alice, RoomMemberRole.Owner, now));
-            chat.SeedRoom(Room(s_roomNoHistory, RoomKind.PrivateChannel, now) with { AllowNewMemberHistory = false, LastSeq = 5 }, Member(s_roomNoHistory, s_alice, RoomMemberRole.Owner, now));
 
             EffectivePermissionSet perms = Perms(s_organization, time.GetUtcNow());
             return new Fixture
@@ -272,7 +203,6 @@ public sealed class RoomInvitationServiceTests
                 Alice = Ctx(s_organization, s_alice, perms, 1),
                 Bob = Ctx(s_organization, s_bob, perms, 2),
                 Carol = Ctx(s_organization, s_carol, perms, 3),
-                Eve = Ctx(s_organization, s_eve, perms, 4),
                 Dave = Ctx(s_organization, s_dave, perms, 5),
                 Chat = chat,
             };

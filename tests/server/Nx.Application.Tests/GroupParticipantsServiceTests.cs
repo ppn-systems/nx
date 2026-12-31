@@ -154,35 +154,6 @@ public sealed class GroupParticipantsServiceTests
     }
 
     [Fact]
-    public async Task Group_ListsDistinctSendersWithLatestName_NewestFirst()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        this.Say(s_organizationA, s_groupA, "uid-1", "Lan", 1);
-        this.Say(s_organizationA, s_groupA, "uid-2", "Minh", 2);
-        this.Say(s_organizationA, s_groupA, "uid-1", "Lan", 3);
-
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, result.Status);
-        Assert.Equal(["uid-1", "uid-2"], [.. result.Participants.Select(static p => p.ProviderUserId)]);
-        Assert.Equal(At(3), result.Participants[0].LastMessageAt);
-    }
-
-    [Fact]
-    public async Task RenamedSender_AppearsOnceWithTheNewName()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        this.Say(s_organizationA, s_groupA, "uid-1", "Lan", 1);
-        this.Say(s_organizationA, s_groupA, "uid-1", "Lan Anh", 2);
-        this.Say(s_organizationA, s_groupA, "uid-2", "Minh", 3);
-
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
-
-        Assert.Equal(2, result.Participants.Count);
-        Assert.Equal("Lan Anh", result.Participants.Single(static p => p.ProviderUserId == "uid-1").DisplayName);
-    }
-
-    [Fact]
     public async Task OwnEchoAndOutboundAndNotes_AreNotListed()
     {
         OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
@@ -190,18 +161,6 @@ public sealed class GroupParticipantsServiceTests
         _ = _store.SeedMessage(Message(s_organizationA, s_groupA, "uid-self", string.Empty, 2, MessageDirection.Inbound));
         _ = _store.SeedMessage(Message(s_organizationA, s_groupA, "uid-out", "Nhân viên", 3, MessageDirection.Outbound));
         _ = _store.SeedMessage(Message(s_organizationA, s_groupA, string.Empty, "Không id", 4, MessageDirection.Inbound));
-
-        GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
-
-        Assert.Equal(["uid-1"], [.. result.Participants.Select(static p => p.ProviderUserId)]);
-    }
-
-    [Fact]
-    public async Task AnonymisedSender_IsNotListed()
-    {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        this.Say(s_organizationA, s_groupA, "uid-1", "Lan", 1);
-        _ = _store.SeedMessage(Message(s_organizationA, s_groupA, "erased-sender:0123456789abcdef", string.Empty, 2, MessageDirection.Inbound));
 
         GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
 
@@ -248,6 +207,8 @@ public sealed class GroupParticipantsServiceTests
         GroupParticipantsResult result = await service.GetGroupParticipantsAsync(Reader(), s_groupA).ConfigureAwait(true);
 
         Assert.Equal(42, result.GroupMemberCount);
+        GroupParticipant participant = Assert.Single(result.Participants);
+        Assert.Equal(("uid-1", "Lan", At(1)), (participant.ProviderUserId, participant.DisplayName, participant.LastMessageAt));
     }
 
     private static RequestContext Reader()

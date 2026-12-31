@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
 using Nalix.Codec.Security.Primitives;
 using Npgsql;
+using Nx.Contracts.Identity.Members;
 using Nx.Application.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Sessions;
@@ -143,6 +144,46 @@ public sealed class SessionResumeRoundTripIntegrationTests : IAsyncLifetime
 
         Assert.Empty(inputs.Assignments);
         Assert.Empty(inputs.Catalog);
+    }
+
+    [Fact]
+    public async Task ResumeSnapshot_ReturnsStoredStatuses_AndOrdersTheCatalogByPriorityThenSlug()
+    {
+        Seeded s = await this.SeedAsync("rs-stored").ConfigureAwait(true);
+
+        // Same priority as "support" and created after it, so only the slug puts it first.
+        _ = await _harness.Identity.Roles.UpsertOrganizationRoleAsync(
+            s.Organization,
+            new OrganizationRoleDefinition
+            {
+                Id = RoleId.NewVersion7(),
+                OrganizationId = s.Organization,
+                Slug = "billing",
+                DisplayName = "Billing",
+                Priority = 50,
+                AuthorityTier = PermissionLevel.USER,
+                Permissions = [Permissions.ChatMessagePost],
+                CreatedAt = _harness.Now,
+            },
+            AuditLogEntry.Create(s.Organization, s.Member, AuditAction.CustomRoleUpserted, _harness.Now), null).ConfigureAwait(true);
+        NpgsqlCommand update = _harness.Admin.CreateCommand(
+            $"UPDATE organization SET status = {(short)OrganizationStatus.Suspended} WHERE id = '{s.Organization.Value}';"
+            + $"UPDATE member SET status = {(short)MemberStatus.Invited} WHERE organization_id = '{s.Organization.Value}' AND id = '{s.Member.Value}';");
+        await using (update.ConfigureAwait(true))
+        {
+            Assert.Equal(2, await update.ExecuteNonQueryAsync().ConfigureAwait(true));
+        }
+
+        SessionResumeSnapshot? snapshot = await _identity.Organizations.LoadSessionResumeSnapshotAsync(s.Organization, s.Session.Id).ConfigureAwait(true);
+
+        Assert.NotNull(snapshot);
+        Assert.Equal(OrganizationStatus.Suspended, snapshot.Organization!.Status);
+        Assert.Equal(MemberStatus.Invited, snapshot.Member!.Status);
+        IReadOnlyList<OrganizationRoleDefinition> catalog = snapshot.Permissions.Catalog;
+        Assert.Equal(
+            catalog.OrderByDescending(static r => r.Priority).ThenBy(static r => r.Slug, StringComparer.Ordinal).Select(static r => r.Slug),
+            catalog.Select(static r => r.Slug));
+        Assert.Equal(["billing", "support"], catalog.Where(static r => r.Priority == 50).Select(static r => r.Slug));
     }
 
     [Fact]

@@ -18,6 +18,12 @@ public interface ISessionTransport
     /// <summary>Connects with the pinned key and completes the wire hello.</summary>
     Task<TransportConnectStatus> ConnectAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// Asks the server for a sign of life on the connection that is up now. <see langword="false"/> when none came within
+    /// <paramref name="limit"/>.
+    /// </summary>
+    Task<bool> PingAsync(TimeSpan limit, CancellationToken ct = default);
+
     /// <summary>Signs in with a password.</summary>
     Task<SessionAuthReply> SignInWithPasswordAsync(string organizationSlug, string email, string password, Guid deviceId, string deviceName, CancellationToken ct = default);
 

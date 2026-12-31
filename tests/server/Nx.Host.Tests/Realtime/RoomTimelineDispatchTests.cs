@@ -173,8 +173,10 @@ public sealed class RoomTimelineDispatchTests
         await using RoomTimelineDispatch dispatch = this.Create();
         this.Gate(organization, room);
 
+        // The last pair is out of sequence: delivery follows the enqueue order, never RoomSeq, and clients must tolerate that.
+        long[] seqs = [.. Enumerable.Range(1, 50).Select(i => (long)i), 52, 51];
         List<Task> pending = [];
-        for (int seq = 1; seq <= 50; seq++)
+        foreach (long seq in seqs)
         {
             pending.Add(dispatch.EnqueueAsync(organization, RealtimeHelpers.Message(organization, room, seq), MessageHiddenMembers.Nobody, RoomTimelineEventKind.MessageCreated, null, CancellationToken.None));
         }
@@ -183,7 +185,7 @@ public sealed class RoomTimelineDispatchTests
         this.Release(organization, room);
         await Task.WhenAll(pending).WaitAsync(s_bound);
 
-        Assert.Equal(Enumerable.Range(1, 50).Select(i => (long)i), Seqs(reader));
+        Assert.Equal(seqs, Seqs(reader));
     }
 
     [Fact]

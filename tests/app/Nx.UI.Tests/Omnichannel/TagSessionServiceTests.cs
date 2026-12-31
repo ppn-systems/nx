@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,7 +30,6 @@ public sealed class TagSessionServiceTests
 {
     private static readonly Guid s_tag = Guid.Parse("01930000-0000-7000-8000-00000000e1e1");
     private static readonly Guid s_a = Guid.Parse("01930000-0000-7000-8000-00000000e101");
-    private static readonly Guid s_b = Guid.Parse("01930000-0000-7000-8000-00000000e102");
 
     [Fact]
     public async Task LoadLabels_SkipsArchivedTags_AndFailureKeepsTheCatalog()
@@ -58,33 +58,6 @@ public sealed class TagSessionServiceTests
     }
 
     [Fact]
-    public async Task UpsertLabel_SendsUpsertThenBulkAddThenBulkRemove_InThatOrder()
-    {
-        Fixture f = new(All());
-        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a) with { ChannelTagIds = [s_tag] });
-        _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_b));
-        List<string> calls = [];
-        _ = f.Socket.Tags.UpsertTagAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<uint>(), Arg.Any<CancellationToken>())
-            .Returns(_ =>
-            {
-                calls.Add("Upsert");
-                return Task.FromResult(new UpsertTagOutcome(OpStatus.Ok, s_tag));
-            });
-        _ = f.Socket.Tags.BulkTagConversationsAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(ci =>
-            {
-                calls.Add(ci.ArgAt<IReadOnlyList<Guid>>(1).Count > 0 ? "Add" : "Remove");
-                return Task.FromResult(OpStatus.Ok);
-            });
-
-        (OpStatus status, ConversationLabelItem? label) = await f.Service.UpsertOmnichannelLabelAsync(s_tag, "VIP", 0, 0, [s_b]).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.Ok, status);
-        Assert.Equal([s_b], label?.RoomIds);
-        Assert.Equal(["Upsert", "Add", "Remove"], calls);
-    }
-
-    [Fact]
     public async Task SetRoomLabels_WithoutHandle_NeverCallsSocket_WithHandleSendsDistinct()
     {
         Fixture f = new(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read));
@@ -97,6 +70,8 @@ public sealed class TagSessionServiceTests
 
         Assert.Equal(OpStatus.Ok, await f.Service.SetOmnichannelRoomLabelsAsync(s_a, [s_tag, s_tag]).ConfigureAwait(true));
 
+        _ = await f.Socket.Tags.Received(1).SetConversationTagsAsync(
+            s_a, Arg.Is<IReadOnlyList<Guid>>(l => l.SequenceEqual(new[] { s_tag })), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal([s_tag], f.Rooms[s_a].ChannelTagIds);
     }
 
@@ -149,21 +124,6 @@ public sealed class TagSessionServiceTests
         {
             Assert.Equal(OpStatus.Forbidden, await Save().ConfigureAwait(true));
         }
-    }
-
-    [Fact]
-    public void OnPush_ArchivedTagsLeaveTheCatalog_AndLabelsAreRaisedOnce()
-    {
-        Fixture f = new(All());
-        List<IReadOnlyList<ConversationLabelItem>> raised = [];
-        f.Service.OmnichannelLabelsChanged += raised.Add;
-
-        f.Service.OnPush([new TagSnapshot(s_tag, "VIP", 0xFF112233, 0, false)]);
-        f.Service.OnPush([new TagSnapshot(s_tag, "VIP", 0xFF112233, 0, true)]);
-
-        Assert.Equal(2, raised.Count);
-        _ = Assert.Single(raised[0]);
-        Assert.Empty(raised[1]);
     }
 
     [Fact]

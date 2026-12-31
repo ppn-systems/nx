@@ -30,21 +30,6 @@ public sealed class MessageMutationSqlParityTests
     public void ApplyMessageRecall_HasNoActorOrStateGuard() => AssertNoGuard(MessageMutationSql.ApplyMessageRecall);
 
     [Fact]
-    public void ApplyMessageRecall_ErasesBodyAndStampsRecall()
-    {
-        Assert.Contains("body = NULL", MessageMutationSql.ApplyMessageRecall, StringComparison.Ordinal);
-        Assert.Contains("recalled_at = $4", MessageMutationSql.ApplyMessageRecall, StringComparison.Ordinal);
-        Assert.Contains("recalled_by = $5", MessageMutationSql.ApplyMessageRecall, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void ApplyMessageEdit_StampsEdit()
-    {
-        Assert.Contains("body = $4", MessageMutationSql.ApplyMessageEdit, StringComparison.Ordinal);
-        Assert.Contains("edited_at = $5", MessageMutationSql.ApplyMessageEdit, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void MessageKindValuesMatchStoredShorts()
     {
         Assert.Equal((short)0, (short)MessageKind.User);

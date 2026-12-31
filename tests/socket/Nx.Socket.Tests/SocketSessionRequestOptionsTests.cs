@@ -4,8 +4,10 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using Nalix.Abstractions.Networking.Protocols;
 using Nalix.SDK.Options;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.Socket.Connection;
 using Xunit;
 
@@ -54,6 +56,8 @@ public sealed class SocketSessionRequestOptionsTests
             s => s.Messages.GetRoomHistoryAsync(id, 10),
             s => s.Rooms.ListPublicChannelsAsync("a", id),
             s => s.Messages.SendMessageAsync(id, Guid.CreateVersion7(), "x"),
+            s => s.Messages.MarkRoomReadAsync(id, 1),
+            s => s.Conversations.MarkConversationReadAsync(id, 1),
         ];
 
         foreach (Func<SocketSession, Task> call in calls)
@@ -61,6 +65,23 @@ public sealed class SocketSessionRequestOptionsTests
             RequestOptions options = await CaptureAsync(call).ConfigureAwait(true);
             Assert.True(options.RetryOnRejection);
             Assert.True(options.FailOnDirective);
+        }
+    }
+
+    [Fact]
+    public async Task MarkConversationRead_RefusedAfterItsRetries_IsAnAnswer()
+    {
+        SocketSession session = new(new SocketSessionOptions
+        {
+            WebSocketUri = new Uri("wss://nx.example.com/ws/"),
+            ServerPublicKeyHex = new string('a', 64),
+            // Stands for the rejection the SDK throws once its retries are used up.
+            RequestOptionsObserver = static _ => throw new RequestRejectedException(
+                ProtocolReason.RATE_LIMITED, ProtocolAdvice.RETRY, 0, 0, TimeSpan.FromSeconds(1), 0),
+        });
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.Equal(OpStatus.RateLimited, await session.Conversations.MarkConversationReadAsync(Guid.CreateVersion7(), 1).ConfigureAwait(true));
         }
     }
 
@@ -74,7 +95,6 @@ public sealed class SocketSessionRequestOptionsTests
             s => s.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "n"),
             s => s.Rooms.JoinPublicChannelAsync(id),
             s => s.Rooms.LeaveRoomAsync(id),
-            s => s.Messages.MarkRoomReadAsync(id, 1),
             s => s.Labels.UpsertConversationLabelAsync(id, "n", 0, 0),
             s => s.Labels.SetRoomConversationLabelsAsync(id),
             s => s.Rooms.AddRoomMembersAsync(id, [Guid.CreateVersion7()]),

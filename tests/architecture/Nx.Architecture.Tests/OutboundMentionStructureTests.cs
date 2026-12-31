@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
@@ -27,14 +26,8 @@ public sealed partial class OutboundMentionStructureTests
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in RepositoryLayout.SourceFiles(directory))
             {
-                if (file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-                    || file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
                 if (PlatformMentionToken().IsMatch(File.ReadAllText(file)))
                 {
                     offenders.Add(Path.GetRelativePath(RepositoryLayout.Root, file));

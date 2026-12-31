@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
@@ -27,13 +26,13 @@ public sealed partial class PlatformPackageMajorTests
     [Fact]
     public void PlatformPackages_CentralVersions_MatchTargetFrameworkMajor()
     {
-        Match framework = TargetFrameworkRegex().Match(Read("Directory.Build.props"));
+        Match framework = TargetFrameworkRegex().Match(RepositoryLayout.ReadText("Directory.Build.props"));
         Assert.True(framework.Success, "Directory.Build.props has no net<major>.0 target framework.");
         int expected = int.Parse(framework.Groups["major"].Value, CultureInfo.InvariantCulture);
 
         List<(string Id, string Version)> matched =
         [
-            .. XDocument.Parse(Read("Directory.Packages.props"))
+            .. XDocument.Parse(RepositoryLayout.ReadText("Directory.Packages.props"))
                 .Descendants("PackageVersion")
                 .Select(static element => (Id: (string?)element.Attribute("Include") ?? string.Empty, Version: (string?)element.Attribute("Version") ?? string.Empty))
                 .Where(static package => s_patterns.Any(pattern => Matches(package.Id, pattern))),
@@ -56,7 +55,7 @@ public sealed partial class PlatformPackageMajorTests
     public void Dependabot_NugetEntry_IgnoresPlatformMajors()
     {
         const string Marker = "package-ecosystem:";
-        string text = Read(".github/dependabot.yml");
+        string text = RepositoryLayout.ReadText(".github/dependabot.yml");
         int start = text.IndexOf(Marker + " \"nuget\"", StringComparison.Ordinal);
         Assert.True(start >= 0, "dependabot.yml has no nuget entry.");
         int end = text.IndexOf(Marker, start + Marker.Length, StringComparison.Ordinal);
@@ -68,9 +67,6 @@ public sealed partial class PlatformPackageMajorTests
             Assert.Contains(item, entry, StringComparison.Ordinal);
         }
     }
-
-    private static string Read(string relative)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative)).Replace("\r", string.Empty, StringComparison.Ordinal);
 
     private static bool Matches(string id, string pattern)
         => pattern.EndsWith('*')

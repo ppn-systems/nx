@@ -4,10 +4,12 @@
 using System;
 using System.ComponentModel;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Behaviors;
@@ -34,7 +36,13 @@ public partial class CustomerBookView : UserControl
     /// <summary>The narrowest width that shows the person in charge.</summary>
     public const double PersonWidth = 648;
 
+    /// <summary>Defines the <see cref="IsCompact"/> property.</summary>
+    public static readonly DirectProperty<CustomerBookView, bool> IsCompactProperty =
+        AvaloniaProperty.RegisterDirect<CustomerBookView, bool>(nameof(IsCompact), static view => view.IsCompact);
+
     private readonly FilterSheetButton _filterButton;
+    private ScrollViewer? _scroll;
+    private bool _isCompact;
     private WorkspaceNavigationViewModel? _navigation;
 
     /// <summary>Creates the view.</summary>
@@ -48,6 +56,13 @@ public partial class CustomerBookView : UserControl
         this.DataContextChanged += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.AttachedToVisualTree += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.DetachedFromVisualTree += (_, _) => this.Follow(null);
+    }
+
+    /// <summary>Whether a row is the two lines of a phone, and not a line of the table.</summary>
+    public bool IsCompact
+    {
+        get => _isCompact;
+        private set => this.SetAndRaise(IsCompactProperty, ref _isCompact, value);
     }
 
     private CustomerBookViewModel? Book => (this.DataContext as WorkspaceViewModel)?.CustomerBook;
@@ -77,8 +92,53 @@ public partial class CustomerBookView : UserControl
 
     private void ShowLayout()
     {
-        this.Classes.Set("compact", _navigation?.IsCompactLayout ?? false);
+        bool compact = _navigation?.IsCompactLayout ?? false;
+        if (compact != this.IsCompact)
+        {
+            this.KeepTopRow();
+            this.IsCompact = compact;
+        }
+
+        this.Classes.Set("compact", compact);
         _filterButton.Follow(this.DataContext as WorkspaceViewModel);
+    }
+
+    // A row is taller in one layout than in the other: the row at the top of the list stays there.
+    private void KeepTopRow()
+    {
+        if (_scroll is not { Offset.Y: > 0 } scroll)
+        {
+            return;
+        }
+
+        (int Index, double Y) top = BookRows.GetRealizedContainers()
+            .Select(row => (Index: BookRows.IndexFromContainer(row), Y: row.TranslatePoint(default, scroll)?.Y ?? double.MaxValue, row.Bounds.Height))
+            .Where(static row => row.Y + row.Height > 0)
+            .OrderBy(static row => row.Y)
+            .Select(static row => (row.Index, row.Y))
+            .FirstOrDefault((-1, 0));
+        if (top.Index < 0)
+        {
+            return;
+        }
+
+        // Once the rows are laid out anew.
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                BookRows.UpdateLayout();
+                if (BookRows.ContainerFromIndex(top.Index) is null)
+                {
+                    BookRows.ScrollIntoView(top.Index);
+                    BookRows.UpdateLayout();
+                }
+
+                if (BookRows.ContainerFromIndex(top.Index)?.TranslatePoint(default, scroll) is { } now)
+                {
+                    scroll.Offset = scroll.Offset.WithY(scroll.Offset.Y + now.Y - top.Y);
+                }
+            },
+            DispatcherPriority.Loaded);
     }
 
     private void OnNavigationChanged(object? sender, PropertyChangedEventArgs e)
@@ -92,6 +152,7 @@ public partial class CustomerBookView : UserControl
     private void OnListTemplateApplied(object? sender, TemplateAppliedEventArgs e)
     {
         ScrollViewer? scroll = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
+        _scroll = scroll;
 
         // The next page is asked for at the end.
         _ = scroll?.SetValue(ScrollEndBehavior.CommandProperty, new RelayCommand(() => this.Book?.LoadMoreCommand.Execute(null)));

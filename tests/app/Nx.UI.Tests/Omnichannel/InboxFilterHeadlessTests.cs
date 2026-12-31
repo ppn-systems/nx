@@ -76,7 +76,7 @@ public sealed class InboxFilterHeadlessTests
         });
 
     [Fact]
-    public Task OnAPhone_TheLineAndThePanelAreTallEnoughToTouch()
+    public Task OnAPhone_TheLine_ThePanel_AndRetryAreTallEnoughToTouch()
         => RunAsync(390, true, async stage =>
         {
             foreach (Control control in (Control[])[.. stage.Tabs(), stage.Named<Button>("InboxFilterButton"), stage.Named<Button>("ConversationMoreButton")])
@@ -93,6 +93,14 @@ public sealed class InboxFilterHeadlessTests
             {
                 Assert.True(control.Bounds.Height >= 44, $"{control.GetType().Name} {control.Name} is {control.Bounds.Height} high");
             }
+
+            stage.Client.Answer = static (_, _) => FakeInboxClient.Failed();
+            stage.Inbox.ChargeChoices[2].SelectCommand.Execute(null);
+            stage.Settle();
+
+            Button retry = stage.Named<Button>("InboxFilterRetryButton");
+            Assert.True(retry.IsEffectivelyVisible);
+            Assert.True(retry.Bounds.Height >= 44, $"retry is {retry.Bounds.Height} high");
 
             await Task.CompletedTask.ConfigureAwait(true);
         });
@@ -216,20 +224,6 @@ public sealed class InboxFilterHeadlessTests
 
             Assert.False(strip.IsEffectivelyVisible);
             Assert.Equal(2, stage.Client.Reads.Count);
-            await Task.CompletedTask.ConfigureAwait(true);
-        });
-
-    [Fact]
-    public Task OnAPhone_RetryIsTallEnoughToTouch()
-        => RunAsync(390, true, async stage =>
-        {
-            stage.Client.Answer = static (_, _) => FakeInboxClient.Failed();
-            stage.Inbox.ChargeChoices[2].SelectCommand.Execute(null);
-            stage.Settle();
-
-            Button retry = stage.Named<Button>("InboxFilterRetryButton");
-            Assert.True(retry.IsEffectivelyVisible);
-            Assert.True(retry.Bounds.Height >= 44, $"retry is {retry.Bounds.Height} high");
             await Task.CompletedTask.ConfigureAwait(true);
         });
 

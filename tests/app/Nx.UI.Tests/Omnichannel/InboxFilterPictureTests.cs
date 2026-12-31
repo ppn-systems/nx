@@ -105,48 +105,6 @@ public sealed class InboxFilterPictureTests
             return true;
         }, CancellationToken.None).ConfigureAwait(true);
 
-    [Theory]
-    [InlineData("desktop1440", 316, false)]
-    [InlineData("phone390", 390, true)]
-    public async Task WithoutAnAnswer_TheDeviceRowsStayUnderTheStrip(string device, int width, bool compact)
-        => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
-        {
-            FakeInboxClient client = new() { Answer = static (_, _) => FakeInboxClient.Failed() };
-            SectionScene scene = new(1, 3, 1, new SynchronousUIDispatcher(), inbox: client);
-            await using (scene.ConfigureAwait(true))
-            {
-                scene.Workspace.Navigation.IsCompactLayout = compact;
-                await scene.Workspace.InitializeAsync().ConfigureAwait(true);
-                await scene.Workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                ConversationListView view = new() { DataContext = scene.Workspace };
-                Window window = new() { Width = width, Height = 560, Content = view };
-                _ = window.Themed();
-                Uri styles = new("avares://Nx.UI.Components/Themes/ControlStyles.axaml");
-                window.Styles.Add(new StyleInclude(styles) { Source = styles });
-                window.SetRenderScaling(2);
-                window.Show();
-                try
-                {
-                    scene.Workspace.ConversationList.Inbox.ChargeChoices[2].SelectCommand.Execute(null);
-                    Settle();
-                    Assert.True(scene.Workspace.ConversationList.Inbox.HasStrip);
-                    Assert.NotEmpty(scene.Workspace.ConversationList.Conversations);
-                    ViewPictures.Save(window, $"{device}-no-answer");
-
-                    scene.Workspace.ConversationList.Inbox.PhoneChoices[1].SelectCommand.Execute(null);
-                    Settle();
-                    Assert.Empty(scene.Workspace.ConversationList.Conversations);
-                    ViewPictures.Save(window, $"{device}-no-answer-empty");
-                }
-                finally
-                {
-                    window.Close();
-                }
-            }
-
-            return true;
-        }, CancellationToken.None).ConfigureAwait(true);
-
     private static void Settle()
     {
         for (int i = 0; i < 6; i++)

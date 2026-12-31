@@ -879,8 +879,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     public async Task PermissionsChanged_UpdatesSetAndRaisesEvent()
     {
         ISocketSession socket = CreateSocket(out _, out _);
-        Action<string[]>? permissionsPush = null;
-        _ = socket.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => permissionsPush = cb)).Returns(Substitute.For<IDisposable>());
+        Action<string[]> permissionsPush = CaptureMemberPermissionsPush(socket);
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
         await using (session.ConfigureAwait(true))
@@ -890,7 +889,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             List<OmnichannelPermissionSet> raised = [];
             session.OmnichannelPermissionsChanged += raised.Add;
 
-            permissionsPush!([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
+            permissionsPush([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
 
             OmnichannelPermissionSet updated = Assert.Single(raised);
             Assert.True(updated.CanRead);
@@ -904,8 +903,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     public async Task PermissionsPush_SameGrants_RaisesNothingAndKeepsTheSet()
     {
         ISocketSession socket = CreateSocket(out _, out _);
-        Action<string[]>? permissionsPush = null;
-        _ = socket.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => permissionsPush = cb)).Returns(Substitute.For<IDisposable>());
+        Action<string[]> permissionsPush = CaptureMemberPermissionsPush(socket);
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
         await using (session.ConfigureAwait(true))
@@ -913,10 +911,10 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             List<OmnichannelPermissionSet> raised = [];
             session.OmnichannelPermissionsChanged += raised.Add;
 
-            permissionsPush!([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
+            permissionsPush([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
             _ = Assert.Single(raised);
 
-            permissionsPush!([OmnichannelPermissions.Handle, OmnichannelPermissions.Read]);
+            permissionsPush([OmnichannelPermissions.Handle, OmnichannelPermissions.Read]);
 
             _ = Assert.Single(raised);
             Assert.True(session.OmnichannelPermissions.CanRead);
@@ -928,8 +926,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     public async Task PermissionsPush_ChangedGrants_RaisesExactlyOncePerChange()
     {
         ISocketSession socket = CreateSocket(out _, out _);
-        Action<string[]>? permissionsPush = null;
-        _ = socket.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => permissionsPush = cb)).Returns(Substitute.For<IDisposable>());
+        Action<string[]> permissionsPush = CaptureMemberPermissionsPush(socket);
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
         await using (session.ConfigureAwait(true))
@@ -937,10 +934,10 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             List<OmnichannelPermissionSet> raised = [];
             session.OmnichannelPermissionsChanged += raised.Add;
 
-            permissionsPush!([OmnichannelPermissions.Read]);
-            permissionsPush!([OmnichannelPermissions.Read]);
-            permissionsPush!([OmnichannelPermissions.Read, OmnichannelPermissions.Assign]);
-            permissionsPush!([]);
+            permissionsPush([OmnichannelPermissions.Read]);
+            permissionsPush([OmnichannelPermissions.Read]);
+            permissionsPush([OmnichannelPermissions.Read, OmnichannelPermissions.Assign]);
+            permissionsPush([]);
 
             Assert.Equal(3, raised.Count);
             Assert.Equal([(true, false), (true, true), (false, false)], raised.Select(set => (set.CanRead, set.CanAssign)));
@@ -951,8 +948,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     public async Task PermissionsPush_EmptyOverFailClosedStart_RaisesNothing()
     {
         ISocketSession socket = CreateSocket(out _, out _);
-        Action<string[]>? permissionsPush = null;
-        _ = socket.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => permissionsPush = cb)).Returns(Substitute.For<IDisposable>());
+        Action<string[]> permissionsPush = CaptureMemberPermissionsPush(socket);
 
         SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
         await using (session.ConfigureAwait(true))
@@ -960,7 +956,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             List<OmnichannelPermissionSet> raised = [];
             session.OmnichannelPermissionsChanged += raised.Add;
 
-            permissionsPush!([]);
+            permissionsPush([]);
 
             Assert.Empty(raised);
             Assert.False(session.OmnichannelPermissions.CanRead);
@@ -1053,7 +1049,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     }
 
     [Fact]
-    public async Task ChannelAccountPush_ToNeedsRelogin_RaisesConversationChangedWithSendUnavailable()
+    public async Task ChannelAccountPush_NeedsReloginThenActive_TogglesSendUnavailableOnTheRoom()
     {
         ISocketSession socket = CreateSocket(out _, out _);
         Action<ChannelAccountSnapshot> push = CaptureAccountPush(socket);
@@ -1073,25 +1069,8 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             ConversationRoomItem room = Assert.Single(changed);
             Assert.Equal(s_omni, room.RoomId);
             Assert.True(room.IsExternalSendUnavailable);
-        }
-    }
 
-    [Fact]
-    public async Task ChannelAccountPush_BackToActive_ClearsIt()
-    {
-        ISocketSession socket = CreateSocket(out _, out _);
-        Action<ChannelAccountSnapshot> push = CaptureAccountPush(socket);
-        ArrangeChatRooms(socket);
-        ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
-        ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.NeedsRelogin));
-
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
-        await using (session.ConfigureAwait(true))
-        {
-            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
-            List<ConversationRoomItem> changed = [];
-            session.OmnichannelConversationChanged += changed.Add;
-
+            changed.Clear();
             push(Account(s_accountA, "A", ChannelAccountState.Active));
 
             Assert.False(Assert.Single(changed).IsExternalSendUnavailable);
@@ -1239,7 +1218,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     {
         ISocketSession socket = CreateSocket(out _, out _);
         Action<ChannelContactSnapshot>? contact = null;
-        _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => contact = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => contact = cb));
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
         ArrangeAccounts(socket, false, Account(s_accountA, "Cửa hàng", ChannelAccountState.Active));
@@ -1273,7 +1252,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     private static Action<ChannelAccountSnapshot> CaptureAccountPush(ISocketSession socket)
     {
         Action<ChannelAccountSnapshot>? callback = null;
-        _ = socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb));
         return account => callback!(account);
     }
 
@@ -1326,22 +1305,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
 
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, ILocalWorkspaceStore store, params string[] permissions)
         => new(
-            new ServerAccountDescriptor
-            {
-                ScopeKey = ScopeKey,
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-                EffectivePermissions = new HashSet<string>(permissions),
-            },
+            TestAccounts.Descriptor(s_me, permissions: new HashSet<string>(permissions), scopeKey: ScopeKey),
             socket,
             localStore: store);
 
@@ -1350,12 +1314,8 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChannelMessageSnapshot>? msgCb = null;
         Action<ConversationSnapshot>? convCb = null;
-        _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Do<Action<ChannelMessageSnapshot>>(cb => msgCb = cb)).Returns(Substitute.For<IDisposable>());
-        _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => convCb = cb)).Returns(Substitute.For<IDisposable>());
+        _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Do<Action<ChannelMessageSnapshot>>(cb => msgCb = cb));
+        _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => convCb = cb));
         _ = socket.Members.DirectoryPageAsync()
             .Returns(NameDirectory.Page((OpStatus.Ok, [])));
         messagePush = m => msgCb!(m);
