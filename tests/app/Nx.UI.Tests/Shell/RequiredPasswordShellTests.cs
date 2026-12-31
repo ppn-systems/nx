@@ -351,23 +351,7 @@ public sealed class RequiredPasswordShellTests
                 [typeof(IWorkspaceSession), typeof(ISessionConnectionWorkspaceSession), typeof(IAccountWorkspaceSession)],
                 []);
             Held held = new() { Session = session };
-            _ = session.Account.Returns(new ServerAccountDescriptor
-            {
-                ScopeKey = Scope,
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                MemberId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
-                DisplayName = "Tôi",
-            });
-            _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-            _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+            SessionStub.SignIn(session, scopeKey: Scope);
 #pragma warning disable CA2012 // NSubstitute records the call; the returned task is completed.
             _ = session.DisposeAsync().Returns(call =>
             {

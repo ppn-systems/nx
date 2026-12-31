@@ -727,37 +727,9 @@ public sealed class PushTargetShellTests
             this.OrganizationId = organizationId;
             this.Session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
             _ = ((ISessionConnectionWorkspaceSession)this.Session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
-            _ = this.Session.Account.Returns(new ServerAccountDescriptor
-            {
-                ScopeKey = scopeKey,
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = organizationId,
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = Guid.CreateVersion7(),
-                DisplayName = "Tôi",
-            });
+            SessionStub.SignIn(this.Session, Guid.CreateVersion7(), scopeKey: scopeKey, organizationId: organizationId);
             _ = this.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());
             _ = this.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => this.Snapshot());
-            _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            _ = this.Session.LoadCachedLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-            _ = this.Session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-            _ = this.Session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-            _ = this.Session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
-            _ = this.Session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [])));
-            _ = this.Session.LoadDraftsAsync(Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<IReadOnlyDictionary<Guid, RoomDraftState>>(new Dictionary<Guid, RoomDraftState>()));
-            _ = this.Session.LoadSavedAttachmentPathsAsync(Arg.Any<CancellationToken>())
-                .Returns(Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>()));
-            _ = this.Session.LoadCachedMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
-            _ = this.Session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
-            _ = this.Session.LoadCachedMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-            _ = this.Session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
             _ = this.Session.ListAnnouncementsAsync(Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<(OpStatus, IReadOnlyList<AnnouncementItem>)>((OpStatus.Ok, [])));
         }

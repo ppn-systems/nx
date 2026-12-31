@@ -6,18 +6,16 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.ShowcaseWorkspace;
 
 namespace Nx.UI.Tests.Workspace;
 
@@ -31,32 +29,8 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
     private static readonly Guid s_designRoomId = Guid.Parse("01930000-0000-7000-8000-000000001004");
 
-    private static ConversationListItemViewModel[] Groups(WorkspaceViewModel vm)
-        => [.. vm.ConversationList.Conversations.Where(static c => c.Kind != ConversationKind.Direct)];
-
-    private static async Task RunShowcaseAsync(Func<WorkspaceViewModel, LocalizationService, Task> body)
-    {
-        FakeTimeProvider time = new(s_now);
-        LocalizationService loc = new();
-        ShowcaseWorkspaceSession session = new(time);
-        await using (session.ConfigureAwait(true))
-        {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), time);
-            await using (vm.ConfigureAwait(true))
-            {
-                await vm.InitializeAsync().ConfigureAwait(true);
-                await body(vm, loc).ConfigureAwait(true);
-            }
-        }
-    }
-
-    private static async Task CreateOwnedGroupAsync(WorkspaceViewModel vm)
-    {
-        await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-        vm.CreateGroupModal.Candidates[0].IsSelected = true;
-        vm.CreateGroupModal.Name = "Nhóm kiểm thử";
-        await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-    }
+    private static Task RunShowcaseAsync(Func<WorkspaceViewModel, LocalizationService, Task> body)
+        => RunAsync(s_now, (vm, _, loc) => body(vm, loc));
 
     [Fact]
     public async Task SelectRoom_ResetsTheOpenSubPaneToOverview()

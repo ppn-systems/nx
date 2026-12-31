@@ -8,8 +8,8 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -75,20 +75,7 @@ public sealed class WorkspaceRateLimitNoticeTests
         IWorkspaceSession session = withRateLimit
             ? Substitute.For<IWorkspaceSession, IRateLimitWorkspaceSession>()
             : Substitute.For<IWorkspaceSession>();
-        _ = session.Account.Returns(new ServerAccountDescriptor
-        {
-            ScopeKey = "0123456789abcdef",
-            Server = new PinnedServerEndpoint
-            {
-                HostKey = "chat.example.test:443",
-                WebSocketUrl = "wss://chat.example.test/ws/",
-                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            },
-            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = "Organization",
-            MemberId = Guid.Parse("01930000-0000-7000-8000-000000000002"),
-            DisplayName = "Tôi",
-        });
+        SessionStub.SignIn(session);
         return session;
     }
 }

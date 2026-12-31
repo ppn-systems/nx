@@ -17,6 +17,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline;
@@ -436,21 +437,7 @@ public sealed partial class AttachmentSaveTruthTests
         {
             Harness h = new();
             IWorkspaceSession session = h.Session;
-            _ = session.Account.Returns(new ServerAccountDescriptor
-            {
-                ScopeKey = "0123456789abcdef",
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            });
+            SessionStub.SignIn(session, s_me);
             h._rooms = [Room(RoomA, "kênh A"), Room(RoomB, "kênh B")];
             List<ChatMessageItem> messages =
             [
@@ -459,11 +446,9 @@ public sealed partial class AttachmentSaveTruthTests
                 Message(3, ChatAttachmentPreview.Create(s_thirdObject, "notes.pdf", "application/pdf", Size)),
                 Message(4, ChatAttachmentPreview.Create(s_photoObject, "photo.png", "image/png", Size)),
             ];
-            _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(h._rooms));
             _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(messages));
             _ = session.LoadMessagesAsync(RoomB, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
             Dictionary<Guid, string> paths = remembered is null ? [] : new() { [MessageId(1)] = remembered };
             _ = session.LoadSavedAttachmentPathsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyDictionary<Guid, string>>(paths));
             _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(s_real));

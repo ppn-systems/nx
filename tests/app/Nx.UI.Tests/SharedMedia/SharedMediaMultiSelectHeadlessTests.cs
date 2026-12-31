@@ -3,7 +3,6 @@
 
 using System;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation.Peers;
@@ -11,15 +10,12 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Localization;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 
@@ -27,7 +23,6 @@ namespace Nx.UI.Tests.SharedMedia;
 [Collection("Headless")]
 public sealed class SharedMediaMultiSelectHeadlessTests
 {
-    private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-000000001001");
     private const string PdfName = "Ke_Hoach_Trien_Khai_Dot_2.pdf";
 
     [Fact]
@@ -154,47 +149,8 @@ public sealed class SharedMediaMultiSelectHeadlessTests
         where T : Control
         => [.. view.GetVisualDescendants().OfType<T>().Where(c => c.Name == name && c.IsEffectivelyVisible)];
 
-    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, Task> body)
-    {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
-        _ = await session.Dispatch(
-            async () =>
-            {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
-                {
-                    WorkspaceViewModel vm = new(
-                        showcase,
-                        new SynchronousUIDispatcher(),
-                        new LocalizationService(),
-                        new InMemoryFilePickerService(),
-                        time,
-                        clipboardTextWriter: _ => Task.CompletedTask,
-                        clipboardImageWriter: _ => Task.CompletedTask);
-                    await using (vm.ConfigureAwait(true))
-                    {
-                        await vm.InitializeAsync().ConfigureAwait(true);
-                        await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
-                        ConversationDetailsView view = new() { DataContext = vm, Width = DetailsPaneWidths.Panel };
-                        Window window = HeadlessWindows.Track(new Window { Width = DetailsPaneWidths.Panel, Height = 1200, Content = view });
-                        window.Show();
-                        try
-                        {
-                            HeadlessPump.Run();
-                            await body(vm, view).ConfigureAwait(true);
-                        }
-                        finally
-                        {
-                            window.Close();
-                        }
-                    }
-                }
-
-                return true;
-            },
-            CancellationToken.None).ConfigureAwait(true);
-    }
+    private static Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, Task> body)
+        => RunDetailsAsync((vm, view, _) => body(vm, view));
 
     private static Task RunAsync(Action<WorkspaceViewModel, ConversationDetailsView> body)
         => RunAsync((vm, view) =>

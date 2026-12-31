@@ -14,14 +14,15 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 
 /// <summary>Behaviour of the shared-media item context-menu flags and command routing.</summary>
 public sealed class SharedMediaItemMenuTests
 {
-    private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000f0ff");
-    private static readonly DateTimeOffset s_now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+    private static readonly Guid s_roomId = RoomId;
+    private static readonly DateTimeOffset s_now = Now;
     private static readonly Guid s_showcaseRoom = Guid.Parse("01930000-0000-7000-8000-000000001001");
 
     private sealed class Recorder
@@ -287,19 +288,6 @@ public sealed class SharedMediaItemMenuTests
         await file.DownloadCommand.ExecuteAsync(null);
         Assert.Equal([(file.ObjectId, "a.pdf")], r.Downloads);
     }
-
-    private static ChatMessageItem Msg(int seq, string body, ChatAttachmentPreview? att)
-        => new()
-        {
-            MessageId = Guid.NewGuid(),
-            RoomId = s_roomId,
-            RoomSeq = seq,
-            SenderId = Guid.NewGuid(),
-            SenderName = "Lan",
-            Body = body,
-            Attachment = att,
-            CreatedAtUtc = s_now.AddMinutes(-seq),
-        };
 
     private sealed class Host : IAsyncDisposable
     {

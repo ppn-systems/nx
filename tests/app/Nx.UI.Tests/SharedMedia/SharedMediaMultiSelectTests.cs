@@ -13,15 +13,16 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 
 /// <summary>Behaviour of the media storage panel multi-select mode and its bulk actions.</summary>
 public sealed class SharedMediaMultiSelectTests
 {
-    private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000f0ff");
+    private static readonly Guid s_roomId = RoomId;
     private static readonly Guid s_otherRoomId = Guid.Parse("01930000-0000-7000-8000-00000000f0fe");
-    private static readonly DateTimeOffset s_now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset s_now = Now;
     private static readonly Guid s_showcaseRoom = Guid.Parse("01930000-0000-7000-8000-000000001001");
 
     private sealed class Fixture
@@ -32,11 +33,11 @@ public sealed class SharedMediaMultiSelectTests
         {
             _messages =
             [
-                Msg(1, string.Empty, Att("a.png", "image/png", true)),
-                Msg(2, string.Empty, Att("b.png", "image/png", true)),
-                Msg(3, string.Empty, Att("rep-one.pdf", "application/pdf", false)),
-                Msg(4, string.Empty, Att("rep-two.pdf", "application/pdf", false)),
-                Msg(5, "xem https://tai-lieu.vn/a", Att("both.pdf", "application/pdf", false)),
+                Msg(1, string.Empty, Att("a.png", true, "image/png") with { ImageBytes = [1] }),
+                Msg(2, string.Empty, Att("b.png", true, "image/png") with { ImageBytes = [1] }),
+                Msg(3, string.Empty, Att("rep-one.pdf", false, "application/pdf")),
+                Msg(4, string.Empty, Att("rep-two.pdf", false, "application/pdf")),
+                Msg(5, "xem https://tai-lieu.vn/a", Att("both.pdf", false, "application/pdf")),
             ];
             this.Vm = new RoomSharedMediaViewModel(
                 new LocalizationService(),
@@ -71,22 +72,6 @@ public sealed class SharedMediaMultiSelectTests
                 e.ToggleSelectionCommand.Execute(null);
             }
         }
-
-        private static ChatAttachmentPreview Att(string name, string type, bool image)
-            => new() { ObjectId = Guid.NewGuid(), FileName = name, ContentType = type, IsImage = image, ImageBytes = image ? [1] : null, FileSizeLabel = "1 KB", PreviewTitle = name, PreviewSummary = string.Empty };
-
-        private static ChatMessageItem Msg(int seq, string body, ChatAttachmentPreview? att)
-            => new()
-            {
-                MessageId = Guid.NewGuid(),
-                RoomId = s_roomId,
-                RoomSeq = seq,
-                SenderId = Guid.NewGuid(),
-                SenderName = "Lan",
-                Body = body,
-                Attachment = att,
-                CreatedAtUtc = s_now.AddMinutes(-seq),
-            };
     }
 
     [Fact]

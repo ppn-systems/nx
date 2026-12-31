@@ -11,13 +11,14 @@ using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 
 public sealed class RoomSharedMediaViewModelTests
 {
-    private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000f0ff");
-    private static readonly DateTimeOffset s_now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+    private static readonly Guid s_roomId = RoomId;
+    private static readonly DateTimeOffset s_now = Now;
 
     private sealed class Harness
     {
@@ -55,32 +56,6 @@ public sealed class RoomSharedMediaViewModelTests
         _ = fileName;
         return Task.FromResult(true);
     }
-
-    private static ChatMessageItem Msg(int seq, string body = "", ChatAttachmentPreview? att = null, bool recalled = false)
-        => new()
-        {
-            MessageId = Guid.NewGuid(),
-            RoomId = s_roomId,
-            RoomSeq = seq,
-            SenderId = Guid.NewGuid(),
-            SenderName = "Lan",
-            Body = body,
-            Attachment = att,
-            IsRecalled = recalled,
-            CreatedAtUtc = s_now.AddMinutes(-seq),
-        };
-
-    private static ChatAttachmentPreview Att(string name, bool image, string contentType = "")
-        => new()
-        {
-            ObjectId = Guid.NewGuid(),
-            FileName = name,
-            FileSizeLabel = "1 KB",
-            PreviewTitle = name,
-            PreviewSummary = string.Empty,
-            IsImage = image,
-            ContentType = contentType,
-        };
 
     [Fact]
     public void AFileRowAndALinkRow_CarryWhatTheirMessageSays()

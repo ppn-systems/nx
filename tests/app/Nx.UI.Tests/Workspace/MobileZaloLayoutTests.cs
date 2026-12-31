@@ -29,230 +29,121 @@ public sealed class MobileZaloLayoutTests
 {
     [Fact]
     public async Task MobileBottomTabBar_StaysOnEverySection_AndRendersContactsFromMeAndTheMeHub()
-    {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+        => await RunPhoneAsync(async (view, shell, workspace) =>
+        {
+            workspace.BackToConversationListCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
 
-        _ = await session.Dispatch(
-            async () =>
-            {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-                AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
-                    time,
-                    startInWorkspace: true);
-                await using (shell.ConfigureAwait(true))
-                {
-                    view.DataContext = shell;
-                    Window window = HeadlessWindows.Track(new Window
-                    {
-                        Width = 390,
-                        Height = 844,
-                        Content = view,
-                        RequestedThemeVariant = ThemeVariant.Dark,
-                    });
-                    window.Show();
-                    try
-                    {
-                        Dispatcher.UIThread.RunJobs();
+            Border? desktopRail = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "DesktopNavigationRail");
+            Border? bottomTabBar = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "MobileBottomTabBar");
+            Assert.NotNull(desktopRail);
+            Assert.NotNull(bottomTabBar);
+            Assert.True(shell.IsCompactLayout);
+            Assert.True(workspace.Navigation.IsCompactLayout);
+            Assert.False(desktopRail.IsVisible);
+            Assert.True(bottomTabBar.IsVisible);
 
-                        WorkspaceViewModel? workspace = shell.ActiveWorkspace;
-                        Assert.NotNull(workspace);
-                        workspace.BackToConversationListCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+            Button contacts = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MobileMeContactsButton");
+            contacts.Command!.Execute(contacts.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(workspace.Navigation.IsContactsSection);
+            Assert.True(workspace.Contacts.Friends.AlphabetIndexLetters.Count > 0);
+            Assert.True(bottomTabBar.IsVisible);
 
-                        Border? desktopRail = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "DesktopNavigationRail");
-                        Border? bottomTabBar = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "MobileBottomTabBar");
-                        Assert.NotNull(desktopRail);
-                        Assert.NotNull(bottomTabBar);
-                        Assert.True(shell.IsCompactLayout);
-                        Assert.True(workspace.Navigation.IsCompactLayout);
-                        Assert.False(desktopRail.IsVisible);
-                        Assert.True(bottomTabBar.IsVisible);
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(workspace.Navigation.IsOmnichannelSection);
+            Assert.False(workspace.Navigation.IsMobileConversationOpen);
+            Assert.True(bottomTabBar.IsVisible);
 
-                        await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
-                        Dispatcher.UIThread.RunJobs();
-                        Button contacts = view.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MobileMeContactsButton");
-                        contacts.Command!.Execute(contacts.CommandParameter);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.Navigation.IsContactsSection);
-                        Assert.True(workspace.Contacts.Friends.AlphabetIndexLetters.Count > 0);
-                        Assert.True(bottomTabBar.IsVisible);
-
-                        await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.Navigation.IsOmnichannelSection);
-                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
-                        Assert.True(bottomTabBar.IsVisible);
-
-                        await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.Navigation.IsPersonalMeSection);
-                        Assert.True(bottomTabBar.IsVisible);
-                        Control? mobileMePane = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "MobileMePaneHost");
-                        Assert.NotNull(mobileMePane);
-                        Assert.True(mobileMePane.IsVisible);
-                    }
-                    finally
-                    {
-                        window.Close();
-                    }
-                }
-
-                return true;
-            },
-            default);
-    }
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(workspace.Navigation.IsPersonalMeSection);
+            Assert.True(bottomTabBar.IsVisible);
+            Control? mobileMePane = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "MobileMePaneHost");
+            Assert.NotNull(mobileMePane);
+            Assert.True(mobileMePane.IsVisible);
+        });
 
     [Fact]
     public async Task MobileSettings_OpensFromMeTab_NavigatesTwoStepDetail_AndReturnsCleanly()
-    {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+        => await RunPhoneAsync(async (view, shell, workspace) =>
+        {
+            await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
 
-        _ = await session.Dispatch(
-            async () =>
-            {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-                AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
-                    time,
-                    startInWorkspace: true);
-                await using (shell.ConfigureAwait(true))
-                {
-                    view.DataContext = shell;
-                    Window window = HeadlessWindows.Track(new Window
-                    {
-                        Width = 390,
-                        Height = 844,
-                        Content = view,
-                        RequestedThemeVariant = ThemeVariant.Dark,
-                    });
-                    window.Show();
-                    try
-                    {
-                        Dispatcher.UIThread.RunJobs();
+            shell.OpenMobileSettingsMenuCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(shell.Settings.IsOpen);
+            Assert.True(shell.Settings.IsCompactLayout);
+            Assert.True(shell.Settings.IsMobileCategoryMenuVisible);
+            Assert.False(shell.Settings.IsSettingsDetailPaneVisible);
 
-                        WorkspaceViewModel? workspace = shell.ActiveWorkspace;
-                        Assert.NotNull(workspace);
-                        await workspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.PersonalMe).ConfigureAwait(true);
-                        Dispatcher.UIThread.RunJobs();
+            shell.Settings.SelectSectionCommand.Execute(SettingsSection.Storage);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(shell.Settings.IsMobileSectionDetailOpen);
+            Assert.False(shell.Settings.IsMobileCategoryMenuVisible);
+            Assert.True(shell.Settings.IsSettingsDetailPaneVisible);
 
-                        shell.OpenMobileSettingsMenuCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.True(shell.Settings.IsOpen);
-                        Assert.True(shell.Settings.IsCompactLayout);
-                        Assert.True(shell.Settings.IsMobileCategoryMenuVisible);
-                        Assert.False(shell.Settings.IsSettingsDetailPaneVisible);
+            shell.Settings.BackToMobileMenuCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(shell.Settings.IsMobileSectionDetailOpen);
+            Assert.True(shell.Settings.IsMobileCategoryMenuVisible);
 
-                        shell.Settings.SelectSectionCommand.Execute(SettingsSection.Storage);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.True(shell.Settings.IsMobileSectionDetailOpen);
-                        Assert.False(shell.Settings.IsMobileCategoryMenuVisible);
-                        Assert.True(shell.Settings.IsSettingsDetailPaneVisible);
-
-                        shell.Settings.BackToMobileMenuCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.False(shell.Settings.IsMobileSectionDetailOpen);
-                        Assert.True(shell.Settings.IsMobileCategoryMenuVisible);
-
-                        shell.Settings.CloseCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.False(shell.Settings.IsOpen);
-                    }
-                    finally
-                    {
-                        window.Close();
-                    }
-                }
-
-                return true;
-            },
-            default);
-    }
+            shell.Settings.CloseCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(shell.Settings.IsOpen);
+        });
 
     [Fact]
     public async Task MobileChatStack_PushesTimeline_TogglesToolsGrid_PushesFullScreenInfo_AndReopensSameRoom()
-    {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+        => await RunPhoneAsync((view, _, workspace) =>
+        {
+            Assert.True(workspace.ConversationList.Conversations.Count > 0);
+            Guid initialRoomId = workspace.Room.ActiveRoomId;
 
-        _ = await session.Dispatch(
-            async () =>
-            {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
-                AppShellView view = new();
-                AppShellViewModel shell = ShowcaseShellFactory.Create(
-                    new SynchronousUIDispatcher(),
-                    time,
-                    startInWorkspace: true);
-                await using (shell.ConfigureAwait(true))
-                {
-                    view.DataContext = shell;
-                    Window window = HeadlessWindows.Track(new Window
-                    {
-                        Width = 390,
-                        Height = 844,
-                        Content = view,
-                        RequestedThemeVariant = ThemeVariant.Dark,
-                    });
-                    window.Show();
-                    try
-                    {
-                        Dispatcher.UIThread.RunJobs();
+            workspace.BackToConversationListCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(workspace.Navigation.IsMobileConversationOpen);
+            Assert.Null(workspace.ConversationList.SelectedConversation);
 
-                        WorkspaceViewModel? workspace = shell.ActiveWorkspace;
-                        Assert.NotNull(workspace);
-                        Assert.True(workspace.ConversationList.Conversations.Count > 0);
-                        Guid initialRoomId = workspace.Room.ActiveRoomId;
+            ConversationListItemViewModel firstItem = workspace.ConversationList.Conversations.First(c => c.RoomId == initialRoomId);
+            workspace.ConversationList.SelectedConversation = firstItem;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(workspace.Navigation.IsMobileConversationOpen);
 
-                        workspace.BackToConversationListCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
-                        Assert.Null(workspace.ConversationList.SelectedConversation);
+            Border? bottomTabBar = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "MobileBottomTabBar");
+            Assert.NotNull(bottomTabBar);
+            Assert.False(bottomTabBar.IsVisible);
 
-                        ConversationListItemViewModel firstItem = workspace.ConversationList.Conversations.First(c => c.RoomId == initialRoomId);
-                        workspace.ConversationList.SelectedConversation = firstItem;
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.Navigation.IsMobileConversationOpen);
+            TextBox? composerInput = view.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(tb => tb.Name == "ComposerInput");
+            Assert.NotNull(composerInput);
+            Assert.NotNull(composerInput.FindDescendantOfType<TextPresenter>());
 
-                        Border? bottomTabBar = view.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Name == "MobileBottomTabBar");
-                        Assert.NotNull(bottomTabBar);
-                        Assert.False(bottomTabBar.IsVisible);
+            workspace.MessageComposer.Panels.ToggleMobileToolsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(workspace.MessageComposer.Panels.IsMobileToolsPanelVisible);
 
-                        TextBox? composerInput = view.GetVisualDescendants().OfType<TextBox>().FirstOrDefault(tb => tb.Name == "ComposerInput");
-                        Assert.NotNull(composerInput);
-                        Assert.NotNull(composerInput.FindDescendantOfType<TextPresenter>());
+            workspace.ToggleDetailsPaneCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(workspace.Navigation.IsMobileDetailsOpen);
+            Control? detailsHost = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "DetailsPaneHost");
+            Assert.NotNull(detailsHost);
+            Assert.True(detailsHost.IsVisible);
 
-                        workspace.MessageComposer.Panels.ToggleMobileToolsCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.MessageComposer.Panels.IsMobileToolsPanelVisible);
+            workspace.Room.DetailsDrawer.BackCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(workspace.Navigation.IsMobileDetailsOpen);
 
-                        workspace.ToggleDetailsPaneCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.True(workspace.Navigation.IsMobileDetailsOpen);
-                        Control? detailsHost = view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "DetailsPaneHost");
-                        Assert.NotNull(detailsHost);
-                        Assert.True(detailsHost.IsVisible);
+            workspace.BackToConversationListCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(workspace.Navigation.IsMobileConversationOpen);
+            Assert.True(bottomTabBar.IsVisible);
 
-                        workspace.Room.DetailsDrawer.BackCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.Navigation.IsMobileDetailsOpen);
-
-                        workspace.BackToConversationListCommand.Execute(null);
-                        Dispatcher.UIThread.RunJobs();
-                        Assert.False(workspace.Navigation.IsMobileConversationOpen);
-                        Assert.True(bottomTabBar.IsVisible);
-                    }
-                    finally
-                    {
-                        window.Close();
-                    }
-                }
-
-                return true;
-            },
-            default);
-    }
+            return Task.CompletedTask;
+        });
 
     [Fact]
     public async Task ConversationTimeline_SmoothWheelScroll_InterpolatesDiscreteNotches()
@@ -349,5 +240,48 @@ public sealed class MobileZaloLayoutTests
                 return true;
             },
             default);
+    }
+
+    private static async Task RunPhoneAsync(Func<AppShellView, AppShellViewModel, WorkspaceViewModel, Task> body)
+    {
+        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
+
+        _ = await session.Dispatch(
+            async () =>
+            {
+                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
+                AppShellView view = new();
+                AppShellViewModel shell = ShowcaseShellFactory.Create(
+                    new SynchronousUIDispatcher(),
+                    time,
+                    startInWorkspace: true);
+                await using (shell.ConfigureAwait(true))
+                {
+                    view.DataContext = shell;
+                    Window window = HeadlessWindows.Track(new Window
+                    {
+                        Width = 390,
+                        Height = 844,
+                        Content = view,
+                        RequestedThemeVariant = ThemeVariant.Dark,
+                    });
+                    window.Show();
+                    try
+                    {
+                        Dispatcher.UIThread.RunJobs();
+
+                        WorkspaceViewModel? workspace = shell.ActiveWorkspace;
+                        Assert.NotNull(workspace);
+                        await body(view, shell, workspace).ConfigureAwait(true);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+
+                return true;
+            },
+            default).ConfigureAwait(true);
     }
 }

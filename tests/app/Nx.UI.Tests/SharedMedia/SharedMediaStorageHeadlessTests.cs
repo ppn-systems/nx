@@ -4,25 +4,22 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
-using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 
@@ -94,7 +91,7 @@ public sealed class SharedMediaStorageHeadlessTests
         // The seeded PDF has no stored object, so send a real file: its row downloads for real while the room is open.
         InMemoryFilePickerService picker = new();
         picker.NextFiles.Add(new PickedMediaFile { FileName = SentName, ContentType = "application/pdf", Data = new byte[256], ImageWidth = 10, ImageHeight = 10 });
-        await RunAsync(async (vm, view, time) =>
+        await RunDetailsAsync(async (vm, view, time) =>
         {
             await vm.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
             await vm.MessageComposer.SendMessageCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -256,44 +253,9 @@ public sealed class SharedMediaStorageHeadlessTests
         => [.. root.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)];
 
     private static Task RunAsync(Action<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider> body)
-        => RunAsync((vm, view, time) =>
+        => RunDetailsAsync((vm, view, time) =>
         {
             body(vm, view, time);
             return Task.CompletedTask;
         });
-
-    private static async Task RunAsync(Func<WorkspaceViewModel, ConversationDetailsView, FakeTimeProvider, Task> body, InMemoryFilePickerService? picker = null)
-    {
-        HeadlessUnitTestSession session = SharedHeadlessSession.Instance;
-        _ = await session.Dispatch(
-            async () =>
-            {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 20, 3, 0, 0, TimeSpan.Zero));
-                ShowcaseWorkspaceSession showcase = new(time);
-                await using (showcase.ConfigureAwait(true))
-                {
-                    WorkspaceViewModel vm = new(showcase, new SynchronousUIDispatcher(), new LocalizationService(), picker ?? new InMemoryFilePickerService(), time);
-                    await using (vm.ConfigureAwait(true))
-                    {
-                        await vm.InitializeAsync().ConfigureAwait(true);
-                        await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
-                        ConversationDetailsView view = new() { DataContext = vm, Width = DetailsPaneWidths.Panel };
-                        Window window = HeadlessWindows.Track(new Window { Width = DetailsPaneWidths.Panel, Height = 1200, Content = view });
-                        window.Show();
-                        try
-                        {
-                            HeadlessPump.Run();
-                            await body(vm, view, time).ConfigureAwait(true);
-                        }
-                        finally
-                        {
-                            window.Close();
-                        }
-                    }
-                }
-
-                return true;
-            },
-            CancellationToken.None).ConfigureAwait(true);
-    }
 }
