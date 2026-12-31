@@ -34,7 +34,7 @@ internal static class SchemaCatalogDump
           UNION ALL
           SELECT 'constraint', c.conrelid::regclass::text || ' ' || c.conname || ' ' || pg_get_constraintdef(c.oid)
                  || ' deferrable=' || c.condeferrable || ' validated=' || c.convalidated
-          FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public'
+          FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND c.contype <> 'n'
           UNION ALL
           SELECT 'index', indexdef FROM pg_indexes WHERE schemaname = 'public'
           UNION ALL
