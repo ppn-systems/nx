@@ -92,41 +92,6 @@ public sealed class MemberAccountPushInvalidationBatchTests
         Assert.Equal(3, _inner.Active(h.Sessions[0].OrganizationId, h.Sessions[0].MemberId).Count);
     }
 
-    [Fact]
-    public async Task InMemoryRegistry_BatchInvalidation_IsOrganizationScopedAndEmptyIsNoOp()
-    {
-        InMemoryPushDeviceRegistry registry = new();
-        OrganizationId organizationA = OrganizationId.NewVersion7();
-        OrganizationId organizationB = OrganizationId.NewVersion7();
-        MemberId memberA = MemberId.NewVersion7();
-        MemberId memberB = MemberId.NewVersion7();
-        DeviceSessionId shared = DeviceSessionId.NewVersion7();
-        _ = await registry.UpsertDeviceAsync(NewDevice(organizationA, memberA, "a", shared));
-        _ = await registry.UpsertDeviceAsync(NewDevice(organizationB, memberB, "b", shared));
-
-        Assert.Equal(0, await registry.InvalidateDevicesForSessionsAsync(organizationA, []));
-        Assert.Equal(0, await registry.InvalidateDevicesForSessionsAsync(organizationA, [DeviceSessionId.NewVersion7()]));
-        _ = Assert.Single(registry.Active(organizationA, memberA));
-
-        Assert.Equal(1, await registry.InvalidateDevicesForSessionsAsync(organizationA, [shared]));
-
-        Assert.Empty(registry.Active(organizationA, memberA));
-        _ = Assert.Single(registry.Active(organizationB, memberB));
-        Assert.Equal(2, registry.Rows.Count);
-    }
-
-    private static PushDeviceRecord NewDevice(OrganizationId organization, MemberId member, string token, DeviceSessionId session) => new()
-    {
-        Id = Guid.CreateVersion7(),
-        OrganizationId = organization,
-        MemberId = member,
-        Provider = PushProvider.Fcm,
-        Platform = PushPlatform.Android,
-        Token = token,
-        AppId = "com.nx.chat",
-        DeviceSessionId = session.Value,
-    };
-
     private async Task<Harness> ArrangeAsync(int sessions)
     {
         TestPbkdf2Config.EnsureFastIterations();

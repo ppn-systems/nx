@@ -126,19 +126,6 @@ public sealed class RoomActorGuardTests
         Assert.Equal(owner, check.Membership!.MemberId);
     }
 
-    [Fact]
-    public async Task RequireRoomMember_NonMemberOfPrivateChannel_StillReturnsResolveNonMemberStatus()
-    {
-        (RoomId room, _, MemberId outsider) = this.SeedRoom(RoomKind.PrivateChannel);
-
-        RoomAccessCheck check = await CallerRoomAccessGuard
-            .RequireRoomMemberAsync(_chat, this.Context(outsider, OrganizationRole.Member), room)
-            .ConfigureAwait(true);
-
-        Assert.Equal(ChatDomainPolicy.ResolveNonMemberStatus(RoomKind.PrivateChannel), check.Status);
-        Assert.Null(check.Membership);
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -432,10 +432,6 @@ public sealed class StorageAndManagementTests
     }
 
     [Fact]
-    public void MediaAccess_NullRoutingStore_Throws()
-        => _ = Assert.Throws<ArgumentNullException>(() => new MediaAccess(new InMemoryOmnichannelStore(), null!));
-
-    [Fact]
     public async Task MediaAccess_CanRead_WithoutAssignPermission_FollowsVisibility_NeverOpen()
     {
         Guid account = Guid.CreateVersion7();

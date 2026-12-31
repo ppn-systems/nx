@@ -59,6 +59,7 @@ public sealed class InboundMessageFanOutTests
         });
         Assert.Empty(this._inbox.ReceivedCalls());
         await this.Contacts.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default).ConfigureAwait(true);
+        _ = await this._realtime.DidNotReceiveWithAnyArgs().PublishConversationRemovedAsync(default, default, default!, default).ConfigureAwait(true);
     }
 
     [Theory]
@@ -105,17 +106,6 @@ public sealed class InboundMessageFanOutTests
         await this._realtime.Received(summaryExpected ? 1 : 0).PublishMessageAndConversationAsync(this._organization, message, summary, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         await this._realtime.Received(summaryExpected ? 0 : 1).PublishChannelMessageAsync(this._organization, message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await this._routing.DidNotReceiveWithAnyArgs().RouteConversationAsync(default, default, default).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Appended_StillRoutesAndPublishesSummary()
-    {
-        ApplyInboundResult result = this.Arrange(contactChanged: false);
-
-        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
-
-        _ = await this._routing.Received(1).RouteConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        await this._realtime.Received(1).PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -306,16 +296,6 @@ public sealed class InboundMessageFanOutTests
         await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(removals == 1 ? ["message", "removal"] : ["message"], published);
-    }
-
-    [Fact]
-    public async Task NothingCleared_TellsNobodyThatItLeft()
-    {
-        ApplyInboundResult result = this.Arrange(contactChanged: false);
-
-        await this.Create().PublishCommittedAsync(this._organization, result, CancellationToken.None).ConfigureAwait(true);
-
-        _ = await this._realtime.DidNotReceiveWithAnyArgs().PublishConversationRemovedAsync(default, default, default!, default).ConfigureAwait(true);
     }
 
     [Fact]

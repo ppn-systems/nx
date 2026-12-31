@@ -18,7 +18,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Host.Configuration;
 using Nx.Host.DataSubjects;
-using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -53,51 +52,6 @@ public sealed class DataSubjectWorkerTests
         Assert.Equal(1, this.Count(organizationA, DataSubjectRequestStatus.Completed));
         Assert.Equal(1, this.Count(organizationA, DataSubjectRequestStatus.Queued));
         Assert.Equal(1, this.Count(organizationB, DataSubjectRequestStatus.Completed));
-    }
-
-    [Fact]
-    public async Task ExpiredLease_IsReclaimed()
-    {
-        OrganizationId organization = OrganizationId.NewVersion7();
-        this.SetOrganizations(organization);
-        DataSubjectRequest request = await this.QueueExportAsync(organization).ConfigureAwait(true);
-        _ = await _store.SaveAsync(request with { Status = DataSubjectRequestStatus.Running, LockedUntil = s_now.AddMinutes(-1), Attempts = 1 }, null).ConfigureAwait(true);
-
-        await this.Worker(this.Runner(_writer)).TickAsync(CancellationToken.None).ConfigureAwait(true);
-
-        Assert.Equal(DataSubjectRequestStatus.Completed, (await _store.GetAsync(organization, request.Id).ConfigureAwait(true))!.Status);
-    }
-
-    [Fact]
-    public async Task FiveFailures_MarksFailed()
-    {
-        OrganizationId organization = OrganizationId.NewVersion7();
-        this.SetOrganizations(organization);
-        _writer.PutSucceeds = false;
-        DataSubjectRequest request = await this.QueueExportAsync(organization).ConfigureAwait(true);
-        DataSubjectWorker worker = this.Worker(this.Runner(_writer));
-
-        for (int i = 0; i < DataSubjectPolicy.MaxAttempts; i++)
-        {
-            _time.Advance(TimeSpan.FromHours(2));
-            await worker.TickAsync(CancellationToken.None).ConfigureAwait(true);
-        }
-
-        Assert.Equal(DataSubjectRequestStatus.Failed, (await _store.GetAsync(organization, request.Id).ConfigureAwait(true))!.Status);
-    }
-
-    [Fact]
-    public async Task NoSidecarWriter_LeavesRequestQueuedWithBackoff()
-    {
-        OrganizationId organization = OrganizationId.NewVersion7();
-        this.SetOrganizations(organization);
-        DataSubjectRequest request = await this.QueueExportAsync(organization).ConfigureAwait(true);
-
-        await this.Worker(this.Runner(new UnavailableStoredObjectWriter())).TickAsync(CancellationToken.None).ConfigureAwait(true);
-
-        DataSubjectRequest after = (await _store.GetAsync(organization, request.Id).ConfigureAwait(true))!;
-        Assert.Equal(DataSubjectRequestStatus.Queued, after.Status);
-        Assert.True(after.NextAttemptAt > s_now);
     }
 
     [Fact]

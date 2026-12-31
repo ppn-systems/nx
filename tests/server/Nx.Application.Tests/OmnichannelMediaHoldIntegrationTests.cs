@@ -167,23 +167,28 @@ public sealed class OmnichannelMediaHoldIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CompleteMedia_IsNoOp_WhenAlreadyProcessedOrRewritten()
+    public async Task CompleteAndReleaseMedia_AreNoOps_WhenProcessedRewrittenOrDeadLettered()
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("noop").ConfigureAwait(true);
         PostgresInboundEventStore hostStore = new(_runtimeDataSource!);
         PostgresInboundMediaStore store = new(_runtimeDataSource!);
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organization, account, "mid-1", MediaPayload("mid-1")).ConfigureAwait(true));
         Assert.True(await hostStore.TryEnqueueInboundEventAsync(organization, account, "mid-2", MediaPayload("mid-2")).ConfigureAwait(true));
+        Assert.True(await hostStore.TryEnqueueInboundEventAsync(organization, account, "mid-3", MediaPayload("mid-3")).ConfigureAwait(true));
         IReadOnlyList<InboundEventRecord> claimed = await store.ClaimMediaEventsAsync(organization, account, 10).ConfigureAwait(true);
         InboundEventRecord first = claimed[0];
         InboundEventRecord second = claimed[1];
+        InboundEventRecord third = claimed[2];
         await hostStore.MarkInboundEventProcessedAsync(organization, first.Id).ConfigureAwait(true);
+        await hostStore.DeadLetterInboundEventAsync(organization, third.Id, "test").ConfigureAwait(true);
         string rehosted = "{\"v\":4,\"threadId\":\"psid-1\",\"attachments\":[{\"type\":\"image\"}]}";
 
         Assert.False(await store.CompleteMediaAsync(organization, first.Id, rehosted, null).ConfigureAwait(true));
         Assert.True(await store.CompleteMediaAsync(organization, second.Id, rehosted, null).ConfigureAwait(true));
         Assert.False(await store.CompleteMediaAsync(organization, second.Id, rehosted, null).ConfigureAwait(true));
         Assert.False(await store.CompleteMediaAsync(OrganizationId.NewVersion7(), second.Id, rehosted, null).ConfigureAwait(true));
+        Assert.False(await store.ReleaseMediaAsync(organization, third.Id, "media_transient:Timeout", TimeSpan.Zero).ConfigureAwait(true));
+        Assert.False(await store.CompleteMediaAsync(organization, third.Id, rehosted, null).ConfigureAwait(true));
     }
 
     [Fact]

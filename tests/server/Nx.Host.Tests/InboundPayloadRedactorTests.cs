@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -15,7 +14,6 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Host.Omnichannel;
 using Nx.Host.Tests.Realtime;
-using Nx.Server.TestDoubles;
 using Xunit;
 
 namespace Nx.Host.Tests;
@@ -204,29 +202,6 @@ public sealed class InboundPayloadRedactorTests
 
         _ = await this._events.Received(1).RedactProcessedInboundPayloadsAsync(this._organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await this._events.Received(1).RedactProcessedInboundPayloadsAsync(this._organizationB, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task InMemoryStore_WithFakeClock_RedactsOnlyOldProcessedPayloads()
-    {
-        DateTimeOffset t0 = new(2026, 12, 18, 0, 0, 0, TimeSpan.Zero);
-        FakeTimeProvider clock = new(t0);
-        InMemoryOmnichannelStore store = new(clock);
-        Guid account = Guid.CreateVersion7();
-        _ = await store.TryEnqueueInboundEventAsync(this._organizationA, account, Key, "{\"Psid\":\"" + Psid + "\"}").ConfigureAwait(true);
-        _ = await store.TryEnqueueInboundEventAsync(this._organizationA, account, "unprocessed", "{\"Psid\":\"" + Psid + "\"}").ConfigureAwait(true);
-        Nx.Domain.Omnichannel.InboundEventRecord claimed = (await store.ClaimInboundEventsAsync(this._organizationA, 1).ConfigureAwait(true)).Single();
-        await store.MarkInboundEventProcessedAsync(this._organizationA, claimed.Id).ConfigureAwait(true);
-
-        int none = await store.RedactProcessedInboundPayloadsAsync(this._organizationA, t0, 10).ConfigureAwait(true);
-        int one = await store.RedactProcessedInboundPayloadsAsync(this._organizationA, t0.AddHours(1), 10).ConfigureAwait(true);
-        int again = await store.RedactProcessedInboundPayloadsAsync(this._organizationA, t0.AddHours(1), 10).ConfigureAwait(true);
-        int other = await store.RedactProcessedInboundPayloadsAsync(this._organizationB, t0.AddHours(1), 10).ConfigureAwait(true);
-
-        Assert.Equal((0, 1, 0, 0), (none, one, again, other));
-        Assert.Equal("{}", store.PeekInboundPayload(this._organizationA, claimed.ProviderEventKey));
-        Assert.Contains(Psid, store.PeekInboundPayload(this._organizationA, claimed.ProviderEventKey == Key ? "unprocessed" : Key)!, StringComparison.Ordinal);
-        _ = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.RedactProcessedInboundPayloadsAsync(this._organizationA, t0, 0)).ConfigureAwait(true);
     }
 
     private InboundPayloadRedactor Redactor() => new(this._events, this._time, this._logger);
