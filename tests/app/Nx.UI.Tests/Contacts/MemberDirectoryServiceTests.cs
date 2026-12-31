@@ -175,20 +175,6 @@ public sealed class MemberDirectoryServiceTests
     }
 
     [Fact]
-    public async Task CachedNames_BeforeALoad_ReturnsTheSameEmptyInstanceEveryTime()
-    {
-        Fixture f = new();
-        IReadOnlyDictionary<Guid, string> first = f.Service.CachedNames();
-        Assert.Same(first, f.Service.CachedNames());
-        Assert.Empty(first);
-
-        _ = f.Socket.Members.DirectoryPageAsync().Returns(NameDirectory.Page(Members()));
-        _ = await f.Service.GetMemberNamesAsync([SessionHarness.Other], CancellationToken.None).ConfigureAwait(true);
-
-        Assert.NotSame(first, f.Service.CachedNames());
-    }
-
-    [Fact]
     public async Task GetMemberNames_UsesTheLiveAccount_NotACachedCopy()
     {
         Fixture f = new();

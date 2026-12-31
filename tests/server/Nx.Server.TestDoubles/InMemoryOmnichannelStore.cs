@@ -841,23 +841,6 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    /// <summary>Returns the stored payload of an inbound event for assertions, or <see langword="null"/> when absent.</summary>
-    public string? PeekInboundPayload(OrganizationId organizationId, string providerEventKey)
-    {
-        lock (_gate)
-        {
-            foreach ((InboundEventRecord record, _) in _inboundEvents)
-            {
-                if (record.OrganizationId == organizationId && string.Equals(record.ProviderEventKey, providerEventKey, StringComparison.Ordinal))
-                {
-                    return record.PayloadJson;
-                }
-            }
-
-            return null;
-        }
-    }
-
     public Task ReleaseInboundEventAsync(OrganizationId organizationId, Guid eventId, string errorCode, TimeSpan retryDelay, CancellationToken ct = default)
         => this.MarkInboundEventProcessedAsync(organizationId, eventId, ct);
 
@@ -1057,15 +1040,6 @@ public sealed class InMemoryOmnichannelStore :
             }
 
             return Task.FromResult(new ApplyInboundResult(true, conversation.Id, seq, message.Id, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf, cleared));
-        }
-    }
-
-    /// <summary>Test hook: the name of the identity of one provider user, or <see langword="null"/> when there is none.</summary>
-    public string? IdentityNameOf(OrganizationId organizationId, Guid channelAccountId, string providerUserId)
-    {
-        lock (_gate)
-        {
-            return _identities.TryGetValue((organizationId, channelAccountId, providerUserId), out (Guid ContactId, string Name) identity) ? identity.Name : null;
         }
     }
 

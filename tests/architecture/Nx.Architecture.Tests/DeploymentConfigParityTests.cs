@@ -236,7 +236,7 @@ public sealed partial class DeploymentConfigParityTests
     [InlineData("NX_ZALO_HISTORY_LOAD")]
     [InlineData("NX_ZALO_CONVERSATION_MARKER_SYNC")]
     [InlineData("NX_ZALO_LOG_CONTENT_SHAPES")]
-    public void ZaloFeatureSwitch_IsForwardedToConnector_AndDefaultsToOff(string name)
+    public void ZaloSwitch_IsForwardedToConnector_EmptyUnlessWritten(string name)
     {
         string compose = RepositoryLayout.ReadText("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal);
         int start = compose.IndexOf("\n  connector-zalo:\n", StringComparison.Ordinal);
@@ -249,7 +249,7 @@ public sealed partial class DeploymentConfigParityTests
     }
 
     [Fact]
-    public void ChannelPollReadSwitch_IsForwardedToHost_AndDefaultsToOff()
+    public void ChannelPollReadSwitch_IsForwardedToHost_EmptyUnlessWritten()
     {
         string compose = RepositoryLayout.ReadText("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal);
         int start = compose.IndexOf("\n  host:\n", StringComparison.Ordinal);
@@ -262,7 +262,7 @@ public sealed partial class DeploymentConfigParityTests
     }
 
     [Fact]
-    public void ChannelPollActionSwitch_IsForwardedToHost_AndDefaultsToOff()
+    public void ChannelPollActionSwitch_IsForwardedToHost_EmptyUnlessWritten()
     {
         string compose = RepositoryLayout.ReadText("deploy/docker-compose.yml").Replace("\r", string.Empty, StringComparison.Ordinal);
         int start = compose.IndexOf("\n  host:\n", StringComparison.Ordinal);

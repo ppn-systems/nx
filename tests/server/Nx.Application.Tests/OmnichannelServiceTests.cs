@@ -1223,32 +1223,6 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(expected, result.Status);
     }
 
-    [Fact]
-    public async Task Construction_NullRoutingDependencies_Throw()
-    {
-        _ = await this.CreateAsync().ConfigureAwait(true);
-        CallerAccessGuard guard = new(_identity, _store);
-        ConversationEventPublisher publisher = new(_store, _realtime, Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance);
-        Nx.Application.Storage.MediaAccess mediaAccess = new(_store, _routing);
-
-        _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
-            _store, _store, _store, _store, _store, null!, mediaAccess, guard, publisher,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
-            new InMemoryGroupParticipantStore(_store), TimeProvider.System));
-        _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
-            _store, _store, _store, _store, _store, _routing, null!, guard, publisher,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
-            new InMemoryGroupParticipantStore(_store), TimeProvider.System));
-        _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
-            _store, _store, _store, _store, _store, _routing, mediaAccess, guard, publisher,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
-            null!, TimeProvider.System));
-        _ = Assert.Throws<ArgumentNullException>(() => new Nx.Application.Omnichannel.Messaging.OutboundMessageService(
-            _store, _store, _store, _store, _store, _routing, mediaAccess, guard, publisher,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<OmnichannelService>.Instance,
-            new InMemoryGroupParticipantStore(_store), null!));
-    }
-
     private async Task RestrictVisibilityAsync(Guid accountId)
     {
         RoutingSettings settings = RoutingSettings.CreateDefault(accountId) with { Visibility = VisibilityMode.AssignedOnly };

@@ -96,11 +96,13 @@ Cấu hình riêng cho từng environment (staging và production dùng tunnel, 
 | `NX_MESSENGER_MEDIA_TIMEOUT_SECONDS` | Variable | Optional | connector-messenger | Thời gian tối đa cho một lần tải attachment, 1-60 giây (mặc định 30) | `30` |
 | `NX_MESSENGER_MEDIA_CONCURRENCY` | Variable | Optional | connector-messenger | Số attachment tải song song trong cả tiến trình, 1-4 (mặc định 2) | `2` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
-| `NX_ZALO_HISTORY_LOAD` | Variable | Optional | connector-zalo | Bật tải theo yêu cầu tin nhắn cũ hơn của hội thoại nhóm (chỉ nhóm). Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
-| `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
+| `NX_ZALO_HISTORY_LOAD` | Variable | Optional | connector-zalo | Bật tải theo yêu cầu tin nhắn cũ hơn của hội thoại nhóm (chỉ nhóm). Bỏ trống là bật; `0` là tắt. Giá trị khác `1`, `true`, `0`, `false` làm connector dừng khi khởi động. Áp dụng cho mọi tài khoản Zalo của connector | `0` |
+| `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là bật; `0` là tắt. Giá trị khác `1`, `true`, `0`, `false` làm connector dừng khi khởi động. Áp dụng cho mọi tài khoản Zalo của connector | `0` |
 | `NX_ZALO_LOG_CONTENT_SHAPES` | Variable | Optional | connector-zalo | Ghi log loại tin, action và tên thuộc tính JSON của nội dung chưa phân loại và của bình chọn; không bao giờ ghi giá trị. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Dùng khi kiểm chứng một tính năng mới, xong thì tắt | `1` |
-| `NX_CHANNEL_POLL_READ_ENABLED` | Variable | Optional | host | Cho nhân viên xem kết quả bình chọn của nhóm Zalo (chỉ đọc khi nhân viên bấm xem). Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật (xem mục "Sau prompt 750") | `1` |
-| `NX_CHANNEL_POLL_ACTIONS_ENABLED` | Variable | Optional | host | Cho nhân viên bỏ phiếu, kết thúc và tạo bình chọn trong nhóm Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Cần bật kèm `NX_CHANNEL_POLL_READ_ENABLED`, nếu không Host dừng khi khởi động. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật (xem mục "Sau prompt 751") | `1` |
+| `NX_CHANNEL_POLL_READ_ENABLED` | Variable | Optional | host | Cho nhân viên xem kết quả bình chọn của nhóm Zalo (chỉ đọc khi nhân viên bấm xem). Bỏ trống là bật; `0` là tắt (tắt luôn cả bỏ phiếu, kết thúc và tạo). Kiểm chứng tuỳ chọn: mục "Sau prompt 750" | `0` |
+| `NX_CHANNEL_POLL_ACTIONS_ENABLED` | Variable | Optional | host | Cho nhân viên bỏ phiếu, kết thúc và tạo bình chọn trong nhóm Zalo. Bỏ trống là bật; `0` là tắt. Đặt `1` trong khi `NX_CHANNEL_POLL_READ_ENABLED` là `0` thì Host dừng khi khởi động. Kiểm chứng tuỳ chọn: mục "Sau prompt 751" | `0` |
+| `NX_FRIEND_REQUEST_ENABLED` | Variable | Optional | host | Cho nhân viên tìm theo số điện thoại và gửi lời mời kết bạn Zalo (thủ công, từng người một; cần quyền `omnichannel.friend_request.send`). Bỏ trống là bật; `0` là tắt. Bốn mã lỗi của Zalo (216, 227, 1004, 1005) chưa được thấy trên tài khoản thật | `0` |
+| `NX_FRIEND_REQUEST_DAILY_CAP` | Variable | Optional | host | Số lượt tìm và số lời mời mỗi tài khoản kênh trong 24 giờ, đếm riêng (từ 1 đến 100). Bỏ trống là 30 | `30` |
 | `NX_CHANNEL_FRIEND_ANSWER_ENABLED` | Variable | Optional | host | Cho nhân viên chấp nhận hoặc từ chối lời mời kết bạn mà tài khoản Zalo nhận được, mỗi lần một lời mời. Bỏ trống là **bật**; `0` hoặc `false` là tắt; `1` hoặc `true` là bật; giá trị khác làm Host dừng khi khởi động. Việc hiển thị lời mời không có công tắc | `0` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; mỗi connector cần cả khóa lẫn tên trong danh sách này; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
@@ -228,11 +230,13 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 | `NX_MESSENGER_MEDIA_TIMEOUT_SECONDS` | Variable | Optional | connector-messenger | Thời gian tối đa cho một lần tải attachment, 1-60 giây (mặc định 30) | `30` |
 | `NX_MESSENGER_MEDIA_CONCURRENCY` | Variable | Optional | connector-messenger | Số attachment tải song song trong cả tiến trình, 1-4 (mặc định 2) | `2` |
 | `NX_ZALO_MEDIA_HOST_SUFFIXES` | Variable | Optional | connector-zalo | Danh sách hậu tố host CDN Zalo được phép tải media, phân tách bằng dấu phẩy (mặc định `zadn.vn,zdn.vn,zalo.me,zaloapp.com`) | `zadn.vn,zdn.vn,zalo.me,zaloapp.com` |
-| `NX_ZALO_HISTORY_LOAD` | Variable | Optional | connector-zalo | Bật tải theo yêu cầu tin nhắn cũ hơn của hội thoại nhóm (chỉ nhóm). Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
-| `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Áp dụng cho mọi tài khoản Zalo của connector. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật | `1` |
+| `NX_ZALO_HISTORY_LOAD` | Variable | Optional | connector-zalo | Bật tải theo yêu cầu tin nhắn cũ hơn của hội thoại nhóm (chỉ nhóm). Bỏ trống là bật; `0` là tắt. Giá trị khác `1`, `true`, `0`, `false` làm connector dừng khi khởi động. Áp dụng cho mọi tài khoản Zalo của connector | `0` |
+| `NX_ZALO_CONVERSATION_MARKER_SYNC` | Variable | Optional | connector-zalo | Bật đồng bộ ghim, tắt thông báo (mute) và đánh dấu chưa đọc (unread) của hội thoại sang Zalo. Bỏ trống là bật; `0` là tắt. Giá trị khác `1`, `true`, `0`, `false` làm connector dừng khi khởi động. Áp dụng cho mọi tài khoản Zalo của connector | `0` |
 | `NX_ZALO_LOG_CONTENT_SHAPES` | Variable | Optional | connector-zalo | Ghi log loại tin, action và tên thuộc tính JSON của nội dung chưa phân loại và của bình chọn; không bao giờ ghi giá trị. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Dùng khi kiểm chứng một tính năng mới, xong thì tắt | `1` |
-| `NX_CHANNEL_POLL_READ_ENABLED` | Variable | Optional | host | Cho nhân viên xem kết quả bình chọn của nhóm Zalo (chỉ đọc khi nhân viên bấm xem). Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật (xem mục "Sau prompt 750") | `1` |
-| `NX_CHANNEL_POLL_ACTIONS_ENABLED` | Variable | Optional | host | Cho nhân viên bỏ phiếu, kết thúc và tạo bình chọn trong nhóm Zalo. Bỏ trống là tắt; chỉ `1` hoặc `true` mới bật. Cần bật kèm `NX_CHANNEL_POLL_READ_ENABLED`, nếu không Host dừng khi khởi động. Chỉ được bật sau khi đã kiểm chứng trên tài khoản thật (xem mục "Sau prompt 751") | `1` |
+| `NX_CHANNEL_POLL_READ_ENABLED` | Variable | Optional | host | Cho nhân viên xem kết quả bình chọn của nhóm Zalo (chỉ đọc khi nhân viên bấm xem). Bỏ trống là bật; `0` là tắt (tắt luôn cả bỏ phiếu, kết thúc và tạo). Kiểm chứng tuỳ chọn: mục "Sau prompt 750" | `0` |
+| `NX_CHANNEL_POLL_ACTIONS_ENABLED` | Variable | Optional | host | Cho nhân viên bỏ phiếu, kết thúc và tạo bình chọn trong nhóm Zalo. Bỏ trống là bật; `0` là tắt. Đặt `1` trong khi `NX_CHANNEL_POLL_READ_ENABLED` là `0` thì Host dừng khi khởi động. Kiểm chứng tuỳ chọn: mục "Sau prompt 751" | `0` |
+| `NX_FRIEND_REQUEST_ENABLED` | Variable | Optional | host | Cho nhân viên tìm theo số điện thoại và gửi lời mời kết bạn Zalo (thủ công, từng người một; cần quyền `omnichannel.friend_request.send`). Bỏ trống là bật; `0` là tắt. Bốn mã lỗi của Zalo (216, 227, 1004, 1005) chưa được thấy trên tài khoản thật | `0` |
+| `NX_FRIEND_REQUEST_DAILY_CAP` | Variable | Optional | host | Số lượt tìm và số lời mời mỗi tài khoản kênh trong 24 giờ, đếm riêng (từ 1 đến 100). Bỏ trống là 30 | `30` |
 | `NX_CHANNEL_FRIEND_ANSWER_ENABLED` | Variable | Optional | host | Cho nhân viên chấp nhận hoặc từ chối lời mời kết bạn mà tài khoản Zalo nhận được, mỗi lần một lời mời. Bỏ trống là **bật**; `0` hoặc `false` là tắt; `1` hoặc `true` là bật; giá trị khác làm Host dừng khi khởi động. Việc hiển thị lời mời không có công tắc | `0` |
 | `NX_SELF_HOST_STORAGE` | Variable | Optional | deploy/remote-deploy.sh | `true` để bật compose profile `self-host-storage` (SeaweedFS); bỏ trống với R2 | `true` |
 | `NX_OMNICHANNEL_CONNECTORS` | Variable | Optional | deploy/remote-deploy.sh | Connector cần chạy, phân tách bằng dấu phẩy: `zalo`, `messenger`; mỗi connector cần cả khóa lẫn tên trong danh sách này; bỏ trống = không chạy connector nào; bỏ một connector khỏi danh sách (hoặc để trống) thì container của nó bị dừng và xóa ở lần deploy kế tiếp (dòng inbox/outbox trong PostgreSQL được giữ) | `messenger` |
@@ -284,24 +288,24 @@ Quản trị tổ chức có thể gán cho một tài khoản kênh (hiện ch�
 
 ### Sau prompt 750: kiểm chứng bình chọn của nhóm Zalo
 
-Làm lần lượt trên một nhóm thử, có thêm một người thứ hai, bằng một tài khoản Zalo chấp nhận mất được.
+Kiểm chứng tuỳ chọn (tính năng đã bật sẵn). Làm lần lượt trên một nhóm thử, có thêm một người thứ hai, bằng một tài khoản Zalo chấp nhận mất được.
 
 1. Đặt `NX_ZALO_LOG_CONTENT_SHAPES=1` rồi deploy. Người thứ hai tạo một bình chọn trên điện thoại, bỏ phiếu, đổi phiếu, rút phiếu, thêm một lựa chọn và kết thúc bình chọn. Gửi lại các dòng log (chỉ có tên trường, không có giá trị).
 2. Trong Nx chỉ có một thẻ bình chọn và một lần đánh dấu chưa đọc; các lần bỏ phiếu không tạo thêm tin nhắn.
-3. Đặt `NX_CHANNEL_POLL_READ_ENABLED=1`, rồi so sánh lựa chọn, số phiếu và lựa chọn của chính tài khoản với điện thoại. Làm lại với bình chọn ẩn danh, bình chọn giấu kết quả, bình chọn có giờ kết thúc và bình chọn đã kết thúc.
+3. So sánh lựa chọn, số phiếu và lựa chọn của chính tài khoản với điện thoại. Làm lại với bình chọn ẩn danh, bình chọn giấu kết quả, bình chọn có giờ kết thúc và bình chọn đã kết thúc.
 4. Thu hồi tin bình chọn rồi bỏ phiếu lần nữa: thẻ bình chọn không quay lại.
 
 Xong bước 1 thì tắt `NX_ZALO_LOG_CONTENT_SHAPES`.
 
 ### Sau prompt 751: kiểm chứng việc bỏ phiếu, kết thúc và tạo bình chọn
 
-Chỉ làm sau khi các bước của prompt 750 đã đúng. Dùng cùng nhóm thử và tài khoản Zalo chấp nhận mất được.
+Kiểm chứng tuỳ chọn, làm sau khi các bước của prompt 750 đã đúng. Dùng cùng nhóm thử và tài khoản Zalo chấp nhận mất được.
 
-5. Đặt thêm `NX_CHANNEL_POLL_ACTIONS_ENABLED=1`. Trong Nx bỏ một phiếu, đổi phiếu, chọn hai lựa chọn rồi rút phiếu; sau mỗi lần, so với điện thoại.
+5. Trong Nx bỏ một phiếu, đổi phiếu, chọn hai lựa chọn rồi rút phiếu; sau mỗi lần, so với điện thoại.
 6. Bỏ phiếu trên điện thoại, rồi bỏ phiếu trong Nx mà không tải lại. Nx phải báo bình chọn đã thay đổi và không gửi gì.
 7. Tạo một bình chọn từ Nx: trên điện thoại chỉ có đúng một bình chọn, trong Nx chỉ có một thẻ.
 8. Kết thúc bình chọn đó trong Nx và kiểm tra trên điện thoại.
-9. Theo dõi tài khoản một ngày xem có cảnh báo nào của Zalo không. Có cảnh báo thì tắt `NX_CHANNEL_POLL_ACTIONS_ENABLED`.
+9. Theo dõi tài khoản một ngày xem có cảnh báo nào của Zalo không. Có cảnh báo thì đặt `NX_CHANNEL_POLL_ACTIONS_ENABLED=0`.
 
 ### Job dọn dữ liệu (retention)
 

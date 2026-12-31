@@ -103,6 +103,10 @@ public sealed class PostgresInboundContactNameIntegrationTests : IAsyncLifetime
         Assert.Equal("Lan Zalo", await this.EventNameAsync(zalo).ConfigureAwait(true));
         Assert.Equal(MessengerThread, await this.IdentityNameAsync(_messenger, MessengerThread).ConfigureAwait(true));
         Assert.Equal("Lan Zalo", await this.IdentityNameAsync(_zalo, ZaloThread).ConfigureAwait(true));
+
+        _ = await this.ReceiveAsync(_messenger, MessengerThread, "Lan Facebook").ConfigureAwait(true);
+        Assert.Equal(("Lan Zalo", "Lan Zalo"), await this.NamesAsync(survivor).ConfigureAwait(true));
+        Assert.Equal("Lan Facebook", await this.IdentityNameAsync(_messenger, MessengerThread).ConfigureAwait(true));
     }
 
     [Fact]

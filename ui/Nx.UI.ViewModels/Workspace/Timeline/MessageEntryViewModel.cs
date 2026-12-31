@@ -215,9 +215,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel
     /// <summary>The sender's picture, or <see langword="null"/> while there is none: the initials show then.</summary>
     public byte[]? AvatarBytes => this.Model.Header.AvatarBytes;
 
-    /// <summary>True when the sender has a picture to show.</summary>
-    public bool HasAvatarPicture => this.AvatarBytes is { Length: > 0 };
-
     /// <summary>True when an empty avatar column spacer keeps grouped bubbles aligned.</summary>
     public bool ShowAvatarSpacer => this.Model.Header.ShowAvatarSpacer;
 

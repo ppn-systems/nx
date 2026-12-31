@@ -7,11 +7,11 @@ using Xunit;
 
 namespace Nx.Architecture.Tests;
 
-/// <summary>Zalo older-history loading is default off; only the connector composition passes the switch to the handler.</summary>
+/// <summary>Zalo older-history loading has a kill switch; only the connector composition passes the switch to the handler.</summary>
 public sealed class ConversationHistoryLoadStructureTests
 {
     [Fact]
-    public void HistoryLoad_IsDefaultOff_TheHandlerReceivesTheSwitch()
+    public void HistoryLoad_TheHandlerReceivesTheSwitch()
     {
         string program = File.ReadAllText(Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Connector.Zalo", "Program.cs"));
 

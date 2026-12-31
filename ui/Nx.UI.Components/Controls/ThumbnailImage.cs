@@ -35,6 +35,14 @@ public sealed class ThumbnailImage : Image
     public static readonly StyledProperty<int> DecodeWidthProperty =
         AvaloniaProperty.Register<ThumbnailImage, int>(nameof(DecodeWidth), 256);
 
+    /// <summary>Identifies the <see cref="DecodeHeight"/> styled property.</summary>
+    public static readonly StyledProperty<int> DecodeHeightProperty =
+        AvaloniaProperty.Register<ThumbnailImage, int>(nameof(DecodeHeight));
+
+    /// <summary>Identifies the <see cref="DropsFormerPicture"/> styled property.</summary>
+    public static readonly StyledProperty<bool> DropsFormerPictureProperty =
+        AvaloniaProperty.Register<ThumbnailImage, bool>(nameof(DropsFormerPicture));
+
     /// <summary>Identifies the <see cref="DecodeFailedCommand"/> styled property.</summary>
     public static readonly StyledProperty<ICommand?> DecodeFailedCommandProperty =
         AvaloniaProperty.Register<ThumbnailImage, ICommand?>(nameof(DecodeFailedCommand));
@@ -83,6 +91,26 @@ public sealed class ThumbnailImage : Image
     {
         get => this.GetValue(DecodeWidthProperty);
         set => this.SetValue(DecodeWidthProperty, value);
+    }
+
+    /// <summary>
+    /// Display height, for a filling stretch over a box that is not a square of <see cref="DecodeWidth"/>; zero for a
+    /// square.
+    /// </summary>
+    public int DecodeHeight
+    {
+        get => this.GetValue(DecodeHeightProperty);
+        set => this.SetValue(DecodeHeightProperty, value);
+    }
+
+    /// <summary>
+    /// Whether nothing is shown while new <see cref="Bytes"/> decode, for a picture whose former one is somebody
+    /// else's.
+    /// </summary>
+    public bool DropsFormerPicture
+    {
+        get => this.GetValue(DropsFormerPictureProperty);
+        set => this.SetValue(DropsFormerPictureProperty, value);
     }
 
     /// <summary>Pixel width of the picture while its <see cref="Bytes"/> are not held; keeps its place.</summary>
@@ -138,7 +166,12 @@ public sealed class ThumbnailImage : Image
     {
         ArgumentNullException.ThrowIfNull(change);
         base.OnPropertyChanged(change);
-        if (change.Property == BytesProperty || change.Property == ObjectIdProperty || change.Property == DecodeWidthProperty
+        if (change.Property == BytesProperty && this.DropsFormerPicture)
+        {
+            this.Source = null;
+        }
+
+        if (change.Property == BytesProperty || change.Property == ObjectIdProperty || change.Property == DecodeWidthProperty || change.Property == DecodeHeightProperty
             || change.Property == ReadBytesProperty || change.Property == IsNearProperty || change.Property == SourceWidthProperty || change.Property == SourceHeightProperty || change.Property == StretchProperty)
         {
             this.Refresh();
@@ -181,6 +214,10 @@ public sealed class ThumbnailImage : Image
 
     private int CurrentPixelWidth()
         => (int)Math.Ceiling(this.DecodeWidth * (TopLevel.GetTopLevel(this)?.RenderScaling ?? 1.0));
+
+    private int FillWidthFor(int sourceWidth, int sourceHeight, int pixelWidth)
+        => ThumbnailDecoder.FillWidth(sourceWidth, sourceHeight, pixelWidth,
+            this.DecodeHeight > 0 ? (int)Math.Ceiling((double)pixelWidth * this.DecodeHeight / this.DecodeWidth) : pixelWidth);
 
     private void CancelPending()
     {
@@ -231,7 +268,7 @@ public sealed class ThumbnailImage : Image
         // A filling stretch scales by the tighter direction, so a wide picture needs more than the tile's width.
         if (this.Stretch is Stretch.UniformToFill or Stretch.Fill && _placeholder.Width > 0)
         {
-            pixelWidth = ThumbnailDecoder.FillWidth(w, h, pixelWidth);
+            pixelWidth = this.FillWidthFor(w, h, pixelWidth);
         }
 
         // The key holds the width asked of the decoder, so one object never yields two sizes under one key.
@@ -277,7 +314,7 @@ public sealed class ThumbnailImage : Image
 
             if (this.Stretch is Stretch.UniformToFill or Stretch.Fill && ImageHeader.TryReadDimensions(bytes, out int w, out int h))
             {
-                pixelWidth = ThumbnailDecoder.FillWidth(w, h, pixelWidth);
+                pixelWidth = this.FillWidthFor(w, h, pixelWidth);
             }
 
             Func<Stream, int?, Bitmap>? codec = this.Codec;

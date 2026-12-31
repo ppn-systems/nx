@@ -243,8 +243,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     private static Action<string[]> CaptureMemberPermissionsPush(ISocketSession socket)
     {
         Action<string[]>? push = null;
-        _ = socket.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(handler => push = handler))
-            .Returns(Substitute.For<IDisposable>());
+        _ = socket.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(handler => push = handler));
         return nodes => push!(nodes);
     }
 

@@ -113,10 +113,10 @@ internal sealed class HostOptions
     /// <summary>PDP data-subject request settings (<c>NX_DSR_*</c>).</summary>
     public DataSubjectOptions DataSubjects { get; init; } = new();
 
-    /// <summary>Zalo friend lookup and friend request settings (<c>NX_FRIEND_REQUEST_*</c>); disabled by default.</summary>
+    /// <summary>Zalo friend lookup and friend request settings (<c>NX_FRIEND_REQUEST_*</c>); on by default.</summary>
     public ChannelFriendRequestSettings FriendRequests { get; init; } = ChannelFriendRequestSettings.Default;
 
-    /// <summary>Channel poll switches (<c>NX_CHANNEL_POLL_*</c>); off by default.</summary>
+    /// <summary>Channel poll switches (<c>NX_CHANNEL_POLL_*</c>); on by default.</summary>
     public ChannelPollSettings ChannelPolls { get; init; } = ChannelPollSettings.Default;
 
     /// <summary>Whether agents may answer received friend requests.</summary>

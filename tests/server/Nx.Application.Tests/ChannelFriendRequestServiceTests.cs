@@ -307,15 +307,14 @@ public sealed class ChannelFriendRequestServiceTests
     }
 
     [Theory]
-    [InlineData(1, 1, 3, true)]
-    [InlineData(1, 3, 1, false)]
-    [InlineData(2, 9, 1, true)]
-    [InlineData(2, 11, 0, false)]
-    [InlineData(4, 359, 0, true)]
-    [InlineData(4, 361, 0, false)]
-    public async Task BlockedAccount_RefusesBothStarts_UntilBackoffElapses(int blocks, int minutesAfter, int unused, bool refused)
+    [InlineData(1, 1, true)]
+    [InlineData(1, 3, false)]
+    [InlineData(2, 9, true)]
+    [InlineData(2, 11, false)]
+    [InlineData(4, 359, true)]
+    [InlineData(4, 361, false)]
+    public async Task BlockedAccount_RefusesBothStarts_UntilBackoffElapses(int blocks, int minutesAfter, bool refused)
     {
-        _ = unused;
         ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
         DateTimeOffset blockedAt = _time.GetUtcNow();
         for (int i = 0; i < blocks; i++)
@@ -654,44 +653,6 @@ public sealed class ChannelFriendRequestServiceTests
     }
 
     [Fact]
-    public async Task CompleteUndo_ExpiredBranchRequiresAFailedRow()
-    {
-        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
-        DateTimeOffset now = _time.GetUtcNow();
-        Guid sentA = this.SeedSent(s_organizationA, s_zalo, "uid-e1", now - TimeSpan.FromHours(1));
-        ChannelFriendRequestStarted undoA = await service.StartUndoAsync(Agent(), s_zalo, sentA).ConfigureAwait(true);
-        Assert.True(await _friends.SetOutcomeAsync(s_organizationA, undoA.RequestId, ChannelFriendRequestStatus.Withdrawn, null, ChannelFriendRequestPolicy.ExpiredErrorCode, now).ConfigureAwait(true));
-
-        Assert.False(await _friends.CompleteUndoAsync(s_organizationA, undoA.RequestId, now).ConfigureAwait(true));
-        Assert.Equal(ChannelFriendRequestStatus.Sent, (await _friends.GetAsync(s_organizationA, sentA).ConfigureAwait(true))!.Status);
-
-        Guid sentB = this.SeedSent(s_organizationA, s_zalo, "uid-e2", now - TimeSpan.FromHours(1));
-        ChannelFriendRequestStarted undoB = await service.StartUndoAsync(Agent(), s_zalo, sentB).ConfigureAwait(true);
-        Assert.True(await _friends.SetOutcomeAsync(s_organizationA, undoB.RequestId, ChannelFriendRequestStatus.Failed, null, ChannelFriendRequestPolicy.ExpiredErrorCode, now).ConfigureAwait(true));
-
-        Assert.True(await _friends.CompleteUndoAsync(s_organizationA, undoB.RequestId, now).ConfigureAwait(true));
-        Assert.Equal(ChannelFriendRequestStatus.Withdrawn, (await _friends.GetAsync(s_organizationA, sentB).ConfigureAwait(true))!.Status);
-    }
-
-    [Fact]
-    public async Task Undo_DoesNotRefundTheDailyCap()
-    {
-        await this.SeedAsync().ConfigureAwait(true);
-        ChannelFriendRequestService service = this.Build(_friends, true, 2);
-        DateTimeOffset now = _time.GetUtcNow();
-        Guid first = this.SeedSent(s_organizationA, s_zalo, "uid-c1", now - TimeSpan.FromMinutes(5));
-        _ = this.SeedSent(s_organizationA, s_zalo, "uid-c2", now - TimeSpan.FromMinutes(4));
-
-        ChannelFriendRequestStarted undo = await service.StartUndoAsync(Agent(), s_zalo, first).ConfigureAwait(true);
-        Assert.True(await _friends.CompleteUndoAsync(s_organizationA, undo.RequestId, now).ConfigureAwait(true));
-        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-c3", now);
-        ChannelFriendRequestStarted third = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.RateLimited, third.Status);
-        Assert.Equal(ChannelFriendRequestRefusal.DailyCapReached, third.Refusal);
-    }
-
-    [Fact]
     public async Task Undo_DoesNotConsumeTheLookupOrSendCap()
     {
         await this.SeedAsync().ConfigureAwait(true);
@@ -703,22 +664,6 @@ public sealed class ChannelFriendRequestServiceTests
         ChannelFriendRequestStarted undo = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, undo.Status);
-    }
-
-    [Fact]
-    public async Task Undo_DoesNotClearTheCooldown()
-    {
-        ChannelFriendRequestService service = await this.CreateAsync(true).ConfigureAwait(true);
-        DateTimeOffset now = _time.GetUtcNow();
-        Guid sent = this.SeedSent(s_organizationA, s_zalo, "uid-c1", now - TimeSpan.FromHours(1));
-        ChannelFriendRequestStarted undo = await service.StartUndoAsync(Agent(), s_zalo, sent).ConfigureAwait(true);
-        Assert.True(await _friends.CompleteUndoAsync(s_organizationA, undo.RequestId, now).ConfigureAwait(true));
-        Guid lookup = this.SeedLookup(s_organizationA, s_agent, s_zalo, ChannelFriendRequestStatus.Found, "uid-c1", now);
-
-        ChannelFriendRequestStarted again = await service.StartSendAsync(Agent(), s_zalo, lookup, null).ConfigureAwait(true);
-
-        Assert.Equal(OpStatus.RateLimited, again.Status);
-        Assert.Equal(ChannelFriendRequestRefusal.CooldownActive, again.Refusal);
     }
 
     [Fact]

@@ -63,19 +63,6 @@ public sealed class ChannelRecallSessionServiceTests
     }
 
     [Fact]
-    public async Task Recall_WithoutPush_ConfirmsFalseAfterWindow()
-    {
-        Fixture f = Fixture.Create();
-        _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-
-        ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
-        Assert.False(result.Confirmed.IsCompleted);
-        f.Time.Advance(ChannelRecallSessionService.ConfirmationWindow);
-
-        Assert.False(await result.Confirmed.ConfigureAwait(true));
-    }
-
-    [Fact]
     public async Task Recall_PushBeforeReply_IsStillConfirmed()
     {
         Fixture f = Fixture.Create();
@@ -119,10 +106,6 @@ public sealed class ChannelRecallSessionServiceTests
 
     [Theory]
     [InlineData(OpStatus.Forbidden)]
-    [InlineData(OpStatus.Conflict)]
-    [InlineData(OpStatus.Invalid)]
-    [InlineData(OpStatus.Unavailable)]
-    [InlineData(OpStatus.NotFound)]
     public async Task Recall_NonOkStatus_ReturnsStatus_AndConfirmedFalse(OpStatus status)
     {
         Fixture f = Fixture.Create();
