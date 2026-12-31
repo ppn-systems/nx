@@ -111,10 +111,19 @@ public sealed partial class CustomerSectionHeadlessTests
             Assert.True(Math.Abs(content.Bounds.Height - blocks.Pitch) <= 1, $"card {content.Bounds.Height}, blocks {blocks.Pitch}: {parts}");
         });
 
-    [Fact]
-    public Task OldRows_AreDimmed_AndOutOfReachOfPointerKeyboardAndScreenReader()
-        => this.ShowAsync(1100, async (vm, window, view) =>
+    [Theory]
+    [InlineData(360, true)]
+    [InlineData(1320, false)]
+    public Task OldRows_AreDimmed_AndOutOfReachOfPointerKeyboardAndScreenReader(int width, bool touch)
+        => this.ShowAsync(width, async (vm, window, view) =>
         {
+            if (touch)
+            {
+                this.WithPhoneStyles(window);
+                vm.Navigation.IsCompactLayout = true;
+                Dispatcher.UIThread.RunJobs();
+            }
+
             ListBoxItem item = Items(view)[0];
             AgedRows rows = item.GetVisualAncestors().OfType<AgedRows>().First();
             AutomationPeer peer = ControlAutomationPeer.CreatePeerForElement(rows);
@@ -131,6 +140,7 @@ public sealed partial class CustomerSectionHeadlessTests
             Assert.False(item.Focus());
             Assert.True(rows.Opacity < 1);
             Assert.Empty(peer.GetChildren());
+            ViewPictures.Save(window, $"crm-old-rows-{width}");
             Tap(window, item);
             Assert.False(vm.Customers.Record.IsOpen);
             // Nothing is said while no placeholder is shown.
@@ -142,6 +152,7 @@ public sealed partial class CustomerSectionHeadlessTests
             Assert.True(spoken.IsEffectivelyVisible);
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(spoken));
             Assert.DoesNotContain(Items(view), static i => i.IsEffectivelyVisible);
+            ViewPictures.Save(window, $"crm-list-loading-{width}");
 
             hold.SetResult();
             await Task.Yield();
@@ -184,6 +195,7 @@ public sealed partial class CustomerSectionHeadlessTests
             string[] parts = ["CustomerRecordHeader", "CustomerRecordPicture", "CustomerRecordName", "CustomerRecordIdentity", "CustomerRecordPanels"];
             double[] before = [.. parts.Select(n => Top(Find<Control>(record, n), window))];
             Assert.True(Find<Control>(record, "CareSkeleton").IsEffectivelyVisible);
+            ViewPictures.Save(window, $"crm-record-loading-{width}");
 
             hold.SetResult();
             await Task.Yield();
@@ -194,6 +206,46 @@ public sealed partial class CustomerSectionHeadlessTests
             Assert.Equal(1, Find<Control>(record, "CustomerRecordPanels").Opacity);
             Assert.Equal(before, parts.Select(n => Top(Find<Control>(record, n), window)));
         });
+
+    [Theory]
+    [InlineData(360, true)]
+    [InlineData(1320, false)]
+    public Task ASlowColumn_AndASlowBook_ShowTheirPlaceholders(int width, bool touch)
+    {
+        this._book = new();
+        return this.RunAsync(width, async (vm, window, view) =>
+        {
+            if (touch)
+            {
+                this.WithPhoneStyles(window);
+                vm.Navigation.IsCompactLayout = true;
+            }
+
+            this.WithDeals();
+            TaskCompletionSource column = new();
+            this._care.HoldList = column;
+            Open(vm, list: false);
+            this._time.Advance(LoadingPlaceholder.ShowDelay);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains(view.GetVisualDescendants().OfType<SkeletonRows>(), static s => s.Name == "CardSkeleton" && s.IsEffectivelyVisible);
+            ViewPictures.Save(window, $"crm-board-loading-{width}");
+            column.SetResult();
+            await Task.Yield();
+
+            TaskCompletionSource page = new();
+            this._book!.HoldPage = page;
+            vm.Customers.ShowBookCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            this._time.Advance(LoadingPlaceholder.ShowDelay);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Contains(view.GetVisualDescendants().OfType<SkeletonRows>(), static s => s.Name == "BookSkeleton" && s.IsEffectivelyVisible);
+            ViewPictures.Save(window, $"crm-book-loading-{width}");
+            page.SetResult();
+            await Task.Yield();
+        });
+    }
 
     private static void Compare(List<string> wrong, string where, SkeletonKind kind, bool touch, ListBoxItem[] rows)
     {
