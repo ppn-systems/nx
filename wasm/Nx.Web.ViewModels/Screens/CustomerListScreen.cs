@@ -336,8 +336,10 @@ public sealed class CustomerListScreen : IDisposable
                 }
                 else
                 {
-                    // What is shown may have been changed by a push or the member meanwhile, so the rest joins it.
-                    _rows = [.. _rows, .. rows.Skip(shown)];
+                    // What is shown may have been changed by a push or the member meanwhile, so the rest joins it, one
+                    // card a customer.
+                    HashSet<Guid> held = [.. _rows.Select(static r => r.ContactId)];
+                    _rows = [.. _rows, .. rows.Skip(shown).Where(r => held.Add(r.ContactId))];
                     _next = after;
                 }
 
