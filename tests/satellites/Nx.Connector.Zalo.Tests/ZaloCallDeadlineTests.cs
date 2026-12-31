@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -49,7 +50,8 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     private readonly IInboundEventStore _inbound = Substitute.For<IInboundEventStore>();
     private readonly TaskCompletionSource _called = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    private readonly List<Action> _release = [];
+    // Thread-safe: releasing a call lets the runtime go on, which may make another one while the others are still being released.
+    private readonly ConcurrentQueue<Action> _release = new();
 
     public ZaloCallDeadlineTests()
     {
@@ -317,13 +319,33 @@ public sealed class ZaloCallDeadlineTests : IDisposable
                     this.Reconnect();
                     return this.Calls(hung) == 2;
                 }).ConfigureAwait(true);
+
+                // The account stops while that call still has no answer, and the call is not made again.
+                _ = release.TrySetResult();
+                await runtime.StopAsync().WaitAsync(s_wait).ConfigureAwait(true);
+                Assert.Equal(2, this.Calls(hung));
             }
             finally
             {
-                this.ReleaseAll();
+                // The listener first: a disposal waits for it on the fake clock, which nothing advances any more.
                 _ = release.TrySetResult();
+                this.ReleaseAll();
             }
         }
+    }
+
+    // A runtime that goes on after a release calls again while the release still runs, as the backfill pass above can.
+    [Fact]
+    public async Task ReleaseAll_WithACallMadeDuringTheRelease_Ends()
+    {
+        Task<bool> first = this.Never<bool>();
+        Task<Task<bool>> next = first.ContinueWith(
+            _ => this.Never<bool>(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+
+        this.ReleaseAll();
+
+        Assert.True(first.IsCanceled);
+        _ = await next.WaitAsync(s_wait).ConfigureAwait(true);
     }
 
     private void Receive(ZaloMessageEvent message)
@@ -341,7 +363,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     private Task<T> Never<T>()
     {
         TaskCompletionSource<T> pending = new();
-        _release.Add(() => pending.TrySetCanceled());
+        _release.Enqueue(() => pending.TrySetCanceled());
         _ = _called.TrySetResult();
         return pending.Task;
     }

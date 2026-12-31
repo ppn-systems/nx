@@ -23,7 +23,7 @@ namespace Nx.Android;
 /// </summary>
 [Activity(
     Label = "@string/app_name",
-    Theme = "@style/Theme.AppCompat.Light.NoActionBar",
+    Theme = "@style/Nx.Launch",
     MainLauncher = true,
     LaunchMode = LaunchMode.SingleTop,
     WindowSoftInputMode = SoftInput.AdjustResize,

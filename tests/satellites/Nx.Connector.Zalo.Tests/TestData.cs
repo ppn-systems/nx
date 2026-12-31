@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -72,15 +73,17 @@ internal static class TestData
     /// <summary>Yields until the condition holds; the limit only guards against a hung test.</summary>
     public static async Task WaitForAsync(Func<bool> condition)
     {
-        async Task Loop()
+        // The loop ends itself: a limit around it would leave it running, and calling the condition, after the test failed.
+        long started = Stopwatch.GetTimestamp();
+        while (!condition())
         {
-            while (!condition())
+            if (Stopwatch.GetElapsedTime(started) > s_patience)
             {
-                await Task.Yield();
+                throw new TimeoutException();
             }
-        }
 
-        await Loop().WaitAsync(s_patience).ConfigureAwait(false);
+            await Task.Yield();
+        }
     }
 
     /// <summary>A provider call that signals it began and then lasts until it is cancelled.</summary>

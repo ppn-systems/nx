@@ -281,6 +281,44 @@ public sealed class DataSubjectExportBuilderTests
     }
 
     [Fact]
+    public async Task Export_AuditRowsOfTheFileLibrary_NameTheViewing_WithoutWhoseFilesOrTheFilter()
+    {
+        Fixture f = new();
+        Guid other = Guid.CreateVersion7();
+        Guid file = Guid.CreateVersion7();
+        AuditAction[] actions =
+        [
+            AuditAction.FileListViewed, AuditAction.FileLinksGiven, AuditAction.FileOpened, AuditAction.FileDownloaded,
+            AuditAction.FileFiguresViewed,
+        ];
+        f.Store.SeedSections(
+            f.Organization,
+            f.Member,
+            memberships: [],
+            attachments: [],
+            auditEvents:
+            [
+                .. actions.Select(action => new DataSubjectExportAuditEvent(
+                    Guid.CreateVersion7(), (short)action, s_now.AddDays(-1), 1, other, f.Member.Value, other, $"{{\"objectId\":\"{file}\"}}")),
+            ],
+            acks: [],
+            sessions: []);
+
+        (Dictionary<string, string> entries, _) = await f.BuildAsync().ConfigureAwait(true);
+
+        foreach (string text in entries.Values)
+        {
+            Assert.DoesNotContain(other.ToString(), text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(file.ToString(), text, StringComparison.OrdinalIgnoreCase);
+        }
+
+        using JsonDocument audit = JsonDocument.Parse(entries["audit-events.json"]);
+        Assert.Equal(
+            actions.Select(static a => (int)a),
+            audit.RootElement.EnumerateArray().Select(static row => row.GetProperty("action").GetInt32()));
+    }
+
+    [Fact]
     public async Task Export_TooLarge_FailsWithoutDelivering()
     {
         Fixture f = new();

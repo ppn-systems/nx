@@ -22,14 +22,20 @@ internal static class AuditLogSql
     // records, $14 the target kind of a staff record, $15 the action of a change of one. Without that right a row about a
     // staff record has no target id and no detail, and the change that only tied an account to a record is left out, in SQL
     // so that pages stay full: beside the row of the new account it would tell whose record there is.
+    // $16 whether the caller may see the file library. Without that right a row of it has no detail and no target, and it is
+    // left out of a list filtered by a target member, which would tell whose files were seen.
     // Every name is a primary-key lookup, run only for a row of its kind: subqueries, so that planning does not grow with
     // joins. A personal quick reply gives no title.
     public const string ListAuditLog =
         $"""
-        SELECT a.organization_id, a.id, a.actor_member_id, a.target_member_id, a.target_session_id, a.action,
-               CASE WHEN a.target_kind = $14 AND NOT $13::boolean THEN NULL ELSE a.detail_json::text END,
+        SELECT a.organization_id, a.id, a.actor_member_id,
+               CASE WHEN a.action BETWEEN {SqlEnumValues.AuditActionFileListViewed} AND {SqlEnumValues.AuditActionFileFiguresViewed} AND NOT $16::boolean THEN NULL ELSE a.target_member_id END,
+               a.target_session_id, a.action,
+               CASE WHEN a.target_kind = $14 AND NOT $13::boolean THEN NULL
+                    WHEN a.action BETWEEN {SqlEnumValues.AuditActionFileListViewed} AND {SqlEnumValues.AuditActionFileFiguresViewed} AND NOT $16::boolean THEN NULL ELSE a.detail_json::text END,
                a.created_at, a.target_kind,
-               CASE WHEN a.target_kind = $14 AND NOT $13::boolean THEN NULL ELSE a.target_id END,
+               CASE WHEN a.target_kind = $14 AND NOT $13::boolean THEN NULL
+                    WHEN a.action BETWEEN {SqlEnumValues.AuditActionFileListViewed} AND {SqlEnumValues.AuditActionFileFiguresViewed} AND NOT $16::boolean THEN NULL ELSE a.target_id END,
                COALESCE(actor.display_name, ''),
                COALESCE(
                    tm.display_name,
@@ -46,10 +52,12 @@ internal static class AuditLogSql
         FROM audit_log a
         LEFT JOIN member actor ON actor.organization_id = a.organization_id AND actor.id = a.actor_member_id
         LEFT JOIN member tm ON tm.organization_id = a.organization_id AND tm.id = a.target_member_id
+            AND (NOT (a.action BETWEEN {SqlEnumValues.AuditActionFileListViewed} AND {SqlEnumValues.AuditActionFileFiguresViewed}) OR $16::boolean)
         WHERE a.organization_id = $1
           AND ($2::uuid IS NULL OR a.actor_member_id = $2)
           AND ($3::smallint = 0 OR a.action = $3)
           AND ($4::uuid IS NULL OR a.target_member_id = $4)
+          AND ($4::uuid IS NULL OR $16::boolean OR NOT (a.action BETWEEN {SqlEnumValues.AuditActionFileListViewed} AND {SqlEnumValues.AuditActionFileFiguresViewed}))
           AND ($5::timestamptz IS NULL OR a.created_at >= $5)
           AND ($6::timestamptz IS NULL OR a.created_at < $6)
           AND ($7::uuid IS NULL OR a.id < $7)
