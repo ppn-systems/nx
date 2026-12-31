@@ -9,6 +9,7 @@
 @using Nx.Socket.Storage
 @using Nx.Web.ViewModels.Abstractions
 @using Nx.Web.ViewModels.Configuration
+@using Nx.Web.ViewModels.Text
 
 <div class="page-header">
     <h1>@L["Nav_Files"]</h1>
@@ -45,10 +46,23 @@
 
         @if (screen.Files.Count > 0)
         {
+            @if (screen.CanDelete && screen.Files.Any(LibraryRules.CanDeleteHere))
+            {
+                <div class="files-choose">
+                    <button id="files-choose-all" type="button" class="btn btn--secondary btn--sm" @onclick="screen.ChooseAll">@L["Files_ChooseAll"]</button>
+                </div>
+            }
             <ul id="files-grid" class="file-grid">
                 @foreach (LibraryFileSnapshot file in screen.Files)
                 {
-                    <li @key="file.ObjectId"><LibraryCard File="file" OnOpen="chosen => screen.OpenAsync(chosen)" /></li>
+                    bool chosen = screen.CanDelete && screen.Choice.Has(file.ObjectId);
+                    <li @key="file.ObjectId" class="@(chosen ? "is-chosen" : null)">
+                        <LibraryCard File="file" OnOpen="opened => screen.OpenAsync(opened)" />
+                        @if (screen.CanDelete && LibraryRules.CanDeleteHere(file))
+                        {
+                            <button type="button" class="file-tick" role="checkbox" aria-checked="@(chosen ? "true" : "false")" data-tick="@file.ObjectId" aria-label="@TickName(file)" @onclick="e => screen.Press(file, e.ShiftKey)"><span aria-hidden="true"></span></button>
+                        }
+                    </li>
                 }
             </ul>
         }
@@ -78,7 +92,16 @@
             </div>
         }
 
+        @if (screen.CanDelete)
+        {
+            <LibraryChoiceBar Screen="screen" />
+        }
+
         <LibraryDetail Screen="screen" />
+        @if (screen.CanDelete)
+        {
+            <LibraryDeleteDialog Screen="screen" />
+        }
     }
 </div>
 
@@ -96,7 +119,7 @@
             return;
         }
 
-        _screen = new FileLibraryScreen(() => Session.Library, Session.Can, Script, Storage, Time, TimeZoneInfo.Local);
+        _screen = new FileLibraryScreen(() => Session.Library, Session.Can, Script, Storage, Time, TimeZoneInfo.Local, () => Session.IsOffline);
         _screen.Changed += OnScreenChanged;
         Loader.Changed += OnScreenChanged;
         Loader.Refused += OnRefused;
@@ -140,8 +163,8 @@
     private Task WatchAsync(FileLibraryScreen screen)
         => Loader.WatchAsync("files-page", screen.LoadsByItself, () => _ = InvokeAsync(() => screen.LoadMoreAsync(false)));
 
-    // A reload would close the file that is open.
-    protected override bool CanReload => _screen?.Selected is null;
+    // A reload would close the file that is open, empty the choice and close the question or its result.
+    protected override bool CanReload => _screen is null or { Selected: null, Deletion: null, Choice.Count: 0 };
 
     protected override void Dispose(bool disposing)
     {
@@ -161,13 +184,29 @@
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
+    private string TickName(LibraryFileSnapshot file)
+        => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Files_Tick"].Value,
+            LibraryText.Kind(L, file.Kind), ByteText.Format(file.SizeBytes), TimeText.Format(file.CreatedAtUnixMs, TimeZoneInfo.Local));
+
     private void OnRefused() => _ = InvokeAsync(() => _screen?.Refused());
 
     private void OnAccessChanged()
     {
         bool can = Session.Can(AdminPermissions.FileLibraryRead);
+        bool canDelete = Session.Can(AdminPermissions.FileLibraryDelete);
+        bool offline = Session.IsOffline;
         _ = InvokeAsync(async () =>
         {
+            if (offline)
+            {
+                _screen?.Run.Abort(LibraryRunEnd.ConnectionLost);
+            }
+
+            if (can && !canDelete)
+            {
+                _screen?.DropDeletion();
+            }
+
             if (!can)
             {
                 _lost = true;

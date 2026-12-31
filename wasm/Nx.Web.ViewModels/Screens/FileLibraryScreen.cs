@@ -38,7 +38,8 @@ public sealed partial class FileLibraryScreen
         ILibraryScript script,
         StorageOptions storage,
         TimeProvider time,
-        TimeZoneInfo zone)
+        TimeZoneInfo zone,
+        Func<bool> isOffline)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -46,12 +47,16 @@ public sealed partial class FileLibraryScreen
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(zone);
+        ArgumentNullException.ThrowIfNull(isOffline);
         _client = client;
         _can = can;
         _script = script;
         _storage = storage;
         _time = time;
         _zone = zone;
+        this.Run = new LibraryDeletionRun(client, () => this.CanDelete, isOffline, time);
+        this.Run.Changed += () => this.Changed?.Invoke();
+        this.Run.Settled += this.OnSettled;
     }
 
     /// <summary>Raised after any state change.</summary>
@@ -104,6 +109,11 @@ public sealed partial class FileLibraryScreen
     {
         ArgumentNullException.ThrowIfNull(filter);
         this.CloseDetail();
+
+        // Another filter: nothing stays chosen, a question not yet answered goes, and a run ends after its packet.
+        this.Choice.Clear();
+        this.Run.Stop();
+        this.CloseDeletion();
         this.Filter = filter;
         this.IsRefused = false;
         _files.Clear();
@@ -138,7 +148,7 @@ public sealed partial class FileLibraryScreen
         this.ErrorKey = error;
         if (page is not null)
         {
-            _files.AddRange(page.Items);
+            _files.AddRange(page.Items.Where(f => !_gone.Contains(f.ObjectId)));
             this.HasMore = page.HasMore;
         }
 
@@ -151,7 +161,7 @@ public sealed partial class FileLibraryScreen
     /// </summary>
     public async Task LoadMoreAsync(bool pressed, CancellationToken ct = default)
     {
-        if (!this.CanRead || !this.HasMore || this.IsLoading || this.IsLoadingMore || _files.Count == 0
+        if (!this.CanRead || !this.HasMore || this.IsLoading || this.IsLoadingMore
             || (this.MoreErrorKey is not null && !pressed))
         {
             return;
@@ -161,7 +171,7 @@ public sealed partial class FileLibraryScreen
         this.IsLoadingMore = true;
         this.MoreErrorKey = null;
         this.Changed?.Invoke();
-        (LibraryPageSnapshot? page, string? error) = await this.PageAsync(_files[^1], ct).ConfigureAwait(false);
+        (LibraryPageSnapshot? page, string? error) = await this.PageAsync(_files.Count > 0 ? _files[^1] : null, ct).ConfigureAwait(false);
         if (asked != _list)
         {
             return;
@@ -171,7 +181,7 @@ public sealed partial class FileLibraryScreen
         this.MoreErrorKey = error;
         if (page is not null)
         {
-            _files.AddRange(page.Items.Where(f => !_files.Exists(held => held.ObjectId == f.ObjectId)));
+            _files.AddRange(page.Items.Where(f => !_gone.Contains(f.ObjectId) && !_files.Exists(held => held.ObjectId == f.ObjectId)));
             this.HasMore = page.HasMore && page.Items.Count > 0;
         }
 
@@ -244,6 +254,7 @@ public sealed partial class FileLibraryScreen
         _figures++;
         this.CloseDetail();
         this.StopDownloads();
+        this.DropDeletion();
         _files.Clear();
         this.HasMore = false;
         this.IsLoading = false;

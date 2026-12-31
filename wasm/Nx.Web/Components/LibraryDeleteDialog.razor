@@ -1,0 +1,116 @@
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Web.ViewModels.Text
+
+@* The one dialog of deletion: the question, the run and what came of it. No name of a file, person or room stands here.
+   While it runs nothing marked as cancel exists and a part is busy, so that Escape does nothing. *@
+
+@if (Screen.Deletion is { } request)
+{
+    LibraryDeletionRun run = Screen.Run;
+    <div class="backdrop">
+        <div id="files-delete-dialog" class="dialog dialog--sm dialog--confirm" role="alertdialog" aria-modal="true" aria-labelledby="files-delete-title">
+            <div class="dialog__header">
+                <h2 id="files-delete-title">@(run.End is not null ? L["Files_Result_Title"] : run.IsRunning ? L["Files_Running_Title"] : Text("Files_Delete_Title", request.Files.Count))</h2>
+            </div>
+            @if (run.End is { } end)
+            {
+                <div class="dialog__body stack stack--sm">
+                    <p id="files-result-deleted" role="status">@Text("Files_Result_Deleted", run.Deleted)</p>
+                    @if (run.FreedBytes > 0)
+                    {
+                        <p id="files-result-freed">@Text("Files_Result_Freed", ByteText.Format(run.FreedBytes))</p>
+                    }
+                    @if (run.CopiesDeleted > 0)
+                    {
+                        <p id="files-result-copies">@Text("Files_Result_Copies", run.CopiesDeleted)</p>
+                    }
+                    @if (run.KeptElsewhere)
+                    {
+                        <p id="files-result-elsewhere">@L["Files_Result_Elsewhere"]</p>
+                    }
+                    @if (run.Refused > 0)
+                    {
+                        <p id="files-result-refused">@Text("Files_Result_Refused", run.Refused)</p>
+                    }
+                    @if (run.Held > 0)
+                    {
+                        <p id="files-result-held">@Text("Files_Result_Held", run.Held)</p>
+                    }
+                    @if (run.AlreadyGone > 0)
+                    {
+                        <p id="files-result-gone">@Text("Files_Result_Gone", run.AlreadyGone)</p>
+                    }
+                    @if (run.Unreached > 0)
+                    {
+                        <p id="files-result-unreached">@Text("Files_Result_Unreached", run.Unreached)</p>
+                    }
+                    @if (EndKey(end) is { } why)
+                    {
+                        <p id="files-result-end" class="notice notice--warning" role="alert">@L[why]</p>
+                    }
+                </div>
+                <div class="dialog__footer">
+                    <button id="files-result-close" type="button" class="btn btn--primary" data-dialog-cancel @onclick="Screen.CloseDeletion">@L["Common_Close"]</button>
+                </div>
+            }
+            else if (run.IsRunning)
+            {
+                <div class="dialog__body stack stack--sm">
+                    <p class="progress-figure" role="status">@Text("Files_Running", run.Answered, run.Total)</p>
+                    <progress class="progress" max="@run.Total" value="@run.Answered" aria-label="@L["Files_Running_Title"]"></progress>
+                    @if (run.StopRequested)
+                    {
+                        <p id="files-stopping" class="field__help" role="status">@L["Files_Stopping"]</p>
+                    }
+                </div>
+                <div class="dialog__footer">
+                    <button id="files-stop" type="button" class="btn btn--secondary" disabled="@run.StopRequested" @onclick="run.Stop">@L["Files_Stop"]</button>
+                    <button type="button" class="btn btn--danger btn--solid is-loading" disabled aria-busy="@(run.IsRunning ? "true" : "false")">@L["Files_Delete"]</button>
+                </div>
+            }
+            else
+            {
+                <div class="dialog__body stack stack--sm">
+                    <p id="files-delete-count">@Text("Files_Delete_Count", request.Files.Count, ByteText.Format(request.Bytes))</p>
+                    <p id="files-delete-private">@Text("Files_Delete_Private", request.PrivateCount)</p>
+                    <p id="files-delete-undo"><strong>@L["Files_Delete_NoUndo"]</strong></p>
+                    <label class="check">
+                        <input id="files-delete-copies" type="checkbox" checked="@Screen.WithCopies" @onchange="e => Screen.WithCopies = e.Value is true" />
+                        <span>@L["Files_Delete_Copies"]</span>
+                    </label>
+                    <p class="field__help">@L["Files_Delete_Truth"]</p>
+                    @if (Screen.MustTypeNumber)
+                    {
+                        <div class="field">
+                            <label class="field__label" for="files-delete-number">@Text("Files_Delete_Type", request.Files.Count)</label>
+                            <input id="files-delete-number" type="text" inputmode="numeric" autocomplete="off" value="@Screen.TypedNumber" @oninput="e => Screen.TypedNumber = e.Value?.ToString() ?? string.Empty" />
+                        </div>
+                    }
+                </div>
+                <div class="dialog__footer">
+                    <button id="files-delete-cancel" type="button" class="btn btn--secondary" data-dialog-cancel @onclick="Screen.CloseDeletion">@L["Common_Cancel"]</button>
+                    <button id="files-delete-confirm" type="button" class="btn btn--danger btn--solid" disabled="@(!Screen.CanConfirm)" @onclick="() => Screen.ConfirmDeleteAsync()">@L["Files_Delete"]</button>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public FileLibraryScreen Screen { get; set; } = default!;
+
+    private string Text(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, L[key].Value, values);
+
+    private static string? EndKey(LibraryRunEnd end)
+        => end switch
+        {
+            LibraryRunEnd.Finished => null,
+            LibraryRunEnd.Stopped => "Files_End_Stopped",
+            LibraryRunEnd.HourLimit => "Files_End_Limit",
+            LibraryRunEnd.ConnectionLost => "Files_End_Connection",
+            LibraryRunEnd.NoRight => "Files_End_Right",
+            LibraryRunEnd.Session => "Error_Unauthorized",
+            LibraryRunEnd.Failed or _ => "Files_End_Failed",
+        };
+}

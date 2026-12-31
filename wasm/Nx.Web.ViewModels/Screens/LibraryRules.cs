@@ -41,6 +41,16 @@ public static class LibraryRules
             : LibraryAccess.Open;
     }
 
+    /// <summary>
+    /// Whether the page offers to delete <paramref name="file"/>: the files of messages in chat rooms. The server still
+    /// decides for each file, by rank and hold.
+    /// </summary>
+    public static bool CanDeleteHere(LibraryFileSnapshot file)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        return file.Place is LibraryPlace.Channel or LibraryPlace.Direct;
+    }
+
     /// <summary>Whether the card loads its picture by itself.</summary>
     public static bool HasSmallPicture(LibraryFileSnapshot file)
         => Access(file) == LibraryAccess.Open && file.Kind == LibraryFileKind.Picture && file.SizeBytes is > 0 and <= SmallPictureBytes;

@@ -4897,10 +4897,10 @@ async function drawnScene(page, number) {
     return Buffer.from(data, 'base64');
 }
 
-function seedLibraryFile(pg, store, number, room, body, type, name, minutesAgo) {
+function seedLibraryFile(pg, store, number, room, body, type, name, minutesAgo, sender = null) {
     const key = `smoke-801/${number}`;
     psql(pg, 'nx_admin_smoke', `
-        WITH who AS (SELECT organization_id, id FROM member WHERE display_name = '${number % 2 === 0 ? PICTURE_OWNERS.png : PICTURE_OWNERS.turned}'),
+        WITH who AS (SELECT organization_id, id FROM member WHERE ${sender ?? `display_name = '${number % 2 === 0 ? PICTURE_OWNERS.png : PICTURE_OWNERS.turned}'`}),
              stored AS (
                  INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name,
                                              content_type, size_bytes, status, created_at)
@@ -5020,9 +5020,101 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
     check('the address, title and browser storage name no file, person or place',
         !['canh-thu', PICTURE_OWNERS.png, PICTURE_OWNERS.turned, 'hoạt động thử', 'signature='].some(t => kept.includes(t)), kept);
     check('the browser console shows no link', !consoleLines.slice(linesBefore).some(line => line.includes('smoke-801')));
+
+    await deleteTwoLibraryFiles(page, shots, pg);
     await context.close();
+    await refuseALibraryFileForItsRank(browser, base, store, watch, pg);
     clearLibrary(pg);
     store.pageOrigin = origin;
+}
+
+// ------------------------------------------------ Deleting from the file library (802).
+
+const LIBRARY_CARD = '#files-grid li:has([data-card]:has-text("Ảnh hoạt động thử"))';
+
+async function deleteTwoLibraryFiles(page, shots, pg) {
+    const cards = page.locator('#files-grid [data-card]');
+    const before = await cards.count();
+    const ticks = page.locator(`${LIBRARY_CARD} [data-tick]`);
+    const chosen = [await ticks.nth(0).getAttribute('data-tick'), await ticks.nth(1).getAttribute('data-tick')];
+    const size = await ticks.nth(0).boundingBox();
+    check('the tick box of a card is at least 44 px to press', size.width >= 44 && size.height >= 44, `${size.width}x${size.height}`);
+    await ticks.nth(0).focus();
+    await page.keyboard.press('Space');
+    await ticks.nth(1).click();
+    await page.waitForSelector('#files-bar', { timeout: 15000 });
+    check('the bar counts the two files chosen', (await page.innerText('#files-bar-count')).startsWith('Đã chọn 2 tệp'));
+    await shots('bar', false);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const last = await page.locator('#files-grid li').last().boundingBox();
+    const bar = await page.locator('#files-bar').boundingBox();
+    check('at the end of the list the bar covers no card', last.y + last.height <= bar.y + 1, `${last.y + last.height} > ${bar.y}`);
+
+    await page.click('#files-bar-delete');
+    await page.waitForSelector('#files-delete-dialog', { timeout: 15000 });
+    check('the question starts on Cancel', await page.evaluate(() => document.activeElement?.id === 'files-delete-cancel'));
+    check('the forwarded copies are not ticked', !(await page.isChecked('#files-delete-copies')));
+    await shots('delete-dialog', false);
+    await page.click('#files-delete-confirm');
+    await page.waitForSelector('#files-result-deleted', { timeout: 30000 });
+    check('the result says that both files are deleted', (await page.innerText('#files-result-deleted')).includes('Đã xóa 2 tệp'));
+    check('and what will be freed, not what was', (await page.innerText('#files-result-freed')).includes('sẽ được giải phóng'));
+    await shots('delete-result', false);
+    await page.click('#files-result-close');
+    await page.waitForSelector('#files-delete-dialog', { state: 'detached' });
+    check('the two cards are gone and the others stay', (await cards.count()) === before - 2
+        && (await page.locator(chosen.map(id => `[data-card="${id}"]`).join(',')).count()) === 0, `${await cards.count()} of ${before}`);
+    check('the server marked the file of both messages removed', psqlScalar(pg, 'nx_admin_smoke',
+        `SELECT count(*) FROM message WHERE attachment_object_id IN ('${chosen.join("','")}') AND attachment_removed_at IS NOT NULL`) === '2');
+}
+
+// Both rights, and a lower rank than the sender of the file: the server refuses that one file.
+async function refuseALibraryFileForItsRank(browser, base, store, watch, pg) {
+    seedLibraryFile(pg, store, 30, LIBRARY_ROOMS.open, Buffer.from('%PDF-1.4\n%%EOF\n'), 'application/pdf', 'cua-chu-thu.pdf', 0,
+        `email_normalized = '${OWNER_EMAIL}'`);
+    psql(pg, 'nx_admin_smoke', `
+        WITH m AS (INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, password_hash)
+                   SELECT o.organization_id, gen_random_uuid(), 'Người Dọn Tệp', 'cleaner@acme.test', s.organization_role, o.status, o.password_hash
+                   FROM member o JOIN member s ON s.organization_id = o.organization_id AND s.email_normalized = 'le.van.thu@acme.test'
+                   WHERE o.email_normalized = '${OWNER_EMAIL}'
+                   RETURNING organization_id, id),
+             r AS (INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
+                   SELECT m.organization_id, gen_random_uuid(), 'library-cleaner', 'Library cleaner', 108, b.authority_tier,
+                          ARRAY['compliance.file.read', 'compliance.file.delete']
+                   FROM m JOIN organization_role b ON b.organization_id = m.organization_id AND b.slug = 'member'
+                   RETURNING organization_id, id)
+        INSERT INTO member_role (organization_id, member_id, role_id)
+        SELECT m.organization_id, m.id, r.id FROM m JOIN r ON r.organization_id = m.organization_id`);
+    const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    watch(page);
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await page.locator('#login-organization').count()) { await page.fill('#login-organization', ORGANIZATION); }
+    await page.fill('#login-email', 'cleaner@acme.test');
+    await page.fill('#login-password', OWNER_PASSWORD);
+    await page.click('#login-submit');
+    await page.waitForSelector('#pn-accept, #account-menu', { timeout: 60000 });
+    if (await page.locator('#pn-accept').count()) {
+        await page.check('#pn-accept');
+        await page.click('#pn-continue');
+        await page.waitForSelector('#account-menu', { timeout: 60000 });
+    }
+    await page.goto(`${base}/files`);
+    await page.waitForSelector('#files-grid [data-card]', { timeout: 60000 });
+    // The newest file is the owner's.
+    const tick = page.locator(`${LIBRARY_CARD} [data-tick]`).first();
+    const id = await tick.getAttribute('data-tick');
+    await tick.click();
+    await page.click('#files-bar-delete');
+    await page.click('#files-delete-confirm');
+    await page.waitForSelector('#files-result-refused', { timeout: 30000 });
+    check('a file of a sender of a higher rank is refused', (await page.innerText('#files-result-refused')).includes('1 tệp')
+        && (await page.innerText('#files-result-deleted')).includes('Đã xóa 0 tệp'));
+    await page.click('#files-result-close');
+    check('it stays on the page, unticked', (await page.locator(`[data-card="${id}"]`).count()) === 1
+        && (await page.locator('#files-bar').count()) === 0);
+    await context.close();
 }
 
 async function main() {
@@ -6052,6 +6144,8 @@ async function main() {
                 }
             }
             await otherShots(browser, site.base, dir, watch);
+            // Left behind, these files show up later in the file library.
+            clearStorage(pg);
         }
 
         // ---- Optional (NX_SMOKE_SHOTS): every channel state at 360 / 768 / 1280 px in light and dark: empty list, Active,

@@ -1,0 +1,22 @@
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+@using Nx.Web.ViewModels.Text
+
+@* The bar at the foot while something is chosen. It stands after the list, so it covers no card at its end. *@
+
+@if (Screen.Choice.Count > 0)
+{
+    <div id="files-bar" class="notice notice--info bulk-bar" role="region" aria-label="@L["Files_Bar"]">
+        <span id="files-bar-count" class="bulk-bar__count" role="status">@string.Format(CultureInfo.CurrentCulture, L["Files_Chosen"].Value, Screen.Choice.Count, ByteText.Format(Screen.Choice.Bytes))</span>
+        @if (Screen.Choice.IsFull)
+        {
+            <span id="files-bar-full" class="bulk-bar__left-out" role="status">@string.Format(CultureInfo.CurrentCulture, L["Files_ChosenMost"].Value, LibraryChoice.Max)</span>
+        }
+        <button id="files-bar-delete" type="button" class="btn btn--danger btn--sm" @onclick="Screen.AskDelete">@L["Files_Delete"]</button>
+        <button id="files-bar-clear" type="button" class="btn btn--link btn--sm" @onclick="Screen.ClearChoice">@L["Files_Unchoose"]</button>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public FileLibraryScreen Screen { get; set; } = default!;
+}

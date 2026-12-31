@@ -94,6 +94,7 @@ nowhere, but the browser may print its own line about a failed request.
 200 MB for a sign-in. Every other file takes a press. Every link is audited, so it is used once and kept nowhere. `decode.js`, shared with
 `portraits.js`, reads one picture at a time into pixels; the small copies (240 px, at most 200) live in memory only. Each user of
 `transfer.js` has a group of its own, so stopping one leaves the others running.
+With `compliance.file.delete` too, `LibraryChoice` holds what is ticked and `LibraryDeletionRun` sends it (`LibraryDeleteDialog`).
 
 **Files of a staff record** (`Components/StaffFilesTab.razor`). Nothing is fetched without a press: showing the tab asks the server for the
 list only, and there are no thumbnails. A picture is put into a dialog by `transfer.js`; its bytes never pass through .NET. A PDF or Word

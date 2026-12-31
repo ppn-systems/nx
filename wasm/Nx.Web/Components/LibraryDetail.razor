@@ -64,6 +64,10 @@
                 {
                     <p class="field__help">@L["Files_AlsoElsewhere"]</p>
                 }
+                @if (Screen.CanDelete && !LibraryRules.CanDeleteHere(file))
+                {
+                    <p id="files-not-deleted-here" class="field__help">@L[GoesAway(file)]</p>
+                }
                 @if (access == LibraryAccess.Open && !Screen.IsSetUp)
                 {
                     <p class="field__help">@L[Screen.IsAddressUnknown ? "Files_AddressUnknown" : "Files_NotSetUp"]</p>
@@ -75,6 +79,10 @@
                 @if (access == LibraryAccess.Open && Screen.IsSetUp)
                 {
                     <button id="files-download" type="button" class="@("btn btn--secondary" + (Screen.IsDownloading ? " is-loading" : string.Empty))" disabled="@Screen.IsDownloading" aria-busy="@(Screen.IsDownloading ? "true" : "false")" @onclick="() => Screen.DownloadAsync(LibraryText.Kind(L, file.Kind))">@L["Files_Download"]</button>
+                }
+                @if (Screen.CanDelete && LibraryRules.CanDeleteHere(file))
+                {
+                    <button id="files-delete" type="button" class="btn btn--danger" @onclick="Screen.AskDeleteOpen">@L["Files_DeleteOne"]</button>
                 }
                 <button id="files-close" type="button" class="btn btn--primary" data-dialog-cancel @onclick="Screen.CloseDetail">@L["Common_Close"]</button>
                 @if (Screen.DownloadErrorKey is { } downloadError)
@@ -98,6 +106,17 @@
             _ => file.Kind != LibraryFileKind.Picture ? "Files_Why_NoPreview"
                 : file.SizeBytes > LibraryRules.ShownPictureBytes ? "Files_Why_TooLarge"
                 : "Files_Why_NoAddress",
+        };
+
+    // One sentence on where a file that is not deleted here goes away.
+    private static string GoesAway(LibraryFileSnapshot file)
+        => file.Place switch
+        {
+            LibraryPlace.Customer => "Files_NoDelete_Customer",
+            LibraryPlace.Profile => "Files_NoDelete_Profile",
+            LibraryPlace.StaffRecord => "Files_NoDelete_Staff",
+            LibraryPlace.DataExport => "Files_NoDelete_Export",
+            LibraryPlace.Any or LibraryPlace.Channel or LibraryPlace.Direct or LibraryPlace.Unused or _ => "Files_NoDelete_Unused",
         };
 
     private Task KeyAsync(KeyboardEventArgs e)
