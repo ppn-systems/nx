@@ -125,6 +125,11 @@ public sealed partial class AppShellView
             return true;
         }
 
+        if (navigation is { IsCompactLayout: true, IsContactsSection: true })
+        {
+            return Press(workspace.BackFromContactsCommand);
+        }
+
         return !navigation.IsInternalChatSection
             && Press(workspace.SwitchSectionCommand, WorkspaceSection.InternalChat);
     }
