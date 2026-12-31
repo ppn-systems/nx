@@ -72,20 +72,5 @@ internal static class ContractReflection
         return string.Join(" | ", fields.OrderBy(static f => f.Order).Select(static f => f.Entry));
     }
 
-    internal static string FindContractsTestDir()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            string candidate = Path.Combine(dir.FullName, "tests", "contracts", "Nx.Contracts.Tests");
-            if (Directory.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate tests/contracts/Nx.Contracts.Tests.");
-    }
+    internal static string FindContractsTestDir() => RepositoryFiles.PathOf("tests/contracts/Nx.Contracts.Tests");
 }

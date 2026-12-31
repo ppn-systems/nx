@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
+using Nx.Contracts.Tests;
 
 namespace Nx.Web.Tests;
 
@@ -14,23 +15,21 @@ namespace Nx.Web.Tests;
 /// </summary>
 internal static class PortalAssets
 {
-    private static readonly string s_root = FindRoot();
-
-    public static string RepositoryPath(string relative) => Path.Combine(s_root, relative);
+    public static string RepositoryPath(string relative) => RepositoryFiles.PathOf(relative);
 
     public static string ReadWwwroot(string relative) => File.ReadAllText(WwwrootPath(relative));
 
-    public static string ReadSource(string relative) => File.ReadAllText(Path.Combine(s_root, "wasm", "Nx.Web", relative));
+    public static string ReadSource(string relative) => File.ReadAllText(RepositoryFiles.PathOf("wasm/Nx.Web/" + relative));
 
-    public static string WwwrootPath(string relative) => Path.Combine(s_root, "wasm", "Nx.Web", "wwwroot", relative);
+    public static string WwwrootPath(string relative) => RepositoryFiles.PathOf("wasm/Nx.Web/wwwroot/" + relative);
 
     public static IEnumerable<string> RazorFiles()
-        => Directory.EnumerateFiles(Path.Combine(s_root, "wasm", "Nx.Web"), "*.razor", SearchOption.AllDirectories);
+        => Directory.EnumerateFiles(RepositoryFiles.PathOf("wasm/Nx.Web"), "*.razor", SearchOption.AllDirectories);
 
     /// <summary>Enumerates every hand-written <c>.cs</c> and <c>.razor</c> file under <c>wasm/</c> (no build output).</summary>
     public static IEnumerable<string> WasmSourceFiles()
     {
-        string wasm = Path.Combine(s_root, "wasm");
+        string wasm = RepositoryFiles.PathOf("wasm");
         foreach (string file in Directory.EnumerateFiles(wasm, "*.*", SearchOption.AllDirectories))
         {
             bool source = file.EndsWith(".cs", StringComparison.Ordinal) || file.EndsWith(".razor", StringComparison.Ordinal);
@@ -45,7 +44,7 @@ internal static class PortalAssets
     }
 
     public static IEnumerable<string> WwwrootFiles(string pattern)
-        => Directory.EnumerateFiles(Path.Combine(s_root, "wasm", "Nx.Web", "wwwroot"), pattern, SearchOption.AllDirectories);
+        => Directory.EnumerateFiles(RepositoryFiles.PathOf("wasm/Nx.Web/wwwroot"), pattern, SearchOption.AllDirectories);
 
     /// <summary>Returns the first line of <paramref name="text"/> matching <paramref name="pattern"/> as "file:line: text", or null.</summary>
     public static string? FirstMatch(string file, string text, string pattern)
@@ -55,21 +54,10 @@ internal static class PortalAssets
         {
             if (Regex.IsMatch(lines[i], pattern))
             {
-                return $"{Path.GetRelativePath(s_root, file)}:{i + 1}: {lines[i].Trim()}";
+                return $"{RepositoryFiles.Relative(file)}:{i + 1}: {lines[i].Trim()}";
             }
         }
 
         return null;
-    }
-
-    private static string FindRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Nx.sln")))
-        {
-            dir = dir.Parent;
-        }
-
-        return dir?.FullName ?? throw new InvalidOperationException("Nx.sln not found above " + AppContext.BaseDirectory);
     }
 }

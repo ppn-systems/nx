@@ -22,12 +22,23 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\..\contracts\Nx.Contracts.Tests\RepositoryFiles.cs" Link="Fixtures\RepositoryFiles.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\..\contracts\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Abstractions\Nx.Abstractions.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Application\Nx.Application.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Infrastructure\Nx.Infrastructure.csproj" />
         <ProjectReference Include="..\Nx.Server.TestDoubles\Nx.Server.TestDoubles.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- What the tests read outside the project's references: scripts/ci-select.py selects by it, RepositoryFiles enforces it. -->
+        <ReadsAtRunTime Include="..\..\..\deploy\backup\" />
+        <ReadsAtRunTime Include="..\..\..\deploy\docker\db-backup.Dockerfile" />
+        <ReadsAtRunTime Include="..\..\..\deploy\postgres\runtime-role.sql" />
     </ItemGroup>
 
 </Project>

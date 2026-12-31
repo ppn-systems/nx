@@ -222,6 +222,140 @@ public sealed class ClosedRetryTests
         }
     }
 
+    [SingleThreadFact]
+    public async Task BackInFront_TheOpenAccountIsChecked_AndNoneOnTheWayOut()
+    {
+        IWorkspaceSession session = Session("a");
+        _gateway.Restores("a", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, session)));
+        AppShellViewModel shell = this.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await this.UntilAsync(() => shell.ActiveWorkspace is not null).ConfigureAwait(true);
+
+            shell.SetAppInFront(false);
+            ((IConnectionCheckWorkspaceSession)session).DidNotReceive().CheckConnectionNow();
+            shell.SetAppInFront(true);
+            ((IConnectionCheckWorkspaceSession)session).Received(1).CheckConnectionNow();
+        }
+    }
+
+    // The session's own waits bring a dropped link back; a look each second must not cut them short.
+    [SingleThreadFact]
+    public async Task ALinkThatIsDown_IsNotAskedByTheWatch()
+    {
+        bool isOnline = true;
+        IWorkspaceSession session = Session("a", isOnline: () => isOnline);
+        _ = ((IConnectionCheckWorkspaceSession)session).ConnectionProofs.Returns(1L);
+        _gateway.Restores("a", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, session)));
+        AppShellViewModel shell = this.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await this.UntilAsync(() => shell.ActiveWorkspace is not null).ConfigureAwait(true);
+            isOnline = false;
+
+            for (int i = 0; i < 30; i++)
+            {
+                _time.Advance(TimeSpan.FromSeconds(1));
+                await Task.Delay(10).ConfigureAwait(true);
+            }
+
+            ((IConnectionCheckWorkspaceSession)session).DidNotReceive().CheckConnectionNow();
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task BackInFront_TheSessionAtTheGateAndTheOneWaitingBehindIt_AreChecked()
+    {
+        IWorkspaceSession first = Session("a", requiresPassword: true);
+        IWorkspaceSession second = Session("b", requiresPassword: true);
+        _gateway.Restores("a", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, first)));
+        _gateway.Restores("b", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, second)));
+        AppShellViewModel shell = this.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await this.UntilAsync(() => _gateway.Calls("b") == 1 && shell.RequiredPassword.IsBlocking).ConfigureAwait(true);
+
+            shell.SetAppInFront(true);
+
+            ((IConnectionCheckWorkspaceSession)first).Received(1).CheckConnectionNow();
+            ((IConnectionCheckWorkspaceSession)second).Received(1).CheckConnectionNow();
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task BackInFront_AnAccountUnderClosing_IsLeftAlone()
+    {
+        bool isOnline = true;
+        IWorkspaceSession session = Session("a", isOnline: () => isOnline);
+        TaskCompletionSource written = new();
+        _ = session.SaveDraftAsync(Arg.Any<Guid>(), Arg.Any<RoomDraftState>(), Arg.Any<CancellationToken>()).Returns(written.Task);
+        _gateway.Restores(
+            "a",
+            () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, session)),
+            () => Task.FromResult(Fault("a")));
+        AppShellViewModel shell = this.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await this.UntilAsync(() => shell.ActiveWorkspace is not null).ConfigureAwait(true);
+            await shell.ActiveWorkspace!.SelectRoomAsync(s_room).ConfigureAwait(true);
+            shell.ActiveWorkspace.MessageComposer.ComposerText = "bản nháp";
+
+            // The return itself finds the fifteen minutes passed: the draft is still being written.
+            shell.SetAppInFront(false);
+            isOnline = false;
+            _time.Advance(AppShellViewModel.OfflineCloseAfter);
+            shell.SetAppInFront(true);
+
+            Assert.True(shell.IsShowingClosedData);
+            Assert.DoesNotContain(session.ReceivedCalls(), static c => c.GetMethodInfo().Name == "DisposeAsync");
+            ((IConnectionCheckWorkspaceSession)session).DidNotReceive().CheckConnectionNow();
+            written.SetResult();
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task BackInFront_ThePauseBeforeTheNextRestoreEnds_AtMostOnceInFiveSeconds()
+    {
+        _gateway.Pause = TimeSpan.FromMinutes(5);
+        _gateway.Restores("a", () => Task.FromResult(Fault("a")));
+        AppShellViewModel shell = this.Shell();
+        await using (shell.ConfigureAwait(true))
+        {
+            // The first ask is the start's own; the second goes before the first pause.
+            await shell.RestoreLastSessionAsync().ConfigureAwait(true);
+            await SettleAsync(() => shell.ClosedAccount is not null).ConfigureAwait(true);
+            await Task.Delay(100).ConfigureAwait(true);
+            int asked = _gateway.Calls("a");
+
+            shell.SetAppInFront(true);
+            await SettleAsync(() => _gateway.Calls("a") == asked + 1).ConfigureAwait(true);
+            await Task.Delay(100).ConfigureAwait(true);
+
+            shell.SetAppInFront(true);
+            await Task.Delay(100).ConfigureAwait(true);
+            Assert.Equal(asked + 1, _gateway.Calls("a"));
+
+            _time.Advance(TimeSpan.FromSeconds(5));
+            shell.SetAppInFront(true);
+            await SettleAsync(() => _gateway.Calls("a") == asked + 2).ConfigureAwait(true);
+        }
+    }
+
+    // Without moving the clock.
+    private static async Task SettleAsync(Func<bool> condition)
+    {
+        Stopwatch waited = Stopwatch.StartNew();
+        while (!condition())
+        {
+            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "The app did not get there.");
+            await Task.Delay(10).ConfigureAwait(true);
+        }
+    }
+
     private static AccountRestore Fault(string scope) => new(AccountRestoreStatus.Fault, Account: Descriptor(scope));
 
     private static void AssertSignedOut(IWorkspaceSession session)
@@ -251,7 +385,7 @@ public sealed class ClosedRetryTests
     private static IWorkspaceSession Session(string scope, bool requiresPassword = false, Func<bool>? isOnline = null)
     {
         IWorkspaceSession session = (IWorkspaceSession)Substitute.For(
-            [typeof(IWorkspaceSession), typeof(ILocalDataWorkspaceSession), typeof(ISessionConnectionWorkspaceSession), typeof(IPushRegistrationWorkspaceSession), typeof(IAccountWorkspaceSession)],
+            [typeof(IWorkspaceSession), typeof(ILocalDataWorkspaceSession), typeof(ISessionConnectionWorkspaceSession), typeof(IPushRegistrationWorkspaceSession), typeof(IAccountWorkspaceSession), typeof(IConnectionCheckWorkspaceSession)],
             []);
         ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)session;
         bool isOpen = false;
@@ -321,7 +455,9 @@ public sealed class ClosedRetryTests
         public Task<AccountRestore> TakeStoredAccountAsync(string scopeKey, CancellationToken ct = default)
             => Task.FromResult(this.Takes.TryDequeue(out AccountRestore? taken) ? taken : new AccountRestore(AccountRestoreStatus.NoStoredSignIn));
 
-        public TimeSpan PauseBeforeRetry(int attempt) => TimeSpan.FromSeconds(1);
+        public TimeSpan Pause { get; set; } = TimeSpan.FromSeconds(1);
+
+        public TimeSpan PauseBeforeRetry(int attempt) => this.Pause;
 
         public Task<IWorkspaceSession?> RestoreSessionAsync(Guid organizationId, CancellationToken ct = default)
             => Task.FromResult<IWorkspaceSession?>(null);

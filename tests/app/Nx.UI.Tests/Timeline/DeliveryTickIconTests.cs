@@ -19,6 +19,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
+using Nx.Contracts.Tests;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
@@ -43,7 +44,7 @@ public sealed class DeliveryTickIconTests
     [Fact]
     public async Task DeliveredAndSentIcons_ShareCheckGeometry()
     {
-        string icons = await File.ReadAllTextAsync(Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components", "Themes", "Icons.axaml")).ConfigureAwait(true);
+        string icons = await File.ReadAllTextAsync(RepositoryFiles.PathOf("ui/Nx.UI.Components/Themes/Icons.axaml")).ConfigureAwait(true);
         string sentData = IconData(icons, "Nx.Icon.DeliverySent");
         string doubleData = IconData(icons, "Nx.Icon.DeliveryDouble");
         Assert.Equal(1, CountFigures(sentData));

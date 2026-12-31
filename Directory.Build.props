@@ -27,6 +27,11 @@
         <EnableSourceLink>false</EnableSourceLink>
     </PropertyGroup>
 
+    <!-- CI only (ci.yml, job test): a pull request analyzes the projects it can break, NX_ANALYZE between semicolons. -->
+    <PropertyGroup Condition="'$(NX_ANALYZE)' != '' and !$(NX_ANALYZE.Contains(';$(MSBuildProjectName);'))">
+        <RunAnalyzers>false</RunAnalyzers>
+    </PropertyGroup>
+
     <!-- Debug Configuration -->
     <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
         <DebugType>embedded</DebugType>
