@@ -84,7 +84,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             () => session.Account.MemberId,
             () => cache.ActiveMembers,
             ct => this.RoomMembers.ReloadAndCountAsync(ct),
-            time);
+            time,
+            this.MayAddMembers);
         this.MuteModal = new MuteConversationModalViewModel(session, loc, time, this, cache.FindRoom, this.ApplyRoomMuteChanged);
         this.EditRoomProfileModal = new EditRoomProfileModalViewModel(session, loc, cache.FindRoom, filePicker.PickImageAsync, this.ApplyRoomProfileSaved);
         this.GroupParticipants = new GroupParticipantsViewModel(session.GroupParticipantClient, loc, () => navigation.IsCompactLayout ? navigation.IsMobileDetailsOpen : navigation.IsDetailsPaneOpen, time);
@@ -334,6 +335,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             this.TimelineInvalidated?.Invoke(room);
         }
     }
+
+    /// <summary>
+    /// Takes the rights of a room as it is opened, before its members load: until then the screen would offer what the
+    /// room left before allowed.
+    /// </summary>
+    internal void ShowOpenedRoomRights(ConversationRoomItem room) => _ = this.ShowRights(room);
 
     // What the member may do in the room follows their role in it, on opening and on every change.
     private bool ShowRights(ConversationRoomItem room)

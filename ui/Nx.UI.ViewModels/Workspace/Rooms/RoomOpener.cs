@@ -103,6 +103,7 @@ internal sealed class RoomOpener : IDisposable
         _timeline.History.SetRoom(room);
         _customerInfo.CustomerChannels.Refresh();
         _room.ShowSendState(room);
+        _room.ShowOpenedRoomRights(room);
         _customerInfo.NotifyFriendRequestAvailability();
         _room.ShowPinnedAndSubtitle(room);
 

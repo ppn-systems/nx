@@ -11,6 +11,7 @@ using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
+using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Components.Views;
@@ -116,6 +117,33 @@ public sealed class RoomAddMembersRightTests
             Assert.False(vm.Room.AddMembersModal.IsOpen);
             // Only oversee stands in the way.
             Assert.True(vm.Room.MayAddMembers(owned));
+        }
+    }
+
+    [Fact]
+    public async Task AnotherRoomOpened_HasItsOwnRights_WhileItsMembersAreStillLoading()
+    {
+        ConversationRoomItem owned = EmptyListSession.Chat("Phòng 1", 1) with { MyRole = RoomMemberRole.Owner };
+        ConversationRoomItem unit = EmptyListSession.Chat("Lớp 7C", 2) with { MyRole = RoomMemberRole.Owner, ManagedUnitKind = OrganizationUnitKind.Class };
+        EmptyListSession list = new("chat.room.manage_members");
+        list.Served(owned, unit);
+        TaskCompletionSource<IReadOnlyList<ConversationMemberItem>> members = new();
+        _ = list.Session.LoadMembersAsync(unit.RoomId, Arg.Any<CancellationToken>()).Returns(members.Task);
+        WorkspaceViewModel vm = list.Create();
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.InitializeAsync().ConfigureAwait(true);
+            await vm.SelectRoomAsync(owned.RoomId).ConfigureAwait(true);
+            Assert.True(vm.Room.CanAddMembers);
+            Assert.False(vm.Room.IsManagedRoom);
+
+            Task opening = vm.SelectRoomAsync(unit.RoomId);
+
+            Assert.False(opening.IsCompleted);
+            Assert.False(vm.Room.CanAddMembers);
+            Assert.True(vm.Room.IsManagedRoom);
+            members.SetResult([]);
+            await opening.ConfigureAwait(true);
         }
     }
 
