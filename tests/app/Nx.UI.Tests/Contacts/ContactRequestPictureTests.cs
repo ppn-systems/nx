@@ -73,12 +73,29 @@ public sealed class ContactRequestPictureTests
                         while (badges.Count(b => b.ImageBytes is not null) < pictured.Length && waited.Elapsed < TimeSpan.FromSeconds(30));
 
                         ViewPictures.Save(window, "friend-requests-desktop");
+                        AssertPictures();
                         window.Width = 390;
                         vm.Navigation.IsCompactLayout = true;
                         ViewPictures.Save(window, "friend-requests-phone");
 
-                        Assert.Equal(pictured.Order(), badges.Where(b => b.ImageBytes == s_png).Select(b => b.Initials).Order());
-                        Assert.Equal(plain, badges.Where(b => b.ImageBytes is null && plain.Contains(b.Initials)).Select(b => b.Initials));
+                        // A phone lays the cards out again, so the rows are looked up anew.
+                        waited.Restart();
+                        do
+                        {
+                            Dispatcher.UIThread.RunJobs();
+                            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+                            await Task.Delay(10).ConfigureAwait(true);
+                            badges = [.. view.GetVisualDescendants().OfType<AvatarBadgeControl>().Where(b => b.IsEffectivelyVisible)];
+                        }
+                        while (badges.Count(b => b.ImageBytes is not null) < pictured.Length && waited.Elapsed < TimeSpan.FromSeconds(30));
+
+                        AssertPictures();
+
+                        void AssertPictures()
+                        {
+                            Assert.Equal(pictured.Order(), badges.Where(b => b.ImageBytes == s_png).Select(b => b.Initials).Order());
+                            Assert.Equal(plain, badges.Where(b => b.ImageBytes is null && plain.Contains(b.Initials)).Select(b => b.Initials));
+                        }
                     }
                     finally
                     {

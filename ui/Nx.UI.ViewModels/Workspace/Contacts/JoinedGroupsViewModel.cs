@@ -65,6 +65,12 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
     /// <summary>True when there are no matching joined groups.</summary>
     public bool HasNoFilteredGroups => this.JoinedGroups.Count == 0;
 
+    /// <summary>True when the member is in no group.</summary>
+    public bool HasNoGroups => this.TotalGroupsCount == 0;
+
+    /// <summary>True when there are groups and the search or the label filter matches none.</summary>
+    public bool IsNothingFound => this.TotalGroupsCount > 0 && this.HasNoFilteredGroups;
+
     /// <summary>Localized groups section header with count.</summary>
     public string GroupsHeaderText => _loc.Format("ContactsGroupsCountFormat", this.TotalGroupsCount);
 
@@ -183,5 +189,7 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
 
         this.JoinedGroups.ReplaceAll(items);
         this.OnPropertyChanged(nameof(this.HasNoFilteredGroups));
+        this.OnPropertyChanged(nameof(this.HasNoGroups));
+        this.OnPropertyChanged(nameof(this.IsNothingFound));
     }
 }

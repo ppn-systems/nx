@@ -12,7 +12,6 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
-using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -379,10 +378,11 @@ public sealed class CustomerSectionHeadlessTests
     {
         vm.Navigation.IsCompactLayout = true;
         Dispatcher.UIThread.RunJobs();
-        Press(window, Find<Button>(view, "CustomerFilterButton"));
-        CheckBox mine = Assert.IsType<CheckBox>(((Flyout)Find<Button>(view, "CustomerFilterButton").Flyout!).Content is Control panel
-            ? panel.GetLogicalDescendants().OfType<CheckBox>().Single()
-            : null);
+        Button filter = Find<Button>(view, "CustomerFilterButton");
+        Assert.Null(filter.Flyout);
+        Press(window, filter);
+        Assert.True(vm.FilterSheet.IsCustomerSteps);
+        CheckBox mine = PhoneSheet.Show(vm).GetVisualDescendants().OfType<CheckBox>().Single(static c => c.IsEffectivelyVisible);
         TextBlock text = mine.GetVisualDescendants().OfType<TextBlock>().Single();
         Border box = mine.GetVisualDescendants().OfType<Border>().Single(static b => b.Name == "NormalRectangle");
 
@@ -894,9 +894,7 @@ public sealed class CustomerSectionHeadlessTests
             Dispatcher.UIThread.RunJobs();
 
             // A popup is a tree of its own.
-            Control root = page == "filter"
-                ? (Control)((Flyout)Find<Button>(view, "CustomerFilterButton").Flyout!).Content!
-                : view;
+            Control root = page == "filter" ? PhoneSheet.Show(vm) : view;
             Button[] buttons = [.. root.GetVisualDescendants().OfType<Button>()
                 .Where(static b => b.IsEffectivelyVisible && b.TemplatedParent is null)];
             Assert.NotEmpty(buttons);

@@ -3831,6 +3831,24 @@
   <data name="InboxFilterClear" xml:space="preserve">
     <value>Xóa lọc</value>
   </data>
+  <data name="CareListDueTodayFormat" xml:space="preserve">
+    <value>Hôm nay {0}</value>
+  </data>
+  <data name="CareListDueOverdueFormat" xml:space="preserve">
+    <value>Quá hạn {0}</value>
+  </data>
+  <data name="FilterSheetTitle" xml:space="preserve">
+    <value>Bộ lọc</value>
+  </data>
+  <data name="FilterSheetDone" xml:space="preserve">
+    <value>Xong</value>
+  </data>
+  <data name="ContactsFriendsNoneText" xml:space="preserve">
+    <value>Chưa có bạn bè.</value>
+  </data>
+  <data name="ContactsGroupsNoneText" xml:space="preserve">
+    <value>Bạn chưa ở nhóm nào.</value>
+  </data>
   <data name="InboxPhoneTitle" xml:space="preserve">
     <value>Số điện thoại</value>
   </data>

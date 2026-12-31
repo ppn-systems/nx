@@ -3831,6 +3831,24 @@
   <data name="InboxFilterClear" xml:space="preserve">
     <value>Clear</value>
   </data>
+  <data name="CareListDueTodayFormat" xml:space="preserve">
+    <value>Today {0}</value>
+  </data>
+  <data name="CareListDueOverdueFormat" xml:space="preserve">
+    <value>Overdue {0}</value>
+  </data>
+  <data name="FilterSheetTitle" xml:space="preserve">
+    <value>Filters</value>
+  </data>
+  <data name="FilterSheetDone" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="ContactsFriendsNoneText" xml:space="preserve">
+    <value>No friends yet.</value>
+  </data>
+  <data name="ContactsGroupsNoneText" xml:space="preserve">
+    <value>You are in no group yet.</value>
+  </data>
   <data name="InboxPhoneTitle" xml:space="preserve">
     <value>Phone number</value>
   </data>
