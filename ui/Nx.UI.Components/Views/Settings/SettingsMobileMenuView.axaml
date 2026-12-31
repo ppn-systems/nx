@@ -17,6 +17,9 @@
                 Padding="10,0,14,0">
             <Grid ColumnDefinitions="Auto,*">
                 <Button Grid.Column="0"
+                        x:Name="MobileSettingsMenuBackButton"
+                        Classes="tap"
+                        HorizontalContentAlignment="Center"
                         Command="{Binding CloseCommand}"
                         AutomationProperties.Name="{Binding L.BackTooltip}"
                         Width="36"
@@ -45,7 +48,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.AccountSecurity}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.ShieldCheck}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavAccount}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavAccount}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -53,7 +56,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Privacy}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Lock}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavPrivacy}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavPrivacy}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -66,7 +69,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Storage}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Database}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavStorage}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavStorage}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -74,7 +77,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Sync}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Sync}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavSync}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavSync}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -87,7 +90,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Notification}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Bell}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavNotification}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavNotification}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -95,7 +98,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Message}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Chat}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavMessage}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavMessage}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -103,7 +106,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Utilities}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Sliders}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavUtilities}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavUtilities}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -111,7 +114,7 @@
                         <Button x:Name="MobileAnnouncementsButton" Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Announcements}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Bell}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavAnnouncements}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavAnnouncements}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -119,7 +122,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.Theme}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Palette}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavTheme}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavTheme}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -127,7 +130,7 @@
                         <Button Command="{Binding SelectSectionCommand}" CommandParameter="{x:Static core:SettingsSection.General}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                             <Grid ColumnDefinitions="26,12,*,Auto">
                                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Settings}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavGeneral}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding L.SettingsNavGeneral}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                                 <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                             </Grid>
                         </Button>
@@ -139,13 +142,14 @@
                     <Button Command="{Binding SwitchAccountFromMobileCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,14" Background="Transparent">
                         <Grid ColumnDefinitions="26,12,*,Auto">
                             <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Globe}" Width="19" Height="19" Foreground="{DynamicResource Nx.Accent}" />
-                            <TextBlock Grid.Column="2" Text="{Binding L.MobileSettingsSwitchAccount}" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Grid.Column="2" Text="{Binding L.MobileSettingsSwitchAccount}" Classes="row-title" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
                             <PathIcon Grid.Column="3" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextMuted}" />
                         </Grid>
                     </Button>
                 </Border>
 
                 <Button x:Name="MobileSettingsLogoutButton"
+                        Classes="tap"
                         Command="{Binding SignOutFromMobileCommand}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Center"

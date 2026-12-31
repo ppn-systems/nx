@@ -73,4 +73,95 @@
         <Setter Property="Background" Value="{DynamicResource Nx.DisabledFill}" />
         <Setter Property="Foreground" Value="{DynamicResource Nx.DisabledText}" />
     </Style>
+    <!-- Opt-in classes for the screens that also run on a phone. AppShellView takes the class phone from the compact
+         layout; outside it they change nothing but what each says here. A style never reaches a control that did not
+         ask for it. -->
+    <Style Selector=".phone Button.tap, .phone ToggleButton.tap, .phone ToggleSwitch.tap, .phone CheckBox.tap, .phone ComboBox.tap, .phone RadioButton.tap">
+        <Setter Property="MinWidth" Value="44" />
+        <Setter Property="MinHeight" Value="44" />
+    </Style>
+    <Style Selector="Button.tap">
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector=".phone Button.tap.primary">
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="FontSize" Value="15" />
+    </Style>
+    <!-- The second button beside a primary one: on a phone it takes the soft blue, so that it is seen to be a button. -->
+    <Style Selector="Button.secondary">
+        <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextPrimary}" />
+    </Style>
+    <Style Selector=".phone Button.secondary">
+        <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector=".phone Button.secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter, .phone Button.secondary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+    </Style>
+    <Style Selector="TextBlock.row-title">
+        <Setter Property="FontSize" Value="13.5" />
+    </Style>
+    <Style Selector=".phone TextBlock.row-title">
+        <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style Selector="TextBlock.row-hint">
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector=".phone TextBlock.row-hint">
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="TextBlock.section-head">
+        <Setter Property="FontSize" Value="14" />
+    </Style>
+    <Style Selector=".phone TextBlock.section-head">
+        <Setter Property="FontSize" Value="15" />
+    </Style>
+    <Style Selector="TextBlock.field-label">
+        <Setter Property="FontSize" Value="12.5" />
+    </Style>
+    <Style Selector=".phone TextBlock.field-label">
+        <Setter Property="FontSize" Value="13.5" />
+    </Style>
+    <Style Selector="TextBlock.mini">
+        <Setter Property="FontSize" Value="11.5" />
+    </Style>
+    <Style Selector=".phone TextBlock.mini">
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="TextBlock.tiny">
+        <Setter Property="FontSize" Value="11" />
+    </Style>
+    <Style Selector="TextBlock.caption">
+        <Setter Property="FontSize" Value="10.5" />
+    </Style>
+    <Style Selector=".phone TextBlock.tiny, .phone TextBlock.caption">
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <!-- The eye at the end of a password field: an icon alone, blue while the password is shown. -->
+    <!-- Small enough that the field keeps its height; a phone gives it a finger's room through "tap". -->
+    <Style Selector="ToggleButton.reveal">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.reveal /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
+    </Style>
+    <Style Selector="ToggleButton.reveal:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+    </Style>
+    <!-- A field of a form: 48 high with text of 16, under which no phone zooms into it. -->
+    <Style Selector=".phone TextBox.field">
+        <Setter Property="MinHeight" Value="48" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
 </Styles>

@@ -6,7 +6,7 @@
              ClipToBounds="False">
     <StackPanel Spacing="16">
         <TextBlock Text="{Binding L.SettingsLanguageHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
@@ -18,10 +18,12 @@
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"
                            Text="{Binding L.SettingsChangeLanguageLabel}"
-                           FontSize="13.5"
+                           TextWrapping="Wrap"
+                           Margin="0,0,8,0"
+                           Classes="row-title"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <ComboBox Grid.Column="1"
+                <ComboBox Classes="tap" Grid.Column="1"
                           AutomationProperties.Name="{Binding L.SettingsChangeLanguageLabel}"
                           SelectedIndex="{Binding SelectedLanguageIndex, Mode=TwoWay}"
                           MinWidth="170"
@@ -32,8 +34,16 @@
             </Grid>
         </Border>
 
+        <TextBlock Text="{Binding L.SettingsRememberHeader}"
+                   IsVisible="{Binding IsPhone}"
+                   Classes="section-head"
+                   FontWeight="Bold"
+                   Margin="0,6,0,0"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
         <TextBlock Text="{Binding L.SettingsStartupHeader}"
-                   FontSize="14"
+                   IsVisible="{Binding !IsPhone}"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Margin="0,6,0,0"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -44,14 +54,14 @@
                 CornerRadius="{DynamicResource Nx.Radius}"
                 Padding="16,6">
             <StackPanel>
-                <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+                <Grid ColumnDefinitions="*,Auto" Margin="0,8" IsVisible="{Binding !IsPhone}">
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsStartOnBootLabel}"
-                               FontSize="13.5"
+                               Classes="row-title"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsStartOnBootLabel}" Grid.Column="1"
+                    <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsStartOnBootLabel}" Grid.Column="1"
                                   IsChecked="{Binding StartOnSystemStartup, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -63,27 +73,27 @@
                     <Grid ColumnDefinitions="*,Auto" Margin="0,8">
                         <TextBlock Grid.Column="0"
                                    Text="{Binding L.SettingsCloseToTrayLabel}"
-                                   FontSize="13.5"
+                                   Classes="row-title"
                                    TextWrapping="Wrap"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsCloseToTrayLabel}" Grid.Column="1"
+                        <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsCloseToTrayLabel}" Grid.Column="1"
                                       IsChecked="{Binding CloseToTray, Mode=TwoWay}"
                                       OnContent=""
                                       OffContent="" />
                     </Grid>
                 </StackPanel>
 
-                <Border Height="1" Background="{DynamicResource Nx.Border}" />
+                <Border Height="1" Background="{DynamicResource Nx.Border}" IsVisible="{Binding !IsPhone}" />
 
                 <Grid ColumnDefinitions="*,Auto" Margin="0,8">
                     <TextBlock Grid.Column="0"
                                Text="{Binding L.SettingsRememberAccountLabel}"
-                               FontSize="13.5"
+                               Classes="row-title"
                                TextWrapping="Wrap"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsRememberAccountLabel}" Grid.Column="1"
+                    <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsRememberAccountLabel}" Grid.Column="1"
                                   IsChecked="{Binding RememberLastSignIn, Mode=TwoWay}"
                                   OnContent=""
                                   OffContent="" />
@@ -93,7 +103,7 @@
 
         <!-- Application Updates -->
         <TextBlock Text="{Binding L.SettingsUpdateSectionTitle}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Foreground="{DynamicResource Nx.TextPrimary}"
                    Margin="0,6,0,0" />
@@ -105,18 +115,18 @@
             <StackPanel Spacing="8">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Updates.CurrentVersionLabel}"
-                                   FontSize="13.5"
+                        <TextBlock TextWrapping="Wrap" Text="{Binding Updates.CurrentVersionLabel}"
+                                   Classes="row-title"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <TextBlock Text="{Binding Updates.StatusMessage}"
-                                   FontSize="12"
+                                   Classes="row-hint"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource Nx.TextSecondary}"
                                    IsVisible="{Binding Updates.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button AutomationProperties.Name="{Binding L.SettingsUpdateCheckButton}"
+                        <Button Classes="tap" AutomationProperties.Name="{Binding L.SettingsUpdateCheckButton}"
                                 Content="{Binding L.SettingsUpdateCheckButton}"
                                 Command="{Binding Updates.CheckForUpdatesCommand}"
                                 IsVisible="{Binding Updates.IsCheckVisible}"
@@ -127,7 +137,7 @@
                                 Padding="12,7"
                                 CornerRadius="{DynamicResource Nx.RadiusMedium}" />
                         <Button AutomationProperties.Name="{Binding L.SettingsUpdateDownloadButton}"
-                                Classes="primary"
+                                Classes="primary tap"
                                 Content="{Binding L.SettingsUpdateDownloadButton}"
                                 Command="{Binding Updates.DownloadUpdateCommand}"
                                 IsVisible="{Binding Updates.IsDownloadVisible}"
@@ -137,7 +147,7 @@
                                 Background="{DynamicResource Nx.PrimaryButtonBg}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
                         <Button AutomationProperties.Name="{Binding L.SettingsUpdateOpenDownloadButton}"
-                                Classes="primary"
+                                Classes="primary tap"
                                 Content="{Binding L.SettingsUpdateOpenDownloadButton}"
                                 Command="{Binding Updates.DownloadUpdateCommand}"
                                 IsVisible="{Binding Updates.IsOpenDownloadVisible}"
@@ -147,7 +157,7 @@
                                 Background="{DynamicResource Nx.PrimaryButtonBg}"
                                 Foreground="{DynamicResource Nx.TextOnAccent}" />
                         <Button AutomationProperties.Name="{Binding L.SettingsUpdateRestartButton}"
-                                Classes="primary"
+                                Classes="primary tap"
                                 Content="{Binding L.SettingsUpdateRestartButton}"
                                 Command="{Binding Updates.ApplyUpdateAndRestartCommand}"
                                 IsVisible="{Binding Updates.IsRestartVisible}"
@@ -159,7 +169,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Button x:Name="ReleaseNotesButton"
+                <Button Classes="tap" x:Name="ReleaseNotesButton"
                         AutomationProperties.Name="{Binding L.SettingsUpdateReleaseNotes}"
                         Content="{Binding L.SettingsUpdateReleaseNotes}"
                         Click="OnReleaseNotesClick"

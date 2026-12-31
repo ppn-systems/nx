@@ -5,24 +5,51 @@
              x:DataType="vm:SettingsViewModel"
              ClipToBounds="False">
     <StackPanel Spacing="16">
-        <StackPanel Spacing="3">
+        <StackPanel Spacing="3" IsVisible="{Binding !IsPhone}">
             <TextBlock Text="{Binding L.SettingsNotifHeader}"
-                       FontSize="14"
+                       Classes="section-head"
                        FontWeight="Bold"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
             <TextBlock Text="{Binding L.SettingsNotifSubtitle}"
-                       FontSize="12.5"
+                       Classes="field-label"
                        Foreground="{DynamicResource Nx.TextMuted}" />
         </StackPanel>
+
+        <!-- A phone has no laptop to draw: one switch, whose words promise what happens in the app and nothing more. -->
+        <Border x:Name="PhoneNotificationRow"
+                IsVisible="{Binding IsPhone}"
+                Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource Nx.Radius}"
+                Padding="16,10">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding L.SettingsPhoneNotifLabel}"
+                               Classes="row-title"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding L.SettingsPhoneNotifHint}"
+                               Classes="row-hint"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource Nx.TextMuted}" />
+                </StackPanel>
+                <ToggleSwitch x:Name="PhoneNotificationSwitch" Classes="tap" AutomationProperties.Name="{Binding L.SettingsPhoneNotifLabel}" Grid.Column="1"
+                              IsChecked="{Binding EnableNotifications, Mode=TwoWay}"
+                              OnContent=""
+                              OffContent="" />
+            </Grid>
+        </Border>
 
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.Radius}"
+                IsVisible="{Binding !IsPhone}"
                 Padding="20">
             <StackPanel Orientation="Horizontal" Spacing="28">
                 <!-- Notification On Laptop Card -->
-                <Button Command="{Binding TurnNotificationsOnCommand}"
+                <Button Classes="tap" Command="{Binding TurnNotificationsOnCommand}"
                         Padding="0"
                         Background="Transparent"
                         BorderThickness="0">
@@ -69,13 +96,13 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.Accent}" StrokeThickness="2" IsVisible="{Binding EnableNotifications}" Fill="{DynamicResource Nx.Accent}" />
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !EnableNotifications}" />
-                            <TextBlock Text="{Binding L.SettingsNotifOnLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding L.SettingsNotifOnLabel}" Classes="field-label" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
                     </StackPanel>
                 </Button>
 
                 <!-- Notification Off Laptop Card -->
-                <Button Command="{Binding TurnNotificationsOffCommand}"
+                <Button Classes="tap" Command="{Binding TurnNotificationsOffCommand}"
                         Padding="0"
                         Background="Transparent"
                         BorderThickness="0">
@@ -113,7 +140,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.Accent}" StrokeThickness="2" IsVisible="{Binding IsNotificationOff}" Fill="{DynamicResource Nx.Accent}" />
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsNotificationOff}" />
-                            <TextBlock Text="{Binding L.SettingsNotifOffLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding L.SettingsNotifOffLabel}" Classes="field-label" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
                     </StackPanel>
                 </Button>
@@ -129,15 +156,15 @@
             <Grid ColumnDefinitions="*,Auto">
                 <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                     <TextBlock Text="{Binding L.SettingsNotifTextLabel}"
-                               FontSize="13.5"
+                               Classes="row-title"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock Text="{Binding L.SettingsNotifTextHint}"
-                               FontSize="12"
+                               Classes="row-hint"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextMuted}" />
                 </StackPanel>
-                <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsNotifTextLabel}" Grid.Column="1"
+                <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsNotifTextLabel}" Grid.Column="1"
                               IsChecked="{Binding ShowMessageInNotification, Mode=TwoWay}"
                               IsEnabled="{Binding EnableNotifications}"
                               OnContent=""
@@ -146,12 +173,15 @@
         </Border>
 
         <TextBlock Text="{Binding L.SettingsNotifSoundHeader}"
-                   FontSize="14"
+                   IsVisible="{Binding !IsPhone}"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Margin="0,4,0,0"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
-        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+        <Border x:Name="NotificationSoundRow"
+                IsVisible="{Binding !IsPhone}"
+                Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.Border}"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource Nx.Radius}"
@@ -159,24 +189,22 @@
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"
                            Text="{Binding L.SettingsNotifSoundLabel}"
-                           FontSize="13.5"
+                           Classes="row-title"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsNotifSoundLabel}" Grid.Column="1"
+                <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsNotifSoundLabel}" Grid.Column="1"
                               IsChecked="{Binding EnableNotificationSound, Mode=TwoWay}"
                               OnContent=""
                               OffContent="" />
             </Grid>
         </Border>
 
-        <Button Command="{Binding TestNotificationCommand}"
+        <Button x:Name="TestNotificationButton" Classes="tap secondary" Command="{Binding TestNotificationCommand}"
                 IsEnabled="{Binding EnableNotifications}"
                 Content="{Binding L.SettingsTestNotificationButton}"
                 HorizontalAlignment="Left"
                 Padding="14,9"
-                CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                Background="{DynamicResource Nx.SurfacePill}"
-                Foreground="{DynamicResource Nx.TextPrimary}" />
+                CornerRadius="{DynamicResource Nx.RadiusMedium}" />
     </StackPanel>
 </UserControl>

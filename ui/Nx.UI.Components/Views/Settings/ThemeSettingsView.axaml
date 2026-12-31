@@ -6,7 +6,7 @@
              ClipToBounds="False">
     <StackPanel Spacing="16">
         <TextBlock Text="{Binding L.SettingsThemeSetupHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
@@ -17,7 +17,7 @@
                 Padding="16">
             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                 <!-- Light Preview Card -->
-                <Button Grid.Column="0"
+                <Button Classes="tap" Grid.Column="0"
                         Command="{Binding SelectLightThemeCommand}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
@@ -48,13 +48,13 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.Accent}" StrokeThickness="2" IsVisible="{Binding IsLightThemeSelected}" Fill="{DynamicResource Nx.Accent}" />
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsLightThemeSelected}" />
-                            <TextBlock Text="{Binding L.ThemeLightLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding L.ThemeLightLabel}" Classes="field-label" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
                     </StackPanel>
                 </Button>
 
                 <!-- Dark Preview Card -->
-                <Button Grid.Column="1"
+                <Button Classes="tap" Grid.Column="1"
                         Command="{Binding SelectDarkThemeCommand}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
@@ -85,13 +85,13 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.Accent}" StrokeThickness="2" IsVisible="{Binding IsDarkThemeSelected}" Fill="{DynamicResource Nx.Accent}" />
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsDarkThemeSelected}" />
-                            <TextBlock Text="{Binding L.ThemeDarkLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding L.ThemeDarkLabel}" Classes="field-label" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
                     </StackPanel>
                 </Button>
 
                 <!-- System Split Preview Card -->
-                <Button Grid.Column="2"
+                <Button Classes="tap" Grid.Column="2"
                         Command="{Binding SelectSystemThemeCommand}"
                         HorizontalAlignment="Stretch"
                         HorizontalContentAlignment="Stretch"
@@ -127,7 +127,7 @@
                         <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.Accent}" StrokeThickness="2" IsVisible="{Binding IsSystemThemeSelected}" Fill="{DynamicResource Nx.Accent}" />
                             <Ellipse Width="12" Height="12" Stroke="{DynamicResource Nx.TextMuted}" StrokeThickness="1.5" IsVisible="{Binding !IsSystemThemeSelected}" />
-                            <TextBlock Text="{Binding L.ThemeSystemLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextPrimary}" />
+                            <TextBlock Text="{Binding L.ThemeSystemLabel}" Classes="field-label" Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
                     </StackPanel>
                 </Button>
@@ -135,7 +135,7 @@
         </Border>
 
         <TextBlock Text="{Binding L.SettingsChatBgHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Margin="0,4,0,0"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -148,11 +148,11 @@
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Grid.Column="0"
                            Text="{Binding L.SettingsChatBgTintLabel}"
-                           FontSize="13.5"
+                           Classes="row-title"
                            TextWrapping="Wrap"
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
-                <ToggleSwitch AutomationProperties.Name="{Binding L.SettingsChatBgTintLabel}" Grid.Column="1"
+                <ToggleSwitch Classes="tap" AutomationProperties.Name="{Binding L.SettingsChatBgTintLabel}" Grid.Column="1"
                               IsChecked="{Binding UseConversationTintBackground, Mode=TwoWay}"
                               OnContent=""
                               OffContent="" />

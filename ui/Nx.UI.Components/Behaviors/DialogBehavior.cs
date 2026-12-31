@@ -101,6 +101,13 @@ public static class DialogBehavior
         return TopLevel.GetTopLevel(element)?.GetValue(s_layersProperty) is { Open.Count: > 0 };
     }
 
+    /// <summary>The root of the dialog drawn on top in the window of <paramref name="element"/>, or null.</summary>
+    public static Control? TopOf(Visual element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return TopLevel.GetTopLevel(element)?.GetValue(s_layersProperty)?.TopRoot;
+    }
+
     /// <summary>
     /// Does to the top dialog of the window of <paramref name="element"/> what Escape does. A running composition is
     /// committed and nothing closes. An open drop-down closes first. <paramref name="stepBack"/> is asked next with the
@@ -257,6 +264,8 @@ public static class DialogBehavior
     private sealed class Layers(TopLevel window)
     {
         public List<Dialog> Open { get; } = [];
+
+        public Control? TopRoot => this.Top()?.Root;
 
         public void Add(Dialog dialog)
         {
