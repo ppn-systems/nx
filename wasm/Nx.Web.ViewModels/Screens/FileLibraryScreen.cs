@@ -255,8 +255,8 @@ public sealed partial class FileLibraryScreen
         this.Changed?.Invoke();
     }
 
-    // The server says that the right is gone: nothing of the library stays on the page.
-    private void Refused()
+    /// <summary>The server says that the right is gone: nothing of the library stays on the page.</summary>
+    public void Refused()
     {
         this.Forget();
         this.IsRefused = true;

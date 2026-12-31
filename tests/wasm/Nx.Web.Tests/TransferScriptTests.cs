@@ -342,6 +342,35 @@ public sealed class TransferScriptTests
         Assert.Empty(run.Requests);
     }
 
+    private static object LibraryPicture(long maxBytes = 1024) => new { type = "fetchPicture", url = Link, origin = Origin, maxBytes, group = "library" };
+
+    [Fact]
+    public void StoppingTheLibrary_LeavesThePortraitsRunning_AndTheOtherWayRound()
+    {
+        Run library = Node(Picture(), LibraryPicture(), new { type = "stop", group = "library" });
+        Run portraits = Node(Picture(), LibraryPicture(), new { type = "stop", group = "picture" });
+
+        Assert.Equal([false, true], library.Requests.Select(static r => r.Aborted));
+        Assert.Equal([true, false], portraits.Requests.Select(static r => r.Aborted));
+    }
+
+    [Fact]
+    public void APictureOfTheLibrary_StopsAtTheCallersLimit()
+    {
+        Run run = Node(LibraryPicture(maxBytes: 20), Respond("image/png"), Chunk(20), Chunk(1));
+
+        Assert.Equal(["too-large"], run.Results);
+        Assert.True(Assert.Single(run.Requests).Aborted);
+    }
+
+    [Fact]
+    public void APictureOverTheUsualLimit_HasLongerToArrive()
+    {
+        object[] slow = [LibraryPicture(maxBytes: 50 * 1024 * 1024), Respond("image/png"), Advance(50_000), Chunk(1), Advance(50_000), Chunk(1), Advance(50_000), Chunk(1), Step("end")];
+
+        Assert.Equal(["3"], Node(slow).Results);
+    }
+
     [Fact]
     public void StoppingThePictures_LeavesAnotherTransferRunning()
     {

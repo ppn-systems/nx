@@ -96,6 +96,7 @@
         _screen = new FileLibraryScreen(() => Session.Library, Session.Can, Script, Storage, Time, TimeZoneInfo.Local);
         _screen.Changed += OnScreenChanged;
         Loader.Changed += OnScreenChanged;
+        Loader.Refused += OnRefused;
         Session.Changed += OnAccessChanged;
         Nav.LocationChanged += OnLocationChanged;
         Loader.Refresh();
@@ -131,6 +132,7 @@
         {
             screen.Changed -= OnScreenChanged;
             Loader.Changed -= OnScreenChanged;
+            Loader.Refused -= OnRefused;
             Session.Changed -= OnAccessChanged;
             Nav.LocationChanged -= OnLocationChanged;
             screen.Forget();
@@ -141,6 +143,8 @@
     }
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void OnRefused() => _ = InvokeAsync(() => _screen?.Refused());
 
     private void OnAccessChanged()
     {

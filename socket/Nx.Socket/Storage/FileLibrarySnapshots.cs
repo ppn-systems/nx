@@ -45,15 +45,12 @@ public sealed record LibraryQuery
 /// <summary>One file of the library.</summary>
 public sealed record LibraryFileSnapshot(
     Guid ObjectId,
-    Guid MessageId,
     LibraryPlace Place,
     LibraryFileKind Kind,
-    Guid PlaceId,
     string PlaceName,
     bool PlaceIsPrivate,
     bool PlaceIsArchived,
     bool PlaceIsDeleted,
-    Guid SenderMemberId,
     string SenderName,
     bool SenderIsErased,
     bool SenderIsCustomer,
@@ -75,9 +72,8 @@ public sealed record LibraryFileSnapshot(
 /// <summary>One page.</summary>
 public sealed record LibraryPageSnapshot(OpStatus Status, IReadOnlyList<LibraryFileSnapshot> Items, bool HasMore);
 
-/// <summary>Files of one kind of place and one kind of file.</summary>
+/// <summary>Files of one kind of file, in one of the kinds of place.</summary>
 public sealed record LibraryTotalSnapshot(
-    LibraryPlace Place,
     LibraryFileKind Kind,
     long Count,
     long SizeBytes);

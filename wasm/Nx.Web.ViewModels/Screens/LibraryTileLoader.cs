@@ -110,6 +110,9 @@ public sealed class LibraryTileLoader : IDisposable
     /// <summary>Raised when one of the three states below changes.</summary>
     public event Action? Changed;
 
+    /// <summary>Raised when the server says that the right is gone.</summary>
+    public event Action? Refused;
+
     /// <summary>Gets a value indicating whether the server said that the hour's limit of files is reached.</summary>
     public bool IsLimitReached { get; private set; }
 
@@ -373,6 +376,13 @@ public sealed class LibraryTileLoader : IDisposable
                     this.Take(item, answers.GetValueOrDefault(item.File));
                 }
             }
+            else if (reply.Status == OpStatus.Forbidden)
+            {
+                _asking = false;
+                this.Leave();
+                this.Refused?.Invoke();
+                return;
+            }
             else
             {
                 if (reply.Status == OpStatus.RateLimited)
@@ -389,6 +399,14 @@ public sealed class LibraryTileLoader : IDisposable
         {
             if (session != _session)
             {
+                return;
+            }
+
+            if (ScreenErrors.IsForbidden(ex))
+            {
+                _asking = false;
+                this.Leave();
+                this.Refused?.Invoke();
                 return;
             }
 
