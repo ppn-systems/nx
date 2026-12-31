@@ -75,7 +75,7 @@ internal sealed class SendPathHarness : IAsyncDisposable
         {
             // Dedicated container: pg_stat_statements preload and cluster-wide reset must not share a server with parallel classes.
             PostgreSqlContainer container = new PostgreSqlBuilder()
-                .WithImage("postgres:17-alpine")
+                .WithImage("postgres:18-alpine")
                 .WithCommand("-c", "shared_preload_libraries=pg_stat_statements")
                 .Build();
             await container.StartAsync().ConfigureAwait(false);

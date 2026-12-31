@@ -13,7 +13,7 @@ using Xunit.Abstractions;
 namespace Nx.Application.Tests;
 
 /// <summary>
-/// Sends every hand-written SQL constant to a real PostgreSQL 17 (PREPARE + EXPLAIN EXECUTE, never executed)
+/// Sends every hand-written SQL constant to a real PostgreSQL 18 (PREPARE + EXPLAIN EXECUTE, never executed)
 /// against the schema produced by the real migrations, as the container superuser.
 /// </summary>
 [Trait("Category", "Integration")]
