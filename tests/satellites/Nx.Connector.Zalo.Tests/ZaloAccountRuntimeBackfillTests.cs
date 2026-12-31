@@ -25,7 +25,6 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
 {
     private const long LiveTimestampMs = 1700000000000;
 
-    private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(15);
 
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
@@ -120,7 +119,7 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
 
         this.RaiseStatus(ZaloConnectionStatus.Disconnected);
         this.RaiseStatus(ZaloConnectionStatus.Connected);
-        await WaitForAsync(() => this.FetchCount() == 1).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => this.FetchCount() == 1).ConfigureAwait(true);
         this.RaiseStatus(ZaloConnectionStatus.Disconnected);
         this.RaiseStatus(ZaloConnectionStatus.Connected);
         await this.SentinelAsync(expectedDegraded: 3).ConfigureAwait(true);
@@ -206,19 +205,6 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
     private static ZaloHistoryMessage Entry(string id, int offsetMs)
         => ZaloBackfillPolicyTests.Entry(id, LiveTimestampMs + offsetMs, "thread-1");
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        async Task Loop()
-        {
-            while (!condition())
-            {
-                await Task.Yield();
-            }
-        }
-
-        await Loop().WaitAsync(s_wait).ConfigureAwait(false);
-    }
-
     private void History(params ZaloHistoryMessage[] entries)
         => _ = _client.GetLastMessagesAsync(Arg.Any<ZaloSession>(), Arg.Any<string[]?>(), Arg.Any<CancellationToken>())
             .Returns(async _ =>
@@ -235,7 +221,7 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
     {
         _runtime = new ZaloAccountRuntime(_services, _organization, _account, backfill);
         _runtime.Start();
-        await WaitForAsync(() => _client.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloClient.RunWithReconnectAsync))).ConfigureAwait(false);
+        await TestData.WaitForAsync(() => _client.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloClient.RunWithReconnectAsync))).ConfigureAwait(false);
     }
 
     private void RaiseStatus(ZaloConnectionStatus status)
@@ -245,7 +231,7 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
     private async Task SentinelAsync(int expectedDegraded = 1)
     {
         this.RaiseStatus(ZaloConnectionStatus.Reconnecting);
-        await WaitForAsync(() => this.StateCalls(ChannelAccountState.Degraded) == expectedDegraded).ConfigureAwait(false);
+        await TestData.WaitForAsync(() => this.StateCalls(ChannelAccountState.Degraded) == expectedDegraded).ConfigureAwait(false);
     }
 
     // The enqueue call is visible before the runtime notes the message as live. The message reader is sequential:
@@ -268,6 +254,6 @@ public sealed class ZaloAccountRuntimeBackfillTests : IAsyncDisposable
         => _client.ReceivedCalls().Count(static c => c.GetMethodInfo().Name == nameof(IZaloClient.GetLastMessagesAsync));
 
     private Task WaitForEnqueuedAsync(params string[] messageIds)
-        => WaitForAsync(() => messageIds.All(id => _inboundEvents.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IInboundEventStore.TryEnqueueInboundEventAsync)
+        => TestData.WaitForAsync(() => messageIds.All(id => _inboundEvents.ReceivedCalls().Any(c => c.GetMethodInfo().Name == nameof(IInboundEventStore.TryEnqueueInboundEventAsync)
             && c.GetArguments()[2] is string key && key == "msg:" + id)));
 }

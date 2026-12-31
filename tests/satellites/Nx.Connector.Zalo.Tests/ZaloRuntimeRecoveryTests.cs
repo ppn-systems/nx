@@ -139,7 +139,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
         Assert.Equal(ChannelAccountState.Degraded, _states.Last().State);
 
         await this.ResumeAfterAsync(ZaloRestartState.FirstDelay).ConfigureAwait(true);
-        await WaitForAsync(() => _states.Last() == (ChannelAccountState.Active, string.Empty)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _states.Last() == (ChannelAccountState.Active, string.Empty)).ConfigureAwait(true);
 
         Assert.DoesNotContain(_states, static s => s.State == ChannelAccountState.NeedsRelogin);
     }
@@ -150,7 +150,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
         this.StateWriteFails(ChannelAccountState.Active, 2);
 
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
-        await WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
         await this.AdvanceUntilAsync(() => _states.Contains((ChannelAccountState.Active, string.Empty))).ConfigureAwait(true);
 
         Assert.True(_registry.IsManaged(_account));
@@ -163,7 +163,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
     {
         this.StateWriteFails(ChannelAccountState.Degraded, 1);
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
-        await WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
 
         this.RaiseStatus(ZaloConnectionStatus.Reconnecting);
         this.RaiseStatus(ZaloConnectionStatus.Connected);
@@ -174,7 +174,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
         Assert.DoesNotContain(_states, static s => s.State == ChannelAccountState.Degraded);
 
         // The reconnect edge still ran although its degraded write failed.
-        await WaitForAsync(() => _client.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloClient.GetLastMessagesAsync))).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _client.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloClient.GetLastMessagesAsync))).ConfigureAwait(true);
     }
 
     [Theory]
@@ -208,7 +208,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
 
         await this.ResumeAfterAsync(ZaloRestartState.FirstDelay).ConfigureAwait(true);
 
-        await WaitForAsync(() => _client.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloClient.GetLastMessagesAsync))).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _client.ReceivedCalls().Any(static c => c.GetMethodInfo().Name == nameof(IZaloClient.GetLastMessagesAsync))).ConfigureAwait(true);
     }
 
     [Theory]
@@ -248,11 +248,11 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
         _listens.Enqueue(() => this.Report(ZaloConnectionStatus.DuplicateConnection));
         this.StateWriteFails(ChannelAccountState.NeedsRelogin, 1);
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
-        await WaitForAsync(() => Volatile.Read(ref _stateFaults) == 0).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => Volatile.Read(ref _stateFaults) == 0).ConfigureAwait(true);
 
         // The runtime object goes away (a lost lease) before its write succeeded.
         _leases.Lost += Raise.Event<Action>();
-        await WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
         Assert.False(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
 
         Assert.Equal((ChannelAccountState.NeedsRelogin, "duplicate_connection"), _states.Last());
@@ -271,7 +271,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
             Assert.False(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
             _time.Advance(TimeSpan.FromSeconds(1));
             Assert.True(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
-            await WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
+            await TestData.WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
         }
 
         // The fourth delay is 240 s; the run after it listens long enough to count as stable.
@@ -279,10 +279,10 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
         _listens.Enqueue(() => listener.Task);
         this.LoginSucceeds();
         await this.ResumeAfterAsync(TimeSpan.FromSeconds(240)).ConfigureAwait(true);
-        await WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
         _time.Advance(ZaloRestartState.StableRun);
         listener.SetException(DatabaseFault());
-        await WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
 
         await this.ResumeAfterAsync(ZaloRestartState.FirstDelay).ConfigureAwait(true);
     }
@@ -315,11 +315,11 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
     public async Task LostLease_WritesNoState_AndTheAccountRunsAgainOnceTheLeaseIsFree()
     {
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
-        await WaitForAsync(() => _states.Contains((ChannelAccountState.Active, string.Empty))).ConfigureAwait(true);
-        await WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _states.Contains((ChannelAccountState.Active, string.Empty))).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => Volatile.Read(ref _listenCount) == 1).ConfigureAwait(true);
 
         _leases.Lost += Raise.Event<Action>();
-        await WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(true);
 
         // The stored state is the next lease holder's to change; it stays one the supervisor restarts.
         Assert.Equal([(ChannelAccountState.Active, string.Empty)], _states);
@@ -331,7 +331,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
 
         _ = _leases.TryAcquireAsync("uid-1", Arg.Any<CancellationToken>()).Returns(true);
         Assert.True(await _registry.ResumeAsync(_organization, _account, default).ConfigureAwait(true));
-        await WaitForAsync(() => Volatile.Read(ref _listenCount) == 2).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => Volatile.Read(ref _listenCount) == 2).ConfigureAwait(true);
         Assert.DoesNotContain(_states, static s => s.State == ChannelAccountState.NeedsRelogin);
     }
 
@@ -356,13 +356,13 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
             .Returns(hanging.Task);
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
         Assert.True(await _registry.StartAsync(_organization, second, false, default).ConfigureAwait(true));
-        await WaitForAsync(() => listeners.Count == 2).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => listeners.Count == 2).ConfigureAwait(true);
 
         _leases.Lost += Raise.Event<Action>();
 
         try
         {
-            await WaitForAsync(() => listeners.All(static l => l.IsCancellationRequested)).ConfigureAwait(true);
+            await TestData.WaitForAsync(() => listeners.All(static l => l.IsCancellationRequested)).ConfigureAwait(true);
         }
         finally
         {
@@ -372,22 +372,9 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
 
     private static InvalidOperationException DatabaseFault() => new("database unavailable");
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        async Task Loop()
-        {
-            while (!condition())
-            {
-                await Task.Yield();
-            }
-        }
-
-        await Loop().WaitAsync(s_wait).ConfigureAwait(false);
-    }
-
     // For waits that end on a retry timer: the clock moves until the timer that exists by then has fired.
     private async Task AdvanceUntilAsync(Func<bool> condition)
-        => await WaitForAsync(() =>
+        => await TestData.WaitForAsync(() =>
         {
             if (condition())
             {
@@ -426,7 +413,7 @@ public sealed class ZaloRuntimeRecoveryTests : IAsyncDisposable
     private async Task StartAndWaitForEndAsync()
     {
         Assert.True(await _registry.StartAsync(_organization, _account, false, default).ConfigureAwait(false));
-        await WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(false);
+        await TestData.WaitForAsync(() => !_registry.IsManaged(_account)).ConfigureAwait(false);
     }
 
     // Refused one second before the delay ends, accepted when it ends.

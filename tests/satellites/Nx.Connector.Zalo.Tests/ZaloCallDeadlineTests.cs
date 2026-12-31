@@ -16,7 +16,6 @@ using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
-using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
@@ -236,12 +235,12 @@ public sealed class ZaloCallDeadlineTests : IDisposable
             try
             {
                 runtime.Start();
-                await WaitForAsync(() => this.Calls(nameof(IZaloClient.RunWithReconnectAsync)) == 1).ConfigureAwait(true);
+                await TestData.WaitForAsync(() => this.Calls(nameof(IZaloClient.RunWithReconnectAsync)) == 1).ConfigureAwait(true);
 
                 Task stop = runtime.StopAsync();
 
                 // The stop is signalled on another thread, so the clock moves until the limit it starts has passed.
-                await WaitForAsync(() =>
+                await TestData.WaitForAsync(() =>
                 {
                     _time.Advance(TimeSpan.FromSeconds(11));
                     return stop.IsCompleted;
@@ -291,13 +290,13 @@ public sealed class ZaloCallDeadlineTests : IDisposable
             try
             {
                 runtime.Start();
-                await WaitForAsync(() => this.Calls(nameof(IZaloClient.RunWithReconnectAsync)) == 1).ConfigureAwait(true);
+                await TestData.WaitForAsync(() => this.Calls(nameof(IZaloClient.RunWithReconnectAsync)) == 1).ConfigureAwait(true);
                 if (groupCall)
                 {
                     // Messages are handled in order: once the second one is stored, the group of the first is noted.
                     this.Receive(TestData.Message("in-group", ZaloThreadType.Group));
                     this.Receive(TestData.Message("after") with { ThreadId = "thread-2" });
-                    await WaitForAsync(() => _inbound.ReceivedCalls().Count() == 2).ConfigureAwait(true);
+                    await TestData.WaitForAsync(() => _inbound.ReceivedCalls().Count() == 2).ConfigureAwait(true);
                     this.Reconnect();
                 }
                 else
@@ -313,7 +312,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
                 Assert.Equal(1, this.Calls(hung));
 
                 // The pass slot is free again: the next reconnect edge starts another one.
-                await WaitForAsync(() =>
+                await TestData.WaitForAsync(() =>
                 {
                     this.Reconnect();
                     return this.Calls(hung) == 2;
@@ -337,15 +336,6 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     }
 
     private int Calls(string method) => _client.ReceivedCalls().Count(c => c.GetMethodInfo().Name == method);
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        using CancellationTokenSource limit = new(s_wait);
-        while (!condition())
-        {
-            await Task.Delay(10, limit.Token).ConfigureAwait(false);
-        }
-    }
 
     // A call that never answers and ignores its token; it reports that it was made.
     private Task<T> Never<T>()
@@ -392,18 +382,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
     }
 
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json)
-        => new()
-        {
-            OrganizationId = _organization,
-            Id = Guid.CreateVersion7(),
-            ChannelKind = ChannelKind.ZaloPersonal,
-            ChannelAccountId = kind == ConnectorCommandKind.BeginLogin ? null : _account,
-            Kind = kind,
-            State = ConnectorCommandState.Running,
-            RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = json,
-            ExpiresAt = _time.GetUtcNow().AddMinutes(10),
-        };
+        => TestData.Command(_organization, kind == ConnectorCommandKind.BeginLogin ? null : _account, kind, json, _time.GetUtcNow().AddMinutes(10));
 
     private List<(ConnectorCommandState State, string Json)> Writes(Guid commandId)
         => [.. _commands.ReceivedCalls()

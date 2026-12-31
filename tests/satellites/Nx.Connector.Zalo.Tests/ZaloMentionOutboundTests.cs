@@ -123,7 +123,7 @@ public sealed class ZaloMentionOutboundTests : ZaloOutboundFixture
         _ = _jobs.GetOutboundMentionsAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns([new ChannelMention("uid-1", 0, 4)]);
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendMentionTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<ZaloMention>>(), Arg.Any<CancellationToken>())
-            .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
+            .Returns(call => TestData.HangAsync(began, call.Arg<CancellationToken>()));
         ZaloOutboundSender sender = this.CreateSender(callTimeout: TimeSpan.FromSeconds(30));
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
@@ -182,13 +182,6 @@ public sealed class ZaloMentionOutboundTests : ZaloOutboundFixture
             Assert.DoesNotContain("uid-secret", line, StringComparison.Ordinal);
             Assert.DoesNotContain(Body, line, StringComparison.Ordinal);
         }
-    }
-
-    private static async Task<ZaloSendResult> HangAsync(TaskCompletionSource began, CancellationToken ct)
-    {
-        _ = began.TrySetResult();
-        await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
-        return new ZaloSendResult("never", "never");
     }
 
     private ZaloOutboundSender Sender()

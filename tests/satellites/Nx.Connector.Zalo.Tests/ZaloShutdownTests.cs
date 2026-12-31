@@ -481,18 +481,7 @@ public sealed class ZaloShutdownTests : IDisposable
 
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json)
     {
-        ConnectorCommandRecord command = new()
-        {
-            OrganizationId = _organization,
-            Id = Guid.CreateVersion7(),
-            ChannelKind = ChannelKind.ZaloPersonal,
-            ChannelAccountId = _account,
-            Kind = kind,
-            State = ConnectorCommandState.Pending,
-            RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = json,
-            ExpiresAt = _time.GetUtcNow().AddSeconds(60),
-        };
+        ConnectorCommandRecord command = TestData.Command(_organization, _account, kind, json, _time.GetUtcNow().AddSeconds(60), ConnectorCommandState.Pending);
         _commands.Add(command);
         if (kind == ConnectorCommandKind.SendFriendRequest)
         {

@@ -296,17 +296,7 @@ public sealed class ZaloPollActionTests
             RequestedByMemberId = member,
             CreatedAt = _time.GetUtcNow(),
         };
-        return new ConnectorCommandRecord
-        {
-            OrganizationId = _organization,
-            Id = id,
-            ChannelKind = Nx.Contracts.Omnichannel.ChannelKind.ZaloPersonal,
-            ChannelAccountId = _account,
-            Kind = kind,
-            State = ConnectorCommandState.Running,
-            RequestedByMemberId = member,
-            ResultJson = JsonSerializer.Serialize(request, OmnichannelPayloadJsonContext.Default.PollActionRequest),
-            ExpiresAt = _time.GetUtcNow().AddSeconds(120),
-        };
+        string json = JsonSerializer.Serialize(request, OmnichannelPayloadJsonContext.Default.PollActionRequest);
+        return TestData.Command(_organization, _account, kind, json, _time.GetUtcNow().AddSeconds(120), member: member) with { Id = id };
     }
 }

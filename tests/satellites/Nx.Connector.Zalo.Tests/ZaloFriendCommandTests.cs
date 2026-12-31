@@ -64,7 +64,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         ChannelFriendRequestRecord row = _friends.Row(command.Id);
         Assert.Equal(ChannelFriendRequestStatus.Found, row.Status);
         Assert.Equal(ProviderUid, row.ProviderUserId);
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Succeeded, state);
         Assert.Contains("\"found\"", json, StringComparison.Ordinal);
         Assert.Contains("Lan", json, StringComparison.Ordinal);
@@ -81,7 +81,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.FindAsync(command, CancellationToken.None);
 
         Assert.Equal(ChannelFriendRequestStatus.NotFound, _friends.Row(command.Id).Status);
-        Assert.Equal("{\"status\":\"not_found\"}", this.Written().Json);
+        Assert.Equal("{\"status\":\"not_found\"}", TestData.Written(_commands).Json);
     }
 
     [Fact]
@@ -93,7 +93,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
 
         await _api.Received(1).SendFriendRequestAsync(Arg.Any<ZaloSession>(), ProviderUid, null, Arg.Any<CancellationToken>());
         Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(command.Id).Status);
-        Assert.Equal(ConnectorCommandState.Succeeded, this.Written().State);
+        Assert.Equal(ConnectorCommandState.Succeeded, TestData.Written(_commands).State);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         ChannelFriendRequestRecord row = _friends.Row(command.Id);
         Assert.Equal(ChannelFriendRequestStatus.Failed, row.Status);
         Assert.Equal("already_friends", row.ErrorCode);
-        Assert.DoesNotContain("provider text", this.Written().Json, StringComparison.Ordinal);
+        Assert.DoesNotContain("provider text", TestData.Written(_commands).Json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.FindAsync(command, CancellationToken.None);
 
         Assert.Empty(_api.ReceivedCalls());
-        Assert.Equal(ConnectorCommandState.Expired, this.Written().State);
+        Assert.Equal(ConnectorCommandState.Expired, TestData.Written(_commands).State);
         Assert.Equal("expired", _friends.Row(command.Id).ErrorCode);
     }
 
@@ -177,7 +177,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.FindAsync(command, CancellationToken.None);
 
         Assert.Empty(_api.ReceivedCalls());
-        Assert.Contains("invalid_request", this.Written().Json, StringComparison.Ordinal);
+        Assert.Contains("invalid_request", TestData.Written(_commands).Json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.FindAsync(command, CancellationToken.None);
 
         Assert.Empty(_api.ReceivedCalls());
-        Assert.Contains("invalid_request", this.Written().Json, StringComparison.Ordinal);
+        Assert.Contains("invalid_request", TestData.Written(_commands).Json, StringComparison.Ordinal);
 
         // A row of another organization with the same id is not visible either.
         ConnectorCommandRecord foreign = this.Command(ConnectorCommandKind.FindUserByPhone, $"{{\"phone\":\"{Digits}\"}}", seedRow: false);
@@ -223,7 +223,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await processor.WhenIdleAsync();
 
         Assert.Empty(_api.ReceivedCalls());
-        Assert.Contains("unsupported_command", this.Written().Json, StringComparison.Ordinal);
+        Assert.Contains("unsupported_command", TestData.Written(_commands).Json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -286,7 +286,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _api.Received(1).UndoFriendRequestAsync(Arg.Any<ZaloSession>(), ProviderUid, Arg.Any<CancellationToken>());
         Assert.Equal(ChannelFriendRequestStatus.Withdrawn, _friends.Row(command.Id).Status);
         Assert.Equal(ChannelFriendRequestStatus.Withdrawn, _friends.Row(sendId).Status);
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Succeeded, state);
         Assert.Equal("{\"status\":\"withdrawn\"}", json);
         Assert.DoesNotContain(ProviderUid, json, StringComparison.Ordinal);
@@ -309,7 +309,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         ChannelFriendRequestRecord undo = _friends.Row(command.Id);
         Assert.Equal(ChannelFriendRequestStatus.Failed, undo.Status);
         Assert.Equal(ChannelFriendRequestPolicy.ExpiredErrorCode, undo.ErrorCode);
-        (ConnectorCommandState state, string json) = this.Written();
+        (ConnectorCommandState state, string json) = TestData.Written(_commands);
         Assert.Equal(ConnectorCommandState.Succeeded, state);
         Assert.Equal("{\"status\":\"withdrawn\"}", json);
     }
@@ -349,7 +349,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         Assert.Equal(ChannelFriendRequestStatus.Failed, row.Status);
         Assert.Equal("rejected", row.ErrorCode);
         Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(sendId).Status);
-        Assert.DoesNotContain("provider text", this.Written().Json, StringComparison.Ordinal);
+        Assert.DoesNotContain("provider text", TestData.Written(_commands).Json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -399,7 +399,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.UndoAsync(command, CancellationToken.None);
 
         Assert.Empty(_api.ReceivedCalls());
-        Assert.Equal(ConnectorCommandState.Expired, this.Written().State);
+        Assert.Equal(ConnectorCommandState.Expired, TestData.Written(_commands).State);
         Assert.Equal(ChannelFriendRequestStatus.Sent, _friends.Row(sendId).Status);
     }
 
@@ -414,7 +414,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await _handler.UndoAsync(command, CancellationToken.None);
 
         Assert.Empty(_api.ReceivedCalls());
-        Assert.Contains("invalid_request", this.Written().Json, StringComparison.Ordinal);
+        Assert.Contains("invalid_request", TestData.Written(_commands).Json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -488,7 +488,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         {
             // A lookup changes nothing at Zalo, so it may end as failed.
             Assert.Equal(ChannelFriendRequestStatus.Failed, _friends.Row(command.Id).Status);
-            Assert.Contains("provider_error", this.Written().Json, StringComparison.Ordinal);
+            Assert.Contains("provider_error", TestData.Written(_commands).Json, StringComparison.Ordinal);
         }
         else
         {
@@ -570,7 +570,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         await processor.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(30));
 
         _ = Assert.Single(_api.ReceivedCalls());
-        Assert.Contains("invalid_request", this.Written().Json, StringComparison.Ordinal);
+        Assert.Contains("invalid_request", TestData.Written(_commands).Json, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -774,27 +774,9 @@ public sealed class ZaloFriendCommandTests : IDisposable
         return (command, sendId);
     }
 
-    private (ConnectorCommandState State, string Json) Written()
-    {
-        NSubstitute.Core.ICall[] calls = [.. _commands.ReceivedCalls().Where(static c => c.GetMethodInfo().Name == nameof(IConnectorCommandStore.UpdateConnectorCommandAsync))];
-        object?[] args = calls[^1].GetArguments();
-        return ((ConnectorCommandState)args[2]!, (string)args[3]!);
-    }
-
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json, DateTimeOffset? expiresAt = null, bool seedRow = true, Guid? account = null)
     {
-        ConnectorCommandRecord command = new()
-        {
-            OrganizationId = _organization,
-            Id = Guid.CreateVersion7(),
-            ChannelKind = ChannelKind.ZaloPersonal,
-            ChannelAccountId = account ?? _account,
-            Kind = kind,
-            State = ConnectorCommandState.Running,
-            RequestedByMemberId = _member,
-            ResultJson = json,
-            ExpiresAt = expiresAt ?? _time.GetUtcNow().AddSeconds(60),
-        };
+        ConnectorCommandRecord command = TestData.Command(_organization, account ?? _account, kind, json, expiresAt ?? _time.GetUtcNow().AddSeconds(60), member: _member);
         if (seedRow)
         {
             _friends.Seed(

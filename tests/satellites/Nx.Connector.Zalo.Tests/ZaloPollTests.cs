@@ -243,18 +243,12 @@ public sealed class ZaloPollTests
         => new(_commands, _polls, _api, _sessions, _throttle, TimeSpan.FromSeconds(30), _time, _logger);
 
     private ConnectorCommandRecord Command()
-        => new()
-        {
-            OrganizationId = _organization,
-            ChannelKind = Nx.Contracts.Omnichannel.ChannelKind.ZaloPersonal,
-            RequestedByMemberId = MemberId.NewVersion7(),
-            State = ConnectorCommandState.Running,
-            Id = Guid.CreateVersion7(),
-            ChannelAccountId = _account,
-            Kind = ConnectorCommandKind.ReadConversationPoll,
-            ResultJson = JsonSerializer.Serialize(new PollReadRequest(PollId, Guid.CreateVersion7(), 7), OmnichannelPayloadJsonContext.Default.PollReadRequest),
-            ExpiresAt = _time.GetUtcNow().AddSeconds(60),
-        };
+        => TestData.Command(
+            _organization,
+            _account,
+            ConnectorCommandKind.ReadConversationPoll,
+            JsonSerializer.Serialize(new PollReadRequest(PollId, Guid.CreateVersion7(), 7), OmnichannelPayloadJsonContext.Default.PollReadRequest),
+            _time.GetUtcNow().AddSeconds(60));
 
     private (ConnectorCommandState State, string Status) Written()
     {

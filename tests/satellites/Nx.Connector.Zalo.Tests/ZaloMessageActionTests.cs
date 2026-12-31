@@ -282,18 +282,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     }
 
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json, DateTimeOffset expiresAt)
-        => new()
-        {
-            OrganizationId = _organization,
-            Id = Guid.CreateVersion7(),
-            ChannelKind = ChannelKind.ZaloPersonal,
-            ChannelAccountId = _account,
-            Kind = kind,
-            State = ConnectorCommandState.Running,
-            RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = json,
-            ExpiresAt = expiresAt,
-        };
+        => TestData.Command(_organization, _account, kind, json, expiresAt);
 
     private ZaloCommandProcessor Processor(params ConnectorCommandRecord[] commands)
     {
