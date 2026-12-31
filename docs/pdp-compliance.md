@@ -30,10 +30,13 @@ Verify: an operator whose core business is processing personal data is reported 
 
 ## File library
 
+Decided on 2026-12-31 and not built yet: this section says what the library must do.
+
 - **Purpose** (owner decision 2026-12-31): freeing storage, and checking what is kept in the organization's name. It covers every file the organization keeps in its storage, those kept before the decision included: pictures, videos and documents of channels, of 1-1 messages and of conversations with customers (sent by a customer too), profile pictures and logos, each with who, when and where. Never the text beside a file. A file of a staff record and an export of personal data appear by size and kind only. A history cleared for all, a recalled and an expired message are not in it.
-- **Who has access:** `compliance.file.read` to see and `compliance.file.delete` to delete the files of messages. The Owner system role has them; only an owner gives them to anyone else. A file of a staff record and an export are opened and deleted only by their own operations and rights. Oversight of messages still covers channels only.
+- **Who has access:** `compliance.file.read` to see and `compliance.file.delete` to delete the files of messages. Only the Owner system role is to have them, and only an owner is to give them to anyone else. A file of a staff record and an export are opened and deleted only by their own operations and rights. Oversight of messages still covers channels only. The name of a sender in a Zalo group is masked by default.
 - **What is recorded:** every list, every link given out and every deletion, as an audit entry with ids and numbers only, written before anything leaves the server. There are no small copies, so each link gives the original, and somebody who was given it can save the file outside Nx. The server limits how many files one member may be given in an hour.
 - **How long:** the library keeps no copy of its own, so a file stays as long as what it belongs to keeps it. Its audit entries are kept as long as other administrative audit entries. A deletion takes Nx's copy of a message's file and keeps the message's text; a platform keeps its own copy of a file of a customer conversation.
+- **Legal hold:** today a file queued for deletion stays in the store while the organization is under a legal hold. Whether the library refuses a deletion under a hold is not decided, and has to be before deletion is built.
 - **Export and erasure:** a member's export holds the audit entries in which they are the actor or the target, and says which of their files an administrator removed and when. Erasing a member does not delete the files of their messages: they stay, under a placeholder for the sender.
 - **Legal review is open** and belongs to the owner: whether, and on what basis, an organization may view files of 1-1 messages, files of customers and files of minors. Nothing here says that it is lawful (verify with counsel).
 

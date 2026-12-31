@@ -53,7 +53,7 @@ Cổng gửi và nhận logo của tổ chức và tệp của hồ sơ nhân vi
 
 Tệp của hồ sơ nhân viên cần cả `ADMIN_STORAGE_ORIGIN` và `NX_STORAGE_ENCRYPTED_AT_REST` trên host (mô tả trong [`secrets-and-variables.md`](secrets-and-variables.md)): thiếu biến đầu thì không xem, tải lên hay tải xuống được, thiếu biến sau thì không nhận tệp mới.
 
-Thư viện tệp (các tệp tổ chức lưu trong kho, chỉ người được cấp quyền xem) dùng chính địa chỉ lưu trữ này; không có cài đặt mới.
+Thư viện tệp (các tệp tổ chức lưu trong kho, chỉ người được cấp quyền xem; đã quyết định ngày 2026-12-31, chưa xây dựng) sẽ dùng chính địa chỉ lưu trữ này; không có cài đặt mới.
 
 ### Ảnh đại diện
 
