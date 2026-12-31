@@ -267,6 +267,47 @@ public sealed class ClosedDataShellTests : IDisposable
     }
 
     [SingleThreadFact]
+    public async Task ARoomChosenAsSoonAsTheWorkspaceShows_IsNotReplacedByTheOneLeft()
+    {
+        _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+        AppShellViewModel shell = await this.OpenShellAsync().ConfigureAwait(true);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.ActiveWorkspace!.SelectRoomAsync(ClosedDataHarness.OtherRoom).ConfigureAwait(true);
+            await this.CloseAsync(shell).ConfigureAwait(true);
+
+            Task? chosen = null;
+            shell.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(AppShellViewModel.ActiveWorkspace) || chosen is not null || shell.ActiveWorkspace is not { } workspace)
+                {
+                    return;
+                }
+
+                TaskCompletionSource<Task> selection = new();
+                chosen = selection.Task.Unwrap();
+                SynchronizationContext own = SynchronizationContext.Current!;
+                own.Post(_ => selection.SetResult(workspace.SelectRoomAsync(ClosedDataHarness.Room)), null);
+
+                // As the app's dispatcher, which has a context of its own for each turn: what follows is queued, behind
+                // the member's tap, instead of running at once.
+                SynchronizationContext.SetSynchronizationContext(new NextTurn(own));
+            };
+            _app.IsOnline = true;
+
+            await _app.UntilAsync(() => chosen is { IsCompleted: true }, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+            await _app.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+
+            Assert.Equal(ClosedDataHarness.Room, shell.ActiveWorkspace!.Room.ActiveRoomId);
+        }
+    }
+
+    private sealed class NextTurn(SynchronizationContext own) : SynchronizationContext
+    {
+        public override void Post(SendOrPostCallback d, object? state) => own.Post(d, state);
+    }
+
+    [SingleThreadFact]
     public async Task ATappedNotification_WaitsForTheData()
     {
         _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);

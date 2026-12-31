@@ -142,7 +142,7 @@ public sealed class UnansweredContactsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AListFromTheServer_KeepsTheStoredFlag_AndOnlyAWriteOfTheRoomChangesIt(bool database)
+    public async Task AWriteFromTheServer_KeepsTheStoredFlag_AndOnlyTheFlagWriteChangesIt(bool database)
     {
         string folder = Directory.CreateTempSubdirectory("nx-stranger-").FullName;
         ILocalWorkspaceStore store = database
@@ -159,8 +159,15 @@ public sealed class UnansweredContactsTests
 
             Assert.True(Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).IsStranger);
 
+            // As the push of a hidden history writes it: the server's room, which says nothing of strangers.
             await store.UpsertRoomAsync(Direct(s_strangerRoom, s_stranger)).ConfigureAwait(true);
+            Assert.True(Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).IsStranger);
+
+            await store.SetStrangerFlagsAsync(new HashSet<Guid> { s_stranger }).ConfigureAwait(true);
             Assert.False(Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).IsStranger);
+
+            await store.SetStrangerFlagsAsync(new HashSet<Guid>()).ConfigureAwait(true);
+            Assert.True(Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).IsStranger);
         }
         finally
         {

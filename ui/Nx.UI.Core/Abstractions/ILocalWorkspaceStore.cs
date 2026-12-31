@@ -43,7 +43,9 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// </summary>
     Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default);
 
-    /// <summary>Upserts one room.</summary>
+    /// <summary>
+    /// Upserts one room. A stored stranger flag stays: only <see cref="SetStrangerFlagsAsync"/> takes it away.
+    /// </summary>
     Task UpsertRoomAsync(ConversationRoomItem room, CancellationToken ct = default);
 
     /// <summary>Removes a room with its messages, members, sync state, draft and saved paths. Saved files stay.</summary>

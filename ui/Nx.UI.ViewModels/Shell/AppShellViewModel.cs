@@ -373,7 +373,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         "Reliability",
         "CA2000:Dispose objects before losing scope",
         Justification = "The registry owns the scope and disposes it on replacement, removal and shell disposal.")]
-    private async Task AttachAsync(IWorkspaceSession session, int? allowedAt)
+    // attached is run when the workspace stands, on the screen or on the rail, in the same turn as it is put there.
+    private async Task AttachAsync(IWorkspaceSession session, int? allowedAt, Action? attached = null)
     {
         if (session is ILocalDataWorkspaceSession { IsLocalDataOpen: false })
         {
@@ -469,6 +470,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
                 _ = this.ReadServerBehindAsync(scope);
             }
 
+            attached?.Invoke();
             return;
         }
 
@@ -513,6 +515,8 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         {
             _ = this.ReadServerBehindAsync(scope);
         }
+
+        attached?.Invoke();
     }
 
     // The server's lists behind a workspace that shows the stored ones. Nothing of it is thrown: the stored lists stay,

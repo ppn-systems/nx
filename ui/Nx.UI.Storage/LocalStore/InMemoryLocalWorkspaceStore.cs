@@ -116,7 +116,9 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         _roomWrites.Note(room.RoomId, removed: false);
         lock (_lock)
         {
-            _rooms[room.RoomId] = room with { AvatarBytes = null };
+            // As the database: a write of the room does not take the stranger flag away.
+            bool isStranger = room.IsStranger || (_rooms.TryGetValue(room.RoomId, out ConversationRoomItem? held) && held.IsStranger);
+            _rooms[room.RoomId] = room with { AvatarBytes = null, IsStranger = isStranger };
             this.ScrubRoom(room.RoomId);
         }
 
