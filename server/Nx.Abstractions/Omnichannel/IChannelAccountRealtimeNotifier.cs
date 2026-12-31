@@ -42,4 +42,13 @@ public interface IChannelAccountRealtimeNotifier
         Guid commandId,
         ChannelPollReadOutcome outcome,
         CancellationToken ct);
+
+    /// <summary>Tells the member who asked for a vote, an end or a create how it ended.</summary>
+    Task PublishChannelPollActionFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid clientRequestId,
+        ChannelPollActionKind kind,
+        ChannelPollActionStatus outcome,
+        CancellationToken ct);
 }

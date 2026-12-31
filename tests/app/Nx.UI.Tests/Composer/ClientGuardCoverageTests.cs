@@ -48,6 +48,7 @@ public sealed class ClientGuardCoverageTests
         [$"{nameof(CreatePoll)}.{nameof(CreatePoll.MaxOptions)}"] = nameof(ComposerLimits.MaxPollOptions),
         [$"{nameof(GetPolls)}.{nameof(GetPolls.MaxMessageIds)}"] = nameof(ComposerLimits.MaxPollsPerRead),
         [$"{nameof(SendMessage)}.{nameof(SendMessage.MaxMentionIds)}"] = nameof(ComposerLimits.MaxMentions),
+        ["CreateChannelPoll.MaxOptions"] = nameof(ComposerLimits.MaxPollOptions),
         [$"{nameof(SendChannelMessage)}.{nameof(SendChannelMessage.MaxMentions)}"] = nameof(ComposerLimits.MaxChannelMentions),
         [$"{nameof(AddRoomMembers)}.{nameof(AddRoomMembers.MaxMemberIds)}"] = nameof(ComposerLimits.MaxMembersPerRequest),
         [$"{nameof(CreateChannel)}.{nameof(CreateChannel.MaxInitialMemberIds)}"] = nameof(ComposerLimits.MaxMembersPerRequest),
@@ -65,6 +66,7 @@ public sealed class ClientGuardCoverageTests
     {
         [$"{nameof(BulkTagConversations)}.{nameof(BulkTagConversations.MaxAddTagIds)}"] = "callers always pass one tag id (TagSessionService bulk tag)",
         [$"{nameof(BulkTagConversations)}.{nameof(BulkTagConversations.MaxRemoveTagIds)}"] = "callers always pass one tag id (TagSessionService bulk tag)",
+        ["VoteChannelPoll.MaxPositions"] = "the card sends one position for each ticked option of the poll it shows, and the server stores at most 50 options",
         ["ListInboxConversations.MaxChannelAccountIds"] = "no account is sent; the filter bar reads every account",
         ["GetInboxCounts.MaxChannelAccountIds"] = "no account is sent; the filter bar reads every account",
         ["ListCustomerBook.MaxTagIds"] = "no screen sends it yet; prompts 704 and 705 build the filter of the book of customers, add the client limit and remove this entry",

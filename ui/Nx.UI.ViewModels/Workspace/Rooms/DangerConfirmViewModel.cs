@@ -181,6 +181,26 @@ public sealed partial class DangerConfirmViewModel : ObservableObject
         _pollMessageId = messageId;
     }
 
+    /// <summary>
+    /// Asks before a poll of a platform's group is ended. The question closes at once on "yes": the card says what came
+    /// of it, which can take minutes.
+    /// </summary>
+    internal void AskEndChannelPoll(ConversationRoomItem room, Func<Task> end)
+        => this.Ask(
+            room,
+            _loc.Get("ChannelPollEnd"),
+            _loc.Get("ChannelPollEndQuestion"),
+            string.Empty,
+            _loc.Get("ChannelPollEnd"),
+            needsAcknowledgement: false,
+            () =>
+            {
+                _ = end();
+                return Task.FromResult(OpStatus.Ok);
+            },
+            static () => Task.CompletedTask,
+            refusalText: null);
+
     /// <summary>Closes the question about a poll that is no longer among those that may be ended.</summary>
     internal void CloseIfPollGone(IReadOnlyCollection<Guid> open)
     {

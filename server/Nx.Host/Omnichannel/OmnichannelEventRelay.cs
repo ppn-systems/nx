@@ -75,6 +75,7 @@ internal sealed class OmnichannelEventRelay
     private readonly IInboxQueryStore _inbox;
     private readonly IContactRealtimeNotifier _contacts;
     private readonly ILogger _logger;
+    private readonly IOmniPollActionStore _pollActions;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="OmnichannelEventRelay"/>.</summary>
@@ -89,6 +90,7 @@ internal sealed class OmnichannelEventRelay
         IInboxQueryStore inbox,
         IContactRealtimeNotifier contacts,
         ILogger logger,
+        IOmniPollActionStore pollActions,
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);
@@ -101,6 +103,7 @@ internal sealed class OmnichannelEventRelay
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(contacts);
         ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(pollActions);
 
         _accounts = accounts;
         _commands = commands;
@@ -112,6 +115,7 @@ internal sealed class OmnichannelEventRelay
         _inbox = inbox;
         _contacts = contacts;
         _logger = logger;
+        _pollActions = pollActions;
         _time = timeProvider ?? TimeProvider.System;
     }
 
@@ -276,6 +280,12 @@ internal sealed class OmnichannelEventRelay
             return;
         }
 
+        if (command is { Kind: ConnectorCommandKind.CreateConversationPoll or ConnectorCommandKind.VoteConversationPoll or ConnectorCommandKind.EndConversationPoll })
+        {
+            await this.RelayPollActionFinishedAsync(organizationId, command, ct).ConfigureAwait(false);
+            return;
+        }
+
         if (command is null
             || command.Kind != ConnectorCommandKind.BeginLogin
             || ChannelCapabilitiesTable.For(command.ChannelKind).Linking != AccountLinking.QrLogin)
@@ -372,6 +382,24 @@ internal sealed class OmnichannelEventRelay
         await _accountEvents
             .PublishChannelPollReadFinishedAsync(organizationId, command.RequestedByMemberId, command.Id, outcome, ct)
             .ConfigureAwait(false);
+    }
+
+    // The ledger row says how the act ended; the command's result is not read. Sent to the requester only, also a second time
+    // when a later answer replaced "unknown".
+    private async Task RelayPollActionFinishedAsync(OrganizationId organizationId, ConnectorCommandRecord command, CancellationToken ct)
+    {
+        if (command.State is not (ConnectorCommandState.Succeeded or ConnectorCommandState.Failed or ConnectorCommandState.Expired or ConnectorCommandState.Cancelled))
+        {
+            return;
+        }
+
+        ChannelPollActionRecord? row = await _pollActions.GetAsync(organizationId, command.Id, ct).ConfigureAwait(false);
+        if (row is not null && row.Status != ChannelPollActionStatus.Pending)
+        {
+            await _accountEvents
+                .PublishChannelPollActionFinishedAsync(organizationId, row.RequestedByMemberId, row.ClientRequestId, row.Kind, row.Status, ct)
+                .ConfigureAwait(false);
+        }
     }
 
     // The poll and not the message: clients count a pushed message as unread. A recalled message shows no poll any more.

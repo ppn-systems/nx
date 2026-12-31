@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
@@ -47,7 +46,7 @@ internal sealed class ZaloPollCommandHandler
     private readonly TimeSpan _callTimeout;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
-    private readonly ConcurrentDictionary<Guid, AccountTurn> _accounts = new();
+    private readonly ZaloPollTurns _turns;
 
     public ZaloPollCommandHandler(
         IConnectorCommandStore commands,
@@ -57,7 +56,8 @@ internal sealed class ZaloPollCommandHandler
         ZaloMarkerAccountThrottle throttle,
         TimeSpan callTimeout,
         TimeProvider time,
-        ILogger logger)
+        ILogger logger,
+        ZaloPollTurns? turns = null)
     {
         ArgumentNullException.ThrowIfNull(commands);
         ArgumentNullException.ThrowIfNull(polls);
@@ -73,6 +73,7 @@ internal sealed class ZaloPollCommandHandler
         _callTimeout = callTimeout;
         _time = time;
         _logger = logger;
+        _turns = turns ?? new ZaloPollTurns();
     }
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Whatever a cancelled call raised, the stop ended the read.")]
@@ -94,11 +95,11 @@ internal sealed class ZaloPollCommandHandler
             return;
         }
 
-        AccountTurn turn = _accounts.GetOrAdd(accountId, static _ => new AccountTurn());
+        ZaloPollTurns.AccountTurn turn = _turns.For(accountId);
 
         // The call has to end before the command expires, so it may not start later than one call limit before that.
         DateTimeOffset latestStart = command.ExpiresAt - _callTimeout;
-        if (!await this.WaitAsync(turn, latestStart, ct).ConfigureAwait(false))
+        if (!await ZaloPollTurns.WaitAsync(turn, latestStart, _time, ct).ConfigureAwait(false))
         {
             await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "account_busy").ConfigureAwait(false);
             return;
@@ -149,33 +150,11 @@ internal sealed class ZaloPollCommandHandler
         }
     }
 
-    // False when the turn did not come in time.
-    private async Task<bool> WaitAsync(AccountTurn turn, DateTimeOffset latestStart, CancellationToken ct)
-    {
-        TimeSpan patience = latestStart - _time.GetUtcNow();
-        if (patience <= TimeSpan.Zero)
-        {
-            return false;
-        }
-
-        using CancellationTokenSource deadline = new(patience, _time);
-        using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token, ct);
-        try
-        {
-            await turn.Gate.WaitAsync(either.Token).ConfigureAwait(false);
-            return true;
-        }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return false;
-        }
-    }
-
     private async Task ReadAsync(
         ConnectorCommandRecord command,
         Guid accountId,
         ZaloSession session,
-        AccountTurn turn,
+        ZaloPollTurns.AccountTurn turn,
         PollReadRequest request,
         CancellationToken ct)
     {
@@ -292,13 +271,4 @@ internal sealed class ZaloPollCommandHandler
 
     private Task FinishAsync(ConnectorCommandRecord command, ConnectorCommandState state, string status, string? reason)
         => _results.FinishAsync(command, state, new ConnectorCommandResultPayload(status, null, 0, null, null, reason));
-
-    private sealed class AccountTurn
-    {
-        // Lives as long as the process: one per channel account, and never disposed while a command could still release it.
-        public SemaphoreSlim Gate { get; } = new(1, 1);
-
-        // Read and written under the gate only.
-        public DateTimeOffset NextStart { get; set; }
-    }
 }

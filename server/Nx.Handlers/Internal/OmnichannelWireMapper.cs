@@ -164,6 +164,9 @@ internal static class OmnichannelWireMapper
             ClosesAtUnixMs = poll.ClosesAt?.ToUnixTimeMilliseconds() ?? 0,
             RefreshedAtUnixMs = poll.RefreshedAt?.ToUnixTimeMilliseconds() ?? 0,
             Version = poll.Version,
+            CreatedByMemberId = poll.CreatedByMemberId ?? Guid.Empty,
+            LastVoteMemberId = poll.LastVoteMemberId ?? Guid.Empty,
+            LastVoteAtUnixMs = poll.LastVoteAt?.ToUnixTimeMilliseconds() ?? 0,
         };
     }
 

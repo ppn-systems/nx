@@ -68,14 +68,23 @@ public sealed class PictureViewHeadlessTests
             }
         });
 
-    [Fact]
-    public Task AnAttachmentCardWithoutItsBytes_KeepsTheSizeOfThePicture()
+    // A row that lets its picture go is built again with the size from the header and the same card: it keeps the
+    // size it had, also the fixed tile of a picture whose size was not known.
+    [Theory]
+    [InlineData(400, 300)]
+    [InlineData(0, 0)]
+    public Task AnAttachmentCardWithoutItsBytes_KeepsTheSizeOfThePicture(int width, int height)
         => OnUiAsync(async () =>
         {
-            ChatAttachmentPreview held = Attachment(Png(400, 300));
-            ChatAttachmentPreview gone = Attachment(null) with { ImageWidth = 400, ImageHeight = 300 };
-            AttachmentPreviewControl with = new() { DataContext = TimelineRowFactory.Create(held) };
-            AttachmentPreviewControl without = new() { DataContext = TimelineRowFactory.Create(gone) };
+            ChatAttachmentPreview held = Attachment(Png(400, 300)) with { ImageWidth = width, ImageHeight = height };
+            ChatAttachmentPreview gone = held with { ImageBytes = null, ImageWidth = 400, ImageHeight = 300 };
+            MessageEntryViewModel first = TimelineRowFactory.Create(held);
+            MessageEntryViewModel again = new(
+                first.Model with { Message = first.Model.Message with { Attachment = gone } },
+                first.Card,
+                Substitute.For<IMessageRowActions>());
+            AttachmentPreviewControl with = new() { DataContext = first };
+            AttachmentPreviewControl without = new() { DataContext = again };
             Window window = Show(new StackPanel { Children = { with, without } });
             try
             {

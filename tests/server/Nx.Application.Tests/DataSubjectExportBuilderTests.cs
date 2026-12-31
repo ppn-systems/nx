@@ -35,7 +35,7 @@ public sealed class DataSubjectExportBuilderTests
 
         (Dictionary<string, string> entries, DataSubjectExportResult result) = await f.BuildAsync().ConfigureAwait(true);
 
-        foreach (string name in new[] { "manifest.json", "profile.json", "memberships.json", "messages-0001.json", "attachments.json", "audit-events.json", "privacy-acknowledgements.json", "sessions.json", "quick-replies.json", "board-items.json", "friend-requests.json", "conversation-labels.json", "reactions.json" })
+        foreach (string name in new[] { "manifest.json", "profile.json", "memberships.json", "messages-0001.json", "attachments.json", "audit-events.json", "privacy-acknowledgements.json", "sessions.json", "quick-replies.json", "board-items.json", "friend-requests.json", "channel-poll-actions.json", "conversation-labels.json", "reactions.json" })
         {
             Assert.True(entries.ContainsKey(name), name);
         }

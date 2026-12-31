@@ -7,13 +7,25 @@ using System.Collections.Generic;
 namespace Nx.Domain.Omnichannel;
 
 /// <summary>
-/// The stored mirror of a provider poll, beside its message. It holds no voter and no creator. The four option lists have the same
+/// The stored mirror of a provider poll, beside its message. It holds no voter and no creator of the provider; the two members it names are members of Nx who acted. The four option lists have the same
 /// length and stay empty until the results were read once.
 /// </summary>
 public sealed record ChannelPollRecord
 {
     /// <summary>Provider poll id. Never leaves the server side.</summary>
     public required long ProviderPollId { get; init; }
+
+    /// <summary>Provider option ids, in the order of the texts. Never leave the server side.</summary>
+    public IReadOnlyList<long> OptionIds { get; init; } = [];
+
+    /// <summary>The member who created the poll from Nx, or <see langword="null"/>.</summary>
+    public Guid? CreatedByMemberId { get; init; }
+
+    /// <summary>The member who last voted from Nx, or <see langword="null"/>.</summary>
+    public Guid? LastVoteMemberId { get; init; }
+
+    /// <summary>When that member voted.</summary>
+    public DateTimeOffset? LastVoteAt { get; init; }
 
     /// <summary>Option texts.</summary>
     public IReadOnlyList<string> OptionTexts { get; init; } = [];

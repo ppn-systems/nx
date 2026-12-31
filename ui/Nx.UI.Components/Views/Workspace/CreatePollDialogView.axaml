@@ -127,7 +127,7 @@
                             <TextBlock x:Name="PollOptionLimit" Text="{Binding L.PollOptionLimit}" IsVisible="{Binding !CanAddOption}"
                                        FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </StackPanel>
-                        <StackPanel Spacing="4">
+                        <StackPanel Spacing="4" IsVisible="{Binding !IsChannel}">
                             <TextBlock Classes="field-label" Text="{Binding L.PollEndTimeLabel}" />
                             <ComboBox x:Name="PollEndComboBox"
                                       ItemsSource="{Binding EndChoices}"
@@ -147,6 +147,8 @@
                 </ScrollViewer>
                 <Border x:Name="PollFooter" Grid.Row="2" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0" Padding="16,10">
                     <StackPanel Spacing="8">
+                        <TextBlock x:Name="PollChannelNotice" Text="{Binding ChannelNoticeText}" IsVisible="{Binding IsChannel}"
+                                   TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
                         <TextBlock x:Name="PollAlikeHint" Text="{Binding L.PollOptionsAlike}" IsVisible="{Binding HasAlikeOptions}"
                                    TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Nx.Warning}" />
                         <TextBlock x:Name="PollCreateError"
