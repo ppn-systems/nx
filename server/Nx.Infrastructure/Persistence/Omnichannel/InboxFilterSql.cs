@@ -18,17 +18,22 @@ internal static class InboxFilterSql
         // Who waits for a reply is what the care report counts: a single customer whose wait has not ended.
         internal const string Waiting = $"c.waiting_since IS NOT NULL AND c.kind = {ChannelConversationKindDirect}";
 
-        // The rule of the row's unread count, plus the mark an agent set by hand; reads the joins of From. No message is past
-        // last_seq, so the comparison with it only spares the look into the messages of a conversation read to its end.
-        internal const string Unread = $"""
+        // The rule of the row's unread count, plus the mark an agent set by hand; reads the joins of From. It is in two
+        // halves, so that Count can look into the messages of only as many conversations as it counts. No message is past
+        // last_seq, so the first half drops every conversation read to its end without a look into its messages.
+        internal const string UnreadCandidate =
+            "(COALESCE(mk.manual_unread, false) OR c.last_seq > COALESCE(r.last_read_seq, 0))";
+
+        internal const string UnreadConfirmed = $"""
             (COALESCE(mk.manual_unread, false)
-             OR (c.last_seq > COALESCE(r.last_read_seq, 0)
-                 AND EXISTS (SELECT 1
-                             FROM omni_message AS um
-                             WHERE um.organization_id = c.organization_id AND um.conversation_id = c.id
-                               AND um.direction = {MessageDirectionInbound}
-                               AND um.seq > COALESCE(r.last_read_seq, 0))))
+             OR EXISTS (SELECT 1
+                        FROM omni_message AS um
+                        WHERE um.organization_id = c.organization_id AND um.conversation_id = c.id
+                          AND um.direction = {MessageDirectionInbound}
+                          AND um.seq > COALESCE(r.last_read_seq, 0)))
             """;
+
+        internal const string Unread = $"({UnreadCandidate} AND {UnreadConfirmed})";
 
         // $3 apply visibility, $5 unread, $6 has phone, $7 assignee, $8 nobody, $9 tags, $10 accounts, $11 from, $12 to,
         // $13 step. A parameter that is NULL or false leaves its condition out of the plan.
@@ -131,9 +136,10 @@ internal static class InboxFilterSql
         ORDER BY c.waiting_since, c.id;
         """;
 
-    // $3 apply visibility, $4 accounts. Each figure is at most 100, because a badge shows "99+" above 99: every count stops
-    // there instead of reading the whole inbox. Unread walks the newest conversations first, where the unread ones mostly are,
-    // so that it stops after few looks into the messages.
+    // $3 apply visibility, $4 accounts. Each figure is at most 100, because a badge shows "99+" above 99. Unread first
+    // reads the candidates in one scan: without a LIMIT there, the member's read rows are hashed once instead of looked up
+    // one conversation at a time. Only then does it look into messages, until 100 are unread. The candidates take the names
+    // c, r and mk again, so that UnreadConfirmed reads them as it reads the tables.
     internal const string Count = $"""
         SELECT (SELECT count(*)::int
                 FROM (SELECT 1
@@ -141,10 +147,15 @@ internal static class InboxFilterSql
                       WHERE {Conditions.Countable} AND {Conditions.Waiting}
                       LIMIT 100) AS w),
                (SELECT count(*)::int
-                FROM (SELECT 1
-                      {Conditions.From}
-                      WHERE {Conditions.Countable} AND {Conditions.Unread}
-                      ORDER BY c.last_message_at DESC NULLS LAST, c.id
+                FROM (WITH candidate AS MATERIALIZED (
+                          SELECT c.organization_id, c.id, r.last_read_seq, mk.manual_unread
+                          {Conditions.From}
+                          WHERE {Conditions.Countable} AND {Conditions.UnreadCandidate})
+                      SELECT 1
+                      FROM candidate AS c
+                      CROSS JOIN LATERAL (SELECT c.last_read_seq) AS r
+                      CROSS JOIN LATERAL (SELECT c.manual_unread) AS mk
+                      WHERE {Conditions.UnreadConfirmed}
                       LIMIT 100) AS u),
                (SELECT count(*)::int
                 FROM (SELECT 1
