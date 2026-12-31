@@ -18,7 +18,7 @@ internal static class LibraryWireMapper
         Sort = packet.Sort,
         Place = packet.Place,
         Kind = packet.Kind,
-        SenderId = packet.SenderId,
+        SenderId = packet.SenderMemberId,
         RoomId = packet.RoomId,
         FromUtc = ToTime(packet.FromUnixMs),
         ToUtc = ToTime(packet.ToUnixMs),
@@ -47,7 +47,7 @@ internal static class LibraryWireMapper
             PlaceIsPrivate = r.PlaceIsPrivate,
             PlaceIsArchived = r.PlaceIsArchived,
             PlaceIsDeleted = r.PlaceIsDeleted,
-            SenderId = r.SenderId,
+            SenderMemberId = r.SenderId,
             SenderName = r.SenderName,
             SenderIsErased = r.SenderIsErased,
             SenderIsCustomer = r.SenderIsCustomer,
@@ -78,7 +78,7 @@ internal static class LibraryWireMapper
         })];
         reply.Senders = figures is null ? [] : [.. figures.Senders.Select(static s => new LibrarySenderWire
         {
-            SenderId = s.SenderId,
+            Id = s.SenderId,
             Name = s.Name,
             IsErased = s.IsErased,
             IsCustomer = s.IsCustomer,

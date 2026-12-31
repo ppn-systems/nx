@@ -14,9 +14,9 @@ public sealed partial class LibrarySenderWire
     /// <summary>Factory method required by Nalix <c>LiteSerializer.Fill</c>.</summary>
     public static LibrarySenderWire Create() => new();
 
-    /// <summary>Member or customer.</summary>
+    /// <summary>The member, the customer or the group chat conversation.</summary>
     [SerializeOrder(0)]
-    public Guid SenderId { get; set; }
+    public Guid Id { get; set; }
 
     /// <summary>Name of the sender.</summary>
     [SerializeOrder(1)]

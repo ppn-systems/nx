@@ -33,7 +33,7 @@ public sealed partial class ListLibraryFiles : PacketBase<ListLibraryFiles>, IPa
 
     /// <summary>Only files this member sent; empty for every sender.</summary>
     [SerializeOrder(3)]
-    public Guid SenderId { get; set; }
+    public Guid SenderMemberId { get; set; }
 
     /// <summary>Only this room; empty for every room.</summary>
     [SerializeOrder(4)]

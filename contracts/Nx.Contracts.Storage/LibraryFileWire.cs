@@ -52,7 +52,7 @@ public sealed partial class LibraryFileWire
 
     /// <summary>Member who sent it; empty for a customer and for files that name nobody.</summary>
     [SerializeOrder(9)]
-    public Guid SenderId { get; set; }
+    public Guid SenderMemberId { get; set; }
 
     /// <summary>Name of the sender.</summary>
     [SerializeOrder(10)]

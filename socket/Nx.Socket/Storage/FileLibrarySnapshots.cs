@@ -21,7 +21,7 @@ public sealed record LibraryQuery
     public LibraryFileKind Kind { get; init; }
 
     /// <summary>Only files this member sent.</summary>
-    public Guid SenderId { get; init; }
+    public Guid SenderMemberId { get; init; }
 
     /// <summary>Only this room.</summary>
     public Guid RoomId { get; init; }
@@ -53,7 +53,7 @@ public sealed record LibraryFileSnapshot(
     bool PlaceIsPrivate,
     bool PlaceIsArchived,
     bool PlaceIsDeleted,
-    Guid SenderId,
+    Guid SenderMemberId,
     string SenderName,
     bool SenderIsErased,
     bool SenderIsCustomer,
@@ -84,7 +84,7 @@ public sealed record LibraryTotalSnapshot(
 
 /// <summary>Files of one sender.</summary>
 public sealed record LibrarySenderSnapshot(
-    Guid SenderId,
+    Guid Id,
     string Name,
     bool IsErased,
     bool IsCustomer,

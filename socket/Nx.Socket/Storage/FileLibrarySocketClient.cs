@@ -32,7 +32,7 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
                 packet.Sort = query.Sort;
                 packet.Place = query.Place;
                 packet.Kind = query.Kind;
-                packet.SenderId = query.SenderId;
+                packet.SenderMemberId = query.SenderMemberId;
                 packet.RoomId = query.RoomId;
                 packet.FromUnixMs = query.FromUnixMs;
                 packet.ToUnixMs = query.ToUnixMs;
@@ -88,7 +88,7 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
                 f.PlaceIsPrivate,
                 f.PlaceIsArchived,
                 f.PlaceIsDeleted,
-                f.SenderId,
+                f.SenderMemberId,
                 f.SenderName,
                 f.SenderIsErased,
                 f.SenderIsCustomer,
@@ -113,7 +113,7 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
                 t.Count,
                 t.SizeBytes))],
             [.. reply.Senders.Select(static s => new LibrarySenderSnapshot(
-                s.SenderId,
+                s.Id,
                 s.Name,
                 s.IsErased,
                 s.IsCustomer,
