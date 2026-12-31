@@ -7,7 +7,7 @@
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>
-            <controls:SectionHeaderButton x:Name="ToggleFilesSectionButton"
+            <controls:SectionHeaderButton Classes="section-header" x:Name="ToggleFilesSectionButton"
                                          Command="{Binding Room.DetailsDrawer.ToggleFilesCommand}"
                                          Title="{Binding L.SectionFilesTitle}"
                                          IsExpanded="{Binding Room.DetailsDrawer.IsFilesExpanded}" />
@@ -40,8 +40,8 @@
                                                        TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Grid ColumnDefinitions="*,8,Auto">
-                                                <TextBlock Grid.Column="0" Text="{Binding SizeLabel}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
-                                                <TextBlock Grid.Column="2" Text="{Binding TimestampText}" FontSize="11" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <TextBlock Grid.Column="0" Text="{Binding SizeLabel}" Classes="media-meta" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                <TextBlock Grid.Column="2" Text="{Binding TimestampText}" Classes="media-meta" Foreground="{DynamicResource Nx.TextMuted}" />
                                             </Grid>
                                         </StackPanel>
                                     </Grid>
@@ -50,9 +50,9 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <Button Command="{Binding Room.DetailsDrawer.OpenFilesCommand}"
+                            Classes="media-all"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
-                            Padding="0,7"
                             CornerRadius="{DynamicResource Nx.RadiusSmall}"
                             Background="{DynamicResource Nx.SurfacePill}">
                         <TextBlock Text="{Binding L.ViewAllButtonLabel}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />

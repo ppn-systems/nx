@@ -59,22 +59,34 @@ public sealed partial class AttachmentCardViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsAttachmentSavedLocally))]
     [NotifyPropertyChangedFor(nameof(AttachmentStorageStatusText))]
+    [NotifyPropertyChangedFor(nameof(IsStorageStateRoutine))]
     public partial string? LocalSavedPath { get; set; }
 
     /// <summary>True when the bytes are in the local media cache.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AttachmentStorageStatusText))]
+    [NotifyPropertyChangedFor(nameof(IsStorageStateRoutine))]
     public partial bool IsAttachmentCachedOnDevice { get; set; }
 
     /// <summary>True while the video is downloading before it is handed to the OS player.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AttachmentStorageStatusText))]
+    [NotifyPropertyChangedFor(nameof(IsStorageStateRoutine))]
     public partial bool IsVideoOpening { get; set; }
 
     /// <summary>True when the last attempt to open the video failed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AttachmentStorageStatusText))]
+    [NotifyPropertyChangedFor(nameof(IsStorageStateRoutine))]
     public partial bool VideoOpenFailed { get; set; }
+
+    /// <summary>True when the download of the picture failed and no bytes have come since.</summary>
+    [ObservableProperty]
+    public partial bool IsPictureFailed { get; set; }
+
+    /// <summary>True when there is nothing to say about where the file is: it is on the server, as every file is.</summary>
+    public bool IsStorageStateRoutine => !this.IsVideoOpening && !this.VideoOpenFailed
+        && !this.IsAttachmentSavedLocally && !this.IsAttachmentCachedOnDevice;
 
     /// <summary>True when the attachment has been saved on this device.</summary>
     public bool IsAttachmentSavedLocally => !string.IsNullOrWhiteSpace(this.LocalSavedPath);

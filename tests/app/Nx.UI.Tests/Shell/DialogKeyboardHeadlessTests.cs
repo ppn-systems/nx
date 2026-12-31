@@ -81,6 +81,10 @@ public sealed class DialogKeyboardHeadlessTests
             s => s.Shell.Profile.IsOpen,
             s => s.Shell.Profile.Changes.SaveEditCommand),
         Dialog(
+            "message actions",
+            (s, v) => s.Vm.MessageTimeline.ActionSheet.IsOpen = v,
+            s => s.Vm.MessageTimeline.ActionSheet.IsOpen),
+        Dialog(
             "poll",
             (s, v) => s.Vm.MessageComposer.PollModal.IsOpen = v,
             s => s.Vm.MessageComposer.PollModal.IsOpen,
@@ -241,7 +245,7 @@ public sealed class DialogKeyboardHeadlessTests
                 string[] expected =
                 [
                     "add members", "friend request", "customer export", "notify level", "edit room", "disappearing", "mute",
-                    "danger confirmation", "profile", "poll voters", "receive status",
+                    "danger confirmation", "profile", "message actions", "poll voters", "receive status",
                 ];
                 Assert.Equal(expected.SelectMany(static name => (string[])[name, name]), closedByTap);
             }
@@ -318,7 +322,7 @@ public sealed class DialogKeyboardHeadlessTests
             ];
 
             // A scrim that takes no pointer input, like the drop hint, covers nothing and is no dialog.
-            Assert.Equal(28, scrims.Length);
+            Assert.Equal(29, scrims.Length);
             Assert.All(scrims, border => Assert.True(
                 DialogBehavior.GetIsDialog(border),
                 $"a scrim in {border.FindLogicalAncestorOfType<UserControl>()?.GetType().Name} has no dialog behaviour"));
