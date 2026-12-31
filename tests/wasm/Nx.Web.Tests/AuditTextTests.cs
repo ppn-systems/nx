@@ -51,7 +51,7 @@ public sealed class AuditTextTests
         Dictionary<string, string> texts = Texts(file);
         string[] keys = [.. AuditText.KnownActions.Select(AuditText.UnnamedSentenceKey).OfType<string>()];
 
-        Assert.Equal(14, keys.Length);
+        Assert.Equal(15, keys.Length);
         Assert.All(keys, key =>
         {
             Assert.False(string.IsNullOrWhiteSpace(texts.GetValueOrDefault(key)), key);
