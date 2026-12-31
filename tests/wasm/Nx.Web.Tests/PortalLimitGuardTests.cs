@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
@@ -121,16 +120,16 @@ public sealed class PortalLimitGuardTests
     {
         Assert.Equal(120, OrganizationUnitMembersScreen.UnitNameMaxLength);
         Assert.Equal(UpsertOrganizationUnit.MaxName - WireBounds.TextSlack, OrganizationUnitMembersScreen.UnitNameMaxLength);
-        Assert.Contains("maxlength=\"@OrganizationUnitMembersScreen.UnitNameMaxLength\"", File.ReadAllText(PagePath("Pages/Units.razor")), StringComparison.Ordinal);
+        Assert.Contains("maxlength=\"@OrganizationUnitMembersScreen.UnitNameMaxLength\"", PortalAssets.ReadSource("Pages/Units.razor"), StringComparison.Ordinal);
     }
 
     [Fact]
     public void MemberAndRoleDialogs_Inputs_MaxLength_MatchContract()
     {
         string members = string.Concat(
-            File.ReadAllText(PagePath("Components/ProvisionMemberDialog.razor")),
-            File.ReadAllText(PagePath("Components/EditMemberDialog.razor")),
-            File.ReadAllText(PagePath("Components/ResetPasswordDialog.razor")));
+            PortalAssets.ReadSource("Components/ProvisionMemberDialog.razor"),
+            PortalAssets.ReadSource("Components/EditMemberDialog.razor"),
+            PortalAssets.ReadSource("Components/ResetPasswordDialog.razor"));
         foreach (string expected in new[]
         {
             "id=\"pv-name\" type=\"text\" maxlength=\"@ProvisionDraft.MaxDisplayNameLength\"",
@@ -144,7 +143,7 @@ public sealed class PortalLimitGuardTests
             Assert.Contains(expected, members, StringComparison.Ordinal);
         }
 
-        string roles = File.ReadAllText(PagePath("Components/RoleSheet.razor"));
+        string roles = PortalAssets.ReadSource("Components/RoleSheet.razor");
         Assert.Contains("id=\"role-slug\" type=\"text\" maxlength=\"@RoleDraft.MaxSlugLength\"", roles, StringComparison.Ordinal);
         Assert.Contains("id=\"role-name\" type=\"text\" maxlength=\"@RoleDraft.MaxDisplayNameLength\"", roles, StringComparison.Ordinal);
         Assert.Equal(48, RoleDraft.MaxSlugLength);
@@ -158,26 +157,9 @@ public sealed class PortalLimitGuardTests
         Assert.Equal(254, SignInWithPassword.MaxEmail);
         Assert.Equal(256, SignInWithPassword.MaxPassword);
 
-        string login = File.ReadAllText(PagePath("Layout/LoginForm.razor"));
+        string login = PortalAssets.ReadSource("Layout/LoginForm.razor");
         Assert.Contains("id=\"login-organization\" name=\"organization\" type=\"text\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxOrganizationSlug\"", login, StringComparison.Ordinal);
         Assert.Contains("id=\"login-email\" name=\"email\" type=\"email\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxEmail\"", login, StringComparison.Ordinal);
         Assert.Contains("id=\"login-password\" name=\"password\" type=\"password\" maxlength=\"@Nx.Contracts.Identity.Sessions.C2S.SignInWithPassword.MaxPassword\"", login, StringComparison.Ordinal);
-    }
-
-    private static string PagePath(string relativeToPortal)
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            string candidate = Path.Combine(dir.FullName, "wasm", "Nx.Web", relativeToPortal);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new FileNotFoundException("Could not locate wasm/Nx.Web/" + relativeToPortal);
     }
 }

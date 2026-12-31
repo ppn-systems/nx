@@ -2,19 +2,16 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
+using static Nx.Web.Tests.MembersTestSupport;
 
 namespace Nx.Web.Tests;
 
@@ -126,11 +123,11 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task Provision_WhileBusy_KeepsTypedPassword()
     {
-        ISocketSession client = NewClient();
+        ISocketSession client = OwnerAndAn();
         TaskCompletionSource<OpStatus> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(pending.Task);
         MembersScreen screen = await LoadedAsync(client);
-        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
         screen.Provision.Open();
         screen.Provision.Draft.InitialPassword = "secret-pw";
         Task<bool> lockRequest = screen.Lock.ConfirmAsync();
@@ -145,9 +142,9 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task Provision_NoClient_KeepsTypedPassword()
     {
-        ISocketSession client = NewClient();
+        ISocketSession client = OwnerAndAn();
         IMemberSocketClient? live = client.Members;
-        MembersScreen screen = new(() => live, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
+        MembersScreen screen = new(() => live, () => client.Roles, () => client.Compliance, static _ => true, static () => Self);
         await screen.LoadAsync().ConfigureAwait(true);
         live = null;
         screen.Provision.Open();
@@ -161,12 +158,12 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task Lock_StaleErrorKey_IsClearedAtSendStart()
     {
-        ISocketSession client = NewClient();
+        ISocketSession client = OwnerAndAn();
         TaskCompletionSource<OpStatus> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Forbidden), pending.Task);
         MembersScreen screen = await LoadedAsync(client);
-        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
         Assert.False(await screen.Lock.ConfirmAsync());
         Assert.NotNull(screen.Lock.ErrorKey);
 
@@ -181,11 +178,11 @@ public sealed class MemberDialogGateTests
     [Fact]
     public async Task Erase_PreCancelledToken_StillClearsDraftAndReleasesGate()
     {
-        ISocketSession client = NewClient();
+        ISocketSession client = OwnerAndAn();
         _ = client.Compliance.CreateDataSubjectRequestAsync(Arg.Any<DataSubjectRequestKind>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns<Task<(OpStatus, Guid)>>(static _ => throw new OperationCanceledException());
         MembersScreen screen = await LoadedAsync(client);
-        screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == s_other));
+        screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
         screen.Erase.Draft.Confirmation = "an@acme.vn";
         using CancellationTokenSource cts = new();
         await cts.CancelAsync().ConfigureAwait(true);
@@ -196,31 +193,10 @@ public sealed class MemberDialogGateTests
         Assert.False(screen.IsBusy);
     }
 
-    private static readonly Guid s_self = Guid.CreateVersion7();
-    private static readonly Guid s_other = Guid.CreateVersion7();
-
     private static Func<IMemberSocketClient?> Connected()
     {
         IMemberSocketClient members = Substitute.For<IMemberSocketClient>();
         return () => members;
     }
 
-    private static ISocketSession NewClient()
-    {
-        ISocketSession client = Substitute.For<ISocketSession>();
-        IReadOnlyList<AdminMemberSnapshot> members =
-        [
-            new(s_self, "Owner", "owner@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("owner")], 1000, 1, 1),
-            new(s_other, "An", "an@acme.vn", MemberStatus.Active, false, [RoleGrantWire.Permanent("support")], 2000, 2, 3),
-        ];
-        _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
-        return client;
-    }
-
-    private static async Task<MembersScreen> LoadedAsync(ISocketSession client)
-    {
-        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true, static () => s_self);
-        await screen.LoadAsync().ConfigureAwait(true);
-        return screen;
-    }
 }
