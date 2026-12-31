@@ -67,8 +67,8 @@ public sealed class CustomerRecordPageTests : CrmHarness
 
         IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
 
-        // Showing the amount of a closed deal changes nothing, so it is offered too.
-        Assert.Equal(["record-show-phone"], nodes.Where(static n => n.Tag == "button" && !n.HasClass("act-amount")).Select(static n => n.Attribute("id")));
+        // Showing the amount of a closed deal changes nothing, so it is offered too, and so is folding a part.
+        Assert.Equal(["record-show-phone"], nodes.Where(static n => n.Tag == "button" && !n.HasClass("act-amount") && !n.HasClass("fold__toggle") && !n.HasClass("act-fold-all")).Select(static n => n.Attribute("id")));
         Assert.DoesNotContain(nodes, static n => n.Tag is "select" or "input" or "form");
     }
 

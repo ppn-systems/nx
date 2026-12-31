@@ -76,18 +76,17 @@ else
     else
     {
         <div class="stack">
-            <section class="card" aria-labelledby="stats-now">
-                <h2 id="stats-now">@L["Stats_Now"]</h2>
+        <FoldGroup>
+            <Fold Kind="stats.now" Title="@L["Stats_Now"]" TitleId="stats-now" Class="stack stack--sm">
                 <dl class="figures">
                     <OverviewFigure Label="@L["Stats_Open"]" Value="@Count(report.OpenNow)" />
                     <OverviewFigure Label="@L["Stats_Unassigned"]" Value="@Count(report.UnassignedNow)" />
                     <OverviewFigure Label="@L["Stats_Waiting"]" Value="@Count(report.WaitingNow)" />
                     <OverviewFigure Label="@L["Stats_Longest"]" Value="@(_screen.LongestWait is { } longest ? Duration(longest) : "—")" />
                 </dl>
-            </section>
+            </Fold>
 
-            <section class="card" aria-labelledby="stats-totals">
-                <h2 id="stats-totals">@L["Stats_InPeriod"]</h2>
+            <Fold Kind="stats.period" Title="@L["Stats_InPeriod"]" TitleId="stats-totals" Class="stack stack--sm">
                 <dl class="figures">
                     <OverviewFigure Label="@L["Stats_NewConversations"]" Value="@Count(report.Totals.NewConversations)" />
                     <OverviewFigure Label="@L["Stats_CustomerMessages"]" Value="@Count(report.Totals.CustomerMessages)" />
@@ -104,10 +103,9 @@ else
                         <OverviewFigure Label="@L["Stats_Within60"]" Value="@Share(report.Totals.Within60Minutes, report.Totals)" />
                     </dl>
                 </details>
-            </section>
+            </Fold>
 
-            <section class="card stack stack--sm" aria-labelledby="stats-days">
-                <h2 id="stats-days">@L["Stats_ByDay"]</h2>
+            <Fold Kind="stats.days" Title="@L["Stats_ByDay"]" TitleId="stats-days" Class="stack stack--sm">
                 <div class="field">
                     <label class="field__label" for="stats-measure">@L["Stats_Measure"]</label>
                     <select id="stats-measure" @onchange="OnMeasure">
@@ -144,10 +142,9 @@ else
                     </table>
                     </div>
                 </details>
-            </section>
+            </Fold>
 
-            <section class="stack stack--sm" aria-labelledby="stats-members-title">
-                <h2 id="stats-members-title">@L["Stats_Members"]</h2>
+            <Fold Kind="stats.members" Title="@L["Stats_Members"]" TitleId="stats-members-title" Plain="true" Count="report.Members.Count">
                 @if (report.MembersTruncated)
                 {
                     <p class="notice notice--info" role="status">@L["Stats_Truncated"]</p>
@@ -182,7 +179,8 @@ else
                         <div class="state state--empty"><p class="state__title">@L["Stats_NoMembers"]</p></div>
                     }
                 </div>
-            </section>
+            </Fold>
+        </FoldGroup>
         </div>
     }
 }

@@ -2174,7 +2174,6 @@
   <data name="StaffFile_Kind_Decision" xml:space="preserve"><value>Decisions</value></data>
   <data name="StaffFile_Kind_Health" xml:space="preserve"><value>Health certificate</value></data>
   <data name="StaffFile_Kind_Other" xml:space="preserve"><value>Other papers</value></data>
-  <data name="StaffFile_None" xml:space="preserve"><value>None yet</value></data>
   <data name="StaffFile_Several" xml:space="preserve"><value>This place is meant for one file and holds several. Keep the right one and delete the others.</value></data>
   <data name="StaffFile_NoPreview" xml:space="preserve"><value>This kind of file cannot be viewed here; download it to open it on your own device.</value></data>
   <data name="StaffFile_View" xml:space="preserve"><value>View</value></data>
@@ -2263,6 +2262,12 @@
   <data name="Staff_NotLeft" xml:space="preserve"><value>No leaving recorded.</value></data>
   <data name="Member_AccountTitle" xml:space="preserve"><value>Account</value></data>
   <data name="Members_SignIn" xml:space="preserve"><value>Sign-in</value></data>
+  <data name="Fold_More" xml:space="preserve"><value>Show {0} more</value></data>
+  <data name="Fold_OpenAll" xml:space="preserve"><value>Open all</value></data>
+  <data name="Fold_CloseAll" xml:space="preserve"><value>Fold all</value></data>
+  <data name="Staff_MissingMore" xml:space="preserve"><value>and {0} more</value></data>
+  <data name="StaffFile_NonePart" xml:space="preserve"><value>No file yet</value></data>
+  <data name="Storage_Total_Title" xml:space="preserve"><value>Space used</value></data>
   <data name="Perm_Name_compliance_file_read" xml:space="preserve"><value>View the file library</value></data>
   <data name="Perm_Text_compliance_file_read" xml:space="preserve"><value>See the list of every file the organization keeps. Files of public channels and of conversations with customers, profile pictures and logos can be opened. Of a file of a private channel or a 1-1 message only the sender, time, kind and size are shown. Every view is logged. Only an owner can grant this.</value></data>
   <data name="Perm_Risk_compliance_file_read" xml:space="preserve"><value>Opens files other people sent, including files from customers.</value></data>

@@ -72,14 +72,14 @@
 }
 else if (Screen.Record?.Personal is { } personal)
 {
-    <section class="card stack">
-        <div class="card__head">
-            <h2>@L["Staff_Tab_Personal"]</h2>
+    <Fold Kind="staff.personal" Id="staff-personal" Title="@L["Staff_Tab_Personal"]" Empty="IsEmpty(personal)">
+        <Actions>
             @if (Screen.CanManage)
             {
                 <button id="staff-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditPersonal">@L["Common_Edit"]</button>
             }
-        </div>
+        </Actions>
+        <ChildContent>
         @if (IsEmpty(personal))
         {
             <p class="section-none">@L["Staff_SectionEmpty"]</p>
@@ -103,7 +103,8 @@ else if (Screen.Record?.Personal is { } personal)
         {
             <p id="person-email-note" class="field__help">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[personal.Email.Length == 0 ? "Person_EmailFromAccount" : "Person_EmailDiffers"].Value, Screen.AccountEmail)</p>
         }
-    </section>
+        </ChildContent>
+    </Fold>
 }
 
 <StaffPapersSection Screen="Screen" />

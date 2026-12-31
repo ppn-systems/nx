@@ -337,6 +337,7 @@ public sealed class PageBusyTests : IAsyncLifetime
             _ = services.AddSingleton(_ => new StaffReminderWatch(() => admin.StaffRecords, admin.Can, () => admin.IsOrganizationAdmin, time));
             _ = services.AddSingleton(this.Accounts);
             _ = services.AddSingleton<CrmViewState>();
+            _ = services.AddSingleton(new PageFolds());
             _ = services.AddSingleton(Substitute.For<IFileTransfer>());
             _ = services.AddPortraits();
             _ = services.AddSingleton(new StorageOptions());
