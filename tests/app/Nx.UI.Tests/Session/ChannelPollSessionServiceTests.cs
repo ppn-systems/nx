@@ -111,6 +111,28 @@ public sealed class ChannelPollSessionServiceTests
         }
     }
 
+    [Theory]
+    [InlineData(OpStatus.Ok, ChannelPollActionStatus.Done, ChannelPollActResult.Done)]
+    [InlineData(OpStatus.Ok, ChannelPollActionStatus.Unknown, ChannelPollActResult.Unknown)]
+    [InlineData(OpStatus.NotFound, ChannelPollActionStatus.Pending, ChannelPollActResult.NotSent)]
+    public async Task ALostReply_IsAskedAbout_AndTheVoteIsNotSentAgain(OpStatus found, ChannelPollActionStatus state, ChannelPollActResult expected)
+    {
+        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        await using (store.ConfigureAwait(true))
+        {
+            IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
+            _ = socket.VoteChannelPollAsync(default, default, default, default, default!, default)
+                .ReturnsForAnyArgs(Task.FromException<VoteChannelPollOutcome>(new TimeoutException()));
+            _ = socket.GetChannelPollActionAsync(default, default).ReturnsForAnyArgs(new ChannelPollActionOutcome(found, state));
+            ChannelPollSessionService service = new(socket, store, new FakeTimeProvider(), static (_, _, _) => { });
+
+            ChannelPollActResult result = await service.VoteAsync(s_room, s_message, 1, [0], CancellationToken.None).ConfigureAwait(true);
+
+            Assert.Equal(expected, result);
+            _ = await socket.ReceivedWithAnyArgs(1).VoteChannelPollAsync(default, default, default, default, default!, default).ConfigureAwait(true);
+        }
+    }
+
     [Fact]
     public async Task WithoutAFinishPush_TheReadFailsAfter75Seconds()
     {

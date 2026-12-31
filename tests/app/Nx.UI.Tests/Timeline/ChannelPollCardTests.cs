@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
@@ -224,5 +226,77 @@ public sealed class ChannelPollCardTests
             Assert.False(Row(vm).CanShare);
             Assert.Null(Row(vm).EditMessageCommand);
         }
+    }
+
+    // A session of an agent who may vote: connected, holding handle and assign.
+    private static IWorkspaceSession Actor()
+    {
+        IWorkspaceSession session = Session();
+        _ = session.CanActOnChannelPolls.Returns(true);
+        _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign));
+        return session;
+    }
+
+    [SingleThreadFact]
+    public async Task MarkingSendsNothing_AndOnePressOfSendIsOneVoteWithTheWholeChoice()
+    {
+        IWorkspaceSession session = Actor();
+        _ = session.VoteChannelPollAsync(default, default, default, default!, default).ReturnsForAnyArgs(Task.FromResult(ChannelPollActResult.Done));
+        WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            for (int tap = 0; tap < 9; tap++)
+            {
+                Card(vm).Options[1].Toggle!.Execute(null);
+            }
+
+            _ = await session.DidNotReceiveWithAnyArgs().VoteChannelPollAsync(default, default, default, default!, default).ConfigureAwait(true);
+            Assert.True(Card(vm).ShowsSend);
+
+            await Card(vm).SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.Received(1).VoteChannelPollAsync(
+                PhoneRoom.Room,
+                s_message,
+                1,
+                Arg.Is<IReadOnlyList<int>>(static choice => choice.Count == 1 && choice[0] == 1),
+                Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AChangedPoll_DropsTheUnsentChoiceAndSaysSo()
+    {
+        IWorkspaceSession session = Actor();
+        WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            Card(vm).Options[1].Toggle!.Execute(null);
+
+            Push(session, Poll(version: 2, options: 3));
+
+            Assert.False(Card(vm).ShowsSend);
+            Assert.Equal(vm.L.Get("ChannelPollChangedNotice"), Card(vm).ActNoticeText);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task Refused_Unknown_AndNotSent_AreSaidInDifferentWords()
+    {
+        List<string> said = [];
+        foreach (ChannelPollActResult outcome in new[] { ChannelPollActResult.Refused, ChannelPollActResult.Unknown, ChannelPollActResult.NotSent })
+        {
+            IWorkspaceSession session = Actor();
+            _ = session.VoteChannelPollAsync(default, default, default, default!, default).ReturnsForAnyArgs(Task.FromResult(outcome));
+            WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
+            await using (vm.ConfigureAwait(true))
+            {
+                Card(vm).Options[1].Toggle!.Execute(null);
+                await Card(vm).SendCommand.ExecuteAsync(null).ConfigureAwait(true);
+                said.Add(Card(vm).ActNoticeText);
+            }
+        }
+
+        Assert.Equal(3, said.Where(static s => s.Length > 0).Distinct(StringComparer.Ordinal).Count());
     }
 }
