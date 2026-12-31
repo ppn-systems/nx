@@ -87,11 +87,19 @@ internal static class FileLibrarySql
 
     // $3 from, $4 before, $5 least size, $6 the places, $7 the kinds, $8 and $9 the row after which the page starts, $10 rows,
     // $11 the room or the sender, $12 the sender beside the room. A file that names nobody is of no room or sender.
-    // Conditions of the partial indexes are written as the indexes write them.
-    private const string Held = $"""
+    // Conditions of the partial indexes are written as the indexes write them. A bound inside CASE is one the
+    // planner neither searches an index for nor counts on: a generic plan takes a bound for a handful of rows and would then
+    // read and sort every file, so each order offers the bounds of its own column only.
+    private const string HeldNewest = $"""
         o.organization_id = $1 AND o.status = {StorageObjectStatusCommitted}
-              AND o.created_at >= $3 AND o.created_at < $4 AND o.size_bytes >= $5
-              AND k.place = ANY($6) AND {Kind} = ANY($7)
+              AND o.created_at >= $3 AND o.created_at < $4 AND CASE WHEN o.size_bytes >= $5 THEN true ELSE false END
+              AND k.place = ANY($6) AND CASE WHEN {Kind} = ANY($7) THEN true ELSE false END
+        """;
+
+    private const string HeldBiggest = $"""
+        o.organization_id = $1 AND o.status = {StorageObjectStatusCommitted}
+              AND CASE WHEN o.created_at >= $3 AND o.created_at < $4 THEN true ELSE false END AND o.size_bytes >= $5
+              AND k.place = ANY($6) AND CASE WHEN {Kind} = ANY($7) THEN true ELSE false END
         """;
 
     // Names, places and whether the same file is held by another row, for the rows of one page only.
@@ -123,7 +131,19 @@ internal static class FileLibrarySql
     internal const string ListNewest = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid)
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid)
+            ORDER BY o.created_at DESC, o.id DESC LIMIT $10
+        {PageTail}
+        ORDER BY p.created_at DESC, p.id DESC;
+        """;
+
+    // A file a message holds is never unused: the two anti-joins drop those before the holders are read one by one.
+    internal const string ListNewestUnheld = $"""
+        {PageHead}
+            SELECT {Picked} FROM storage_object AS o {Holders} {Place}
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid)
+              AND NOT EXISTS (SELECT 1 FROM message AS held WHERE held.organization_id = $1 AND held.attachment_object_id = o.id)
+              AND NOT EXISTS (SELECT 1 FROM omni_message AS sent WHERE sent.organization_id = $1 AND sent.attachment_object_id = o.id)
             ORDER BY o.created_at DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.created_at DESC, p.id DESC;
@@ -132,7 +152,7 @@ internal static class FileLibrarySql
     internal const string ListNewestNotPictures = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.content_type NOT LIKE 'image/%'
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.content_type NOT LIKE 'image/%'
             ORDER BY o.created_at DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.created_at DESC, p.id DESC;
@@ -141,7 +161,7 @@ internal static class FileLibrarySql
     internal const string ListNewestOutsideRooms = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.room_id IS NULL AND o.purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.room_id IS NULL AND o.purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
             ORDER BY o.created_at DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.created_at DESC, p.id DESC;
@@ -150,7 +170,7 @@ internal static class FileLibrarySql
     internal const string ListNewestNotSent = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.purpose NOT IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.purpose NOT IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
             ORDER BY o.created_at DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.created_at DESC, p.id DESC;
@@ -159,7 +179,7 @@ internal static class FileLibrarySql
     internal const string ListNewestOfRoom = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.room_id = $11
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.room_id = $11
               AND o.purpose NOT IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile})
             ORDER BY o.created_at DESC, o.id DESC LIMIT $10
         {PageTail}
@@ -169,7 +189,7 @@ internal static class FileLibrarySql
     internal const string ListNewestOfSender = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.uploader_id = $11
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.uploader_id = $11
               AND o.purpose NOT IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile})
             ORDER BY o.created_at DESC, o.id DESC LIMIT $10
         {PageTail}
@@ -179,23 +199,21 @@ internal static class FileLibrarySql
     internal const string ListNewestOfRoomAndSender = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.room_id = $11 AND o.uploader_id = $12
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.room_id = $11 AND o.uploader_id = $12
               AND o.purpose NOT IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile})
             ORDER BY o.created_at DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.created_at DESC, p.id DESC;
         """;
 
-    // Channels are few beside 1-1 conversations: the first rows of each channel, merged, instead of a walk past every other
-    // file.
     internal const string ListNewestOfChannels = $"""
         {PageHead}
-            SELECT x.* FROM room AS c CROSS JOIN LATERAL (
-                SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-                WHERE {Held} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND o.room_id = c.id
-                ORDER BY o.created_at DESC, o.id DESC LIMIT $10) AS x
-            WHERE c.organization_id = $1 AND c.kind IN ({RoomKindPublicChannel}, {RoomKindPrivateChannel})
-            ORDER BY x.created_at DESC, x.id DESC LIMIT $10
+            SELECT {Picked} FROM storage_object AS o {Holders} {Place}
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid)
+              AND CASE WHEN o.room_id = ANY (ARRAY(SELECT c.id FROM room AS c WHERE c.organization_id = $1
+                                                   AND c.kind IN ({RoomKindPublicChannel}, {RoomKindPrivateChannel})))
+                       THEN true ELSE false END
+            ORDER BY o.created_at DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.created_at DESC, p.id DESC;
         """;
@@ -203,7 +221,19 @@ internal static class FileLibrarySql
     internal const string ListBiggest = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid)
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid)
+            ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
+        {PageTail}
+        ORDER BY p.size_bytes DESC, p.id DESC;
+        """;
+
+    // A file a message holds is never unused: the two anti-joins drop those before the holders are read one by one.
+    internal const string ListBiggestUnheld = $"""
+        {PageHead}
+            SELECT {Picked} FROM storage_object AS o {Holders} {Place}
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid)
+              AND NOT EXISTS (SELECT 1 FROM message AS held WHERE held.organization_id = $1 AND held.attachment_object_id = o.id)
+              AND NOT EXISTS (SELECT 1 FROM omni_message AS sent WHERE sent.organization_id = $1 AND sent.attachment_object_id = o.id)
             ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.size_bytes DESC, p.id DESC;
@@ -212,7 +242,7 @@ internal static class FileLibrarySql
     internal const string ListBiggestNotPictures = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.content_type NOT LIKE 'image/%'
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.content_type NOT LIKE 'image/%'
             ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.size_bytes DESC, p.id DESC;
@@ -221,7 +251,7 @@ internal static class FileLibrarySql
     internal const string ListBiggestOutsideRooms = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.room_id IS NULL AND o.purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.room_id IS NULL AND o.purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
             ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.size_bytes DESC, p.id DESC;
@@ -230,7 +260,7 @@ internal static class FileLibrarySql
     internal const string ListBiggestNotSent = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.purpose NOT IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.purpose NOT IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
             ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.size_bytes DESC, p.id DESC;
@@ -239,7 +269,7 @@ internal static class FileLibrarySql
     internal const string ListBiggestOfRoom = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.room_id = $11
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.room_id = $11
               AND o.purpose NOT IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile})
             ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
         {PageTail}
@@ -249,7 +279,7 @@ internal static class FileLibrarySql
     internal const string ListBiggestOfSender = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.uploader_id = $11
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.uploader_id = $11
               AND o.purpose NOT IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile})
             ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
         {PageTail}
@@ -259,23 +289,21 @@ internal static class FileLibrarySql
     internal const string ListBiggestOfRoomAndSender = $"""
         {PageHead}
             SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-            WHERE {Held} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.room_id = $11 AND o.uploader_id = $12
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.room_id = $11 AND o.uploader_id = $12
               AND o.purpose NOT IN ({StorageObjectPurposeDataExport}, {StorageObjectPurposeStaffRecordFile})
             ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.size_bytes DESC, p.id DESC;
         """;
 
-    // Channels are few beside 1-1 conversations: the first rows of each channel, merged, instead of a walk past every other
-    // file.
     internal const string ListBiggestOfChannels = $"""
         {PageHead}
-            SELECT x.* FROM room AS c CROSS JOIN LATERAL (
-                SELECT {Picked} FROM storage_object AS o {Holders} {Place}
-                WHERE {Held} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND o.room_id = c.id
-                ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10) AS x
-            WHERE c.organization_id = $1 AND c.kind IN ({RoomKindPublicChannel}, {RoomKindPrivateChannel})
-            ORDER BY x.size_bytes DESC, x.id DESC LIMIT $10
+            SELECT {Picked} FROM storage_object AS o {Holders} {Place}
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid)
+              AND CASE WHEN o.room_id = ANY (ARRAY(SELECT c.id FROM room AS c WHERE c.organization_id = $1
+                                                   AND c.kind IN ({RoomKindPublicChannel}, {RoomKindPrivateChannel})))
+                       THEN true ELSE false END
+            ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
         {PageTail}
         ORDER BY p.size_bytes DESC, p.id DESC;
         """;
@@ -297,26 +325,13 @@ internal static class FileLibrarySql
         ) AS p;
         """;
 
+    // For the transaction of the figures only.
+    internal const string SetFiguresMemory = "SELECT set_config('work_mem', '64MB', true);";
+
     // A file is counted once, for its oldest row that may be seen. $3 senders, $4 places. Row kinds: 1 totals by place and
     // file kind, 2 sender, 3 room or conversation. The holders are joined as sets here: every file is read.
     internal const string GetFigures = $"""
-        WITH chat AS (
-            SELECT DISTINCT ON (m.attachment_object_id) m.attachment_object_id AS object_id, m.room_id, m.sender_id,
-                   r.kind AS room_kind,
-                   (m.recalled_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > $2)
-                    AND m.seq > r.cleared_for_all_seq) AS visible
-            FROM message AS m JOIN room AS r ON r.organization_id = $1 AND r.id = m.room_id
-            WHERE m.organization_id = $1 AND m.attachment_object_id IS NOT NULL
-            ORDER BY m.attachment_object_id, visible DESC
-        ),
-        customer AS (
-            SELECT DISTINCT ON (x.attachment_object_id) x.attachment_object_id AS object_id, x.conversation_id,
-                   x.sender_member_id, x.direction, x.recalled_at IS NULL AS visible
-            FROM omni_message AS x
-            WHERE x.organization_id = $1 AND x.attachment_object_id IS NOT NULL
-            ORDER BY x.attachment_object_id, visible DESC
-        ),
-        avatar AS (
+        WITH avatar AS (
             SELECT avatar_object_id AS object_id FROM member WHERE organization_id = $1
             UNION SELECT cover_object_id FROM member WHERE organization_id = $1
             UNION SELECT avatar_object_id FROM room WHERE organization_id = $1
@@ -347,8 +362,17 @@ internal static class FileLibrarySql
                    CASE WHEN msg.visible IS NOT TRUE AND om.visible AND om.direction = {MessageDirectionInbound}
                         THEN om.conversation_id END AS customer_conversation_id
             FROM storage_object AS o
-            LEFT JOIN chat AS msg ON msg.object_id = o.id
-            LEFT JOIN customer AS om ON om.object_id = o.id
+            LEFT JOIN (
+                SELECT m.attachment_object_id AS object_id, m.room_id, m.sender_id, r.kind AS room_kind,
+                       (m.recalled_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > $2)
+                        AND m.seq > r.cleared_for_all_seq) AS visible
+                FROM message AS m JOIN room AS r ON r.organization_id = $1 AND r.id = m.room_id
+                WHERE m.organization_id = $1 AND m.attachment_object_id IS NOT NULL) AS msg ON msg.object_id = o.id
+            LEFT JOIN (
+                SELECT x.attachment_object_id AS object_id, x.conversation_id, x.sender_member_id, x.direction,
+                       x.recalled_at IS NULL AS visible
+                FROM omni_message AS x
+                WHERE x.organization_id = $1 AND x.attachment_object_id IS NOT NULL) AS om ON om.object_id = o.id
             LEFT JOIN avatar AS a ON a.object_id = o.id
             LEFT JOIN kept AS q ON q.object_id = o.id
             WHERE o.organization_id = $1 AND o.status = {StorageObjectStatusCommitted}

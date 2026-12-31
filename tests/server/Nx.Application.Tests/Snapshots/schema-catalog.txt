@@ -2138,6 +2138,7 @@ index | CREATE INDEX ix_staff_record_manager ON public.staff_record USING btree 
 index | CREATE INDEX ix_staff_record_name ON public.staff_record USING btree (organization_id, name_folded, id)
 index | CREATE INDEX ix_storage_object_chat_attachment ON public.storage_object USING btree (organization_id, committed_at, id) WHERE ((status = 2) AND (purpose = 4))
 index | CREATE INDEX ix_storage_object_library_not_picture ON public.storage_object USING btree (organization_id, created_at, id) WHERE ((status = 2) AND (content_type !~~ 'image/%'::text))
+index | CREATE INDEX ix_storage_object_library_not_picture_size ON public.storage_object USING btree (organization_id, size_bytes, id) WHERE ((status = 2) AND (content_type !~~ 'image/%'::text))
 index | CREATE INDEX ix_storage_object_library_not_sent ON public.storage_object USING btree (organization_id, created_at, id) WHERE ((status = 2) AND (purpose <> ALL (ARRAY[4, 5])))
 index | CREATE INDEX ix_storage_object_library_outside_room ON public.storage_object USING btree (organization_id, created_at, id) WHERE ((status = 2) AND (room_id IS NULL) AND (purpose = ANY (ARRAY[4, 5])))
 index | CREATE INDEX ix_storage_object_library_room ON public.storage_object USING btree (organization_id, room_id, created_at, id) WHERE (status = 2)

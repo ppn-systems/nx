@@ -196,6 +196,12 @@ public sealed class PostgresFileLibraryStore : IFileLibraryStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
+            // Every file is read: the joins and the one-row-per-file sort stay in memory instead of on disk.
+            using (NpgsqlCommand memory = new(FileLibrarySql.SetFiguresMemory, db.Connection, db.Transaction))
+            {
+                _ = await memory.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
             using NpgsqlCommand command = new(FileLibrarySql.GetFigures, db.Connection, db.Transaction);
             _ = command.Parameters.AddWithValue(organizationId.Value);
             _ = command.Parameters.AddWithValue(nowUtc.UtcDateTime);
@@ -279,6 +285,11 @@ public sealed class PostgresFileLibraryStore : IFileLibraryStore
         if (filter.Place is LibraryPlace.Profile or LibraryPlace.StaffRecord or LibraryPlace.DataExport)
         {
             return biggest ? FileLibrarySql.ListBiggestNotSent : FileLibrarySql.ListNewestNotSent;
+        }
+
+        if (filter.Place == LibraryPlace.Unused)
+        {
+            return biggest ? FileLibrarySql.ListBiggestUnheld : FileLibrarySql.ListNewestUnheld;
         }
 
         if (filter.Kind is LibraryFileKind.Video or LibraryFileKind.Audio or LibraryFileKind.Document)

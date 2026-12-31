@@ -53,6 +53,7 @@ public sealed partial class SqlTenantIsolationGuardTests
         ["StaffRecordSql.SearchPattern"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["StaffRecordSql.LeftExpression"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["FollowUpSql.IsOpen"] = "Predicate fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
+        ["FileLibrarySql.SetFiguresMemory"] = "Transaction-local memory limit; reads and writes no tenant rows.",
         ["FileLibrarySql.Kind"] = "Expression fragment, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
         ["FileLibrarySql.Picked"] = "Column list, not a statement: every statement embedding it is scoped by organization_id and is checked here.",
     };

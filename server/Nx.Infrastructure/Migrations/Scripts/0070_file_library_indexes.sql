@@ -24,6 +24,10 @@ CREATE INDEX IF NOT EXISTS ix_storage_object_library_not_picture
     ON storage_object (organization_id, created_at, id)
     WHERE status = 2 AND content_type NOT LIKE 'image/%';
 
+CREATE INDEX IF NOT EXISTS ix_storage_object_library_not_picture_size
+    ON storage_object (organization_id, size_bytes, id)
+    WHERE status = 2 AND content_type NOT LIKE 'image/%';
+
 CREATE INDEX IF NOT EXISTS ix_storage_object_library_outside_room
     ON storage_object (organization_id, created_at, id)
     WHERE status = 2 AND room_id IS NULL AND purpose IN (4, 5);
