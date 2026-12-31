@@ -2187,9 +2187,6 @@ public sealed partial class LocalizationService
     /// <summary>Localized automation name: clear formatting.</summary>
     public string FormatClearButton => this.Get(nameof(this.FormatClearButton));
 
-    /// <summary>Localized automation name: switch between customer reply and internal note.</summary>
-    public string ToggleReplyModeButton => this.Get(nameof(this.ToggleReplyModeButton));
-
     /// <summary>Localized automation name: screenshot options.</summary>
     public string ScreenshotOptionsButton => this.Get(nameof(this.ScreenshotOptionsButton));
 
@@ -2653,4 +2650,10 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized <c>PipelineConfirmArchive</c>.</summary>
     public string PipelineConfirmArchive => this.Get(nameof(this.PipelineConfirmArchive));
+
+    /// <summary>Localized mode of the composer: the text goes to the customer.</summary>
+    public string ReplyModeCustomer => this.Get(nameof(this.ReplyModeCustomer));
+
+    /// <summary>Localized screen-reader state of the chosen composer mode.</summary>
+    public string ReplyModeSelected => this.Get(nameof(this.ReplyModeSelected));
 }
