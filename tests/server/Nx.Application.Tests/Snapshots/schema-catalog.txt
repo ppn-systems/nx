@@ -134,6 +134,8 @@ column | message.attachment_count smallint notnull=true gen= ident= default=0 co
 column | message.attachment_file_name text notnull=true gen= ident= default=''::text collation="default"
 column | message.attachment_height integer notnull=true gen= ident= default=0 collation=-
 column | message.attachment_object_id uuid notnull=false gen= ident= default= collation=-
+column | message.attachment_removed_at timestamp with time zone notnull=false gen= ident= default= collation=-
+column | message.attachment_removed_by uuid notnull=false gen= ident= default= collation=-
 column | message.attachment_size_bytes bigint notnull=true gen= ident= default=0 collation=-
 column | message.attachment_width integer notnull=true gen= ident= default=0 collation=-
 column | message.body text notnull=false gen= ident= default= collation="default"

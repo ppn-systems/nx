@@ -30,14 +30,9 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     string ScopeKey { get; }
 
     /// <summary>
-    /// Raised after a committed write that left files no stored message names, on the thread that wrote. A store that
-    /// tracks no files never raises it.
+    /// Raised after a committed write that left files no stored message names, on the thread that wrote.
     /// </summary>
-    event Action<ReleasedFiles>? FilesReleased
-    {
-        add { }
-        remove { }
-    }
+    event Action<ReleasedFiles>? FilesReleased;
 
     /// <summary>
     /// Loads all rooms ordered by last activity descending. A stored internal room holds no preview of a message that

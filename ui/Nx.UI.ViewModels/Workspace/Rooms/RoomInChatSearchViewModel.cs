@@ -61,7 +61,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         IActiveRoomContext room,
         MessageJumpCoordinator jump,
         Func<IReadOnlyList<ConversationMemberItem>> members,
-        Func<Guid, RemovedFileKind> removedFileOf)
+        Func<Guid, RemovedFileKind>? removedFileOf = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -69,8 +69,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(jump);
         ArgumentNullException.ThrowIfNull(members);
-        ArgumentNullException.ThrowIfNull(removedFileOf);
-        _removedFileOf = removedFileOf;
+        _removedFileOf = removedFileOf ?? (static _ => RemovedFileKind.None);
         _session = session;
         _loc = localization;
         _time = time;

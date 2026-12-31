@@ -369,6 +369,12 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Action<string>? Sink { get; set; }
 
+    public event Action<ReleasedFiles>? FilesReleased
+    {
+        add => _inner.FilesReleased += value;
+        remove => _inner.FilesReleased -= value;
+    }
+
     public bool ThrowOnUpsertRoom { get; set; }
 
     /// <summary>A write that removes messages fails, as on a full disk.</summary>

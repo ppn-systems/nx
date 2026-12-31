@@ -59,7 +59,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         Func<Guid, bool> isRoomGone,
         IUIDispatcher dispatcher,
         Func<Guid, bool> isMessageOver,
-        Func<Guid, RemovedFileKind> removedFileOf)
+        Func<Guid, RemovedFileKind>? removedFileOf = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -74,9 +74,8 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ArgumentNullException.ThrowIfNull(isRoomGone);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(isMessageOver);
-        ArgumentNullException.ThrowIfNull(removedFileOf);
         _isMessageOver = isMessageOver;
-        _removedFileOf = removedFileOf;
+        _removedFileOf = removedFileOf ?? (static _ => RemovedFileKind.None);
         _isRoomBlocked = isRoomBlocked;
         _isRoomGone = isRoomGone;
         _dispatcher = dispatcher;

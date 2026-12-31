@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.ViewModels.Workspace;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -48,6 +49,8 @@ public sealed class RoomPhotoViewerAdapterTests
         public bool HasMessageList { get; set; } = true;
 
         public List<byte[]> Copied { get; } = [];
+
+        public Dictionary<Guid, RemovedFileKind> RemovedFiles { get; } = [];
 
         public List<(Guid MessageId, IReadOnlyList<ReactionSummaryItem> Updated)> Toggled { get; } = [];
 
@@ -93,7 +96,8 @@ public sealed class RoomPhotoViewerAdapterTests
                 roomId => this.Context.ActiveRoom is { BlocksSharing: true } shown && shown.RoomId == roomId,
                 _ => false,
                 Substitute.For<IUIDispatcher>(),
-                _ => false);
+                _ => false,
+                id => this.RemovedFiles.GetValueOrDefault(id));
         }
 
         public ChatMessageItem Add(
@@ -123,6 +127,35 @@ public sealed class RoomPhotoViewerAdapterTests
             this.Messages.Add(msg);
             return msg;
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Refresh_PictureRemovedByAnAdministrator_PutsTheNoticeInItsPlace(bool isRowHeld)
+    {
+        Harness h = new();
+        ChatMessageItem msg = h.Add(bytes: [1, 2, 3]);
+        h.Adapter.Open(msg.MessageId);
+        if (!isRowHeld)
+        {
+            h.Messages.Clear();
+        }
+
+        h.RemovedFiles[msg.MessageId] = RemovedFileKind.Picture;
+        // Every action of the viewer looks at the room again first.
+        h.Adapter.Viewer.UseExternalWindow = true;
+        await h.Adapter.Viewer.ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        PhotoFilmstripItemViewModel shown = Assert.IsType<PhotoFilmstripItemViewModel>(h.Adapter.Viewer.SelectedPhoto);
+        Assert.True(h.Adapter.Viewer.IsOpen);
+        Assert.Equal((true, false, false), (shown.IsRemoved, shown.HasImageBytes, shown.HasThumbnail));
+        Assert.Equal(h.Loc.Get("PictureRemovedByAdministrator"), shown.PlaceholderText);
+        await h.Adapter.Viewer.CopyImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+        h.Adapter.Viewer.SharePhotoCommand.Execute(null);
+        Assert.Empty(h.Copied);
+        Assert.Empty(h.Shared);
+        Assert.True(h.Adapter.Viewer.IsOpen);
     }
 
     [Fact]

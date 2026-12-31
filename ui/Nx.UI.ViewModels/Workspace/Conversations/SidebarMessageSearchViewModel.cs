@@ -50,7 +50,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         MessageJumpCoordinator jump,
         Func<Guid, ConversationRoomItem?> findRoom,
         Func<WorkspaceSection> activeSection,
-        Func<Guid, RemovedFileKind> removedFileOf)
+        Func<Guid, RemovedFileKind>? removedFileOf = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -58,8 +58,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(jump);
         ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(activeSection);
-        ArgumentNullException.ThrowIfNull(removedFileOf);
-        _removedFileOf = removedFileOf;
+        _removedFileOf = removedFileOf ?? (static _ => RemovedFileKind.None);
         _session = session;
         _loc = localization;
         _time = time;
