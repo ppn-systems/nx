@@ -597,6 +597,12 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             _ = this.EvaluateIdleLock();
         }
 
+        // After both: nothing of what a new connection brings arrives before the data closed or the lock stands.
+        if (isInFront)
+        {
+            this.CheckConnections();
+        }
+
         this.IsAppInFront = isInFront;
         this.TellWhoIsInView();
         _pictures.SetInFront(isInFront);

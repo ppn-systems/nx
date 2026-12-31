@@ -21,4 +21,10 @@ public interface ISocketConnection : IAsyncDisposable
 
     /// <summary>Connects over WebSocket, completes the X25519 handshake, and negotiates WireHello.</summary>
     Task<WireHelloOutcome> ConnectAndNegotiateAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Sends a ping on the negotiated connection, beside whatever else is under way, and waits for its pong.
+    /// <see langword="false"/> when there is no connection or no pong came within <paramref name="limit"/>.
+    /// </summary>
+    Task<bool> PingAsync(TimeSpan limit, CancellationToken ct = default);
 }

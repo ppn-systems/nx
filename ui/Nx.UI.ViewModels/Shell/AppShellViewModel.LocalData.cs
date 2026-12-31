@@ -33,6 +33,7 @@ public sealed partial class AppShellViewModel
     private static readonly TimeSpan s_storeWait = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_leastPause = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan s_authenticationLook = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan s_checkSpacing = TimeSpan.FromSeconds(5);
 
     private readonly Dictionary<string, HeldAccount> _closed = new(StringComparer.Ordinal);
 
@@ -535,6 +536,35 @@ public sealed partial class AppShellViewModel
         }
     }
 
+    // A return to the app looks at every connection now, not at the end of its wait. An account that is being closed
+    // is left alone; one without a session waits for its next restore, and that wait ends.
+    private void CheckConnections()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        IEnumerable<IWorkspaceSession?> sessions = _scopes.Scopes
+            .Where(scope => !_closed.ContainsKey(scope.ScopeKey))
+            .Select(static scope => (IWorkspaceSession?)scope.Workspace.Session)
+            .Concat(_closed.Values.Select(static account => account.Session))
+            .Concat(_waitingForGate);
+        foreach (IConnectionCheckWorkspaceSession session in sessions.OfType<IConnectionCheckWorkspaceSession>().ToArray())
+        {
+            session.CheckConnectionNow();
+        }
+
+        foreach (HeldAccount account in _closed.Values)
+        {
+            if (account.Session is null && (account.CheckedAt is not { } last || this.Since(last) >= s_checkSpacing))
+            {
+                account.CheckedAt = this.MarkNow();
+                _ = account.Check?.TrySetResult();
+            }
+        }
+    }
+
     // Drafts and unsent messages are written first; then the workspace, the session with its store and the value go, and
     // the stored sign-in is resumed as at start.
     private async Task CloseAccountAsync(WorkspaceScope scope)
@@ -600,7 +630,12 @@ public sealed partial class AppShellViewModel
             {
                 try
                 {
-                    await Task.Delay(this.PauseBefore(restore, faults - 1), _time, account.Cancel.Token).ConfigureAwait(true);
+                    account.Check = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    await account.Check.Task.WaitAsync(this.PauseBefore(restore, faults - 1), _time, account.Cancel.Token).ConfigureAwait(true);
+                }
+                catch (TimeoutException)
+                {
+                    // The pause is over.
                 }
                 catch (OperationCanceledException)
                 {
@@ -684,6 +719,11 @@ public sealed partial class AppShellViewModel
         public bool IsSignedOut { get; set; }
 
         public CancellationTokenSource Cancel { get; } = new();
+
+        /// <summary>Ends the pause before the next restore.</summary>
+        public TaskCompletionSource? Check { get; set; }
+
+        public AliveMark? CheckedAt { get; set; }
 
         public Action? Ended { get; set; }
 
