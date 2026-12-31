@@ -9,12 +9,12 @@ using System.IO;
 using System.Resources;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using Nx.Contracts.Tests;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Showcase;
 using Xunit;
-using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Text;
 
@@ -93,8 +93,7 @@ public sealed partial class LocalizationResxTests
     [Fact]
     public void NoAxamlViews_ContainHardcodedVietnameseText()
     {
-        string repoRoot = RepositoryFolder.Root;
-        string componentsDir = Path.Combine(repoRoot, "ui", "Nx.UI.Components");
+        string componentsDir = RepositoryFiles.PathOf("ui/Nx.UI.Components");
         List<string> violations = [];
 
         foreach (string file in Directory.EnumerateFiles(componentsDir, "*.axaml", SearchOption.AllDirectories))
@@ -109,7 +108,7 @@ public sealed partial class LocalizationResxTests
             string content = XmlCommentRegex().Replace(File.ReadAllText(file), string.Empty);
             if (VietnameseDiacriticRegex().IsMatch(content))
             {
-                violations.Add(Path.GetRelativePath(repoRoot, file).Replace('\\', '/'));
+                violations.Add(RepositoryFiles.Relative(file));
             }
         }
 
@@ -121,14 +120,13 @@ public sealed partial class LocalizationResxTests
     [Fact]
     public void NoViewModelsComponentsOrShell_ContainHardcodedVietnameseStrings()
     {
-        string repoRoot = RepositoryFolder.Root;
         string[] targetDirs =
         [
-            Path.Combine(repoRoot, "ui", "Nx.UI.ViewModels"),
-            Path.Combine(repoRoot, "ui", "Nx.UI.Components"),
-            Path.Combine(repoRoot, "ui", "Nx.UI.Core", "Text"),
-            Path.Combine(repoRoot, "ui", "Nx.UI.Core", "Localization"),
-            Path.Combine(repoRoot, "app", "Nx.Shell"),
+            RepositoryFiles.PathOf("ui/Nx.UI.ViewModels"),
+            RepositoryFiles.PathOf("ui/Nx.UI.Components"),
+            RepositoryFiles.PathOf("ui/Nx.UI.Core/Text"),
+            RepositoryFiles.PathOf("ui/Nx.UI.Core/Localization"),
+            RepositoryFiles.PathOf("app/Nx.Shell"),
         ];
 
         List<string> violations = [];
@@ -146,7 +144,7 @@ public sealed partial class LocalizationResxTests
 
                 if (VietnameseDiacriticRegex().IsMatch(File.ReadAllText(file)))
                 {
-                    violations.Add(Path.GetRelativePath(repoRoot, file).Replace('\\', '/'));
+                    violations.Add(RepositoryFiles.Relative(file));
                 }
             }
         }

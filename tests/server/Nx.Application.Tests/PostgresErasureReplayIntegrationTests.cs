@@ -19,6 +19,7 @@ using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Tests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Infrastructure.Migrations;
@@ -236,19 +237,12 @@ public sealed class PostgresErasureReplayIntegrationTests : IAsyncLifetime
 
     private static string CopyBuildContext()
     {
-        DirectoryInfo? root = new(AppContext.BaseDirectory);
-        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Nx.sln")))
-        {
-            root = root.Parent;
-        }
-
-        Assert.NotNull(root);
         string context = Directory.CreateTempSubdirectory("nx-db-backup-").FullName;
         foreach (string file in new[] { "deploy/docker/db-backup.Dockerfile", "deploy/backup/backup.sh", "deploy/backup/check-config.sh" })
         {
             string target = Path.Combine(context, file);
             _ = Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(Path.Combine(root.FullName, file), target);
+            File.Copy(RepositoryFiles.PathOf(file), target);
         }
 
         return context;

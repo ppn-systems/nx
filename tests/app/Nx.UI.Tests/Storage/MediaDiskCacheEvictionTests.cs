@@ -9,10 +9,10 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Tests;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Storage;
 using Xunit;
-using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Storage;
 
@@ -203,7 +203,7 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
     private static string[] FilesContaining(string call)
     {
         return [.. s_productionFolders
-            .SelectMany(folder => Directory.EnumerateFiles(Path.Combine(RepositoryFolder.Root, folder), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(folder => Directory.EnumerateFiles(RepositoryFiles.PathOf(folder), "*.cs", SearchOption.AllDirectories))
             .Where(file => File.ReadAllText(file).Contains(call, StringComparison.Ordinal))
             .Select(static file => Path.GetFileName(file))];
     }

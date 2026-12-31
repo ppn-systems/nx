@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Nx.Shell.Services.Omnichannel;
+using Nx.Contracts.Tests;
 using Xunit;
 
 namespace Nx.UI.Tests.Theme;
@@ -32,7 +33,7 @@ public sealed partial class ThemeKeyTests
         HashSet<string> used = new(StringComparer.Ordinal);
         foreach (string layer in (string[])["ui", "app"])
         {
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(palette.Root, layer), "*.*", SearchOption.AllDirectories))
+            foreach (string file in Directory.EnumerateFiles(RepositoryFiles.PathOf(layer), "*.*", SearchOption.AllDirectories))
             {
                 string path = file.Replace('\\', '/');
                 if ((!path.EndsWith(".axaml", StringComparison.Ordinal) && !path.EndsWith(".cs", StringComparison.Ordinal))

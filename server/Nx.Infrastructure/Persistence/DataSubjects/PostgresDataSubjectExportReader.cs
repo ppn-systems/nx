@@ -637,6 +637,28 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
                 r.IsDBNull(9) ? null : r.GetFieldValue<DateTimeOffset>(9)),
             ct);
 
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactFriendRequest>> ListExportContactFriendRequestsAsync(OrganizationId organizationId, Guid[] conversationIds, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default)
+        => DataSubjectRows.ReadRowsAsync(
+            _dataSource,
+            organizationId,
+            DataSubjectSql.ListExportContactFriendRequests,
+            cmd =>
+            {
+                _ = cmd.Parameters.AddWithValue(organizationId.Value);
+                _ = cmd.Parameters.AddWithValue(conversationIds);
+                _ = cmd.Parameters.AddWithValue(afterConversationId);
+                _ = cmd.Parameters.AddWithValue(afterSeq);
+                _ = cmd.Parameters.AddWithValue(limit);
+            },
+            static r => new DataSubjectExportContactFriendRequest(
+                r.GetGuid(0),
+                r.GetInt64(1),
+                r.GetInt16(2),
+                r.GetFieldValue<DateTimeOffset>(3),
+                r.IsDBNull(4) ? null : r.GetFieldValue<DateTimeOffset>(4)),
+            ct);
+
     private static DataSubjectExportProfile MapProfile(NpgsqlDataReader r)
         => new(
             r.GetGuid(0),

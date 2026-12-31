@@ -326,6 +326,9 @@ public sealed class OmnichannelInboundRetryIntegrationTests : IAsyncLifetime
             Volatile.Write(ref _remainingFailures, 0);
             return inner.ApplyInboundMessageAsync(organizationId, input, ct);
         }
+
+        public Task<ApplyInboundResult> ApplyFriendEventAsync(OrganizationId organizationId, InboundFriendEventInput input, CancellationToken ct = default)
+            => inner.ApplyFriendEventAsync(organizationId, input, ct);
     }
 
     private readonly record struct LogEntry(int EventId, string Text);

@@ -28,6 +28,35 @@ internal static class InboundMessageMapper
         return Guid.Empty;
     }
 
+    /// <summary>Builds the input of a friend event; <paramref name="payload"/> has <see cref="InboundEventPayload.Friend"/>.</summary>
+    public static InboundFriendEventInput MapFriend(Guid channelAccountId, InboundEventPayload payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        InboundEventFriend friend = payload.Friend ?? throw new ArgumentException("The payload is no friend event.", nameof(payload));
+        ChannelFriendEventKind kind = (ChannelFriendEventKind)friend.Kind;
+        string body = string.Empty;
+        if (kind == ChannelFriendEventKind.Requested)
+        {
+            body = string.IsNullOrWhiteSpace(payload.Text) ? MessagePlaceholders.FriendRequest : Cut(payload.Text);
+        }
+
+        return new InboundFriendEventInput(
+            channelAccountId,
+            payload.ThreadId,
+            kind,
+            (ChannelFriendActor)friend.Actor,
+            body,
+            string.IsNullOrEmpty(friend.ControlId) ? null : friend.ControlId,
+            payload.TimestampMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(payload.TimestampMs) : null);
+    }
+
+    private static string Cut(string greeting)
+    {
+        int length = Math.Min(greeting.Length, ChannelFriendInvitePolicy.MaxGreetingChars);
+        // A surrogate pair is never split.
+        return length < greeting.Length && char.IsHighSurrogate(greeting[length - 1]) ? greeting[..(length - 1)] : greeting[..length];
+    }
+
     /// <summary>
     /// Builds the input; a source URL is never copied. <paramref name="media"/> is the verified <c>OmniMedia</c> object of the
     /// organization, or <see langword="null"/> when the payload has none or it could not be verified (the placeholder body is kept

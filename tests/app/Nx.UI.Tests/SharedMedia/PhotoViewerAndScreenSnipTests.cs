@@ -18,6 +18,7 @@ using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
+using Nx.Contracts.Tests;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Windows;
@@ -82,7 +83,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
     [Fact]
     public void AllAxamlDynamicResources_AreDefinedInThemeResourcesOrIcons()
     {
-        string componentsDir = Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components");
+        string componentsDir = RepositoryFiles.PathOf("ui/Nx.UI.Components");
         HashSet<string> definedKeys = new(StringComparer.Ordinal);
 
         foreach (string themeFile in Directory.EnumerateFiles(Path.Combine(componentsDir, "Themes"), "*.axaml"))
@@ -110,7 +111,7 @@ public sealed partial class PhotoViewerAndScreenSnipTests
                 string key = m.Groups[1].Value;
                 if (!definedKeys.Contains(key))
                 {
-                    missing.Add($"{Path.GetRelativePath(RepositoryFolder.Root, axamlFile).Replace('\\', '/')}: {key}");
+                    missing.Add($"{RepositoryFiles.Relative(axamlFile)}: {key}");
                 }
             }
         }

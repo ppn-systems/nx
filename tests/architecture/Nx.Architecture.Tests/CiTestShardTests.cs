@@ -194,7 +194,7 @@ public sealed partial class CiTestShardTests
         Assert.Contains("\n    needs: [gate]\n", WorkflowFile.Job(workflow, Report), StringComparison.Ordinal);
         Assert.All(flags.Values, static flag => Assert.NotEmpty(flag));
         Assert.Equal(
-            ("code", "server", "client", "windows_all", "client"),
+            ("code", "server", "client", "windows_all", "windows_client"),
             (flags["test"], flags["test-server"], flags["test-ui"], flags["windows"], flags["windows-client"]));
 
         Dictionary<string, string> succeeded = jobs.Append("changes").ToDictionary(static key => key, static _ => "success", StringComparer.Ordinal);
@@ -202,6 +202,7 @@ public sealed partial class CiTestShardTests
         Assert.Equal(0, RunGate(gate, everything, succeeded));
         Assert.Equal(0, RunGate(gate, [], jobs.ToDictionary(static key => key, static _ => "skipped", StringComparer.Ordinal), changes: "success"));
         Assert.Equal(1, RunGate(gate, everything, succeeded, changes: "failure"));
+        Assert.All(["tests", "shell"], output => Assert.Equal((output, 1), (output, RunGate(gate, everything, succeeded, empty: output))));
 
         // Each flag alone: a job is wanted by its own flag and by no other.
         foreach (string flag in everything)
@@ -361,7 +362,7 @@ public sealed partial class CiTestShardTests
     [GeneratedRegex(@"\n        shell: bash\n        env:\n          PROJECTS: >-\n(?<projects>(?: {12}tests/\S+\.csproj\n)+)        run: python -I scripts/test-in-parts\.py (?<filter>--without-integration )?\$PROJECTS\n\n*$", RegexOptions.CultureInvariant)]
     private static partial Regex ScriptStep();
 
-    [GeneratedRegex(@"\n        if: matrix\.shard == '(?<shard>[^']+)'\n", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\n        if: matrix\.shard == '(?<shard>[^']+)'(?: && contains\(needs\.changes\.outputs\.shell, ',[a-z-]+,'\))?\n", RegexOptions.CultureInvariant)]
     private static partial Regex ShardCondition();
 
     [GeneratedRegex(@"\n    if: needs\.changes\.outputs\.(?<flag>\w+) == 'true'\n", RegexOptions.CultureInvariant)]
