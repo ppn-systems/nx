@@ -11,6 +11,8 @@ using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Messages.S2C;
+using Nx.Contracts.Omnichannel.Polls.C2S;
+using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Socket.Abstractions;
 
 namespace Nx.Socket.Omnichannel;
@@ -179,5 +181,69 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
             w.SenderProviderUserId ?? string.Empty,
             w.SenderDisplayName ?? string.Empty,
             w.ModSeq,
-            w.FailureReason);
+            w.FailureReason,
+            CopyChannelPoll(w.Poll));
+
+    internal static ChannelPollSnapshot? CopyChannelPoll(ChannelPollWire? w)
+    {
+        if (w is null || !w.HasPoll)
+        {
+            return null;
+        }
+
+        string[] texts = w.Options ?? [];
+        int[] counts = w.Counts ?? [];
+        bool[] chosen = w.Chosen ?? [];
+        ChannelPollOptionSnapshot[] options = new ChannelPollOptionSnapshot[Math.Min(texts.Length, Math.Min(counts.Length, chosen.Length))];
+        for (int i = 0; i < options.Length; i++)
+        {
+            options[i] = new ChannelPollOptionSnapshot(texts[i] ?? string.Empty, counts[i], chosen[i]);
+        }
+
+        return new ChannelPollSnapshot(
+            options,
+            w.OptionsCut,
+            w.Multiple,
+            w.Anonymous,
+            w.ResultHidden,
+            w.IsOwn,
+            w.IsClosed,
+            w.IsOutdated,
+            w.ClosesAtUnixMs,
+            w.RefreshedAtUnixMs,
+            w.Version);
+    }
+
+    public Task<RefreshChannelPollOutcome> RefreshChannelPollAsync(Guid conversationId, Guid messageId, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<RefreshChannelPoll, RefreshChannelPollReply, RefreshChannelPollOutcome>(
+            req => PopulateRefreshChannelPoll(req, conversationId, messageId),
+            static reply => CopyRefreshChannelPoll(reply),
+            ct);
+
+    internal static void PopulateRefreshChannelPoll(RefreshChannelPoll req, Guid conversationId, Guid messageId)
+    {
+        req.ConversationId = conversationId;
+        req.MessageId = messageId;
+    }
+
+    internal static RefreshChannelPollOutcome CopyRefreshChannelPoll(RefreshChannelPollReply reply)
+        => new(reply.Status, reply.CommandId, CopyChannelPoll(reply.Poll));
+
+    public IDisposable SubscribeChannelPollChanged(Action<ChannelPollChangedSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _channel.Subscribe<ChannelPollChangedEvent>(pkt =>
+        {
+            if (CopyChannelPoll(pkt.Poll) is { } poll)
+            {
+                callback(new ChannelPollChangedSnapshot(pkt.ConversationId, pkt.MessageId, poll));
+            }
+        });
+    }
+
+    public IDisposable SubscribeChannelPollReadFinished(Action<ChannelPollReadFinishedSnapshot> callback)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        return _channel.Subscribe<ChannelPollReadFinishedEvent>(pkt => callback(new ChannelPollReadFinishedSnapshot(pkt.CommandId, pkt.Outcome)));
+    }
 }

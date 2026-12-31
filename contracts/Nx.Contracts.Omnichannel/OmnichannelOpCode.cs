@@ -368,6 +368,12 @@ public static class OmnichannelOpCode
     /// <summary>Client request putting the shared pipelines, or the caller's own, in a new order. Replies with <c>MutationResult</c>.</summary>
     public const ushort ReorderDealPipelines = 0x4107;
 
+    /// <summary>Client request reading the results of a channel poll from the provider.</summary>
+    public const ushort RefreshChannelPoll = 0x4110;
+
+    /// <summary>Reply to <c>RefreshChannelPoll</c>.</summary>
+    public const ushort RefreshChannelPollReply = 0x4111;
+
     /// <summary>Unsolicited server push reporting QR login progress.</summary>
     public const ushort QrLoginUpdatedEvent = 0x4800;
 
@@ -415,4 +421,10 @@ public static class OmnichannelOpCode
 
     /// <summary>Unsolicited server push telling a member that a follow-up is due.</summary>
     public const ushort FollowUpDueEvent = 0x4819;
+
+    /// <summary>Server push of a changed channel poll, to everyone who sees the conversation.</summary>
+    public const ushort ChannelPollChangedEvent = 0x4820;
+
+    /// <summary>Server push to the requester when a provider read of a poll finished.</summary>
+    public const ushort ChannelPollReadFinishedEvent = 0x4821;
 }

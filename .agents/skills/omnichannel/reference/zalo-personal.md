@@ -45,6 +45,15 @@ All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Runtime/
 - The participants list is derived from senders of stored group messages. It is not the provider's roster, and it is never persisted or logged by clients.
 - Seen is sent to the provider only when the assignee's read position passes an inbound message, never on receipt and never for a supervisor who is only browsing.
 
+## Polls of a group
+
+- A `group.poll` message carries the question and the poll's id, not the options. Every vote is another `group.poll`: a known poll never makes a second row or unread mark.
+- The sender of a vote message is the voter. The connector drops the id and the name before anything is stored.
+- Results are read only when an agent asks: one read per poll in 60 s, six per account in a minute.
+- An answer without options is a failed read: the library returns an empty poll, not an error, when Zalo sends no data.
+- Host switches, off until the owner verified them on a real account: `NX_CHANNEL_POLL_READ_ENABLED`, `NX_CHANNEL_POLL_ACTIONS_ENABLED`.
+- Never used: `SharePollAsync`, `GetGroupBoardListAsync`, the voters of a poll's detail.
+
 ## Personal data
 
 Group senders are covered by export and anonymisation (see `identity-and-privacy`). A new stored field that holds a sender name, a phone number or a provider user id needs the same coverage and the same log and audit tests.

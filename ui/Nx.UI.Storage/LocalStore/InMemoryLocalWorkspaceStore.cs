@@ -224,6 +224,23 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(poll);
+        lock (_lock)
+        {
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows)
+                && rows.TryGetValue(messageId, out StoredMessage? stored)
+                && stored.Message is { IsRecalled: false, ChannelPoll: { } held })
+            {
+                rows[messageId] = stored with { Message = stored.Message with { ChannelPoll = ChannelPollItem.Merge(held, poll) } };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(message);

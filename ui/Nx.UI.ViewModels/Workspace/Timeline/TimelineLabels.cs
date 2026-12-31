@@ -44,6 +44,9 @@ public sealed class TimelineLabels
     /// <summary>The strings of a poll card.</summary>
     public required PollLabels Poll { get; init; }
 
+    /// <summary>The strings of the card of a platform poll.</summary>
+    public required ChannelPollLabels ChannelPoll { get; init; }
+
     /// <summary>Localized <c>ShareTooltip</c> text.</summary>
     public required string ShareTooltip { get; init; }
 
@@ -154,6 +157,7 @@ public sealed class TimelineLabels
             QuickReactAccessibleName = loc.Get("QuickReactThumbAccessibleName"),
             InternalNotePrefix = loc.Get("InternalNoteCardPrefix"),
             Poll = PollLabels.Create(loc),
+            ChannelPoll = ChannelPollLabels.Create(loc),
             ShareTooltip = loc.Get("ShareMessageTooltip"),
             MoreActionsTooltip = loc.Get("MoreMessageActionsTooltip"),
             CopyText = loc.Get("MessageActionCopyText"),

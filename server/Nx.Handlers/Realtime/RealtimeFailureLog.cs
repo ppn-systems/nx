@@ -43,6 +43,7 @@ internal enum RealtimeOperation
     PasswordGateReleased,
     RoomMembersChanged,
     DealsChanged, DealStagesChanged,
+    ChannelPollChanged, ChannelPollReadFinished,
 }
 
 /// <summary>

@@ -192,6 +192,10 @@ internal sealed class RoomStateCache
     public bool UpdateMessagePoll(Guid roomId, Guid messageId, PollItem poll)
         => _timelines.UpdateMessagePoll(roomId, messageId, poll);
 
+    /// <summary>Shows a newer state of a held message's platform poll; false when nothing held changed.</summary>
+    public bool UpdateMessageChannelPoll(Guid roomId, Guid messageId, ChannelPollItem poll)
+        => _timelines.UpdateMessageChannelPoll(roomId, messageId, poll);
+
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
         => _timelines.UpdateMessageReactions(roomId, messageId, updated);
 

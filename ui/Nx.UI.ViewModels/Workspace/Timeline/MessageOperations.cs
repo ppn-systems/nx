@@ -100,6 +100,34 @@ internal sealed class MessageOperations(
     }
 
     /// <summary>Sends the member's choice. The card changes when the server's state arrives.</summary>
+    // The one request a platform poll ever makes. The new state comes through the session's event.
+    internal async Task RefreshChannelPollAsync(Guid roomId, Guid messageId, ChannelPollReadState state, int version)
+    {
+        if (state.IsReading)
+        {
+            return;
+        }
+
+        state.Start();
+        ChannelPollReadNotice notice = ChannelPollReadNotice.Failed;
+        try
+        {
+            ChannelPollRefresh answer = await session.RefreshChannelPollAsync(roomId, messageId).ConfigureAwait(true);
+            if (answer.Status == OpStatus.RateLimited || (answer.Status == OpStatus.Ok && answer.Finished is null))
+            {
+                notice = ChannelPollReadNotice.TooSoon;
+            }
+            else if (answer.Finished is { } finished && await finished.ConfigureAwait(true))
+            {
+                notice = ChannelPollReadNotice.None;
+            }
+        }
+        finally
+        {
+            state.Finish(notice, version);
+        }
+    }
+
     internal Task<bool> VotePollAsync(Guid roomId, Guid messageId, int optionMask)
         => this.ChangePollAsync(roomId, messageId, () => session.VotePollAsync(roomId, messageId, optionMask));
 

@@ -97,6 +97,17 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             // The conversation's own contact: a merge committed while this waited for the lock has moved it.
             contactId = conversation.ContactId;
 
+            // A later event of a known poll (a vote, the end of it) is no message. The poll's own message again is a replay.
+            if (input.Poll is { } known
+                && await MarkKnownPollAsync(session, organizationId, conversationId, known, input.ProviderMessageId, sentAt, ct).ConfigureAwait(false) is { } of)
+            {
+                await session.CommitAsync(ct).ConfigureAwait(false);
+                return new ApplyInboundResult(false, conversationId, of.Seq, of.MessageId, InboundPlacement.Appended, false, input.Kind, input.IsSelf);
+            }
+
+            // A vote on a poll Nx never saw places the card: one unread mark, but nobody waits for an answer to it.
+            bool customerWrote = !input.IsSelf && input.Poll is not { Created: false };
+
             InboundPlacementDecision placement = InboundPlacementPolicy.Decide(
                 sentAt,
                 lastSeq > 0 ? await ReadFirstStoredEdgeAsync(session, organizationId, conversationId, ct).ConfigureAwait(false) : null);
@@ -163,11 +174,22 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 return new ApplyInboundResult(false, conversationId, replaySeq, replayId, InboundPlacement.Appended, false, input.Kind, input.IsSelf);
             }
 
+            if (input.Poll is { } poll)
+            {
+                using NpgsqlCommand mirror = new(ChannelPollSql.Insert, session.Connection, session.Transaction);
+                Add(mirror, organizationId.Value);
+                Add(mirror, conversationId);
+                Add(mirror, seq);
+                Add(mirror, poll.ProviderPollId);
+                Add(mirror, sentAt);
+                _ = await mirror.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
             if (prepended)
             {
                 // Older than everything stored: no unread, waiting state, routing, identity or phone effects. The customer
                 // did write at that time, so the reply window counts it.
-                if (!input.IsSelf)
+                if (customerWrote)
                 {
                     using NpgsqlCommand window = new(InboundMessageSql.RaiseLastInbound, session.Connection, session.Transaction);
                     Add(window, organizationId.Value);
@@ -255,7 +277,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
                 Add(update, conversationId);
                 Add(update, seq);
                 Add(update, sentAt);
-                Add(update, !input.IsSelf);
+                Add(update, customerWrote);
                 Add(update, now);
                 Add(update, input.IsSelf);
                 Add(update, messageId);
@@ -275,7 +297,7 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             }
 
             // After the update, which can clear the assignees of a resolved conversation.
-            bool live = !input.IsSelf && now - sentAt <= CustomerPushPolicy.MaxMessageAge;
+            bool live = customerWrote && now - sentAt <= CustomerPushPolicy.MaxMessageAge;
             if (live)
             {
                 await CustomerPushSessionQueries.QueueMessageAsync(session, organizationId, conversationId, now, ct).ConfigureAwait(false);
@@ -290,6 +312,46 @@ public sealed class PostgresInboundMessageStore : IInboundMessageStore
             return new ApplyInboundResult(
                 true, conversationId, seq, messageId, InboundPlacement.Appended, contactChanged, input.Kind, input.IsSelf, cleared, openedDeal, dealFailure);
         }
+    }
+
+    // The message of a poll the conversation already has under this provider id, after noting that something happened to it;
+    // null when there is none, or when the event is that message itself.
+    private static async Task<(long Seq, Guid MessageId)?> MarkKnownPollAsync(
+        OrganizationDbSession session,
+        OrganizationId organizationId,
+        Guid conversationId,
+        InboundPoll poll,
+        string providerMessageId,
+        DateTimeOffset at,
+        CancellationToken ct)
+    {
+        using NpgsqlCommand find = new(ChannelPollSql.FindByProviderPollId, session.Connection, session.Transaction);
+        Add(find, organizationId.Value);
+        Add(find, conversationId);
+        Add(find, poll.ProviderPollId);
+
+        long seq;
+        Guid messageId;
+        NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (reader.ConfigureAwait(false))
+        {
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false)
+                || (!await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) && string.Equals(reader.GetString(2), providerMessageId, StringComparison.Ordinal)))
+            {
+                return null;
+            }
+
+            seq = reader.GetInt64(0);
+            messageId = reader.GetGuid(1);
+        }
+
+        using NpgsqlCommand mark = new(ChannelPollSql.MarkOutdated, session.Connection, session.Transaction);
+        Add(mark, organizationId.Value);
+        Add(mark, conversationId);
+        Add(mark, seq);
+        Add(mark, at);
+        _ = await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        return (seq, messageId);
     }
 
     // Behind a savepoint: a deal that cannot be opened is reported and never costs the message.

@@ -99,4 +99,8 @@ public sealed partial class ChannelMessageWire
     /// <summary>What the agent can do about a failed or partially sent message; <see cref="DeliveryFailureReason.None"/> otherwise.</summary>
     [SerializeOrder(20)]
     public DeliveryFailureReason FailureReason { get; set; }
+
+    /// <summary>The message's poll; <see cref="ChannelPollWire.HasPoll"/> is false for any other message and for a recalled one.</summary>
+    [SerializeOrder(21)]
+    public ChannelPollWire Poll { get; set; } = new();
 }

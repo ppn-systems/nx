@@ -66,6 +66,9 @@ internal interface IZaloSessionApi
 
     /// <summary>Reads one page of group history strictly older than the pivot message (Zalo.Net <c>isOld</c> paging); never loops.</summary>
     Task<IReadOnlyList<ZaloHistoryMessage>> GetOlderGroupMessagesAsync(ZaloSession session, string groupId, string beforeMsgId, int count, CancellationToken ct);
+
+    /// <summary>Reads one poll with its options (read-only). Zalo.Net answers an empty poll, not an error, when Zalo sends no data.</summary>
+    Task<ZaloPollDetail> GetPollDetailAsync(ZaloSession session, long pollId, CancellationToken ct);
 }
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
@@ -144,6 +147,13 @@ internal sealed class ZaloSessionApi : IZaloSessionApi
     {
         using ZaloWebClient client = new(null);
         return await client.GetCloudMessagesAsync(session, groupId, beforeMsgId, isOld: true, count: count, ct).ConfigureAwait(false);
+    }
+
+    // The poll calls are instance calls too.
+    public async Task<ZaloPollDetail> GetPollDetailAsync(ZaloSession session, long pollId, CancellationToken ct)
+    {
+        using ZaloWebClient client = new(null);
+        return await client.GetPollDetailAsync(session, pollId, ct).ConfigureAwait(false);
     }
 
     // Seen is an instance call; the session carries the cookies, so a short-lived direct client suffices.

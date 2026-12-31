@@ -10,6 +10,7 @@ using Nalix.Codec.Pooling;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Messages.S2C;
+using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
@@ -50,6 +51,32 @@ internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifi
         }
 
         await this.SendMessageAsync(organizationId, audience, message, ct).ConfigureAwait(false);
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel push; clients converge via SyncConversation, the change moved the message's cursor.")]
+    public async Task PublishChannelPollChangedAsync(
+        OrganizationId organizationId,
+        ChannelMessageRecord message,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        try
+        {
+            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, message.ConversationId, ct).ConfigureAwait(false);
+            using PacketScope<ChannelPollChangedEvent> lease = PacketFactory<ChannelPollChangedEvent>.Acquire();
+            lease.Value.ConversationId = message.ConversationId;
+            lease.Value.MessageId = message.Id;
+            lease.Value.Poll = OmnichannelWireMapper.ToPollWire(message.Poll);
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _failures.Report(RealtimeOperation.ChannelPollChanged, organizationId, ex);
+        }
     }
 
     public async Task PublishConversationChangedAsync(
