@@ -345,11 +345,15 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.OnCustomerPermissionsChanged();
             this.ConversationList.Inbox.OnPermissionsChanged();
 
+            // A phone has no tab left for the inbox it stands on either.
+            bool wasReading = lostReading && this.Navigation is { IsCompactLayout: true, IsOmnichannelSection: true, IsMobileConversationOpen: true };
+            if (lostReading)
+            {
+                this.LeaveInboxWithoutItsTab();
+            }
+
             // Without the right the section is not there, so it is left.
-            // A phone has no tab left for the inbox it stands on either; the wide rail keeps its button.
-            bool leavesInbox = lostReading && this.Navigation is { IsCompactLayout: true, IsOmnichannelSection: true };
-            bool wasReading = leavesInbox && this.Navigation.IsMobileConversationOpen;
-            if (leavesInbox || (this.Navigation.IsCrmSection && !this.Customers.IsAvailable))
+            if (this.Navigation.IsCrmSection && !this.Customers.IsAvailable)
             {
                 _ = _sections!.SwitchAsync(WorkspaceSection.InternalChat);
             }
@@ -925,7 +929,20 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     }
 
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
-    public void SetCompactLayout(bool isCompact) => _sections.SetCompactLayout(isCompact);
+    public void SetCompactLayout(bool isCompact)
+    {
+        _sections.SetCompactLayout(isCompact);
+        this.LeaveInboxWithoutItsTab();
+    }
+
+    // A phone has no tab for the inbox without the right, so nobody is left standing on it; the wide rail keeps its button.
+    private void LeaveInboxWithoutItsTab()
+    {
+        if (this.Navigation is { IsCompactLayout: true, IsOmnichannelSection: true } && !this.CanReadCustomerConversations)
+        {
+            _ = _sections.SwitchAsync(WorkspaceSection.InternalChat);
+        }
+    }
 
     /// <summary>Activates the <c>Strangers</c> filter pill in the Internal Chat sidebar.</summary>
     [RelayCommand]

@@ -9,6 +9,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -76,7 +77,7 @@ public sealed class ContactsInMeHeadlessTests
                 scene.Tap("MobilePlusContactsItem");
 
                 Assert.Equal(WorkspaceSection.Contacts, scene.Section);
-                Assert.Empty(scene.Window.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.OverlayPopupHost>());
+                Assert.Empty(scene.Window.GetVisualDescendants().OfType<OverlayPopupHost>());
                 // The plus button went with its list, and nothing that cannot be seen keeps the focus.
                 Assert.Null(scene.Window.FocusManager!.GetFocusedElement());
 
@@ -196,6 +197,24 @@ public sealed class ContactsInMeHeadlessTests
         });
 
     [Fact]
+    public Task TheRightLostOnAWideInbox_AndThenNarrowed_ShowsTheChats()
+        => RunAsync(1320, scene =>
+        {
+            scene.Vm.SwitchSectionCommand.Execute(WorkspaceSection.Omnichannel);
+            scene.Pump();
+            scene.Session.SetOmnichannelPermissions(OmnichannelPermissionSet.Empty);
+            scene.Pump();
+            Assert.Equal(WorkspaceSection.Omnichannel, scene.Section);
+
+            scene.Window.Width = 390;
+            scene.Pump();
+
+            Assert.True(scene.Vm.Navigation.IsCompactLayout);
+            Assert.Equal(WorkspaceSection.InternalChat, scene.Section);
+            Assert.Contains("active", scene.Button("MobileTabMessagesButton").Classes);
+        });
+
+    [Fact]
     public Task OpenedWide_AndThenNarrowed_TheContactsStay_AndLeadBackToMe()
         => RunAsync(1320, scene =>
         {
@@ -254,7 +273,9 @@ public sealed class ContactsInMeHeadlessTests
             scene.Vm.Contacts.PendingTotalCount = 3;
             scene.Tap("MobileListPlusButton");
             Button entry = scene.Button("MobilePlusContactsItem");
-            Assert.True(entry.TranslatePoint(default, scene.Window)!.Value.X >= 0);
+            OverlayPopupHost menu = entry.GetVisualAncestors().OfType<OverlayPopupHost>().First();
+            double left = menu.TranslatePoint(default, scene.Window)!.Value.X;
+            Assert.True(left >= 0 && left + menu.Bounds.Width <= width, $"the menu is at {left}, {menu.Bounds.Width} wide");
             ViewPictures.Save(scene.Window, $"plus-menu-{width}");
             Assert.True(scene.Back());
 
@@ -263,8 +284,12 @@ public sealed class ContactsInMeHeadlessTests
 
             scene.Tap("MobileMeContactsButton");
             TextBox search = scene.Named<TextBox>("MobileContactsFriendsSearch");
-            TextBlock placeholder = search.GetVisualDescendants().OfType<TextBlock>().First(static t => t.Text == "Tìm trong danh bạ");
-            Assert.True(placeholder.TextLayout.WidthIncludingTrailingWhitespace <= search.Bounds.Width, "the placeholder is cut");
+            TextBlock placeholder = search.GetVisualDescendants().OfType<TextBlock>().Single(static t => t.Name == "PART_Placeholder");
+            // Inside the padding and the frame of the box, which clip what is wider.
+            ScrollViewer area = search.GetVisualDescendants().OfType<ScrollViewer>().Single();
+            double text = placeholder.TextLayout.WidthIncludingTrailingWhitespace;
+            Assert.True(placeholder.IsEffectivelyVisible && text > 0, "no placeholder");
+            Assert.True(text <= area.Bounds.Width, $"the placeholder needs {text} of {area.Bounds.Width}");
             ViewPictures.Save(scene.Window, $"contacts-{width}");
         });
 
