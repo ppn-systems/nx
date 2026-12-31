@@ -49,11 +49,11 @@ Thứ tự triển khai khi giao thức đổi (cổng có quy trình, từ prom
 
 ## Chuyển tệp: logo của tổ chức, tệp của hồ sơ nhân viên và ảnh đại diện
 
-Cổng gửi và nhận logo của tổ chức và tệp của hồ sơ nhân viên, chỉ tải về (không bao giờ tải lên) ảnh đại diện thành viên tự đặt và ảnh của thư viện ảnh, và không chuyển tệp nào khác, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng, thẻ tệp của hồ sơ nhân viên báo rằng cổng chưa được cài đặt nơi chuyển tệp, và cổng không gửi gì.
+Cổng gửi và nhận logo của tổ chức và tệp của hồ sơ nhân viên, chỉ tải về (không bao giờ tải lên) ảnh đại diện thành viên tự đặt và tệp của thư viện tệp, và không chuyển tệp nào khác, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng, thẻ tệp của hồ sơ nhân viên báo rằng cổng chưa được cài đặt nơi chuyển tệp, và cổng không gửi gì.
 
 Tệp của hồ sơ nhân viên cần cả `ADMIN_STORAGE_ORIGIN` và `NX_STORAGE_ENCRYPTED_AT_REST` trên host (mô tả trong [`secrets-and-variables.md`](secrets-and-variables.md)): thiếu biến đầu thì không xem, tải lên hay tải xuống được, thiếu biến sau thì không nhận tệp mới.
 
-Thư viện ảnh (ảnh thành viên đã gửi, chỉ người được cấp quyền xem) dùng chính địa chỉ lưu trữ này; không có cài đặt mới.
+Thư viện tệp (các tệp tổ chức lưu trong kho, chỉ người được cấp quyền xem) dùng chính địa chỉ lưu trữ này; không có cài đặt mới.
 
 ### Ảnh đại diện
 
