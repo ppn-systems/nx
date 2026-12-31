@@ -167,29 +167,18 @@ public sealed class MessengerOutboundSenderTests : IDisposable
     }
 
     [Theory]
-    [InlineData("{\"error\":{\"message\":\"x\",\"code\":100}}", "zalo_api_error")]
-    [InlineData("<html>Bad Request</html>", "graph_error_unknown")]
-    public async Task ClientError_IsARefusalOnlyWhenTheErrorCanBeRead(string body, string reason)
+    [InlineData(HttpStatusCode.BadRequest, "{\"error\":{\"message\":\"x\",\"code\":100}}", "zalo_api_error")]
+    [InlineData(HttpStatusCode.BadRequest, "<html>Bad Request</html>", "graph_error_unknown")]
+    [InlineData(HttpStatusCode.InternalServerError, "{}", "graph_error_unknown")]
+    public async Task ErrorStatus_IsARefusalOnlyWhenTheErrorCanBeRead_AndNeverRetried(HttpStatusCode status, string body, string reason)
     {
         OutboundJobRecord job = this.Queue(1);
-        _handler.Enqueue(HttpStatusCode.BadRequest, body);
+        _handler.Enqueue(status, body);
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = Assert.Single(_handler.Requests);
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, reason, null, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ServerError_IsUnknownOutcomeAndNeverRetried()
-    {
-        OutboundJobRecord job = this.Queue(1);
-        _handler.Enqueue(HttpStatusCode.InternalServerError, "{}");
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = Assert.Single(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "graph_error_unknown", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -239,41 +228,21 @@ public sealed class MessengerOutboundSenderTests : IDisposable
         _ = _jobs.DidNotReceiveWithAnyArgs().MarkOutboundSendStartedAsync(default, default, default);
     }
 
-    [Fact]
-    public async Task NonFacebookAccount_FailsAccountNotActive()
-    {
-        OutboundJobRecord job = this.Queue(1);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, kind: ChannelKind.ZaloPersonal));
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-    }
-
     [Theory]
-    [InlineData(ChannelAccountState.NeedsRelogin)]
-    [InlineData(ChannelAccountState.Disabled)]
-    [InlineData(ChannelAccountState.Degraded)]
-    public async Task InactiveAccount_FailsAccountNotActive(ChannelAccountState state)
+    [InlineData(null, ChannelAccountState.Active)] // No such account.
+    [InlineData(ChannelKind.ZaloPersonal, ChannelAccountState.Active)]
+    [InlineData(ChannelKind.FacebookPage, ChannelAccountState.NeedsRelogin)]
+    [InlineData(ChannelKind.FacebookPage, ChannelAccountState.Disabled)]
+    [InlineData(ChannelKind.FacebookPage, ChannelAccountState.Degraded)]
+    public async Task UnusableAccount_FailsAccountNotActive(ChannelKind? kind, ChannelAccountState state)
     {
         OutboundJobRecord job = this.Queue(1);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account, state));
+        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>())
+            .Returns(kind is null ? null : TestData.Account(_organization, _account, state, kind: kind.Value));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task MissingAccount_FailsAccountNotActive()
-    {
-        OutboundJobRecord job = this.Queue(1);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns((ChannelAccountRecord?)null);
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "account_not_active", null, Arg.Any<CancellationToken>());
     }
 

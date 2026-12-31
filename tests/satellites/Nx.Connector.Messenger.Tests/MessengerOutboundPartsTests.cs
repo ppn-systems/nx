@@ -86,6 +86,7 @@ public sealed class MessengerOutboundPartsTests : IDisposable
         using JsonDocument doc = JsonDocument.Parse(request.Body);
         Assert.Equal(Caption, doc.RootElement.GetProperty("message").GetProperty("text").GetString());
         Assert.False(doc.RootElement.GetProperty("message").TryGetProperty("attachment", out _));
+        Assert.Contains("\"metadata\":\"nx:" + job.Id.ToString("D") + "\"", request.Body, StringComparison.Ordinal);
         _ = _media.DidNotReceiveWithAnyArgs().GetOutboundAttachmentAsync(default, default, default);
         _ = _blobs.DidNotReceiveWithAnyArgs().GetAsync(default!, default, default);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organizationId, job.Id, "m_text", Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -100,24 +101,6 @@ public sealed class MessengerOutboundPartsTests : IDisposable
 
         Assert.Empty(_handler.Requests);
         _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "text_too_long", null, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task PartMetadata_UsesEachJobId()
-    {
-        OutboundJobRecord file = this.Queue(OutboundPart.Attachment, s_png, "image/png");
-        _handler.EnqueueSuccess("m_file");
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
-
-        OutboundJobRecord text = this.Queue(OutboundPart.Text, s_png, "image/png");
-        _handler.EnqueueSuccess("m_text");
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
-
-        Assert.Equal(2, _handler.Requests.Count);
-        Assert.NotEqual(file.Id, text.Id);
-        Assert.Contains("nx:" + file.Id.ToString("D"), _handler.Requests[0].Body, StringComparison.Ordinal);
-        Assert.Contains("nx:" + text.Id.ToString("D"), _handler.Requests[1].Body, StringComparison.Ordinal);
-        Assert.DoesNotContain("nx:" + text.Id.ToString("D"), _handler.Requests[0].Body, StringComparison.Ordinal);
     }
 
     private OutboundJobRecord Queue(OutboundPart part, byte[] bytes, string declaredContentType, string body = Caption)

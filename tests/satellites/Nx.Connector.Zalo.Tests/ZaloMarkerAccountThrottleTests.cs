@@ -45,7 +45,7 @@ public sealed class ZaloMarkerAccountThrottleTests
     };
 
     [Theory]
-    [MemberData(nameof(Failures))]
+    [MemberData(nameof(Failures), DisableDiscoveryEnumeration = true)]
     public void LooksLikeBlock_TakesCode429OrHttp429Text_NeverABareNumber(Exception failure, bool block)
         => Assert.Equal(block, ZaloMarkerAccountThrottle.LooksLikeBlock(failure));
 
