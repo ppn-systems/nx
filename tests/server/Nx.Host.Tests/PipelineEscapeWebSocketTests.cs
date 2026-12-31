@@ -146,8 +146,8 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             ushort sequenceId = request.Value.Header.SequenceId;
 
-            // The line comes after the FAIL. Nalix's throttle makes its state at a connection's first line without a
-            // lock, so a second fault that runs beside that line writes a second one.
+            // The line comes after the FAIL. Two faults of one connection that run side by side wrote two lines once in
+            // 1500 tries: Nalix 14.4.7, decompiled, makes its throttle's state at the first line without a lock.
             using CancellationTokenSource bound = new(TimeSpan.FromSeconds(30));
             while (!_logger.Entries.Any(IsHandlerError))
             {

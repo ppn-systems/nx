@@ -29,14 +29,23 @@ internal static class TestHost
         {
             ushort port = FreePort();
             HostRuntime runtime = build(port);
+            bool started = false;
             try
             {
                 await runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
+                started = true;
                 return (runtime, UriOf(port));
             }
             catch (SocketException ex) when (IsTaken(ex) && attempt < Attempts)
             {
-                await runtime.DisposeAsync().ConfigureAwait(false);
+                // The next round takes another port.
+            }
+            finally
+            {
+                if (!started)
+                {
+                    await runtime.DisposeAsync().ConfigureAwait(false);
+                }
             }
         }
     }
@@ -59,16 +68,30 @@ internal static class TestHost
             {
             }
 
-            CancellationTokenSource stop = new(life);
-            Task host = PostgresHost.RunAsync(chosen, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+            // Ours until it is handed out: nobody else can stop a host that the caller does not get.
+            CancellationTokenSource? owned = new(life);
+            Task host = Task.CompletedTask;
             try
             {
+                host = PostgresHost.RunAsync(chosen, NullLoggerFactory.Instance, NullLogger.Instance, owned);
                 await AnswersAsync(UriOf(port), host).ConfigureAwait(false);
+                CancellationTokenSource stop = owned;
+                owned = null;
                 return (host, UriOf(port), stop);
             }
             catch (SocketException ex) when (IsTaken(ex) && attempt < Attempts)
             {
-                stop.Dispose();
+                // The next round takes another port.
+            }
+            finally
+            {
+                if (owned is not null)
+                {
+                    await owned.CancelAsync().ConfigureAwait(false);
+                    await host.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                }
+
+                owned?.Dispose();
             }
         }
     }
@@ -104,7 +127,8 @@ internal static class TestHost
 
     private static bool IsTaken(SocketException exception) => exception.SocketErrorCode == SocketError.AddressAlreadyInUse;
 
-    // Only our host has the server key, so a handshake that succeeds is not with another process on the port.
+    // The server key is this process's, so another process on the port does not pass the handshake. Another host of this
+    // process would, and the classes that start hosts run one at a time.
     private static async Task AnswersAsync(Uri uri, Task host)
     {
         long started = Stopwatch.GetTimestamp();

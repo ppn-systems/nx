@@ -319,9 +319,16 @@ public sealed class InboxFilterViewModelTests
             await UntilAsync(() => _inbox.Reads.Count == 2).ConfigureAwait(true);
             await UntilAsync(() => Rows(scene).SequenceEqual([Id(2)])).ConfigureAwait(true);
 
-            // Up to just short of the numbers' own timer: a second re-read would be due within two seconds.
-            scene.Time.AssertNoTimerFires(TimeSpan.FromSeconds(7.9));
+            // The next push waits for the two seconds after that re-read.
+            Push(scene, Unread(9));
+            scene.Time.AssertNoTimerFires(TimeSpan.FromSeconds(1));
             Assert.Equal(2, _inbox.Reads.Count);
+            scene.Time.Advance(TimeSpan.FromSeconds(1));
+            await UntilAsync(() => _inbox.Reads.Count == 3).ConfigureAwait(true);
+
+            // Up to just short of the numbers' own timer: nothing more was pushed, so nothing more is read.
+            scene.Time.AssertNoTimerFires(TimeSpan.FromSeconds(5.9));
+            Assert.Equal(3, _inbox.Reads.Count);
         }
     }
 
