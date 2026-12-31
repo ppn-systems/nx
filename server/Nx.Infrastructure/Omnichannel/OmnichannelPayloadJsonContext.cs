@@ -14,6 +14,7 @@ namespace Nx.Infrastructure.Omnichannel;
 [JsonSerializable(typeof(ThreadActionRequest))]
 [JsonSerializable(typeof(HistoryFetchRequest))]
 [JsonSerializable(typeof(PollReadRequest))]
+[JsonSerializable(typeof(PollActionRequest))]
 [JsonSerializable(typeof(FriendCommandRequest))]
 [JsonSerializable(typeof(FriendCommandResultPayload))]
 [JsonSerializable(typeof(EgressProxyCommandRequest))]

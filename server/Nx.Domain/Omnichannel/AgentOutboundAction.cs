@@ -17,4 +17,7 @@ public enum AgentOutboundAction
 
     /// <summary>Mark the conversation seen up to a message.</summary>
     Seen = 3,
+
+    /// <summary>Vote in, end or create a poll of a group.</summary>
+    Poll = 4,
 }

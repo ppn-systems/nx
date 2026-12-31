@@ -156,6 +156,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _subscriptions.Add(_socket.ChannelMessages.SubscribeConversationHistoryFetchFinished(history.OnFinished));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollChanged(_channelPolls.OnChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollReadFinished(_channelPolls.OnFinished));
+        _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollActionFinished(_channelPolls.OnActFinished));
         this.Presence = new RoomPresenceBridge(socket.Messages, account.MemberId);
         this.AgentAvailabilityClient = new AgentAvailabilitySessionService(socket.Routing);
         this.FriendRequestClient = new ChannelFriendRequestSessionService(socket.ChannelFriends);
@@ -405,6 +406,43 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
     /// <inheritdoc />
     public Task<ChannelPollRefresh> RefreshChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
         => _channelPolls.RefreshAsync(roomId, messageId, ct);
+
+    /// <inheritdoc />
+    public bool CanActOnChannelPolls => _channelAccounts.CanActOnPolls;
+
+    /// <inheritdoc />
+    public Task<ChannelPollActResult> VoteChannelPollAsync(Guid roomId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct = default)
+        => _channelPolls.VoteAsync(roomId, messageId, version, positions, ct);
+
+    /// <inheritdoc />
+    public Task<ChannelPollActResult> EndChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+        => _channelPolls.EndAsync(roomId, messageId, ct);
+
+    /// <inheritdoc />
+    public Task<ChannelPollActResult> CreateChannelPollAsync(Guid roomId, NewChannelPoll poll, CancellationToken ct = default)
+        => _channelPolls.CreateAsync(roomId, poll, ct);
+
+    /// <inheritdoc />
+    public string? ChannelPollMemberName(Guid memberId)
+    {
+        if (memberId == this.Account.MemberId)
+        {
+            return this.Account.DisplayName;
+        }
+
+        (string? name, bool erased) = _memberDirectory.Find(memberId);
+        if (erased)
+        {
+            return _loc.Get("ErasedMemberName");
+        }
+
+        if (name is null)
+        {
+            _memberDirectory.Want(memberId);
+        }
+
+        return name;
+    }
 
     /// <inheritdoc />
     public Task<OpStatus> CreatePollAsync(Guid roomId, Guid clientMessageId, NewPoll poll, CancellationToken ct = default)

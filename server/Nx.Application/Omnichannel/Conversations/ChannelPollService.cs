@@ -43,6 +43,7 @@ public sealed class ChannelPollService : IChannelPollService
     private readonly IMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
+    private readonly IOmniPollActionStore _actions;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelPollSettings _settings;
     private readonly TimeProvider _time;
@@ -56,6 +57,7 @@ public sealed class ChannelPollService : IChannelPollService
         IMessageStore messages,
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
+        IOmniPollActionStore actions,
         CallerAccessGuard guard,
         ChannelPollSettings settings,
         TimeProvider time)
@@ -63,6 +65,7 @@ public sealed class ChannelPollService : IChannelPollService
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(commands);
+        ArgumentNullException.ThrowIfNull(actions);
         ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(time);
@@ -70,6 +73,7 @@ public sealed class ChannelPollService : IChannelPollService
         _messages = messages;
         _accounts = accounts;
         _commands = commands;
+        _actions = actions;
         _guard = guard;
         _settings = settings;
         _time = time;
@@ -122,26 +126,43 @@ public sealed class ChannelPollService : IChannelPollService
         }
 
         DateTimeOffset now = _time.GetUtcNow();
-        if (this.Acquire(messageId, account.Id, now) is { } refusal)
+        // An act on the poll with an unknown outcome is what the next read is for, so the window of the last read gives way to it.
+        bool actUnknown = this.LastRead(messageId, now) is { } read
+            && await _actions.HasUnknownActAsync(context.OrganizationId, conversationId, message.Seq, read, ct).ConfigureAwait(false);
+        if (this.Acquire(messageId, account.Id, now, actUnknown) is { } refusal)
         {
             return new RefreshChannelPollResult(refusal, Guid.Empty, poll);
         }
 
         Guid commandId = Guid.CreateVersion7();
-        _ = await _commands.CreateConnectorCommandAsync(
-            new ConnectorCommandRecord
+        bool queued = false;
+        try
+        {
+            _ = await _commands.CreateConnectorCommandAsync(
+                new ConnectorCommandRecord
+                {
+                    OrganizationId = context.OrganizationId,
+                    Id = commandId,
+                    ChannelKind = account.Kind,
+                    ChannelAccountId = account.Id,
+                    Kind = ConnectorCommandKind.ReadConversationPoll,
+                    State = ConnectorCommandState.Pending,
+                    RequestedByMemberId = context.MemberId,
+                    ResultJson = BuildRequest(poll.ProviderPollId, conversationId, message.Seq),
+                    ExpiresAt = now.Add(CommandLifetime),
+                },
+                ct).ConfigureAwait(false);
+            queued = true;
+        }
+        finally
+        {
+            // Nothing was asked for: the next press must not answer "loaded just now".
+            if (!queued)
             {
-                OrganizationId = context.OrganizationId,
-                Id = commandId,
-                ChannelKind = account.Kind,
-                ChannelAccountId = account.Id,
-                Kind = ConnectorCommandKind.ReadConversationPoll,
-                State = ConnectorCommandState.Pending,
-                RequestedByMemberId = context.MemberId,
-                ResultJson = BuildRequest(poll.ProviderPollId, conversationId, message.Seq),
-                ExpiresAt = now.Add(CommandLifetime),
-            },
-            ct).ConfigureAwait(false);
+                this.Release(messageId, account.Id, now);
+            }
+        }
+
         return new RefreshChannelPollResult(OpStatus.Ok, commandId, poll);
     }
 
@@ -163,13 +184,41 @@ public sealed class ChannelPollService : IChannelPollService
         return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
     }
 
-    // Null when a read may start, which is then recorded. Ok for a poll that was asked for just now (the stored state is the
-    // answer), RateLimited when the account had its reads of the minute.
-    private OpStatus? Acquire(Guid messageId, Guid accountId, DateTimeOffset now)
+    // When the poll was last asked for, while that still holds back another read.
+    private DateTimeOffset? LastRead(Guid messageId, DateTimeOffset now)
     {
         lock (_gate)
         {
-            if (_polls.TryGetValue(messageId, out DateTimeOffset last) && now - last < PollSpacing)
+            return _polls.TryGetValue(messageId, out DateTimeOffset last) && now - last < PollSpacing ? last : null;
+        }
+    }
+
+    // Gives back the window of the poll and the read of the account that Acquire took at that time.
+    private void Release(Guid messageId, Guid accountId, DateTimeOffset at)
+    {
+        lock (_gate)
+        {
+            if (_polls.TryGetValue(messageId, out DateTimeOffset last) && last == at)
+            {
+                _ = _polls.Remove(messageId);
+            }
+
+            if (_accountReads.TryGetValue(accountId, out Queue<DateTimeOffset>? reads))
+            {
+                List<DateTimeOffset> kept = [.. reads];
+                _ = kept.Remove(at);
+                _accountReads[accountId] = new Queue<DateTimeOffset>(kept);
+            }
+        }
+    }
+
+    // Null when a read may start, which is then recorded. Ok for a poll that was asked for just now (the stored state is the
+    // answer), RateLimited when the account had its reads of the minute.
+    private OpStatus? Acquire(Guid messageId, Guid accountId, DateTimeOffset now, bool actUnknown)
+    {
+        lock (_gate)
+        {
+            if (!actUnknown && _polls.TryGetValue(messageId, out DateTimeOffset last) && now - last < PollSpacing)
             {
                 return OpStatus.Ok;
             }
