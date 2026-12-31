@@ -179,10 +179,7 @@
                              TextInputOptions.ReturnKeyType="Next"
                              KeyDown="OnCurrentKeyDown">
                         <TextBox.InnerRightContent>
-                            <ToggleButton Classes="reveal"
-                                          Width="44"
-                                          Height="44"
-                                          Padding="0"
+                            <ToggleButton Classes="reveal tap"
                                           AutomationProperties.Name="{Binding L.ShowPasswordButton}"
                                           IsChecked="{Binding $parent[TextBox].RevealPassword, Mode=TwoWay}">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Eye}" Width="18" Height="18" />
@@ -212,10 +209,7 @@
                              TextInputOptions.ReturnKeyType="Next"
                              KeyDown="OnNewKeyDown">
                         <TextBox.InnerRightContent>
-                            <ToggleButton Classes="reveal"
-                                          Width="44"
-                                          Height="44"
-                                          Padding="0"
+                            <ToggleButton Classes="reveal tap"
                                           AutomationProperties.Name="{Binding L.ShowPasswordButton}"
                                           IsChecked="{Binding $parent[TextBox].RevealPassword, Mode=TwoWay}">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Eye}" Width="18" Height="18" />
@@ -244,10 +238,7 @@
                              TextInputOptions.ReturnKeyType="Done"
                              KeyDown="OnConfirmKeyDown">
                         <TextBox.InnerRightContent>
-                            <ToggleButton Classes="reveal"
-                                          Width="44"
-                                          Height="44"
-                                          Padding="0"
+                            <ToggleButton Classes="reveal tap"
                                           AutomationProperties.Name="{Binding L.ShowPasswordButton}"
                                           IsChecked="{Binding $parent[TextBox].RevealPassword, Mode=TwoWay}">
                                 <PathIcon Data="{DynamicResource Nx.Icon.Eye}" Width="18" Height="18" />

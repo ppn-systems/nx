@@ -141,6 +141,14 @@
         <Setter Property="FontSize" Value="12" />
     </Style>
     <!-- The eye at the end of a password field: an icon alone, blue while the password is shown. -->
+    <!-- Small enough that the field keeps its height; a phone gives it a finger's room through "tap". -->
+    <Style Selector="ToggleButton.reveal">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="22" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
     <Style Selector="ToggleButton.reveal /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="Transparent" />
