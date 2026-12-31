@@ -222,7 +222,23 @@ public sealed class FileLibraryService : IFileLibraryService
             }
         }
 
-        Dictionary<Guid, StorageLink> links = await this.IssueAsync(context.OrganizationId, given, ct).ConfigureAwait(false);
+        Dictionary<Guid, StorageLink> links = [];
+        try
+        {
+            links = await this.IssueAsync(context.OrganizationId, given, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            // A file that got no link does not use up the hour.
+            if (grant is not null)
+            {
+                _limiter.GiveBack(
+                    context.OrganizationId,
+                    context.MemberId,
+                    grant with { NewlyCounted = [.. grant.NewlyCounted.Where(id => !links.ContainsKey(id))], ReportLimit = false });
+            }
+        }
+
         bool named = intent != LibraryLinkIntent.Tiles;
         Dictionary<Guid, LibrarySource> sources = given.ToDictionary(static s => s.ObjectId.Value);
         return new LibraryLinksOutcome(
@@ -234,7 +250,7 @@ public sealed class FileLibraryService : IFileLibraryService
                         OpStatus.Ok,
                         link.Url,
                         named ? sources[id].FileName : string.Empty,
-                        named ? sources[id].GroupMemberName : string.Empty)
+                        named ? Masked(sources[id].GroupMemberName) : string.Empty)
                     : new LibraryLinkResult(
                         id,
                         sources.ContainsKey(id) ? OpStatus.Unavailable : answers[id],
@@ -325,6 +341,12 @@ public sealed class FileLibraryService : IFileLibraryService
             SenderName = row.SenderIsCustomer ? Masked(row.SenderName) : row.SenderName,
             MayOpen = FileLibraryPolicy.MayOpen(row.Place, row.RoomKind, row.Purpose),
         };
+        // Of a staff record's file and of an export: kind, size and time only.
+        if (row.Place is LibraryPlace.StaffRecord or LibraryPlace.DataExport)
+        {
+            return shown with { ContentType = string.Empty, Width = 0, Height = 0, IsAlsoElsewhere = false };
+        }
+
         if (!FileLibraryPolicy.IsClosed(row.Place, row.RoomKind, row.Purpose))
         {
             return shown;
@@ -337,6 +359,8 @@ public sealed class FileLibraryService : IFileLibraryService
             MessageId = Guid.Empty,
             PlaceId = named ? row.PlaceId : Guid.Empty,
             PlaceName = named ? row.PlaceName : string.Empty,
+            PlaceIsArchived = named && row.PlaceIsArchived,
+            PlaceIsDeleted = named && row.PlaceIsDeleted,
             FileName = string.Empty,
             ContentType = string.Empty,
             Width = 0,
@@ -354,7 +378,9 @@ public sealed class FileLibraryService : IFileLibraryService
             [
                 .. figures.Places.Select(p => p.Place == LibraryPlace.Customer
                     ? p with { Name = Masked(p.Name) }
-                    : p.IsPrivate && !MayName(context, p.IsDeleted) ? p with { PlaceId = Guid.Empty, Name = string.Empty } : p),
+                    : p.IsPrivate && !MayName(context, p.IsDeleted)
+                        ? p with { PlaceId = Guid.Empty, Name = string.Empty, IsArchived = false, IsDeleted = false }
+                        : p),
             ],
         };
 

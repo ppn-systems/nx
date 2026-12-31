@@ -123,6 +123,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         {
             LibraryFileRow row = rows[id];
             Assert.Equal((string.Empty, string.Empty, string.Empty, Guid.Empty, false), (row.FileName, row.SenderName, row.PlaceName, row.SenderId, row.MayOpen));
+            Assert.Equal((string.Empty, 0, 0, false), (row.ContentType, row.Width, row.Height, row.IsAlsoElsewhere));
         }
 
         // A customer's name that is a phone number is masked; a member of a customer group has no name and no id.
@@ -137,6 +138,9 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     public async Task ClosedFiles_AreListedWithoutNameOrPlaceDetail()
     {
         Library a = await this.SeedAsync().ConfigureAwait(true);
+        // What happened to a closed room is not told either.
+        await this.ExecAsync(
+            $"UPDATE room SET closed_at = now(), archived_at = now() WHERE organization_id = '{a.Id.Value}' AND kind <> {(int)RoomKind.PublicChannel}").ConfigureAwait(true);
         Dictionary<Guid, LibraryFileRow> rows = await this.RowsAsync(this.Service(), Caller(a, "reader")).ConfigureAwait(true);
 
         foreach (Guid id in new[] { a.Private, a.Direct, a.NoPlace, a.Sealed })
@@ -146,6 +150,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
             Assert.Equal(
                 (string.Empty, string.Empty, string.Empty, 0, 0, false, false, Guid.Empty, Guid.Empty),
                 (row.FileName, row.ContentType, row.PlaceName, row.Width, row.Height, row.HasText, row.IsAlsoElsewhere, row.MessageId, row.PlaceId));
+            Assert.Equal((false, false), (row.PlaceIsArchived, row.PlaceIsDeleted));
             Assert.Equal(100, row.SizeBytes);
         }
 
@@ -251,6 +256,23 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         foreach (string personal in new[] { "forwarded", "group-file", "public-file", "Group Person", Phone, Secret, "http" })
         {
             Assert.DoesNotContain(personal, everything, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task AGroupMembersNameThatIsAPhoneNumber_IsMaskedInTheOpeningReply()
+    {
+        Library a = await this.SeedAsync().ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE omni_message SET sender_display_name = '{Phone}' WHERE attachment_object_id = '{a.GroupMember}'").ConfigureAwait(true);
+        FileLibraryService service = this.Service();
+        RequestContext reader = Caller(a, "reader");
+
+        foreach (LibraryLinkIntent intent in new[] { LibraryLinkIntent.Open, LibraryLinkIntent.Download })
+        {
+            LibraryLinkResult result = Assert.Single((await service.GetLinksAsync(reader, [a.GroupMember], intent).ConfigureAwait(true)).Links);
+            Assert.Equal(OpStatus.Ok, result.Status);
+            Assert.NotEqual(string.Empty, result.SenderName);
+            Assert.DoesNotContain(Phone, result.SenderName, StringComparison.Ordinal);
         }
     }
 
@@ -393,17 +415,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     public async Task TheHoursLimit_CountsBothConnectionsOfAMember_AndIsAuditedOnce()
     {
         Library a = await this.SeedAsync().ConfigureAwait(true);
-        await this.ExecAsync(
-            $"""
-            INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status)
-            SELECT '{a.Id.Value}', md5('{a.Id.Value}' || n)::uuid, '{a.Actor}', {(int)StorageObjectPurpose.UserAvatar}, 'many/' || n, 'x', 'image/png', 1, 2
-            FROM generate_series(1, {FileLibraryService.HourLimit + 1}) AS n;
-            UPDATE storage_object SET purpose = {(int)StorageObjectPurpose.OmniMedia} WHERE organization_id = '{a.Id.Value}' AND object_key LIKE 'many/%';
-            INSERT INTO omni_quick_reply (organization_id, id, scope, shortcut, title, body, attachment_object_ids)
-            SELECT '{a.Id.Value}', gen_random_uuid(), 1, 'many', 'many', 'many', array_agg(id)
-            FROM storage_object WHERE organization_id = '{a.Id.Value}' AND object_key LIKE 'many/%';
-            """).ConfigureAwait(true);
-        Guid[] many = await this.IdsAsync($"SELECT id FROM storage_object WHERE organization_id = '{a.Id.Value}' AND object_key LIKE 'many/%'").ConfigureAwait(true);
+        Guid[] many = await this.SeedManyAsync(a).ConfigureAwait(true);
         FileLibraryService service = this.Service();
         RequestContext desktop = Caller(a, "reader");
         RequestContext browser = Caller(a, "reader");
@@ -422,6 +434,26 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Assert.Equal((FileLibraryService.HourLimit, 1), (given, limited));
         Assert.Equal(OpStatus.RateLimited, await LinkAsync(service, browser, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE detail_json ? 'fileLimit'").ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task FilesThatGotNoLink_DoNotUseUpTheHour()
+    {
+        Library a = await this.SeedAsync().ConfigureAwait(true);
+        Guid[] many = await this.SeedManyAsync(a).ConfigureAwait(true);
+        FileLibraryService service = this.Service();
+        RequestContext reader = Caller(a, "reader");
+        _links.Fails = true;
+        for (int i = 0; i < FileLibraryService.HourLimit; i += FileLibraryService.MaxLinks)
+        {
+            Guid[] batch = [.. many.Skip(i).Take(FileLibraryService.MaxLinks)];
+            LibraryLinksOutcome outcome = await service.GetLinksAsync(reader, batch, LibraryLinkIntent.Tiles).ConfigureAwait(true);
+            Assert.All(outcome.Links, static l => Assert.Equal(OpStatus.Unavailable, l.Status));
+        }
+
+        _links.Fails = false;
+
+        Assert.Equal(OpStatus.Ok, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true));
     }
 
     [Fact]
@@ -506,6 +538,22 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         LibraryListOutcome page = await service.ListAsync(context, Filter()).ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, page.Status);
         return page.Items.ToDictionary(static r => r.ObjectId);
+    }
+
+    // One file more than the hour's limit, all of them openable.
+    private async Task<Guid[]> SeedManyAsync(Library a)
+    {
+        await this.ExecAsync(
+            $"""
+            INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status)
+            SELECT '{a.Id.Value}', md5('{a.Id.Value}' || n)::uuid, '{a.Actor}', {(int)StorageObjectPurpose.UserAvatar}, 'many/' || n, 'x', 'image/png', 1, 2
+            FROM generate_series(1, {FileLibraryService.HourLimit + 1}) AS n;
+            UPDATE storage_object SET purpose = {(int)StorageObjectPurpose.OmniMedia} WHERE organization_id = '{a.Id.Value}' AND object_key LIKE 'many/%';
+            INSERT INTO omni_quick_reply (organization_id, id, scope, shortcut, title, body, attachment_object_ids)
+            SELECT '{a.Id.Value}', gen_random_uuid(), 1, 'many', 'many', 'many', array_agg(id)
+            FROM storage_object WHERE organization_id = '{a.Id.Value}' AND object_key LIKE 'many/%';
+            """).ConfigureAwait(false);
+        return await this.IdsAsync($"SELECT id FROM storage_object WHERE organization_id = '{a.Id.Value}' AND object_key LIKE 'many/%'").ConfigureAwait(false);
     }
 
     // One file of each kind of row, and rows that must be absent.
@@ -672,11 +720,18 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
 
         public bool Never { get; set; }
 
+        public bool Fails { get; set; }
+
         public async Task<StorageLink?> IssueAsync(StoragePresignTicket ticket, CancellationToken ct)
         {
             if (this.Never)
             {
                 await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
+            }
+
+            if (this.Fails)
+            {
+                return null;
             }
 
             lock (this.Signed)
