@@ -4,6 +4,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
@@ -52,7 +53,8 @@ public sealed partial class AppShellView
         for (Visual? at = source; at is not null; at = at.GetVisualParent())
         {
             if (at is TextBox or Slider
-                || (at is ScrollViewer scroller && scroller.Extent.Width > scroller.Viewport.Width + 0.5))
+                || (at is ScrollViewer scroller && (scroller.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled
+                    || scroller.Extent.Width > scroller.Viewport.Width + 0.5)))
             {
                 return true;
             }

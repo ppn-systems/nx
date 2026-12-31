@@ -263,6 +263,23 @@ public sealed class PhoneShellHeadlessTests
             return Task.CompletedTask;
         });
 
+    [Fact]
+    public Task TheEdgeSwipe_LeavesTheStepLineOfTheCustomerBoard_AndGoesBackFromThePageBelow()
+        => RunAsync(380, s =>
+        {
+            s.View.WatchEdgeSwipe(isIos: true);
+            s.Vm.SwitchSectionCommand.Execute(WorkspaceSection.Crm);
+            s.Vm.Customers.ShowBoardCommand.Execute(null);
+            s.Pump();
+
+            Swipe(s, s.Named<ItemsControl>("CustomerStepLine"));
+            Assert.Equal(WorkspaceSection.Crm, s.Vm.Navigation.ActiveSection);
+
+            Swipe(s, s.View);
+            Assert.NotEqual(WorkspaceSection.Crm, s.Vm.Navigation.ActiveSection);
+            return Task.CompletedTask;
+        });
+
     private static void Swipe(PhoneKeyboardScene s, Control on)
     {
         using Pointer finger = new(Pointer.GetNextFreeId(), PointerType.Touch, isPrimary: true);
