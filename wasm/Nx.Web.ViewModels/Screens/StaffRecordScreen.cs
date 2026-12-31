@@ -47,6 +47,9 @@ public sealed partial class StaffRecordScreen
     /// <summary>Raised after any state change.</summary>
     public event Action? Changed;
 
+    /// <summary>Gets or sets the files of the record, which go and follow the rights with it.</summary>
+    public StaffFilesScreen? Files { get; set; }
+
     /// <summary>Gets the record asked for.</summary>
     public Guid RecordId { get; private set; }
 
@@ -433,6 +436,8 @@ public sealed partial class StaffRecordScreen
         {
             this.IsConfirmingDelete = false;
         }
+
+        _ = this.Files?.FollowRightsAsync();
     }
 
     /// <summary>Opens the form of the personal section.</summary>
@@ -642,6 +647,33 @@ public sealed partial class StaffRecordScreen
         this.IsBusy = false;
         this.IsConfirmingUnlink = false;
         this.Close();
+        this.Files?.Forget();
+    }
+
+    /// <summary>
+    /// Returns the id of the record shown, making the record of an account that has none. The next call uses the same one.
+    /// </summary>
+    public async Task<(Guid RecordId, string? ErrorKey)> EnsureStoredAsync(CancellationToken ct = default)
+    {
+        if (_client() is not { } client || !this.CanManage || this.Record is not { } record)
+        {
+            return (Guid.Empty, ScreenErrors.Network);
+        }
+
+        if (record.RecordId != Guid.Empty)
+        {
+            return (record.RecordId, null);
+        }
+
+        if (await this.EnsureShownAsync(client, record, _generation, ct).ConfigureAwait(false) is not { } made)
+        {
+            string key = this.ActionErrorKey ?? ScreenErrors.Network;
+            this.ActionErrorKey = null;
+            return (Guid.Empty, key);
+        }
+
+        this.Changed?.Invoke();
+        return (made.RecordId, null);
     }
 
     // The manager's record is made as part of saving the work section, before it is sent.

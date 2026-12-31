@@ -33,6 +33,7 @@ public static class StaffRecordTabs
         new(StaffAddresses.ContractsTab, "contracts", "Staff_Tab_Contracts", typeof(StaffContractsTab)),
         new(StaffAddresses.PayTab, "pay", "Staff_Tab_Pay", typeof(StaffPayTab)),
         new(StaffAddresses.HistoryTab, "history", "Staff_Tab_History", typeof(StaffHistoryTab)),
+        new(StaffAddresses.FilesTab, "files", "Staff_Tab_Files", typeof(StaffFilesTab)),
         new(StaffAddresses.SignInTab, "sign-in", "Staff_Tab_SignIn", typeof(StaffSignInTab)),
     ];
 

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -18,7 +19,9 @@ public sealed class TransferScriptTests
 
     private readonly record struct Sent(string Method, string Url, Dictionary<string, string> Headers, string? Body, bool? WithCredentials, string? Redirect, string? Cache, string? Credentials, bool Aborted);
 
-    private sealed record Run(string[] Results, Sent[] Requests, string[] Console, int Timers);
+    private readonly record struct Saved(string Href, string Download, long Size, string Type);
+
+    private sealed record Run(string[] Results, Sent[] Requests, string[] Console, int Timers, Saved[] Downloads, string[] Revoked, int[] Percents);
 
     private static object Upload(string url = Link, string origin = Origin)
         => new { type = "upload", url, origin, headers = new Dictionary<string, string> { ["If-None-Match"] = "*", ["Content-Length"] = "1024" } };
@@ -33,14 +36,16 @@ public sealed class TransferScriptTests
 
     private static Run Node(params object[] steps) => NodeWith(1024, steps);
 
-    private static Run NodeWith(long size, params object[] steps)
+    private static Run NodeWith(long size, params object[] steps) => Start(new { size, steps });
+
+    private static Run Start(object scenario)
     {
         string harness = Path.GetFullPath(Path.Combine(
             PortalAssets.WwwrootPath(string.Empty), "..", "..", "..", "tests", "wasm", "Nx.Web.Tests", "Js", "transfer-harness.js"));
         ProcessStartInfo start = new("node") { RedirectStandardOutput = true, RedirectStandardError = true };
         start.ArgumentList.Add(harness);
         start.ArgumentList.Add(PortalAssets.WwwrootPath("js/transfer.js"));
-        start.ArgumentList.Add(JsonSerializer.Serialize(new { size, steps }));
+        start.ArgumentList.Add(JsonSerializer.Serialize(scenario));
 
         using Process node = Process.Start(start)!;
         string output = node.StandardOutput.ReadToEnd();
@@ -54,7 +59,10 @@ public sealed class TransferScriptTests
             [.. root.GetProperty("results").EnumerateArray().Select(static r => r.ValueKind == JsonValueKind.String ? r.GetString()! : r.GetRawText())],
             root.GetProperty("requests").Deserialize<Sent[]>(options)!,
             root.GetProperty("console").Deserialize<string[]>(options)!,
-            root.GetProperty("timers").GetInt32());
+            root.GetProperty("timers").GetInt32(),
+            root.GetProperty("downloads").Deserialize<Saved[]>(options)!,
+            root.GetProperty("revoked").Deserialize<string[]>(options)!,
+            root.GetProperty("percents").Deserialize<int[]>(options)!);
 
         // A link is a credential: whatever happened, nothing of it was written out.
         Assert.Empty(run.Console);
@@ -154,6 +162,119 @@ public sealed class TransferScriptTests
         Assert.Equal(["stopped", "stopped"], run.Results);
         Assert.All(run.Requests, static r => Assert.True(r.Aborted));
         Assert.Equal(0, run.Timers);
+    }
+
+    private const string Docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+    private static object[] Save(string name, string contentType, string fallback = "x", long maxBytes = 1024) =>
+    [
+        new { type = "save", url = Link, origin = Origin, name, contentType, fallback, maxBytes },
+        new { type = "respond", status = 200, contentType },
+        new { type = "chunk", bytes = 3 },
+        Step("end"),
+    ];
+
+    [Fact]
+    public void Upload_TellsWholePercents_OnceEach()
+    {
+        Run run = Node(
+            new { type = "upload", url = Link, origin = Origin, watch = true },
+            new { type = "progress", loaded = 100, total = 400 },
+            new { type = "progress", loaded = 101, total = 400 },
+            new { type = "progress", loaded = 400, total = 400 });
+
+        Assert.Equal([25, 100], run.Percents);
+    }
+
+    [Fact]
+    public void TakenFiles_OutliveTheInput_AndTheSecondIsSentByItsKey()
+    {
+        object scenario = new
+        {
+            files = new[] { new { name = "mot.pdf" }, new { name = "hai.pdf" } },
+            steps = new object[]
+            {
+                Step("take"), Step("input"), new { type = "upload", url = Link, origin = Origin, source = "picked-2" }, Step("sent"), Answer(200),
+                new { type = "drop", keys = new[] { "picked-2" } }, new { type = "upload", url = Link, origin = Origin, source = "picked-2" },
+            },
+        };
+
+        Run run = Start(scenario);
+
+        Assert.Equal(["[[\"picked-1\",\"mot.pdf\",\"\",\"1024\"],[\"picked-2\",\"hai.pdf\",\"\",\"1024\"]]", "", "ok", "failed"], run.Results);
+        Assert.Equal("hai.pdf", Assert.Single(run.Requests).Body);
+    }
+
+    [Theory]
+    [InlineData("Hợp đồng thử việc.pdf", "application/pdf", "x", "Hợp đồng thử việc.pdf")]
+    [InlineData("hop-dong.exe", "application/pdf", "x", "hop-dong.exe.pdf")]
+    [InlineData("anh\u202Egpj.exe", "image/jpeg", "x", "anhgpj.exe.jpg")]
+    [InlineData("../a\u0007/b?.docx", Docx, "x", "-a-b-.docx")]
+    [InlineData("", "image/png", "CCCD mặt trước", "CCCD mặt trước.png")]
+    [InlineData("anh.JPEG", "image/jpeg", "x", "anh.JPEG")]
+    public void Save_GivesASafeName_ThatEndsInTheExtensionOfTheStoredType(string name, string type, string fallback, string expected)
+    {
+        Run run = Node(Save(name, type, fallback));
+
+        Assert.Equal(["ok"], run.Results);
+        Saved saved = Assert.Single(run.Downloads);
+        Assert.Equal((expected, 3L, type), (saved.Download, saved.Size, saved.Type));
+        Assert.StartsWith("blob:", saved.Href, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_KeepsTheBytesLongEnoughForAPhoneToAsk_OrUntilThePageIsLeft()
+    {
+        Run waiting = Node([.. Save("a.pdf", "application/pdf"), Advance(59_000)]);
+        Run ended = Node([.. Save("a.pdf", "application/pdf"), Advance(60_000)]);
+        Run left = Node([.. Save("a.pdf", "application/pdf"), Step("release")]);
+
+        Assert.Empty(waiting.Revoked);
+        Assert.Equal(["blob:1"], ended.Revoked);
+        Assert.Equal(["blob:1"], left.Revoked);
+        Assert.Equal(0, left.Timers);
+    }
+
+    [Fact]
+    public void Save_TakesAFileOverTheLogosLimit_WithinTheCallers()
+    {
+        const int Size = (10 * 1024 * 1024) + 1;
+        object[] steps =
+        [
+            new { type = "save", url = Link, origin = Origin, name = "a.pdf", contentType = "application/pdf", fallback = "x", maxBytes = 20 * 1024 * 1024 },
+            new { type = "respond", status = 200, contentType = "application/pdf" }, new { type = "chunk", bytes = Size }, Step("end"),
+        ];
+
+        Assert.Equal(Size, Assert.Single(Node(steps).Downloads).Size);
+    }
+
+    [Fact]
+    public void Stop_OfOneGroup_LeavesTheOthers_AndAStoppedDownloadSavesNothing()
+    {
+        Run run = Node(
+            new { type = "save", url = Link, origin = Origin, name = "a.pdf", contentType = "application/pdf", fallback = "x", maxBytes = 1024 },
+            Upload(),
+            new { type = "stop", group = "save" });
+
+        Assert.Equal(["stopped"], run.Results);
+        Assert.Empty(run.Downloads);
+        Assert.False(run.Requests.Single(static r => r.Method == "PUT").Aborted);
+        Assert.True(run.Requests.Single(static r => r.Method == "GET").Aborted);
+    }
+
+    [Fact]
+    public void Show_PutsThePictureIntoTheElement_AndClearEmptiesIt()
+    {
+        Run run = Node(
+            new { type = "show", url = Link, origin = Origin, maxBytes = 1024 },
+            new { type = "respond", status = 200, contentType = "image/png" },
+            new { type = "chunk", bytes = 3 },
+            Step("end"),
+            Step("picture"),
+            Step("clear"),
+            Step("picture"));
+
+        Assert.Equal(["ok", "data:image/png;base64,", "empty"], run.Results);
     }
 
     [Fact]

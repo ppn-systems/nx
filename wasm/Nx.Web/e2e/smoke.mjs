@@ -919,7 +919,7 @@ function matches(pattern, path) {
 
 async function serve(root) {
     const rules = parseHeaders(readFileSync(join(root, '_headers'), 'utf8'));
-    const state = { versionBuild: null, appsettings: null, hits: new Map(), errors: [] };
+    const state = { root, versionBuild: null, appsettings: null, hits: new Map(), errors: [] };
     const server = createServer((request, response) => {
         const url = new URL(request.url, 'http://localhost');
         let path = decodeURIComponent(url.pathname);
@@ -995,7 +995,13 @@ function readBody(request) {
 // memory. It answers the preflight of the one allowed page origin and refuses a request whose headers differ from the
 // signed ones. `redirect` sends that method elsewhere; `browser` lists the requests a page made.
 async function startStorage() {
-    const store = { origin: '', pageOrigin: '', redirect: null, objects: new Map(), browser: [] };
+    const store = { origin: '', pageOrigin: '', redirect: null, held: null, objects: new Map(), browser: [] };
+    // Holds every request of one method until the returned function is called.
+    store.hold = method => {
+        let release;
+        store.held = { method, until: new Promise(done => { release = done; }) };
+        return () => { store.held = null; release(); };
+    };
     const port = await listen(async (request, response) => {
         const url = new URL(request.url, store.origin);
         const body = await readBody(request);
@@ -1025,6 +1031,10 @@ async function startStorage() {
             });
         }
         if (url.searchParams.get('method') !== request.method) { return answer(403); }
+        if (store.held?.method === request.method) {
+            await store.held.until;
+            if (request.socket.destroyed) { return; }
+        }
         if (store.redirect?.method === request.method) { return answer(307, { Location: store.redirect.to }); }
         const stored = store.objects.get(url.pathname);
         if (request.method === 'PUT') {
@@ -1709,6 +1719,296 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.waitForSelector('#people-table tbody tr');
     check('a deleted record leaves the list', !(await page.innerText('#people-table')).includes(name));
     await own.close();
+}
+
+// ------------------------------------------------ Files of a staff record (717). Made-up papers only.
+
+const FILE_OWNER_OF_RECORD = 'Phạm Thị Tệp';
+const FILE_READER_PASSWORD = 'Smoke-Files-Pass-3!';
+const SLOT = { contract: 1, idFront: 2, idBack: 3, degree: 4, cv: 5, decision: 6, health: 7, other: 8 };
+const NOT_TAKING = 'Máy chủ này chưa nhận tệp của nhân viên';
+
+function madeUpPapers() {
+    const png = Buffer.from(standInQrPngBase64(), 'base64');
+    const pdf = name => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4\n% giay to thu: ${name}\n`) });
+    return {
+        picture: { name: 'bang-cap-thu.png', mimeType: 'image/png', buffer: png },
+        contracts: [pdf('Hợp đồng thử việc.pdf'), pdf('Phụ lục thử.pdf')],
+        cv: pdf('so-yeu-thu.pdf'),
+        newCv: pdf('so-yeu-thu-moi.pdf'),
+    };
+}
+
+async function filesPicture(page, label, whole = true) {
+    const dir = process.env.NX_SMOKE_SHOTS;
+    if (!dir) { return; }
+    mkdirSync(join(dir, 'files'), { recursive: true });
+    const before = page.viewportSize();
+    for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme });
+        for (const [width, height] of [[1366, 768], [1280, 800], [390, 844], [360, 800]]) {
+            await page.setViewportSize({ width, height });
+            await sleep(300);
+            await page.screenshot({ path: join(dir, 'files', `${label}-${colorScheme}-${width}x${height}.png`), fullPage: whole });
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+            check(`files ${label} ${colorScheme} ${width}px: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
+        }
+    }
+    await page.emulateMedia({ colorScheme: null });
+    await page.setViewportSize(before);
+}
+
+const slotFiles = (page, kind) => page.locator(`#sf-slot-${kind} .file-item`);
+
+async function slotCount(page, kind, count) {
+    await page.waitForFunction(([id, expected]) => document.querySelectorAll(`#sf-slot-${id} .file-item`).length === expected,
+        [kind, count], { timeout: 30000 });
+}
+
+async function openFilesTab(page, address) {
+    await page.goto(address);
+    await page.waitForSelector('#staff-files .file-slot', { timeout: 60000 });
+}
+
+async function downloaded(page, button) {
+    const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), button.click()]);
+    return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()) };
+}
+
+const auditRows = (pg, action) => Number(psqlScalar(pg, 'nx_admin_smoke', `SELECT count(*) FROM audit_log WHERE action = ${action}`));
+
+// The tab from empty to full and back: without a store that encrypts, with one, and without it again.
+async function staffFiles(browser, site, store, watch, pg, host, consoleLines) {
+    const papers = madeUpPapers();
+    store.pageOrigin = site.base;
+    const context = await browser.newContext({
+        locale: 'vi-VN', viewport: { width: 1366, height: 768 }, serviceWorkers: process.env.NX_SMOKE_SHOTS ? 'block' : 'allow',
+    });
+    const page = await context.newPage();
+    watch(page);
+    const mine = [];
+    page.on('console', message => mine.push(message.text()));
+    await page.goto(`${site.base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    await signIn(page, site.base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    await openAccounts(page);
+    await page.click('#members-add');
+    await page.fill('#pa-name', FILE_OWNER_OF_RECORD);
+    await page.click('#pa-submit');
+    await page.waitForSelector('#staff-tabs', { timeout: 30000 });
+    const address = `${page.url()}/files`;
+
+    // A host that was not told that its store encrypts.
+    const before = store.browser.length;
+    await page.click('#staff-tab-files');
+    await page.waitForSelector('#staff-files .file-slot', { timeout: 30000 });
+    check('a store not said to encrypt: the tab says it takes no file', (await page.innerText('#sf-not-taking')).includes(NOT_TAKING));
+    check('it offers no file input', (await page.locator('#staff-files input[type="file"]').count()) === 0);
+    check('and nothing reaches the store', store.browser.length === before, store.browser.slice(before).join(', '));
+    await filesPicture(page, 'no-uploads');
+
+    await host.restart({ NX_STORAGE_ENCRYPTED_AT_REST: 'true' });
+    await openFilesTab(page, address);
+    const missingBefore = await page.innerText('#sf-missing');
+    check('an empty record misses the papers but decisions and others',
+        ['Hợp đồng', 'mặt trước', 'mặt sau', 'Bằng cấp', 'CV', 'khám sức khỏe'].every(part => missingBefore.includes(part))
+        && !missingBefore.includes('Quyết định') && !missingBefore.includes('Giấy tờ khác'), missingBefore);
+    await filesPicture(page, 'empty');
+
+    // A picture, held so that its progress can be seen.
+    let release = store.hold('PUT');
+    await page.setInputFiles(`#sf-file-${SLOT.degree}`, papers.picture);
+    await page.waitForSelector('#sf-uploads .file-percent', { timeout: 30000 });
+    await page.waitForFunction(() => /^\d+%$/.test(document.querySelector('#sf-uploads .file-percent')?.textContent ?? ''), null, { timeout: 30000 });
+    check('an upload shows its progress and can be cancelled', (await page.locator('#sf-cancel').count()) === 1);
+    await filesPicture(page, 'uploading');
+    release();
+    await slotCount(page, SLOT.degree, 1);
+    await page.waitForSelector('#sf-uploads', { state: 'detached', timeout: 30000 });
+    check('the picture arrives byte for byte', [...store.objects.values()].some(o => o.body.equals(papers.picture.buffer)));
+    const missingAfter = await page.innerText('#sf-missing');
+    check('what was added is no longer missing', !missingAfter.includes('Bằng cấp'), missingAfter);
+
+    await page.setInputFiles(`#sf-file-${SLOT.contract}`, papers.contracts);
+    await slotCount(page, SLOT.contract, 2);
+    check('two contracts chosen at once are both listed',
+        (await page.innerText(`#sf-slot-${SLOT.contract}`)).includes('Hợp đồng thử việc.pdf'));
+
+    // Cancel: the slot stays empty.
+    release = store.hold('PUT');
+    await page.setInputFiles(`#sf-file-${SLOT.other}`, papers.cv);
+    await page.click('#sf-cancel');
+    await page.waitForSelector('#sf-uploads', { state: 'detached', timeout: 30000 });
+    release();
+    await sleep(500);
+    await openFilesTab(page, address);
+    check('a cancelled upload leaves its slot empty', (await slotFiles(page, SLOT.other).count()) === 0);
+
+    await page.setInputFiles(`#sf-file-${SLOT.cv}`, papers.cv);
+    await slotCount(page, SLOT.cv, 1);
+    await filesPicture(page, 'with-files');
+
+    // The preview, with no complaint from the policy.
+    const opened = auditRows(pg, 91);
+    const fetched = auditRows(pg, 92);
+    const degree = slotFiles(page, SLOT.degree).first();
+    await degree.locator('.act-file-view').click();
+    await page.waitForFunction(() => (document.getElementById('staff-file-preview-image')?.naturalWidth ?? 0) > 0, null, { timeout: 30000 });
+    await filesPicture(page, 'preview', false);
+    check('the preview draws the picture without a policy message', !mine.some(line => /Content Security Policy/i.test(line)));
+    await page.click('#sf-preview-close');
+    await page.waitForSelector('#sf-preview-close', { state: 'detached' });
+
+    // Escape while the picture is still on its way.
+    release = store.hold('GET');
+    await degree.locator('.act-file-view').click();
+    await page.waitForSelector('#sf-preview-loading', { timeout: 30000 });
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#sf-preview-close', { state: 'detached', timeout: 10000 });
+    release();
+    check('Escape closes a preview that is still loading', (await page.locator('#staff-file-preview-image').count()) === 0);
+
+    const contract = slotFiles(page, SLOT.contract).filter({ hasText: 'Hợp đồng thử việc.pdf' });
+    const saved = await downloaded(page, contract.locator('.act-file-download'));
+    check('a downloaded PDF has the same bytes and name',
+        saved.name === 'Hợp đồng thử việc.pdf' && saved.bytes.equals(papers.contracts[0].buffer), `${saved.name} ${saved.bytes.length}`);
+    check('the audit log holds one row per "Xem" and one per "Tải xuống"',
+        auditRows(pg, 91) - opened === 2 && auditRows(pg, 92) - fetched === 1, `${auditRows(pg, 91) - opened} ${auditRows(pg, 92) - fetched}`);
+
+    // Correct.
+    await slotFiles(page, SLOT.cv).first().locator('.act-file-edit').click();
+    await page.fill('#sf-name', 'so-yeu-da-sua.pdf');
+    await page.click('#sf-save');
+    await page.waitForSelector('#sf-save', { state: 'detached', timeout: 30000 });
+    await page.waitForSelector(`#sf-slot-${SLOT.cv} .file-item__name:text-is("so-yeu-da-sua.pdf")`, { timeout: 30000 });
+    check('a corrected name is shown', true);
+
+    // Replace: the new one first, then the old one goes.
+    const old = await slotFiles(page, SLOT.cv).first().getAttribute('data-file');
+    await page.setInputFiles(`#sf-file-old-${old}`, papers.newCv);
+    await page.waitForSelector(`#sf-slot-${SLOT.cv} .file-item__name:text-is("so-yeu-thu-moi.pdf")`, { timeout: 30000 });
+    await slotCount(page, SLOT.cv, 1);
+    check('a replaced file is gone', (await page.locator(`.file-item[data-file="${old}"]`).count()) === 0);
+
+    await slotFiles(page, SLOT.cv).first().locator('.act-file-delete').click();
+    await page.click('#sf-delete-confirm');
+    await slotCount(page, SLOT.cv, 0);
+    check('a deleted file leaves its slot', (await page.innerText(`#sf-slot-${SLOT.cv}`)).includes('Chưa có'));
+
+    await staffFilesWithoutReveal(browser, site, watch, pg, address);
+    await staffFilesWithoutAddress(browser, site, store, watch, address);
+    await staffFilesOnAPhone(browser, site, watch, address);
+
+    // The host is no longer told: what is there can still be seen and removed, nothing new is taken.
+    await host.restart({});
+    await openFilesTab(page, address);
+    check('without the statement the files are still listed', (await page.locator('#staff-files .file-item').count()) === 3);
+    check('and no upload is offered',
+        (await page.locator('#staff-files input[type="file"]').count()) === 0 && (await page.innerText('#sf-not-taking')).includes(NOT_TAKING));
+    await slotFiles(page, SLOT.degree).first().locator('.act-file-view').click();
+    await page.waitForFunction(() => (document.getElementById('staff-file-preview-image')?.naturalWidth ?? 0) > 0, null, { timeout: 30000 });
+    await page.click('#sf-preview-close');
+    await page.waitForSelector('#sf-preview-close', { state: 'detached' });
+    await slotFiles(page, SLOT.contract).first().locator('.act-file-delete').click();
+    await page.click('#sf-delete-confirm');
+    await slotCount(page, SLOT.contract, 1);
+    check('one file was viewed and one deleted', (await page.locator('#staff-files .file-item').count()) === 2);
+
+    // Sign-out: no name stays anywhere.
+    await page.click('#account-menu');
+    await page.click('#sign-out');
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    const caches = await page.evaluate(async () => {
+        const keys = [];
+        for (const name of await window.caches.keys()) {
+            keys.push(...(await (await window.caches.open(name)).keys()).map(request => decodeURIComponent(request.url)));
+        }
+        return keys.join('\n');
+    });
+    const names = ['Hợp đồng thử việc', 'Phụ lục thử', 'bang-cap-thu', 'so-yeu'];
+    const kept = `${await everythingShown(page)}\n${caches}\n${mine.join('\n')}\n${consoleLines.join('\n')}`;
+    const found = names.filter(name => kept.includes(name));
+    check('after sign-out no file name is in storage, caches, title, address or console', found.length === 0, found.join(', '));
+    await context.close();
+}
+
+// Somebody who may change the files and may not open them.
+async function staffFilesWithoutReveal(browser, site, watch, pg, address) {
+    psql(pg, 'nx_admin_smoke', `
+        WITH m AS (INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status, password_hash)
+                   SELECT o.organization_id, gen_random_uuid(), 'Người Giữ Tệp', 'files@acme.test', s.organization_role, o.status, o.password_hash
+                   FROM member o JOIN member s ON s.organization_id = o.organization_id AND s.email_normalized = 'le.van.thu@acme.test'
+                   WHERE o.email_normalized = '${OWNER_EMAIL}'
+                   RETURNING organization_id, id),
+             r AS (INSERT INTO organization_role (organization_id, id, slug, display_name, priority, authority_tier, permissions)
+                   SELECT m.organization_id, gen_random_uuid(), 'file-keeper', 'File keeper', 107, b.authority_tier,
+                          ARRAY['organization.member.read', 'staff.record.read', 'staff.record.manage']
+                   FROM m JOIN organization_role b ON b.organization_id = m.organization_id AND b.slug = 'member'
+                   RETURNING organization_id, id)
+        INSERT INTO member_role (organization_id, member_id, role_id)
+        SELECT m.organization_id, m.id, r.id FROM m JOIN r ON r.organization_id = m.organization_id`);
+    const context = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
+    const page = await context.newPage();
+    watch(page);
+    await page.goto(`${site.base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    if (await page.locator('#login-organization').count()) { await page.fill('#login-organization', ORGANIZATION); }
+    await page.fill('#login-email', 'files@acme.test');
+    await page.fill('#login-password', OWNER_PASSWORD);
+    await page.click('#login-submit');
+    await page.waitForSelector('#pn-accept, #account-menu', { timeout: 60000 });
+    if (await page.locator('#pn-accept').count()) {
+        await page.check('#pn-accept');
+        await page.click('#pn-continue');
+        await page.waitForSelector('#account-menu', { timeout: 60000 });
+    }
+    await openFilesTab(page, address);
+    check('without the right to open, the tab says why nothing opens', (await page.locator('#sf-no-reveal').count()) === 1);
+    check('it offers no view and no download', (await page.locator('.act-file-view, .act-file-download').count()) === 0);
+    check('and still correct and delete', (await page.locator('.act-file-edit').count()) > 0 && (await page.locator('.act-file-delete').count()) > 0);
+    await context.close();
+}
+
+async function staffFilesWithoutAddress(browser, site, store, watch, address) {
+    site.appsettings = { Server: JSON.parse(readFileSync(join(site.root, 'appsettings.json'), 'utf8')).Server };
+    const context = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
+    const page = await context.newPage();
+    watch(page);
+    await page.goto(`${site.base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    const before = store.browser.length;
+    await signIn(page, site.base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    await openFilesTab(page, address);
+    check('without a storage address the tab says so', (await page.locator('#sf-not-set-up').count()) === 1);
+    check('and offers no upload, view or download',
+        (await page.locator('#staff-files input[type="file"], .act-file-view, .act-file-download').count()) === 0 && store.browser.length === before);
+    check('the list and the deletion stay', (await page.locator('.act-file-delete').count()) > 0);
+    await context.close();
+    site.appsettings = null;
+}
+
+async function staffFilesOnAPhone(browser, site, watch, address) {
+    const context = await browser.newContext({ locale: 'vi-VN', viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    watch(page);
+    await page.goto(`${site.base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    await signIn(page, site.base);
+    await page.waitForSelector('#overview-verdict', { timeout: 60000 });
+    await openFilesTab(page, address);
+    const found = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        small: [...document.querySelectorAll('#staff-files a[href], #staff-files button, #staff-files label.file-pick')]
+            .map(e => ({ e, r: e.getBoundingClientRect() }))
+            .filter(({ r }) => r.width > 0 && r.height > 0 && (r.height < 43.5 || r.width < 43.5))
+            .map(({ e, r }) => `${e.tagName.toLowerCase()}.${e.className} "${e.textContent.trim().slice(0, 24)}" ${Math.round(r.width)}x${Math.round(r.height)}`),
+    }));
+    check('on a phone the files tab does not scroll sideways', found.overflow <= 0, `${found.overflow}px`);
+    check('on a phone every target of the files tab is at least 44 px', found.small.length === 0, [...new Set(found.small)].join('; '));
+    check('on a touch screen the camera is offered too', await page.locator('#staff-files label.file-camera').first().isVisible());
+    await context.close();
 }
 
 // The members page: one list of people for the owner, who holds the staff record nodes.
@@ -4012,7 +4312,8 @@ async function main() {
     store.pageOrigin = site.base;
     log(`portal served at ${site.base}`);
 
-    const browser = await chromium.launch();
+    // A download keeps a Vietnamese name only under a UTF-8 locale.
+    const browser = await chromium.launch({ env: { ...process.env, LANG: 'C.UTF-8' } });
     cleanups.push(() => browser.close());
 
     const consoleLines = [];
@@ -5098,8 +5399,9 @@ async function main() {
 
         await staffRecords(browser, site.base, watch, pg);
         // The pictures of the details are taken on a host of the sto brand.
-        const detailsBase = process.env.NX_SMOKE_SHOTS ? (await serve(brandedCopy(root))).base : site.base;
-        await staffRecordDetails(browser, detailsBase, watch, pg, host, consoleLines);
+        const detailsSite = process.env.NX_SMOKE_SHOTS ? await serve(brandedCopy(root)) : site;
+        await staffRecordDetails(browser, detailsSite.base, watch, pg, host, consoleLines);
+        await staffFiles(browser, detailsSite, store, watch, pg, host, consoleLines);
 
         const bad = consoleLines.filter(line => /OWNER_PASSWORD|Smoke-Owner/.test(line));
         check('the browser console never shows the password', bad.length === 0);

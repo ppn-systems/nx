@@ -62,9 +62,23 @@ const fetch = (url, options) => new Promise((resolve, reject) => {
 const written = [];
 const console = Object.fromEntries(['log', 'info', 'warn', 'error', 'debug', 'trace'].map(name => [name, (...args) => written.push(args.join(' '))]));
 const file = scenario.file === null ? null : { name: 'logo.png', type: 'image/png', size: scenario.size ?? 1024 };
-const document = { getElementById: id => (id === 'file' ? { files: file ? [file] : [] } : null) };
+const chosen = scenario.files ? scenario.files.map(f => ({ name: f.name, type: f.type ?? '', size: f.size ?? 1024 })) : (file ? [file] : []);
+const input = { files: chosen, value: 'C:\\fakepath' };
+const picture = { src: null, removeAttribute(name) { this[name] = null; } };
+const downloads = [];
+const revoked = [];
+const percents = [];
+const blobs = [];
+class Blob { constructor(parts, options) { this.size = parts.reduce((n, p) => n + p.length, 0); this.type = options.type; } }
+class Url extends URL {}
+Url.createObjectURL = blob => `blob:${blobs.push(blob)}`;
+Url.revokeObjectURL = url => revoked.push(url);
+const document = {
+    getElementById: id => (id === 'file' ? input : id === 'picture' ? picture : null),
+    createElement: () => ({ click() { downloads.push({ href: this.href, download: this.download, size: blobs[blobs.length - 1].size, type: blobs[blobs.length - 1].type }); } }),
+};
 const window = { setTimeout, clearTimeout, fetch, btoa };
-vm.runInNewContext(fs.readFileSync(scriptPath, 'utf8'), { window, document, console, XMLHttpRequest: Xhr, AbortController, URL, Promise, Math, String, Object });
+vm.runInNewContext(fs.readFileSync(scriptPath, 'utf8'), { window, document, console, XMLHttpRequest: Xhr, AbortController, URL: Url, Blob, Promise, Math, String, Object });
 
 const settle = () => new Promise(done => setImmediate(done));
 
@@ -74,13 +88,30 @@ const settle = () => new Promise(done => setImmediate(done));
     for (const step of scenario.steps) {
         const last = () => requests[requests.length - 1].xhr;
         if (step.type === 'upload') {
-            t.upload('file', step.url, step.origin, 'image/png', step.headers ?? {}).then(r => results.push(r));
+            const progress = step.watch ? { invokeMethodAsync: (name, percent) => percents.push(percent) } : undefined;
+            t.upload(step.source ?? 'file', step.url, step.origin, 'image/png', step.headers ?? {}, progress).then(r => results.push(r));
+        } else if (step.type === 'take') {
+            results.push(t.take('file'));
+        } else if (step.type === 'drop') {
+            t.drop(step.keys);
+        } else if (step.type === 'show') {
+            t.show(step.url, step.origin, 'picture', step.maxBytes).then(r => results.push(r));
+        } else if (step.type === 'save') {
+            t.save(step.url, step.origin, step.name, step.contentType, step.fallback, step.maxBytes).then(r => results.push(r));
+        } else if (step.type === 'clear') {
+            t.clear('picture');
+        } else if (step.type === 'release') {
+            t.release();
+        } else if (step.type === 'picture') {
+            results.push(picture.src === null ? 'empty' : picture.src.slice(0, 22));
+        } else if (step.type === 'input') {
+            results.push(input.value);
         } else if (step.type === 'image') {
             t.image(step.url, step.origin).then(r => results.push(r));
         } else if (step.type === 'inspect') {
             results.push(t.inspect('file'));
         } else if (step.type === 'progress') {
-            last().upload.onprogress();
+            last().upload.onprogress(step.total ? { lengthComputable: true, loaded: step.loaded, total: step.total } : undefined);
         } else if (step.type === 'sent') {
             last().upload.onload();
         } else if (step.type === 'answer') {
@@ -101,7 +132,7 @@ const settle = () => new Promise(done => setImmediate(done));
         } else if (step.type === 'advance') {
             advance(step.ms);
         } else if (step.type === 'stop') {
-            t.stop();
+            t.stop(step.group);
         }
         await settle();
     }
@@ -111,5 +142,9 @@ const settle = () => new Promise(done => setImmediate(done));
         requests: requests.map(({ xhr, ...rest }) => rest),
         console: written,
         timers: timers.size,
+        downloads,
+        revoked,
+        percents,
+        sent: requests.map(r => r.body ?? null),
     }));
 })();

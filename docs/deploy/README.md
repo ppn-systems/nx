@@ -51,7 +51,7 @@ Cloudflare R2 và SeaweedFS 4.58 (bản trong `deploy/`) đáp ứng đủ. Tệ
 
 ## Self-host object storage (SeaweedFS)
 
-SaaS dùng Cloudflare R2 (không cần gì thêm, trừ khi cổng quản trị chuyển logo: khi đó phải đặt CORS trên bucket, xem `admin-portal.md`). Self-host một node: đặt `NX_SELF_HOST_STORAGE=true` trong `.env` trên host (hoặc variable cùng tên) để `remote-deploy.sh` bật compose profile `self-host-storage`, chạy `object-storage` (SeaweedFS, không publish cổng) và `object-storage-init` (tạo bucket private `NX_S3_BUCKET`, idempotent).
+SaaS dùng Cloudflare R2 (không cần gì thêm, trừ khi cổng quản trị chuyển logo hoặc tệp của hồ sơ nhân viên: khi đó phải đặt CORS trên bucket, xem `admin-portal.md`). Self-host một node: đặt `NX_SELF_HOST_STORAGE=true` trong `.env` trên host (hoặc variable cùng tên) để `remote-deploy.sh` bật compose profile `self-host-storage`, chạy `object-storage` (SeaweedFS, không publish cổng) và `object-storage-init` (tạo bucket private `NX_S3_BUCKET`, idempotent).
 
 - `NX_S3_ENDPOINT=http://object-storage:8333`, `NX_S3_PUBLIC_ENDPOINT=https://files-<env>.<domain>`, `NX_S3_REGION=us-east-1`, `NX_S3_FORCE_PATH_STYLE=true`.
 - Để trống `NX_STORAGE_ENCRYPTED_AT_REST`: SeaweedFS trong `deploy/` ghi dữ liệu không mã hóa, nên không tải được tệp vào hồ sơ nhân viên. Chỉ đặt `true` khi người vận hành đã tự bảo đảm đĩa hoặc kho mã hóa dữ liệu lưu; đổi giá trị không làm gì với tệp đã lưu.

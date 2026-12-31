@@ -27,6 +27,8 @@ public sealed partial class PeoplePageWordsTests
         "Components/StaffProtectionNote.razor", "Components/StaffFormButtons.razor", "Components/StaffContractsTab.razor",
         "Components/StaffPayTab.razor", "Components/StaffHistoryTab.razor", "Components/StaffRowDialog.razor",
         "Components/StaffDeleteSection.razor", "Components/StaffRetentionLine.razor",
+        "Components/StaffFilesTab.razor", "Components/StaffFilePick.razor", "Components/StaffFileUploads.razor",
+        "Components/StaffFilePreview.razor", "Components/StaffFileDialog.razor", "Components/StaffFileText.cs",
     ];
 
     // The role notice names the permission.

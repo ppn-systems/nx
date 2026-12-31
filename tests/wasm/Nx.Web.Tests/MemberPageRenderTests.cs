@@ -21,6 +21,7 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Pages;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
@@ -168,6 +169,8 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+        _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+        _ = services.AddSingleton(new StorageOptions());
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         return services.BuildServiceProvider();
