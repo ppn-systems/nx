@@ -2112,7 +2112,7 @@ index | CREATE INDEX ix_message_reaction_member ON public.message_reaction USING
 index | CREATE INDEX ix_message_reaction_room ON public.message_reaction USING btree (organization_id, room_id, message_id)
 index | CREATE INDEX ix_message_reply_to ON public.message USING btree (organization_id, room_id, reply_to_message_id) WHERE (reply_to_message_id IS NOT NULL)
 index | CREATE INDEX ix_message_sync ON public.message USING btree (organization_id, room_id, mod_seq)
-index | CREATE INDEX ix_message_unpurged_expired ON public.message USING btree (organization_id, expires_at) WHERE ((expires_at IS NOT NULL) AND ((body IS NOT NULL) OR (attachment_object_id IS NOT NULL)))
+index | CREATE INDEX ix_message_unpurged_expired ON public.message USING btree (organization_id, expires_at) WHERE ((expires_at IS NOT NULL) AND ((body IS NOT NULL) OR (attachment_object_id IS NOT NULL) OR (attachment_removed_at IS NOT NULL)))
 index | CREATE INDEX ix_notification_outbox_announcement ON public.notification_outbox USING btree (organization_id, announcement_id) WHERE (announcement_id IS NOT NULL)
 index | CREATE INDEX ix_notification_outbox_conversation ON public.notification_outbox USING btree (organization_id, conversation_id, member_id) WHERE (conversation_id IS NOT NULL)
 index | CREATE INDEX ix_notification_outbox_due ON public.notification_outbox USING btree (organization_id, due_at)

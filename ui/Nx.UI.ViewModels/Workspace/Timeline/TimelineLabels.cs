@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Chat.Messages;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;

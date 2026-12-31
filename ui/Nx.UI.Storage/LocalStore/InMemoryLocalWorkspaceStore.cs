@@ -431,11 +431,11 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
             this.UpsertCore(roomId, applied, files);
 
             // A removal below the stored rows is learned all the same.
-            foreach (StoredMessage stored in messages)
+            foreach (StoredMessage stored in messages.Except(applied))
             {
                 if (stored.Message.RemovedFile != RemovedFileKind.None)
                 {
-                    files.Note(stored.Message);
+                    files.Note(null, stored.Message);
                 }
             }
 
@@ -716,8 +716,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
             Guid id = stored.Message.MessageId;
             if (stored.Message.IsRecalled || stored.Message.RemovedFile != RemovedFileKind.None)
             {
-                files.Note(rows.GetValueOrDefault(id)?.Message);
-                files.Note(stored.Message);
+                files.Note(rows.GetValueOrDefault(id)?.Message, stored.Message);
             }
 
             if (!rows.TryGetValue(id, out StoredMessage? existing) || stored.ModSeq >= existing.ModSeq)

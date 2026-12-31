@@ -147,6 +147,34 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
         Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}' AND id = '{obj}';").ConfigureAwait(true));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Tombstone_OfARowWhoseFileWasRemoved_LeavesNoMarkAndNoFileName(bool cleared, bool nothingElseLeft)
+    {
+        (OrganizationId organization, Guid member) = await this.SeedOrganizationAsync("removed").ConfigureAwait(true);
+        Guid room = await this.SeedRoomAsync(organization, member, cleared: cleared ? 1 : 0).ConfigureAwait(true);
+        if (cleared)
+        {
+            await this.ExecAsync($"UPDATE room SET history_floor_seq = 1, cleared_for_all_seq = 1 WHERE id = '{room}';").ConfigureAwait(true);
+        }
+
+        _ = await this.SeedMessageAsync(organization, room, member, 1, cleared ? null : s_now.AddHours(-2)).ConfigureAwait(true);
+        // With nothing else left there is no text and no object: only the removal says the row once had a file.
+        await this.ExecAsync(
+            $"UPDATE message SET attachment_removed_at = now(), attachment_removed_by = '{member}', attachment_file_name = 'anh-gia.png'{(nothingElseLeft ? ", body = NULL, attachment_object_id = NULL" : string.Empty)} WHERE room_id = '{room}';").ConfigureAwait(true);
+        PostgresRetentionStore store = new(_runtime!);
+
+        TombstoneBatchResult batch = cleared
+            ? await store.TombstoneClearedMessagesAsync(organization, new RoomId(room), 0, 1, s_now, 100, default).ConfigureAwait(true)
+            : await store.TombstoneExpiredMessagesAsync(organization, s_now.AddHours(-1), s_now, 100, default).ConfigureAwait(true);
+
+        Assert.Equal(1, batch.MessagesTombstoned);
+        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM message WHERE room_id = '{room}' AND (attachment_removed_at IS NOT NULL OR attachment_removed_by IS NOT NULL OR attachment_file_name <> '');").ConfigureAwait(true));
+    }
+
     [Fact]
     public async Task Tombstone_PhaseAOnly_ObjectIsPendingDelete_WithQueueColumns()
     {

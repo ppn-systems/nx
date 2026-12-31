@@ -19,8 +19,20 @@ internal sealed class FileRelease
 
     public bool IsEmpty => this.Withdrawn.Count == 0 && this.Dropped.Count == 0;
 
-    // A row before or after the write: only a recalled or removed one, and the row it replaces, give their files up.
-    public void Note(ChatMessageItem? row)
+    // For a recalled or removed row that is about to be written. A stored row that is already one and names no file has
+    // given its files up before, so nothing is looked for again.
+    public void Note(ChatMessageItem? stored, ChatMessageItem incoming)
+    {
+        if (stored is { Attachment: null } and ({ IsRecalled: true } or { RemovedFile: not RemovedFileKind.None }))
+        {
+            return;
+        }
+
+        this.Withdraw(stored);
+        this.Withdraw(incoming);
+    }
+
+    private void Withdraw(ChatMessageItem? row)
     {
         if (row is null)
         {

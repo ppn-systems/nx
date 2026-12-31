@@ -85,6 +85,23 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task ARowStoredAsRemovedOrRecalled_WrittenAgain_LooksForNothing(bool sqlite, bool recalled)
+    {
+        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ChatMessageItem row = Removed() with { IsRecalled = recalled };
+        await store.UpsertMessagesAsync(s_room, [Stored(row, 2)]).ConfigureAwait(true);
+        _ = Assert.Single(_released);
+
+        await store.UpsertMessagesAsync(s_room, [Stored(row, 3)]).ConfigureAwait(true);
+
+        _ = Assert.Single(_released);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Removal_WhileAnotherRowUsesTheFile_ReleasesNothing(bool sqlite)

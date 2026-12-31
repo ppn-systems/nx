@@ -26,7 +26,7 @@ internal static class RetentionSql
             WHERE m.organization_id = $1::uuid
               AND m.expires_at <= $2::timestamptz
               AND r.legal_hold = false
-              AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL)
+              AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL OR m.attachment_removed_at IS NOT NULL)
               AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = m.organization_id AND o.legal_hold)
             ORDER BY m.expires_at, m.id
             LIMIT $3::integer
@@ -40,7 +40,9 @@ internal static class RetentionSql
                 attachment_size_bytes = 0,
                 attachment_width = 0,
                 attachment_height = 0,
-                attachment_count = 0
+                attachment_count = 0,
+                attachment_removed_at = NULL,
+                attachment_removed_by = NULL
             FROM victims v
             WHERE t.organization_id = $1::uuid AND t.id = v.id
             RETURNING v.attachment_object_id AS attachment_object_id
@@ -81,7 +83,7 @@ internal static class RetentionSql
                            SELECT MIN(rm.cleared_before_seq)
                            FROM room_member rm
                            WHERE rm.organization_id = $1::uuid AND rm.room_id = $2::uuid)))
-              AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL)
+              AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL OR m.attachment_removed_at IS NOT NULL)
               AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = m.organization_id AND o.legal_hold)
             ORDER BY m.seq
             LIMIT $5::integer
@@ -95,7 +97,9 @@ internal static class RetentionSql
                 attachment_size_bytes = 0,
                 attachment_width = 0,
                 attachment_height = 0,
-                attachment_count = 0
+                attachment_count = 0,
+                attachment_removed_at = NULL,
+                attachment_removed_by = NULL
             FROM victims v
             WHERE t.organization_id = $1::uuid AND t.id = v.id
             RETURNING v.attachment_object_id AS attachment_object_id
@@ -356,7 +360,7 @@ internal static class RetentionSql
                        AND m.room_id = $2::uuid
                        AND m.seq > r.purged_below_seq
                        AND m.seq <= $3::bigint
-                       AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL)),
+                       AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL OR m.attachment_removed_at IS NOT NULL)),
                     $3::bigint)))
         WHERE r.organization_id = $1::uuid AND r.id = $2::uuid;
         """;

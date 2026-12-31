@@ -159,6 +159,27 @@ public sealed class RoomPhotoViewerAdapterTests
     }
 
     [Fact]
+    public async Task SelectingARemovedPicture_AsksForNoDownload()
+    {
+        Harness h = new();
+        Guid objectId = Guid.NewGuid();
+        ChatMessageItem removed = h.Add(objectId: objectId);
+        ChatMessageItem shown = h.Add(bytes: [1]);
+        // Nothing of it on the device: only the server could give it.
+        _ = h.Session.TryReadCachedObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).Returns(Task.FromResult<byte[]?>(null));
+        h.Adapter.Open(shown.MessageId);
+        h.RemovedFiles[removed.MessageId] = RemovedFileKind.Picture;
+        h.Messages[0] = removed with { Attachment = null, RemovedFile = RemovedFileKind.Picture };
+        h.Session.ClearReceivedCalls();
+
+        h.Adapter.Viewer.PreviousPhotoCommand.Execute(null);
+        Assert.Equal(removed.MessageId, h.Adapter.Viewer.SelectedPhoto?.MessageId);
+        await Task.Yield();
+
+        _ = await h.Session.DidNotReceive().DownloadObjectBytesAsync(objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Fact]
     public void Open_WithoutActiveRoom_DoesNothing()
     {
         Harness h = new(withRoom: false);

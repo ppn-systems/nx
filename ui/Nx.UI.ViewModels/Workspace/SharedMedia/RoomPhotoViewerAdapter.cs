@@ -342,6 +342,12 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private async Task<byte[]?> LoadPhotoAsync(PhotoFilmstripItemViewModel photo)
     {
         Guid roomId = this.ViewerRoomId;
+        // Before any fetch: the server may still hold a file that was taken away.
+        if (this.IsGone(photo, roomId))
+        {
+            return null;
+        }
+
         (byte[]? bytes, string failure) = await this
             .HoldingAsync(roomId, photo, () => AttachmentFetch.RunAsync(
                 async () => await this.DownloadBytesAsync(roomId, photo.MessageId).ConfigureAwait(true)

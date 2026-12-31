@@ -253,11 +253,11 @@ public sealed partial class SqliteLocalWorkspaceStore
             await this.UpsertMessagesCoreAsync(roomId, applied, files, tx, workerCt).ConfigureAwait(false);
 
             // A removal below the stored rows is learned all the same.
-            foreach (StoredMessage stored in messages)
+            foreach (StoredMessage stored in messages.Except(applied))
             {
                 if (stored.Message.RemovedFile != RemovedFileKind.None)
                 {
-                    files.Note(stored.Message);
+                    files.Note(null, stored.Message);
                 }
             }
 
@@ -494,8 +494,7 @@ public sealed partial class SqliteLocalWorkspaceStore
             if (item.IsRecalled || item.RemovedFile != RemovedFileKind.None)
             {
                 // The row as it was stored still names the file that goes.
-                files.Note(await this.ReadMessageAsync(item.MessageId, tx, ct).ConfigureAwait(false));
-                files.Note(item);
+                files.Note(await this.ReadMessageAsync(item.MessageId, tx, ct).ConfigureAwait(false), item);
             }
 
             message.Value = Id(item.MessageId);
