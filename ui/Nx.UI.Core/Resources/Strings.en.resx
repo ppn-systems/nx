@@ -4371,4 +4371,22 @@
   <data name="ToastFriendInviteTitleFormat" xml:space="preserve">
     <value>Friend request from {0}</value>
   </data>
+  <data name="SettingsNavPerformance" xml:space="preserve">
+    <value>Performance</value>
+  </data>
+  <data name="SettingsPerformanceDescription" xml:space="preserve">
+    <value>Measures how smooth the app runs: press Start, use the app as usual, then come back here and copy the numbers. Nothing is sent.</value>
+  </data>
+  <data name="SettingsPerformanceStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="SettingsPerformanceStop" xml:space="preserve">
+    <value>Stop</value>
+  </data>
+  <data name="SettingsPerformanceCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="SettingsPerformanceCopied" xml:space="preserve">
+    <value>Copied</value>
+  </data>
 </root>

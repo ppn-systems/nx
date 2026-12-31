@@ -1,0 +1,74 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
+             xmlns:performance="clr-namespace:Nx.UI.ViewModels.Performance;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Settings.PerformanceSettingsView"
+             x:DataType="vm:SettingsViewModel"
+             ClipToBounds="False">
+    <StackPanel Spacing="16" DataContext="{Binding Performance}" x:DataType="performance:PerformanceViewModel">
+        <TextBlock Text="{Binding L.SettingsNavPerformance}"
+                   Classes="section-head"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource Nx.TextPrimary}" />
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource Nx.Radius}"
+                Padding="16">
+            <StackPanel Spacing="12">
+                <TextBlock Text="{Binding L.SettingsPerformanceDescription}"
+                           FontSize="13"
+                           TextWrapping="Wrap"
+                           Foreground="{DynamicResource Nx.TextSecondary}" />
+
+                <WrapPanel ItemSpacing="10" LineSpacing="10">
+                    <Button x:Name="PerformanceStartButton"
+                            Classes="primary tap"
+                            Command="{Binding StartCommand}"
+                            Content="{Binding L.SettingsPerformanceStart}"
+                            Padding="14,8"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                            FontWeight="SemiBold"
+                            Background="{DynamicResource Nx.PrimaryButtonBg}"
+                            Foreground="{DynamicResource Nx.TextOnAccent}" />
+                    <Button x:Name="PerformanceStopButton"
+                            Classes="secondary tap"
+                            Command="{Binding StopCommand}"
+                            Content="{Binding L.SettingsPerformanceStop}"
+                            Padding="14,8"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                            Background="{DynamicResource Nx.SurfacePill}"
+                            Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button x:Name="PerformanceCopyButton"
+                            Classes="secondary tap"
+                            Command="{Binding CopyCommand}"
+                            Content="{Binding L.SettingsPerformanceCopy}"
+                            Padding="14,8"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                            Background="{DynamicResource Nx.SurfacePill}"
+                            Foreground="{DynamicResource Nx.TextPrimary}" />
+                </WrapPanel>
+
+                <TextBlock Text="{Binding L.SettingsPerformanceCopied}"
+                           IsVisible="{Binding IsCopied}"
+                           AutomationProperties.LiveSetting="Polite"
+                           Classes="row-hint"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+            </StackPanel>
+        </Border>
+
+        <Border Background="{DynamicResource Nx.SurfaceRaised}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource Nx.Radius}"
+                Padding="16"
+                IsVisible="{Binding HasReport}">
+            <SelectableTextBlock x:Name="PerformanceReportText"
+                                 Text="{Binding Report}"
+                                 FontSize="13"
+                                 TextWrapping="Wrap"
+                                 Foreground="{DynamicResource Nx.TextPrimary}" />
+        </Border>
+    </StackPanel>
+</UserControl>

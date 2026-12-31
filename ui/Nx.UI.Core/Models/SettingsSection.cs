@@ -37,4 +37,7 @@ public enum SettingsSection
 
     /// <summary>The organization's running announcements.</summary>
     Announcements = 9,
+
+    /// <summary>Measures how smooth the app runs.</summary>
+    Performance = 10,
 }

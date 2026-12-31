@@ -162,6 +162,20 @@
                 <TextBlock Text="{Binding L.SettingsNavAnnouncements}" FontSize="13" FontWeight="Medium" />
             </StackPanel>
         </Button>
+
+        <Button Command="{Binding SelectSectionCommand}"
+                CommandParameter="{x:Static core:SettingsSection.Performance}"
+                Classes.active="{Binding IsPerformanceSection}"
+                HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left"
+                Padding="10,9"
+                CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                Classes="settings-nav">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{DynamicResource Nx.Icon.Gauge}" Width="16" Height="16" />
+                <TextBlock Text="{Binding L.SettingsNavPerformance}" FontSize="13" FontWeight="Medium" />
+            </StackPanel>
+        </Button>
     </StackPanel>
     </Border>
 </UserControl>

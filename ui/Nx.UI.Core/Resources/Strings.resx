@@ -4371,4 +4371,22 @@
   <data name="ToastFriendInviteTitleFormat" xml:space="preserve">
     <value>Lời mời kết bạn từ {0}</value>
   </data>
+  <data name="SettingsNavPerformance" xml:space="preserve">
+    <value>Hiệu năng</value>
+  </data>
+  <data name="SettingsPerformanceDescription" xml:space="preserve">
+    <value>Đo độ mượt của ứng dụng: bấm Bắt đầu, dùng ứng dụng như thường rồi quay lại đây sao chép số liệu. Không có gì được gửi đi.</value>
+  </data>
+  <data name="SettingsPerformanceStart" xml:space="preserve">
+    <value>Bắt đầu</value>
+  </data>
+  <data name="SettingsPerformanceStop" xml:space="preserve">
+    <value>Dừng</value>
+  </data>
+  <data name="SettingsPerformanceCopy" xml:space="preserve">
+    <value>Sao chép</value>
+  </data>
+  <data name="SettingsPerformanceCopied" xml:space="preserve">
+    <value>Đã sao chép</value>
+  </data>
 </root>
