@@ -19,7 +19,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Behaviors;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;

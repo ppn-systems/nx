@@ -172,7 +172,7 @@ public sealed partial class AndroidReleaseBuildTests
     [InlineData("Directory.Build.props", true)]
     [InlineData("Directory.Build.targets", true)]
     [InlineData(".github/actions/setup-dotnet/action.yml", true)]
-    [InlineData("ui/Nx.UI.Components/Views/AppShellView.axaml", false)]
+    [InlineData("ui/Nx.UI.Components/Views/Shell/AppShellView.axaml", false)]
     [InlineData("docs/deploy/packages.md", false)]
     public void CiChoosesTheChangesThatRunTheCheck(string path, bool runs)
     {

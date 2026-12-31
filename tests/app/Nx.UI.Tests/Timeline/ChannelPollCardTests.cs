@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
-using Nx.UI.Components.Views.Timeline;
+using Nx.UI.Components.Views.Timeline.Polls;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;

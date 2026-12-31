@@ -34,7 +34,7 @@ using Nx.Socket.Identity;
 using Nx.Socket.Sessions;
 using Nx.Socket.Tests;
 using Nx.Socket.Trust;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.SignIn;

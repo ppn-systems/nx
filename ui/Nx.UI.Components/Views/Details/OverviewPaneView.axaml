@@ -1,8 +1,12 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Conversations"
+             xmlns:record="clr-namespace:Nx.UI.Components.Views.Customers.Record"
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             xmlns:sharedMedia="clr-namespace:Nx.UI.Components.Views.SharedMedia"
+             xmlns:omnichannel="clr-namespace:Nx.UI.Components.Views.Details.Omnichannel"
+             xmlns:groups="clr-namespace:Nx.UI.Components.Views.Details.Groups"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Details.OverviewPaneView"
              x:DataType="vm:WorkspaceViewModel">
@@ -12,7 +16,7 @@
             <details:IdentityCardView />
 
             <!-- Sales care of a single customer: one line, the rest is in the customers section -->
-            <details:CustomerCareLineView IsVisible="{Binding CustomerCare.IsVisible}" />
+            <record:CustomerCareLineView IsVisible="{Binding CustomerCare.IsVisible}" />
 
             <!-- The labels of the conversation on a phone, whose header has no room for them. -->
             <Button x:Name="DetailsLabelsRow"
@@ -41,30 +45,30 @@
             <!-- Omnichannel CRM Cards (Customer Channels & Multi-Agent Assignee) -->
             <StackPanel IsVisible="{Binding Room.IsOmnichannelRoom}" Spacing="5">
                 <!-- Card 2: every linked conversation of this customer -->
-                <views:CustomerChannelsCardView />
+                <record:CustomerChannelsCardView />
 
                 <!-- Card 3: Multi-Agent Assignment (Collapsible) -->
-                <details:AssigneeSectionView />
+                <omnichannel:AssigneeSectionView />
 
                 <!-- Read-only participants of a group conversation (in memory only) -->
-                <details:GroupParticipantsSectionView x:Name="GroupParticipantsSection"
+                <omnichannel:GroupParticipantsSectionView x:Name="GroupParticipantsSection"
                                                       IsVisible="{Binding Room.GroupParticipants.IsVisible}" />
             </StackPanel>
 
             <!-- Internal Chat Exclusive Cards (1-1 Direct, Group Members, Group Board) -->
             <StackPanel IsVisible="{Binding !Room.IsOmnichannelRoom}" Spacing="5">
                 <details:DirectRoomCardView IsVisible="{Binding Room.IsDirectRoom}" />
-                <details:MembersSectionView IsVisible="{Binding Room.IsGroupOrChannel}" />
+                <groups:MembersSectionView IsVisible="{Binding Room.IsGroupOrChannel}" />
                 <Border x:Name="ManagedMembersLine" IsVisible="{Binding Room.IsManagedRoom}" Background="{DynamicResource Nx.SidebarBg}" Padding="14,10">
                     <TextBlock Text="{Binding L.ManagedRoomMembersNotice}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </Border>
-                <details:BoardSectionView IsVisible="{Binding Room.IsGroupOrChannel}" />
+                <groups:BoardSectionView IsVisible="{Binding Room.IsGroupOrChannel}" />
             </StackPanel>
 
             <!-- Shared Media Cards (Available for both Internal Chat & Omnichannel) -->
-            <details:PhotosVideosSectionView />
-            <details:FilesSectionView />
-            <details:LinksSectionView />
+            <sharedMedia:PhotosVideosSectionView />
+            <sharedMedia:FilesSectionView />
+            <sharedMedia:LinksSectionView />
 
             <!-- Internal Chat Privacy & Danger Cards -->
             <StackPanel IsVisible="{Binding !Room.IsOmnichannelRoom}" Spacing="5">
@@ -89,7 +93,7 @@
                 </controls:LazyPart.IsShown>
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
                     <Border Background="{DynamicResource Nx.SidebarBg}" Padding="14,8">
-                        <details:CustomerMergeView />
+                        <record:CustomerMergeView />
                     </Border>
                 </DataTemplate>
             </controls:LazyPart>

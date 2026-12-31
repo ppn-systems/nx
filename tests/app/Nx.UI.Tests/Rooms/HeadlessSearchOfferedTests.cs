@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Conversations;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Platform;

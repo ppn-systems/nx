@@ -17,7 +17,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Shell.Platform;
 using NSubstitute;
-using Nx.UI.Components.Controls;
+using Nx.UI.Components.Controls.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;

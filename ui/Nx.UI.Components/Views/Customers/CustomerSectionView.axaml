@@ -4,9 +4,12 @@
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Pipelines"
+             xmlns:record="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             xmlns:book="clr-namespace:Nx.UI.Components.Views.Customers.Book"
              x:Class="Nx.UI.Components.Views.Customers.CustomerSectionView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
@@ -238,7 +241,7 @@
                 </Border>
 
                 <Panel Grid.Row="2">
-                    <controls:SkeletonRows x:Name="CustomerBoardSkeleton" Kind="BoardCards" Margin="12,8" MaxWidth="320" HorizontalAlignment="Stretch"
+                    <lists:SkeletonRows x:Name="CustomerBoardSkeleton" Kind="BoardCards" Margin="12,8" MaxWidth="320" HorizontalAlignment="Stretch"
                                            IsTouch="{Binding Navigation.IsCompactLayout}" Fill="{DynamicResource Nx.Skeleton}"
                                            IsVisible="{Binding Customers.IsLoadingColumns}" />
                     <customerViews:CustomerColumnView x:Name="CustomerListColumn" DataContext="{Binding Customers.List}"
@@ -349,7 +352,7 @@
             <!-- All customers. Built when it is first chosen. -->
             <controls:KeptPart x:Name="CustomerBookPart" Grid.Row="1" IsShown="{Binding Customers.IsBook}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <customerViews:CustomerBookView />
+                    <book:CustomerBookView />
                 </DataTemplate>
             </controls:KeptPart>
         </Grid>
@@ -420,7 +423,7 @@
         </controls:KeptPart>
         <controls:KeptPart IsShown="{Binding CustomerBook.Add.IsOpen}">
             <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                <customerViews:CustomerBookAddView IsVisible="{Binding CustomerBook.Add.IsOpen}" />
+                <book:CustomerBookAddView IsVisible="{Binding CustomerBook.Add.IsOpen}" />
             </DataTemplate>
         </controls:KeptPart>
         </Panel>
@@ -428,7 +431,7 @@
         <!-- The record of the chosen customer: beside the customers, or over them on a phone. Built when first asked for. -->
         <controls:KeptPart x:Name="CustomerRecordPart" Grid.Column="1" IsShown="{Binding Customers.Record.IsOpen}">
             <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                <customerViews:CustomerRecordView />
+                <record:CustomerRecordView />
             </DataTemplate>
         </controls:KeptPart>
     </Grid>

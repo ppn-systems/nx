@@ -20,7 +20,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.Contracts.Tests;
 using Nx.UI.Components.Behaviors;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Conversations;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

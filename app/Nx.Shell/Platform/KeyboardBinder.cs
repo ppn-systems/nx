@@ -5,7 +5,7 @@ using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Platform;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Shell;
 
 namespace Nx.Shell.Platform;
 

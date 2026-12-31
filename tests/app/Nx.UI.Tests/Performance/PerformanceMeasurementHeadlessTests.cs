@@ -8,7 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Contacts;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Workspace;

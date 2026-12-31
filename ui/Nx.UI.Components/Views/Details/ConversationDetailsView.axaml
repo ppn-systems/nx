@@ -1,0 +1,259 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             xmlns:sharedMedia="clr-namespace:Nx.UI.Components.Views.SharedMedia"
+             xmlns:groups="clr-namespace:Nx.UI.Components.Views.Details.Groups"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Details.ConversationDetailsView"
+             x:DataType="vm:WorkspaceViewModel"
+             Classes.touch="{Binding Navigation.IsCompactLayout}"
+             Background="{DynamicResource Nx.SidebarBg}">
+    <!-- The base values of what a narrow layout changes, then those changes: a finger needs rows of 48 and 16 px text. -->
+    <UserControl.Styles>
+        <Style Selector="Button.detail-row TextBlock">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.detail-row TextBlock.detail-value">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.detail-row">
+            <Setter Property="Padding" Value="8,7" />
+        </Style>
+        <Style Selector="Button.detail-row.tall">
+            <Setter Property="Padding" Value="8,8" />
+        </Style>
+        <Style Selector="Button.link-jump">
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+        </Style>
+        <Style Selector="StackPanel.row-line">
+            <Setter Property="Spacing" Value="8" />
+        </Style>
+        <Style Selector="Button.notify-row">
+            <Setter Property="Padding" Value="14,11" />
+        </Style>
+        <Style Selector="TextBlock.detail-label">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.media-all">
+            <Setter Property="Padding" Value="0,7" />
+        </Style>
+        <Style Selector="TextBlock.media-meta">
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="Border#IdentityCard">
+            <Setter Property="Padding" Value="14,14,14,12" />
+        </Style>
+        <Style Selector="Button.quick">
+            <Setter Property="Padding" Value="2,6" />
+        </Style>
+        <Style Selector="Border.quick-circle">
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Height" Value="36" />
+        </Style>
+        <Style Selector="TextBlock.quick-label">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock#MuteStateText">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+
+        <Style Selector=":is(UserControl).touch Button#DetailsHeaderBackButton">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button#DetailsHeaderEditButton">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.section-header">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.detail-row">
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="Padding" Value="4,4" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.detail-row TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.detail-row TextBlock.detail-value">
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <!-- One left edge and one text column for every row with an icon. -->
+        <Style Selector=":is(UserControl).touch PathIcon.row-icon">
+            <Setter Property="MinWidth" Value="18" />
+            <Setter Property="MinHeight" Value="18" />
+        </Style>
+        <Style Selector=":is(UserControl).touch StackPanel.row-line">
+            <Setter Property="Spacing" Value="10" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.notify-row">
+            <Setter Property="Padding" Value="14,4" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Grid.detail-line">
+            <Setter Property="MinHeight" Value="48" />
+            <!-- The border a button has around its row. -->
+            <Setter Property="Margin" Value="1,0" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Grid.detail-line CheckBox">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <!-- The theme keeps the box at the top of its 32: a taller control has it in the middle. -->
+        <Style Selector=":is(UserControl).touch Grid.detail-line CheckBox /template/ Grid > Grid">
+            <Setter Property="Height" Value="44" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Grid.detail-line ToggleSwitch">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.detail-label">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.link-jump">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.media-all">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.media-meta">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Border#IdentityCard">
+            <Setter Property="Padding" Value="8,14,8,12" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Button.quick">
+            <Setter Property="Padding" Value="0,6" />
+            <Setter Property="MinHeight" Value="48" />
+            <Setter Property="MinWidth" Value="48" />
+        </Style>
+        <Style Selector=":is(UserControl).touch Border.quick-circle">
+            <Setter Property="Width" Value="48" />
+            <Setter Property="Height" Value="48" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock.quick-label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector=":is(UserControl).touch TextBlock#MuteStateText">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="58,*">
+        <!-- Dynamic Details Header Bar with Optional Back Button -->
+        <Border Grid.Row="0"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.Border}"
+                BorderThickness="0,0,0,1"
+                Padding="12,0">
+            <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding Room.HasSelectedRoom}">
+                <Button AutomationProperties.Name="{Binding L.BackTooltip}" x:Name="DetailsHeaderBackButton"
+                        Grid.Column="0"
+                        Command="{Binding Room.DetailsDrawer.BackCommand}"
+                        IsVisible="{Binding Room.DetailsDrawer.HasBackButton}"
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}"
+                              Width="20"
+                              Height="20"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+                <TextBlock Grid.Column="1"
+                           Text="{Binding Room.DetailsDrawer.HeaderTitle}"
+                           FontSize="16"
+                           FontWeight="Bold"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                <controls:RoomInfoButton Grid.Column="2"
+                                         x:Name="DetailsHeaderEditButton"
+                                         Width="34"
+                                         Height="34"
+                                         Padding="0"
+                                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                         Background="Transparent">
+                    <controls:RoomInfoButton.IsVisible>
+                        <!-- The narrow layout's one pencil: the card under the header has none there. -->
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="Navigation.IsCompactLayout" />
+                            <Binding Path="Room.CanEditActiveRoomInfo" />
+                        </MultiBinding>
+                    </controls:RoomInfoButton.IsVisible>
+                    <PathIcon Data="{DynamicResource Nx.Icon.Edit}"
+                              Width="16"
+                              Height="16"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                </controls:RoomInfoButton>
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" IsVisible="{Binding Room.HasSelectedRoom}">
+            <Grid>
+                <!-- 1. Overview Sub-Pane -->
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsOverview}">
+                    <DataTemplate>
+                        <details:OverviewPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 2. Members Sub-Pane -->
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMembers}">
+                    <DataTemplate>
+                        <groups:MembersPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 3. Manage Group Sub-Pane -->
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsManageGroup}">
+                    <DataTemplate>
+                        <groups:ManageGroupPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 4. Board Sub-Pane -->
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsBoard}">
+                    <DataTemplate>
+                        <groups:BoardPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 5. Media storage pane: Photos/Videos, Files and Links tabs -->
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMediaStorage}">
+                    <DataTemplate>
+                        <sharedMedia:MediaStoragePaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 8. Mutual Groups Sub-Pane -->
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMutualGroups}">
+                    <DataTemplate>
+                        <groups:MutualGroupsPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 9. Search in Chat Sub-Pane -->
+                <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsSearchInChat}">
+                    <DataTemplate>
+                        <details:SearchInChatPaneView />
+                    </DataTemplate>
+                </controls:KeptPart>
+            </Grid>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

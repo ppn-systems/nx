@@ -6,6 +6,8 @@ using System.ComponentModel;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Nx.UI.Components.Views.Customers.Pipelines;
+using Nx.UI.Components.Views.Filters;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 

@@ -1,0 +1,157 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
+             xmlns:labels="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.Labels;assembly=Nx.UI.ViewModels"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Filters"
+             xmlns:rooms="clr-namespace:Nx.UI.Components.Views.Rooms"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             x:Class="Nx.UI.Components.Views.Filters.InboxFilterPanelView"
+             x:DataType="vm:WorkspaceViewModel">
+    <UserControl.Styles>
+        <StyleInclude Source="avares://Nx.UI.Components/Themes/FilterPanelStyles.axaml" />
+        <Style Selector="Border#InboxFilterPanel">
+            <Setter Property="Width" Value="264" />
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Padding" Value="10,4,4,8" />
+            <Setter Property="Background" Value="{DynamicResource Nx.SidebarBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+        </Style>
+        <Style Selector="ScrollViewer#InboxFilterScroll">
+            <Setter Property="MaxHeight" Value="520" />
+        </Style>
+        <!-- In the sheet the sheet is the box, and it has its own button that takes every choice away. -->
+        <Style Selector="views|InboxFilterPanelView.sheet Border#InboxFilterPanel">
+            <Setter Property="Width" Value="NaN" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="views|InboxFilterPanelView.sheet ScrollViewer#InboxFilterScroll">
+            <Setter Property="MaxHeight" Value="Infinity" />
+        </Style>
+        <Style Selector="views|InboxFilterPanelView.sheet Panel#InboxClearHost">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="conversations:InboxChoiceViewModel">
+            <Button Classes="chip" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                <AutomationProperties.Name>
+                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                        <Binding Path="Text" />
+                        <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                            <Binding Path="IsSelected" />
+                            <Binding Path="$parent[views:InboxFilterPanelView].((vm:WorkspaceViewModel)DataContext).L.SelectedState" />
+                        </MultiBinding>
+                    </MultiBinding>
+                </AutomationProperties.Name>
+                <TextBlock Text="{Binding Text}" AutomationProperties.AccessibilityView="Raw" />
+            </Button>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <Border x:Name="InboxFilterPanel" Classes.touch="{Binding Navigation.IsCompactLayout}">
+        <ScrollViewer x:Name="InboxFilterScroll" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,6,0">
+                <TextBlock Classes="title" Text="{Binding L.InboxPhoneTitle}" />
+                <ItemsControl x:Name="InboxPhoneChoices" ItemsSource="{Binding ConversationList.Inbox.PhoneChoices}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+
+                <TextBlock Classes="title" Text="{Binding L.InboxChargeTitle}" />
+                <WrapPanel>
+                    <ItemsControl x:Name="InboxChargeChoices" ItemsSource="{Binding ConversationList.Inbox.ChargeChoices}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    <ContentControl x:Name="InboxColleagueChoice" Content="{Binding ConversationList.Inbox.ColleagueChoice}"
+                                    IsVisible="{Binding ConversationList.Inbox.CanChooseColleague}" />
+                </WrapPanel>
+                <StackPanel x:Name="InboxColleaguePicker" Spacing="4" IsVisible="{Binding ConversationList.Inbox.IsPickingColleague}">
+                    <TextBox x:Name="InboxColleagueQuery" Text="{Binding ConversationList.Inbox.ColleagueQuery, Mode=TwoWay}"
+                             MaxLength="100" PlaceholderText="{Binding L.SearchPlaceholder}" FontSize="13"
+                             AutomationProperties.Name="{Binding L.InboxChargeTitle}" />
+                    <ScrollViewer MaxHeight="150" behaviors:ScrollEndBehavior.Command="{Binding ConversationList.Inbox.Search.LoadMoreCommand}">
+                        <StackPanel>
+                            <ItemsControl x:Name="InboxColleagues" ItemsSource="{Binding ConversationList.Inbox.Colleagues}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="conversations:InboxChoiceViewModel">
+                                        <Button Classes="row" HorizontalAlignment="Stretch" Command="{Binding SelectCommand}"
+                                                AutomationProperties.Name="{Binding Text}">
+                                            <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <rooms:MemberSearchStatusView DataContext="{Binding ConversationList.Inbox.Search}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </StackPanel>
+
+                <StackPanel x:Name="InboxTags">
+                    <TextBlock Classes="title" Text="{Binding L.InboxTagsTitle}" />
+                    <ItemsControl x:Name="InboxTagList" ItemsSource="{Binding ConversationList.OmnichannelLabels.Items}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="labels:ConversationLabelOptionViewModel">
+                                <CheckBox IsChecked="{Binding IsFilterChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"
+                                          Foreground="{DynamicResource Nx.TextPrimary}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <controls:LabelTagIconControl ColorIndex="{Binding ColorIndex}" TagSize="14" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding Name}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="190" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="InboxTagNotice" Text="{Binding ConversationList.Inbox.TagNotice}"
+                               IsVisible="{Binding ConversationList.Inbox.HasTagNotice}" AutomationProperties.LiveSetting="Polite"
+                               FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
+                    <Button x:Name="InboxManageTagsButton" Classes="row" Padding="0,5,8,5" Command="{Binding ConversationList.OmnichannelLabels.OpenManageModalCommand}"
+                            IsVisible="{Binding ConversationList.OmnichannelLabels.CanManage}"
+                            Foreground="{DynamicResource Nx.Accent}" AutomationProperties.Name="{Binding ConversationList.OmnichannelLabels.ManageButtonLabel}">
+                        <TextBlock Text="{Binding ConversationList.OmnichannelLabels.ManageButtonLabel}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
+                </StackPanel>
+
+                <TextBlock Classes="title" Text="{Binding L.InboxDatesTitle}" />
+                <ItemsControl x:Name="InboxDateChoices" ItemsSource="{Binding ConversationList.Inbox.DateChoices}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <Grid x:Name="InboxDateRange" ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding ConversationList.Inbox.IsRange}">
+                    <CalendarDatePicker x:Name="InboxFromDate" HorizontalAlignment="Stretch" MinWidth="0"
+                                        SelectedDate="{Binding ConversationList.Inbox.FromDate, Mode=TwoWay}"
+                                        SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy"
+                                        PlaceholderText="{Binding L.InboxDatesFrom}" AutomationProperties.Name="{Binding L.InboxDatesFrom}" />
+                    <CalendarDatePicker x:Name="InboxToDate" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0"
+                                        SelectedDate="{Binding ConversationList.Inbox.ToDate, Mode=TwoWay}"
+                                        SelectedDateFormat="Custom" CustomDateFormatString="dd/MM/yyyy"
+                                        PlaceholderText="{Binding L.InboxDatesTo}" AutomationProperties.Name="{Binding L.InboxDatesTo}" />
+                </Grid>
+
+                <Panel x:Name="InboxClearHost">
+                    <Button x:Name="InboxClearButton" Classes="chip" HorizontalAlignment="Right" Margin="0,8,0,0"
+                            Command="{Binding ConversationList.Inbox.ClearCommand}" IsVisible="{Binding ConversationList.Inbox.HasChoices}"
+                            AutomationProperties.Name="{Binding L.InboxFilterClear}">
+                        <TextBlock Text="{Binding L.InboxFilterClear}" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
+                </Panel>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
+</UserControl>

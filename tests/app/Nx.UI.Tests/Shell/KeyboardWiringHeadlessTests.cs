@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Shell;
 using Nx.Shell.Platform;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Shell;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

@@ -16,7 +16,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Omnichannel;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Shell;

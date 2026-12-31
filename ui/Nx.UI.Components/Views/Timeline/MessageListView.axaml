@@ -4,8 +4,10 @@
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
              xmlns:friendInvites="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
-             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
+             xmlns:messages="clr-namespace:Nx.UI.Components.Controls.Messages"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Timeline"
+             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline.Rows"
              x:Class="Nx.UI.Components.Views.Timeline.MessageListView"
              x:DataType="vm:WorkspaceViewModel">
     <Grid>
@@ -13,7 +15,7 @@
                 IsVisible="{Binding UseConversationTintBackground}"
                 Background="{DynamicResource Nx.AccentSoft}"
                 Opacity="0.22" />
-        <controls:RowListBox x:Name="TimelineListBox"
+        <lists:RowListBox x:Name="TimelineListBox"
                  ItemsSource="{Binding MessageTimeline.TimelineEntries}"
                  Classes.compact="{Binding Navigation.IsCompactLayout}"
                  SelectionMode="Single"
@@ -22,12 +24,12 @@
                  Padding="16,12"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  ScrollViewer.BringIntoViewOnFocusChange="False">
-            <controls:RowListBox.ItemsPanel>
+            <lists:RowListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <controls:RowStackPanel CacheLength="0.5" />
+                    <lists:RowStackPanel CacheLength="0.5" />
                 </ItemsPanelTemplate>
-            </controls:RowListBox.ItemsPanel>
-            <controls:RowListBox.Styles>
+            </lists:RowListBox.ItemsPanel>
+            <lists:RowListBox.Styles>
                 <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0" />
@@ -145,7 +147,7 @@
                 <Style Selector="Border.msg-meta-box.mine TextBlock">
                     <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineMuted}" />
                 </Style>
-                <Style Selector="Border.msg-meta-box.mine controls|DeliveryTickIconControl">
+                <Style Selector="Border.msg-meta-box.mine messages|DeliveryTickIconControl">
                     <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineMuted}" />
                 </Style>
                 <Style Selector="Border.msg-meta-box.mine PathIcon.pinned">
@@ -165,7 +167,7 @@
                     <Setter Property="FontSize" Value="12" />
                     <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnColor}" />
                 </Style>
-                <Style Selector="ListBox.compact Border.msg-meta-box.picture controls|DeliveryTickIconControl">
+                <Style Selector="ListBox.compact Border.msg-meta-box.picture messages|DeliveryTickIconControl">
                     <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnColor}" />
                 </Style>
                 <Style Selector="ListBox.compact Border.msg-meta-box.picture PathIcon">
@@ -177,8 +179,8 @@
                 <Style Selector="StackPanel.msg-meta.att-only">
                     <Setter Property="HorizontalAlignment" Value="Left" />
                 </Style>
-            </controls:RowListBox.Styles>
-            <controls:RowListBox.DataTemplates>
+            </lists:RowListBox.Styles>
+            <lists:RowListBox.DataTemplates>
                 <!-- 0. Group Welcome Card (Scrolls with timeline at top of channel) -->
                 <DataTemplate x:DataType="timeline:GroupWelcomeEntryViewModel">
                     <Border AutomationProperties.Name="{Binding AccessibleName}"
@@ -353,8 +355,8 @@
                         </DataTemplate>
                     </views:MessageEntryTemplateSelector.InternalNoteTemplate>
                 </views:MessageEntryTemplateSelector>
-            </controls:RowListBox.DataTemplates>
-        </controls:RowListBox>
+            </lists:RowListBox.DataTemplates>
+        </lists:RowListBox>
 
         <!-- The way back to the newest message, with a count of what arrived below. It never scrolls by itself. -->
         <Grid IsVisible="{Binding MessageTimeline.ShowsFloatingPill}"

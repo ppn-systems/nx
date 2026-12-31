@@ -5,7 +5,7 @@ This file lists source code of other projects that is copied into this repositor
 ## Avalonia
 
 - Project: https://github.com/AvaloniaUI/Avalonia, version 12.1.6
-- Copied and changed: `ui/Nx.UI.Components/Controls/RowStackPanel.cs` (from `VirtualizingStackPanel.cs`) and `ui/Nx.UI.Components/Controls/RealizedStackElements.cs` (from `Utils/RealizedStackElements.cs`). The header of each file says what was changed.
+- Copied and changed: `ui/Nx.UI.Components/Controls/Lists/RowStackPanel.cs` (from `VirtualizingStackPanel.cs`) and `ui/Nx.UI.Components/Controls/Lists/RealizedStackElements.cs` (from `Utils/RealizedStackElements.cs`). The header of each file says what was changed.
 
 ```text
 The MIT License (MIT)

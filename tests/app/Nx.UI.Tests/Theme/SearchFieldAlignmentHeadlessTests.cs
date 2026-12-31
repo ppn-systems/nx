@@ -14,11 +14,14 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Composer;
 using Nx.UI.Components.Views.Contacts;
+using Nx.UI.Components.Views.Conversations;
+using Nx.UI.Components.Views.Customers.Record;
 using Nx.UI.Components.Views.Details;
-using Nx.UI.Components.Views.Workspace;
+using Nx.UI.Components.Views.Details.Omnichannel;
+using Nx.UI.Components.Views.Rooms;
+using Nx.UI.Components.Views.Timeline.Dialogs;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

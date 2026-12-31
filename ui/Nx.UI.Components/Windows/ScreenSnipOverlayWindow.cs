@@ -8,7 +8,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
-using Nx.UI.Components.Controls;
+using Nx.UI.Components.Controls.ScreenSnip;
 using Nx.UI.Core.Localization;
 
 namespace Nx.UI.Components.Windows;
