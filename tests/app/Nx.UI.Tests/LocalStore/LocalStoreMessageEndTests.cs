@@ -150,6 +150,28 @@ public sealed class LocalStoreMessageEndTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task TheRepair_WalksOnceForAStore_AndAWalkCutShortStartsAgain(bool cutShort)
+    {
+        SqliteLocalWorkspaceStore first = (SqliteLocalWorkspaceStore)await this.OpenAsync(sqlite: true).ConfigureAwait(true);
+        await first.UpsertMessagesAsync(
+            s_room,
+            [.. Enumerable.Range(1, SqliteLocalWorkspaceStore.TrimBatchSize + 1).Select(i => Row(Number(i), i, s_end))]).ConfigureAwait(true);
+        await first.DisposeAsync().ConfigureAwait(true);
+        _ = _stores.Remove(first);
+        this.Execute("UPDATE messages SET expires_at_unix_ms = 0");
+
+        // Two batches in a whole walk. Closing the store after the first one cuts it short.
+        int batches = await this.RepairAsync(cutShort).ConfigureAwait(true);
+        Assert.Equal(cutShort ? 1 : 2, batches);
+        Assert.Equal(cutShort ? ["1"] : [], this.Column("SELECT CAST(count(*) AS TEXT) FROM messages WHERE expires_at_unix_ms = 0 HAVING count(*) > 0"));
+
+        Assert.Equal(cutShort ? 2 : 0, await this.RepairAsync(cutShort: false).ConfigureAwait(true));
+        Assert.Empty(this.Column("SELECT message_id FROM messages WHERE expires_at_unix_ms = 0"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task ARemovalBelowTheStoredRows_SyncedTwice_ReleasesOnce(bool sqlite)
     {
         ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
@@ -212,6 +234,28 @@ public sealed class LocalStoreMessageEndTests : IAsyncLifetime
             : new InMemoryLocalWorkspaceStore(ScopeKey, _time);
         _stores.Add(store);
         return store;
+    }
+
+    // Opens the store, lets the repair run and closes it again; says how many batches the repair walked.
+    private async Task<int> RepairAsync(bool cutShort)
+    {
+        SqliteLocalWorkspaceStore store = (SqliteLocalWorkspaceStore)await this.OpenAsync(sqlite: true).ConfigureAwait(true);
+        int batches = 0;
+        Task closing = Task.CompletedTask;
+        store.RepairBatchDone = () =>
+        {
+            batches++;
+            if (cutShort)
+            {
+                closing = store.DisposeAsync().AsTask();
+            }
+        };
+        _time.Advance(SqliteLocalWorkspaceStore.TrimDelay);
+        await store.Trimming.ConfigureAwait(true);
+        await closing.ConfigureAwait(true);
+        await store.DisposeAsync().ConfigureAwait(true);
+        _ = _stores.Remove(store);
+        return batches;
     }
 
     private async Task<ILocalWorkspaceStore> ReopenAsync(ILocalWorkspaceStore store)
