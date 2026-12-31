@@ -41,6 +41,16 @@ Without Docker, an existing PostgreSQL 18 can stand in for most database tests: 
 - **It uses synthetic data.** No real phone number, name, token or customer content.
 - **A headless test opens and shows a view model in one dispatch.** The next dispatch has a new dispatcher, so what the first still has to deliver never arrives; no pool thread reads `Dispatcher.UIThread`.
 
+## Keep the suite small
+
+No test enforces these; the suite grows without them.
+
+- Before adding a test, name the production fault it catches and look for the test that already fails for it.
+- Test each branch at the lowest layer that decides it; a facade or handler gets one test per wiring.
+- Inputs that take the same branch are one theory row, plus the boundary that an off-by-one would move.
+- Extend a test, or add a row, before copying its set-up.
+- Do not test a double, a constant or the test's own set-up. What the store decides is asserted on PostgreSQL.
+
 ## Required cases
 
 - A query over tenant data: seed organization A and B, act as A, and assert that B's rows cannot be read, changed or referenced by id. Remember that the fixture connects as a superuser (see `postgres-and-tenancy`).
