@@ -149,11 +149,11 @@ t_back_unserved_leaves_the_copy_for_the_next_one() {
 # Each point at which `back` can be cut off: running it again arrives at 17.
 t_back_can_be_repeated_after_every_step() {
   local step
-  for step in aside unmarked done; do
+  for step in aside unmarked "done"; do
     volumes; upgraded
     mkdir "$NEW/18.aside-1"; mv "$DATA" "$NEW/18.aside-1/data"
     [ "$step" = aside ] || rm "$NEW/.nx-served"
-    [ "$step" != done ] || mv "$OLD/global/pg_control.moved-to-18" "$OLD/global/pg_control"
+    [ "$step" != "done" ] || mv "$OLD/global/pg_control.moved-to-18" "$OLD/global/pg_control"
     up back
     assert_eq "$RC" 0 "back after $step: $ERR"
     state_is 17
