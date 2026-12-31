@@ -8,6 +8,7 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Shell.Platform;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Platform;
@@ -21,35 +22,29 @@ public sealed class SingleInstanceTests : IDisposable
 {
     private static readonly TimeSpan s_answered = TimeSpan.FromSeconds(30);
 
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "nx-single-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-single-");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, recursive: true);
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public void ASecondStart_IsRefused_AndAsksTheFirst_UntilTheFirstEnds()
     {
-        Assert.True(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? first));
+        Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? first));
         using (first)
         {
             Assert.NotNull(first);
             int asked = 0;
             first.OnShowRequested(() => Interlocked.Increment(ref asked));
 
-            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out SingleInstance? second));
+            Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out SingleInstance? second));
             Assert.Null(second);
             Assert.Equal(1, Volatile.Read(ref asked));
-            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
+            Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
             Assert.Equal(2, Volatile.Read(ref asked));
         }
 
         // The lock file is still there; only holding it counts, as after a crash.
-        Assert.True(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? next));
+        Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? next));
         using (next)
         {
             Assert.NotNull(next);
@@ -59,10 +54,10 @@ public sealed class SingleInstanceTests : IDisposable
     [Fact]
     public void ARequestBeforeTheWindowIsThere_IsKeptForIt()
     {
-        Assert.True(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? first));
+        Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? first));
         using (first)
         {
-            Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
+            Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
             int asked = 0;
 
             first!.OnShowRequested(() => asked++);
@@ -74,10 +69,10 @@ public sealed class SingleInstanceTests : IDisposable
     [Fact]
     public void AHolderThatDoesNotAnswer_StillRefuses_AfterABoundedWait()
     {
-        _ = Directory.CreateDirectory(_directory);
-        using FileStream held = new(Path.Combine(_directory, "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        _ = Directory.CreateDirectory(_temp.Path);
+        using FileStream held = new(_temp.File("instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
-        Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? second));
+        Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? second));
         Assert.Null(second);
     }
 
@@ -86,13 +81,13 @@ public sealed class SingleInstanceTests : IDisposable
     [InlineData(true)]
     public async Task ASecondStart_WhoseConnectionEndsWithoutAnAnswer_AsksAgain(bool isRequestReadFirst)
     {
-        _ = Directory.CreateDirectory(_directory);
-        using FileStream held = new(Path.Combine(_directory, "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        string name = SingleInstance.PipeName(Environment.UserName, _directory);
+        _ = Directory.CreateDirectory(_temp.Path);
+        using FileStream held = new(_temp.File("instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        string name = SingleInstance.PipeName(Environment.UserName, _temp.Path);
         using CancellationTokenSource limit = new(s_answered + s_answered);
         Task listener = DropThenAnswerAsync(Listen(name), name, isRequestReadFirst, limit.Token);
 
-        Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
+        Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
 
         // Without a second request the listener is still waiting for one here.
         limit.CancelAfter(s_answered);
@@ -110,9 +105,9 @@ public sealed class SingleInstanceTests : IDisposable
             return;
         }
 
-        _ = Directory.CreateDirectory(_directory);
-        using FileStream held = new(Path.Combine(_directory, "instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        string name = SingleInstance.PipeName(Environment.UserName, _directory);
+        _ = Directory.CreateDirectory(_temp.Path);
+        using FileStream held = new(_temp.File("instance.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        string name = SingleInstance.PipeName(Environment.UserName, _temp.Path);
         string path = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + name);
         using System.Net.Sockets.Socket notListening = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
         if (isBoundSocket)
@@ -124,7 +119,7 @@ public sealed class SingleInstanceTests : IDisposable
             await File.WriteAllBytesAsync(path, []).ConfigureAwait(true);
         }
 
-        Task caller = Task.Run(() => SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
+        Task caller = Task.Run(() => SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
         await Task.Delay(TimeSpan.FromMilliseconds(500)).ConfigureAwait(true);
         Assert.False(caller.IsCompleted);
 
@@ -209,21 +204,21 @@ public sealed class SingleInstanceTests : IDisposable
             return;
         }
 
-        string socket = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + SingleInstance.PipeName(Environment.UserName, _directory));
+        string socket = Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + SingleInstance.PipeName(Environment.UserName, _temp.Path));
         _ = Directory.CreateDirectory(Path.Combine(socket, "in-the-way"));
         try
         {
-            Assert.True(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? first));
+            Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? first));
             using (first)
             {
                 int asked = 0;
                 first!.OnShowRequested(() => Interlocked.Increment(ref asked));
-                Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, out _));
+                Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, out _));
                 Assert.Equal(0, Volatile.Read(ref asked));
 
                 Directory.Delete(socket, recursive: true);
 
-                Assert.False(SingleInstance.TryStart(_directory, isShowcase: false, s_answered, out _));
+                Assert.False(SingleInstance.TryStart(_temp.Path, isShowcase: false, s_answered, out _));
                 Assert.Equal(1, Volatile.Read(ref asked));
             }
         }
@@ -239,10 +234,10 @@ public sealed class SingleInstanceTests : IDisposable
     [Fact]
     public void TheDemo_IsNotLimited()
     {
-        Assert.True(SingleInstance.TryStart(_directory, isShowcase: false, out SingleInstance? first));
+        Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: false, out SingleInstance? first));
         using (first)
         {
-            Assert.True(SingleInstance.TryStart(_directory, isShowcase: true, out SingleInstance? demo));
+            Assert.True(SingleInstance.TryStart(_temp.Path, isShowcase: true, out SingleInstance? demo));
             Assert.Null(demo);
         }
     }
@@ -250,11 +245,11 @@ public sealed class SingleInstanceTests : IDisposable
     [Fact]
     public void ThePipe_DiffersPerUserAndPerDirectory()
     {
-        string name = SingleInstance.PipeName("an", _directory);
+        string name = SingleInstance.PipeName("an", _temp.Path);
 
-        Assert.Equal(name, SingleInstance.PipeName("an", _directory));
-        Assert.NotEqual(name, SingleInstance.PipeName("binh", _directory));
-        Assert.NotEqual(name, SingleInstance.PipeName("an", _directory + "-khác"));
+        Assert.Equal(name, SingleInstance.PipeName("an", _temp.Path));
+        Assert.NotEqual(name, SingleInstance.PipeName("binh", _temp.Path));
+        Assert.NotEqual(name, SingleInstance.PipeName("an", _temp.Path + "-khác"));
     }
 
     private static Exception Failure(string kind) => kind switch

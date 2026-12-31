@@ -133,6 +133,12 @@ public sealed class AdminSession : IAsyncDisposable
     /// <summary>Gets the privacy-notice version the member is asked to acknowledge (valid in <see cref="AdminState.PrivacyNoticeRequired"/>).</summary>
     public int PrivacyNoticeVersion { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether this build carries the text of <see cref="PrivacyNoticeVersion"/>. When it does
+    /// not, the page is out of date (or ahead of the server) and no acknowledgement is recorded.
+    /// </summary>
+    public bool CanShowPrivacyNotice => this.PrivacyNoticeVersion == PrivacyNoticeText.Version;
+
     /// <summary>Gets the server selection (the configured default or the address the user typed).</summary>
     public ServerSelection Selection => _trust.Selection;
 
@@ -651,6 +657,12 @@ public sealed class AdminSession : IAsyncDisposable
         if (session is null || this.State != AdminState.PrivacyNoticeRequired)
         {
             return OpStatus.Unavailable;
+        }
+
+        // Never record a version whose text was not on screen.
+        if (!this.CanShowPrivacyNotice)
+        {
+            return OpStatus.Invalid;
         }
 
         OpStatus status;

@@ -15,6 +15,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Storage.Preferences;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
@@ -56,21 +57,7 @@ public sealed class ReadReceiptsPreferenceRemovedTests
     public async Task SelectRoom_WithUnread_AlwaysSendsMarkRead()
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        _ = session.Account.Returns(new ServerAccountDescriptor
-        {
-            ScopeKey = "0123456789abcdef",
-            Server = new PinnedServerEndpoint
-            {
-                HostKey = "chat.example.test:443",
-                WebSocketUrl = "wss://chat.example.test/ws/",
-                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            },
-            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = "Organization",
-            OrganizationSlug = "organization",
-            MemberId = Guid.Parse("01930000-0000-7000-8000-00000000f100"),
-            DisplayName = "Tôi",
-        });
+        SessionStub.SignIn(session, Guid.Parse("01930000-0000-7000-8000-00000000f100"));
         ConversationRoomItem room = new()
         {
             RoomId = s_room,
@@ -82,10 +69,8 @@ public sealed class ReadReceiptsPreferenceRemovedTests
             UnreadCount = 5,
             LastActivityAtUtc = s_now,
         };
-        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
         await using (vm.ConfigureAwait(true))
         {

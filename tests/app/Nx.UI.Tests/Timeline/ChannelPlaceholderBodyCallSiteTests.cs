@@ -40,41 +40,33 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
 
     private static string Shown(LocalizationService loc) => loc.Get("ChannelBodyCallMissed");
 
-    [Fact]
-    public async Task Timeline_Bubble_ShowsLocalizedTextNotToken()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Timeline_Bubble_ShowsLocalizedTextOnlyInExternalRooms(bool external)
     {
-        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness.CreateAsync(Incoming(s_message, Token), ChannelKind.ZaloPersonal).ConfigureAwait(true);
+        ChannelRecallMenuTimelineTests.Harness h = await OpenAsync(Token, external).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             MessageEntryViewModel entry = h.Entry();
             Assert.Equal("Cuộc gọi nhỡ", Shown(h.Loc));
-            Assert.Equal(Shown(h.Loc), entry.Model.Content.ShownBody);
-            Assert.Equal(Shown(h.Loc), entry.PlaceholderText);
-            Assert.True(entry.IsPlaceholderBody);
-            Assert.False(entry.HasVisibleBodyText);
-            Assert.False(entry.HasCopyableText);
-            Assert.Empty(entry.BodySpans);
-            Assert.DoesNotContain(Token, entry.AccessibleSummary, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact]
-    public async Task Timeline_InternalRoom_KeepsTypedToken()
-    {
-        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness.CreateAsync(Incoming(s_message, Token), kind: null).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            MessageEntryViewModel entry = h.Entry();
-            Assert.False(entry.IsPlaceholderBody);
-            Assert.Equal(Token, entry.Model.Content.ShownBody);
-            Assert.True(entry.HasVisibleBodyText);
+            Assert.Equal(external ? Shown(h.Loc) : Token, entry.Model.Content.ShownBody);
+            Assert.Equal(external, entry.IsPlaceholderBody);
+            Assert.Equal(!external, entry.HasVisibleBodyText);
+            if (external)
+            {
+                Assert.Equal(Shown(h.Loc), entry.PlaceholderText);
+                Assert.False(entry.HasCopyableText);
+                Assert.Empty(entry.BodySpans);
+                Assert.DoesNotContain(Token, entry.AccessibleSummary, StringComparison.Ordinal);
+            }
         }
     }
 
     [Fact]
     public async Task Timeline_ReplyQuote_ShowsLocalizedTextNotToken()
     {
-        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness.CreateAsync(Incoming(s_message, Token), ChannelKind.ZaloPersonal).ConfigureAwait(true);
+        ChannelRecallMenuTimelineTests.Harness h = await OpenAsync(Token, external: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             Guid replyId = Guid.Parse("01930000-0000-7000-8000-00000000f5a2");
@@ -84,29 +76,31 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         }
     }
 
-    [Fact]
-    public async Task RoomListPreview_ShowsLocalizedTextNotToken()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RoomListPreview_ShowsLocalizedTextOnlyInExternalRooms(bool external)
     {
-        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness.CreateAsync(Incoming(s_message, "xin chào"), ChannelKind.ZaloPersonal).ConfigureAwait(true);
+        ChannelRecallMenuTimelineTests.Harness h = await OpenAsync("xin chào", external).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Incoming(Guid.Parse("01930000-0000-7000-8000-00000000f5a3"), Token, seq: 2));
-            string preview = h.Vm.ConversationList.Conversations.Single().PreviewText;
-            Assert.Equal(Shown(h.Loc), preview);
-            Assert.DoesNotContain(Token, preview, StringComparison.Ordinal);
+            Assert.Equal(external ? Shown(h.Loc) : Token, h.Vm.ConversationList.Conversations.Single().PreviewText);
         }
     }
 
-    [Fact]
-    public async Task PinnedPreview_ShowsLocalizedTextNotToken()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PinnedToggle_ShowsLocalizedTextOnlyInExternalRooms(bool external)
     {
-        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness.CreateAsync(Incoming(s_message, Token), ChannelKind.ZaloPersonal).ConfigureAwait(true);
+        ChannelRecallMenuTimelineTests.Harness h = await OpenAsync(Token, external).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             IRelayCommand? pin = h.Entry().TogglePinCommand;
             Assert.NotNull(pin);
             await ((IAsyncRelayCommand)pin).ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(Shown(h.Loc), h.Vm.Room.PinnedBannerText);
+            Assert.Equal(external ? Shown(h.Loc) : Token, h.Vm.Room.PinnedBannerText);
         }
     }
 
@@ -138,14 +132,22 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         Assert.Equal(Token, internalVm.Body);
     }
 
-    [Fact]
-    public async Task SidebarSearchSnippet_ShowsLocalizedTextNotToken()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SidebarSearchSnippet_ShowsLocalizedTextOnlyInExternalRooms(bool external)
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
         FakeTimeProvider time = new(s_now);
-        FakeActiveRoomContext context = new();
-        ConversationRoomItem room = new() { RoomId = s_room, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.Direct, ExternalChannel = ChannelKind.ZaloPersonal, Title = "Khách" };
-        MessageJumpCoordinator jump = new(context, _ => Task.CompletedTask, _ => true, (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
+        ConversationRoomItem room = new()
+        {
+            RoomId = s_room,
+            Section = WorkspaceSection.InternalChat,
+            Kind = external ? ConversationKind.Direct : ConversationKind.PublicChannel,
+            ExternalChannel = external ? ChannelKind.ZaloPersonal : null,
+            Title = "Khách",
+        };
+        MessageJumpCoordinator jump = new(new FakeActiveRoomContext(), _ => Task.CompletedTask, _ => true, (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
         LocalizationService loc = new();
         SidebarMessageSearchViewModel vm = new(session, loc, time, jump, id => id == s_room ? room : null, () => WorkspaceSection.InternalChat);
         _ = session.SearchRoomMessagesAsync(Guid.Empty, "call", null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>())
@@ -157,18 +159,34 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
 
         SidebarMessageHitViewModel hit = Assert.Single(vm.Results);
         string text = hit.SnippetBefore + hit.SnippetMatch + hit.SnippetAfter;
-        Assert.Contains(Shown(loc), text, StringComparison.Ordinal);
-        Assert.DoesNotContain(Token, text, StringComparison.Ordinal);
+        if (external)
+        {
+            Assert.Contains(Shown(loc), text, StringComparison.Ordinal);
+            Assert.DoesNotContain(Token, text, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Equal(Token, text);
+        }
     }
 
-    [Fact]
-    public async Task InChatSearchHit_ShowsLocalizedTextNotToken()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task InChatSearchHit_ShowsLocalizedTextOnlyInExternalRooms(bool external)
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
         FakeActiveRoomContext context = new()
         {
             ActiveRoomId = s_room,
-            ActiveRoom = new ConversationRoomItem { RoomId = s_room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, ExternalChannel = ChannelKind.ZaloPersonal, Title = "Khách" },
+            ActiveRoom = new ConversationRoomItem
+            {
+                RoomId = s_room,
+                Section = external ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat,
+                Kind = external ? ConversationKind.Direct : ConversationKind.PublicChannel,
+                ExternalChannel = external ? ChannelKind.ZaloPersonal : null,
+                Title = "Khách",
+            },
         };
         MessageJumpCoordinator jump = new(context, _ => Task.CompletedTask, _ => true, (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
         LocalizationService loc = new();
@@ -179,8 +197,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
 
         await vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        RoomSearchHitViewModel row = Assert.Single(vm.Results);
-        Assert.Equal(Shown(loc), row.Snippet);
+        Assert.Equal(external ? Shown(loc) : Token, Assert.Single(vm.Results).Snippet);
     }
 
     [Theory]
@@ -189,21 +206,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
     public async Task PinnedBanner_OnRoomOpen_MapsSnapshotPreviewOnlyInExternalRooms(bool external)
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        _ = session.Account.Returns(new ServerAccountDescriptor
-        {
-            ScopeKey = "0123456789abcdef",
-            Server = new PinnedServerEndpoint
-            {
-                HostKey = "chat.example.test:443",
-                WebSocketUrl = "wss://chat.example.test/ws/",
-                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            },
-            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = "Organization",
-            OrganizationSlug = "organization",
-            MemberId = Guid.Parse("01930000-0000-7000-8000-00000000f510"),
-            DisplayName = "Tôi",
-        });
+        SessionStub.SignIn(session, Guid.Parse("01930000-0000-7000-8000-00000000f510"));
         _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create([OmnichannelPermissions.Read]));
         ConversationRoomItem room = new()
         {
@@ -218,10 +221,8 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
             PinnedMessageId = s_message,
             PinnedMessagePreview = Token,
         };
-        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Incoming(s_message, Token)]));
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         LocalizationService loc = new();
         WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
         await using (vm.ConfigureAwait(true))
@@ -239,66 +240,8 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         }
     }
 
-    [Fact]
-    public async Task RoomListPreview_InternalRoom_KeepsTypedToken()
-    {
-        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness.CreateAsync(Incoming(s_message, "xin chào"), kind: null).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Raise(Incoming(Guid.Parse("01930000-0000-7000-8000-00000000f5a3"), Token, seq: 2));
-            Assert.Equal(Token, h.Vm.ConversationList.Conversations.Single().PreviewText);
-        }
-    }
-
-    [Fact]
-    public async Task PinnedToggle_InternalRoom_KeepsTypedToken()
-    {
-        ChannelRecallMenuTimelineTests.Harness h = await ChannelRecallMenuTimelineTests.Harness.CreateAsync(Incoming(s_message, Token), kind: null).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            await ((IAsyncRelayCommand)h.Entry().TogglePinCommand!).ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(Token, h.Vm.Room.PinnedBannerText);
-        }
-    }
-
-    [Fact]
-    public async Task SidebarSearchSnippet_InternalRoom_KeepsTypedToken()
-    {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        FakeTimeProvider time = new(s_now);
-        ConversationRoomItem room = new() { RoomId = s_room, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" };
-        MessageJumpCoordinator jump = new(new FakeActiveRoomContext(), _ => Task.CompletedTask, _ => true, (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
-        SidebarMessageSearchViewModel vm = new(session, new LocalizationService(), time, jump, id => id == s_room ? room : null, () => WorkspaceSection.InternalChat);
-        _ = session.SearchRoomMessagesAsync(Guid.Empty, "call", null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [Incoming(s_message, Token)])));
-
-        vm.SetQuery("call");
-        time.Advance(SidebarMessageSearchViewModel.Debounce);
-        await vm.Settled.ConfigureAwait(true);
-
-        SidebarMessageHitViewModel hit = Assert.Single(vm.Results);
-        Assert.Equal(Token, hit.SnippetBefore + hit.SnippetMatch + hit.SnippetAfter);
-    }
-
-    [Fact]
-    public async Task InChatSearchHit_InternalRoom_KeepsTypedToken()
-    {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-        FakeActiveRoomContext context = new()
-        {
-            ActiveRoomId = s_room,
-            ActiveRoom = new ConversationRoomItem { RoomId = s_room, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" },
-        };
-        MessageJumpCoordinator jump = new(context, _ => Task.CompletedTask, _ => true, (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
-        RoomInChatSearchViewModel vm = new(session, new LocalizationService(), new FakeTimeProvider(s_now), context, jump, () => []);
-        _ = session.SearchRoomMessagesAsync(s_room, "call", null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [Incoming(s_message, Token)])));
-        vm.Query = "call";
-
-        await vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        Assert.Equal(Token, Assert.Single(vm.Results).Snippet);
-    }
+    private static Task<ChannelRecallMenuTimelineTests.Harness> OpenAsync(string body, bool external)
+        => ChannelRecallMenuTimelineTests.Harness.CreateAsync(Incoming(s_message, body), external ? ChannelKind.ZaloPersonal : null);
 
     private static ChatMessageItem Incoming(Guid id, string body, long seq = 1)
         => new()

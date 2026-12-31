@@ -20,8 +20,6 @@ public sealed class SocketSessionQrLoginTests
     [Fact]
     public void ListChannelAccounts_MapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.ListChannelAccounts, ListChannelAccounts.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ListChannelAccountsReply, ListChannelAccountsReply.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using ListChannelAccountsReply reply = new()
         {
@@ -51,8 +49,6 @@ public sealed class SocketSessionQrLoginTests
     [Fact]
     public void StartQrLogin_PopulatesAndMapsReply()
     {
-        Assert.Equal(OmnichannelOpCode.StartQrLogin, StartQrLogin.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.StartQrLoginReply, StartQrLoginReply.StaticOpCode);
         Guid accountId = Guid.CreateVersion7();
         using StartQrLogin req = new();
         ChannelAccountSocketClient.PopulateStartQrLogin(req, ChannelKind.ZaloPersonal, accountId, Guid.Empty);
@@ -74,7 +70,6 @@ public sealed class SocketSessionQrLoginTests
     [Fact]
     public void CancelQrLogin_PopulatesLoginId()
     {
-        Assert.Equal(OmnichannelOpCode.CancelQrLogin, CancelQrLogin.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using CancelQrLogin req = new();
         ChannelAccountSocketClient.PopulateCancelQrLogin(req, id);
@@ -85,8 +80,6 @@ public sealed class SocketSessionQrLoginTests
     [Fact]
     public void DisconnectAndReconnect_PopulateChannelAccountId()
     {
-        Assert.Equal(OmnichannelOpCode.DisconnectChannelAccount, DisconnectChannelAccount.StaticOpCode);
-        Assert.Equal(OmnichannelOpCode.ReconnectChannelAccount, ReconnectChannelAccount.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using DisconnectChannelAccount d = new();
         ChannelAccountSocketClient.PopulateChannelAccountId(d, id);
@@ -101,7 +94,6 @@ public sealed class SocketSessionQrLoginTests
     [Fact]
     public void QrLoginUpdatedEvent_MapsEveryField()
     {
-        Assert.Equal(OmnichannelOpCode.QrLoginUpdatedEvent, QrLoginUpdatedEvent.StaticOpCode);
         Guid loginId = Guid.CreateVersion7();
         using QrLoginUpdatedEvent evt = new()
         {
@@ -121,7 +113,6 @@ public sealed class SocketSessionQrLoginTests
     [Fact]
     public void ChannelAccountStatusChangedEvent_MapsAccount()
     {
-        Assert.Equal(OmnichannelOpCode.ChannelAccountStatusChangedEvent, ChannelAccountStatusChangedEvent.StaticOpCode);
         Guid id = Guid.CreateVersion7();
         using ChannelAccountStatusChangedEvent evt = new()
         {

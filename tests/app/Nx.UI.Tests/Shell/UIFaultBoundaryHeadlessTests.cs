@@ -37,18 +37,12 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
 {
     private const string Secret = "SENTINEL Nguyen Van A 0900000000";
 
-    private readonly string _directory = Path.Combine(Path.GetTempPath(), "nx-faults-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-faults-");
     private readonly FakeTimeProvider _time = new();
 
-    private string TracePath => Path.Combine(_directory, "faults.log");
+    private string TracePath => _temp.File("faults.log");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_directory))
-        {
-            Directory.Delete(_directory, recursive: true);
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public Task CommandTimeout_AppGoesOnAndShowsOneNotice()
@@ -279,7 +273,7 @@ public sealed class UIFaultBoundaryHeadlessTests : IDisposable
 
         Assert.InRange(new FileInfo(this.TracePath).Length, 1, FaultTraceFile.MaxFileBytes);
         Assert.InRange(new FileInfo(trace.PreviousPath).Length, 1, FaultTraceFile.MaxFileBytes);
-        Assert.Equal(2, Directory.GetFiles(_directory).Length);
+        Assert.Equal(2, Directory.GetFiles(_temp.Path).Length);
     }
 
     // Not "no file": the boundary also records the faulted tasks of the whole process, such as one another test dropped.
