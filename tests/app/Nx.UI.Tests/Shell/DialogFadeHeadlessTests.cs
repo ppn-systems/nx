@@ -8,6 +8,7 @@ using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Nx.Shell.Theme;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
@@ -45,6 +46,24 @@ public sealed class DialogFadeHeadlessTests
                 Assert.Equal(1, dialog.Opacity);
             }
 
+            window.Close();
+        }, CancellationToken.None);
+
+    // The tokens come with the app's styles: without them the fade would silently not run.
+    [Fact]
+    public Task ADialog_FadesInWithTheAppsOwnStyles()
+        => SharedHeadlessSession.Instance.Dispatch(() =>
+        {
+            Border dialog = new();
+            DialogBehavior.SetIsDialog(dialog, true);
+            Window window = HeadlessWindows.Track(new Window { Width = 300, Height = 300 });
+            window.Styles.Add(new ClientStyles());
+            window.Show();
+
+            window.Content = dialog;
+            Tick();
+
+            Assert.InRange(dialog.Opacity, 0, 0.9);
             window.Close();
         }, CancellationToken.None);
 
