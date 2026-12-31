@@ -108,6 +108,18 @@ public sealed partial class FriendsListViewModel : ObservableObject
     /// <summary>True when there are no matching friends.</summary>
     public bool HasNoFilteredFriends => this.FriendGroups.Count == 0;
 
+    /// <summary>From about this many friends on, the letters at the edge of a phone are worth their room.</summary>
+    public const int AlphabetIndexFriends = 30;
+
+    /// <summary>True when the member has no friend at all.</summary>
+    public bool HasNoFriends => this.TotalFriendsCount == 0;
+
+    /// <summary>True when there are friends and the search or the label filter matches none.</summary>
+    public bool IsNothingFound => this.TotalFriendsCount > 0 && this.HasNoFilteredFriends;
+
+    /// <summary>True when the list is long enough for the letter index.</summary>
+    public bool ShowsAlphabetIndex => this.FriendRows.Count - this.FriendGroups.Count >= AlphabetIndexFriends;
+
     /// <summary>Localized friends section header with count.</summary>
     public string FriendsHeaderText => _loc.Format("ContactsFriendsCountFormat", this.TotalFriendsCount);
 
@@ -330,6 +342,9 @@ public sealed partial class FriendsListViewModel : ObservableObject
         }
 
         this.OnPropertyChanged(nameof(this.HasNoFilteredFriends));
+        this.OnPropertyChanged(nameof(this.HasNoFriends));
+        this.OnPropertyChanged(nameof(this.IsNothingFound));
+        this.OnPropertyChanged(nameof(this.ShowsAlphabetIndex));
     }
 
     private ContactAlphaHeaderRowViewModel GetHeaderRow(string letter)

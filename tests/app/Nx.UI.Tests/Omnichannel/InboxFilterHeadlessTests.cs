@@ -61,7 +61,8 @@ public sealed class InboxFilterHeadlessTests
             // The words of the tabs and the marks on the buttons stand on one line.
             double[] centres =
             [
-                .. stage.Tabs().Select(t => stage.Place(t.GetVisualDescendants().OfType<TextBlock>().First()).Center.Y),
+                // A narrow phone stands a count under its word, so there the word and count together are centred.
+                .. stage.Tabs().Select(t => stage.Place(compact ? t.GetVisualDescendants().OfType<StackPanel>().First() : t.GetVisualDescendants().OfType<TextBlock>().First()).Center.Y),
                 .. line.Skip(3).Select(b => stage.Place(b.GetVisualDescendants().OfType<PathIcon>().First()).Center.Y),
             ];
             Assert.All(centres, centre => Assert.Equal(centres[0], centre, 1.5));
@@ -337,9 +338,31 @@ public sealed class InboxFilterHeadlessTests
         public Control Open()
         {
             Button button = this.Named<Button>("InboxFilterButton");
+            if (this.Scene.Workspace.Navigation.IsCompactLayout)
+            {
+                // A phone's button holds no flyout: one left on it would open on the press, over no sheet.
+                Assert.Null(button.Flyout);
+                return this.OpenSheet(button);
+            }
+
             button.Flyout!.ShowAt(button);
             this.Settle();
             return this.Panel();
+        }
+
+        // A phone has no flyout: the press opens the sheet the workspace hosts, stood up here in a window of its own.
+        private InboxFilterPanelView OpenSheet(Button button)
+        {
+            this.Press(button);
+            Assert.True(this.Scene.Workspace.FilterSheet.IsInbox);
+            FilterSheetView sheet = PhoneSheet.Show(this.Scene.Workspace, this.Window.Width, this.Window.Height);
+            this.Settle();
+            foreach (Button action in sheet.GetVisualDescendants().OfType<Button>().Where(static b => b.Name is "FilterSheetCloseButton" or "FilterSheetClearButton" or "FilterSheetDoneButton"))
+            {
+                Assert.True(action.Bounds.Height >= 44, $"{action.Name} is {action.Bounds.Height} high");
+            }
+
+            return sheet.GetVisualDescendants().OfType<InboxFilterPanelView>().Single();
         }
 
         public Button Chip(Control panel, string text)

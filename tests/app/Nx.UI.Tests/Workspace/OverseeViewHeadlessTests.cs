@@ -77,7 +77,7 @@ public sealed class OverseeViewHeadlessTests
         await RunAsync(list, compact, async (vm, view, window) =>
         {
             Button header = Find<Button>(view, "OverseeButton");
-            Button menu = Find<Button>(view, "MobileListPlusButton");
+            Button menu = Find<Button>(view, "ConversationMoreButton");
             Button entry = compact ? MenuItem(menu) : header;
             foreach (bool open in (bool[])[true, false])
             {
