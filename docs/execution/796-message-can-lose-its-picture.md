@@ -1,4 +1,4 @@
-# 796 — A message can lose its picture and keep its text
+# 796 — A message can lose its file and keep its text
 
 > **Type:** feat
 > **Scope:** `chat`
@@ -11,11 +11,11 @@
 
 ## Context
 
-The owner decided on 2026-12-31 that administrators get a picture library in the portal ("Thư viện ảnh"): the pictures members sent, with who, when and where, and deleting them to free storage. He was asked about 1-1 messages and chose to include them. D12 in `AGENTS.md` is amended by 795 to:
+The owner decided on 2026-12-31 that administrators get a library in the portal ("Thư viện tệp"): first pictures, then, later the same day, **every file kept in the object storage**, with who, when and where, and deleting them to free storage. He was asked about 1-1 messages and chose to include them. This text replaces the first version of this prompt, which spoke of pictures only. D12 in `AGENTS.md` is amended by 795 to:
 
-> never shows the text of a message or a conversation's content, with one exception: the picture library, where whoever the owner grants it sees the pictures members sent in channels, in 1-1 messages and to customers, with sender, time and place, and with a second right deletes them; never a caption and never a picture a customer sent; every list, every link given out and every deletion is audited (amended 2026-12-31)
+> never shows the text of a message or a conversation, with one exception to showing its content: the file library, where whoever the owner grants it sees every file the organization keeps in its storage (pictures, videos and documents of channels, of 1-1 messages and of conversations with customers, profile pictures and logos), with who, when and where, and with a second right deletes those of messages; never the text beside a file; every list, every link given out and every deletion is audited (amended 2026-12-31)
 
-This prompt gives the message the state "an administrator removed the picture" and teaches the app to show it. Nothing sets it yet; 798 does.
+This prompt gives the message the state "an administrator removed the file" and teaches the app to show it. Nothing sets it yet; 798 does.
 
 ## Findings
 
@@ -34,17 +34,17 @@ Read at `d07f8a00`; check each against master.
 
 1. Migration **0069**: `message.attachment_removed_at timestamptz NULL`, `message.attachment_removed_by uuid NULL`.
 2. `MessageWire` gets one flag, last in order, and the room list a value of its last-attachment kind. Who removed it is not sent.
-3. The app shows "Ảnh đã được quản trị viên xóa" / "Picture removed by an administrator" in the message, in a quote, in the room list, in search hits and in place of an open viewer. The text, reactions and replies stay. Generated text (both forms) is not shown.
-4. Such a message cannot be edited, on the server and in the app. It can be recalled, answered and quoted; it cannot be forwarded as a picture.
+3. It holds for every kind of file: picture, video, voice, document. The app shows "Ảnh đã được quản trị viên xóa" / "Picture removed by an administrator" for a picture and "Tệp đã được quản trị viên xóa" / "File removed by an administrator" for the rest (the columns or the flag keep enough to tell them apart) in the message, in a quote, in the room list, in search hits and in place of an open viewer. The text, reactions and replies stay. Generated text (both forms) is not shown.
+4. Such a message cannot be edited, on the server and in the app. It can be recalled, answered and quoted; it cannot be forwarded with its file.
 5. The device removes its stored file when it learns of the removal, and on recall if it does not yet. A download in flight does not bring it back. Rows a short sync drops lose their files too, unless another held row uses the same file.
-6. A member's export says that a picture was removed by an administrator and when.
+6. A member's export says that a file was removed by an administrator and when.
 7. An ordinary message that never had a file looks as before.
 
 ## Tasks
 
 1. Server: migration, read paths, policy, mapper, search, room list, export. Follow `wire-and-handlers` for the golden files and `postgres-and-tenancy` for the files pinned to the migration set. `DataSubjectSql.Export.cs` is approved.
 2. App: model, local store (kept across a restart), views, cache.
-3. Tests: text with a removed picture; picture only, in row, quote, room list and stored preview; edit refused on both sides; an open viewer on a row that is not held; a search hit; the race of a download and a removal; a dropped row; the flag after a restart; an ordinary message unchanged; two organizations.
+3. Tests, for a picture and for a document: text with a removed file; file only, in row, quote, room list and stored preview; edit refused on both sides; an open viewer on a row that is not held; a search hit; the race of a download and a removal; a dropped row; the flag after a restart; an ordinary message unchanged; two organizations.
 
 ## Constraints
 
