@@ -210,6 +210,19 @@ public sealed class StoredWorkspaceFirstShellTests
     }
 
     [Fact]
+    public async Task ASessionDisposedWhileTheServerPartRuns_IsLeftToWhoeverDisposedIt()
+    {
+        Account account = new(Scope, stored: true);
+        AppShellViewModel shell = this.Shell();
+        await shell.AttachSessionAsync(account.Session).ConfigureAwait(true);
+        await shell.DisposeAsync().ConfigureAwait(true);
+
+        account.Rooms.SetException(new ObjectDisposedException("session"));
+
+        await account.Session.Received(1).DisposeAsync().ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task AnAccountThatComesBackByItself_IsLockedBeforeItIsShown()
     {
         TaskCompletionSource<IReadOnlyList<ConversationRoomItem>> store = new();

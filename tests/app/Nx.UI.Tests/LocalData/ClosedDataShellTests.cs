@@ -11,8 +11,10 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Platform;
+using Nx.Socket.Chat;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Windows;
 using Nx.UI.Core.Abstractions;
@@ -242,6 +244,25 @@ public sealed class ClosedDataShellTests : IDisposable
             Assert.Equal("gõ dở", (await session.LoadDraftsAsync().ConfigureAwait(true))[ClosedDataHarness.OtherRoom].Text);
             Assert.Equal("gõ dở", shell.ActiveWorkspace.MessageComposer.ComposerText);
             Assert.Equal(kept.Message.ClientMessageId, Assert.Single(await session.LoadKeptMessagesAsync().ConfigureAwait(true)).Message.ClientMessageId);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task TheAppGoesBackToTheConversationLeft_BeforeTheServersListsAnswer()
+    {
+        _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+        AppShellViewModel shell = await this.OpenShellAsync().ConfigureAwait(true);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.ActiveWorkspace!.SelectRoomAsync(ClosedDataHarness.OtherRoom).ConfigureAwait(true);
+            await this.CloseAsync(shell).ConfigureAwait(true);
+
+            TaskCompletionSource<SyncRoomsOutcome> held = new();
+            _ = _app.Socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(held.Task);
+            _app.IsOnline = true;
+
+            await _app.UntilAsync(() => shell.ActiveWorkspace?.Room.ActiveRoomId == ClosedDataHarness.OtherRoom, TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+            _ = held.TrySetCanceled();
         }
     }
 
