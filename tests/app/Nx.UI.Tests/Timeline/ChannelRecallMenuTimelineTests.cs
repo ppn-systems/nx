@@ -66,52 +66,25 @@ public sealed class ChannelRecallMenuTimelineTests
         }
     }
 
-    [Fact]
-    public async Task CustomerMessage_IsNotOffered()
-    {
-        Harness h = await Harness.CreateAsync(Own() with { IsMine = false, SenderId = s_peer }).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.False(h.Entry().CanRecallMessage);
-        }
-    }
-
-    [Fact]
-    public async Task InternalNote_IsNotOffered()
-    {
-        Harness h = await Harness.CreateAsync(Own() with { IsInternalNote = true }).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.False(h.Entry().CanRecallMessage);
-        }
-    }
-
-    [Fact]
-    public async Task AlreadyRecalled_IsNotOffered()
-    {
-        Harness h = await Harness.CreateAsync(Own() with { IsRecalled = true, Body = string.Empty }).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.False(h.Entry().CanRecallMessage);
-        }
-    }
-
     [Theory]
-    [InlineData(MessageDeliveryState.Failed)]
-    [InlineData(MessageDeliveryState.PartiallySent)]
-    public async Task UnsentDeliveryStates_AreNotOffered(MessageDeliveryState state)
+    [InlineData("customer message")]
+    [InlineData("internal note")]
+    [InlineData("already recalled")]
+    [InlineData("failed")]
+    [InlineData("partially sent")]
+    [InlineData("oversee room")]
+    public async Task IsNotOffered(string name)
     {
-        Harness h = await Harness.CreateAsync(Own() with { DeliveryState = state }).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
+        ChatMessageItem message = name switch
         {
-            Assert.False(h.Entry().CanRecallMessage);
-        }
-    }
-
-    [Fact]
-    public async Task OverseeRoom_IsNotOffered()
-    {
-        Harness h = await Harness.CreateAsync(Own(), oversee: true).ConfigureAwait(true);
+            "customer message" => Own() with { IsMine = false, SenderId = s_peer },
+            "internal note" => Own() with { IsInternalNote = true },
+            "already recalled" => Own() with { IsRecalled = true, Body = string.Empty },
+            "failed" => Own() with { DeliveryState = MessageDeliveryState.Failed },
+            "partially sent" => Own() with { DeliveryState = MessageDeliveryState.PartiallySent },
+            _ => Own(),
+        };
+        Harness h = await Harness.CreateAsync(message, oversee: name == "oversee room").ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             Assert.False(h.Entry().CanRecallMessage);
@@ -153,6 +126,7 @@ public sealed class ChannelRecallMenuTimelineTests
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
     public async Task InternalChat_KeepsTodaysRules(bool mine, bool moderator, bool expected)
     {
         ChatMessageItem msg = Own() with { IsMine = mine, SenderId = mine ? s_me : s_peer };
@@ -160,16 +134,6 @@ public sealed class ChannelRecallMenuTimelineTests
         await using (h.Vm.ConfigureAwait(true))
         {
             Assert.Equal(expected, h.Entry().CanRecallMessage);
-        }
-    }
-
-    [Fact]
-    public async Task InternalChat_ModeratorMayRecallOthers()
-    {
-        Harness h = await Harness.CreateAsync(Own() with { IsMine = false, SenderId = s_peer }, null, role: RoomMemberRole.Moderator).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            Assert.True(h.Entry().CanRecallMessage);
         }
     }
 

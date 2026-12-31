@@ -50,72 +50,26 @@ public sealed class ComposerOmnichannelAttachmentTests
         }
     }
 
-    [Fact]
-    public Task ZaloRoom_ImageIsStaged()
+    [Theory]
+    [InlineData(false, "a.png", "image/png", MiB, null)]
+    [InlineData(false, "a.pdf", "application/pdf", 1024, null)]
+    [InlineData(false, "clip.mp4", "video/mp4", 1024, "ComposerAttachmentKindNotAccepted")]
+    [InlineData(true, "a.webp", "image/webp", 1024, "ComposerAttachmentKindNotAccepted")]
+    [InlineData(true, "big.png", "image/png", (20 * MiB) + 1, "ComposerAttachmentTooLarge")]
+    public Task CustomerRoom_StagesOrRefusesByTheChannelsCapabilities(bool messenger, string name, string contentType, int size, string? refusal)
     {
         InMemoryFilePickerService picker = new();
-        picker.NextImages.Add(File("a.png", "image/png", MiB));
-        return WithWorkspaceAsync(picker, true, false, async ws =>
+        ArgumentNullException.ThrowIfNull(contentType);
+        bool image = contentType.StartsWith("image/", StringComparison.Ordinal);
+        (image ? picker.NextImages : picker.NextFiles).Add(File(name, contentType, size));
+        return WithWorkspaceAsync(picker, true, messenger, async ws =>
         {
-            await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await (image
+                ? ws.MessageComposer.Attachments.PickAndSendImageCommand
+                : ws.MessageComposer.Attachments.PickAndSendFileCommand).ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = Assert.Single(ws.MessageComposer.Attachments.PendingAttachments);
-            Assert.Equal(string.Empty, ws.CustomerInfo.OmnichannelErrorText);
-        });
-    }
-
-    [Fact]
-    public Task ZaloRoom_PdfIsStaged()
-    {
-        InMemoryFilePickerService picker = new();
-        picker.NextFiles.Add(File("a.pdf", "application/pdf"));
-        return WithWorkspaceAsync(picker, true, false, async ws =>
-        {
-            await ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-            _ = Assert.Single(ws.MessageComposer.Attachments.PendingAttachments);
-        });
-    }
-
-    [Fact]
-    public Task MessengerRoom_WebpIsRefusedWithErrorText()
-    {
-        InMemoryFilePickerService picker = new();
-        picker.NextImages.Add(File("a.webp", "image/webp"));
-        return WithWorkspaceAsync(picker, true, true, async ws =>
-        {
-            await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-            Assert.Empty(ws.MessageComposer.Attachments.PendingAttachments);
-            Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.CustomerInfo.OmnichannelErrorText);
-        });
-    }
-
-    [Fact]
-    public Task MessengerRoom_OversizeIsRefused()
-    {
-        InMemoryFilePickerService picker = new();
-        picker.NextImages.Add(File("big.png", "image/png", (20 * MiB) + 1));
-        return WithWorkspaceAsync(picker, true, true, async ws =>
-        {
-            await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-            Assert.Empty(ws.MessageComposer.Attachments.PendingAttachments);
-            Assert.Equal(new LocalizationService().Get("ComposerAttachmentTooLarge"), ws.CustomerInfo.OmnichannelErrorText);
-        });
-    }
-
-    [Fact]
-    public Task OmnichannelRoom_VideoIsRefused()
-    {
-        InMemoryFilePickerService picker = new();
-        picker.NextFiles.Add(File("clip.mp4", "video/mp4"));
-        return WithWorkspaceAsync(picker, true, false, async ws =>
-        {
-            await ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-            Assert.Empty(ws.MessageComposer.Attachments.PendingAttachments);
-            Assert.Equal(new LocalizationService().Get("ComposerAttachmentKindNotAccepted"), ws.CustomerInfo.OmnichannelErrorText);
+            Assert.Equal(refusal is null ? 1 : 0, ws.MessageComposer.Attachments.PendingAttachments.Count);
+            Assert.Equal(refusal is null ? string.Empty : new LocalizationService().Get(refusal), ws.CustomerInfo.OmnichannelErrorText);
         });
     }
 

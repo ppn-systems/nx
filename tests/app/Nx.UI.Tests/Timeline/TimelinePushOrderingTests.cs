@@ -34,7 +34,7 @@ public sealed class TimelinePushOrderingTests
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 13, 30, 0, TimeSpan.Zero);
 
     [Fact]
-    public async Task PushSeq6ThenSeq5_TimelineShowsSeq5BeforeSeq6()
+    public async Task PushSeq6ThenSeq5_ShowsSeq5First_KeepsThePreviewOnSeq6_AndCountsBoth()
     {
         Harness h = await Harness.CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
@@ -43,31 +43,7 @@ public sealed class TimelinePushOrderingTests
             h.Raise(Msg(5));
 
             Assert.Equal(["m1", "m2", "m3", "m4", "m5", "m6"], h.Bodies());
-        }
-    }
-
-    [Fact]
-    public async Task PushSeq6ThenSeq5_RoomPreviewStaysOnSeq6()
-    {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Raise(Msg(6));
-            h.Raise(Msg(5));
-
             Assert.Equal("m6", h.Vm.ConversationList.Conversations.Single().PreviewText);
-        }
-    }
-
-    [Fact]
-    public async Task PushSeq6ThenSeq5_UnreadCountIsTwo_LastSeqIsSix()
-    {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Raise(Msg(6));
-            h.Raise(Msg(5));
-
             Assert.Equal(2, h.Vm.ConversationList.Conversations.Single().UnreadCount);
 
             // Marking the room read reports the room's LastSeq to the session.

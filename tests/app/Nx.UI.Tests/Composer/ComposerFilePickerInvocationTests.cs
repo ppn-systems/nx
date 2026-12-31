@@ -63,87 +63,58 @@ public sealed class ComposerFilePickerInvocationTests
         }).ConfigureAwait(true);
     }
 
-    [Fact]
-    public async Task PickImage_Cancel_DoesNotOpenSecondPicker()
+    [Theory]
+    [InlineData("image")]
+    [InlineData("file")]
+    [InlineData("folder")]
+    public async Task Pick_Cancelled_OpensOnePickerAndStagesNothing(string kind)
     {
         InMemoryFilePickerService picker = new();
         await WithWorkspaceAsync(picker, async ws =>
         {
-            await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(1, picker.PickImagesCalls);
+            await (kind switch
+            {
+                "image" => ws.MessageComposer.Attachments.PickAndSendImageCommand,
+                "file" => ws.MessageComposer.Attachments.PickAndSendFileCommand,
+                _ => ws.MessageComposer.Attachments.PickAndSendFolderCommand,
+            }).ExecuteAsync(null).ConfigureAwait(true);
+
+            Assert.Equal(kind == "image" ? 1 : 0, picker.PickImagesCalls);
             Assert.Equal(0, picker.PickImageCalls);
+            Assert.Equal(kind == "file" ? 1 : 0, picker.PickAttachmentFilesCalls);
+            Assert.Equal(kind == "folder" ? 1 : 0, picker.PickFolderCalls);
             Assert.Empty(ws.MessageComposer.Attachments.PendingAttachments);
         }).ConfigureAwait(true);
     }
 
-    [Fact]
-    public async Task PickFile_Cancel_DoesNotOpenSecondPicker()
-    {
-        InMemoryFilePickerService picker = new();
-        await WithWorkspaceAsync(picker, async ws =>
-        {
-            await ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(1, picker.PickAttachmentFilesCalls);
-            Assert.Empty(ws.MessageComposer.Attachments.PendingAttachments);
-        }).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task PickFolder_OpensOnePicker()
-    {
-        InMemoryFilePickerService picker = new();
-        await WithWorkspaceAsync(picker, async ws =>
-        {
-            await ws.MessageComposer.Attachments.PickAndSendFolderCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(1, picker.PickFolderCalls);
-        }).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task PickImage_WhilePickerOpen_SecondExecuteDoesNotOpenAnother()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Pick_WhilePickerOpen_SecondExecuteDoesNotOpenAnother(bool image)
     {
         InMemoryFilePickerService picker = new() { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
         await WithWorkspaceAsync(picker, async ws =>
         {
-            Task first = ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null);
-            Assert.Equal(1, picker.PickImagesCalls);
-            Assert.False(ws.MessageComposer.Attachments.PickAndSendImageCommand.CanExecute(null));
+            IAsyncRelayCommand pick = image
+                ? ws.MessageComposer.Attachments.PickAndSendImageCommand
+                : ws.MessageComposer.Attachments.PickAndSendFileCommand;
+            int Opened() => image ? picker.PickImagesCalls : picker.PickAttachmentFilesCalls;
 
-            Task second = ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null);
-            Assert.Equal(1, picker.PickImagesCalls);
+            Task first = pick.ExecuteAsync(null);
+            Assert.Equal(1, Opened());
+            Assert.False(pick.CanExecute(null));
 
-            picker.Gate.SetResult();
-            await first.ConfigureAwait(true);
-            await second.ConfigureAwait(true);
-            Assert.True(ws.MessageComposer.Attachments.PickAndSendImageCommand.CanExecute(null));
-
-            picker.Gate = null;
-            await ws.MessageComposer.Attachments.PickAndSendImageCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(2, picker.PickImagesCalls);
-        }).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task PickFile_WhilePickerOpen_SecondExecuteDoesNotOpenAnother()
-    {
-        InMemoryFilePickerService picker = new() { Gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) };
-        await WithWorkspaceAsync(picker, async ws =>
-        {
-            Task first = ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null);
-            Assert.Equal(1, picker.PickAttachmentFilesCalls);
-            Assert.False(ws.MessageComposer.Attachments.PickAndSendFileCommand.CanExecute(null));
-
-            Task second = ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null);
-            Assert.Equal(1, picker.PickAttachmentFilesCalls);
+            Task second = pick.ExecuteAsync(null);
+            Assert.Equal(1, Opened());
 
             picker.Gate.SetResult();
             await first.ConfigureAwait(true);
             await second.ConfigureAwait(true);
-            Assert.True(ws.MessageComposer.Attachments.PickAndSendFileCommand.CanExecute(null));
+            Assert.True(pick.CanExecute(null));
 
             picker.Gate = null;
-            await ws.MessageComposer.Attachments.PickAndSendFileCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(2, picker.PickAttachmentFilesCalls);
+            await pick.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Equal(2, Opened());
         }).ConfigureAwait(true);
     }
 }

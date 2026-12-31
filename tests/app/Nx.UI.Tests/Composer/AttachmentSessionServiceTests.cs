@@ -83,6 +83,10 @@ public sealed class AttachmentSessionServiceTests
         Assert.Equal(string.Empty, sent.Body);
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
         Assert.Equal(s_conversation, sent.RoomId);
+
+        ChatMessageItem stored = Assert.Single(await f.Store.LoadMessagesAsync(s_conversation, 10).ConfigureAwait(true));
+        Assert.Equal(sent.MessageId, stored.MessageId);
+        Assert.Equal(objectId, stored.Attachment!.ObjectId);
     }
 
     [Fact]
@@ -97,24 +101,23 @@ public sealed class AttachmentSessionServiceTests
         f.AssertRefused(sent);
     }
 
-    [Fact]
-    public async Task ChannelRoom_UnsupportedKind_FailsWithoutNetworkCall()
+    [Theory]
+    [InlineData("unsupported kind")]
+    [InlineData("over the size cap")]
+    [InlineData("caption over 2000")]
+    public async Task ChannelRoom_WhatMessengerCannotTake_FailsWithoutNetworkCall(string what)
     {
         using Fixture f = new();
         f.Channel(ChannelKind.FacebookPage);
+        PickedMediaFile file = what switch
+        {
+            "unsupported kind" => ContactAndManagementBehaviourTests.File("a.webp", "image/webp"),
+            "over the size cap" => Png((20 * 1024 * 1024) + 1),
+            _ => Png(10),
+        };
+        string caption = what == "caption over 2000" ? new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value + 1) : string.Empty;
 
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), ContactAndManagementBehaviourTests.File("a.webp", "image/webp"), string.Empty, null, [], false, default).ConfigureAwait(true);
-
-        f.AssertRefused(sent);
-    }
-
-    [Fact]
-    public async Task ChannelRoom_OverCap_FailsWithoutNetworkCall()
-    {
-        using Fixture f = new();
-        f.Channel(ChannelKind.FacebookPage);
-
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png((20 * 1024 * 1024) + 1), string.Empty, null, [], false, default).ConfigureAwait(true);
+        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), file, caption, null, [], false, default).ConfigureAwait(true);
 
         f.AssertRefused(sent);
     }
@@ -135,17 +138,6 @@ public sealed class AttachmentSessionServiceTests
         _ = await f.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(s_conversation, clientId, "chú thích", objectId, Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal("chú thích", sent.Body);
         Assert.Equal(objectId, sent.Attachment!.ObjectId);
-    }
-
-    [Fact]
-    public async Task ChannelRoom_MessengerCaptionOver2000_FailsWithoutNetworkCall()
-    {
-        using Fixture f = new();
-        f.Channel(ChannelKind.FacebookPage);
-
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, Guid.CreateVersion7(), Png(10), new string('a', ChannelCapabilitiesTable.For(ChannelKind.FacebookPage).MaxTextChars!.Value + 1), null, [], false, default).ConfigureAwait(true);
-
-        f.AssertRefused(sent);
     }
 
     [Fact]
@@ -249,23 +241,6 @@ public sealed class AttachmentSessionServiceTests
         ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, [], false, default, repeat: true).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
-    }
-
-    [Fact]
-    public async Task ChannelRoom_Success_UpsertsMessageIntoStore()
-    {
-        Guid objectId = Guid.CreateVersion7();
-        Guid clientId = Guid.CreateVersion7();
-        using Fixture f = new();
-        f.Channel(ChannelKind.ZaloPersonal);
-        f.ArrangeUpload(objectId);
-        f.ArrangeChannelSend(clientId, OpStatus.Ok);
-
-        ChatMessageItem sent = await f.Service.SendAsync(s_conversation, clientId, Png(10), string.Empty, null, [], false, default).ConfigureAwait(true);
-
-        ChatMessageItem stored = Assert.Single(await f.Store.LoadMessagesAsync(s_conversation, 10).ConfigureAwait(true));
-        Assert.Equal(sent.MessageId, stored.MessageId);
-        Assert.Equal(objectId, stored.Attachment!.ObjectId);
     }
 
     private static PickedMediaFile Png(int size) => new() { FileName = "a.png", ContentType = "image/png", Data = new byte[size] };
