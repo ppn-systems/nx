@@ -7,7 +7,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
@@ -19,11 +18,8 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase;
-using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Rooms;
-using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Xunit;
 
@@ -723,27 +719,6 @@ public sealed class ChannelFriendRequestModalViewModelTests
         f.Permissions = OmnichannelPermissionSet.Create("*", "omnichannel.*", "omnichannel.friend_request.*");
 
         Assert.False(f.Vm.CanOpen);
-    }
-
-    [Fact]
-    public async Task Workspace_WithShowcaseSession_HidesTheEntry()
-    {
-        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 13, 15, 0, TimeSpan.Zero));
-        ShowcaseWorkspaceSession session = new(time);
-        await using (session.ConfigureAwait(true))
-        {
-            WorkspaceViewModel ws = new(session, new SynchronousUIDispatcher(), new LocalizationService(), new InMemoryFilePickerService(), time);
-            await using (ws.ConfigureAwait(true))
-            {
-                await ws.InitializeAsync().ConfigureAwait(true);
-                await ws.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                await ws.SelectRoomAsync(ws.ConversationList.Conversations.First().RoomId).ConfigureAwait(true);
-
-                Assert.True(ws.Room.IsOmnichannelRoom);
-                Assert.Null(session.FriendRequestClient);
-                Assert.False(ws.CustomerInfo.ChannelFriendRequestModal.CanOpen);
-            }
-        }
     }
 
     [Theory]

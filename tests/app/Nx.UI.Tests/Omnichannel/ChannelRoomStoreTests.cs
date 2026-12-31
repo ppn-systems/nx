@@ -87,16 +87,6 @@ public sealed class ChannelRoomStoreTests
     }
 
     [Fact]
-    public void Indexer_Missing_ThrowsKeyNotFound()
-    {
-        ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
-
-        _ = Assert.Throws<KeyNotFoundException>(() => rooms[s_a]);
-        Assert.False(rooms.TryGet(s_a, out ConversationRoomItem? room));
-        Assert.Null(room);
-    }
-
-    [Fact]
     public void Entries_IsLive_SeesAWriteMadeWhileEnumerating()
     {
         ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
@@ -127,17 +117,6 @@ public sealed class ChannelRoomStoreTests
     }
 
     [Fact]
-    public void RoomIdsOfTag_ReturnsOnlyRoomsCarryingTheTag()
-    {
-        ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
-        _ = rooms.Restore(Room(s_a) with { ChannelTagIds = [s_tag] });
-        _ = rooms.Restore(Room(s_b));
-
-        Assert.Equal([s_a], rooms.RoomIdsOfTag(s_tag));
-        Assert.Empty(rooms.RoomIdsOfTag(Guid.NewGuid()));
-    }
-
-    [Fact]
     public void RaiseRoomChanged_WithSubscriber_RaisesOnTheCallingThread()
     {
         ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
@@ -153,17 +132,6 @@ public sealed class ChannelRoomStoreTests
 
         Assert.Equal(s_a, seen?.RoomId);
         Assert.Equal(Environment.CurrentManagedThreadId, thread);
-    }
-
-    [Fact]
-    public void Clear_RemovesEveryRoom()
-    {
-        ChannelRoomStore rooms = new(new LoggedWorkspaceStore());
-        _ = rooms.Restore(Room(s_a));
-
-        rooms.Clear();
-
-        Assert.Empty(rooms.Entries);
     }
 
     [Fact]

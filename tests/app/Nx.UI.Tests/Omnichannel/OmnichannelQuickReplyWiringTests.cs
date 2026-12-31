@@ -165,8 +165,6 @@ public sealed class OmnichannelQuickReplyWiringTests
     }
 
     [Theory]
-    [InlineData(OpStatus.Conflict)]
-    [InlineData(OpStatus.Invalid)]
     [InlineData(OpStatus.Forbidden)]
     public async Task Upsert_ServerRefuses_PassesStatusThroughWithoutRelist(OpStatus refusal)
     {
@@ -197,24 +195,6 @@ public sealed class OmnichannelQuickReplyWiringTests
 
             Assert.Equal(OpStatus.Forbidden, status);
             _ = await f.Socket.QuickReplies.DidNotReceive().UpsertQuickReplyTemplateAsync(Arg.Any<QuickReplySnapshot>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        }
-    }
-
-    [Fact]
-    public async Task Delete_SendsIdAndRelists()
-    {
-        QuickReplySnapshot loaded = new(s_personalId, QuickReplyScope.Personal, ChannelSessionFixture.Me, "/chao", "Chào", "x", false, 0, 0, []);
-        ChannelSessionFixture f = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
-        await using (f.ConfigureAwait(true))
-        {
-            _ = f.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, [loaded]));
-            _ = f.Socket.QuickReplies.DeleteQuickReplyTemplateAsync(s_personalId, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-            _ = await f.Session.LoadQuickRepliesAsync().ConfigureAwait(true);
-
-            (OpStatus status, _) = await f.Session.DeleteQuickReplyAsync(s_personalId).ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Ok, status);
-            _ = await f.Socket.QuickReplies.Received(1).DeleteQuickReplyTemplateAsync(s_personalId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

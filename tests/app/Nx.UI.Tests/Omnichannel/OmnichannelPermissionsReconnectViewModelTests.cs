@@ -23,7 +23,7 @@ namespace Nx.UI.Tests.Omnichannel;
 public sealed class OmnichannelPermissionsReconnectViewModelTests
 {
     [Fact]
-    public async Task PermissionsPush_SameGrants_DoesNotRebuildQuickReplyLibrary()
+    public async Task PermissionsPush_RebuildsQuickReplyLibraryOnlyWhenTheGrantsChange()
     {
         ChannelSessionFixture fixture = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
         await using (fixture.ConfigureAwait(true))
@@ -44,27 +44,6 @@ public sealed class OmnichannelPermissionsReconnectViewModelTests
 
                 Assert.Equal(0, resets);
                 Assert.True(vm.CustomerInfo.CanHandleOmnichannel);
-            }
-        }
-    }
-
-    [Fact]
-    public async Task PermissionsPush_ChangedGrants_RebuildsQuickReplyLibraryExactlyOnce()
-    {
-        ChannelSessionFixture fixture = ChannelSessionFixture.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
-        await using (fixture.ConfigureAwait(true))
-        {
-            WorkspaceViewModel vm = await Open(fixture).ConfigureAwait(true);
-            await using (vm.ConfigureAwait(true))
-            {
-                int resets = 0;
-                vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries.CollectionChanged += (_, e) =>
-                {
-                    if (e.Action == NotifyCollectionChangedAction.Reset)
-                    {
-                        resets++;
-                    }
-                };
 
                 fixture.PushPermissions(OmnichannelPermissions.Read);
 

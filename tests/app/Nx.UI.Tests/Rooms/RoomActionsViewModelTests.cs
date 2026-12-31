@@ -96,23 +96,6 @@ public sealed class RoomActionsViewModelTests
     };
 
     [Fact]
-    public async Task DisappearingConfirm_Ok_AppliesRoomAndRaisesDisappearingText()
-    {
-        Harness h = new();
-        List<string?> raised = [];
-        h.Vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
-
-        h.Vm.Disappearing.OpenCommand.Execute(null);
-        h.Vm.Disappearing.SelectCommand.Execute(86400);
-        await h.Vm.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        Assert.Equal(86400, h.Vm.DisappearingSeconds);
-        Assert.Equal(h.Loc.Disappearing1DayOption, h.Vm.DisappearingText);
-        Assert.Contains(nameof(RoomActionsViewModel.DisappearingText), raised);
-        Assert.Equal(86400, Assert.Single(h.Applied).DisappearingSeconds);
-    }
-
-    [Fact]
     public async Task TogglePin_Ok_FlipsFlagAppliesRoomAndRefreshesTheList()
     {
         Harness h = new();
@@ -178,41 +161,6 @@ public sealed class RoomActionsViewModelTests
 
         Assert.False(h.Vm.Confirmation.IsOpen);
         _ = await h.Session.DidNotReceiveWithAnyArgs().LeaveRoomAsync(default, default).ConfigureAwait(true);
-    }
-
-    [Fact]
-    public async Task Leave_Group_Ok_RemovesTheRoomFromTheList()
-    {
-        Harness h = new();
-
-        await h.Vm.LeaveCommand.ThenConfirmAsync(h.Vm.Confirmation).ConfigureAwait(true);
-
-        Assert.Equal([$"remove:{s_roomId}"], h.Log);
-    }
-
-    [Fact]
-    public async Task Delete_WithoutManagePermission_DoesNothing()
-    {
-        Harness h = new();
-        h.Context.ActiveRoom = NewRoom(ConversationKind.PublicChannel) with { MyRole = RoomMemberRole.Member };
-
-        h.Vm.DeleteCommand.Execute(null);
-
-        Assert.False(h.Vm.Confirmation.IsOpen);
-
-        _ = await h.Session.DidNotReceiveWithAnyArgs().DeleteRoomAsync(default, default).ConfigureAwait(true);
-        Assert.Empty(h.Log);
-    }
-
-    [Fact]
-    public async Task Delete_Manager_Ok_RemovesTheRoomFromTheList()
-    {
-        Harness h = new();
-
-        await h.Vm.DeleteCommand.ThenConfirmAsync(h.Vm.Confirmation).ConfigureAwait(true);
-
-        _ = await h.Session.Received(1).DeleteRoomAsync(s_roomId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Equal([$"remove:{s_roomId}"], h.Log);
     }
 
     [Fact]

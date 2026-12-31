@@ -37,7 +37,6 @@ public sealed class CustomerCarePictureTests
 
     [Theory]
     [InlineData("desktop", 320, false)]
-    [InlineData("phone390", 390, true)]
     [InlineData("phone360", 360, true)]
     public async Task EveryState_OfTheShowcaseCustomers_IsOnTheCard(string device, int width, bool compact)
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>

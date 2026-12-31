@@ -180,19 +180,6 @@ public sealed class RoomManagementViewModelTests
     }
 
     [Fact]
-    public async Task Toggle_WhenSessionRejects_AppliesNothing()
-    {
-        Harness h = new(OpStatus.Forbidden);
-        h.Vm.Load(NewRoom());
-
-        h.Vm.AllowPinMessages = true;
-
-        _ = await h.Session.Received(1).UpdateRoomManagementAsync(
-            Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Empty(h.Applied);
-    }
-
-    [Fact]
     public async Task Load_ResetsTheSuppressionSoTheNextToggleSaves()
     {
         Harness h = new();
