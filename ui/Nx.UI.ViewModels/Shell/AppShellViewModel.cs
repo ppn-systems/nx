@@ -5,17 +5,20 @@ using System;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
+using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Onboarding;
+using Nx.UI.ViewModels.Performance;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Profile;
@@ -70,7 +73,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         int privacyNoticeVersion = PrivacyNoticeContent.CurrentVersion,
         IDesktopNotifier? desktopNotifier = null,
         Func<TimeSpan>? sinceBoot = null,
-        IAppUpdateService? appUpdateService = null)
+        IAppUpdateService? appUpdateService = null,
+        string? deviceName = null,
+        string? operatingSystem = null)
     {
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(connectionGateway);
@@ -159,6 +164,16 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             }
         };
         this.Settings.OrganizationLogo = new OrganizationLogoViewModel(_loc, _filePickerService);
+        this.Performance = new PerformanceViewModel(
+            _loc,
+            _time,
+            _dispatcher,
+            clipboardService,
+            () => this.ActiveWorkspace,
+            this.Settings.Close,
+            () => this.Settings.IsOpen,
+            new PerformanceDevice(ClientBrand.BuildVersion, deviceName, operatingSystem ?? RuntimeInformation.OSDescription, Environment.ProcessorCount));
+        this.Settings.Performance = this.Performance;
 
         this.Toast = new NotificationToastViewModel(
             notificationService,
@@ -250,6 +265,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Multi-category Settings modal ViewModel.</summary>
     public SettingsViewModel Settings { get; }
+
+    /// <summary>The measurement of how smooth the app runs, a page of the settings.</summary>
+    public PerformanceViewModel Performance { get; }
 
     /// <summary>User and colleague profile modal ViewModel.</summary>
     public ProfileModalViewModel Profile { get; }
@@ -650,6 +668,11 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.IsAppInFront = isInFront;
+        if (!isInFront)
+        {
+            this.Performance.Stop();
+        }
+
         this.TellWhoIsInView();
         _pictures.SetInFront(isInFront);
         if (isInFront)
@@ -712,6 +735,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     {
         // Before the sign-out is waited for: the dialog closes at once.
         this.Profile.ForgetAccount(scopeKey);
+        this.DropMeasurementOf(scopeKey);
         if (endedByServer)
         {
             this.Settings.ForgetCustomerView(scopeKey);
@@ -900,6 +924,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         _disposed = true;
+        this.Performance.Drop();
         this.Updates.Dispose();
         this.DropPushTarget();
         this.PrivacyNotice.PropertyChanged -= this.OnPrivacyNoticeChanged;
@@ -915,6 +940,15 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         await this.ReleaseWaitingAsync(static _ => true).ConfigureAwait(true);
 
         await _privacyGate.DisposeAsync().ConfigureAwait(true);
+    }
+
+    // The numbers go when the shown account does, not only once its workspace has left the screen.
+    private void DropMeasurementOf(string scopeKey)
+    {
+        if (string.Equals(this.ActiveWorkspace?.Account.ScopeKey, scopeKey, StringComparison.Ordinal))
+        {
+            this.Performance.Drop();
+        }
     }
 
     private bool ActivateScopeIfKnown(string scopeKey)
@@ -1007,6 +1041,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
         this.Profile.LeaveAccount();
         this.CancelSignOut();
+        this.Performance.Drop();
         this.ActiveAccountAvatarBytes = null;
         this.Settings.Announcements = value?.Announcements;
         this.Settings.DeviceSessions = value?.DeviceSessions;

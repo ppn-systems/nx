@@ -131,7 +131,8 @@ public sealed class ShellApplication : Application
             privacyAckStore: privacyAckStore,
             privacyNoticeClients: gateway,
             desktopNotifier: DesktopHost.Notifier,
-            appUpdateService: appUpdateService);
+            appUpdateService: appUpdateService,
+            deviceName: PhoneDeviceNameHost.Name);
 
         if (ShowcaseHost.SessionFactory is null)
         {

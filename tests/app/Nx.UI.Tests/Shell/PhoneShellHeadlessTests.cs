@@ -202,7 +202,7 @@ public sealed class PhoneShellHeadlessTests
             foreach (SettingsSection section in (SettingsSection[])[
                 SettingsSection.General, SettingsSection.AccountSecurity, SettingsSection.Privacy,
                 SettingsSection.Notification, SettingsSection.Message, SettingsSection.Utilities,
-                SettingsSection.Sync, SettingsSection.Theme])
+                SettingsSection.Sync, SettingsSection.Theme, SettingsSection.Performance])
             {
                 Open(s, section);
                 Measure(s, Modal(s), section.ToString(), faults);

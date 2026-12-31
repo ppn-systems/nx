@@ -372,6 +372,24 @@ public sealed partial class LocalizationService
     /// <summary>Localized announcement text: Announcements</summary>
     public string SettingsNavAnnouncements => this.Get(nameof(this.SettingsNavAnnouncements));
 
+    /// <summary>Localized string <c>SettingsNavPerformance</c>.</summary>
+    public string SettingsNavPerformance => this.Get(nameof(this.SettingsNavPerformance));
+
+    /// <summary>Localized string <c>SettingsPerformanceDescription</c>.</summary>
+    public string SettingsPerformanceDescription => this.Get(nameof(this.SettingsPerformanceDescription));
+
+    /// <summary>Localized string <c>SettingsPerformanceStart</c>.</summary>
+    public string SettingsPerformanceStart => this.Get(nameof(this.SettingsPerformanceStart));
+
+    /// <summary>Localized string <c>SettingsPerformanceStop</c>.</summary>
+    public string SettingsPerformanceStop => this.Get(nameof(this.SettingsPerformanceStop));
+
+    /// <summary>Localized string <c>SettingsPerformanceCopy</c>.</summary>
+    public string SettingsPerformanceCopy => this.Get(nameof(this.SettingsPerformanceCopy));
+
+    /// <summary>Localized string <c>SettingsPerformanceCopied</c>.</summary>
+    public string SettingsPerformanceCopied => this.Get(nameof(this.SettingsPerformanceCopied));
+
     /// <summary>Localized settings Theme nav label.</summary>
     public string SettingsNavTheme => this.Get(nameof(this.SettingsNavTheme));
 

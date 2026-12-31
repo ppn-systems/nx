@@ -173,6 +173,13 @@
                                             <settings:AnnouncementSettingsView />
                                         </DataTemplate>
                                     </controls:KeptPart>
+
+                                    <!-- 11. How smooth the app runs -->
+                                    <controls:KeptPart IsShown="{Binding IsPerformanceSection}">
+                                        <DataTemplate>
+                                            <settings:PerformanceSettingsView />
+                                        </DataTemplate>
+                                    </controls:KeptPart>
                                 </StackPanel>
                             </ScrollViewer>
                         </Grid>

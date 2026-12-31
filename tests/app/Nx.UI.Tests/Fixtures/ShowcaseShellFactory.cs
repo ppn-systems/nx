@@ -38,7 +38,9 @@ internal static class ShowcaseShellFactory
         Func<TimeSpan>? sinceBoot = null,
         IPrivacyNoticeClientSource? privacyNoticeClients = null,
         IPrivacyAckStore? privacyAckStore = null,
-        IAppUpdateService? appUpdateService = null)
+        IAppUpdateService? appUpdateService = null,
+        string? deviceName = null,
+        string? operatingSystem = null)
     {
         LetGoOfEarlierShells();
         AppShellViewModel shell = new(
@@ -59,7 +61,9 @@ internal static class ShowcaseShellFactory
             sinceBoot: sinceBoot,
             privacyNoticeClients: privacyNoticeClients,
             privacyAckStore: privacyAckStore,
-            appUpdateService: appUpdateService);
+            appUpdateService: appUpdateService,
+            deviceName: deviceName,
+            operatingSystem: operatingSystem);
 
         if (startInWorkspace)
         {

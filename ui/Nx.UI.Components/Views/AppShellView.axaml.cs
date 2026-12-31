@@ -10,6 +10,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Media;
+using Nx.UI.Components.Performance;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.UI.Components.Views;
@@ -60,6 +61,7 @@ public sealed partial class AppShellView : UserControl
     {
         _shell = this.DataContext as AppShellViewModel;
         _shell?.ForgetDecodedPictures = ThumbnailCache.Shared.Clear;
+        _shell?.Performance.Probe = measurement => new PerformanceProbe(this, measurement);
         this.SyncCompactLayout();
     }
 

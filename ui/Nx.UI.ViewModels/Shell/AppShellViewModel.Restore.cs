@@ -367,6 +367,7 @@ public sealed partial class AppShellViewModel
         string scopeKey = session.Account.ScopeKey;
         _memberActions++;
         this.EndStartScreen();
+        this.DropMeasurementOf(scopeKey);
         _ = _decidedByMember.Add(scopeKey);
         _isAddingServer = false;
         this.StopSigningOut(scopeKey);

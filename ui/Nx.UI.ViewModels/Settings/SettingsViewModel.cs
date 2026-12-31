@@ -12,6 +12,7 @@ using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
+using Nx.UI.ViewModels.Performance;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.ViewModels.Settings;
@@ -104,6 +105,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial DeviceSessionsViewModel? DeviceSessions { get; set; }
 
+    /// <summary>The page that measures how smooth the app runs; set by the shell.</summary>
+    [ObservableProperty]
+    public partial PerformanceViewModel? Performance { get; set; }
+
     /// <summary>Raised when the member flips "messages from strangers", with the chosen value.</summary>
     internal event Action<bool>? StrangerMessagesChosen;
 
@@ -181,6 +186,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsAnnouncementsSection))]
     [NotifyPropertyChangedFor(nameof(IsMessageSection))]
     [NotifyPropertyChangedFor(nameof(IsUtilitiesSection))]
+    [NotifyPropertyChangedFor(nameof(IsPerformanceSection))]
     [NotifyPropertyChangedFor(nameof(ActiveSectionTitle))]
     public partial SettingsSection ActiveSection { get; set; } = SettingsSection.General;
 
@@ -373,6 +379,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>True on the announcements section.</summary>
     public bool IsAnnouncementsSection => this.ActiveSection == SettingsSection.Announcements;
 
+    /// <summary>True on the performance section.</summary>
+    public bool IsPerformanceSection => this.ActiveSection == SettingsSection.Performance;
+
     /// <summary>True when Light theme card is selected.</summary>
     public bool IsLightThemeSelected => this.Theme == ThemePreference.Light;
 
@@ -394,6 +403,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         SettingsSection.Message => _loc.SettingsNavMessage,
         SettingsSection.Utilities => _loc.SettingsNavUtilities,
         SettingsSection.Announcements => _loc.SettingsNavAnnouncements,
+        SettingsSection.Performance => _loc.SettingsNavPerformance,
         SettingsSection.General or _ => _loc.SettingsNavGeneral,
     };
 
@@ -413,6 +423,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     // The devices are asked for when their card comes into view, and again for another account while it is in view.
     private DeviceSessionsViewModel? _devicesInView;
+    private bool _showsPerformance;
 
     partial void OnIsOpenChanged(bool value) => this.TrackDevicesInView();
 
@@ -434,6 +445,14 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     private void TrackDevicesInView()
     {
+        // The numbers of a measurement are those of the moment the page came into view.
+        bool showsPerformance = this.IsOpen && this.IsPerformanceSection && this.IsSettingsDetailPaneVisible;
+        if (showsPerformance && !_showsPerformance)
+        {
+            this.Performance?.Refresh();
+        }
+
+        _showsPerformance = showsPerformance;
         DeviceSessionsViewModel? inView = this.IsOpen && this.IsAccountSection && this.IsSettingsDetailPaneVisible
             ? this.DeviceSessions
             : null;
