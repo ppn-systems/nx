@@ -4,6 +4,7 @@
 using System;
 using System.ComponentModel;
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -34,7 +35,12 @@ public partial class CustomerBookView : UserControl
     /// <summary>The narrowest width that shows the person in charge.</summary>
     public const double PersonWidth = 648;
 
+    /// <summary>Defines the <see cref="IsCompact"/> property.</summary>
+    public static readonly DirectProperty<CustomerBookView, bool> IsCompactProperty =
+        AvaloniaProperty.RegisterDirect<CustomerBookView, bool>(nameof(IsCompact), static view => view.IsCompact);
+
     private readonly FilterSheetButton _filterButton;
+    private bool _isCompact;
     private WorkspaceNavigationViewModel? _navigation;
 
     /// <summary>Creates the view.</summary>
@@ -48,6 +54,13 @@ public partial class CustomerBookView : UserControl
         this.DataContextChanged += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.AttachedToVisualTree += (_, _) => this.Follow((this.DataContext as WorkspaceViewModel)?.Navigation);
         this.DetachedFromVisualTree += (_, _) => this.Follow(null);
+    }
+
+    /// <summary>Whether a row is the two lines of a phone, and not a line of the table.</summary>
+    public bool IsCompact
+    {
+        get => _isCompact;
+        private set => this.SetAndRaise(IsCompactProperty, ref _isCompact, value);
     }
 
     private CustomerBookViewModel? Book => (this.DataContext as WorkspaceViewModel)?.CustomerBook;
@@ -77,7 +90,8 @@ public partial class CustomerBookView : UserControl
 
     private void ShowLayout()
     {
-        this.Classes.Set("compact", _navigation?.IsCompactLayout ?? false);
+        this.IsCompact = _navigation?.IsCompactLayout ?? false;
+        this.Classes.Set("compact", this.IsCompact);
         _filterButton.Follow(this.DataContext as WorkspaceViewModel);
     }
 

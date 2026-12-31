@@ -82,13 +82,7 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
 
-        <Style Selector="Grid.phoneRow">
-            <Setter Property="IsVisible" Value="False" />
-        </Style>
-        <Style Selector=":is(UserControl).compact Grid.phoneRow">
-            <Setter Property="IsVisible" Value="True" />
-        </Style>
-        <Style Selector=":is(UserControl).compact Grid.tableRow, :is(UserControl).compact Border.heads">
+        <Style Selector=":is(UserControl).compact Border.heads">
             <Setter Property="IsVisible" Value="False" />
         </Style>
 
@@ -191,46 +185,55 @@
                  AutomationProperties.Name="{Binding CustomerBook.TableName}">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <VirtualizingStackPanel CacheLength="1.5" />
+                    <VirtualizingStackPanel CacheLength="0.5" />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="customers:CustomerBookRowViewModel">
                     <Border Classes="row" Classes.open="{Binding IsRecordOpen}" AutomationProperties.Name="{Binding AccessibleName}" Padding="10,6"
                             CornerRadius="{DynamicResource Nx.Radius}">
+                        <!-- Only the layout of the width is built. -->
                         <Panel>
-                            <Grid Classes="tableRow" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                    <controls:AvatarBadgeControl Initials="{Binding Initials}" ImageBytes="{Binding AvatarBytes}" ColorIndex="{Binding ColorIndex}"
-                                                                 ChannelBadgeText="{Binding ChannelBadgeText}" AvatarSize="40" InitialsFontSize="13" />
-                                    <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Name}" FontWeight="SemiBold"
-                                               Foreground="{DynamicResource Nx.TextPrimary}" AutomationProperties.AccessibilityView="Raw" />
-                                </Grid>
-                                <TextBlock Grid.Column="1" Classes="cell phone" Text="{Binding Phone}" AutomationProperties.AccessibilityView="Raw" />
-                                <StackPanel Grid.Column="2" Classes="step" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding StepName}">
-                                    <Ellipse Width="8" Height="8" VerticalAlignment="Center" IsVisible="{Binding HasStep}"
-                                             Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
-                                    <TextBlock Classes="cell" MaxWidth="96" Text="{Binding StepName}" AutomationProperties.AccessibilityView="Raw" />
-                                </StackPanel>
-                                <TextBlock Grid.Column="3" Classes="cell tags" Text="{Binding TagsText}" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Grid.Column="4" Classes="cell person" Text="{Binding PersonText}" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Grid.Column="5" Classes="cell bought" Text="{Binding BoughtText}" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Grid.Column="6" Classes="cell purchase" Text="{Binding LastPurchaseText}" AutomationProperties.AccessibilityView="Raw" />
-                                <TextBlock Grid.Column="7" Classes="cell message" Text="{Binding LastMessageText}" AutomationProperties.AccessibilityView="Raw" />
-                            </Grid>
-                            <Grid Classes="phoneRow" ColumnDefinitions="Auto,10,*" MinHeight="44">
-                                <controls:AvatarBadgeControl Initials="{Binding Initials}" ImageBytes="{Binding AvatarBytes}" ColorIndex="{Binding ColorIndex}"
-                                                             ChannelBadgeText="{Binding ChannelBadgeText}" AvatarSize="44" InitialsFontSize="14" />
-                                <Grid Grid.Column="2" RowDefinitions="Auto,4,Auto" VerticalAlignment="Center">
-                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                                        <TextBlock Classes="cell" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
-                                                   Foreground="{DynamicResource Nx.TextPrimary}" AutomationProperties.AccessibilityView="Raw" />
-                                        <TextBlock Grid.Column="1" Classes="cell" Text="{Binding LastMessageText}" FontSize="12"
-                                                   AutomationProperties.AccessibilityView="Raw" />
+                            <controls:LazyPart IsShown="{Binding !$parent[customerViews:CustomerBookView].IsCompact}">
+                                <DataTemplate x:DataType="customers:CustomerBookRowViewModel">
+                                    <Grid Classes="tableRow" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                            <controls:AvatarBadgeControl Initials="{Binding Initials}" ImageBytes="{Binding AvatarBytes}" ColorIndex="{Binding ColorIndex}"
+                                                                         ChannelBadgeText="{Binding ChannelBadgeText}" AvatarSize="40" InitialsFontSize="13" />
+                                            <TextBlock Grid.Column="1" Classes="cell" Text="{Binding Name}" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource Nx.TextPrimary}" AutomationProperties.AccessibilityView="Raw" />
+                                        </Grid>
+                                        <TextBlock Grid.Column="1" Classes="cell phone" Text="{Binding Phone}" AutomationProperties.AccessibilityView="Raw" />
+                                        <StackPanel Grid.Column="2" Classes="step" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding StepName}">
+                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" IsVisible="{Binding HasStep}"
+                                                     Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                            <TextBlock Classes="cell" MaxWidth="96" Text="{Binding StepName}" AutomationProperties.AccessibilityView="Raw" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="3" Classes="cell tags" Text="{Binding TagsText}" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Grid.Column="4" Classes="cell person" Text="{Binding PersonText}" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Grid.Column="5" Classes="cell bought" Text="{Binding BoughtText}" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Grid.Column="6" Classes="cell purchase" Text="{Binding LastPurchaseText}" AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock Grid.Column="7" Classes="cell message" Text="{Binding LastMessageText}" AutomationProperties.AccessibilityView="Raw" />
                                     </Grid>
-                                    <TextBlock Grid.Row="2" Classes="cell" Text="{Binding SecondLine}" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
-                                </Grid>
-                            </Grid>
+                                </DataTemplate>
+                            </controls:LazyPart>
+                            <controls:LazyPart IsShown="{Binding $parent[customerViews:CustomerBookView].IsCompact}">
+                                <DataTemplate x:DataType="customers:CustomerBookRowViewModel">
+                                    <Grid Classes="phoneRow" ColumnDefinitions="Auto,10,*" MinHeight="44">
+                                        <controls:AvatarBadgeControl Initials="{Binding Initials}" ImageBytes="{Binding AvatarBytes}" ColorIndex="{Binding ColorIndex}"
+                                                                     ChannelBadgeText="{Binding ChannelBadgeText}" AvatarSize="44" InitialsFontSize="14" />
+                                        <Grid Grid.Column="2" RowDefinitions="Auto,4,Auto" VerticalAlignment="Center">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                                <TextBlock Classes="cell" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource Nx.TextPrimary}" AutomationProperties.AccessibilityView="Raw" />
+                                                <TextBlock Grid.Column="1" Classes="cell" Text="{Binding LastMessageText}" FontSize="12"
+                                                           AutomationProperties.AccessibilityView="Raw" />
+                                            </Grid>
+                                            <TextBlock Grid.Row="2" Classes="cell" Text="{Binding SecondLine}" FontSize="12" AutomationProperties.AccessibilityView="Raw" />
+                                        </Grid>
+                                    </Grid>
+                                </DataTemplate>
+                            </controls:LazyPart>
                         </Panel>
                     </Border>
                 </DataTemplate>

@@ -4,12 +4,16 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Windows.Input;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -18,7 +22,8 @@ namespace Nx.UI.Components.Behaviors;
 /// <summary>
 /// The keyboard of a dialog drawn over other content. A dialog is open while its root is shown. It then takes the focus,
 /// keeps Tab inside, lets no key reach what it covers, closes on Escape, confirms on Enter in an input of what is
-/// confirmed and gives the focus back when it goes. Of several open dialogs only the one drawn on top acts.
+/// confirmed and gives the focus back when it goes. Of several open dialogs only the one drawn on top acts. It fades in
+/// each time it is shown, and takes input from the first moment.
 /// </summary>
 public static class DialogBehavior
 {
@@ -176,11 +181,12 @@ public static class DialogBehavior
     private static InputElement? Focused(TopLevel window) => window.FocusManager?.GetFocusedElement() as InputElement;
 
     /// <summary>One dialog root: it follows whether it is shown.</summary>
-    private sealed class Dialog
+    private sealed class Dialog : IDisposable
     {
         private readonly List<Visual> _watched = [];
         private readonly Control _root;
         private Layers? _layers;
+        private CancellationTokenSource? _fade;
 
         public Dialog(Control root)
         {
@@ -198,6 +204,14 @@ public static class DialogBehavior
         public Control Root => _root;
 
         public InputElement? Previous { get; set; }
+
+        // Ends the fade: a dialog that is hidden or taken out of the tree does not keep one running.
+        public void Dispose()
+        {
+            _fade?.Cancel();
+            _fade?.Dispose();
+            _fade = null;
+        }
 
         private void Watch()
         {
@@ -219,6 +233,7 @@ public static class DialogBehavior
             }
 
             _watched.Clear();
+            this.Dispose();
             _layers?.Remove(this);
             _layers = null;
         }
@@ -250,13 +265,39 @@ public static class DialogBehavior
                     }
 
                     _layers.Add(this);
+                    this.FadeIn();
                 }
             }
             else
             {
+                this.Dispose();
                 _layers?.Remove(this);
                 _layers = null;
             }
+        }
+
+        // The app's motion tokens: a window without them does not move.
+        private void FadeIn()
+        {
+            this.Dispose();
+            if (!_root.TryFindResource("Nx.Motion.Dialog", out object? duration) || duration is not TimeSpan length
+                || !_root.TryFindResource("Nx.Motion.Easing", out object? curve) || curve is not Easing easing)
+            {
+                return;
+            }
+
+            Animation fade = new()
+            {
+                Duration = length,
+                Easing = easing,
+                Children =
+                {
+                    new KeyFrame { Cue = new Cue(0), Setters = { new Setter(Visual.OpacityProperty, 0d) } },
+                    new KeyFrame { Cue = new Cue(1), Setters = { new Setter(Visual.OpacityProperty, 1d) } },
+                },
+            };
+            _fade = new CancellationTokenSource();
+            _ = fade.RunAsync(_root, _fade.Token);
         }
     }
 

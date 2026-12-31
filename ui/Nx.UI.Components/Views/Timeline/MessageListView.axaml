@@ -23,7 +23,7 @@
                  ScrollViewer.BringIntoViewOnFocusChange="False">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <VirtualizingStackPanel CacheLength="1.5" />
+                    <VirtualizingStackPanel CacheLength="0.5" />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.Styles>

@@ -21,27 +21,34 @@
           MaxWidth="760">
         <controls:LazyPart Grid.Column="0" IsShown="{Binding ShowAvatar}">
             <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                <!-- One picture: in a button when there is a profile to open, plain when not. -->
                 <Panel VerticalAlignment="Bottom">
-                    <Button Command="{Binding OpenSenderProfileCommand}"
-                            IsVisible="{Binding HasSenderProfileAction}"
-                            Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusPill}"
-                            Background="Transparent">
-                        <AutomationProperties.Name>
-                            <MultiBinding StringFormat="{}{0}: {1}">
-                                <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.QuickActionViewProfileLabel" />
-                                <Binding Path="SenderName" />
-                            </MultiBinding>
-                        </AutomationProperties.Name>
-                        <parts:SenderAvatarView />
-                    </Button>
-                    <!-- Nothing to open: the same picture, with no tab stop, no pointer and no button. The margin stands
-                         where the button has its border, so both lie in the same place. -->
-                    <parts:SenderAvatarView IsVisible="{Binding !HasSenderProfileAction}"
-                                            HorizontalAlignment="Left"
-                                            Margin="1"
-                                            IsHitTestVisible="False"
-                                            AutomationProperties.Name="{Binding SenderName}" />
+                    <controls:LazyPart IsShown="{Binding HasSenderProfileAction}">
+                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <Button Command="{Binding OpenSenderProfileCommand}"
+                                    Padding="0"
+                                    CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                    Background="Transparent">
+                                <AutomationProperties.Name>
+                                    <MultiBinding StringFormat="{}{0}: {1}">
+                                        <Binding Path="$parent[views:ConversationTimelineView].((vm:WorkspaceViewModel)DataContext).L.QuickActionViewProfileLabel" />
+                                        <Binding Path="SenderName" />
+                                    </MultiBinding>
+                                </AutomationProperties.Name>
+                                <parts:SenderAvatarView />
+                            </Button>
+                        </DataTemplate>
+                    </controls:LazyPart>
+                    <!-- Nothing to open: no tab stop, no pointer and no button. The margin stands where the button has its
+                         border, so both lie in the same place. -->
+                    <controls:LazyPart IsShown="{Binding !HasSenderProfileAction}">
+                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                            <parts:SenderAvatarView HorizontalAlignment="Left"
+                                                    Margin="1"
+                                                    IsHitTestVisible="False"
+                                                    AutomationProperties.Name="{Binding SenderName}" />
+                        </DataTemplate>
+                    </controls:LazyPart>
                 </Panel>
             </DataTemplate>
         </controls:LazyPart>

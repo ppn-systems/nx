@@ -5,7 +5,7 @@ using Avalonia.Controls;
 
 namespace Nx.UI.Components.Views.Timeline;
 
-/// <summary>The avatar beside a row: initials, the picture over them, and the key of a leader.</summary>
+/// <summary>The avatar beside a row: the picture or the initials, and the key of a leader.</summary>
 public sealed partial class SenderAvatarView : UserControl
 {
     /// <summary>Initializes a new <see cref="SenderAvatarView"/>.</summary>
