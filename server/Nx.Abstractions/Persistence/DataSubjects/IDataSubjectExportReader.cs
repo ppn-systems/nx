@@ -134,4 +134,7 @@ public interface IDataSubjectExportReader
 
     /// <summary>Keyset page of the follow-ups of the contacts, ordered by id.</summary>
     Task<IReadOnlyList<DataSubjectExportContactFollowUp>> ListExportContactFollowUpsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterFollowUpId, int limit, CancellationToken ct = default);
+
+    /// <summary>Reads the friend request cards of direct conversations after one position.</summary>
+    Task<IReadOnlyList<DataSubjectExportContactFriendRequest>> ListExportContactFriendRequestsAsync(OrganizationId organizationId, Guid[] conversationIds, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default);
 }

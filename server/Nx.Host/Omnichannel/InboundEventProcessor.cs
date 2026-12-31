@@ -96,7 +96,7 @@ internal sealed class InboundEventProcessor
         // The row is committed; mark the event processed before fanning out so a push failure never replays the apply.
         await _inboundEvents.MarkInboundEventProcessedAsync(organizationId, inbound.Id, ct).ConfigureAwait(false);
         ApplyInboundResult result = handling.Result!.Value;
-        if (!result.Created)
+        if (!result.Created && !result.SummaryChanged)
         {
             return InboundEventOutcome.Replayed;
         }

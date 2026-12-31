@@ -128,7 +128,9 @@ internal static class InboxFilterSql
     internal const string Count = $"""
         SELECT (count(*) FILTER (WHERE {Conditions.Waiting}))::int,
                (count(*) FILTER (WHERE {Conditions.Unread}))::int,
-               (count(*) FILTER (WHERE cardinality(c.assignee_member_ids) = 0))::int
+               (count(*) FILTER (WHERE cardinality(c.assignee_member_ids) = 0
+                     AND (c.last_seq = 0 OR c.last_seq > (SELECT count(*) FROM omni_friend_invite AS i
+                                                          WHERE i.organization_id = c.organization_id AND i.conversation_id = c.id))))::int
         {Conditions.From}
         WHERE c.organization_id = $1
           AND (NOT $3::boolean OR {ConversationVisibilitySqlColumns.VisibleToMember})

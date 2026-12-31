@@ -103,4 +103,8 @@ public sealed partial class ChannelMessageWire
     /// <summary>The message's poll; <see cref="ChannelPollWire.HasPoll"/> is false for any other message and for a recalled one.</summary>
     [SerializeOrder(21)]
     public ChannelPollWire Poll { get; set; } = new();
+
+    /// <summary>The message's friend request; <see cref="ChannelFriendInviteWire.HasInvite"/> is false for any other message.</summary>
+    [SerializeOrder(22)]
+    public ChannelFriendInviteWire FriendInvite { get; set; } = new();
 }

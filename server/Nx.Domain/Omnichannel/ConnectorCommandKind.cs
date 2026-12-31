@@ -33,6 +33,12 @@ public enum ConnectorCommandKind : short
     /// <summary>Withdraw one friend request; never retried; the request JSON carries the provider user id only and is replaced by the result when the connector finishes.</summary>
     UndoFriendRequest = 23,
 
+    /// <summary>Accept one received friend request (never retried; the request JSON carries the provider user id only and is replaced by the result when the connector finishes).</summary>
+    AcceptFriendRequest = 24,
+
+    /// <summary>Decline one received friend request (never retried; as <see cref="AcceptFriendRequest"/>).</summary>
+    DeclineFriendRequest = 25,
+
     /// <summary>Load one page of older provider history of a conversation (ephemeral, never retried; the request JSON carries ids only and is replaced by the result when the connector finishes).</summary>
     LoadOlderHistory = 31,
 

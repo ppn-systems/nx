@@ -167,6 +167,12 @@ public static class OmnichannelOpCode
     /// <summary>Reply to <c>GetChannelFriendRequest</c>.</summary>
     public const ushort GetChannelFriendRequestReply = 0x4075;
 
+    /// <summary>Client request answering a received friend request. Replies with <c>AnswerChannelFriendInviteReply</c>.</summary>
+    public const ushort AnswerChannelFriendInvite = 0x4076;
+
+    /// <summary>Reply to <c>AnswerChannelFriendInvite</c>.</summary>
+    public const ushort AnswerChannelFriendInviteReply = 0x4077;
+
     /// <summary>Client request reading the participants of a group conversation. Replies with <c>GetGroupParticipantsReply</c>.</summary>
     public const ushort GetGroupParticipants = 0x4080;
 
@@ -454,4 +460,7 @@ public static class OmnichannelOpCode
 
     /// <summary>Server push to the requester when a poll act ended.</summary>
     public const ushort ChannelPollActionFinishedEvent = 0x4822;
+
+    /// <summary>Server push of a changed received friend request, to everyone who sees the conversation.</summary>
+    public const ushort ChannelFriendInviteChangedEvent = 0x4823;
 }

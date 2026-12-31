@@ -350,6 +350,27 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>Answer to a received friend request: ids only.</summary>
+    public static string FriendInvite(System.Guid channelAccountId, System.Guid conversationId, System.Guid messageId, System.Guid? requestId)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("channelAccountId", channelAccountId);
+            w.WriteString("conversationId", conversationId);
+            w.WriteString("messageId", messageId);
+            if (requestId is { } request)
+            {
+                w.WriteString("requestId", request);
+            }
+
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     /// <summary>Refused friend attempt detail: the channel account identifier and the refusal code only.</summary>
     public static string FriendAttemptRefused(System.Guid channelAccountId, int refusal)
     {

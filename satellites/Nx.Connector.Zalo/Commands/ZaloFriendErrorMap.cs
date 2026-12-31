@@ -4,6 +4,7 @@
 using System;
 using System.IO;
 using System.Net.Http;
+using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts.Exceptions;
 
@@ -81,6 +82,24 @@ internal static class ZaloFriendErrorMap
         return exception is HttpRequestException or TimeoutException or IOException or ProviderCallTimedOutException
             ? ZaloFriendOutcome.Transient
             : ZaloFriendOutcome.Rejected;
+    }
+
+    /// <summary>
+    /// Classifies a failure of accepting or declining a received request. Only a provider code, or a throttle, says that
+    /// Zalo refused; anything else leaves the outcome unknown. The code is <c>rejected</c> for a reason nobody knows.
+    /// </summary>
+    internal static (ChannelFriendAnswerOutcome Outcome, string Code) ClassifyAnswer(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        if (exception is ZaloApiException api && (api.Code is not null || api.HttpStatus == 429 || LooksLikeBlock(api.Message)))
+        {
+            ZaloFriendOutcome known = api.HttpStatus == 429 ? ZaloFriendOutcome.Blocked : Classify(api);
+            return (known == ZaloFriendOutcome.Blocked ? ChannelFriendAnswerOutcome.Blocked : ChannelFriendAnswerOutcome.Refused, ErrorCode(known));
+        }
+
+        return exception is HttpRequestException http && LooksLikeBlock(http.Message)
+            ? (ChannelFriendAnswerOutcome.Blocked, ErrorCode(ZaloFriendOutcome.Blocked))
+            : (ChannelFriendAnswerOutcome.Unknown, "unknown");
     }
 
     /// <summary>Returns whether the provider text carries the anchored "HTTP 429" throttle marker (no other wording counts).</summary>

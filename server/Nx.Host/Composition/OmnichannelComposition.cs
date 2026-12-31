@@ -187,7 +187,8 @@ internal static class OmnichannelComposition
         RoutingStores routing,
         IPageTokenProtector? pageTokens,
         IAccessTokenAccountStore tokenAccountStore,
-        ChannelPollSettings? polls = null)
+        ChannelPollSettings? polls = null,
+        ChannelFriendAnswerSettings? friendAnswers = null)
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(routing);
@@ -195,7 +196,7 @@ internal static class OmnichannelComposition
         CallerAccessGuard guard = new(memberDirectory, stores.Conversations);
         ConversationEventPublisher publisher = new(stores.Conversations, realtime, logger);
 
-        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, tokenAccountStore, stores.Proxies, polls);
+        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, tokenAccountStore, stores.Proxies, polls, friendAnswers);
         AccessTokenAccountService tokenAccounts = new(stores.Accounts, tokenAccountStore, pageTokens, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
         ConversationHistoryService history = new(stores.Messages, stores.Accounts, stores.Commands, guard, time);
@@ -418,12 +419,14 @@ internal static class OmnichannelComposition
         IMemberDirectoryReader members,
         ChannelFriendRequestSettings settings,
         TimeProvider time,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IChannelFriendInviteStore invites)
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(friends);
         ArgumentNullException.ThrowIfNull(audit);
         ArgumentNullException.ThrowIfNull(loggerFactory);
+        ArgumentNullException.ThrowIfNull(invites);
 
         CallerAccessGuard guard = new(members, stores.Conversations);
         return new ChannelFriendRequestService(
@@ -433,8 +436,36 @@ internal static class OmnichannelComposition
             audit,
             guard,
             settings,
+            invites,
             time,
             loggerFactory.CreateLogger<ChannelFriendRequestService>());
+    }
+
+    /// <summary>Creates the service that answers received friend requests.</summary>
+    internal static ChannelFriendInviteService CreateFriendInviteService(
+        OmnichannelStores stores,
+        IChannelFriendRequestStore friends,
+        IChannelFriendInviteStore invites,
+        IIdentityAuditWriter audit,
+        IMemberDirectoryReader members,
+        ChannelFriendAnswerSettings settings,
+        TimeProvider time,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(stores);
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+
+        CallerAccessGuard guard = new(members, stores.Conversations);
+        return new ChannelFriendInviteService(
+            stores.Messages,
+            stores.Accounts,
+            friends,
+            invites,
+            audit,
+            guard,
+            settings,
+            time,
+            loggerFactory.CreateLogger<ChannelFriendInviteService>());
     }
 
     /// <summary>Creates the realtime audience resolver.</summary>

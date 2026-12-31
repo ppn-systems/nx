@@ -50,6 +50,9 @@ internal sealed class OmnichannelEventRelay
     /// <summary>Notification channel fired when a stored poll changes (ids only).</summary>
     public const string PollChannel = "nx_omni_poll";
 
+    /// <summary>Notification channel fired when a friend request card changes (ids only).</summary>
+    public const string FriendInviteChannel = "nx_omni_friend_invite";
+
     /// <summary>How many organizations are relayed at once.</summary>
     public const int MaxParallelOrganizations = 4;
 
@@ -132,7 +135,7 @@ internal sealed class OmnichannelEventRelay
         {
             await _listener
                 .RunAsync(
-                    [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel, ContactChannel, PollChannel],
+                    [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel, ContactChannel, PollChannel, FriendInviteChannel],
                     (channel, payload, token) => this.DispatchAsync(queue, channel, payload, token),
                     static _ => Task.CompletedTask,
                     ct)
@@ -228,6 +231,13 @@ internal sealed class OmnichannelEventRelay
                 && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long pollSeq))
             {
                 await this.RelayPollAsync(organizationId, pollConversationId, pollSeq, ct).ConfigureAwait(false);
+            }
+            else if (string.Equals(channel, FriendInviteChannel, StringComparison.Ordinal)
+                && parts.Length >= 3
+                && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid inviteConversationId)
+                && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long inviteSeq))
+            {
+                await this.RelayFriendInviteAsync(organizationId, inviteConversationId, inviteSeq, ct).ConfigureAwait(false);
             }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
@@ -411,6 +421,27 @@ internal sealed class OmnichannelEventRelay
         if (message is { Poll: not null, RecalledAt: null })
         {
             await _realtime.PublishChannelPollChangedAsync(organizationId, message, ct).ConfigureAwait(false);
+        }
+    }
+
+    // The card, then the conversation: a change of a card can change whether its person is still a stranger.
+    private async Task RelayFriendInviteAsync(OrganizationId organizationId, Guid conversationId, long seq, CancellationToken ct)
+    {
+        ChannelMessageRecord? message = await _messages
+            .GetMessageBySeqAsync(organizationId, conversationId, seq, ct)
+            .ConfigureAwait(false);
+        if (message?.FriendInvite is null)
+        {
+            return;
+        }
+
+        await _realtime.PublishChannelFriendInviteChangedAsync(organizationId, message, ct).ConfigureAwait(false);
+        IReadOnlyList<ConversationSummary> rows = await _inbox
+            .GetRowsAsync(organizationId, MemberId.Empty, [conversationId], ct)
+            .ConfigureAwait(false);
+        foreach (ConversationSummary row in rows)
+        {
+            await _realtime.PublishConversationChangedAsync(organizationId, row, ct).ConfigureAwait(false);
         }
     }
 

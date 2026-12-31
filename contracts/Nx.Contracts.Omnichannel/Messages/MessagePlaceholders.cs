@@ -39,4 +39,7 @@ public static class MessagePlaceholders
 
     /// <summary>Anything that cannot be shown.</summary>
     public const string Unsupported = "[unsupported]";
+
+    /// <summary>A friend request without a greeting.</summary>
+    public const string FriendRequest = "[friend.request]";
 }

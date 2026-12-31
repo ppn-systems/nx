@@ -20,7 +20,8 @@ internal static class MessageSql
                poll_provider_id, poll_option_texts, poll_option_counts, poll_option_chosen,
                poll_options_cut, poll_is_multiple, poll_is_anonymous, poll_is_result_hidden, poll_is_own, poll_is_closed,
                poll_is_outdated, poll_closes_at, poll_refreshed_at, poll_version,
-               poll_option_ids, poll_created_by, poll_last_vote_by, poll_last_vote_at
+               poll_option_ids, poll_created_by, poll_last_vote_by, poll_last_vote_at,
+               invite_state, invite_note, invite_requested_at, invite_closed_at, invite_answer_request_id
         """;
 
     // Every column of the poll carries a prefix, so MessageColumns stay unambiguous without qualifying them.
@@ -38,10 +39,21 @@ internal static class MessageSql
               AND p.conversation_id = omni_message.conversation_id AND p.seq = omni_message.seq) AS poll ON true
         """;
 
+    // The card of a received friend request; its columns carry a prefix as the poll's do.
+    private const string InviteJoin = """
+        LEFT JOIN LATERAL (
+            SELECT f.state AS invite_state, f.note AS invite_note, f.requested_at AS invite_requested_at,
+                   f.closed_at AS invite_closed_at, f.answer_request_id AS invite_answer_request_id
+            FROM omni_friend_invite AS f
+            WHERE f.organization_id = omni_message.organization_id
+              AND f.conversation_id = omni_message.conversation_id AND f.seq = omni_message.seq) AS invite ON true
+        """;
+
     internal const string GetMessage = $"""
         SELECT {MessageColumns}
         FROM omni_message
         {PollJoin}
+        {InviteJoin}
         WHERE organization_id = $1 AND id = $2;
         """;
 
@@ -56,6 +68,7 @@ internal static class MessageSql
         JOIN omni_message ON omni_message.organization_id = $1 AND omni_message.conversation_id = $2
             AND omni_message.seq = changed.changed_seq
         {PollJoin}
+        {InviteJoin}
         ORDER BY changed.changed_mod_seq;
         """;
 
@@ -64,6 +77,7 @@ internal static class MessageSql
         SELECT {MessageColumns}
         FROM omni_message
         {PollJoin}
+        {InviteJoin}
         WHERE organization_id = $1 AND conversation_id = $2 AND seq < $3
         ORDER BY seq DESC
         LIMIT $4;
@@ -92,6 +106,7 @@ internal static class MessageSql
         SELECT {MessageColumns}
         FROM omni_message
         {PollJoin}
+        {InviteJoin}
         WHERE organization_id = $1 AND conversation_id = $2 AND seq = $3;
         """;
 }

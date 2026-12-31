@@ -58,6 +58,9 @@ internal sealed record HostServices
     /// <summary>Gets the manual friend lookup and friend request service.</summary>
     public IChannelFriendRequestService? OmnichannelFriendRequests { get; init; }
 
+    /// <summary>Gets the service that answers received friend requests.</summary>
+    public IChannelFriendInviteService? OmnichannelFriendInvites { get; init; }
+
     /// <summary>Gets the channel poll service, when omnichannel is configured.</summary>
     public IChannelPollService? OmnichannelPolls { get; init; }
 

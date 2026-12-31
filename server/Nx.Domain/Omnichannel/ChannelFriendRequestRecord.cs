@@ -33,6 +33,12 @@ public sealed record ChannelFriendRequestRecord
     /// <summary>For a send, the lookup row it follows.</summary>
     public Guid? RelatedRequestId { get; init; }
 
+    /// <summary>For an answer, the conversation of the card.</summary>
+    public Guid? ConversationId { get; init; }
+
+    /// <summary>For an answer, the message sequence of the card.</summary>
+    public long? Seq { get; init; }
+
     /// <summary>Member that started the lookup or request.</summary>
     public required MemberId RequestedByMemberId { get; init; }
 

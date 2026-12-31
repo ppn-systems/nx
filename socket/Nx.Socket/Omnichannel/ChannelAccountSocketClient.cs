@@ -186,7 +186,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
     public Task<ListChannelAccountsOutcome> ListChannelAccountsAsync(CancellationToken ct = default)
         => _channel.RequestPooledAsync<ListChannelAccounts, ListChannelAccountsReply, ListChannelAccountsOutcome>(
             static _ => { },
-            static reply => new ListChannelAccountsOutcome(reply.Status, CopyChannelAccounts(reply.Accounts), reply.CallerCanManage, reply.PollFeatures),
+            static reply => new ListChannelAccountsOutcome(reply.Status, CopyChannelAccounts(reply.Accounts), reply.CallerCanManage, reply.PollFeatures, reply.FriendAnswersEnabled),
             ct);
 
     /// <inheritdoc />

@@ -15,6 +15,7 @@ using Nx.Connector.Zalo.Media;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Zalo.Net.Contracts;
 using Nx.Satellites.Runtime;
@@ -240,6 +241,78 @@ internal sealed class ZaloInboundMapper
         }
 
         return InboundOutcome.Duplicate;
+    }
+
+    /// <summary>
+    /// The event key of one received friend event: its control id, or else a new id, so never anything that names the person.
+    /// Make it once, when the event arrives: every try to store the event uses the same key.
+    /// </summary>
+    public static string FriendEventKey(ZaloFriendEvent friend)
+    {
+        ArgumentNullException.ThrowIfNull(friend);
+        return "friend:" + (string.IsNullOrEmpty(friend.ControlId) ? Guid.CreateVersion7().ToString("N") : friend.ControlId);
+    }
+
+    /// <summary>Maps a friend event to the neutral payload; <see langword="null"/> when it names no person or no known kind.</summary>
+    public static InboundEventPayload? ToPayload(ZaloFriendEvent friend)
+    {
+        ArgumentNullException.ThrowIfNull(friend);
+        int kind = friend.Kind switch
+        {
+            ZaloFriendEventKind.Requested => (int)ChannelFriendEventKind.Requested,
+            ZaloFriendEventKind.Withdrawn => (int)ChannelFriendEventKind.Withdrawn,
+            ZaloFriendEventKind.Rejected => (int)ChannelFriendEventKind.Rejected,
+            ZaloFriendEventKind.Added => (int)ChannelFriendEventKind.Added,
+            ZaloFriendEventKind.Removed => (int)ChannelFriendEventKind.Removed,
+            _ => 0,
+        };
+        if (kind == 0 || string.IsNullOrEmpty(friend.UserId))
+        {
+            return null;
+        }
+
+        ChannelFriendActor actor = friend.IsSelf switch
+        {
+            true => ChannelFriendActor.Account,
+            false => ChannelFriendActor.Person,
+            null => ChannelFriendActor.Unknown,
+        };
+        bool request = kind == (int)ChannelFriendEventKind.Requested;
+        string greeting = request ? ZaloPollText.Clean(friend.Greeting, ChannelFriendInvitePolicy.MaxGreetingChars) : string.Empty;
+        return new InboundEventPayload(
+            InboundEventPayload.CurrentVersion,
+            friend.UserId,
+            string.Empty,
+            TimestampMs: friend.TimestampMs is > 0 and long at ? at : 0,
+            Text: greeting.Length > 0 ? greeting : null,
+            Placeholder: request && greeting.Length == 0 ? MessagePlaceholders.FriendRequest : string.Empty,
+            Friend: new InboundEventFriend(kind, (int)actor, friend.ControlId ?? string.Empty));
+    }
+
+    /// <summary>Enqueues one friend event under <paramref name="eventKey"/>.</summary>
+    public async Task HandleFriendAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        ZaloFriendEvent friend,
+        string eventKey,
+        CancellationToken ct,
+        ZaloSession? session = null)
+    {
+        if (ToPayload(friend) is not { } payload)
+        {
+            return;
+        }
+
+        string json = JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.InboundEventPayload);
+        bool created = await _inboundEvents
+            .TryEnqueueInboundEventAsync(organizationId, channelAccountId, eventKey, json, ct)
+            .ConfigureAwait(false);
+
+        // The event names no name and no picture: the usual profile read gets them for the person who asked.
+        if (created && friend is { Kind: ZaloFriendEventKind.Requested, IsSelf: false } && _avatars is not null && session is not null)
+        {
+            _ = _avatars.Enqueue(organizationId, channelAccountId, friend.UserId, session, stranger: true);
+        }
     }
 
     // Tolerates the failures that the media insert tolerates; a cancellation by the caller gets out.

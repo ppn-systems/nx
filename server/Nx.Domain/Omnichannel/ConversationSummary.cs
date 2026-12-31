@@ -40,6 +40,9 @@ public sealed record ConversationSummary
     /// <summary>Gets the due time of the contact's open follow-up; <see langword="null"/> when there is none.</summary>
     public DateTimeOffset? FollowUpDueAt { get; init; }
 
+    /// <summary>Whether the person is not a friend of the channel account; false means friend or not known.</summary>
+    public bool IsStranger { get; init; }
+
     /// <summary>Gets the ids of the active and archived tags currently applied to the conversation, ordered by id.</summary>
     public IReadOnlyList<Guid> TagIds { get; init; } = [];
 

@@ -52,6 +52,9 @@ public sealed class OverviewScreen
         AuditAction.FriendRequestStarted,
         AuditAction.FriendRequestWithdrawn,
         AuditAction.FriendAttemptRefused,
+        AuditAction.FriendInviteAccepted,
+        AuditAction.FriendInviteDeclined,
+        AuditAction.FriendInviteDismissed,
     ];
 
     private readonly Func<IComplianceSocketClient?> _compliance;

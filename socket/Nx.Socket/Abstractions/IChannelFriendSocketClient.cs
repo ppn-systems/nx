@@ -4,12 +4,13 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Socket.Omnichannel;
 
 namespace Nx.Socket.Abstractions;
 
 /// <summary>
-/// Manual channel friend flow: look up one user by phone, send a friend request and withdraw it. Start packets are
+/// Manual channel friend flow: look up one user by phone, send a friend request, withdraw it, and answer a received one. Start packets are
 /// never retried automatically; the caller polls <see cref="GetChannelFriendRequestAsync"/>.
 /// </summary>
 public interface IChannelFriendSocketClient
@@ -22,6 +23,12 @@ public interface IChannelFriendSocketClient
 
     /// <summary>Withdraws a friend request previously sent by the channel account.</summary>
     Task<ChannelFriendRequestStartOutcome> UndoChannelFriendRequestAsync(Guid channelAccountId, Guid sendRequestId, CancellationToken ct = default);
+
+    /// <summary>Accepts or declines one friend request the account received, or closes its card without asking the platform.</summary>
+    Task<AnswerChannelFriendInviteOutcome> AnswerChannelFriendInviteAsync(Guid conversationId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default);
+
+    /// <summary>Calls <paramref name="callback"/> when a card changes.</summary>
+    IDisposable SubscribeChannelFriendInviteChanged(Action<ChannelFriendInviteChangedSnapshot> callback);
 
     /// <summary>Reads the status of a lookup, send or undo request.</summary>
     Task<ChannelFriendRequestPollOutcome> GetChannelFriendRequestAsync(Guid requestId, CancellationToken ct = default);

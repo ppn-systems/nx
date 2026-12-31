@@ -110,4 +110,8 @@ public sealed partial class ConversationWire
     /// <summary>Due time of the contact's open follow-up in Unix milliseconds; <c>0</c> = none.</summary>
     [SerializeOrder(22)]
     public long FollowUpDueAtUnixMs { get; set; }
+
+    /// <summary>Whether the person is not a friend of the channel account; false means friend or not known.</summary>
+    [SerializeOrder(23)]
+    public bool IsStranger { get; set; }
 }

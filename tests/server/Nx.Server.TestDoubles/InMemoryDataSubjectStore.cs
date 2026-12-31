@@ -1311,6 +1311,9 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     public Task<IReadOnlyList<DataSubjectExportContactFollowUp>> ListExportContactFollowUpsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterFollowUpId, int limit, CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<DataSubjectExportContactFollowUp>>([]);
 
+    public Task<IReadOnlyList<DataSubjectExportContactFriendRequest>> ListExportContactFriendRequestsAsync(OrganizationId organizationId, Guid[] conversationIds, Guid afterConversationId, long afterSeq, int limit, CancellationToken ct = default)
+        => Task.FromResult<IReadOnlyList<DataSubjectExportContactFriendRequest>>([]);
+
     private readonly record struct ContactExportSeed(
         IReadOnlyList<DataSubjectExportContact> Contacts,
         IReadOnlyList<DataSubjectExportContactConversation> Conversations,

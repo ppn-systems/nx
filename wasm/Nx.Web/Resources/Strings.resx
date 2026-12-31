@@ -2234,6 +2234,12 @@
   <data name="Audit_Sentence_98" xml:space="preserve"><value>đã yêu cầu tạo một bình chọn trong nhóm</value></data>
   <data name="Audit_Name_99" xml:space="preserve"><value>Yêu cầu bình chọn bị từ chối</value></data>
   <data name="Audit_Sentence_99" xml:space="preserve"><value>bị từ chối một yêu cầu bình chọn do giới hạn hoặc tạm dừng</value></data>
+  <data name="Audit_Name_100" xml:space="preserve"><value>Chấp nhận lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_100" xml:space="preserve"><value>đã yêu cầu chấp nhận một lời mời kết bạn</value></data>
+  <data name="Audit_Name_101" xml:space="preserve"><value>Từ chối lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_101" xml:space="preserve"><value>đã yêu cầu từ chối một lời mời kết bạn</value></data>
+  <data name="Audit_Name_102" xml:space="preserve"><value>Đóng thẻ lời mời kết bạn</value></data>
+  <data name="Audit_Sentence_102" xml:space="preserve"><value>đã đóng một thẻ lời mời kết bạn không còn hiệu lực</value></data>
   <data name="Audit_Detail_conversationId" xml:space="preserve"><value>Mã hội thoại</value></data>
   <data name="Audit_Detail_messageId" xml:space="preserve"><value>Mã tin nhắn</value></data>
   <data name="Audit_Detail_pollAct" xml:space="preserve"><value>Thao tác bình chọn</value></data>

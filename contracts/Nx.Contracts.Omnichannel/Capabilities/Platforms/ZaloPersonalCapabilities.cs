@@ -34,5 +34,6 @@ internal static class ZaloPersonalCapabilities
         quotes: true,
         quoteNeedsCliMessageId: true,
         homeCountry: "VN",
-        polls: true);
+        polls: true,
+        receivedFriendRequests: true);
 }

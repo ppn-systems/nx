@@ -92,4 +92,13 @@ internal static partial class DataSubjectSql
         ORDER BY id
         LIMIT $4;
         """;
+
+    internal const string ListExportContactFriendRequests = """
+        SELECT conversation_id, seq, state, requested_at, closed_at
+        FROM omni_friend_invite
+        WHERE organization_id = $1 AND conversation_id = ANY($2::uuid[])
+          AND (conversation_id, seq) > ($3::uuid, $4::bigint)
+        ORDER BY conversation_id, seq
+        LIMIT $5;
+        """;
 }

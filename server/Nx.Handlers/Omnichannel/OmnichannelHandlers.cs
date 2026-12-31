@@ -110,6 +110,7 @@ public sealed class OmnichannelHandlers
                     : [];
                 reply.CallerCanManage = state.Status == OpStatus.Ok && state.CallerCanManage;
                 reply.PollFeatures = state.Status == OpStatus.Ok ? state.PollFeatures : ChannelPollFeatures.None;
+                reply.FriendAnswersEnabled = state.Status == OpStatus.Ok && state.FriendAnswersEnabled;
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

@@ -84,4 +84,7 @@ public sealed record ChannelMessageRecord
 
     /// <summary>Gets the poll the message stands for, or <see langword="null"/> for any other message.</summary>
     public ChannelPollRecord? Poll { get; init; }
+
+    /// <summary>The friend request the message carries, or <see langword="null"/>.</summary>
+    public ChannelFriendInviteRecord? FriendInvite { get; init; }
 }
