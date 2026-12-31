@@ -114,7 +114,14 @@ public sealed partial class AppShellViewModel
                 return;
             }
 
-            WorkspaceViewModel[] loaded = [.. attached.Where(static scope => !scope.IsLoading).Select(static scope => scope.Workspace)];
+            // While the server's lists are read, only a room the store brought opens: the rest waits for what they say.
+            Guid? wanted = RoomOf(pending.Target);
+            WorkspaceViewModel[] loaded =
+            [
+                .. attached
+                    .Where(scope => !scope.IsLoading && (!scope.IsReadingServer || (wanted is { } room && scope.Workspace.HasRoom(room))))
+                    .Select(static scope => scope.Workspace),
+            ];
             if (loaded.Length > 0)
             {
                 await this.ShowPushTargetAsync(pending, loaded).ConfigureAwait(true);
@@ -126,15 +133,19 @@ public sealed partial class AppShellViewModel
         }
     }
 
+    private static Guid? RoomOf(PushTarget target)
+        => target switch
+        {
+            RoomPushTarget room => room.RoomId,
+            ConversationPushTarget conversation => conversation.ConversationId,
+            _ => null,
+        };
+
     private async Task ShowPushTargetAsync(PendingPushTarget pending, WorkspaceViewModel[] loaded)
     {
         // A customer conversation is a room of the client too, only of another section.
-        (Guid? roomId, WorkspaceSection section) = pending.Target switch
-        {
-            RoomPushTarget target => (target.RoomId, WorkspaceSection.InternalChat),
-            ConversationPushTarget target => (target.ConversationId, WorkspaceSection.Omnichannel),
-            _ => ((Guid?)null, WorkspaceSection.InternalChat),
-        };
+        Guid? roomId = RoomOf(pending.Target);
+        WorkspaceSection section = pending.Target is ConversationPushTarget ? WorkspaceSection.Omnichannel : WorkspaceSection.InternalChat;
 
         // The active account first, then another one that has the room.
         WorkspaceViewModel[] ordered = [.. loaded.OrderByDescending(workspace => ReferenceEquals(workspace, this.ActiveWorkspace))];

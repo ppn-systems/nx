@@ -85,7 +85,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _objectTransfer = new WorkspaceObjectTransferService(socket.Storage, storageClient ?? new SidecarStorageHttpClient(account.ScopeKey, time: _time));
         _store.FilesReleased += _objectTransfer.Release;
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
-        _contacts = new ContactSessionService(socket.Contacts);
+        _contacts = new ContactSessionService(socket.Contacts, _store, this);
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;

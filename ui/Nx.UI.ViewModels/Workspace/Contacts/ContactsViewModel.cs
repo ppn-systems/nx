@@ -172,15 +172,24 @@ public sealed partial class ContactsViewModel : ObservableObject
         _ => _loc.ContactsNavFriends,
     };
 
-    /// <summary>Loads contacts, requests, and invitations from the active session.</summary>
+    /// <summary>True once a contacts read of this session was answered: before that, nobody is known to be a stranger.</summary>
+    public bool IsKnown { get; private set; }
+
+    /// <summary>
+    /// Loads contacts, requests, and invitations from the active session. A read that was not answered keeps what the last one said.
+    /// </summary>
     public async Task RefreshAsync(CancellationToken ct = default)
     {
         ContactsSnapshot snapshot = await _session.LoadContactsAsync(ct).ConfigureAwait(true);
+        if (snapshot.IsAnswered)
+        {
+            this.IsKnown = true;
+            this.Friends.Apply(snapshot.Friends);
+            this.Requests.Apply(snapshot);
+            this.PendingTotalCount = this.Requests.PendingTotalCount;
+        }
 
-        this.Friends.Apply(snapshot.Friends);
-        this.Requests.Apply(snapshot);
-        this.PendingTotalCount = this.Requests.PendingTotalCount;
-
+        // Also after a read that was not answered: the rooms may have been read again, and the views and the list show them.
         this.RebuildViews();
         _onSnapshotApplied();
     }
@@ -203,7 +212,10 @@ public sealed partial class ContactsViewModel : ObservableObject
     /// <summary>Returns <see langword="true"/> when <paramref name="memberId"/> is an accepted friend.</summary>
     public bool IsFriend(Guid memberId) => this.Friends.IsFriend(memberId);
 
-    /// <summary>Resolves the relationship and optional pending request ID for <paramref name="memberId"/>.</summary>
+    /// <summary>
+    /// Resolves the relationship and optional pending request ID for <paramref name="memberId"/>. Until the contacts are
+    /// known it is <see cref="ContactRelationshipKind.Friend"/>, which offers and warns nothing.
+    /// </summary>
     public (ContactRelationshipKind Kind, Guid? RequestId) GetRelationship(Guid memberId)
     {
         if (memberId == Guid.Empty)
@@ -211,7 +223,7 @@ public sealed partial class ContactsViewModel : ObservableObject
             return (ContactRelationshipKind.None, null);
         }
 
-        if (this.Friends.IsFriend(memberId))
+        if (!this.IsKnown || this.Friends.IsFriend(memberId))
         {
             return (ContactRelationshipKind.Friend, null);
         }

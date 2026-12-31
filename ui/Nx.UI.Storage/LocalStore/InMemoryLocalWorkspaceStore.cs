@@ -85,8 +85,28 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 
             foreach (ConversationRoomItem room in fresh)
             {
-                _rooms[room.RoomId] = room with { AvatarBytes = null };
+                // As the database: a list from the server does not take the stranger flag away.
+                bool isStranger = room.IsStranger || (_rooms.TryGetValue(room.RoomId, out ConversationRoomItem? held) && held.IsStranger);
+                _rooms[room.RoomId] = room with { AvatarBytes = null, IsStranger = isStranger };
                 this.ScrubRoom(room.RoomId);
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(friendMemberIds);
+        lock (_lock)
+        {
+            foreach (Guid roomId in _rooms.Keys.ToArray())
+            {
+                if (StrangerFlag.Changed(_rooms[roomId], friendMemberIds) is { } marked)
+                {
+                    _rooms[roomId] = marked;
+                }
             }
         }
 
@@ -100,7 +120,9 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         _roomWrites.Note(room.RoomId, removed: false);
         lock (_lock)
         {
-            _rooms[room.RoomId] = room with { AvatarBytes = null };
+            // As the database: a write of the room does not take the stranger flag away.
+            bool isStranger = room.IsStranger || (_rooms.TryGetValue(room.RoomId, out ConversationRoomItem? held) && held.IsStranger);
+            _rooms[room.RoomId] = room with { AvatarBytes = null, IsStranger = isStranger };
             this.ScrubRoom(room.RoomId);
         }
 

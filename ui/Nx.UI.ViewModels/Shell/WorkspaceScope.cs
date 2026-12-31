@@ -50,6 +50,9 @@ public sealed class WorkspaceScope : IAsyncDisposable
     /// <summary>True until the workspace finished its first load and could be shown.</summary>
     public bool IsLoading { get; set; } = true;
 
+    /// <summary>True while the server's lists are read behind a workspace that already shows the stored ones.</summary>
+    public bool IsReadingServer { get; set; }
+
     /// <summary>When the account last had an authenticated connection; <see langword="null"/> for one that never closes.</summary>
     public AliveMark? LastAlive { get; set; }
 

@@ -188,6 +188,9 @@ public sealed class SocketWorkspacePushCursorTests
 
         public string ScopeKey => this.Inner.ScopeKey;
 
+        public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)
+            => this.Inner.SetStrangerFlagsAsync(friendMemberIds, ct);
+
         public int PushedUpsertCalls => Volatile.Read(ref _pushedUpsertCalls);
 
         public int UpsertCalls => Volatile.Read(ref _upsertCalls);
