@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -111,6 +112,9 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(members);
         _readFor = members.Count == 0 ? Guid.Empty : roomId;
+
+        // A unit's group is filled and led from the admin portal: the server refuses removing and role changes there.
+        callerIsAdmin &= _room.ActiveRoom is not { ManagedUnitKind: not OrganizationUnitKind.None };
         List<RoomMemberEntryViewModel> entries = new(members.Count);
         for (int i = 0; i < members.Count; i++)
         {

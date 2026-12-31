@@ -263,6 +263,25 @@ public sealed class EditRoomProfileModalViewModelTests
         _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, "Lớp đổi tên", "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Save_ManagedRoom_SendsExactlyTheNameTheRoomHolds_WhateverTheFieldSays(bool renamedMeanwhile)
+    {
+        Harness h = new();
+        ConversationRoomItem managed = NewRoom() with { ManagedUnitKind = OrganizationUnitKind.Class, Title = "Lớp 7C " };
+        h.Room = managed;
+        h.Vm.Open(managed, null, "KC", 1);
+        string now = renamedMeanwhile ? "Lớp 8C " : "Lớp 7C ";
+        h.Room = managed with { Title = now };
+        h.Vm.Name = "Tên khác";
+        h.Vm.Topic = "Chủ đề mới";
+
+        await h.Vm.SaveCommand.ExecuteAsync(null);
+
+        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_roomId, now, "Chủ đề mới", s_oldAvatar, Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task Save_PictureChangedElsewhereAndNameTypedHere_SendsTheNewPictureAndTopic()
     {
