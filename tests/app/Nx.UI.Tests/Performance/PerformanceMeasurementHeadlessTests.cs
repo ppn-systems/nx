@@ -7,6 +7,7 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Customers;
 using Nx.UI.Core.Branding;
@@ -192,6 +193,33 @@ public sealed class PerformanceMeasurementHeadlessTests
             },
             width,
             deviceName: device,
+            operatingSystem: "Test System 1");
+
+    // The page with numbers, at phone and desktop width; NX_TEST_PICTURES saves its pictures.
+    [Theory]
+    [InlineData(360, 740)]
+    [InlineData(1320, 860)]
+    public Task ThePage_ShowsTheNumbersAndItsButtons(int width, int height)
+        => PerformanceScene.RunAsync(
+            async scene =>
+            {
+                scene.Shell.Settings.IsPhone = width < 600;
+                scene.Start();
+                await scene.Vm.SelectRoomAsync(scene.Vm.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
+                scene.Settle();
+                scene.Shell.Performance.StopCommand.Execute(null);
+                scene.Shell.Settings.OpenAt(SettingsSection.Performance);
+                scene.Settle();
+
+                Button[] buttons = [.. scene.View.GetVisualDescendants().OfType<Button>()
+                    .Where(static b => b.Name?.StartsWith("Performance", StringComparison.Ordinal) == true && b.IsEffectivelyVisible)];
+                Assert.Equal(["PerformanceStartButton", "PerformanceStopButton", "PerformanceCopyButton"], buttons.Select(static b => b.Name));
+                Assert.All(buttons, b => Assert.InRange(b.Bounds.Width, 1, width));
+                ViewPictures.Save(TopLevel.GetTopLevel(scene.View) as Window ?? throw new InvalidOperationException(), $"performance-{width}");
+            },
+            width,
+            height,
+            deviceName: width < 600 ? "Maker Model" : null,
             operatingSystem: "Test System 1");
 
     private static async Task<string> CopyAsync(PerformanceScene scene)
