@@ -40,7 +40,7 @@ public enum LibraryRunEnd
 
 /// <summary>
 /// Deletes files in packets, one after the other and no faster than the server takes them. Nothing is sent again by
-/// itself, except that a file the server did not reach is asked for once more at the end.
+/// itself, except that a file the server answered as unavailable is asked for once more at the end.
 /// </summary>
 public sealed class LibraryDeletionRun
 {
@@ -315,11 +315,14 @@ public sealed class LibraryDeletionRun
             answers[item.ObjectId] = item.Status;
         }
 
+        // A packet the server did not handle names no file: all of it is still to be asked for. A file missing from a reply
+        // that was handled is not.
+        OpStatus unnamed = reply is null || reply.Status == OpStatus.Unavailable ? OpStatus.Unavailable : OpStatus.Fault;
         List<Guid> gone = [];
         List<Guid> refused = [];
         foreach (Guid file in packet)
         {
-            OpStatus answer = answers.GetValueOrDefault(file, OpStatus.Unavailable);
+            OpStatus answer = answers.GetValueOrDefault(file, unnamed);
             switch (answer)
             {
                 case OpStatus.Ok:
@@ -337,14 +340,16 @@ public sealed class LibraryDeletionRun
                 case OpStatus.Conflict:
                     this.Held++;
                     break;
+                case OpStatus.Unavailable:
+                    again?.Add(file);
+                    break;
                 case OpStatus.Unauthorized:
                 case OpStatus.Invalid:
                 case OpStatus.RateLimited:
-                case OpStatus.Unavailable:
                 case OpStatus.Fault:
                 case OpStatus.Stale:
                 default:
-                    again?.Add(file);
+                    // Not sent again: it counts as not reached and stays chosen.
                     break;
             }
         }

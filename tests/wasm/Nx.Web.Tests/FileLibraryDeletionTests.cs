@@ -187,6 +187,11 @@ public sealed class FileLibraryDeletionTests
     [InlineData(OpStatus.Forbidden, 0, 0, 1, 0, 0, true, false)]
     [InlineData(OpStatus.Conflict, 0, 0, 0, 1, 0, true, true)]
     [InlineData(OpStatus.Unavailable, 0, 0, 0, 0, 1, true, true)]
+    [InlineData(OpStatus.Invalid, 0, 0, 0, 0, 1, true, true)]
+    [InlineData(OpStatus.Fault, 0, 0, 0, 0, 1, true, true)]
+    [InlineData(OpStatus.Stale, 0, 0, 0, 0, 1, true, true)]
+    [InlineData(OpStatus.Unauthorized, 0, 0, 0, 0, 1, true, true)]
+    [InlineData(OpStatus.RateLimited, 0, 0, 0, 0, 1, true, true)]
     public async Task EachAnswer_IsCounted_AndOnlyWhatCanBeAskedAgainStaysChosen(
         OpStatus status, int deleted, int gone, int refused, int held, int unreached, bool onPage, bool chosen)
     {
@@ -362,6 +367,46 @@ public sealed class FileLibraryDeletionTests
         await screen.ConfirmDeleteAsync().ConfigureAwait(true);
 
         _ = Assert.Single(_sent);
+    }
+
+    [Fact]
+    public async Task AFileAHandledReplyLeavesOut_IsNotSentAgain()
+    {
+        _answer = static _ => Task.FromResult(new LibraryDeletionSnapshot(OpStatus.Ok, [], 0, 0, false));
+        FileLibraryScreen screen = await this.ShownAsync(Files(1)).ConfigureAwait(true);
+        await this.FinishAsync(this.StartAsync(screen)).ConfigureAwait(true);
+
+        _ = Assert.Single(_sent);
+        Assert.Equal((1, LibraryRunEnd.Finished), (screen.Run.Unreached, screen.Run.End!.Value));
+    }
+
+    [Fact]
+    public async Task TheAnswerOfADroppedRun_ChangesNothingOfTheNextOne()
+    {
+        TaskCompletionSource<LibraryDeletionSnapshot> old = new();
+        TaskCompletionSource<LibraryDeletionSnapshot> next = new();
+        _answer = _ => _sent.Count == 1 ? old.Task : next.Task;
+        FileLibraryScreen screen = await this.ShownAsync(Files(2)).ConfigureAwait(true);
+        Task first = this.StartAsync(screen);
+        screen.DropDeletion();
+        Task second = this.StartAsync(screen);
+        _time.Advance(LibraryDeletionRun.Interval);
+        while (_sent.Count < 2)
+        {
+            await Task.Yield();
+        }
+
+        old.SetResult(All(_sent[0].Ids, OpStatus.Ok));
+        await this.FinishAsync(first).ConfigureAwait(true);
+
+        LibraryDeletionRun run = screen.Run;
+        Assert.Equal((0, 2, true), (run.Deleted, run.Unreached, run.IsRunning));
+        Assert.Null(run.End);
+        Assert.Equal((2, 2), (screen.Files.Count, screen.Choice.Count));
+
+        next.SetResult(All(_sent[1].Ids, OpStatus.Conflict));
+        await this.FinishAsync(second).ConfigureAwait(true);
+        Assert.Equal((0, 2, LibraryRunEnd.Finished), (run.Deleted, run.Held, run.End!.Value));
     }
 
     [Fact]
