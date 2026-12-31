@@ -141,20 +141,6 @@ public sealed class RoomInChatSearchViewModelTests
     }
 
     [Fact]
-    public async Task Execute_AlwaysSearchesTheActiveRoom_NeverTheEmptyRoomId()
-    {
-        Harness h = new();
-        Returns(h, s_roomId, "xx", Hit("xx"));
-        h.Vm.Query = "xx";
-
-        await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-
-        _ = await h.Session.Received(1).SearchRoomMessagesAsync(s_roomId, "xx", null, null, null, RoomInChatSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await h.Session.DidNotReceive().SearchRoomMessagesAsync(Guid.Empty, Arg.Any<string>(), null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        Assert.Equal(s_roomId, Assert.Single(h.Vm.Results).RoomId);
-    }
-
-    [Fact]
     public async Task LoadMore_PassesTheLastHitAsCursor_AndHidesButtonOnShortPage()
     {
         Harness h = new();

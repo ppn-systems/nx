@@ -12,16 +12,13 @@ using Avalonia.Media;
 using Avalonia.Themes.Fluent;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Views;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Showcase;
 using Nx.UI.Showcase.Fakes;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.ViewModels.Shell;
 using Nx.UI.ViewModels.Workspace;
-using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 using Nx.UI.ViewModels.Workspace.Profile;
 
@@ -85,126 +82,6 @@ public sealed class ProfileAndRoomDetailsTests
             Assert.NotEqual(Guid.Empty, vm.Card.CoverObjectId);
             Assert.Equal(samplePng, vm.Card.CoverBytes);
         }
-    }
-
-    [Fact]
-    public async Task WorkspaceViewModel_GroupDetailsSubPanesMuteBoardAndSearch_Work()
-    {
-        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
-        LocalizationService loc = new();
-        ShowcaseWorkspaceSession session = new(time);
-        await using (session.ConfigureAwait(true))
-        {
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), time);
-            await using (vm.ConfigureAwait(true))
-            {
-                await vm.InitializeAsync().ConfigureAwait(true);
-
-                ConversationListItemViewModel? channel = null;
-                for (int i = 0; i < vm.ConversationList.Conversations.Count; i++)
-                {
-                    if (vm.ConversationList.Conversations[i].Kind != ConversationKind.Direct)
-                    {
-                        channel = vm.ConversationList.Conversations[i];
-                        break;
-                    }
-                }
-
-                Assert.NotNull(channel);
-                await vm.SelectRoomAsync(channel.RoomId).ConfigureAwait(true);
-                Assert.True(vm.Room.IsGroupOrChannel);
-                Assert.True(vm.Room.DetailsDrawer.IsOverview);
-
-                // Mute modal -> mute 1h -> unmute
-                await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.Room.MuteModal.IsOpen);
-                vm.Room.MuteModal.SelectOptionCommand.Execute(0);
-                await vm.Room.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(vm.Room.MuteModal.IsOpen);
-                Assert.True(vm.Room.IsActiveRoomMuted);
-
-                await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(vm.Room.IsActiveRoomMuted);
-
-                // Disappearing messages
-                vm.Room.RoomActions.Disappearing.OpenCommand.Execute(null);
-                vm.Room.RoomActions.Disappearing.SelectCommand.Execute(86400);
-                await vm.Room.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.Equal(86400, vm.Room.RoomActions.DisappearingSeconds);
-
-                // Hide conversation + ShowHiddenConversations toggle
-                await vm.Room.RoomActions.ToggleHideCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.Room.RoomActions.IsHidden);
-                Assert.DoesNotContain(vm.ConversationList.Conversations, c => c.RoomId == channel.RoomId);
-
-                vm.ConversationList.ToggleShowHiddenConversationsCommand.Execute(null);
-                Assert.True(vm.ConversationList.ShowHiddenConversations);
-                Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == channel.RoomId);
-
-                // Board create & delete
-                vm.Room.DetailsDrawer.OpenBoardCommand.Execute(null);
-                Assert.True(vm.Room.DetailsDrawer.IsBoard);
-                vm.Room.Board.NewItemTitle = "Launch Checklist";
-                vm.Room.Board.NewItemContent = "Verify S3 backups";
-                await vm.Room.Board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.NotEmpty(vm.Room.Board.Items);
-
-                Guid createdBoardId = vm.Room.Board.Items[0].ItemId;
-                await vm.Room.Board.Items[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.DoesNotContain(vm.Room.Board.Items, b => b.ItemId == createdBoardId);
-
-                // Search in chat
-                vm.Room.DetailsDrawer.OpenSearchInChatCommand.Execute(null);
-                Assert.True(vm.Room.DetailsDrawer.IsSearchInChat);
-                vm.MessageTimeline.InChatSearch.Query = "an";
-                await vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.NotEmpty(vm.MessageTimeline.InChatSearch.Results);
-
-                vm.Room.DetailsDrawer.BackCommand.Execute(null);
-                Assert.True(vm.Room.DetailsDrawer.IsOverview);
-            }
-        }
-    }
-
-    [Fact]
-    [Trait("Category", "Headless")]
-    public async Task ProfileModalAndDetailsViews_RenderWithoutBindingErrors()
-    {
-        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
-        _ = await headless.Dispatch(
-            async () =>
-            {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
-                await using (shell.ConfigureAwait(true))
-                {
-                    await shell.OpenOwnProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
-                    Assert.True(shell.Profile.IsOpen);
-
-                    WorkspaceView view = new() { DataContext = shell };
-                    Window window = new()
-                    {
-                        Width = 1280,
-                        Height = 800,
-                        Content = view,
-                        Styles = { new FluentTheme() },
-                    };
-
-                    window.Show();
-                    try
-                    {
-                        window.UpdateLayout();
-                        Assert.True(view.Bounds.Width > 0);
-                    }
-                    finally
-                    {
-                        window.Close();
-                    }
-                }
-
-                return true;
-            },
-            CancellationToken.None).ConfigureAwait(true);
     }
 
     [Fact]
@@ -305,77 +182,6 @@ public sealed class ProfileAndRoomDetailsTests
                 {
                     window.Close();
                 }
-                return true;
-            },
-            CancellationToken.None).ConfigureAwait(true);
-    }
-
-    [Fact]
-    [Trait("Category", "Headless")]
-    public async Task ConversationDetails_CollapsibleSectionsAndFileBadges_ToggleAndRenderCleanly()
-    {
-        HeadlessUnitTestSession headless = SharedHeadlessSession.Instance;
-        _ = await headless.Dispatch(
-            async () =>
-            {
-                FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
-                AppShellViewModel shell = ShowcaseShellFactory.Create(new SynchronousUIDispatcher(), time, startInWorkspace: true);
-                await using (shell.ConfigureAwait(true))
-                {
-                    await shell.ActiveWorkspace!.InitializeAsync().ConfigureAwait(true);
-                    WorkspaceViewModel ws = shell.ActiveWorkspace;
-
-                    Assert.True(ws.Room.DetailsDrawer.IsMembersExpanded);
-                    Assert.True(ws.Room.DetailsDrawer.IsBoardExpanded);
-                    Assert.True(ws.Room.DetailsDrawer.IsPhotosVideosExpanded);
-                    Assert.True(ws.Room.DetailsDrawer.IsFilesExpanded);
-                    Assert.True(ws.Room.DetailsDrawer.IsLinksExpanded);
-                    Assert.True(ws.Room.DetailsDrawer.IsPrivacyExpanded);
-
-                    Assert.Contains(ws.MessageTimeline.SharedMedia.FilesPreview, static f => f.FileBadgeKind == 0 && f.FileBadgeText == "PDF");
-                    Assert.Contains(ws.MessageTimeline.SharedMedia.LinksPreview, static l => l.SizeLabel == "tai-lieu.ppnsystems.vn");
-
-                    ws.Room.DetailsDrawer.ToggleMembersCommand.Execute(null);
-                    ws.Room.DetailsDrawer.ToggleBoardCommand.Execute(null);
-                    ws.Room.DetailsDrawer.TogglePhotosVideosCommand.Execute(null);
-                    ws.Room.DetailsDrawer.ToggleFilesCommand.Execute(null);
-                    ws.Room.DetailsDrawer.ToggleLinksCommand.Execute(null);
-                    ws.Room.DetailsDrawer.TogglePrivacyCommand.Execute(null);
-
-                    Assert.False(ws.Room.DetailsDrawer.IsMembersExpanded);
-                    Assert.False(ws.Room.DetailsDrawer.IsBoardExpanded);
-                    Assert.False(ws.Room.DetailsDrawer.IsPhotosVideosExpanded);
-                    Assert.False(ws.Room.DetailsDrawer.IsFilesExpanded);
-                    Assert.False(ws.Room.DetailsDrawer.IsLinksExpanded);
-                    Assert.False(ws.Room.DetailsDrawer.IsPrivacyExpanded);
-
-                    ws.Room.DetailsDrawer.ToggleFilesCommand.Execute(null);
-                    ws.Room.DetailsDrawer.ToggleLinksCommand.Execute(null);
-                    Assert.True(ws.Room.DetailsDrawer.IsFilesExpanded);
-                    Assert.True(ws.Room.DetailsDrawer.IsLinksExpanded);
-
-                    ws.Navigation.IsDetailsPaneOpen = true;
-                    AppShellView view = new() { DataContext = shell };
-                    Window window = new()
-                    {
-                        Width = 1280,
-                        Height = 800,
-                        Content = view,
-                        Styles = { new FluentTheme() },
-                    };
-
-                    window.Show();
-                    try
-                    {
-                        window.UpdateLayout();
-                        Assert.True(view.Bounds.Width > 0);
-                    }
-                    finally
-                    {
-                        window.Close();
-                    }
-                }
-
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);

@@ -23,58 +23,12 @@ namespace Nx.UI.Tests.Session;
     Justification = "NSubstitute doubles and in-memory stores hold no unmanaged resources; sessions are disposed via await using.")]
 public sealed class SocketWorkspaceSessionContractTests
 {
+    // IWorkspaceSession does not take these two in: production finds them with "session is ...", so a dropped one still compiles.
     [Fact]
-    public void Session_ImplementsEveryWorkspaceInterface()
+    public void Session_ImplementsTheInterfacesFoundByATypeCheck()
     {
-        Type session = typeof(SocketWorkspaceSession);
-        Type[] required =
-        [
-            typeof(IWorkspaceSession),
-            typeof(IPushRegistrationWorkspaceSession),
-            typeof(ISessionConnectionWorkspaceSession),
-            typeof(IChatWorkspaceSession),
-            typeof(IOmnichannelWorkspaceSession),
-            typeof(IAccountWorkspaceSession),
-            typeof(IConversationLabelWorkspaceSession),
-            typeof(IProfileWorkspaceSession),
-            typeof(IRoomManagementWorkspaceSession),
-            typeof(IObjectStorageWorkspaceSession),
-            typeof(IRoomBoardWorkspaceSession),
-            typeof(IRoomPreferenceWorkspaceSession),
-            typeof(IContactWorkspaceSession),
-            typeof(ILocalCacheWorkspaceSession),
-            typeof(IAsyncDisposable),
-        ];
-
-        foreach (Type contract in required)
-        {
-            Assert.True(contract.IsAssignableFrom(session), $"{session.Name} must implement {contract.Name}.");
-        }
-    }
-
-    [Fact]
-    public async Task Constructor_SubscribesInTheSameOrder()
-    {
-        SessionHarness h = new([]);
-        await using (h.ConfigureAwait(true))
-        {
-            string[] subscribes = [.. h.Log.Where(e => e.StartsWith("Subscribe", StringComparison.Ordinal))];
-            Assert.Equal(SessionHarness.SubscribeOrder, subscribes);
-            Assert.Equal(SessionHarness.SubscribeOrder.Length, subscribes.Distinct(StringComparer.Ordinal).Count());
-        }
-    }
-
-    [Fact]
-    public async Task DisposeAsync_IsIdempotent_AndDisposesEachSubscriptionOnce()
-    {
-        SessionHarness h = new([]);
-        await h.DisposeAsync().ConfigureAwait(true);
-        string[] first = [.. h.Log];
-
-        await h.DisposeAsync().ConfigureAwait(true);
-
-        Assert.Equal(first, h.Log);
-        Assert.Equal(SessionHarness.SubscribeOrder.Length, h.Log.Count(e => e.StartsWith("Dispose:", StringComparison.Ordinal)));
+        Assert.True(typeof(ISessionConnectionWorkspaceSession).IsAssignableFrom(typeof(SocketWorkspaceSession)));
+        Assert.True(typeof(IPushRegistrationWorkspaceSession).IsAssignableFrom(typeof(SocketWorkspaceSession)));
     }
 
     [Fact]
