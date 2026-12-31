@@ -1678,7 +1678,9 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.fill('#sd-place', 'Nơi cấp đã sửa');
     await page.click('#staff-save');
     await saved();
-    check('the rest is still saved without a key', (await page.innerText('main')).includes('Nơi cấp đã sửa'));
+    // The form closes before the record that was saved is read back.
+    check('the rest is still saved without a key',
+        await page.locator('main', { hasText: 'Nơi cấp đã sửa' }).waitFor({ timeout: 30000 }).then(() => true, () => false));
     await host.restart({});
     await page.reload();
     await page.waitForSelector('#reveal-IdNumber', { timeout: 60000 });
