@@ -41,7 +41,7 @@ namespace Nx.UI.Tests.Omnichannel;
 
 /// <summary>The customers section as a member uses it: the list, the board, the record and what a card offers.</summary>
 [Collection("Headless")]
-public sealed class CustomerSectionHeadlessTests
+public sealed partial class CustomerSectionHeadlessTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 10, 0, 0, TimeSpan.Zero);
     private static readonly Guid s_minh = Guid.Parse("01930000-0000-7000-8000-00000000e302");
@@ -877,6 +877,11 @@ public sealed class CustomerSectionHeadlessTests
                     : (Nx.Contracts.Common.OpStatus.NotFound, null)));
             this._session = session;
             _ = session.CustomerCareClient.Returns(this._care);
+            if (this._book is { } book)
+            {
+                _ = session.CustomerBook.Returns(book);
+            }
+
             _ = session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult((Nx.Contracts.Common.OpStatus.Ok, this._phone)));
             _ = session.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
