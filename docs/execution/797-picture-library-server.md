@@ -1,4 +1,4 @@
-# 797 — Server: list the pictures members sent, and hand out links to them
+# 797 — Server: list every stored file, and hand out links
 
 > **Type:** feat
 > **Scope:** `storage`
@@ -11,17 +11,20 @@
 
 ## Context
 
-The owner decided on 2026-12-31 that administrators get a picture library in the portal ("Thư viện ảnh"): the pictures members sent, with who, when and where, and deleting them to free storage. He was asked about 1-1 messages and chose to include them. D12 in `AGENTS.md` is amended by 795 to:
+The owner decided on 2026-12-31 that administrators get a library in the portal ("Thư viện tệp"): first pictures, then, later the same day, **every file kept in the object storage**, with who, when and where, and deleting them to free storage. He was asked about 1-1 messages and chose to include them. This text replaces the first version of this prompt, which spoke of pictures only. D12 in `AGENTS.md` is amended by 795 to:
 
-> never shows the text of a message or a conversation's content, with one exception: the picture library, where whoever the owner grants it sees the pictures members sent in channels, in 1-1 messages and to customers, with sender, time and place, and with a second right deletes them; never a caption and never a picture a customer sent; every list, every link given out and every deletion is audited (amended 2026-12-31)
+> never shows the text of a message or a conversation, with one exception to showing its content: the file library, where whoever the owner grants it sees every file the organization keeps in its storage (pictures, videos and documents of channels, of 1-1 messages and of conversations with customers, profile pictures and logos), with who, when and where, and with a second right deletes those of messages; never the text beside a file; every list, every link given out and every deletion is audited (amended 2026-12-31)
 
-This prompt covers channels and 1-1 messages. Pictures sent to customers follow in 803, deletion in 798, the page in 801.
+This prompt lists and opens. Deletion follows in 798 (rooms) and 803 (conversations with customers), the page in 801.
 
 ## Findings
 
 Read at `d07f8a00`; check each against master.
 
-- The list belongs on `message`: it holds object, type, size, width, height, sender, room, time (`0001_baseline.sql:294-329`). A forward has its own row and its own `storage_object` with the same `object_key`. Content types are stored in lower case.
+- `storage_object` has one row for each file: uploader (NULL only for purpose 5), room (NULL outside rooms), purpose, key, name, type, size, width, height, status, times (`0001_baseline.sql:625`). Purposes: 1 and 2 pictures of a person, 3 of a room, 4 chat attachment (`room_id` NULL when an agent uploaded it for a customer or a quick reply), 5 media of customers, 6 export of personal data, 7 logo, 8 file of a staff record. Status 2 is what can be downloaded. So the list belongs on this table; message, conversation and place are looked up for the rows of one page through the indexes on the attachment's object id (`ix_message_attachment_object`, `ix_omni_message_attachment_object`).
+- A forward has its own row with the same `object_key`; its id is the client's message id, so an id is no order in time. An outbound message may use an object of purpose 5. A quick reply holds ids in an array.
+- Indexes exist by uploader and time, and by commit time for purposes 4 and 5 (0045, 0046); none by size or room. The figures of the storage page count each key once (`StorageUsageSql.cs:28-78`).
+- Types and sizes in pixels are declared by the sending app and can be wrong or 0.
 - There are no small copies and no image library on the server. Every link opens the original.
 - Wire times are milliseconds, `created_at` has microseconds: a cursor in milliseconds loses rows.
 - `PacketRateLimit(60, 20)` means 60 a second, per connection. That is no limit on taking everything.
@@ -32,22 +35,25 @@ Read at `d07f8a00`; check each against master.
 
 ## Decided
 
-1. **Rights:** `compliance.picture.read` ("Xem thư viện ảnh") and `compliance.picture.delete` ("Xóa ảnh trong thư viện", works only together with read). Explicit only: no wildcard, inheritance or copy gives them. The Owner role has both; only a standing owner gives them to others, checked on the server and shown so in the portal. The Administrator role has neither. The reader's text says that this shows private pictures, 1-1 messages included.
-2. **Audit**, ids and numbers only, written before the answer; no row, no answer: **103** list page shown (filters as ids, count, how many from 1-1), **104** links to pictures given (one row for each sender in the batch, with the sender as target), **105** picture opened, **106** picture downloaded (target the sender), **108** figures shown, also when they come from the cache. 107 is kept for 798. Say plainly in the text that 104 gives links to the originals. Whoever reads the log without the picture right sees the action, the person and the time, not the filter or whose pictures.
-3. **List:** newest or biggest first; filters sender, room, kind of place (channel, 1-1), from, to, at least so many bytes; page 50, at most 100. A row holds message, object, place (kind, name; for a 1-1 the other person), whether the channel is archived or deleted, sender with a mark when erased, time, size, width, height, type, whether there is text and whether the same file is also elsewhere. Never the text or the file name.
-   Not in it: recalled, expired, not committed, and what was cleared for all (`seq` up to `cleared_for_all_seq`).
-   The cursor of "newest" is the message id, whose exact time the server looks up; of "biggest" it is size and id.
-4. **Figures:** pictures and bytes in channels and in 1-1, the 20 senders and 100 places with most bytes, each file counted once, the time of reading. The cache, limit and single run of the storage figures are the pattern; the right is checked before the cache, the key is the organization.
-5. **Links:** at most 12 message ids and an intent: tiles, open, download (the last two take one). Each id is answered on its own. The checks and the audit row stand in one transaction, then the links are made, at most 3 at once, under one shared limit of about 3 s; what is not ready is "try again". The file name goes out only with open and download, never into a log or audit row. **Do not widen `IsDownloadLinkPurpose`.** A room that forbids sharing refuses "download".
-6. **Limit on the server:** a member is given at most 1,500 different pictures in an hour, over all their connections, then "limit reached" with one audit row for the hour; packets at most 2 a second with a burst of 5 for links and list. Constants, no setting.
-7. **Migration 0070**, indexes only, partial on rows with a picture: by time, by size, by room, by sender, each with the organization first and the id last. Measure and drop the ones that do not pay.
+1. **Rights:** `compliance.file.read` ("Xem thư viện tệp") and `compliance.file.delete` ("Xóa tệp trong thư viện", works only together with read). Explicit only: no wildcard, inheritance or copy gives them. The Owner role has both; only a standing owner gives them to others, checked on the server and shown so in the portal. The Administrator role has neither. The reader's text says that this shows private files, 1-1 messages and conversations with customers included.
+2. **Audit**, ids and numbers only, written before the answer; no row, no answer: **103** list page shown (filters as ids, count, how many from 1-1), **104** links for tiles given (one row for each sender in the batch, with the sender as target when it is a member), **105** file opened, **106** file downloaded (target the sending member), **108** figures shown, also when they come from the cache. 107 is kept for 798. Say plainly in the text that 104 gives links to the originals. Whoever reads the log without this right sees the action, the person and the time, not the filter or whose files.
+3. **List:** every object of status 2, newest or biggest first; filters: kind of file (picture, video, audio, document, by type), kind of place (channel, 1-1, customers, profile pictures and logo, staff records, exports, not used by anything), sender, room, from, to, at least so many bytes; page 50, at most 100.
+   A row holds object, message when there is one, place (kind, name; for a 1-1 the other person; for a conversation its shown name, without phone number), whether the channel is archived or deleted, sender (member, with a mark when erased, or the customer), time, size, width, height, type, file name, whether there is text beside it and whether the same file is also elsewhere. Never that text.
+   A file of a staff record and an export of personal data come with kind, size and time only, no name and no person; the list says where they are opened.
+   Not in it: files of recalled or expired messages and of what was cleared for all (`seq` up to `cleared_for_all_seq`).
+   The cursor of "newest" is the object id, whose exact time the server looks up; of "biggest" it is size and id.
+   Names of files are personal content: never in a log, an audit row or a metric.
+4. **Figures:** files and bytes for each kind of place and kind of file, the 20 senders and 100 places with most bytes, each file counted once, the time of reading. The cache, limit and single run of the storage figures are the pattern; the right is checked before the cache, the key is the organization.
+5. **Links:** at most 12 object ids and an intent: tiles, open, download (the last two take one). Each id is answered on its own. The checks and the audit row stand in one transaction, then the links are made, at most 3 at once, under one shared limit of about 3 s; what is not ready is "try again". Purposes 6 and 8 are always refused here. What is still visible (recalled, expired, cleared, status) is checked again. **Do not widen `IsDownloadLinkPurpose`.** A room that forbids sharing refuses "download".
+6. **Limit on the server:** a member is given at most 1,500 different files in an hour, over all their connections, then "limit reached" with one audit row for the hour; packets at most 2 a second with a burst of 5 for links and list. Constants, no setting.
+7. **Migration 0070**, indexes only, on `storage_object`, partial on status 2: by time, by size, by room, by uploader, each with the organization first and the id last. Drop an older index only when the new one serves everything it served. Measure and drop the ones that do not pay.
 8. No statement decides by "parameter is null or": one statement for each shape that needs another index (none, room, sender), checked with `plan_cache_mode = force_generic_plan`.
 
 ## Tasks
 
 1. Rights, audit, packets (from `0x6010`; check what is free), service, SQL, handlers, socket client. Client members only 801 will read go into `DeadMemberAllowList` with that reason; 801 removes them.
-2. Measure on PostgreSQL 18 with 1,000,000 messages with a picture, 90 % in 1-1 rooms: every sort and filter, first and a deep page, and the time of the migration. Table in the PR; a page over 100 ms is a finding to solve.
-3. Tests: two organizations everywhere, the lookup by `object_key` too; without the right no answer, no audit row, no link; an administrator cannot pass the node on; each kind of row that must be absent; equal sizes and times 300 µs apart across a page border; no link without its audit row; the hour's limit over two connections; a slow Sidecar still answers in time with its audit; the ordinary link packet refuses as before; the export of a sender names the viewing without what others may not see.
+2. Measure on PostgreSQL 18 with 1,000,000 files, 90 % of them pictures in 1-1 rooms, 60,000 of customers, 200 documents: every sort and filter, first and a deep page, and the time of the migration. Table in the PR; a page over 100 ms is a finding to solve.
+3. Tests: two organizations everywhere, the lookup by `object_key` too; without the right no answer, no audit row, no link; an administrator cannot pass the node on; each kind of row that must be absent; each purpose with its place; purposes 6 and 8 without name, person or link; a file used by nothing; a forged type; equal sizes and times 300 µs apart across a page border; no link without its audit row; the hour's limit over two connections; a slow Sidecar still answers in time with its audit; the ordinary link packet refuses as before; the export of a sender names the viewing without what others may not see.
 
 ## Constraints
 
@@ -71,4 +77,4 @@ dotnet test tests/architecture/Nx.Architecture.Tests/Nx.Architecture.Tests.cspro
 
 ## Out of scope
 
-- The page, deletion, pictures sent to or by customers, videos and documents, small copies.
+- The page, deletion, small copies, playing videos.
