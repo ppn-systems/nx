@@ -188,6 +188,10 @@ public sealed class StorageLinkTests
         Assert.Equal(OpStatus.Invalid, (await service.RequestDownloadLinkAsync(member, cover).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.RequestDownloadLinkAsync(member, export).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, (await service.RequestDownloadLinkAsync(member, hidden).ConfigureAwait(true)).Status);
+        // The right of the file library opens nothing here: it works through the library's own request only.
+        RequestContext librarian = this.Context(_organization, _member, OrganizationRole.Owner);
+        Assert.True(librarian.Permissions.HasPermission(Permissions.ComplianceFileRead));
+        Assert.Equal(OpStatus.NotFound, (await service.RequestDownloadLinkAsync(librarian, hidden).ConfigureAwait(true)).Status);
         Assert.Empty(_links.Asked);
     }
 

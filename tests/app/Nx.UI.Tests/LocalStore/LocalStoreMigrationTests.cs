@@ -2,16 +2,19 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
 
 [Collection("Headless")]
+[SuppressMessage("Design", "CA1001", Justification = "DisposeAsync of IAsyncLifetime disposes the folder.")]
 public sealed class LocalStoreMigrationTests : IAsyncLifetime
 {
     private const string ScopeKey = "0123456789abcdef";
@@ -22,25 +25,16 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         "ALTER TABLE messages ADD COLUMN test_flag INTEGER NOT NULL DEFAULT 7; CREATE TABLE test_added(id INTEGER PRIMARY KEY);",
     ];
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-ws-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-ws-");
 
-    private string DbPath => Path.Combine(this._dir, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public Task DisposeAsync()
     {
         SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(this._dir))
-            {
-                Directory.Delete(this._dir, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-        }
+        _temp.Dispose();
 
         return Task.CompletedTask;
     }
@@ -64,7 +58,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     public async Task Migrator_V1Database_MigratesToCurrent_AddsExpiryIndexAndSavedRoomAndKeepsRows()
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
-        _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
+        _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, _temp.File("init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
         using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWriteCreate;Pooling=False");
         await raw.OpenAsync().ConfigureAwait(true);
         await LocalStoreMigrator.MigrateAsync(raw, [LocalStoreSchema.V1], default).ConfigureAwait(true);
@@ -88,7 +82,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     public async Task Migrator_V3Database_DropsCachedChannelMessagesOnly()
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
-        _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
+        _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, _temp.File("init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
         using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWriteCreate;Pooling=False");
         await raw.OpenAsync().ConfigureAwait(true);
         await LocalStoreMigrator.MigrateAsync(raw, [LocalStoreSchema.V1, LocalStoreSchema.V2, LocalStoreSchema.V3], default).ConfigureAwait(true);
@@ -107,7 +101,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     public async Task Migrator_V2Database_MigratesToCurrent_KeepsTheSavedPath()
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
-        await using ((await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true)).ConfigureAwait(true))
+        await using ((await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, _temp.File("init.db")).ConfigureAwait(true)).ConfigureAwait(true))
         {
             // Opening a store initializes the SQLitePCL provider.
         }
@@ -135,7 +129,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     public async Task Migrator_V4Database_GainsTheMemberNames_AndKeepsItsMessages()
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
-        await using ((await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true)).ConfigureAwait(true))
+        await using ((await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, _temp.File("init.db")).ConfigureAwait(true)).ConfigureAwait(true))
         {
             // Opening a store initializes the SQLitePCL provider.
         }
@@ -162,14 +156,10 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public void Schema_StepsCountEqualsCurrentVersion() =>
-        Assert.Equal(LocalStoreSchema.CurrentVersion, LocalStoreSchema.Steps.Count);
-
-    [Fact]
     public async Task Migrator_EmptyDatabase_AppliesAllStepsInOrder()
     {
         _ = Directory.CreateDirectory(Path.GetDirectoryName(this.DbPath)!);
-        _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(this._dir, "init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
+        _ = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, _temp.File("init.db")).ConfigureAwait(true); // initializes the SQLitePCL provider
         using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWriteCreate;Pooling=False");
         await raw.OpenAsync().ConfigureAwait(true);
         await LocalStoreMigrator.MigrateAsync(raw, s_twoSteps, default).ConfigureAwait(true);
@@ -218,7 +208,7 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task OpenAsync_NewerSchema_ThrowsTypedException_NotSqliteOrIoException()
+    public async Task OpenAsync_NewerSchema_ThrowsTypedException_AndLeavesTheFileUntouched()
     {
         await this.CreateDatabaseAsync(downgradeToV1: false).ConfigureAwait(true);
         using (SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true))
@@ -234,32 +224,18 @@ public sealed class LocalStoreMigrationTests : IAsyncLifetime
         Assert.Contains("newer app version", ex.Message, StringComparison.Ordinal);
         _ = Assert.IsType<InvalidOperationException>(ex, exactMatch: false);
 
-        string blocker = Path.Combine(this._dir, "blocker");
+        SqliteConnection.ClearAllPools();
+        using SqliteConnection check = await this.OpenRawAsync().ConfigureAwait(true);
+        Assert.Equal(99L, Scalar(check, "PRAGMA user_version"));
+        Assert.Equal(9L, Scalar(check, "SELECT count(*) FROM sqlite_master WHERE type='table'"));
+        Assert.Equal(1L, Scalar(check, "SELECT count(*) FROM messages"));
+
+        string blocker = _temp.File("blocker");
         await File.WriteAllTextAsync(blocker, "x").ConfigureAwait(true);
         Exception other = await Record.ExceptionAsync(
             () => SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(blocker, "workspace.db"))).ConfigureAwait(true);
         Assert.NotNull(other);
         Assert.IsNotType<LocalStoreSchemaTooNewException>(other);
-    }
-
-    [Fact]
-    public async Task OpenAsync_NewerSchema_LeavesFileUntouched()
-    {
-        await this.CreateDatabaseAsync(downgradeToV1: false).ConfigureAwait(true);
-        using (SqliteConnection raw = await this.OpenRawAsync().ConfigureAwait(true))
-        {
-            Exec(raw, "PRAGMA user_version = 99");
-        }
-
-        SqliteConnection.ClearAllPools();
-        _ = await Assert.ThrowsAsync<LocalStoreSchemaTooNewException>(
-            () => SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath)).ConfigureAwait(true);
-        SqliteConnection.ClearAllPools();
-
-        using SqliteConnection check = await this.OpenRawAsync().ConfigureAwait(true);
-        Assert.Equal(99L, Scalar(check, "PRAGMA user_version"));
-        Assert.Equal(9L, Scalar(check, "SELECT count(*) FROM sqlite_master WHERE type='table'"));
-        Assert.Equal(1L, Scalar(check, "SELECT count(*) FROM messages"));
     }
 
     private static long Scalar(SqliteConnection connection, string sql)

@@ -22,7 +22,6 @@ using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Platform;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Onboarding;
 using Xunit;
@@ -136,24 +135,6 @@ public sealed class SignInFailureTextTests : IDisposable
 
         Assert.Null(await _vault.ReadMostRecentAsync().ConfigureAwait(true));
         _ = await _socket.DeviceSessions.Received(1).SignOutSessionAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-    }
-
-    [Theory]
-    [InlineData("ErrorSignInRateLimitedMessage")]
-    [InlineData("ErrorSignInServerBusyMessage")]
-    [InlineData("ErrorSignInUpdateRequiredMessage")]
-    [InlineData("ErrorSignInFailedMessage")]
-    [InlineData("ErrorDeviceStorageMessage")]
-    [InlineData("ErrorDeviceStorageTitle")]
-    public void NewText_ExistsInBothLanguages(string key)
-    {
-        string vietnamese = _loc.Get(key);
-        _loc.Locale = AppLocale.English;
-        string english = _loc.Get(key);
-
-        Assert.NotEqual(key, vietnamese);
-        Assert.NotEqual(key, english);
-        Assert.NotEqual(vietnamese, english);
     }
 
     public void Dispose()

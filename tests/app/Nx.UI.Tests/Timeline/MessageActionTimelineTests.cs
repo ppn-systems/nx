@@ -7,16 +7,12 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Abstractions;
-using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
-using Nx.UI.Showcase.Fakes;
-using Nx.UI.ViewModels.Workspace;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Xunit;
 
@@ -37,7 +33,7 @@ public sealed class MessageActionTimelineTests
     [Fact]
     public async Task StalePushWithLowerModSeq_DoesNotOverwriteNewerSnapshot()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(4) with { Body = string.Empty, IsRecalled = true, ModSeq = 9 });
@@ -52,7 +48,7 @@ public sealed class MessageActionTimelineTests
     [Fact]
     public async Task EditPush_ReplacesBodyAndSetsEditedWithoutIncrementingUnread()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(2, "đã chỉnh") with { IsEdited = true, ModSeq = 5 });
@@ -80,7 +76,7 @@ public sealed class MessageActionTimelineTests
                 IsImage = false,
             },
         };
-        Harness h = await Harness.CreateAsync(messages: [Msg(1), Msg(2), Msg(3), withAttachment]).ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync(messages: [Msg(1), Msg(2), Msg(3), withAttachment]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             Assert.True(h.Entry(4).HasAttachment);
@@ -97,7 +93,7 @@ public sealed class MessageActionTimelineTests
     [Fact]
     public async Task RecallPushOfLatestMessage_SetsRoomPreviewToRecalledShortText()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(4) with { Body = string.Empty, IsRecalled = true, ModSeq = 7 });
@@ -109,7 +105,7 @@ public sealed class MessageActionTimelineTests
     [Fact]
     public async Task EditPushOfOldMessage_DoesNotRegressRoomPreview()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(5));
@@ -124,7 +120,7 @@ public sealed class MessageActionTimelineTests
     {
         Guid target = Msg(3).MessageId;
         ChatMessageItem reply = Msg(5, "trả lời") with { QuoteReply = new QuoteReplyPreview(target, "Peer", "m3") };
-        Harness h = await Harness.CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4), reply]).ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4), reply]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(3) with { Body = string.Empty, IsRecalled = true, ModSeq = 8 });
@@ -140,7 +136,7 @@ public sealed class MessageActionTimelineTests
     {
         Guid target = Msg(3).MessageId;
         ChatMessageItem reply = Msg(5, "trả lời") with { QuoteReply = new QuoteReplyPreview(target, "Peer", "m3") };
-        Harness h = await Harness.CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4), reply]).ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4), reply]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(3, "nội dung mới") with { IsEdited = true, ModSeq = 8 });
@@ -152,7 +148,7 @@ public sealed class MessageActionTimelineTests
     [Fact]
     public async Task EditedLabel_FollowsTheLanguage()
     {
-        Harness h = await Harness.CreateAsync().ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Raise(Msg(2, "x") with { IsEdited = true, ModSeq = 5 });
@@ -181,7 +177,7 @@ public sealed class MessageActionTimelineTests
         };
         ChatMessageItem oldMine = Msg(2, "old", isMine: true) with { CreatedAtUtc = s_now.AddDays(-3) };
         ChatMessageItem recalledMine = Msg(4, string.Empty, isMine: true) with { IsRecalled = true };
-        Harness h = await Harness.CreateAsync(messages: [Msg(1), oldMine, attachmentMine, recalledMine, Msg(5, "mine", isMine: true)]).ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync(messages: [Msg(1), oldMine, attachmentMine, recalledMine, Msg(5, "mine", isMine: true)]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             MessageEntryViewModel other = h.Entry(1);
@@ -205,7 +201,7 @@ public sealed class MessageActionTimelineTests
             Assert.True(fresh.CanRecallMessage);
         }
 
-        Harness moderator = await Harness.CreateAsync(role: RoomMemberRole.Moderator).ConfigureAwait(true);
+        TimelineHarness moderator = await CreateAsync(role: RoomMemberRole.Moderator).ConfigureAwait(true);
         await using (moderator.Vm.ConfigureAwait(true))
         {
             Assert.False(moderator.Entry(1).CanEditMessage);
@@ -216,7 +212,7 @@ public sealed class MessageActionTimelineTests
     [Fact]
     public async Task RecallCommand_CallsSessionAndLeavesLocalRowToThePush()
     {
-        Harness h = await Harness.CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4, "mine", isMine: true)]).ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4, "mine", isMine: true)]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             _ = h.Session.RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
@@ -236,7 +232,7 @@ public sealed class MessageActionTimelineTests
     [Fact]
     public async Task EditCommand_NonOkStatus_KeepsDialogOpenWithLocalizedError()
     {
-        Harness h = await Harness.CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4, "mine", isMine: true)]).ConfigureAwait(true);
+        TimelineHarness h = await CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4, "mine", isMine: true)]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             _ = h.Session.EditMessageAsync(s_room, Msg(4).MessageId, "sửa", Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
@@ -266,74 +262,20 @@ public sealed class MessageActionTimelineTests
             CreatedAtUtc = s_now.AddMinutes(seq - 10),
         };
 
-    private sealed class Harness
+    private static Task<TimelineHarness> CreateAsync(IReadOnlyList<ChatMessageItem>? messages = null, RoomMemberRole role = RoomMemberRole.Member)
     {
-        private readonly Action<ChatMessageItem> _raise;
-
-        private Harness(IWorkspaceSession session, WorkspaceViewModel vm, LocalizationService loc, Action<ChatMessageItem> raise)
+        IReadOnlyList<ChatMessageItem> initial = messages ?? [Msg(1), Msg(2), Msg(3), Msg(4)];
+        ConversationRoomItem room = new()
         {
-            this.Session = session;
-            this.Vm = vm;
-            this.Loc = loc;
-            _raise = raise;
-        }
-
-        public IWorkspaceSession Session { get; }
-
-        public WorkspaceViewModel Vm { get; }
-
-        public LocalizationService Loc { get; }
-
-        public void Raise(ChatMessageItem message) => _raise(message);
-
-        public List<string> Bodies()
-            => [.. this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Select(static m => m.Model.Content.ShownBody)];
-
-        public MessageEntryViewModel Entry(long seq)
-        {
-            Guid id = Msg(seq).MessageId;
-            return this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == id);
-        }
-
-        public static async Task<Harness> CreateAsync(IReadOnlyList<ChatMessageItem>? messages = null, RoomMemberRole role = RoomMemberRole.Member)
-        {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-            _ = session.Account.Returns(new ServerAccountDescriptor
-            {
-                ScopeKey = "0123456789abcdef",
-                Server = new PinnedServerEndpoint
-                {
-                    HostKey = "chat.example.test:443",
-                    WebSocketUrl = "wss://chat.example.test/ws/",
-                    ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-                },
-                OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-                OrganizationName = "Organization",
-                OrganizationSlug = "organization",
-                MemberId = s_me,
-                DisplayName = "Tôi",
-            });
-            IReadOnlyList<ChatMessageItem> initial = messages ?? [Msg(1), Msg(2), Msg(3), Msg(4)];
-            ConversationRoomItem room = new()
-            {
-                RoomId = s_room,
-                Section = WorkspaceSection.InternalChat,
-                Kind = ConversationKind.PublicChannel,
-                Title = "kênh",
-                MyRole = role,
-                LastSeq = initial.Max(static m => m.RoomSeq),
-                LastReadSeq = initial.Max(static m => m.RoomSeq),
-                LastActivityAtUtc = s_now,
-            };
-            _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
-            _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
-            _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult(initial));
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            LocalizationService loc = new();
-            WorkspaceViewModel vm = new(session, new SynchronousUIDispatcher(), loc, new InMemoryFilePickerService(), new FakeTimeProvider(s_now));
-            await vm.InitializeAsync().ConfigureAwait(true);
-            vm.MessageTimeline.UpdateScrollAtBottom(false);
-            return new Harness(session, vm, loc, m => session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(m));
-        }
+            RoomId = s_room,
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PublicChannel,
+            Title = "kênh",
+            MyRole = role,
+            LastSeq = initial.Max(static m => m.RoomSeq),
+            LastReadSeq = initial.Max(static m => m.RoomSeq),
+            LastActivityAtUtc = s_now,
+        };
+        return TimelineHarness.OpenAsync(s_me, room, initial, s_now);
     }
 }

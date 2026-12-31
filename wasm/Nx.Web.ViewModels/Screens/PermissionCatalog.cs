@@ -72,6 +72,8 @@ public static class PermissionCatalog
         new("compliance.oversee.read", "compliance", Sensitive: true, ExplicitOnly: true),
         new("compliance.audit.read", "compliance", Sensitive: true),
         new("compliance.export", "compliance", Sensitive: true),
+        new("compliance.file.read", "compliance", Sensitive: true, ExplicitOnly: true),
+        new("compliance.file.delete", "compliance", Sensitive: true, ExplicitOnly: true),
         new("compliance.erase", "compliance", Sensitive: true, ExplicitOnly: true, NeedsAdminRank: true),
     ];
 
@@ -91,11 +93,18 @@ public static class PermissionCatalog
         return entry == Everything || entry.EndsWith(".*", StringComparison.Ordinal);
     }
 
-    /// <summary>Returns whether only a standing owner may grant the node: the staff record nodes.</summary>
+    /// <summary>Returns whether only a standing owner may grant the node: the staff record and file library nodes.</summary>
     public static bool IsOwnerOnly(string entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        return entry.StartsWith("staff.record.", StringComparison.Ordinal);
+        return entry.StartsWith("staff.record.", StringComparison.Ordinal) || IsFileLibrary(entry);
+    }
+
+    /// <summary>Returns whether the node is one of the file library, which no role inherits.</summary>
+    public static bool IsFileLibrary(string entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        return entry.StartsWith("compliance.file.", StringComparison.Ordinal);
     }
 
     /// <summary>The known nodes a grant entry covers. A combined entry never covers an explicit-only node.</summary>

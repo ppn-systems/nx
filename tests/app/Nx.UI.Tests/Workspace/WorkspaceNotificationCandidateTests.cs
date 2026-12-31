@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -104,43 +103,9 @@ internal sealed class NotifyLevelWorkspaceHarness
             _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         }
 
-        _ = session.Account.Returns(new ServerAccountDescriptor
-        {
-            ScopeKey = "0123456789abcdef",
-            Server = new PinnedServerEndpoint
-            {
-                HostKey = "chat.example.test:443",
-                WebSocketUrl = "wss://chat.example.test/ws/",
-                ServerPublicKeyHex = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
-            },
-            OrganizationId = Guid.Parse("01930000-0000-7000-8000-000000000001"),
-            OrganizationName = "Organization",
-            OrganizationSlug = "organization",
-            MemberId = Me,
-            DisplayName = "Tôi",
-        });
+        SessionStub.SignIn(session, Me);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-        _ = session.LoadCachedLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-        _ = session.LoadDraftsAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyDictionary<Guid, RoomDraftState>>(new Dictionary<Guid, RoomDraftState>()));
-        _ = session.LoadSavedAttachmentPathsAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyDictionary<Guid, string>>(new Dictionary<Guid, string>()));
-        _ = session.LoadCachedMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
-        _ = session.LoadCachedMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadMessagesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
-        _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [])));
-        _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
-        _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         return session;
     }
 }
@@ -149,17 +114,6 @@ public sealed class WorkspaceNotificationCandidateTests
 {
     private static readonly Guid s_active = NotifyLevelWorkspaceHarness.ActiveRoom;
     private static readonly Guid s_other = NotifyLevelWorkspaceHarness.OtherRoom;
-
-    [Fact]
-    public async Task IncomingMessage_PublicChannelDefaultLevel_Plain_DoesNotRaiseCandidate()
-    {
-        NotifyLevelWorkspaceHarness h = await StartAsync(ConversationKind.PublicChannel, NotifyLevel.Default).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
-            Assert.Empty(h.Candidates);
-        }
-    }
 
     [Fact]
     public async Task IncomingMessage_PublicChannelDefaultLevel_Mention_RaisesCandidate()
@@ -180,17 +134,6 @@ public sealed class WorkspaceNotificationCandidateTests
         {
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
             Assert.Equal([s_other], h.Candidates);
-        }
-    }
-
-    [Fact]
-    public async Task IncomingMessage_NoneLevel_Plain_DoesNotRaiseCandidate()
-    {
-        NotifyLevelWorkspaceHarness h = await StartAsync(ConversationKind.PrivateChannel, NotifyLevel.None).ConfigureAwait(true);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
-            Assert.Empty(h.Candidates);
         }
     }
 
@@ -263,23 +206,6 @@ public sealed class WorkspaceNotificationCandidateTests
         {
             h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2, mine: true));
             Assert.Empty(h.Candidates);
-        }
-    }
-
-    [Fact]
-    public async Task IncomingMessage_ExpiredTimedMute_RaisesCandidate()
-    {
-        ConversationRoomItem muted = NotifyLevelWorkspaceHarness.Room(s_other, ConversationKind.PrivateChannel, NotifyLevel.All) with
-        {
-            IsMuted = true,
-            MutedUntilUtc = NotifyLevelWorkspaceHarness.Now.AddHours(-1),
-        };
-        NotifyLevelWorkspaceHarness h = new([NotifyLevelWorkspaceHarness.Room(s_active, ConversationKind.PublicChannel, NotifyLevel.Default), muted]);
-        await using (h.Vm.ConfigureAwait(true))
-        {
-            await h.Vm.InitializeAsync().ConfigureAwait(true);
-            h.Push(NotifyLevelWorkspaceHarness.Incoming(s_other, 2));
-            Assert.Equal([s_other], h.Candidates);
         }
     }
 

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -16,16 +17,17 @@ using Xunit;
 namespace Nx.UI.Tests.LocalStore;
 
 [Collection("Headless")]
+[SuppressMessage("Design", "CA1001", Justification = "DisposeAsync of IAsyncLifetime disposes the folder.")]
 public sealed class LocalStoreWorkerTests : IAsyncLifetime
 {
     private const string ScopeKey = "0123456789abcdef";
 
     private static readonly DateTimeOffset s_t0 = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-wk-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-wk-");
     private readonly List<SqliteLocalWorkspaceStore> _stores = [];
 
-    private string DbPath => Path.Combine(this._dir, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -37,16 +39,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
         }
 
         SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(this._dir))
-            {
-                Directory.Delete(this._dir, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-        }
+        _temp.Dispose();
     }
 
     [Fact]

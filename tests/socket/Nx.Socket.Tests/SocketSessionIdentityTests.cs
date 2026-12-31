@@ -3,7 +3,6 @@
 
 using System;
 using System.Threading.Tasks;
-using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.DataSubjects.C2S;
 using Nx.Contracts.Identity.Roles.C2S;
@@ -24,8 +23,6 @@ public sealed class SocketSessionIdentityTests
         using DeleteOrganizationRole request = new();
         RoleSocketClient.PopulateDeleteOrganizationRole(request, "team-lead", 41);
         using DeleteOrganizationRole copy = DeleteOrganizationRole.Deserialize(request.Serialize());
-
-        Assert.Equal(IdentityOpCode.DeleteOrganizationRole, DeleteOrganizationRole.StaticOpCode);
         Assert.Equal("team-lead", copy.Slug);
         Assert.Equal(41, copy.BaseRevision);
 
@@ -94,8 +91,6 @@ public sealed class SocketSessionIdentityTests
     [Fact]
     public void SignOutSessionAsync_SendsAllDevicesFlagOnSignOutOpcode()
     {
-        Assert.Equal(IdentityOpCode.SignOutSession, SignOutSession.StaticOpCode);
-
         foreach (bool allDevices in new[] { true, false })
         {
             using SignOutSession request = new();

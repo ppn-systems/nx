@@ -15,7 +15,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -100,7 +99,7 @@ public sealed class OverseeViewHeadlessTests
                 {
                     Assert.Equal(label, ((TextBlock)entry.Content!).Text);
                     menu.Flyout!.Hide();
-                    Pump();
+                    HeadlessPump.Run(4);
                 }
                 else
                 {
@@ -148,7 +147,7 @@ public sealed class OverseeViewHeadlessTests
                     {
                         await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
                         await vm.SelectRoomAsync(gone.RoomId).ConfigureAwait(true);
-                        Pump();
+                        HeadlessPump.Run(4);
 
                         Border banner = Find<Border>(view, "OverseeBanner");
                         Assert.True(banner.IsEffectivelyVisible);
@@ -183,7 +182,7 @@ public sealed class OverseeViewHeadlessTests
             Assert.False(more.IsEffectivelyVisible);
 
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.True(more.IsEffectivelyVisible);
             Assert.Equal(vm.L.OverseeLoadMore, more.Content);
             ViewPictures.Save(window, compact ? "oversee-more-phone" : "oversee-more-desktop");
@@ -205,18 +204,18 @@ public sealed class OverseeViewHeadlessTests
         await RunAsync(list, compact: false, async (vm, view, _) =>
         {
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Button more = Find<Button>(view, "OverseeLoadMoreButton");
             Assert.True(more.IsEffectivelyVisible);
 
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.False(more.IsEffectivelyVisible);
             Assert.False(Find<Button>(view, "OverseeButton").IsEffectivelyVisible);
 
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
             vm.ConversationList.FilterTabs[1].SelectCommand.Execute(null);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.Empty(vm.ConversationList.Conversations);
             Assert.False(more.IsEffectivelyVisible);
         }).ConfigureAwait(true);
@@ -236,29 +235,29 @@ public sealed class OverseeViewHeadlessTests
             Assert.False(strip.IsEffectivelyVisible);
 
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.True(strip.IsEffectivelyVisible);
             Assert.Contains(strip.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == vm.L.OverseeRoomListEmpty);
             ViewPictures.Save(window, compact ? "oversee-none-phone" : "oversee-none-desktop");
 
             // The search results lie over the message as over the list.
             vm.ConversationList.SearchQuery = "phòng";
-            Pump();
+            HeadlessPump.Run(4);
             ScrollViewer results = Find<ScrollViewer>(view, "SidebarSearchResults");
             Assert.True(results.IsEffectivelyVisible);
             Assert.True(results.Bounds.Bottom >= strip.TranslatePoint(new Point(0, strip.Bounds.Height), (Visual)results.Parent!)!.Value.Y);
             vm.ConversationList.SearchQuery = string.Empty;
 
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.False(strip.IsEffectivelyVisible);
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
 
             // The change of section ended the line; it is said again by a new listing.
             Assert.False(strip.IsEffectivelyVisible);
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.True(strip.IsEffectivelyVisible);
 
             Press(window, Find<Button>(view, "DismissOverseeStatusButton"));
@@ -278,20 +277,20 @@ public sealed class OverseeViewHeadlessTests
         await RunAsync(list, compact: false, async (vm, view, _) =>
         {
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Button more = Find<Button>(view, "OverseeLoadMoreButton");
             Assert.True(more.IsEffectivelyVisible);
             Task next = vm.Oversee.LoadMoreCommand.ExecuteAsync(null);
 
             list.Connect(WorkspaceConnectionState.Reconnecting);
             list.Connect(WorkspaceConnectionState.Connected);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.Empty(Titles(vm));
             Assert.False(vm.Oversee.HasMore);
 
             late.SetResult((OpStatus.Ok, true, [Overseen(2)]));
             await next.ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.Empty(Titles(vm));
             Assert.Empty(vm.Oversee.Rooms);
             Assert.False(more.IsEffectivelyVisible);
@@ -311,7 +310,7 @@ public sealed class OverseeViewHeadlessTests
             Button entry = Find<Button>(view, "OverseeButton");
             Assert.Equal(!granted, entry.IsEffectivelyVisible);
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
 
             // What a sign-in after a lost connection does: the account is read again and the event raised.
             ServerAccountDescriptor account = list.Session.Account;
@@ -320,7 +319,7 @@ public sealed class OverseeViewHeadlessTests
                 EffectivePermissions = new HashSet<string>(granted ? [Permission] : [], StringComparer.OrdinalIgnoreCase),
             });
             list.Session.OrganizationProfileChanged += Raise.Event<Action>();
-            Pump();
+            HeadlessPump.Run(4);
 
             Assert.Equal(granted, entry.IsEffectivelyVisible);
             Assert.False(Find<Button>(view, "OverseeLoadMoreButton").IsEffectivelyVisible && !granted);
@@ -349,7 +348,7 @@ public sealed class OverseeViewHeadlessTests
         await RunAsync(list, compact, async (vm, view, window) =>
         {
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             ListBox rows = Find<ListBox>(view, "ConversationsListBox");
             Assert.Equal(["Phòng 1", "Phòng 2"], Titles(vm).TakeLast(2));
             Assert.True(InSight(rows, "Phòng 1") && InSight(rows, "Phòng 2"));
@@ -362,7 +361,7 @@ public sealed class OverseeViewHeadlessTests
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             time.Advance(TimeSpan.FromMinutes(5));
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
             Assert.Equal(["Phòng 1", "Phòng 2"], Titles(vm).Where(static title => title.StartsWith('P')).Take(2));
         }).ConfigureAwait(true);
     }
@@ -383,9 +382,9 @@ public sealed class OverseeViewHeadlessTests
 
             // A room that appears here goes above the newest server time, then another gets a newer server time.
             list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(EmptyListSession.Chat("kênh mới", 103));
-            Pump();
+            HeadlessPump.Run(4);
             list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other with { LastActivityAtUtc = older.LastActivityAtUtc.AddHours(1) });
-            Pump();
+            HeadlessPump.Run(4);
 
             Assert.Equal(["kênh khác", "kênh mới", "kênh cũ", "Phòng 1", "Phòng 2"], Titles(vm));
         }).ConfigureAwait(true);
@@ -402,7 +401,7 @@ public sealed class OverseeViewHeadlessTests
         await RunAsync(list, compact: false, async (vm, view, window) =>
         {
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Pump();
+            HeadlessPump.Run(4);
 
             ListBox rows = Find<ListBox>(view, "ConversationsListBox");
             Assert.True(InSight(rows, "Phòng 1"));
@@ -426,7 +425,7 @@ public sealed class OverseeViewHeadlessTests
                     window.Show();
                     try
                     {
-                        Pump();
+                        HeadlessPump.Run(4);
                         Button entry = Find<Button>(view, "OverseeButton");
                         TextBox search = Find<TextBox>(view, "SearchInput");
                         Assert.True(entry.IsEffectivelyVisible);
@@ -507,16 +506,7 @@ public sealed class OverseeViewHeadlessTests
         Point centre = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
         window.MouseDown(centre, MouseButton.Left);
         window.MouseUp(centre, MouseButton.Left);
-        Pump();
-    }
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
+        HeadlessPump.Run(4);
     }
 
     private static async Task RunAsync(EmptyListSession list, bool compact, Func<WorkspaceViewModel, ConversationListView, Window, Task> body)
@@ -534,7 +524,7 @@ public sealed class OverseeViewHeadlessTests
                     window.Show();
                     try
                     {
-                        Pump();
+                        HeadlessPump.Run(4);
                         await body(vm, view, window).ConfigureAwait(true);
                     }
                     finally
