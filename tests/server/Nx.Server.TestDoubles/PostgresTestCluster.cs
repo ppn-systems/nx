@@ -29,7 +29,7 @@ internal static partial class PostgresTestCluster
     /// <summary>Optional file the diagnostics line is appended to; the console drops what is written at process exit.</summary>
     private const string ReportFileVariable = "NX_TEST_REPORT_FILE";
 
-    private const string Image = "postgres:17-alpine";
+    private const string Image = "postgres:18-alpine";
     private const string MaintenanceDatabase = "nx_it";
 
     // Copies of one template may be made side by side; a session open on the template is what makes a copy fail.

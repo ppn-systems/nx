@@ -376,7 +376,7 @@ class Server:
         # The password goes through the environment, so that no command line holds it.
         subprocess.run(
             ["docker", "run", "-d", "--name", DATABASE_CONTAINER, "-e", "POSTGRES_PASSWORD", "-e", "POSTGRES_DB=nx",
-             "-p", f"127.0.0.1:{DATABASE_PORT}:5432", "postgres:17-alpine"],
+             "-p", f"127.0.0.1:{DATABASE_PORT}:5432", "postgres:18-alpine"],
             check=True, capture_output=True, env={**os.environ, "POSTGRES_PASSWORD": self.database_password})
         self._wait("PostgreSQL", lambda: subprocess.run(
             ["docker", "exec", DATABASE_CONTAINER, "pg_isready", "-h", "127.0.0.1", "-U", "postgres"],
