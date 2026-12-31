@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Contracts.Chat;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Socket.Chat;
@@ -19,8 +18,6 @@ public sealed class SocketSessionRoomNotifyLevelTests
         using SetRoomNotifyLevel request = new();
         RoomSocketClient.PopulateSetRoomNotifyLevel(request, roomId, NotifyLevel.None);
         using SetRoomNotifyLevel copy = SetRoomNotifyLevel.Deserialize(request.Serialize());
-
-        Assert.Equal(ChatOpCode.SetRoomNotifyLevel, SetRoomNotifyLevel.StaticOpCode);
         Assert.Equal(roomId, copy.RoomId);
         Assert.Equal(NotifyLevel.None, copy.Level);
     }

@@ -2,10 +2,10 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.IO;
 using System.Text;
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions.Protection;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Protection;
@@ -16,17 +16,11 @@ namespace Nx.UI.Tests.Protection;
 /// </summary>
 public sealed class LibsecretWrapKeyStoreTests : IDisposable
 {
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-libsecret-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-libsecret-");
     private byte[]? _item;
     private int _stores;
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_root))
-        {
-            Directory.Delete(_root, recursive: true);
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public void AnItemThatIsThereButNotGivenOut_IsUnavailable_AndNeverReplaced()
@@ -57,7 +51,7 @@ public sealed class LibsecretWrapKeyStoreTests : IDisposable
             static () => (null, false),
             static () => throw new EntryPointNotFoundException(),
             static _ => true,
-            Path.Combine(_root, "create.lock"));
+            _temp.File("create.lock"));
 
         _ = Assert.Throws<SecretStoreUnavailableException>(() => store.TryGetKey(out _));
     }
@@ -85,5 +79,5 @@ public sealed class LibsecretWrapKeyStoreTests : IDisposable
                 _item = (byte[])text.Clone();
                 return true;
             },
-            Path.Combine(_root, "create.lock"));
+            _temp.File("create.lock"));
 }

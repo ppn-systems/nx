@@ -48,7 +48,7 @@ public sealed class OrganizationProfileTests
         {
             ShowcaseWorkspaceSession first = new(_time);
             await shell.AttachSessionAsync(first).ConfigureAwait(true);
-            SettingsViewModelTests.SecondScopeSession second = new(new ShowcaseWorkspaceSession(_time));
+            IWorkspaceSession second = new ConnectedSessionProbe("second-scope", WorkspaceConnectionState.Connected, organizationId: Guid.Parse("01930000-0000-7000-8000-000000000002"), organization: "Second Organization").Session;
             await shell.AttachSessionAsync(second).ConfigureAwait(true);
             string secondName = second.Account.OrganizationName;
 
@@ -184,7 +184,7 @@ public sealed class OrganizationProfileTests
                     (_, Guid logo) = await session.UploadOrganizationLogoAsync(Image(Convert.FromBase64String(base64))).ConfigureAwait(true);
                     _ = await session.SetOrganizationLogoAsync(logo).ConfigureAwait(true);
                     await shell.AttachSessionAsync(session).ConfigureAwait(true);
-                    await shell.AttachSessionAsync(new SettingsViewModelTests.SecondScopeSession(new ShowcaseWorkspaceSession(_time))).ConfigureAwait(true);
+                    await shell.AttachSessionAsync(new ConnectedSessionProbe("second-scope", WorkspaceConnectionState.Connected, organizationId: Guid.Parse("01930000-0000-7000-8000-000000000002"), organization: "Second Organization").Session).ConfigureAwait(true);
 
                     Window window = new() { Width = 700, Height = 900, Content = new WorkspaceRailView { DataContext = shell } };
                     try
