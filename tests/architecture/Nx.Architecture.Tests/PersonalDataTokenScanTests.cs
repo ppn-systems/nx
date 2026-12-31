@@ -1,0 +1,65 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using System.IO;
+using Xunit;
+
+namespace Nx.Architecture.Tests;
+
+/// <summary>
+/// The files that hold member names or phone numbers never log or store them. Nothing logged cannot be observed from
+/// outside, so their text is scanned.
+/// </summary>
+public sealed class PersonalDataTokenScanTests
+{
+    private const string NoLogNoStore = "ILogger Logger Log. Debug. Trace. Console. Preferences SecureStorage LocalStore File. JsonSerializer";
+
+    public static TheoryData<string, string> Scans => new()
+    {
+        // Group participants: the path of a name from the database to the client.
+        { "ILogger LoggerMessage Console. Debug. Trace. File. LocalStore Preferences Storage", """
+            server/Nx.Infrastructure/Persistence/Omnichannel/PostgresGroupParticipantStore.cs
+            server/Nx.Handlers/Omnichannel/OmnichannelGroupParticipantHandlers.cs
+            socket/Nx.Socket/Omnichannel/GroupParticipantSocketClient.cs
+            app/Nx.Shell/Services/Omnichannel/GroupParticipantSessionService.cs
+            socket/Nx.Socket/Abstractions/IGroupParticipantSocketClient.cs
+            ui/Nx.UI.Core/Abstractions/IGroupParticipantClient.cs
+            """ },
+
+        // Names in the participant panel, the mention picker and the draft.
+        { NoLogNoStore, """
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/GroupParticipantsViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/GroupParticipantItemViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Composer/ComposerMentionDraft.cs
+            ui/Nx.UI.ViewModels/Workspace/Composer/ChannelMentionPickerViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Composer/ChannelMentionCandidateViewModel.cs
+            """ },
+
+        // The phone number of a friend request.
+        { NoLogNoStore + " Telemetry Activity", """
+            socket/Nx.Socket/Abstractions/IChannelFriendSocketClient.cs
+            socket/Nx.Socket/Omnichannel/ChannelFriendSocketClient.cs
+            ui/Nx.UI.Core/Abstractions/IChannelFriendRequestClient.cs
+            app/Nx.Shell/Services/Omnichannel/ChannelFriendRequestSessionService.cs
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/ChannelFriendRequestModalViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/ChannelFriendRequestPoller.cs
+            """ },
+    };
+
+    [Theory]
+    [MemberData(nameof(Scans))]
+    public void PersonalDataFiles_NeverLogOrStore(string forbidden, string files)
+    {
+        ArgumentNullException.ThrowIfNull(forbidden);
+        ArgumentNullException.ThrowIfNull(files);
+        foreach (string file in files.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string text = File.ReadAllText(Path.Combine(RepositoryLayout.Root, file));
+            foreach (string token in forbidden.Split(' '))
+            {
+                Assert.False(text.Contains(token, StringComparison.Ordinal), file + " contains " + token);
+            }
+        }
+    }
+}

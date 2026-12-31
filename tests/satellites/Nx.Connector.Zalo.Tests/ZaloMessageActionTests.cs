@@ -126,27 +126,21 @@ public sealed class ZaloMessageActionTests : IDisposable
     [Fact]
     public async Task ExpiredSeenCommand_MakesNoProviderCall()
     {
-        ConnectorCommandRecord command = this.Command(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", _time.GetUtcNow().AddSeconds(-1));
-        ZaloCommandProcessor processor = this.Processor(command);
-
-        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
-        await processor.WhenIdleAsync().ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", ttlSeconds: -1).ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().SendSeenAsync(default!, default!, default, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, command.Id, ConnectorCommandState.Expired, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task SeenCommand_CallsSeenOnce_WithoutRetryOnFailure()
+    [Theory]
+    [InlineData("{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}")] // No kind: an older command is direct.
+    [InlineData("{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"kind\":0}")]
+    public async Task SeenCommand_CallsSeenOnce_WithoutRetryOnFailure(string json)
     {
-        // The JSON has no kind on purpose: an older command is direct.
-        ConnectorCommandRecord seen = this.Command(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", _time.GetUtcNow().AddSeconds(10));
         _ = _api.SendSeenAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException("boom", 5));
-        ZaloCommandProcessor processor = this.Processor(seen);
 
-        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
-        await processor.WhenIdleAsync().ConfigureAwait(true);
+        ConnectorCommandRecord seen = await this.RunAsync(ConnectorCommandKind.Seen, json).ConfigureAwait(true);
 
         _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", Arg.Any<CancellationToken>());
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, seen.Id, ConnectorCommandState.Failed, Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -154,15 +148,12 @@ public sealed class ZaloMessageActionTests : IDisposable
 
     private const string RecallJson = "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\"}";
 
-    [Fact]
-    public async Task RecallCommand_CallsUndoOnce_ThenMarksMessageRecalledByProviderId()
+    [Theory]
+    [InlineData(RecallJson)] // No kind: an older command is direct.
+    [InlineData("{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":0}")]
+    public async Task RecallCommand_CallsUndoOnce_ThenMarksMessageRecalledByProviderId(string json)
     {
-        // The JSON has no kind on purpose: an older command is direct.
-        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(60));
-        ZaloCommandProcessor processor = this.Processor(recall);
-
-        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
-        await processor.WhenIdleAsync().ConfigureAwait(true);
+        ConnectorCommandRecord recall = await this.RunAsync(ConnectorCommandKind.Recall, json).ConfigureAwait(true);
 
         _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", "cli-77", Arg.Any<CancellationToken>());
         _ = _states.Received(1).MarkRecalledByProviderIdAsync(_organization, _account, "thread-9", "msg-77", _time.GetUtcNow(), Arg.Any<CancellationToken>());
@@ -172,13 +163,10 @@ public sealed class ZaloMessageActionTests : IDisposable
     [Fact]
     public async Task RecallCommand_WhenZaloRefuses_DoesNotMarkRecalled_AndFailsOnce()
     {
-        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(60));
         _ = _api.UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new ZaloApiException("boom", 5));
-        ZaloCommandProcessor processor = this.Processor(recall);
 
-        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
-        await processor.WhenIdleAsync().ConfigureAwait(true);
+        ConnectorCommandRecord recall = await this.RunAsync(ConnectorCommandKind.Recall, RecallJson).ConfigureAwait(true);
 
         _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", "cli-77", Arg.Any<CancellationToken>());
         _ = _states.DidNotReceiveWithAnyArgs().MarkRecalledByProviderIdAsync(default, default, default!, default!, default, default);
@@ -188,11 +176,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     [Fact]
     public async Task ExpiredRecallCommand_MakesNoProviderCall()
     {
-        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(-1));
-        ZaloCommandProcessor processor = this.Processor(recall);
-
-        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
-        await processor.WhenIdleAsync().ConfigureAwait(true);
+        ConnectorCommandRecord recall = await this.RunAsync(ConnectorCommandKind.Recall, RecallJson, ttlSeconds: -1).ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Expired, Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -201,11 +185,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     [Fact]
     public async Task RecallCommand_WithoutCliMsgId_FailsInvalidRequest_WithoutProviderCall()
     {
-        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}", _time.GetUtcNow().AddSeconds(60));
-        ZaloCommandProcessor processor = this.Processor(recall);
-
-        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
-        await processor.WhenIdleAsync().ConfigureAwait(true);
+        ConnectorCommandRecord recall = await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\"}").ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains("invalid_request", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
@@ -214,110 +194,73 @@ public sealed class ZaloMessageActionTests : IDisposable
     [Fact]
     public async Task RecallCommand_WithoutSession_FailsAccountNotActive()
     {
-        ConnectorCommandRecord recall = this.Command(ConnectorCommandKind.Recall, RecallJson, _time.GetUtcNow().AddSeconds(60));
         _ = _sessions.GetSession(_account).Returns((ZaloSession?)null);
-        ZaloCommandProcessor processor = this.Processor(recall);
 
-        await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
-        await processor.WhenIdleAsync().ConfigureAwait(true);
+        ConnectorCommandRecord recall = await this.RunAsync(ConnectorCommandKind.Recall, RecallJson).ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
         _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, recall.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains("account_not_active", StringComparison.Ordinal)), Arg.Any<CancellationToken>());
     }
 
-    private async Task RunAsync(ConnectorCommandKind kind, string json)
+    private async Task<ConnectorCommandRecord> RunAsync(ConnectorCommandKind kind, string json, int ttlSeconds = 60)
     {
-        ConnectorCommandRecord command = this.Command(kind, json, _time.GetUtcNow().AddSeconds(60));
-        _lastCommand = command;
+        ConnectorCommandRecord command = this.Command(kind, json, _time.GetUtcNow().AddSeconds(ttlSeconds));
         ZaloCommandProcessor processor = this.Processor(command);
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
+        return command;
     }
 
-    private ConnectorCommandRecord? _lastCommand;
-
-    private void AssertFailed(string reason)
-        => _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, _lastCommand!.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains(reason, StringComparison.Ordinal)), Arg.Any<CancellationToken>());
+    private void AssertFailed(ConnectorCommandRecord command, string reason)
+        => _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, command.Id, ConnectorCommandState.Failed, Arg.Is<string>(r => r.Contains(reason, StringComparison.Ordinal)), Arg.Any<CancellationToken>());
 
     [Fact]
     public async Task RecallCommand_WithGroupKind_UndoesWithTheGroupThreadType_ThenMarksRecalled()
     {
-        await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":1}").ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":1}").ConfigureAwait(true);
 
         _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "group-9", ZaloThreadTypes.ForConversation(true), "msg-77", "cli-77", Arg.Any<CancellationToken>());
         _ = _api.DidNotReceive().UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), ZaloThreadTypes.ForConversation(false), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         _ = _states.Received(1).MarkRecalledByProviderIdAsync(_organization, _account, "group-9", "msg-77", _time.GetUtcNow(), Arg.Any<CancellationToken>());
-        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, _lastCommand!.Id, ConnectorCommandState.Succeeded, Arg.Any<string>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task RecallCommand_WithDirectKind_UndoesWithTheUserThreadType()
-    {
-        await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":0}").ConfigureAwait(true);
-
-        _ = _api.Received(1).UndoMessageAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", "cli-77", Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceive().UndoMessageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), ZaloThreadTypes.ForConversation(true), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, command.Id, ConnectorCommandState.Succeeded, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task RecallCommand_WithUndefinedKind_FailsGroupNotSupported_WithoutProviderCall()
     {
-        await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":9}").ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":9}").ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
         _ = _states.DidNotReceiveWithAnyArgs().MarkRecalledByProviderIdAsync(default, default, default!, default!, default, default);
-        this.AssertFailed("group_not_supported");
+        this.AssertFailed(command, "group_not_supported");
     }
 
     [Fact]
     public async Task RecallCommand_WithNonNumericKind_FailsInvalidRequest()
     {
-        await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":\"group\"}").ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunAsync(ConnectorCommandKind.Recall, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"cliMsgId\":\"cli-77\",\"kind\":\"group\"}").ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().UndoMessageAsync(default!, default!, default, default!, default!, default);
-        this.AssertFailed("invalid_request");
+        this.AssertFailed(command, "invalid_request");
     }
 
     [Fact]
     public async Task SeenCommand_WithGroupKind_SendsSeenWithTheGroupThreadType()
     {
-        await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"kind\":1}").ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"kind\":1}").ConfigureAwait(true);
 
         _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "group-9", ZaloThreadTypes.ForConversation(true), "msg-77", Arg.Any<CancellationToken>());
         _ = _api.DidNotReceive().SendSeenAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), ZaloThreadTypes.ForConversation(false), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, _lastCommand!.Id, ConnectorCommandState.Succeeded, Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _commands.Received(1).UpdateConnectorCommandAsync(_organization, command.Id, ConnectorCommandState.Succeeded, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task SeenCommand_WithUndefinedKind_FailsGroupNotSupported_WithoutProviderCall()
     {
-        await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"kind\":9}").ConfigureAwait(true);
+        ConnectorCommandRecord command = await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"group-9\",\"msgId\":\"msg-77\",\"kind\":9}").ConfigureAwait(true);
 
         _ = _api.DidNotReceiveWithAnyArgs().SendSeenAsync(default!, default!, default, default!, default);
-        this.AssertFailed("group_not_supported");
-    }
-
-    [Fact]
-    public async Task SeenCommand_WithDirectKind_UsesTheUserThreadType()
-    {
-        await this.RunAsync(ConnectorCommandKind.Seen, "{\"threadId\":\"thread-9\",\"msgId\":\"msg-77\",\"kind\":0}").ConfigureAwait(true);
-
-        _ = _api.Received(1).SendSeenAsync(Arg.Any<ZaloSession>(), "thread-9", ZaloThreadTypes.ForConversation(false), "msg-77", Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public void InboundMapper_DoesNotEmitRecallOrReactionPayloads_BecauseZaloNetDoesNotSurfaceThem()
-    {
-        // Zalo.Net raises MessageReceived and StatusChanged only; customer undo and reaction events are not surfaced, so
-        // every mapped payload is an ordinary message (the neutral shape).
-        ZaloMessageEvent message = new(
-            "m1", "c1", "webchat", "uid", "me", "Khách", "uid", ZaloThreadType.User, "1766000000000", "xin chào", [], false, "{}", [], false);
-
-        Nx.Infrastructure.Omnichannel.InboundEventPayload? payload = Nx.Connector.Zalo.Inbound.ZaloInboundMapper.ToPayload(message);
-
-        Assert.NotNull(payload);
-        Assert.Equal(Nx.Infrastructure.Omnichannel.InboundEventPayload.CurrentVersion, payload.V);
-        Assert.Equal("c1", payload.ClientMessageId);
+        this.AssertFailed(command, "group_not_supported");
     }
 
     private OutboundJobRecord Queue(OutboundJobKind kind, Reaction reaction)
@@ -339,18 +282,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     }
 
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json, DateTimeOffset expiresAt)
-        => new()
-        {
-            OrganizationId = _organization,
-            Id = Guid.CreateVersion7(),
-            ChannelKind = ChannelKind.ZaloPersonal,
-            ChannelAccountId = _account,
-            Kind = kind,
-            State = ConnectorCommandState.Running,
-            RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = json,
-            ExpiresAt = expiresAt,
-        };
+        => TestData.Command(_organization, _account, kind, json, expiresAt);
 
     private ZaloCommandProcessor Processor(params ConnectorCommandRecord[] commands)
     {

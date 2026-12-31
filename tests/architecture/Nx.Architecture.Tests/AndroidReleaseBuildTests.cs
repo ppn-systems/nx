@@ -53,7 +53,7 @@ public sealed partial class AndroidReleaseBuildTests
 
     [Fact]
     public void TheReleaseWorkflowPassesNoSwitchOfItsOwn()
-        => Assert.Empty(Switches(Workflow("packages.yml")));
+        => Assert.Empty(Switches(WorkflowFile.Read("packages.yml")));
 
     [Fact]
     public void TheSwitchScanFindsASwitch()
@@ -64,9 +64,9 @@ public sealed partial class AndroidReleaseBuildTests
     [Fact]
     public void TheApkIsReleasedOnlyAfterItStartedInAnEmulator()
     {
-        string packages = Workflow("packages.yml");
-        string check = Job(packages, "android-check");
-        string release = Job(packages, "app-release");
+        string packages = WorkflowFile.Read("packages.yml");
+        string check = WorkflowFile.Job(packages, "android-check");
+        string release = WorkflowFile.Job(packages, "app-release");
 
         // The signed file is built beside the check. scripts/release.test.sh shows that a failed check releases nothing.
         Assert.Contains("\n    needs: [plan, notes, android-check, android, windows]\n", release, StringComparison.Ordinal);
@@ -85,7 +85,7 @@ public sealed partial class AndroidReleaseBuildTests
     [InlineData("android")]
     public void TheCheckedApkAndTheSignedOneAreTheSameBrand(string key)
     {
-        string job = Job(Workflow("packages.yml"), key);
+        string job = WorkflowFile.Job(WorkflowFile.Read("packages.yml"), key);
 
         Assert.Contains("brand: ${{ fromJson(needs.plan.outputs.brands_matrix) }}\n", job, StringComparison.Ordinal);
         Assert.Contains("BRAND: ${{ matrix.brand }}\n", job, StringComparison.Ordinal);
@@ -96,9 +96,9 @@ public sealed partial class AndroidReleaseBuildTests
     [Fact]
     public void CiRunsTheSameCheckAndTheGateWaitsForIt()
     {
-        string ci = Workflow("ci.yml");
-        string job = Job(ci, "android-emulator");
-        string gate = Job(ci, "gate");
+        string ci = WorkflowFile.Read("ci.yml");
+        string job = WorkflowFile.Job(ci, "android-emulator");
+        string gate = WorkflowFile.Job(ci, "gate");
 
         AssertRunsTheCheckAndKeepsItsResult(job, "com.ppnsys.nx");
         Assert.DoesNotContain("continue-on-error", job, StringComparison.Ordinal);
@@ -114,7 +114,7 @@ public sealed partial class AndroidReleaseBuildTests
     [Fact]
     public void CiSignsInAndStartsAgainAfterTheCheck()
     {
-        string job = Job(Workflow("ci.yml"), "android-emulator");
+        string job = WorkflowFile.Job(WorkflowFile.Read("ci.yml"), "android-emulator");
         const string run = $"        run: python3 -I {SignInScript} \"$RUNNER_TEMP/apk/com.ppnsys.nx-Signed.apk\"\n";
 
         int step = job.IndexOf("      - name: Sign in, close the app and start it again\n", StringComparison.Ordinal);
@@ -135,10 +135,8 @@ public sealed partial class AndroidReleaseBuildTests
     public void TheAndroidHeadNeverAsksTheDotNetObjectForAJavaInterface()
     {
         string head = Path.Combine(RepositoryLayout.Root, "app", "Nx.Android");
-        string[] sources = [.. Directory.EnumerateFiles(head, "*.cs", SearchOption.AllDirectories)
-            .Where(path => Path.GetRelativePath(head, path).Split(Path.DirectorySeparatorChar)[0] is not ("bin" or "obj"))];
+        string[] sources = RepositoryLayout.SourceFiles(head);
 
-        Assert.NotEmpty(sources);
         // Each file as one text without its comment lines: a type on the line after its `as` is the same cast.
         Assert.Empty(sources.SelectMany(path => InterfaceCast()
             .Matches(string.Join('\n', File.ReadLines(path).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))))
@@ -177,7 +175,7 @@ public sealed partial class AndroidReleaseBuildTests
     [InlineData("docs/deploy/packages.md", false)]
     public void CiChoosesTheChangesThatRunTheCheck(string path, bool runs)
     {
-        Match pattern = Regex.Match(Workflow("ci.yml"), "apk_re='(?<pattern>[^']+)'", RegexOptions.None, TimeSpan.FromSeconds(1));
+        Match pattern = Regex.Match(WorkflowFile.Read("ci.yml"), "apk_re='(?<pattern>[^']+)'", RegexOptions.None, TimeSpan.FromSeconds(1));
 
         Assert.True(pattern.Success, "ci.yml no longer says which changes run the emulator check (apk_re).");
         Assert.Equal(runs, Regex.IsMatch(path, pattern.Groups["pattern"].Value, RegexOptions.None, TimeSpan.FromSeconds(1)));
@@ -194,7 +192,7 @@ public sealed partial class AndroidReleaseBuildTests
     [InlineData("scripts/android-emulator-signin.py")]
     public void CiRunsTheTestsForAChangeTheGuardsRead(string path)
     {
-        Match pattern = Regex.Match(Workflow("ci.yml"), "ignore='(?<pattern>[^']+)'", RegexOptions.None, TimeSpan.FromSeconds(1));
+        Match pattern = Regex.Match(WorkflowFile.Read("ci.yml"), "ignore='(?<pattern>[^']+)'", RegexOptions.None, TimeSpan.FromSeconds(1));
 
         Assert.True(pattern.Success, "ci.yml no longer says which changes run no test (ignore).");
         Assert.DoesNotMatch(pattern.Groups["pattern"].Value, path);
@@ -207,21 +205,7 @@ public sealed partial class AndroidReleaseBuildTests
             job,
             StringComparison.Ordinal);
 
-    private static string Workflow(string name)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, ".github", "workflows", name)).ReplaceLineEndings("\n");
-
     /// <summary>The text of one job: from its key to the next key at the same depth.</summary>
-    private static string Job(string workflow, string key)
-    {
-        Match job = Regex.Match(
-            workflow,
-            $@"^  {Regex.Escape(key)}:\n(?:(?:    .*|  #.*| *)\n)*",
-            RegexOptions.Multiline,
-            TimeSpan.FromSeconds(1));
-
-        Assert.True(job.Success, $"No job '{key}' in the workflow.");
-        return job.Value;
-    }
 
     /// <summary>Every build switch a workflow sets outside its comments, with the line's words around it.</summary>
     private static List<string> Switches(string workflow)

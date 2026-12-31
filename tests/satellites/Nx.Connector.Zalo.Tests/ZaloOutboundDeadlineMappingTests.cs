@@ -7,13 +7,9 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Xunit;
@@ -22,29 +18,13 @@ using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Tests;
 
-public sealed class ZaloOutboundDeadlineMappingTests
+public sealed class ZaloOutboundDeadlineMappingTests : ZaloOutboundFixture
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
 
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
-    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
-    private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
-    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly ZaloOutboundSender _sender;
 
-    public ZaloOutboundDeadlineMappingTests()
-    {
-        _sender = new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, callTimeout: TimeSpan.FromSeconds(30));
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-    }
+    public ZaloOutboundDeadlineMappingTests() => _sender = this.CreateSender(callTimeout: TimeSpan.FromSeconds(30));
 
     [Theory]
     [InlineData("http")]
@@ -122,19 +102,6 @@ public sealed class ZaloOutboundDeadlineMappingTests
         }
 
         return default!;
-    }
-
-    private static async Task WrapVoidAsync(TaskCompletionSource began, CancellationToken ct)
-    {
-        _ = began.TrySetResult();
-        try
-        {
-            await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException oce)
-        {
-            throw Wrap("http", oce);
-        }
     }
 
     private static Exception Wrap(string kind, Exception inner) => kind switch
