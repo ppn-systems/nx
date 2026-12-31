@@ -23,7 +23,7 @@ namespace Nx.Application.Identity;
 /// term take an administrator's rank on top. Without a protector, or with one that does not open what was stored before,
 /// records work and protected values answer <see cref="OpStatus.Unavailable"/>.
 /// </summary>
-public sealed class StaffRecordService : IStaffRecordService
+public sealed partial class StaffRecordService : IStaffRecordService
 {
     private readonly IStaffRecordStore _store;
     private readonly IStaffValueProtector? _protector;

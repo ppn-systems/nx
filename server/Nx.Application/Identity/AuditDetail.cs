@@ -85,6 +85,26 @@ internal static class AuditDetail
         return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
     }
 
+    /// <summary>A reminder of a staff record: its kind, and until when it is hidden (<c>yyyymmdd</c>, <c>0</c> for shown).</summary>
+    public static string StaffReminderChanged(string reminder, int hiddenUntil)
+    {
+        using MemoryStream stream = new();
+        using (Utf8JsonWriter w = new(stream))
+        {
+            w.WriteStartObject();
+            w.WriteString("reminder", reminder);
+            w.WriteString("change", hiddenUntil == 0 ? "shown" : "hidden");
+            if (hiddenUntil != 0)
+            {
+                w.WriteNumber("hiddenUntil", hiddenUntil);
+            }
+
+            w.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.GetBuffer(), 0, (int)stream.Length);
+    }
+
     /// <summary>Which protected value was opened, never the value.</summary>
     public static string StaffValueRevealed(string field)
     {

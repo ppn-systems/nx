@@ -110,6 +110,11 @@
 0x10C9 Nx.Contracts.Identity.StaffRecords.S2C.DownloadStaffFileReply | 0:Status:OpStatus | 1:Url:String
 0x10CA Nx.Contracts.Identity.StaffRecords.C2S.ChangeStaffFile | 0:FileId:Guid | 1:Version:Int64 | 2:Kind:StaffFileKind | 3:Name:String | 4:ContractRowId:Guid | 5:EventRowId:Guid
 0x10CC Nx.Contracts.Identity.StaffRecords.C2S.DeleteStaffFile | 0:FileId:Guid
+0x10D0 Nx.Contracts.Identity.StaffRecords.C2S.CountStaffReminders | 
+0x10D1 Nx.Contracts.Identity.StaffRecords.S2C.CountStaffRemindersReply | 0:Status:OpStatus | 1:Today:Int32 | 2:Silence:StaffReminderSilence | 3:Counts:StaffReminderCountWire[]
+0x10D2 Nx.Contracts.Identity.StaffRecords.C2S.ListStaffReminders | 0:Kind:StaffReminderKind | 1:HiddenOnly:Boolean | 2:AfterDueDate:Int32 | 3:AfterRecordId:Guid | 4:AfterKind:StaffReminderKind
+0x10D3 Nx.Contracts.Identity.StaffRecords.S2C.ListStaffRemindersReply | 0:Status:OpStatus | 1:Today:Int32 | 2:Rows:StaffReminderRowWire[] | 3:HasMore:Boolean
+0x10D4 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffReminderHidden | 0:RecordId:Guid | 1:Kind:StaffReminderKind | 2:DueDate:Int32 | 3:Hidden:Boolean
 0x1200 Nx.Contracts.Identity.Sessions.S2C.SessionRevokedEvent | 0:DeviceSessionId:Guid | 1:Reason:SessionRevokeReason
 0x1202 Nx.Contracts.Identity.Roles.S2C.MemberPermissionsChangedEvent | 0:RoleSlugs:String[] | 1:EffectivePermissions:String[] | 2:PermissionEpoch:Int32 | 3:IsOrganizationAdmin:Boolean
 0x1204 Nx.Contracts.Identity.Settings.S2C.OrganizationProfileChangedEvent | 0:Name:String | 1:LogoObjectId:Guid

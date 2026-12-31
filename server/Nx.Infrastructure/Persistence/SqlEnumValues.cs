@@ -73,6 +73,13 @@ internal static class SqlEnumValues
 
     public const string StaffSocialInsuranceNotAnswered = "0";
 
+    public const string StaffContractTypeProbation = "3";
+
+    public const string StaffReminderKindNotGiven = "0";
+    public const string StaffReminderKindContract = "1";
+    public const string StaffReminderKindPaper = "2";
+    public const string StaffReminderKindRetention = "3";
+
     public const string CustomerListFilterAll = "0";
     public const string CustomerListFilterOverdue = "1";
     public const string CustomerListFilterToday = "2";
