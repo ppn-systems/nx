@@ -1699,7 +1699,7 @@
   <data name="Audit_Name_86" xml:space="preserve"><value>Đổi thời hạn lưu thông tin nhân viên</value></data>
   <data name="Audit_Sentence_86" xml:space="preserve"><value>đã đổi thời hạn lưu thông tin nhân viên</value></data>
   <data name="Roles_Blocked_OwnerOnly" xml:space="preserve"><value>Chỉ chủ sở hữu cấp hoặc thay đổi được quyền này.</value></data>
-  <data name="Roles_Locked_OwnerOnly" xml:space="preserve"><value>Vai trò này có quyền hồ sơ nhân viên nên chỉ chủ sở hữu cấp hoặc thay đổi được.</value></data>
+  <data name="Roles_Locked_OwnerOnly" xml:space="preserve"><value>Vai trò này có quyền hồ sơ nhân viên hoặc thư viện tệp nên chỉ chủ sở hữu cấp hoặc thay đổi được.</value></data>
   <data name="Bulk_Skip_OwnerOnly" xml:space="preserve"><value>Vai trò của tài khoản này chỉ chủ sở hữu cấp hoặc thay đổi được</value></data>
   <data name="Audit_Detail_row" xml:space="preserve"><value>Loại mục</value></data>
   <data name="Audit_Detail_change" xml:space="preserve"><value>Thay đổi</value></data>
@@ -2255,4 +2255,51 @@
   <data name="Staff_NotLeft" xml:space="preserve"><value>Chưa ghi nghỉ việc.</value></data>
   <data name="Member_AccountTitle" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Members_SignIn" xml:space="preserve"><value>Đăng nhập</value></data>
+  <data name="Perm_Name_compliance_file_read" xml:space="preserve"><value>Xem thư viện tệp</value></data>
+  <data name="Perm_Text_compliance_file_read" xml:space="preserve"><value>Xem danh sách mọi tệp tổ chức đang lưu. Mở được tệp của kênh công khai và của hội thoại với khách, ảnh đại diện và logo. Tệp của kênh riêng tư và tin nhắn 1-1 chỉ thấy người gửi, thời gian, loại và dung lượng. Mọi lần xem đều được ghi nhật ký. Chỉ chủ sở hữu cấp được quyền này.</value></data>
+  <data name="Perm_Risk_compliance_file_read" xml:space="preserve"><value>Mở được tệp người khác đã gửi, kể cả tệp của khách.</value></data>
+  <data name="Perm_Name_compliance_file_delete" xml:space="preserve"><value>Xóa tệp trong thư viện</value></data>
+  <data name="Perm_Text_compliance_file_delete" xml:space="preserve"><value>Xóa tệp của tin nhắn trong thư viện, kể cả tệp không mở được. Chỉ có tác dụng khi vai trò cũng được xem thư viện tệp. Chỉ chủ sở hữu cấp được quyền này.</value></data>
+  <data name="Perm_Risk_compliance_file_delete" xml:space="preserve"><value>Không thể hoàn tác.</value></data>
+  <data name="Audit_Name_103" xml:space="preserve"><value>Xem danh sách thư viện tệp</value></data>
+  <data name="Audit_Sentence_103" xml:space="preserve"><value>đã xem một trang của thư viện tệp</value></data>
+  <data name="Audit_Name_104" xml:space="preserve"><value>Lấy liên kết tới bản gốc trong thư viện</value></data>
+  <data name="Audit_Sentence_104" xml:space="preserve"><value>đã nhận liên kết tới bản gốc của tệp do {0} gửi</value></data>
+  <data name="Audit_SentenceUnnamed_104" xml:space="preserve"><value>đã nhận liên kết tới bản gốc của tệp trong thư viện</value></data>
+  <data name="Audit_Sentence_104_Limit" xml:space="preserve"><value>đã chạm giới hạn số tệp trong một giờ của thư viện</value></data>
+  <data name="Audit_Sentence_104_Refused" xml:space="preserve"><value>bị từ chối liên kết tới tệp không được mở trong thư viện</value></data>
+  <data name="Audit_Name_105" xml:space="preserve"><value>Mở tệp trong thư viện</value></data>
+  <data name="Audit_Sentence_105" xml:space="preserve"><value>đã mở một tệp do {0} gửi</value></data>
+  <data name="Audit_SentenceUnnamed_105" xml:space="preserve"><value>đã mở một tệp trong thư viện</value></data>
+  <data name="Audit_Name_106" xml:space="preserve"><value>Tải tệp từ thư viện</value></data>
+  <data name="Audit_Sentence_106" xml:space="preserve"><value>đã tải xuống một tệp do {0} gửi</value></data>
+  <data name="Audit_SentenceUnnamed_106" xml:space="preserve"><value>đã tải xuống một tệp từ thư viện</value></data>
+  <data name="Audit_Name_108" xml:space="preserve"><value>Xem số liệu thư viện tệp</value></data>
+  <data name="Audit_Sentence_108" xml:space="preserve"><value>đã xem số liệu của thư viện tệp</value></data>
+  <data name="Audit_Detail_sort" xml:space="preserve"><value>Sắp xếp</value></data>
+  <data name="Audit_Detail_placeKind" xml:space="preserve"><value>Nơi để tệp</value></data>
+  <data name="Audit_Detail_mediaKind" xml:space="preserve"><value>Loại tệp đã lọc</value></data>
+  <data name="Audit_Detail_senderId" xml:space="preserve"><value>Mã người gửi</value></data>
+  <data name="Audit_Detail_roomId" xml:space="preserve"><value>Mã phòng hoặc hội thoại</value></data>
+  <data name="Audit_Detail_fromUnixMs" xml:space="preserve"><value>Từ lúc</value></data>
+  <data name="Audit_Detail_toUnixMs" xml:space="preserve"><value>Đến trước</value></data>
+  <data name="Audit_Detail_minSizeBytes" xml:space="preserve"><value>Dung lượng tối thiểu</value></data>
+  <data name="Audit_Detail_fromDirect" xml:space="preserve"><value>Số tệp từ tin nhắn 1-1</value></data>
+  <data name="Audit_Detail_objectId" xml:space="preserve"><value>Mã tệp</value></data>
+  <data name="Audit_Detail_objectIds" xml:space="preserve"><value>Mã các tệp</value></data>
+  <data name="Audit_Detail_refusedCount" xml:space="preserve"><value>Số tệp bị từ chối</value></data>
+  <data name="Audit_Detail_fileLimit" xml:space="preserve"><value>Giới hạn mỗi giờ</value></data>
+  <data name="Audit_LibrarySort_1" xml:space="preserve"><value>Mới nhất trước</value></data>
+  <data name="Audit_LibrarySort_2" xml:space="preserve"><value>Lớn nhất trước</value></data>
+  <data name="Audit_LibraryPlace_1" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Audit_LibraryPlace_2" xml:space="preserve"><value>Tin nhắn 1-1</value></data>
+  <data name="Audit_LibraryPlace_3" xml:space="preserve"><value>Khách hàng</value></data>
+  <data name="Audit_LibraryPlace_4" xml:space="preserve"><value>Ảnh đại diện và logo</value></data>
+  <data name="Audit_LibraryPlace_5" xml:space="preserve"><value>Hồ sơ nhân viên</value></data>
+  <data name="Audit_LibraryPlace_6" xml:space="preserve"><value>Bản xuất dữ liệu</value></data>
+  <data name="Audit_LibraryPlace_7" xml:space="preserve"><value>Không còn được dùng</value></data>
+  <data name="Audit_LibraryKind_1" xml:space="preserve"><value>Ảnh</value></data>
+  <data name="Audit_LibraryKind_2" xml:space="preserve"><value>Video</value></data>
+  <data name="Audit_LibraryKind_3" xml:space="preserve"><value>Âm thanh</value></data>
+  <data name="Audit_LibraryKind_4" xml:space="preserve"><value>Tài liệu</value></data>
 </root>

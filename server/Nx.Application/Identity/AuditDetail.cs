@@ -269,7 +269,7 @@ internal static class AuditDetail
 
             if (filter.Kind != LibraryFileKind.Any)
             {
-                w.WriteNumber("fileKind", (byte)filter.Kind);
+                w.WriteNumber("mediaKind", (byte)filter.Kind);
             }
 
             if (filter.SenderId != Guid.Empty)
