@@ -288,6 +288,29 @@ public sealed class MemberAccountService : IMemberAccountService
     }
 
     /// <inheritdoc />
+    public async Task<MemberPicturesOutcome> GetMemberPicturesAsync(
+        RequestContext context,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+
+        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        {
+            return new MemberPicturesOutcome(OpStatus.Unauthorized, new Dictionary<MemberId, StorageObjectId>());
+        }
+
+        if (memberIds.Count is 0 or > GetMemberPictures.MaxMemberIds)
+        {
+            return new MemberPicturesOutcome(OpStatus.Invalid, new Dictionary<MemberId, StorageObjectId>());
+        }
+
+        return new MemberPicturesOutcome(
+            OpStatus.Ok,
+            await _memberDirectory.GetMemberPicturesAsync(context.OrganizationId, memberIds, ct).ConfigureAwait(false));
+    }
+
+    /// <inheritdoc />
     public async Task<MemberProfileOutcome> UpdateOwnProfileAsync(
         RequestContext context,
         UpdateOwnProfileCommand command,

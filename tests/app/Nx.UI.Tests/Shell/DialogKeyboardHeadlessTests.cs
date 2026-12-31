@@ -111,6 +111,7 @@ public sealed class DialogKeyboardHeadlessTests
         Dialog("edit message", (s, v) => s.Vm.MessageTimeline.MessageActions.IsEditOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsEditOpen),
         Dialog("recall", (s, v) => s.Vm.MessageTimeline.MessageActions.IsRecallOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsRecallOpen),
         Dialog("photo viewer", (s, v) => s.Vm.MessageTimeline.PhotoViewer.IsOpen = v, s => s.Vm.MessageTimeline.PhotoViewer.IsOpen),
+        Dialog("sign out", (s, v) => s.Shell.IsAskingSignOut = v, s => s.Shell.IsAskingSignOut),
         Dialog("receive status", (s, v) => s.Vm.AgentStatus.IsDialogOpen = v, s => s.Vm.AgentStatus.IsDialogOpen),
     ];
 

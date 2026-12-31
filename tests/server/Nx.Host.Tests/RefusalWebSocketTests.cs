@@ -296,6 +296,22 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ABurstOfRequestsRefusedByLevel_IsEachAnswered()
+    {
+        SocketSession session = await this.ConnectAsync().ConfigureAwait(true);
+        try
+        {
+            // Level GUEST without a sign-in: the Nalix level check refuses, far quicker than one cooldown lasts.
+            await Task.WhenAll(Enumerable.Range(0, 20).Select(_ =>
+                AssertTypedRefusalAsync<ForbiddenTypedRequest>(session, ProtocolReason.UNAUTHORIZED, OpStatus.Forbidden))).ConfigureAwait(true);
+        }
+        finally
+        {
+            await session.DisposeAsync().ConfigureAwait(true);
+        }
+    }
+
     // Sends beside each other. Each outcome is null for a reply or the refusal; a request that gets neither throws.
     private static async Task<RequestRejectedException?[]> SendLimitedAsync(SocketSession session, int count)
     {

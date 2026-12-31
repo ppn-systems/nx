@@ -1,0 +1,30 @@
+@implements IDisposable
+@inject PortraitLoader Portraits
+
+@* Has the circles of one element watched for as long as this stands beside it. *@
+
+@code {
+    private string? _watched;
+
+    /// <summary>The id of the element.</summary>
+    [Parameter, EditorRequired] public string For { get; set; } = default!;
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return Task.CompletedTask;
+        }
+
+        _watched = For;
+        return Portraits.WatchAsync(For);
+    }
+
+    public void Dispose()
+    {
+        if (_watched is not null)
+        {
+            _ = Portraits.UnwatchAsync(_watched);
+        }
+    }
+}

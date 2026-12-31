@@ -146,7 +146,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             () => _toasts!.ShowTestNotification(),
             this.ChangeActiveAccountPasswordAsync,
             this.ShowAddServer,
-            () => this.SignOutActiveScopeCommand.ExecuteAsync(null),
+            this.AskSignOut,
             effectiveUpdateService,
             _dispatcher);
         this.Settings.PreferencesChanged += this.OnPreferencesChanged;
@@ -619,23 +619,6 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.Settings.IsOpen = true;
     }
 
-    /// <summary>Navigates to the Messages conversation list so the user can search across chats on mobile.</summary>
-    [RelayCommand]
-    private async Task FocusMobileGlobalSearchAsync()
-    {
-        if (this.ActiveWorkspace is null)
-        {
-            return;
-        }
-
-        if (this.ActiveWorkspace.Navigation.ActiveSection != WorkspaceSection.InternalChat)
-        {
-            await this.ActiveWorkspace.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.InternalChat).ConfigureAwait(true);
-        }
-
-        this.ActiveWorkspace.BackToConversationListCommand.Execute(null);
-    }
-
     /// <summary>Exits the desktop application when supported.</summary>
     [RelayCommand]
     private void QuitApplication() => this.QuitRequested?.Invoke();
@@ -964,6 +947,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
 
         this.Profile.LeaveAccount();
+        this.CancelSignOut();
         this.ActiveAccountAvatarBytes = null;
         this.Settings.Announcements = value?.Announcements;
         this.Settings.DeviceSessions = value?.DeviceSessions;

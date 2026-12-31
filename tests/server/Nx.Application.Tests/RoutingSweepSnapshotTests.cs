@@ -472,6 +472,9 @@ public sealed class RoutingSweepSnapshotTests
             return _inner.GetMemberAsync(organizationId, memberId, ct);
         }
 
+        public Task<IReadOnlyDictionary<MemberId, StorageObjectId>> GetMemberPicturesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)
+            => _inner.GetMemberPicturesAsync(organizationId, memberIds, ct);
+
         public Task<IReadOnlyDictionary<MemberId, MemberStatus>> GetMemberStatusesAsync(OrganizationId organizationId, IReadOnlyList<MemberId> memberIds, CancellationToken ct = default)
         {
             this.StatusBatchCalls++;

@@ -51,6 +51,12 @@ public interface IMemberSocketClient
     /// <summary>Sets a new password for a member (forces a change at next sign-in and signs out all devices).</summary>
     Task<PasswordWriteSnapshot> ResetMemberPasswordAsync(Guid memberId, string newPassword, CancellationToken ct = default);
 
+    /// <summary>
+    /// Reads the picture ids of at most 100 members of the caller's organization; a member without a picture is absent
+    /// from <c>Pictures</c>, which is empty unless the status is ok.
+    /// </summary>
+    Task<(OpStatus Status, IReadOnlyDictionary<Guid, Guid> Pictures)> GetMemberPicturesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default);
+
     /// <summary>Gets a member's profile inside the caller's organization.</summary>
     Task<(OpStatus Status, MemberProfileSnapshot? Profile)> GetMemberProfileAsync(
         Guid targetMemberId = default,

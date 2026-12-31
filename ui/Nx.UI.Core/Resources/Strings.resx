@@ -682,7 +682,7 @@
     <value>Ngôn ngữ</value>
   </data>
   <data name="SettingsChangeLanguageLabel" xml:space="preserve">
-    <value>Thay đổi ngôn ngữ hiển thị</value>
+    <value>Ngôn ngữ hiển thị</value>
   </data>
   <data name="LanguageOptionVietnamese" xml:space="preserve">
     <value>Tiếng Việt</value>
@@ -733,7 +733,7 @@
     <value>Tự động khóa ứng dụng khi không sử dụng</value>
   </data>
   <data name="SettingsLockSessionRowLabel" xml:space="preserve">
-    <value>Khóa màn hình phiên làm việc hiện tại</value>
+    <value>Khóa màn hình</value>
   </data>
   <data name="SettingsPasswordHeader" xml:space="preserve">
     <value>Đổi mật khẩu</value>
@@ -4040,6 +4040,33 @@
   </data>
   <data name="AssigneeRemoveConfirmButton" xml:space="preserve">
     <value>Gỡ</value>
+  </data>
+  <data name="SignOutQuestionTitle" xml:space="preserve">
+    <value>Đăng xuất?</value>
+  </data>
+  <data name="SignOutQuestionBody" xml:space="preserve">
+    <value>Máy này sẽ ngừng nhận thông báo của tài khoản. Dữ liệu trên máy vẫn được giữ.</value>
+  </data>
+  <data name="SignOutQuestionConfirm" xml:space="preserve">
+    <value>Đăng xuất</value>
+  </data>
+  <data name="SignInBusyLabel" xml:space="preserve">
+    <value>Đang đăng nhập…</value>
+  </data>
+  <data name="ConnectBusyLabel" xml:space="preserve">
+    <value>Đang kết nối…</value>
+  </data>
+  <data name="ShowPasswordButton" xml:space="preserve">
+    <value>Hiện mật khẩu</value>
+  </data>
+  <data name="SettingsRememberHeader" xml:space="preserve">
+    <value>Ghi nhớ tài khoản</value>
+  </data>
+  <data name="SettingsPhoneNotifLabel" xml:space="preserve">
+    <value>Báo tin trong ứng dụng</value>
+  </data>
+  <data name="SettingsPhoneNotifHint" xml:space="preserve">
+    <value>Hiện tin mới khi bạn đang mở ứng dụng</value>
   </data>
   <data name="ComposerPhonePlaceholder" xml:space="preserve">
     <value>Tin nhắn</value>

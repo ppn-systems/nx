@@ -5,7 +5,7 @@
              x:DataType="vm:DeviceSessionsViewModel">
     <StackPanel Spacing="10">
         <TextBlock Text="{Binding L.SettingsDevicesHeader}"
-                   FontSize="14"
+                   Classes="section-head"
                    FontWeight="Bold"
                    Margin="0,4,0,0"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -17,31 +17,29 @@
                 Padding="16">
             <StackPanel Spacing="12">
                 <TextBlock Text="{Binding L.SettingsDevicesKeepNote}"
-                           FontSize="12"
+                           Classes="row-hint"
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource Nx.TextMuted}" />
 
                 <TextBlock x:Name="DeviceSessionsLoadingText"
                            IsVisible="{Binding IsLoading}"
                            Text="{Binding L.SettingsDevicesLoading}"
-                           FontSize="12.5"
+                           Classes="field-label"
                            TextWrapping="Wrap"
                            Foreground="{DynamicResource Nx.TextMuted}" />
 
                 <StackPanel Spacing="8" IsVisible="{Binding HasLoadError}">
                     <TextBlock Text="{Binding L.SettingsDevicesLoadFailed}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.Danger}" />
-                    <Button x:Name="DeviceSessionsRetryButton"
+                    <Button Classes="tap secondary" x:Name="DeviceSessionsRetryButton"
                             Command="{Binding LoadCommand}"
                             Content="{Binding L.SettingsDevicesRetry}"
                             Padding="14,7"
                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             FontSize="12.5"
-                            FontWeight="SemiBold"
-                            Background="{DynamicResource Nx.SurfacePill}"
-                            Foreground="{DynamicResource Nx.TextPrimary}" />
+                            FontWeight="SemiBold" />
                 </StackPanel>
 
                 <ItemsControl ItemsSource="{Binding Rows}">
@@ -54,7 +52,7 @@
                                     <Grid ColumnDefinitions="*,12,Auto">
                                         <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Name}"
-                                                       FontSize="13.5"
+                                                       Classes="row-title"
                                                        FontWeight="SemiBold"
                                                        TextWrapping="Wrap"
                                                        Foreground="{DynamicResource Nx.TextPrimary}" />
@@ -64,20 +62,20 @@
                                                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                     Padding="8,2">
                                                 <TextBlock Text="{Binding L.SettingsDeviceThis}"
-                                                           FontSize="11.5"
+                                                           Classes="mini"
                                                            Foreground="{DynamicResource Nx.TextPrimary}" />
                                             </Border>
                                             <TextBlock Text="{Binding SignedInText}"
-                                                       FontSize="12"
+                                                       Classes="row-hint"
                                                        TextWrapping="Wrap"
                                                        Foreground="{DynamicResource Nx.TextMuted}" />
                                             <TextBlock Text="{Binding LastActiveText}"
-                                                       FontSize="12"
+                                                       Classes="row-hint"
                                                        TextWrapping="Wrap"
                                                        Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
                                         <Button Grid.Column="2"
-                                                Classes="deviceSignOut"
+                                                Classes="deviceSignOut tap secondary"
                                                 VerticalAlignment="Center"
                                                 IsVisible="{Binding ShowsSignOut}"
                                                 IsEnabled="{Binding IsIdle}"
@@ -86,18 +84,16 @@
                                                 Padding="14,7"
                                                 CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                                 FontSize="12.5"
-                                                FontWeight="SemiBold"
-                                                Background="{DynamicResource Nx.SurfacePill}"
-                                                Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                FontWeight="SemiBold" />
                                     </Grid>
 
                                     <StackPanel Spacing="6" IsVisible="{Binding IsConfirming}">
                                         <TextBlock Text="{Binding L.SettingsDeviceConfirm}"
-                                                   FontSize="12.5"
+                                                   Classes="field-label"
                                                    TextWrapping="Wrap"
                                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                                         <WrapPanel>
-                                            <Button Classes="deviceConfirm"
+                                            <Button Classes="deviceConfirm tap"
                                                     Command="{Binding ConfirmCommand}"
                                                     Content="{Binding L.SettingsDeviceSignOut}"
                                                     Margin="0,0,8,0"
@@ -107,7 +103,7 @@
                                                     FontWeight="SemiBold"
                                                     Background="{DynamicResource Nx.SurfacePill}"
                                                     Foreground="{DynamicResource Nx.Danger}" />
-                                            <Button Classes="deviceCancel"
+                                            <Button Classes="deviceCancel tap"
                                                     Command="{Binding CancelCommand}"
                                                     Content="{Binding L.CancelButton}"
                                                     Padding="14,7"
@@ -120,7 +116,7 @@
 
                                     <TextBlock IsVisible="{Binding HasError}"
                                                Text="{Binding L.SettingsDeviceSignOutFailed}"
-                                               FontSize="12.5"
+                                               Classes="field-label"
                                                TextWrapping="Wrap"
                                                Foreground="{DynamicResource Nx.Danger}" />
                                 </StackPanel>
@@ -129,7 +125,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
 
-                <Button x:Name="SignOutOtherDevicesButton"
+                <Button Classes="tap secondary" x:Name="SignOutOtherDevicesButton"
                         IsVisible="{Binding ShowsSignOutOthers}"
                         IsEnabled="{Binding IsIdle}"
                         Command="{Binding AskOthersCommand}"
@@ -137,17 +133,15 @@
                         Padding="14,8"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         FontSize="13"
-                        FontWeight="SemiBold"
-                        Background="{DynamicResource Nx.SurfacePill}"
-                        Foreground="{DynamicResource Nx.TextPrimary}" />
+                        FontWeight="SemiBold" />
 
                 <StackPanel Spacing="6" IsVisible="{Binding IsConfirmingOthers}">
                     <TextBlock Text="{Binding L.SettingsDevicesConfirmOthers}"
-                               FontSize="12.5"
+                               Classes="field-label"
                                TextWrapping="Wrap"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
                     <WrapPanel>
-                        <Button x:Name="ConfirmSignOutOtherDevicesButton"
+                        <Button Classes="tap" x:Name="ConfirmSignOutOtherDevicesButton"
                                 Command="{Binding SignOutOthersCommand}"
                                 Content="{Binding L.SettingsDevicesSignOutOthers}"
                                 Margin="0,0,8,0"
@@ -157,7 +151,7 @@
                                 FontWeight="SemiBold"
                                 Background="{DynamicResource Nx.SurfacePill}"
                                 Foreground="{DynamicResource Nx.Danger}" />
-                        <Button x:Name="CancelSignOutOtherDevicesButton"
+                        <Button Classes="tap" x:Name="CancelSignOutOtherDevicesButton"
                                 Command="{Binding CancelOthersCommand}"
                                 Content="{Binding L.CancelButton}"
                                 Padding="14,7"

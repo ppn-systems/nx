@@ -146,7 +146,8 @@ internal static class StaffRecordSql
                COALESCE(r.email, ''), COALESCE(r.employee_code, ''), COALESCE(r.position, ''), COALESCE(r.department, ''),
                r.leaving_date,
                {ContractExpiryExpression} AS contract_expiry,
-               CASE WHEN r.id IS NULL THEN NULL ELSE {MissingExpression} END AS missing
+               CASE WHEN r.id IS NULL THEN NULL ELSE {MissingExpression} END AS missing,
+               m.avatar_object_id
         FROM page p
         CROSS JOIN (SELECT $4::date AS today) d
         LEFT JOIN staff_record r ON r.organization_id = $1 AND r.id = p.record_id

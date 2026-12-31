@@ -61,4 +61,8 @@ public sealed partial class PersonRowWire
     /// <summary>Fields of the legal minimum that are lacking; all of them without a record.</summary>
     [SerializeOrder(11)]
     public StaffMissingFields Missing { get; set; }
+
+    /// <summary>Picture the account's member set of themselves; empty for none or no account.</summary>
+    [SerializeOrder(12)]
+    public Guid AccountAvatarObjectId { get; set; }
 }

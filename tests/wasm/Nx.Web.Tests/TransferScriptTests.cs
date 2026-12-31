@@ -30,6 +30,12 @@ public sealed class TransferScriptTests
 
     private static object Step(string type) => new { type };
 
+    private static object Picture(string url = Link, string origin = Origin) => new { type = "fetchPicture", url, origin };
+
+    private static object Respond(string contentType) => new { type = "respond", status = 200, contentType };
+
+    private static object Chunk(int bytes) => new { type = "chunk", bytes };
+
     private static object Answer(int status, string? responseURL = null) => new { type = "answer", status, responseURL };
 
     private static object Advance(long ms) => new { type = "advance", ms };
@@ -309,5 +315,52 @@ public sealed class TransferScriptTests
     {
         Assert.Equal(["failed"], Node(Image(), Step("refuse")).Results);
         Assert.Equal(["failed"], Node(Image(), new { type = "respond", status = 200, contentType = "image/png" }, Advance(60_000)).Results);
+    }
+
+    [Fact]
+    public void Picture_GivesTheBytes_WhateverTypeTheStoreSays_AndReadsNoCache()
+    {
+        Run run = Node(Picture(), Respond("text/html"), Chunk(10), Chunk(5), Step("end"));
+
+        Assert.Equal(["15"], run.Results);
+        Sent sent = Assert.Single(run.Requests);
+        Assert.Equal(("no-store", "omit", "error"), (sent.Cache, sent.Credentials, sent.Redirect));
+    }
+
+    [Fact]
+    public void Picture_AboveTenMegabytes_IsStopped()
+    {
+        Run run = Node(Picture(), Respond("image/png"), Chunk(10 * 1024 * 1024), Chunk(1));
+
+        Assert.Equal(["too-large"], run.Results);
+        Assert.True(Assert.Single(run.Requests).Aborted);
+    }
+
+    [Fact]
+    public void Picture_ThatOnlyTrickles_IsGivenUpAfterTwoMinutes()
+    {
+        Run run = Node(Picture(), Respond("image/png"), Advance(50_000), Chunk(1), Advance(50_000), Chunk(1), Advance(20_000));
+
+        Assert.Equal(["failed"], run.Results);
+        Assert.True(Assert.Single(run.Requests).Aborted);
+        Assert.Equal(0, run.Timers);
+    }
+
+    [Fact]
+    public void Picture_FromAnotherOrigin_SendsNothing()
+    {
+        Run run = Node(Picture("https://elsewhere.example.com/key"), Picture(origin: string.Empty));
+
+        Assert.Equal(["foreign", "foreign"], run.Results);
+        Assert.Empty(run.Requests);
+    }
+
+    [Fact]
+    public void StoppingThePictures_LeavesAnotherTransferRunning()
+    {
+        Run run = Node(Picture(), Upload(), new { type = "stop", group = "picture" }, Step("sent"), Answer(200));
+
+        Assert.Equal(["stopped", "ok"], run.Results);
+        Assert.True(run.Requests[0].Aborted);
     }
 }

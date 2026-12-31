@@ -2,6 +2,7 @@
 @inject TimeProvider Time
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
+@inject PortraitLoader Portraits
 @using Nx.Contracts.Common
 @using Nx.Contracts.Identity.Members
 @using Nx.Socket.Identity
@@ -13,7 +14,16 @@
 {
     <a class="back-link" href="@AccountChecks.Address(AccountCheck.All)">@L["Member_Back"]</a>
     <div class="page-header">
-        <h1>@Heading</h1>
+        <div class="page-header__who">
+            @if (_page is { State: MemberPageState.Ready, Member: { } person })
+            {
+                <span id="person-head" class="portrait-head">
+                    <PersonPortrait Head="true" Large="true" Member="person.MemberId" Name="@person.DisplayName" />
+                </span>
+                <PortraitWatch For="person-head" />
+            }
+            <h1>@Heading</h1>
+        </div>
     </div>
 }
 
@@ -260,6 +270,7 @@
 
     protected override async Task ReloadAsync()
     {
+        Portraits.Refresh();
         if (_page is not null)
         {
             await _page.LoadAsync(StateHasChanged);

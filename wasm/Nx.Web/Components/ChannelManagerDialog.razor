@@ -2,6 +2,7 @@
 @inject ToastService Toasts
 @inject IStringLocalizer<Strings> L
 @using Nx.Socket.Identity
+@using Nx.Web.ViewModels.Text
 
 @if (Picker is { IsOpen: true, Target: { } target })
 {
@@ -35,7 +36,7 @@
                             bool selected = id == Picker.SelectedMemberId;
                             <label class="@("pick" + (selected ? " is-selected" : string.Empty))" @key="id">
                                 <input type="radio" name="channel-manager" checked="@selected" disabled="@Picker.IsBusy" @onchange="() => Picker.Select(id)" />
-                                <span class="avatar" aria-hidden="true">@ChannelManagerPicker.Initials(member.DisplayName)</span>
+                                <span class="avatar" aria-hidden="true">@PersonInitials.Of(member.DisplayName)</span>
                                 <span class="pick__text">
                                     <span class="pick__name">@member.DisplayName</span>
                                     <span class="pick__email">@member.Email</span>

@@ -5,6 +5,7 @@
 @inject TimeProvider Time
 @inject StaffReminderWatch Reminders
 @inject IStringLocalizer<Strings> L
+@inject PortraitLoader Portraits
 @inject IFileTransfer Transfer
 @inject StorageOptions Storage
 @using Nx.Web.ViewModels.Abstractions
@@ -33,7 +34,16 @@
     {
         <a class="back-link staff-back" href="@("members" + ListQuery)">@L["Staff_Back"]</a>
         <div class="page-header">
-            <h1>@(_screen.Record?.Personal.Name ?? L["Staff_Record"].Value)</h1>
+            <div class="page-header__who">
+                @if (_screen.Record is { } person)
+                {
+                    <span id="person-head" class="portrait-head">
+                        <PersonPortrait Head="true" Large="true" Member="person.AccountMemberId" Name="@person.Personal.Name" />
+                    </span>
+                    <PortraitWatch For="person-head" />
+                }
+                <h1>@(_screen.Record?.Personal.Name ?? L["Staff_Record"].Value)</h1>
+            </div>
             <div class="page-header__actions">
                 @if (_screen.CanManage && _screen.Files?.IsRunning != true && _screen.Record is { } shown)
                 {
@@ -196,6 +206,7 @@
 
     protected override async Task ReloadAsync()
     {
+        Portraits.Refresh();
         if (RecordId != Guid.Empty)
         {
             await _screen!.LoadAsync(RecordId);
