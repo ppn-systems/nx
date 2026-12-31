@@ -29,6 +29,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     private readonly Func<CancellationToken, Task> _onMembersAdded;
     private readonly Func<Guid, ConversationRoomItem?> _findRoom;
     private readonly MemberCandidates _members;
+    private readonly Func<ConversationRoomItem, bool>? _mayAdd;
     private Guid _openedFor;
 
     /// <summary>Initializes a new <see cref="AddRoomMembersModalViewModel"/>.</summary>
@@ -41,6 +42,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
     /// <param name="joinedMembers">Returns the members already in the active room.</param>
     /// <param name="onMembersAdded">Invoked after the members were added successfully.</param>
     /// <param name="time">Clock of the search delay; the system clock when null.</param>
+    /// <param name="mayAdd">True while the caller may add members to a room; always, when null.</param>
     public AddRoomMembersModalViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
@@ -50,7 +52,8 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         Func<Guid> selfMemberId,
         Func<IReadOnlyList<ConversationMemberItem>> joinedMembers,
         Func<CancellationToken, Task> onMembersAdded,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Func<ConversationRoomItem, bool>? mayAdd = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -68,6 +71,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         _selfMemberId = selfMemberId;
         _joinedMembers = joinedMembers;
         _onMembersAdded = onMembersAdded;
+        _mayAdd = mayAdd;
         this.Notice = new ActionNotice(localization);
         _members = new MemberCandidates(this.UpdateSelectedCount);
         this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
@@ -164,9 +168,11 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
         }
 
         int turn = this.Notice.Turn;
-        bool stillOffered = _findRoom(roomId) is { Kind: ConversationKind.PublicChannel or ConversationKind.PrivateChannel };
+        // Also when the command is called after the right went away and the dialog closed.
+        ConversationRoomItem? room = _findRoom(roomId) is { Kind: ConversationKind.PublicChannel or ConversationKind.PrivateChannel } found ? found : null;
+        OpStatus refusal = room is null ? OpStatus.NotFound : _mayAdd?.Invoke(room) == false ? OpStatus.Forbidden : OpStatus.Ok;
         if (!await this.Notice
-                .RunAsync(() => stillOffered ? _session.AddRoomMembersAsync(roomId, toAdd, ct) : Task.FromResult(OpStatus.NotFound))
+                .RunAsync(() => refusal == OpStatus.Ok ? _session.AddRoomMembersAsync(roomId, toAdd, ct) : Task.FromResult(refusal))
                 .ConfigureAwait(true))
         {
             return;

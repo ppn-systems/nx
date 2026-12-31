@@ -6,6 +6,16 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.EditRoomProfileModalView"
              x:DataType="rooms:EditRoomProfileModalViewModel">
+    <UserControl.Styles>
+        <!-- A name that cannot be changed here looks it, also under the pointer and with the focus. -->
+        <Style Selector="TextBox.locked /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource Nx.SurfacePill}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
+        </Style>
+        <Style Selector="TextBox.locked">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        </Style>
+    </UserControl.Styles>
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" behaviors:DialogBehavior.Confirm="{Binding SaveCommand}"
             behaviors:DialogBehavior.CloseOnTapBeside="True">
         <Border MaxWidth="400"
@@ -48,7 +58,10 @@
                     </Grid>
                     <StackPanel Spacing="6">
                         <TextBlock Text="{Binding L.EditGroupNameLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
-                        <TextBox Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomName}" />
+                        <TextBox x:Name="GroupNameBox" Text="{Binding Name, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.RoomName}"
+                                 IsReadOnly="{Binding IsNameLocked}" Classes.locked="{Binding IsNameLocked}"
+                                 AutomationProperties.Name="{Binding L.EditGroupNameLabel}" AutomationProperties.HelpText="{Binding NameHelpText}" />
+                        <TextBlock x:Name="GroupNameLockedLine" Text="{Binding L.ManagedRoomNameNotice}" IsVisible="{Binding IsNameLocked}" AutomationProperties.AccessibilityView="Raw" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                     </StackPanel>
                     <StackPanel Spacing="6">
                         <TextBlock Text="{Binding L.EditGroupTopicLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />

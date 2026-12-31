@@ -369,7 +369,8 @@ internal static class TimelineEntryProjector
         if (previousRows.GetValueOrDefault(WelcomeKey) is GroupWelcomeEntryViewModel welcome
             && welcome.Title == room.Title
             && welcome.ColorIndex == room.AvatarColorIndex
-            && welcome.InvitePrompt == invite)
+            && welcome.InvitePrompt == invite
+            && (welcome.InviteCommand is null) == (context.OpenInviteMembers is null))
         {
             welcome.AvatarBytes = context.RoomAvatarBytes;
             return welcome;

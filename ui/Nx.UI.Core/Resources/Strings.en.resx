@@ -1209,6 +1209,12 @@
   <data name="AddMembersModalTitle" xml:space="preserve">
     <value>Add members</value>
   </data>
+  <data name="ManagedRoomMembersNotice" xml:space="preserve">
+    <value>This group follows an organization unit. Its members are managed in the admin portal.</value>
+  </data>
+  <data name="ManagedRoomNameNotice" xml:space="preserve">
+    <value>The group takes its name from the unit; change it in the admin portal.</value>
+  </data>
   <data name="AddMembersSearchPlaceholder" xml:space="preserve">
     <value>Enter name to find colleagues</value>
   </data>
