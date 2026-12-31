@@ -224,6 +224,8 @@ public sealed class DesktopShellHeadlessTests
             AppShellViewModel shell = this.CreateShell(notifier, store);
             await using (shell.ConfigureAwait(true))
             {
+                // As the app does at a start: nothing is saved before the stored preferences are loaded.
+                await shell.Settings.LoadAsync().ConfigureAwait(true);
                 Window window = Open();
                 using DesktopShell desktop = DesktopShell.Attach(Application.Current!, window, shell, Substitute.For<IClassicDesktopStyleApplicationLifetime>(), hasTray: true, activatable: null, instance: null);
 
@@ -390,6 +392,7 @@ public sealed class DesktopShellHeadlessTests
             AppShellViewModel shell = this.CreateShell(preferences: store);
             await using (shell.ConfigureAwait(true))
             {
+                await shell.Settings.LoadAsync().ConfigureAwait(true);
                 GeneralSettingsView view = new() { DataContext = shell.Settings };
                 Window window = HeadlessWindows.Track(new Window { Width = 600, Height = 600, Content = view });
                 window.Show();
