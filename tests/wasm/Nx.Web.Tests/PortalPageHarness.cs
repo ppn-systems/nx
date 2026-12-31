@@ -13,6 +13,7 @@ using Microsoft.JSInterop;
 using Nx.Web.Pages;
 using Nx.Web.ViewModels.Abstractions;
 using Nx.Web.ViewModels.Configuration;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
@@ -44,6 +45,7 @@ internal static class PortalPageHarness
         _ = services.AddSingleton(time);
         _ = services.AddSingleton(js);
         _ = services.AddSingleton(navigation);
+        _ = services.AddSingleton(new PageFolds());
         // The page's browser services are internal to the portal; the container can still build them.
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);

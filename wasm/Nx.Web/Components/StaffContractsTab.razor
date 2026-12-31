@@ -4,14 +4,14 @@
 
 @if (Screen.Record is { } record)
 {
-    <section class="card stack">
-        <div class="card__head">
-            <h2>@L["Staff_Contracts"]</h2>
+    <Fold Kind="staff.contracts" Title="@L["Staff_Contracts"]" Empty="record.Contracts.Count == 0" Count="record.Contracts.Count" Rows="record.Contracts.Count">
+        <Actions>
             @if (Screen.CanManage)
             {
                 <button id="staff-contract-add" type="button" class="btn btn--secondary btn--sm" disabled="@Full(record)" @onclick="() => Screen.EditContract()">@L["Staff_Contract_Add"]</button>
             }
-        </div>
+        </Actions>
+        <Newest Context="take">
         @if (record.Contracts.Count == 0)
         {
             <p class="section-none">@L["Staff_Contracts_Empty"]</p>
@@ -33,7 +33,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (StaffContract row in Ordered(record))
+                    @foreach (StaffContract row in Ordered(record).Take(take))
                     {
                         bool annex = row.ContractRowId != Guid.Empty;
                         <tr @key="row.RowId">
@@ -60,11 +60,14 @@
             </table>
         </div>
         }
+        </Newest>
+        <ChildContent>
         @if (Screen.CanManage && Full(record))
         {
             <p class="field__help">@L["Staff_Limit_Contracts"]</p>
         }
-    </section>
+        </ChildContent>
+    </Fold>
     <StaffRowDialog Screen="Screen" />
 }
 

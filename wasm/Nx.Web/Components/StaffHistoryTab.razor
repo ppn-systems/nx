@@ -5,14 +5,14 @@
 
 @if (Screen.Record is { } record)
 {
-    <section class="card stack">
-        <div class="card__head">
-            <h2>@L["Staff_Events"]</h2>
+    <Fold Kind="staff.events" Title="@L["Staff_Events"]" Empty="record.Events.Count == 0" Count="record.Events.Count" Rows="record.Events.Count">
+        <Actions>
             @if (Screen.CanManage)
             {
                 <button id="staff-event-add" type="button" class="btn btn--secondary btn--sm" disabled="@(record.Events.Count >= StaffLimits.MaxEvents)" @onclick="() => Screen.EditEvent()">@L["Staff_Event_Add"]</button>
             }
-        </div>
+        </Actions>
+        <Newest Context="take">
         @if (record.Events.Count == 0)
         {
             <p class="section-none">@L["Staff_Events_Empty"]</p>
@@ -33,7 +33,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (StaffEvent row in record.Events.OrderByDescending(static r => r.Date))
+                    @foreach (StaffEvent row in record.Events.OrderByDescending(static r => r.Date).Take(take))
                     {
                         <tr @key="row.RowId">
                             <td class="cell-name">@StaffDates.Show(row.Date)</td>
@@ -52,20 +52,23 @@
             </table>
         </div>
         }
+        </Newest>
+        <ChildContent>
         @if (Screen.CanManage && record.Events.Count >= StaffLimits.MaxEvents)
         {
             <p class="field__help">@L["Staff_Limit_Events"]</p>
         }
-    </section>
+        </ChildContent>
+    </Fold>
 
-    <section class="card stack">
-        <div class="card__head">
-            <h2>@L["Staff_Years"]</h2>
+    <Fold Kind="staff.years" Title="@L["Staff_Years"]" Empty="record.Years.Count == 0" Count="record.Years.Count" Rows="record.Years.Count">
+        <Actions>
             @if (Screen.CanManage)
             {
                 <button id="staff-year-add" type="button" class="btn btn--secondary btn--sm" disabled="@(record.Years.Count >= StaffLimits.MaxYears)" @onclick="() => Screen.EditYear()">@L["Staff_Year_Add"]</button>
             }
-        </div>
+        </Actions>
+        <Newest Context="take">
         @if (record.Years.Count == 0)
         {
             <p class="section-none">@L["Staff_Years_Empty"]</p>
@@ -86,7 +89,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (StaffYear row in record.Years.OrderByDescending(static r => r.Year))
+                    @foreach (StaffYear row in record.Years.OrderByDescending(static r => r.Year).Take(take))
                     {
                         <tr @key="row.RowId">
                             <td class="cell-name">@row.Year</td>
@@ -105,11 +108,14 @@
             </table>
         </div>
         }
+        </Newest>
+        <ChildContent>
         @if (Screen.CanManage && record.Years.Count >= StaffLimits.MaxYears)
         {
             <p class="field__help">@L["Staff_Limit_Years"]</p>
         }
-    </section>
+        </ChildContent>
+    </Fold>
 
     @if (Screen.Leaving is { } form)
     {
@@ -145,15 +151,16 @@
     }
     else
     {
-        <section id="staff-leaving" class="card stack">
-            <div class="card__head">
-                <h2>@L["Staff_Leaving"]</h2>
+        bool notLeft = record.Leaving.Date == 0 && record.Leaving.Reason.Length == 0;
+        <Fold Kind="staff.leaving" Id="staff-leaving" Title="@L["Staff_Leaving"]" Empty="notLeft">
+            <Actions>
                 @if (Screen.CanManage)
                 {
                     <button id="staff-leaving-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditLeaving">@L[record.Leaving.Date == 0 ? "Staff_Leaving_Record" : "Staff_Leaving_Correct"]</button>
                 }
-            </div>
-            @if (record.Leaving.Date == 0 && record.Leaving.Reason.Length == 0)
+            </Actions>
+            <ChildContent>
+            @if (notLeft)
             {
                 <p class="section-none">@L["Staff_NotLeft"]</p>
             }
@@ -164,7 +171,8 @@
                 <StaffFact Label="@L["Staff_LeavingReason"]" Value="@record.Leaving.Reason" />
             </dl>
             }
-        </section>
+            </ChildContent>
+        </Fold>
     }
 
     @if (Screen.OffersEmptyContacts && Screen.CanManage)

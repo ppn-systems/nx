@@ -81,9 +81,10 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
     .crm-bar__due { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
     .crm-bar__due button { flex: 1 0 auto; padding-inline: var(--space-3); white-space: nowrap; }
     /* On a phone the search and "Lọc" share a line, and the bar stands close, so that the customers show sooner. */
-    .crm-bar { gap: var(--space-2); margin-bottom: var(--space-2); }
+    .crm-bar { gap: var(--space-2); }
+    /* A phone shows no title here, only the choice of view: it and the bar belong together. */
+    .page-header:has(+ .crm-bar) { margin-bottom: var(--space-4); }
     .crm-bar .field--search { flex: 1 1 calc(100% - 7rem); }
-    .page-header:has(+ .crm-bar) { margin-bottom: var(--space-3); }
     .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
     .board__col:not(.board__col--shown) { display: none; }
 }
