@@ -12,7 +12,6 @@ using System.Threading.Tasks;
 using Amazon.S3;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -137,19 +136,6 @@ public sealed class MediaRehosterTests
     }
 
     [Fact]
-    public async Task FailedInsert_IsATransientResult_NotAnException()
-    {
-        _ = _media.InsertOmniMediaObjectAsync(Arg.Any<OrganizationId>(), Arg.Any<StorageObjectRecord>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new DatabaseException(null));
-
-        MediaRehostResult result = await this.Rehoster(Serving(MediaBytes.Png)).RehostAsync(this.Request(), default).ConfigureAwait(true);
-
-        Assert.Equal(MediaDownloadFailure.Transport, result.Failure);
-        Assert.True(result.IsTransient);
-        Assert.Equal(Guid.Empty, result.ObjectId);
-    }
-
-    [Fact]
     public async Task Logs_NeverContainTheUrlFileNameOrBytes()
     {
         _ = await this.Rehoster(Serving(MediaBytes.Pdf)).RehostAsync(this.Request(MediaFamily.Any, "secret-name.pdf"), default).ConfigureAwait(true);
@@ -241,6 +227,8 @@ public sealed class MediaRehosterTests
         MediaRehostResult result = await this.RehostPngAsync().ConfigureAwait(true);
 
         Assert.Equal(MediaDownloadFailure.Transport, result.Failure);
+        Assert.True(result.IsTransient);
+        Assert.Equal(Guid.Empty, result.ObjectId);
         _ = Assert.Single(_blobs.Objects);
         Assert.Contains(_logger.Lines, l => l.Contains(sent!.Id.Value.ToString(), StringComparison.Ordinal)
             && l.Contains(_organization.Value.ToString(), StringComparison.Ordinal));
