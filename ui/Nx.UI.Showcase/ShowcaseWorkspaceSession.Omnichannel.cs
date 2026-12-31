@@ -91,15 +91,17 @@ public sealed partial class ShowcaseWorkspaceSession
     }
 
     /// <inheritdoc />
-    /// <remarks>Never raised: the offline showcase grants everything.</remarks>
-    public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged
-    {
-        add { }
-        remove { }
-    }
+    public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;
 
     /// <inheritdoc />
-    public OmnichannelPermissionSet OmnichannelPermissions => OmnichannelPermissionSet.All;
+    public OmnichannelPermissionSet OmnichannelPermissions { get; private set; } = OmnichannelPermissionSet.All;
+
+    /// <summary>Gives the member these rights to customer conversations, as an admin would while the app is open.</summary>
+    public void SetOmnichannelPermissions(OmnichannelPermissionSet permissions)
+    {
+        this.OmnichannelPermissions = permissions;
+        this.OmnichannelPermissionsChanged?.Invoke(permissions);
+    }
 
     /// <inheritdoc />
     public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)

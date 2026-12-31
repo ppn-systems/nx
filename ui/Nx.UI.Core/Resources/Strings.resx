@@ -1863,6 +1863,12 @@
   <data name="MobileTabMe" xml:space="preserve">
     <value>Cá nhân</value>
   </data>
+  <data name="MobileMeContactsSubtitle" xml:space="preserve">
+    <value>Bạn bè, nhóm và lời mời</value>
+  </data>
+  <data name="ContactsSearchPlaceholder" xml:space="preserve">
+    <value>Tìm trong danh bạ</value>
+  </data>
   <data name="MobileMeWorkspaceTitle" xml:space="preserve">
     <value>Không gian làm việc</value>
   </data>

@@ -1863,6 +1863,12 @@
   <data name="MobileTabMe" xml:space="preserve">
     <value>Me</value>
   </data>
+  <data name="MobileMeContactsSubtitle" xml:space="preserve">
+    <value>Friends, groups and requests</value>
+  </data>
+  <data name="ContactsSearchPlaceholder" xml:space="preserve">
+    <value>Search contacts</value>
+  </data>
   <data name="MobileMeWorkspaceTitle" xml:space="preserve">
     <value>Workspaces</value>
   </data>
