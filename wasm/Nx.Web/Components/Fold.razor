@@ -1,0 +1,157 @@
+@implements IDisposable
+@inject PageFolds Folds
+@inject IStringLocalizer<Strings> L
+
+@* A part that folds. Folding only hides what is drawn: nothing is asked for, and nothing is thrown away. *@
+
+<section id="@Id" class="@("fold " + (Plain ? "stack stack--sm" : "card " + Class))" aria-labelledby="@HeadId">
+    <div class="@(Plain ? "page-header section-title fold__head" : "card__head")">
+        <h2 id="@HeadId" tabindex="@(Plain ? "-1" : null)" @ref="_heading">
+            @if (Empty)
+            {
+                @Title
+            }
+            else
+            {
+                <button type="button" class="fold__toggle" aria-expanded="@(Folded ? "false" : "true")" aria-controls="@BodyId" aria-disabled="@(Needs ? "true" : null)" @onclick="Toggle">
+                    <span class="fold__arrow" aria-hidden="true"></span>
+                    <span>@Title</span>
+                </button>
+            }
+        </h2>
+        @if (Count is > 0)
+        {
+            <span class="fold__count">@Count</span>
+        }
+        @if (Actions is not null)
+        {
+            @* Pressing an action shows the part it works on. *@
+            <div class="cluster fold__actions" @onclick="Open">@Actions</div>
+        }
+    </div>
+    <div id="@BodyId" class="fold__body" hidden="@Folded">
+        @if (Newest is not null)
+        {
+            @Newest(_all ? int.MaxValue : First)
+            @if (!_all && Rows > First)
+            {
+                <div><button type="button" class="btn btn--link btn--sm act-more" @onclick="() => _all = true">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Fold_More"].Value, Rows - First)</button></div>
+            }
+        }
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    /// <summary>How many rows of a long list are shown before "more".</summary>
+    private const int First = 5;
+
+    private ElementReference _heading;
+    private bool _all;
+    private bool _empty;
+    private bool _wasFolded;
+
+    /// <summary>The kind of part, which the fold is remembered by. Never anything about the person it shows.</summary>
+    [Parameter, EditorRequired] public string Kind { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    [Parameter] public string? Id { get; set; }
+
+    [Parameter] public string? TitleId { get; set; }
+
+    /// <summary>The layout of the card.</summary>
+    [Parameter] public string Class { get; set; } = "stack";
+
+    /// <summary>A heading and what is under it, without a card.</summary>
+    [Parameter] public bool Plain { get; set; }
+
+    /// <summary>The number of things inside, for a list.</summary>
+    [Parameter] public int? Count { get; set; }
+
+    /// <summary>Nothing to fold: the heading and one line.</summary>
+    [Parameter] public bool Empty { get; set; }
+
+    /// <summary>Something inside needs the reader: a form being edited, or an error.</summary>
+    [Parameter] public bool Needs { get; set; }
+
+    [Parameter] public bool FoldedAtFirst { get; set; }
+
+    [Parameter] public RenderFragment? Actions { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>A long list, newest first, which is given the number of rows to show.</summary>
+    [Parameter] public RenderFragment<int>? Newest { get; set; }
+
+    /// <summary>The number of rows of <see cref="Newest"/> that are loaded.</summary>
+    [Parameter] public int Rows { get; set; }
+
+    /// <summary>After the part was folded.</summary>
+    [Parameter] public EventCallback OnFold { get; set; }
+
+    [CascadingParameter] public FoldGroup? Group { get; set; }
+
+    /// <summary>Gets a value indicating whether the part can be folded.</summary>
+    public bool Foldable => !Empty;
+
+    private bool Folded => !Empty && !Needs && Folds.IsFolded(Kind, FoldedAtFirst);
+
+    private string HeadId => TitleId ?? "fold-" + Kind.Replace('.', '-');
+
+    private string BodyId => HeadId + "-body";
+
+    /// <summary>Puts the focus on the heading of a plain part.</summary>
+    public ValueTask FocusAsync() => _heading.FocusAsync();
+
+    protected override void OnInitialized()
+    {
+        _empty = Empty;
+        _wasFolded = Folded;
+        Folds.Changed += OnFoldsChanged;
+        Group?.Add(this);
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_empty != Empty)
+        {
+            _empty = Empty;
+            Group?.Refresh();
+        }
+    }
+
+    private void Toggle()
+    {
+        if (!Needs)
+        {
+            Folds.Set(!Folded, Kind);
+        }
+    }
+
+    private void Open()
+    {
+        if (Folded)
+        {
+            Folds.Set(false, Kind);
+        }
+    }
+
+    private void OnFoldsChanged() => _ = InvokeAsync(async () =>
+    {
+        bool folded = Folded;
+        bool became = folded && !_wasFolded;
+        _wasFolded = folded;
+        StateHasChanged();
+        if (became)
+        {
+            await OnFold.InvokeAsync();
+        }
+    });
+
+    public void Dispose()
+    {
+        Folds.Changed -= OnFoldsChanged;
+        Group?.Remove(this);
+    }
+}

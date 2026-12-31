@@ -1,7 +1,7 @@
 /* Lists: tables (below 900 px each row is a card), the filter bar, states, badges and message strips. */
 
-.table-wrap { overflow-x: auto; background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
-.card .table-wrap { border-radius: var(--radius); margin-bottom: var(--space-4); box-shadow: none; }
+.table-wrap { overflow-x: auto; background: var(--surface-1); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); margin-bottom: var(--space-4); box-shadow: var(--shadow-card); }
+.card .table-wrap { border-radius: var(--radius); box-shadow: none; }
 table.grid { width: 100%; border-collapse: separate; border-spacing: 0; }
 table.grid th, table.grid td { padding: 10px var(--space-4); text-align: left; vertical-align: middle; }
 table.grid thead th { background: var(--state-hover); border-bottom: 1px solid var(--border-subtle); color: var(--text-secondary); font-size: var(--text-label); font-weight: 600; white-space: nowrap; }

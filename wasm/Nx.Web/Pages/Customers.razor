@@ -10,6 +10,12 @@
 @using Nx.Contracts.Omnichannel.Deals
 @using Nx.Socket.Omnichannel
 
+@* The customers who have a task and no step stand in no column: their list is behind the board. *@
+@if (!_isBook && View.ShowsList)
+{
+    <button id="crm-list-back" type="button" class="back-link" @onclick="() => Show(false)">@L["Crm_Board"]</button>
+}
+
 <div class="page-header">
     <h1>@L["Nav_Customers"]</h1>
     <div class="page-header__actions">
@@ -26,12 +32,6 @@
 }
 else
 {
-
-@* The customers who have a task and no step stand in no column: their list is behind the board. *@
-@if (View.ShowsList)
-{
-    <div><button id="crm-list-back" type="button" class="back-link" @onclick="() => Show(false)">@L["Crm_Board"]</button></div>
-}
 
 <CustomerFilterBar ButtonId="crm-more-filters" PanelId="crm-filter-panel" @bind-Open="_filtering" Count="Chips.Count" Chips="Chips" OnClear="() => Ask(View.Query with { StageId = Guid.Empty, Mine = false })">
     <Start>

@@ -13,11 +13,12 @@
 
 <NavigationLock ConfirmExternalNavigation="LeavingLosesInput" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
 
-<form id="settings-form" class="stack stack--lg form-column" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate autocomplete="off">
+<form id="settings-form" class="stack form-column" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate autocomplete="off">
+    <FoldGroup>
     @if (_screen.CanManage)
     {
-        <section class="card stack stack--sm" aria-labelledby="settings-identity-title">
-            <h2 id="settings-identity-title">@L["Settings_Section_Identity"]</h2>
+        <Fold Kind="settings.identity" Title="@L["Settings_Section_Identity"]" TitleId="settings-identity-title" Class="stack stack--sm"
+              Needs="NameDirty || _screen.NameErrorKey is not null || _logo.ErrorKey is not null || _logo.IsBusy">
             <div class="field">
                 <label class="field__label" for="settings-name">@L["Settings_Name_Label"]</label>
                 <input id="settings-name" type="text" autocomplete="organization" maxlength="@OrganizationSettingsScreen.MaxNameLength" aria-describedby="settings-name-help" value="@(_name ?? Session.OrganizationName)" @oninput="OnNameInput" />
@@ -62,11 +63,11 @@
                     }
                 }
             </div>
-        </section>
+        </Fold>
     }
 
-    <section class="card stack stack--sm" aria-labelledby="settings-chat-title">
-        <h2 id="settings-chat-title">@L["Settings_Section_Chat"]</h2>
+    <Fold Kind="settings.chat" Title="@L["Settings_Section_Chat"]" TitleId="settings-chat-title" Class="stack stack--sm"
+          Needs="_screen.SaveErrorKey is not null || _screen.LoadErrorKey is not null">
         @if (_screen.IsLoaded)
         {
             <label class="check check--switch"><input @key="_renderVersion" type="checkbox" id="settings-chat-receipts" checked="@_screen.ChatReceiptsEnabled" disabled="@(_screen.IsBusy || !_screen.CanManage)" @onchange="OnChatReceiptsChanged" /><span>@L["Settings_ChatReceipts_Label"]</span></label>
@@ -80,10 +81,10 @@
         {
             <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="1" ErrorKey="@_screen.LoadErrorKey" OnRetry="() => _screen.LoadAsync()" />
         }
-    </section>
+    </Fold>
 
-    <section class="card stack" aria-labelledby="sr-title">
-        <h2 id="sr-title">@L["Settings_Section_SignIn"]</h2>
+    <Fold Kind="settings.signin" Title="@L["Settings_Section_SignIn"]" TitleId="sr-title"
+          Needs="RulesDirty || _rules.SaveErrorKey is not null || _rules.LoadErrorKey is not null">
         @if (_rules.IsLoaded)
         {
             <div class="field">
@@ -126,7 +127,8 @@
         {
             <ListState IsLoading="_rules.LoadErrorKey is null" SkeletonRows="3" ErrorKey="@_rules.LoadErrorKey" OnRetry="() => _rules.LoadAsync()" />
         }
-    </section>
+    </Fold>
+    </FoldGroup>
 
     @if (ShowsSaveBar)
     {

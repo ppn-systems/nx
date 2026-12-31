@@ -152,6 +152,8 @@ public abstract class CrmHarness : IAsyncLifetime
 
     internal FakePortraitScript Portraits { get; } = new();
 
+    internal PageFolds Folds { get; } = new();
+
     private ISocketSession NewSession(string[] permissions)
     {
         ISocketSession session = SessionFactoryFake.NewSession();
@@ -173,6 +175,8 @@ public abstract class CrmHarness : IAsyncLifetime
         _ = services.AddSingleton<NavigationManager>(this.Navigation);
         _ = services.AddSingleton<INavigationInterception>(this.Navigation);
         _ = services.AddSingleton<CrmViewState>();
+        this.Folds.Watch(this.Admin);
+        _ = services.AddSingleton(this.Folds);
         _ = services.AddSingleton(this.Transfer);
         _ = services.AddSingleton(this.Storage);
         _ = services.AddPortraits(this.Portraits);

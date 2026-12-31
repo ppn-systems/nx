@@ -60,6 +60,7 @@ public sealed class MemberDialogsToastTests
         Type toastType = typeof(MemberDialogs).Assembly.GetType("Nx.Web.Services.ToastService", throwOnError: true)!;
         ServiceCollection services = new();
         _ = services.AddLogging().AddLocalization();
+        _ = services.AddSingleton(new PageFolds());
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(toastType);
         using ServiceProvider provider = services.BuildServiceProvider();

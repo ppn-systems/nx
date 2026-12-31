@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -33,6 +34,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-0000000000c1");
     private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-0000000000c2");
     private static readonly DateTimeOffset s_asked = DateTimeOffset.FromUnixTimeMilliseconds(1_700_000_000_000);
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(30);
 
     private static ChannelFriendInviteSnapshot Snapshot(ChannelFriendInviteState state)
         => new(state, ChannelFriendInviteNote.None, 1_700_000_000_000, state == ChannelFriendInviteState.Waiting ? 0 : 1_700_000_001_000);
@@ -94,17 +96,70 @@ public sealed class ChannelFriendInviteSessionServiceTests
             await store.UpsertMessagesAsync(s_room, [Held(ChannelFriendInviteSessionService.Map(Snapshot(ChannelFriendInviteState.Waiting)))]).ConfigureAwait(true);
             long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
             List<ChannelFriendInviteState> raised = [];
-            ChannelFriendInviteSessionService service = new(Substitute.For<IChannelFriendSocketClient>(), store, (_, _, invite) => raised.Add(invite.State));
+            TaskCompletionSource allRaised = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            ChannelFriendInviteSessionService service = new(Substitute.For<IChannelFriendSocketClient>(), store, (_, _, invite) =>
+            {
+                raised.Add(invite.State);
+                if (raised.Count == 3)
+                {
+                    allRaised.SetResult();
+                }
+            });
 
             service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Accepted)));
             service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Waiting)));
             service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.NoLongerOpen)));
+            await allRaised.Task.WaitAsync(s_patience).ConfigureAwait(true);
 
             store = await restart().ConfigureAwait(true);
             Assert.Equal(ChannelFriendInviteState.Accepted, (await StoredAsync(store).ConfigureAwait(true))!.State);
             Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
             Assert.Equal([ChannelFriendInviteState.Accepted, ChannelFriendInviteState.Waiting, ChannelFriendInviteState.NoLongerOpen], raised);
         });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StatesAreRaisedAsTheyArrived_WhenTheFirstWriteEndsLast(bool firstWriteFails)
+    {
+        // No RunContinuationsAsynchronously: completed off the test's context, what waits on a write runs at once.
+        TaskCompletionSource[] writes = [new(), new(), new()];
+        int written = 0;
+        ILocalWorkspaceStore store = Substitute.For<ILocalWorkspaceStore>();
+        _ = store.UpdateFriendInviteAsync(default, default, default!, default).ReturnsForAnyArgs(_ => writes[written++].Task);
+        ConcurrentQueue<ChannelFriendInviteState> raised = new();
+        TaskCompletionSource allRaised = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ChannelFriendInviteSessionService service = new(Substitute.For<IChannelFriendSocketClient>(), store, (_, _, invite) =>
+        {
+            raised.Enqueue(invite.State);
+            if (raised.Count == writes.Length)
+            {
+                allRaised.SetResult();
+            }
+        });
+
+        service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Accepting)));
+        service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Waiting)));
+        service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.NoLongerOpen)));
+        await Task.Run(() =>
+        {
+            writes[2].SetResult();
+            writes[1].SetResult();
+        }).ConfigureAwait(true);
+        Assert.Empty(raised);
+
+        if (firstWriteFails)
+        {
+            writes[0].SetException(new IOException());
+        }
+        else
+        {
+            writes[0].SetResult();
+        }
+
+        await allRaised.Task.WaitAsync(s_patience).ConfigureAwait(true);
+        Assert.Equal([ChannelFriendInviteState.Accepting, ChannelFriendInviteState.Waiting, ChannelFriendInviteState.NoLongerOpen], raised);
+    }
 
     // A row written before cards existed has no such keys at all, which is not the same as an explicit null.
     [Fact]

@@ -402,6 +402,7 @@ public sealed class PageLoadingTests : IAsyncLifetime
         await proxies.LoadAsync().ConfigureAwait(true);
         ComponentCapture components = new();
         ServiceCollection services = new();
+        _ = services.AddSingleton(new PageFolds());
         _ = services.AddLogging();
         _ = services.AddLocalization();
         _ = services.AddSingleton<IComponentActivator>(components);
@@ -662,6 +663,7 @@ public sealed class PageLoadingTests : IAsyncLifetime
     private async Task<string> PickerAsync(ProxyDirectory proxies)
     {
         ServiceCollection services = new();
+        _ = services.AddSingleton(new PageFolds());
         _ = services.AddLogging();
         _ = services.AddLocalization();
         ServiceProvider provider = services.BuildServiceProvider();
