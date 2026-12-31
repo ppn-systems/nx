@@ -47,7 +47,9 @@ public sealed class AuditRow
 
     // The row of links given also stands for links refused: to closed files, or by the hour's limit.
     private string? RefusalSentenceKey()
-        => this.Entry.Action != AuditAction.FileLinksGiven ? null
+        => this.Entry.Action == AuditAction.FileDeleted && Array.Exists(this.Detail, static d => d.Key == "fileLimit")
+            ? "Audit_Sentence_107_Limit"
+            : this.Entry.Action != AuditAction.FileLinksGiven ? null
             : Array.Exists(this.Detail, static d => d.Key == "fileLimit") ? "Audit_Sentence_104_Limit"
             : Array.Exists(this.Detail, static d => d.Key == "refusedCount") ? "Audit_Sentence_104_Refused"
             : null;

@@ -51,7 +51,7 @@ public sealed class AuditTextTests
         Dictionary<string, string> texts = Texts(file);
         string[] keys = [.. AuditText.KnownActions.Select(AuditText.UnnamedSentenceKey).OfType<string>()];
 
-        Assert.Equal(14, keys.Length);
+        Assert.Equal(15, keys.Length);
         Assert.All(keys, key =>
         {
             Assert.False(string.IsNullOrWhiteSpace(texts.GetValueOrDefault(key)), key);
@@ -59,6 +59,18 @@ public sealed class AuditTextTests
         });
         // Switching receipts on or off names no target at all.
         Assert.All(["Audit_Sentence_42", "Audit_Sentence_43"], key => Assert.DoesNotContain("{0}", texts[key], StringComparison.Ordinal));
+    }
+
+    // The row of the hour's limit of deletions names no file and has its own sentence.
+    [Theory]
+    [InlineData("{\"objectId\":\"0198c000-0000-7000-8000-000000000001\",\"sizeBytes\":10}", "Audit_Sentence_107")]
+    [InlineData("{\"fileLimit\":2000}", "Audit_Sentence_107_Limit")]
+    public void DeletedFileRow_TellsTheLimitFromADeletion(string detail, string expected)
+    {
+        AuditEntrySnapshot entry = new(Guid.CreateVersion7(), 0, AuditAction.FileDeleted, Guid.CreateVersion7(), "An", AuditTargetKind.Message, Guid.CreateVersion7(), Guid.CreateVersion7(), "Binh", detail);
+
+        Assert.Equal(expected, new AuditRow(entry).SentenceKey);
+        Assert.All(["Resources/Strings.resx", "Resources/Strings.en.resx"], file => Assert.False(string.IsNullOrWhiteSpace(Texts(file).GetValueOrDefault(expected))));
     }
 
     [Theory]

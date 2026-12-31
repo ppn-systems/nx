@@ -33,6 +33,20 @@ internal static class LibraryWireMapper
         RequestLibraryLinks packet)
         => (service, [.. packet.ObjectIds], packet.Intent);
 
+    public static (IFileDeletionService Service, Guid[] ObjectIds, bool WithCopies) ToDeletionRequest(
+        IFileDeletionService service,
+        DeleteLibraryFiles packet)
+        => (service, [.. packet.ObjectIds], packet.WithCopies);
+
+    public static void Fill(DeleteLibraryFilesReply reply, FileDeletionOutcome outcome)
+    {
+        reply.Status = outcome.Status;
+        reply.Items = [.. outcome.Items.Select(static i => new LibraryDeletionWire { ObjectId = i.ObjectId, Status = i.Status })];
+        reply.CopiesDeleted = outcome.CopiesDeleted;
+        reply.FreedBytes = outcome.FreedBytes;
+        reply.KeptElsewhere = outcome.KeptElsewhere;
+    }
+
     public static void Fill(ListLibraryFilesReply reply, LibraryListOutcome outcome)
     {
         reply.Status = outcome.Status;

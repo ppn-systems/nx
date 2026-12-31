@@ -173,6 +173,7 @@ public sealed class WireHandlerParityTests
         ["FileLibraryHandlers.HandleListLibraryFilesAsync"] = "Typed Forbidden reply; FileLibraryService requires compliance.file.read.",
         ["FileLibraryHandlers.HandleRequestLibraryFiguresAsync"] = "Typed Forbidden reply; FileLibraryService requires compliance.file.read.",
         ["FileLibraryHandlers.HandleRequestLibraryLinksAsync"] = "Typed Forbidden reply; FileLibraryService requires compliance.file.read.",
+        ["FileDeletionHandlers.HandleDeleteLibraryFilesAsync"] = "Typed Forbidden reply; FileDeletionService requires compliance.file.read and compliance.file.delete.",
         ["StaffFileHandlers.HandleListStaffFilesAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read.",
         ["StaffFileHandlers.HandleRequestStaffFileUploadAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and manage.",
         ["StaffFileHandlers.HandleCompleteStaffFileUploadAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and manage.",

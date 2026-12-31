@@ -120,9 +120,15 @@ public sealed class StorageUsageService : IStorageUsageService
                 _time.GetUtcNow(),
                 ct)
             .ConfigureAwait(false);
-        _quota.Forget(context.OrganizationId);
-        _figures.Forget(context.OrganizationId);
+        this.Forget(context.OrganizationId);
         return status;
+    }
+
+    /// <summary>Drops the held figures and quota of an organization, after its stored files changed.</summary>
+    public void Forget(OrganizationId organizationId)
+    {
+        _quota.Forget(organizationId);
+        _figures.Forget(organizationId);
     }
 
     private static IEnumerable<StorageHolderUsage> Named(IReadOnlyList<StorageHolderSum> sums, IReadOnlyDictionary<Guid, string> names)

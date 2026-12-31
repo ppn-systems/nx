@@ -24,4 +24,10 @@ public interface IFileLibrarySocketClient
         IReadOnlyList<Guid> objectIds,
         LibraryLinkIntent intent,
         CancellationToken ct = default);
+
+    /// <summary>Deletes files of chat messages, and their forwarded copies when asked.</summary>
+    Task<LibraryDeletionSnapshot> DeleteAsync(
+        IReadOnlyList<Guid> objectIds,
+        bool withCopies,
+        CancellationToken ct = default);
 }

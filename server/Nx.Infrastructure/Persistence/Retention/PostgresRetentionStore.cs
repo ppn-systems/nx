@@ -94,7 +94,7 @@ public sealed class PostgresRetentionStore : IRetentionStore
             _ = cmd.Parameters.AddWithValue(now.ToUniversalTime());
             _ = cmd.Parameters.AddWithValue(limit);
 
-            int promoted = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            int promoted = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as int? ?? 0;
             await session.CommitAsync(ct).ConfigureAwait(false);
             return promoted;
         }

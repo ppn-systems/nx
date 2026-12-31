@@ -69,12 +69,19 @@ internal static class StorageComposition
         Nx.Abstractions.Storage.IStoredObjectWriter storageWriter = sidecarWriter is null
             ? new UnavailableStoredObjectWriter()
             : sidecarWriter;
+        StorageUsageService usage = new(stores.StorageUsage, quota, TimeProvider.System);
+        FileLibraryService library = new(stores.Library, sidecarWriter, TimeProvider.System);
         return new StorageServices
         {
             Inspector = storageInspector,
             Service = storageService,
-            Usage = new StorageUsageService(stores.StorageUsage, quota, TimeProvider.System),
-            Library = new FileLibraryService(stores.Library, sidecarWriter, TimeProvider.System),
+            Usage = usage,
+            Library = library,
+            ForgetFigures = organizationId =>
+            {
+                usage.Forget(organizationId);
+                library.Forget(organizationId);
+            },
             Writer = storageWriter,
         };
     }
