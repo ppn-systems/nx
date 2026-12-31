@@ -13,6 +13,13 @@ namespace Nx.UI.Showcase;
 
 public sealed partial class ShowcaseWorkspaceSession
 {
+    private const int VoterPage = 20;
+
+    private static readonly string[] s_voterNames =
+    [
+        "Lan Anh", "Hoàng Minh", "Thu Trang", "Đức Huy", "Mai Phương", "Quang Vinh", "Bích Ngọc", "Tuấn Kiệt",
+    ];
+
     private readonly Dictionary<Guid, Guid> _createdPolls = [];
 
     /// <inheritdoc />
@@ -125,7 +132,6 @@ public sealed partial class ShowcaseWorkspaceSession
         CancellationToken ct = default)
     {
         _ = ct;
-        _ = afterMemberId;
         if (!this.TryFindPoll(roomId, messageId, out _, out PollItem poll))
         {
             return Task.FromResult<(OpStatus, IReadOnlyList<PollVoterItem>, bool)>((OpStatus.NotFound, [], false));
@@ -136,12 +142,26 @@ public sealed partial class ShowcaseWorkspaceSession
             return Task.FromResult<(OpStatus, IReadOnlyList<PollVoterItem>, bool)>((OpStatus.Forbidden, [], false));
         }
 
-        // The demo holds only the signed-in member's own choice; the other counts name nobody.
-        IReadOnlyList<PollVoterItem> voters = ((poll.ViewerMask ?? 0) & (1 << optionIndex)) != 0
-            ? [new PollVoterItem(_meId, this.Account.DisplayName)]
-            : [];
-        return Task.FromResult<(OpStatus, IReadOnlyList<PollVoterItem>, bool)>((OpStatus.Ok, voters, false));
+        // The signed-in member's own choice first, then invented colleagues up to the option's count.
+        List<PollVoterItem> voters = [];
+        if (((poll.ViewerMask ?? 0) & (1 << optionIndex)) != 0)
+        {
+            voters.Add(new PollVoterItem(_meId, this.Account.DisplayName));
+        }
+
+        int count = optionIndex >= 0 && optionIndex < poll.Counts.Count ? poll.Counts[optionIndex] : 0;
+        for (int i = 0; voters.Count < count; i++)
+        {
+            voters.Add(new PollVoterItem(VoterId(optionIndex, i), s_voterNames[(i + (optionIndex * 3)) % s_voterNames.Length]));
+        }
+
+        int from = afterMemberId == Guid.Empty ? 0 : voters.FindIndex(v => v.MemberId == afterMemberId) + 1;
+        IReadOnlyList<PollVoterItem> page = [.. voters.Skip(from).Take(VoterPage)];
+        return Task.FromResult<(OpStatus, IReadOnlyList<PollVoterItem>, bool)>((OpStatus.Ok, page, from + page.Count < voters.Count));
     }
+
+    private static Guid VoterId(int option, int index)
+        => new(0x01930000, 0, 0x7000, 0x80, 0, 0, 0, 0x0b, (byte)option, (byte)(index >> 8), (byte)index);
 
     private bool TryFindPoll(Guid roomId, Guid messageId, out int index, out PollItem poll)
     {

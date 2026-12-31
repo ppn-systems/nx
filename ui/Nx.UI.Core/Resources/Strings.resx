@@ -682,7 +682,7 @@
     <value>Ngôn ngữ</value>
   </data>
   <data name="SettingsChangeLanguageLabel" xml:space="preserve">
-    <value>Thay đổi ngôn ngữ hiển thị</value>
+    <value>Ngôn ngữ hiển thị</value>
   </data>
   <data name="LanguageOptionVietnamese" xml:space="preserve">
     <value>Tiếng Việt</value>
@@ -733,7 +733,7 @@
     <value>Tự động khóa ứng dụng khi không sử dụng</value>
   </data>
   <data name="SettingsLockSessionRowLabel" xml:space="preserve">
-    <value>Khóa màn hình phiên làm việc hiện tại</value>
+    <value>Khóa màn hình</value>
   </data>
   <data name="SettingsPasswordHeader" xml:space="preserve">
     <value>Đổi mật khẩu</value>
@@ -1468,10 +1468,10 @@
     <value>Chưa tạo được bình chọn. Bạn hãy thử lại.</value>
   </data>
   <data name="PollVoterCountFormat" xml:space="preserve">
-    <value>{0} người đã bình chọn</value>
+    <value>{0:N0} người đã bình chọn</value>
   </data>
-  <data name="PollOptionResultFormat" xml:space="preserve">
-    <value>{0} phiếu · {1}%</value>
+  <data name="PollOptionCountFormat" xml:space="preserve">
+    <value>{0:N0} phiếu</value>
   </data>
   <data name="PollOptionSelectedFormat" xml:space="preserve">
     <value>{0}, bạn đã chọn</value>
@@ -1488,14 +1488,68 @@
   <data name="PollClosedBadge" xml:space="preserve">
     <value>Đã kết thúc</value>
   </data>
-  <data name="PollShowVotersButton" xml:space="preserve">
-    <value>Ai đã chọn</value>
-  </data>
   <data name="PollMoreVotersButton" xml:space="preserve">
     <value>Xem thêm</value>
   </data>
   <data name="PollCloseButton" xml:space="preserve">
     <value>Kết thúc bình chọn</value>
+  </data>
+  <data name="PollPercentFormat" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="PollNobodyVotedYet" xml:space="preserve">
+    <value>Chưa có ai bình chọn</value>
+  </data>
+  <data name="PollNobodyVoted" xml:space="preserve">
+    <value>Không có ai bình chọn</value>
+  </data>
+  <data name="PollSingleBadge" xml:space="preserve">
+    <value>Chọn một phương án</value>
+  </data>
+  <data name="PollTopSuffix" xml:space="preserve">
+    <value>nhiều phiếu nhất</value>
+  </data>
+  <data name="PollTiedSuffix" xml:space="preserve">
+    <value>cùng nhiều phiếu nhất</value>
+  </data>
+  <data name="PollSendingSuffix" xml:space="preserve">
+    <value>đang gửi</value>
+  </data>
+  <data name="PollUnpickHint" xml:space="preserve">
+    <value>Chạm lại để bỏ chọn</value>
+  </data>
+  <data name="PollEndButton" xml:space="preserve">
+    <value>Kết thúc</value>
+  </data>
+  <data name="PollEndQuestionTitle" xml:space="preserve">
+    <value>Kết thúc bình chọn?</value>
+  </data>
+  <data name="PollEndQuestionMessage" xml:space="preserve">
+    <value>Sẽ không ai bình chọn hay đổi lựa chọn được nữa.</value>
+  </data>
+  <data name="PollVotersTitle" xml:space="preserve">
+    <value>Ai đã bình chọn</value>
+  </data>
+  <data name="PollVotersEmpty" xml:space="preserve">
+    <value>Chưa có ai chọn</value>
+  </data>
+  <data name="PollVotersLoading" xml:space="preserve">
+    <value>Đang tải…</value>
+  </data>
+  <data name="PollVotersFailed" xml:space="preserve">
+    <value>Không tải được danh sách.</value>
+  </data>
+  <data name="PollVotersRetry" xml:space="preserve">
+    <value>Thử lại</value>
+  </data>
+  <data name="PollOptionsLabel" xml:space="preserve">
+    <value>Phương án</value>
+  </data>
+  <data name="PollOptionsAlike" xml:space="preserve">
+    <value>Hai phương án đang giống nhau.</value>
+  </data>
+  <data name="PollOptionLimit" xml:space="preserve">
+    <value>Tối đa 10 phương án</value>
   </data>
   <data name="RailContactsTooltip" xml:space="preserve">
     <value>Danh bạ</value>
@@ -1862,9 +1916,6 @@
   </data>
   <data name="MobileToolFormat" xml:space="preserve">
     <value>Định dạng</value>
-  </data>
-  <data name="MobileDetailsInfoHeader" xml:space="preserve">
-    <value>Tùy chọn</value>
   </data>
   <data name="QuickActionViewProfileLabel" xml:space="preserve">
     <value>Xem hồ sơ</value>
@@ -4025,6 +4076,69 @@
   </data>
   <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
     <value>Đang còn khách ở "{0}". Chuyển họ đi đâu?</value>
+  </data>
+  <data name="QuickActionSearchShortLabel" xml:space="preserve">
+    <value>Tìm kiếm</value>
+  </data>
+  <data name="QuickActionProfileShortLabel" xml:space="preserve">
+    <value>Hồ sơ</value>
+  </data>
+  <data name="QuickActionMuteShortLabel" xml:space="preserve">
+    <value>Tắt báo</value>
+  </data>
+  <data name="QuickActionUnmuteShortLabel" xml:space="preserve">
+    <value>Bật báo</value>
+  </data>
+  <data name="QuickActionPinShortLabel" xml:space="preserve">
+    <value>Ghim</value>
+  </data>
+  <data name="QuickActionUnpinShortLabel" xml:space="preserve">
+    <value>Bỏ ghim</value>
+  </data>
+  <data name="QuickActionAddShortLabel" xml:space="preserve">
+    <value>Thêm</value>
+  </data>
+  <data name="QuickActionManageShortLabel" xml:space="preserve">
+    <value>Quản lý</value>
+  </data>
+  <data name="QuickActionCreateGroupShortLabel" xml:space="preserve">
+    <value>Tạo nhóm</value>
+  </data>
+  <data name="MembersRowFormat" xml:space="preserve">
+    <value>Thành viên ({0})</value>
+  </data>
+  <data name="AssigneeRemoveQuestionFormat" xml:space="preserve">
+    <value>Gỡ {0} khỏi hội thoại này?</value>
+  </data>
+  <data name="AssigneeRemoveConfirmButton" xml:space="preserve">
+    <value>Gỡ</value>
+  </data>
+  <data name="SignOutQuestionTitle" xml:space="preserve">
+    <value>Đăng xuất?</value>
+  </data>
+  <data name="SignOutQuestionBody" xml:space="preserve">
+    <value>Máy này sẽ ngừng nhận thông báo của tài khoản. Dữ liệu trên máy vẫn được giữ.</value>
+  </data>
+  <data name="SignOutQuestionConfirm" xml:space="preserve">
+    <value>Đăng xuất</value>
+  </data>
+  <data name="SignInBusyLabel" xml:space="preserve">
+    <value>Đang đăng nhập…</value>
+  </data>
+  <data name="ConnectBusyLabel" xml:space="preserve">
+    <value>Đang kết nối…</value>
+  </data>
+  <data name="ShowPasswordButton" xml:space="preserve">
+    <value>Hiện mật khẩu</value>
+  </data>
+  <data name="SettingsRememberHeader" xml:space="preserve">
+    <value>Ghi nhớ tài khoản</value>
+  </data>
+  <data name="SettingsPhoneNotifLabel" xml:space="preserve">
+    <value>Báo tin trong ứng dụng</value>
+  </data>
+  <data name="SettingsPhoneNotifHint" xml:space="preserve">
+    <value>Hiện tin mới khi bạn đang mở ứng dụng</value>
   </data>
   <data name="ComposerPhonePlaceholder" xml:space="preserve">
     <value>Tin nhắn</value>

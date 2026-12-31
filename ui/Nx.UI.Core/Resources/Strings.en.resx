@@ -733,7 +733,7 @@
     <value>Automatically lock app when idle</value>
   </data>
   <data name="SettingsLockSessionRowLabel" xml:space="preserve">
-    <value>Lock active workspace screen</value>
+    <value>Lock the screen</value>
   </data>
   <data name="SettingsPasswordHeader" xml:space="preserve">
     <value>Change password</value>
@@ -1468,10 +1468,10 @@
     <value>The poll was not created. Please try again.</value>
   </data>
   <data name="PollVoterCountFormat" xml:space="preserve">
-    <value>{0} voted</value>
+    <value>{0:N0} voted</value>
   </data>
-  <data name="PollOptionResultFormat" xml:space="preserve">
-    <value>Votes: {0} · {1}%</value>
+  <data name="PollOptionCountFormat" xml:space="preserve">
+    <value>Votes: {0:N0}</value>
   </data>
   <data name="PollOptionSelectedFormat" xml:space="preserve">
     <value>{0}, your choice</value>
@@ -1488,14 +1488,68 @@
   <data name="PollClosedBadge" xml:space="preserve">
     <value>Closed</value>
   </data>
-  <data name="PollShowVotersButton" xml:space="preserve">
-    <value>Who voted</value>
-  </data>
   <data name="PollMoreVotersButton" xml:space="preserve">
     <value>Show more</value>
   </data>
   <data name="PollCloseButton" xml:space="preserve">
     <value>Close poll</value>
+  </data>
+  <data name="PollPercentFormat" xml:space="preserve">
+    <value>{0}%</value>
+  </data>
+  <data name="PollNobodyVotedYet" xml:space="preserve">
+    <value>No votes yet</value>
+  </data>
+  <data name="PollNobodyVoted" xml:space="preserve">
+    <value>Nobody voted</value>
+  </data>
+  <data name="PollSingleBadge" xml:space="preserve">
+    <value>Single choice</value>
+  </data>
+  <data name="PollTopSuffix" xml:space="preserve">
+    <value>most votes</value>
+  </data>
+  <data name="PollTiedSuffix" xml:space="preserve">
+    <value>tied for most votes</value>
+  </data>
+  <data name="PollSendingSuffix" xml:space="preserve">
+    <value>sending</value>
+  </data>
+  <data name="PollUnpickHint" xml:space="preserve">
+    <value>Tap again to clear</value>
+  </data>
+  <data name="PollEndButton" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="PollEndQuestionTitle" xml:space="preserve">
+    <value>End this poll?</value>
+  </data>
+  <data name="PollEndQuestionMessage" xml:space="preserve">
+    <value>Nobody will be able to vote or change their choice again.</value>
+  </data>
+  <data name="PollVotersTitle" xml:space="preserve">
+    <value>Who voted</value>
+  </data>
+  <data name="PollVotersEmpty" xml:space="preserve">
+    <value>Nobody chose this</value>
+  </data>
+  <data name="PollVotersLoading" xml:space="preserve">
+    <value>Loading…</value>
+  </data>
+  <data name="PollVotersFailed" xml:space="preserve">
+    <value>Could not load the list.</value>
+  </data>
+  <data name="PollVotersRetry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="PollOptionsLabel" xml:space="preserve">
+    <value>Options</value>
+  </data>
+  <data name="PollOptionsAlike" xml:space="preserve">
+    <value>Two options are the same.</value>
+  </data>
+  <data name="PollOptionLimit" xml:space="preserve">
+    <value>10 options at most</value>
   </data>
   <data name="RailContactsTooltip" xml:space="preserve">
     <value>Contacts</value>
@@ -1862,9 +1916,6 @@
   </data>
   <data name="MobileToolFormat" xml:space="preserve">
     <value>Format</value>
-  </data>
-  <data name="MobileDetailsInfoHeader" xml:space="preserve">
-    <value>Info</value>
   </data>
   <data name="QuickActionViewProfileLabel" xml:space="preserve">
     <value>View profile</value>
@@ -4025,6 +4076,69 @@
   </data>
   <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
     <value>"{0}" still holds customers. Where should they go?</value>
+  </data>
+  <data name="QuickActionSearchShortLabel" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="QuickActionProfileShortLabel" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="QuickActionMuteShortLabel" xml:space="preserve">
+    <value>Mute</value>
+  </data>
+  <data name="QuickActionUnmuteShortLabel" xml:space="preserve">
+    <value>Unmute</value>
+  </data>
+  <data name="QuickActionPinShortLabel" xml:space="preserve">
+    <value>Pin</value>
+  </data>
+  <data name="QuickActionUnpinShortLabel" xml:space="preserve">
+    <value>Unpin</value>
+  </data>
+  <data name="QuickActionAddShortLabel" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="QuickActionManageShortLabel" xml:space="preserve">
+    <value>Manage</value>
+  </data>
+  <data name="QuickActionCreateGroupShortLabel" xml:space="preserve">
+    <value>New group</value>
+  </data>
+  <data name="MembersRowFormat" xml:space="preserve">
+    <value>Members ({0})</value>
+  </data>
+  <data name="AssigneeRemoveQuestionFormat" xml:space="preserve">
+    <value>Remove {0} from this conversation?</value>
+  </data>
+  <data name="AssigneeRemoveConfirmButton" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="SignOutQuestionTitle" xml:space="preserve">
+    <value>Sign out?</value>
+  </data>
+  <data name="SignOutQuestionBody" xml:space="preserve">
+    <value>This device stops getting notifications for this account. Its data stays on the device.</value>
+  </data>
+  <data name="SignOutQuestionConfirm" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="SignInBusyLabel" xml:space="preserve">
+    <value>Signing in…</value>
+  </data>
+  <data name="ConnectBusyLabel" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
+  <data name="ShowPasswordButton" xml:space="preserve">
+    <value>Show password</value>
+  </data>
+  <data name="SettingsRememberHeader" xml:space="preserve">
+    <value>Remembered account</value>
+  </data>
+  <data name="SettingsPhoneNotifLabel" xml:space="preserve">
+    <value>In-app alerts</value>
+  </data>
+  <data name="SettingsPhoneNotifHint" xml:space="preserve">
+    <value>Show new messages while the app is open</value>
   </data>
   <data name="ComposerPhonePlaceholder" xml:space="preserve">
     <value>Message</value>

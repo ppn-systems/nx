@@ -39,6 +39,16 @@ public interface IMemberDirectoryReader
         CancellationToken ct = default);
 
     /// <summary>
+    /// Reads the pictures of <paramref name="memberIds"/> strictly inside <paramref name="organizationId"/> in one round
+    /// trip. Members without a picture, erased, unknown or of another organization are absent; an empty input returns an
+    /// empty dictionary without a round trip. The caller bounds the list.
+    /// </summary>
+    Task<IReadOnlyDictionary<MemberId, StorageObjectId>> GetMemberPicturesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<MemberId> memberIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Lists every member (any status) with role slugs and the count of non-revoked, non-expired sessions at
     /// <paramref name="nowUtc"/>, ordered by normalized name, in a bounded number of statements. Last seen is the later of
     /// the last password sign-in and the newest use of any device session, ended ones included; an erased member has none.

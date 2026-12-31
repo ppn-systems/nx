@@ -47,12 +47,22 @@ public sealed class PhoneMessageLayoutHeadlessTests
     [InlineData("failed", 320)]
     [InlineData("failed", 360)]
     [InlineData("failed", 390)]
+    [InlineData("poll", 320)]
+    [InlineData("poll", 360)]
+    [InlineData("poll", 390)]
+    [InlineData("pollLong", 320)]
+    [InlineData("pollLong", 360)]
+    [InlineData("pollLong", 390)]
+    [InlineData("pollEnded", 320)]
+    [InlineData("pollEnded", 360)]
+    [InlineData("pollEnded", 390)]
     public async Task EveryPartOfAMessage_StaysInsideTheList(string kind, int width)
     {
         IReadOnlyList<ChatMessageItem> messages = PhoneRoom.Messages(kind);
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(messages), host =>
         {
-            host.Window.Height = 2000;
+            // Tall enough for two polls of ten options to be built.
+            host.Window.Height = 5000;
             host.Pump();
 
             ListBox list = host.Find<ListBox>("TimelineListBox");

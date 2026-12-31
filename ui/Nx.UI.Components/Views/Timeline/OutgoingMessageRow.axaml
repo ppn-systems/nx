@@ -97,42 +97,41 @@
                             </DataTemplate>
                         </controls:LazyPart>
 
-                        <StackPanel Classes="msg-meta"
-                                    Classes.att-only="{Binding IsAttachmentOnlyBubble}"
-                                    Orientation="Horizontal"
-                                    Spacing="5"
-                                    IsVisible="{Binding ShowTimestamp}">
-                            <controls:LazyPart IsShown="{Binding IsPinned}">
-                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Pin}"
-                                              Width="10"
-                                              Height="10"
-                                              Foreground="{DynamicResource Nx.Accent}" />
-                                </DataTemplate>
-                            </controls:LazyPart>
-                            <controls:LazyPart IsShown="{Binding IsStarred}">
-                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Star}"
-                                              Width="10"
-                                              Height="10"
-                                              Foreground="{DynamicResource Nx.Warning}" />
-                                </DataTemplate>
-                            </controls:LazyPart>
-                            <controls:LazyPart IsShown="{Binding IsEdited}">
-                                <DataTemplate x:DataType="timeline:MessageEntryViewModel">
-                                    <TextBlock Text="{Binding EditedText}"
-                                               Classes="msg-time"
-                                               Foreground="{DynamicResource Nx.BubbleMineMuted}" />
-                                </DataTemplate>
-                            </controls:LazyPart>
-                            <TextBlock Text="{Binding TimestampText}"
-                                       Classes="msg-time"
-                                       Foreground="{DynamicResource Nx.BubbleMineMuted}" />
-                            <controls:DeliveryTickIconControl Kind="{Binding DeliveryTick}"
-                                                              AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
-                                                                TickSize="12"
-                                                                Foreground="{DynamicResource Nx.BubbleMineMuted}" />
-                        </StackPanel>
+                        <Border Classes="msg-meta-box mine"
+                                Classes.picture="{Binding ShowsPhotoAlone}"
+                                IsVisible="{Binding ShowTimestamp}">
+                            <!-- On a picture the pill is dark in both themes, so its ticks take the dark theme's colours. -->
+                            <ThemeVariantScope>
+                                <StackPanel Classes="msg-meta"
+                                            Classes.att-only="{Binding IsAttachmentOnlyBubble}"
+                                            Orientation="Horizontal"
+                                            Spacing="5">
+                                    <controls:LazyPart IsShown="{Binding IsPinned}">
+                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Classes="pinned"
+                                                      Width="10"
+                                                      Height="10" />
+                                        </DataTemplate>
+                                    </controls:LazyPart>
+                                    <controls:LazyPart IsShown="{Binding IsStarred}">
+                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.Star}" Classes="starred"
+                                                      Width="10"
+                                                      Height="10" />
+                                        </DataTemplate>
+                                    </controls:LazyPart>
+                                    <controls:LazyPart IsShown="{Binding IsEdited}">
+                                        <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                            <TextBlock Text="{Binding EditedText}" Classes="msg-time" />
+                                        </DataTemplate>
+                                    </controls:LazyPart>
+                                    <TextBlock Text="{Binding TimestampText}" Classes="msg-time" />
+                                    <controls:DeliveryTickIconControl Kind="{Binding DeliveryTick}"
+                                                                      AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
+                                                                        TickSize="12" />
+                                </StackPanel>
+                            </ThemeVariantScope>
+                        </Border>
                     </parts:BubblePanel>
                 </Border>
 

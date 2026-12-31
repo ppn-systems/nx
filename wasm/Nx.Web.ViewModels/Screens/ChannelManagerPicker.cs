@@ -108,19 +108,6 @@ public sealed class ChannelManagerPicker : IDisposable
     public bool IsGone(Guid memberId)
         => memberId != Guid.Empty && _loaded && !_memberById.ContainsKey(memberId) && (_complete || _gone.Contains(memberId));
 
-    /// <summary>Gets the first letter of the first and of the last word of <paramref name="name"/>, upper-case; <c>?</c> when blank.</summary>
-    public static string Initials(string? name)
-    {
-        string[] words = (name ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length == 0)
-        {
-            return "?";
-        }
-
-        string first = words[0][..1].ToUpperInvariant();
-        return words.Length == 1 ? first : first + words[^1][..1].ToUpperInvariant();
-    }
-
     /// <summary>Reads the first page of names once, in one request; a failed read is tried again by the next call.</summary>
     public Task EnsureMembersAsync(CancellationToken ct = default)
     {

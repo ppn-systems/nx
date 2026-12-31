@@ -105,6 +105,33 @@ public sealed partial class LocalizationService
     /// <summary>Localized rail sign-out tooltip.</summary>
     public string RailSignOutTooltip => this.Get(nameof(this.RailSignOutTooltip));
 
+    /// <summary>Localized SignOutQuestionTitle.</summary>
+    public string SignOutQuestionTitle => this.Get(nameof(this.SignOutQuestionTitle));
+
+    /// <summary>Localized SignOutQuestionBody.</summary>
+    public string SignOutQuestionBody => this.Get(nameof(this.SignOutQuestionBody));
+
+    /// <summary>Localized SignOutQuestionConfirm.</summary>
+    public string SignOutQuestionConfirm => this.Get(nameof(this.SignOutQuestionConfirm));
+
+    /// <summary>Localized SignInBusyLabel.</summary>
+    public string SignInBusyLabel => this.Get(nameof(this.SignInBusyLabel));
+
+    /// <summary>Localized ConnectBusyLabel.</summary>
+    public string ConnectBusyLabel => this.Get(nameof(this.ConnectBusyLabel));
+
+    /// <summary>Localized ShowPasswordButton.</summary>
+    public string ShowPasswordButton => this.Get(nameof(this.ShowPasswordButton));
+
+    /// <summary>Localized SettingsRememberHeader.</summary>
+    public string SettingsRememberHeader => this.Get(nameof(this.SettingsRememberHeader));
+
+    /// <summary>Localized SettingsPhoneNotifLabel.</summary>
+    public string SettingsPhoneNotifLabel => this.Get(nameof(this.SettingsPhoneNotifLabel));
+
+    /// <summary>Localized SettingsPhoneNotifHint.</summary>
+    public string SettingsPhoneNotifHint => this.Get(nameof(this.SettingsPhoneNotifHint));
+
     /// <summary>Localized create-channel button tooltip.</summary>
     public string CreateChannelTooltip => this.Get(nameof(this.CreateChannelTooltip));
 
@@ -1168,6 +1195,33 @@ public sealed partial class LocalizationService
     /// <summary>Localized <c>PollCreateFailed</c> text.</summary>
     public string PollCreateFailed => this.Get(nameof(this.PollCreateFailed));
 
+    /// <summary>Localized <c>PollVotersTitle</c> text.</summary>
+    public string PollVotersTitle => this.Get(nameof(this.PollVotersTitle));
+
+    /// <summary>Localized <c>PollVotersEmpty</c> text.</summary>
+    public string PollVotersEmpty => this.Get(nameof(this.PollVotersEmpty));
+
+    /// <summary>Localized <c>PollVotersLoading</c> text.</summary>
+    public string PollVotersLoading => this.Get(nameof(this.PollVotersLoading));
+
+    /// <summary>Localized <c>PollVotersFailed</c> text.</summary>
+    public string PollVotersFailed => this.Get(nameof(this.PollVotersFailed));
+
+    /// <summary>Localized <c>PollVotersRetry</c> text.</summary>
+    public string PollVotersRetry => this.Get(nameof(this.PollVotersRetry));
+
+    /// <summary>Localized <c>PollMoreVotersButton</c> text.</summary>
+    public string PollMoreVotersButton => this.Get(nameof(this.PollMoreVotersButton));
+
+    /// <summary>Localized <c>PollOptionsLabel</c> text.</summary>
+    public string PollOptionsLabel => this.Get(nameof(this.PollOptionsLabel));
+
+    /// <summary>Localized <c>PollOptionLimit</c> text.</summary>
+    public string PollOptionLimit => this.Get(nameof(this.PollOptionLimit));
+
+    /// <summary>Localized <c>PollOptionsAlike</c> text.</summary>
+    public string PollOptionsAlike => this.Get(nameof(this.PollOptionsAlike));
+
     /// <summary>Localized left rail contacts tooltip.</summary>
     public string RailContactsTooltip => this.Get(nameof(this.RailContactsTooltip));
 
@@ -1509,9 +1563,6 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized mobile composer tool grid label for Text Formatting.</summary>
     public string MobileToolFormat => this.Get(nameof(this.MobileToolFormat));
-
-    /// <summary>Localized mobile room details header title.</summary>
-    public string MobileDetailsInfoHeader => this.Get(nameof(this.MobileDetailsInfoHeader));
 
     /// <summary>Localized quick action label for viewing a peer profile.</summary>
     public string QuickActionViewProfileLabel => this.Get(nameof(this.QuickActionViewProfileLabel));
@@ -2650,6 +2701,36 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized <c>PipelineConfirmArchive</c>.</summary>
     public string PipelineConfirmArchive => this.Get(nameof(this.PipelineConfirmArchive));
+
+    /// <summary>Localized text for <c>QuickActionSearchShortLabel</c>.</summary>
+    public string QuickActionSearchShortLabel => this.Get(nameof(this.QuickActionSearchShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionProfileShortLabel</c>.</summary>
+    public string QuickActionProfileShortLabel => this.Get(nameof(this.QuickActionProfileShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionMuteShortLabel</c>.</summary>
+    public string QuickActionMuteShortLabel => this.Get(nameof(this.QuickActionMuteShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionUnmuteShortLabel</c>.</summary>
+    public string QuickActionUnmuteShortLabel => this.Get(nameof(this.QuickActionUnmuteShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionPinShortLabel</c>.</summary>
+    public string QuickActionPinShortLabel => this.Get(nameof(this.QuickActionPinShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionUnpinShortLabel</c>.</summary>
+    public string QuickActionUnpinShortLabel => this.Get(nameof(this.QuickActionUnpinShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionAddShortLabel</c>.</summary>
+    public string QuickActionAddShortLabel => this.Get(nameof(this.QuickActionAddShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionManageShortLabel</c>.</summary>
+    public string QuickActionManageShortLabel => this.Get(nameof(this.QuickActionManageShortLabel));
+
+    /// <summary>Localized text for <c>QuickActionCreateGroupShortLabel</c>.</summary>
+    public string QuickActionCreateGroupShortLabel => this.Get(nameof(this.QuickActionCreateGroupShortLabel));
+
+    /// <summary>Localized text for <c>AssigneeRemoveConfirmButton</c>.</summary>
+    public string AssigneeRemoveConfirmButton => this.Get(nameof(this.AssigneeRemoveConfirmButton));
 
     /// <summary>Localized mode of the composer: the text goes to the customer.</summary>
     public string ReplyModeCustomer => this.Get(nameof(this.ReplyModeCustomer));

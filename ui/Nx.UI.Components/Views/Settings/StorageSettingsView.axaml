@@ -5,8 +5,8 @@
              x:DataType="vm:SettingsViewModel"
              ClipToBounds="False">
     <StackPanel Spacing="12">
-        <TextBlock Text="{Binding L.SettingsStorageDataTitle}"
-                   FontSize="13.5"
+        <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsStorageDataTitle}"
+                   Classes="row-title"
                    FontWeight="Bold"
                    Foreground="{DynamicResource Nx.TextPrimary}" />
 
@@ -16,13 +16,13 @@
                    Foreground="{DynamicResource Nx.Accent}" />
 
         <StackPanel Spacing="6">
-            <TextBlock Text="{Binding L.SettingsStorageLocationLabel}"
+            <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsStorageLocationLabel}"
                        IsVisible="{Binding Storage.HasDriveFigures}"
-                       FontSize="12"
+                       Classes="row-hint"
                        Foreground="{DynamicResource Nx.TextMuted}" />
-            <TextBlock Text="{Binding Storage.DriveLabel}"
+            <TextBlock TextWrapping="Wrap" Text="{Binding Storage.DriveLabel}"
                        IsVisible="{Binding Storage.HasDriveFigures}"
-                       FontSize="13.5"
+                       Classes="row-title"
                        FontWeight="SemiBold"
                        Foreground="{DynamicResource Nx.TextPrimary}" />
 
@@ -44,13 +44,13 @@
             <Grid ColumnDefinitions="Auto,16,Auto,*,Auto" IsVisible="{Binding Storage.HasDriveFigures}" MaxWidth="460" HorizontalAlignment="Stretch">
                 <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6">
                     <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.PrimaryButtonBg}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding L.SettingsStorageLegendApp}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsStorageLegendApp}" Classes="row-hint" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
                     <Border Width="9" Height="9" CornerRadius="2" Background="{DynamicResource Nx.StorageOtherBar}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding L.SettingsStorageLegendOther}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsStorageLegendOther}" Classes="row-hint" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
-                <TextBlock Grid.Column="4" Text="{Binding Storage.DriveFreeFormatted}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                <TextBlock TextWrapping="Wrap" Grid.Column="4" Text="{Binding Storage.DriveFreeFormatted}" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}" />
             </Grid>
         </StackPanel>
 
@@ -63,11 +63,11 @@
             <Grid ColumnDefinitions="Auto,12,*,Auto,10,Auto">
                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Image}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
                 <StackPanel Grid.Column="2" Spacing="2">
-                    <TextBlock Text="{Binding L.SettingsStorageMediaTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBlock Text="{Binding L.SettingsStorageMediaDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsStorageMediaTitle}" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding L.SettingsStorageMediaDesc}" Classes="row-hint" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                 </StackPanel>
                 <TextBlock Grid.Column="3" Text="{Binding Storage.MediaSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                <Button Grid.Column="5"
+                <Button Classes="tap" Grid.Column="5"
                         x:Name="ClearMediaButton"
                         Command="{Binding Storage.ClearCacheCommand}"
                         IsEnabled="{Binding Storage.HasClearableMedia}"
@@ -93,16 +93,16 @@
             <Grid ColumnDefinitions="Auto,12,*,Auto">
                 <PathIcon Grid.Column="0" Data="{DynamicResource Nx.Icon.Settings}" Width="18" Height="18" Foreground="{DynamicResource Nx.TextMuted}" />
                 <StackPanel Grid.Column="2" Spacing="2">
-                    <TextBlock Text="{Binding L.SettingsStorageSystemTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <TextBlock Text="{Binding L.SettingsStorageSystemDesc}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
+                    <TextBlock TextWrapping="Wrap" Text="{Binding L.SettingsStorageSystemTitle}" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding L.SettingsStorageSystemDesc}" Classes="row-hint" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextMuted}" />
                 </StackPanel>
                 <TextBlock Grid.Column="3" Text="{Binding Storage.SystemDataSizeFormatted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
             </Grid>
         </Border>
 
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,2,0,0">
-            <TextBlock Text="{Binding Storage.LastUpdatedText}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" VerticalAlignment="Center" />
-            <Button Command="{Binding Storage.RefreshStorageCommand}"
+            <TextBlock TextWrapping="Wrap" Text="{Binding Storage.LastUpdatedText}" Classes="row-hint" Foreground="{DynamicResource Nx.TextMuted}" VerticalAlignment="Center" />
+            <Button Classes="tap" Command="{Binding Storage.RefreshStorageCommand}"
                     Content="{Binding L.SettingsStorageRefreshLink}"
                     Padding="4,2"
                     Background="Transparent"

@@ -30,6 +30,20 @@ internal static class ShowcaseSeedCatalog
             new ConversationMemberItem { MemberId = hoangNamId, DisplayName = "Phạm Hoàng Nam", RoleLabel = "Thành viên", AvatarColorIndex = 4 },
         ];
 
+    private static ChatMessageItem Poll(Guid roomId, long seq, Guid senderId, string sender, int color, string question, DateTimeOffset at, PollItem poll)
+        => new()
+        {
+            MessageId = Guid.CreateVersion7(),
+            RoomId = roomId,
+            RoomSeq = seq,
+            SenderId = senderId,
+            SenderName = sender,
+            SenderColorIndex = color,
+            Body = question,
+            CreatedAtUtc = at,
+            Poll = poll,
+        };
+
     public static void Populate(
         DateTimeOffset now,
         Guid meId,
@@ -217,11 +231,11 @@ internal static class ShowcaseSeedCatalog
             Topic = "Thông báo toàn công ty",
             AvatarColorIndex = 4,
             IsMuted = true,
-            LastSeq = 1,
-            LastReadSeq = 1,
+            LastSeq = 3,
+            LastReadSeq = 3,
             MemberCount = 128,
             LastMessageSenderPrefix = "Phạm Hoàng Nam: ",
-            LastMessagePreview = "Lịch nghỉ lễ và cập nhật chính sách bảo mật dữ liệu cá nhân.",
+            LastMessagePreview = "Liên hoan cuối năm vào lúc nào?",
             LastActivityAtUtc = now.AddHours(-5),
         };
         members[announceId] = teamMembers;
@@ -238,6 +252,23 @@ internal static class ShowcaseSeedCatalog
                 Body = "Lịch nghỉ lễ và cập nhật chính sách bảo mật dữ liệu cá nhân đã được đăng trong tài liệu nội bộ.",
                 CreatedAtUtc = now.AddHours(-5),
             },
+            Poll(announceId, 2, hoangNamId, "Phạm Hoàng Nam", 4, "Trưa nay ăn gì?", now.AddHours(-5), new PollItem
+            {
+                Options = ["Phở bò", "Cơm tấm"],
+                Counts = [4, 2],
+                VoterCount = 6,
+                ViewerMask = 1,
+                ClosedAtUtc = now.AddHours(-4),
+                Version = 1,
+            }),
+            Poll(announceId, 3, hoangNamId, "Phạm Hoàng Nam", 4, "Liên hoan cuối năm vào lúc nào?", now.AddHours(-5), new PollItem
+            {
+                Options = ["Thứ Sáu, 18:00", "Thứ Bảy, 11:30", "Chủ nhật"],
+                Counts = [3, 5, 1],
+                VoterCount = 9,
+                ViewerMask = 0,
+                Version = 1,
+            }),
         ];
 
         // 4. Private design & communications channel

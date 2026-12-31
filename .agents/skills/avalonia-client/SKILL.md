@@ -50,12 +50,19 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 - A row of any list needs its own name, or a screen reader says the item's `ToString()`: bind `AutomationProperties.Name` on the template root to an existing text and set `AccessibilityView="Raw"` on the child that shows it. A combo box over items that are not text is a `LabelledComboBox`.
 - No push says that a disappearing message ended. The timeline's one sweep (`MessageTimelineViewModel.DropEnded`) takes ended rows out; a new surface that keeps message text or files joins it.
 - An internal note and a reply to a customer must differ in colour and label. A quick reply expands into the composer; it is never sent automatically.
+- A narrow layout opens `MessageActionSheetView` (hosted by the workspace) where a wide one opens the flyout of `MessageActionsBar`: an action added to one is added to the other. The details panel sets its narrow sizes under the `touch` class of `ConversationDetailsView`; a view that another screen also shows keeps both its base and narrow sizes in its own styles.
 
 ## Choosing a server and trusting its key (D2)
 
 - TOFU is enabled in one place only: `ServerProbeClient` in `socket/Nx.Socket`. Every normal session is created with the pinned key and `AllowTofu = false` set explicitly, because the Nalix default is `true`. Do not build transport options by hand.
 - A key mismatch is a hard stop with no override. A deep link, QR code or prefilled address is never trust.
 - Server addresses go through `ServerEndpointNormalizer`.
+
+## Phone and narrow window
+
+- `Navigation.IsCompactLayout` says the window is narrow, never that the device is a phone. What only a computer has (autostart, the sound, keyboard shortcuts) hides on `SettingsViewModel.IsPhone`, which only the single-view branch of `ShellApplication` sets.
+- Phone sizes are opt-in classes under `.phone` in `ControlStyles.axaml` (`tap`, `primary`, `secondary`, `field`, the text roles). A local attribute on the control beats them. `ControlStyles.axaml` is loaded by the client only, so a headless test that measures sizes adds it to its window.
+- The lock screen, the two rail menus and the settings menu of a phone run `AskSignOutCommand` before signing out. The closed-account, required-password and privacy-notice screens sign out without that question.
 
 ## Local data
 

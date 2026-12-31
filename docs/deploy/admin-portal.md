@@ -47,11 +47,17 @@ Thứ tự triển khai khi giao thức đổi (cổng có quy trình, từ prom
 - Cổng đã chứa 709 đi cùng Host. Cổng có nhiều quy trình (711) chỉ deploy khi thành viên đã có ứng dụng của 710: ứng dụng cũ không còn thấy khách nằm ở quy trình thứ hai.
 - Không được để một cổng cũ hơn 709 chạy, hay quay lui về nó, bên cạnh Host đã có 709: kiểm tra phiên bản không chặn được trường hợp này.
 
-## Chuyển tệp: logo của tổ chức và tệp của hồ sơ nhân viên
+## Chuyển tệp: logo của tổ chức, tệp của hồ sơ nhân viên và ảnh đại diện
 
-Cổng gửi và nhận đúng hai loại tệp, logo của tổ chức và tệp của hồ sơ nhân viên, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng, thẻ tệp của hồ sơ nhân viên báo rằng cổng chưa được cài đặt nơi chuyển tệp, và cổng không gửi gì.
+Cổng gửi và nhận logo của tổ chức và tệp của hồ sơ nhân viên, chỉ tải về (không bao giờ tải lên) ảnh đại diện thành viên tự đặt, và không chuyển tệp nào khác, trực tiếp giữa trình duyệt và **một** địa chỉ lưu trữ đặt lúc deploy. `Nx.Host` đổi ticket lấy link đã ký và gửi link cho cổng qua Nalix; Sidecar không thêm route hay CORS nào. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang Cài đặt báo rằng logo được đổi trong ứng dụng, thẻ tệp của hồ sơ nhân viên báo rằng cổng chưa được cài đặt nơi chuyển tệp, và cổng không gửi gì.
 
 Tệp của hồ sơ nhân viên cần cả `ADMIN_STORAGE_ORIGIN` và `NX_STORAGE_ENCRYPTED_AT_REST` trên host (mô tả trong [`secrets-and-variables.md`](secrets-and-variables.md)): thiếu biến đầu thì không xem, tải lên hay tải xuống được, thiếu biến sau thì không nhận tệp mới.
+
+### Ảnh đại diện
+
+Ảnh đại diện cần `ADMIN_STORAGE_ORIGIN`; không đặt thì mọi nơi hiện chữ cái đầu của tên. Cổng chỉ tải ảnh của vòng tròn đang ở trên màn hình, tối đa ba ảnh cùng lúc; sau 200 MB kể từ lúc đăng nhập chỉ còn ảnh ở đầu trang của một người được tải, và cổng giữ trong bộ nhớ tối đa 1000 bản nhỏ 96 điểm ảnh. Chỗ nào cũng chỉ thấy chữ cái đầu: kiểm tra `Nx.Host` đã ở phiên bản này, `ADMIN_STORAGE_ORIGIN` và CORS của kho.
+
+`Nx.Host` và cổng được deploy cùng nhau, Host trước: cổng và Host khác phiên bản không đọc được danh sách nhân sự của nhau.
 
 ### `ADMIN_STORAGE_ORIGIN`
 

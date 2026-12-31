@@ -235,6 +235,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
         _ = services.AddLogging();
         _ = services.AddLocalization();
         _ = services.AddSingleton(admin);
+        _ = services.AddPortraits();
         _ = services.AddSingleton<TimeProvider>(this._time);
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         _ = services.AddSingleton<NavigationManager>(this._navigation);

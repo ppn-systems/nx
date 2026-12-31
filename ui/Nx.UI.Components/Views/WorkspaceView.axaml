@@ -10,6 +10,7 @@
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Workspace"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
+             xmlns:messageViews="clr-namespace:Nx.UI.Components.Views.Timeline"
              x:Class="Nx.UI.Components.Views.WorkspaceView"
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
@@ -193,6 +194,19 @@
             <controls:KeptPart IsShown="{Binding MessageTimeline.MessageDetails.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
                     <parts:MessageDetailsDialogView />
+                </DataTemplate>
+            </controls:KeptPart>
+
+            <controls:KeptPart IsShown="{Binding MessageTimeline.ActionSheet.IsOpen, FallbackValue=False}">
+                <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                    <messageViews:MessageActionSheetView />
+                </DataTemplate>
+            </controls:KeptPart>
+
+            <!-- Who voted in a poll -->
+            <controls:KeptPart IsShown="{Binding MessageTimeline.PollVoters.IsOpen, FallbackValue=False}">
+                <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                    <parts:PollVotersDialogView />
                 </DataTemplate>
             </controls:KeptPart>
 

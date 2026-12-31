@@ -44,6 +44,8 @@
             <SolidColorBrush x:Key="Nx.BubbleMineBorder" Color="#2A4E7D" />
             <SolidColorBrush x:Key="Nx.BubbleMineText" Color="#EEF3FA" />
             <SolidColorBrush x:Key="Nx.BubbleMineMuted" Color="#9BB6D8" />
+            <SolidColorBrush x:Key="Nx.PollFill" Color="#1F4273" />
+            <SolidColorBrush x:Key="Nx.PollFillQuiet" Color="#323944" />
             <SolidColorBrush x:Key="Nx.MentionTextOther" Color="#58A6FF" />
             <SolidColorBrush x:Key="Nx.MentionTextMine" Color="#7DD3FC" />
             <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#63A4FF" />
@@ -147,6 +149,8 @@
             <SolidColorBrush x:Key="Nx.BubbleMineBorder" Color="#B7D0F7" />
             <SolidColorBrush x:Key="Nx.BubbleMineText" Color="#14171B" />
             <SolidColorBrush x:Key="Nx.BubbleMineMuted" Color="#516787" />
+            <SolidColorBrush x:Key="Nx.PollFill" Color="#CFE2FF" />
+            <SolidColorBrush x:Key="Nx.PollFillQuiet" Color="#E6EAEF" />
             <SolidColorBrush x:Key="Nx.MentionTextOther" Color="#0068FF" />
             <SolidColorBrush x:Key="Nx.MentionTextMine" Color="#005AE0" />
             <SolidColorBrush x:Key="Nx.QuoteBarMine" Color="#0068FF" />

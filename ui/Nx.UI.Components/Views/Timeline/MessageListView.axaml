@@ -131,6 +131,45 @@
                 <Style Selector="TextBlock.send-line.failed, TextBlock.note-send-line.failed">
                     <Setter Property="Foreground" Value="{DynamicResource Nx.Danger}" />
                 </Style>
+                <!-- The line with the time. Its colours are styles, so that on a picture they can change. -->
+                <Style Selector="Border.msg-meta-box TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextMuted}" />
+                </Style>
+                <Style Selector="Border.msg-meta-box PathIcon.pinned">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.Link}" />
+                </Style>
+                <Style Selector="Border.msg-meta-box PathIcon.starred">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.Warning}" />
+                </Style>
+                <Style Selector="Border.msg-meta-box.mine TextBlock">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineMuted}" />
+                </Style>
+                <Style Selector="Border.msg-meta-box.mine controls|DeliveryTickIconControl">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.BubbleMineMuted}" />
+                </Style>
+                <Style Selector="Border.msg-meta-box.mine PathIcon.pinned">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+                </Style>
+                <!-- A phone lays the time on the picture, on a dark pill. -->
+                <Style Selector="ListBox.compact Border.msg-meta-box.picture">
+                    <Setter Property="(parts:BubblePanel.OnPicture)" Value="True" />
+                    <Setter Property="Background" Value="{DynamicResource Nx.MediaScrim}" />
+                    <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusPill}" />
+                    <Setter Property="Padding" Value="8,2" />
+                </Style>
+                <Style Selector="ListBox.compact Border.msg-meta-box.picture ThemeVariantScope">
+                    <Setter Property="RequestedThemeVariant" Value="Dark" />
+                </Style>
+                <Style Selector="ListBox.compact Border.msg-meta-box.picture TextBlock">
+                    <Setter Property="FontSize" Value="12" />
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnColor}" />
+                </Style>
+                <Style Selector="ListBox.compact Border.msg-meta-box.picture controls|DeliveryTickIconControl">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnColor}" />
+                </Style>
+                <Style Selector="ListBox.compact Border.msg-meta-box.picture PathIcon">
+                    <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnColor}" />
+                </Style>
                 <Style Selector="StackPanel.msg-meta:not(.att-only)">
                     <Setter Property="HorizontalAlignment" Value="Right" />
                 </Style>

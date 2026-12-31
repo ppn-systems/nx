@@ -189,6 +189,7 @@ public sealed class ShellApplication : Application
         else if (this.ApplicationLifetime is ISingleViewApplicationLifetime singleView)
         {
             _shellViewModel.SetCompactLayout(true);
+            _shellViewModel.Settings.IsPhone = true;
             _shellViewModel.ActiveWorkspace?.BackToConversationListCommand.Execute(null);
             _rootView.FontFamily = defaultFont;
             singleView.MainView = _rootView;

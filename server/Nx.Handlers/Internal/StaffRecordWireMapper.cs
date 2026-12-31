@@ -35,6 +35,7 @@ internal static class StaffRecordWireMapper
                 LeavingDate = StaffRecordPolicy.ToWireDate(row.LeavingDate),
                 ContractExpiry = StaffRecordPolicy.ToWireDate(row.ContractExpiry),
                 Missing = row.Missing,
+                AccountAvatarObjectId = row.AccountAvatarObjectId,
             }),
         ];
         reply.Accounts = IdentityWireMapper.ToWireAdminMembers(outcome.Accounts);

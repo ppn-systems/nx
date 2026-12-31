@@ -700,6 +700,7 @@ public sealed class PageLoadingTests : IAsyncLifetime
         _ = services.AddSingleton<TimeProvider>(this._time);
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         _ = services.AddSingleton(Substitute.For<IFileTransfer>());
+        _ = services.AddPortraits();
         _ = services.AddSingleton(new StorageOptions());
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
         _ = services.AddSingleton(Substitute.For<INavigationInterception>());

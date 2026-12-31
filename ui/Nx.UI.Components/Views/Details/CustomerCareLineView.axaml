@@ -9,8 +9,14 @@
         <Style Selector="Button.line">
             <Setter Property="MinHeight" Value="36" />
         </Style>
+        <Style Selector="Button.line TextBlock">
+            <Setter Property="FontSize" Value="12.5" />
+        </Style>
+        <Style Selector="Button.line.touch TextBlock">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
         <Style Selector="Button.line.touch">
-            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="MinHeight" Value="48" />
             <Setter Property="MinWidth" Value="44" />
         </Style>
     </UserControl.Styles>
@@ -24,13 +30,13 @@
                     <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
                              IsVisible="{Binding CustomerCare.FoldedStep, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                              Fill="{Binding CustomerCare.FoldedStepColor, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
-                    <TextBlock x:Name="CustomerCareLineText" Grid.Column="1" FontSize="12.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                    <TextBlock x:Name="CustomerCareLineText" Grid.Column="1" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource Nx.TextPrimary}">
                         <TextBlock.Inlines><Run Text="{Binding CustomerCare.FoldedStep}" /><Run Text="{Binding CustomerCare.FoldedTask}" /><Run Text="{Binding CustomerCare.FoldedOverdueTask}" Foreground="{DynamicResource Nx.Danger}" /></TextBlock.Inlines>
                     </TextBlock>
                 </Grid>
                 <TextBlock x:Name="CustomerCareStart" Text="{Binding L.CustomerStartCare}" IsVisible="{Binding !CustomerCare.HasFoldedLine}"
-                           AutomationProperties.AccessibilityView="Raw" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
+                           AutomationProperties.AccessibilityView="Raw" FontWeight="SemiBold" Foreground="{DynamicResource Nx.Accent}" />
             </Panel>
             <PathIcon Grid.Column="1" Data="{DynamicResource Nx.Icon.ChevronRight}" Width="10" Height="10" VerticalAlignment="Center"
                       Foreground="{DynamicResource Nx.TextMuted}" />

@@ -190,15 +190,13 @@ public sealed class DetailsDrawerViewModelTests
     [InlineData(false, true, true)]
     [InlineData(false, false, true)]
     [InlineData(false, false, false)]
-    public void HeaderTitle_Overview_PrefersCompactThenOmnichannelThenDirectThenGroup(bool compact, bool omnichannel, bool direct)
+    public void HeaderTitle_Overview_NamesTheKindOfRoom_AlsoInTheNarrowLayout(bool compact, bool omnichannel, bool direct)
     {
         Harness h = new() { Compact = compact };
         h.Context.IsOmnichannelRoom = omnichannel;
         h.Direct = direct;
 
-        string expected = compact
-            ? h.Loc.MobileDetailsInfoHeader
-            : omnichannel
+        string expected = omnichannel
                 ? h.Loc.OmnichannelCustomerInfoHeaderTitle
                 : direct ? h.Loc.ConversationInfoHeaderTitle : h.Loc.GroupInfoHeaderTitle;
         Assert.Equal(expected, h.Vm.HeaderTitle);

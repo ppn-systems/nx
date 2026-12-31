@@ -83,7 +83,8 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval
 The repository policy keeps `ws://localhost:*` for development only; `deploy-admin.yml` deletes that token so production sends `connect-src 'self' wss:`. The user may type any `wss://` server (owner decision 2026-12-20); `ADMIN_WEBSOCKET_URL` is only the default server and is optional (like `ADMIN_SERVER_PUBLIC_KEY`): when unset the portal opens the choose-server screen on first visit and remembers the choice in the browser. Production should still set both.
 
 **The one storage address.** `wwwroot/js/transfer.js` is the one exception to "no `HttpClient`" and to "do not relax the CSP": it sends
-and reads the organization's logo and the files of staff records, and no other file, directly to and from the origin in `Storage:Origin`. When the GitHub Variable
+and reads the organization's logo and the files of staff records directly to and from the origin in `Storage:Origin`, reads from it, but
+never uploads, the pictures members set of themselves, and moves no other file. When the GitHub Variable
 `ADMIN_STORAGE_ORIGIN` is set, `deploy-admin.yml` writes it there and production sends exactly `connect-src 'self' wss: <origin>`;
 otherwise `connect-src 'self' wss:` and the portal sends nothing. A link is a credential that lasts 5 minutes: our code writes it
 nowhere, but the browser may print its own line about a failed request.
@@ -101,6 +102,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/CspGuardTests.cs`
 
 | Class / component | Use | Markup |
 |:--|:--|:--|
+| `PersonPortrait`, `PortraitWatch`, `.portrait` | The circle of a person: initials, and over them the picture they set once `portraits.js` has drawn it. `PortraitWatch` beside an element with an id has the circles inside it watched | `<PersonPortrait Member="id" Name="@name" />` |
 | `StaffFilePick`, `StaffFileUploads`, `.file-list`, `.file-camera` | The files of a staff record: one slot for each kind, the input that chooses a file (and on a touch screen the camera), and the run that sends them with progress and "Hủy" | `<StaffFilePick Files="files" Kind="kind" />` |
 | `StaffFilePreview`, `StaffFileDialog`, `.file-preview` | The picture in a dialog with enlarge and download; the form that corrects a file and the question before deleting it | `<StaffFilePreview Screen="Screen" />` |
 | `BrandMark` (Razor) | Logo on the brand tile, `sm` 40 px (rail, or top bar on a phone) or `lg` 72 px (sign-in family) | `<BrandMark Size="lg" />` |
