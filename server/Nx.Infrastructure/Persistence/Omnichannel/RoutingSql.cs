@@ -136,14 +136,18 @@ internal static class RoutingSql
         """;
 
     // Unreplied = waiting_since IS NOT NULL (the latest customer message is not answered yet), whatever the state.
-    // Single customers only: a group waits after any member writes. The kind stays in ON so an agent with none keeps a row.
+    // Single customers only: a group waits after any member writes. The waiting rows are read once, not once per agent:
+    // under forced RLS the GIN index on assignees cannot serve @>.
     internal const string GetLoads = $"""
-        SELECT m.member_id,
-               (COUNT(c.id) FILTER (WHERE c.waiting_since IS NOT NULL))::int
+        SELECT DISTINCT m.member_id, COALESCE(w.unreplied, 0)
         FROM unnest($2::uuid[]) AS m(member_id)
-        LEFT JOIN omni_conversation AS c
-          ON c.organization_id = $1 AND c.assignee_member_ids @> ARRAY[m.member_id] AND c.kind = {ChannelConversationKindDirect}
-        GROUP BY m.member_id;
+        LEFT JOIN (
+            SELECT a.member_id, (COUNT(DISTINCT c.id))::int AS unreplied
+            FROM omni_conversation AS c
+            CROSS JOIN LATERAL unnest(c.assignee_member_ids) AS a(member_id)
+            WHERE c.organization_id = $1 AND c.waiting_since IS NOT NULL AND c.kind = {ChannelConversationKindDirect}
+            GROUP BY a.member_id
+        ) AS w ON w.member_id = m.member_id;
         """;
 
     // The advisory key is derived from the organization and the channel account, so one inbox is serialized on one node.
