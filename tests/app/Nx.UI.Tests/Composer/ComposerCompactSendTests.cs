@@ -175,6 +175,33 @@ public sealed class ComposerCompactSendTests
             return Task.CompletedTask;
         });
 
+    [Theory]
+    [InlineData("CompactReplyModeNote", "chào")]
+    [InlineData("CompactReplyModeCustomer", "chào")]
+    [InlineData("BackToNewestButton", "chào")]
+    // The photo button is there only while nothing is written or composed.
+    [InlineData("CompactPhotoButton", "")]
+    public Task ATapBesideTheInput_KeepsFocusAndTheWordBeingComposed(string name, string preedit)
+        => RunAsync(360, c =>
+        {
+            c.Workspace.SwitchSectionCommand.Execute(WorkspaceSection.Omnichannel);
+            c.Render();
+            c.Workspace.ConversationList.SelectedConversation = c.Workspace.ConversationList.Conversations[0];
+            c.Render();
+            c.Workspace.MessageTimeline.UpdateScrollAtBottom(isAtBottom: false, isFar: true);
+            _ = c.Input.Focus();
+            c.Render();
+            c.Compose(preedit);
+
+            Button button = c.Named(name);
+            Assert.True(button.IsEffectivelyVisible, $"{name} is not on screen.");
+            c.Click(button);
+
+            Assert.True(c.Input.IsFocused, $"{name} took the focus.");
+            Assert.Equal(preedit, c.Presenter.PreeditText ?? string.Empty);
+            return Task.CompletedTask;
+        });
+
     [Fact]
     public Task DesktopSend_WithPreeditOnly_IsEnabled()
         => RunAsync(1100, c =>
@@ -256,6 +283,8 @@ public sealed class ComposerCompactSendTests
         public Button CompactSend => this.Find<Button>("CompactSendButton");
 
         public Button DesktopSend => this.Find<Button>("DesktopSendButton");
+
+        public Button Named(string name) => this.Find<Button>(name);
 
         public bool IsShown(ICommand command)
             => view.GetVisualDescendants().OfType<Button>().Any(b => ReferenceEquals(b.Command, command) && b.IsEffectivelyVisible);

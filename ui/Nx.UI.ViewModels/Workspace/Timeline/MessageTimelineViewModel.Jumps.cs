@@ -15,23 +15,30 @@ public sealed partial class MessageTimelineViewModel
 {
     private Guid _highlightedMessageId;
     private bool _jumped;
+    private bool _far;
     private int _jumps;
     private int _leaves;
 
     /// <summary>Raised before a jump moves the view: what is laid out until then says nothing about the reader.</summary>
     public event Action? JumpStarted;
 
-    /// <summary>True when the pill shows: messages arrived below the reader, or a jump left them away from the end.</summary>
-    public bool ShowsFloatingPill => this.HasFloatingNewMessages || (_jumped && !this.IsAtBottom);
+    /// <summary>
+    /// True when the button back to the newest shows: messages arrived below the reader, a jump left them away from the
+    /// end, or they are more than one screen above it.
+    /// </summary>
+    public bool ShowsFloatingPill => this.HasFloatingNewMessages || ((_jumped || _far) && !this.IsAtBottom);
 
     /// <summary>Updates scroll bottom state from the View's <c>ScrollChanged</c> handler.</summary>
-    public void UpdateScrollAtBottom(bool isAtBottom)
+    /// <param name="isAtBottom">True when the newest message is in view.</param>
+    /// <param name="isFar">True when more than one screen of messages lies below the reader.</param>
+    public void UpdateScrollAtBottom(bool isAtBottom, bool isFar = false)
     {
         if (isAtBottom)
         {
             this.SetJumped(false);
         }
 
+        this.SetFar(isFar && !isAtBottom);
         _arrivals.UpdateScroll(isAtBottom);
     }
 
@@ -45,6 +52,7 @@ public sealed partial class MessageTimelineViewModel
                 _leaves++;
                 this.Unhighlight();
                 this.SetJumped(false);
+                this.SetFar(false);
             }
         };
         _navigation.PropertyChanged += (_, e) =>
@@ -157,6 +165,15 @@ public sealed partial class MessageTimelineViewModel
         foreach (MessageEntryViewModel row in this.TimelineEntries.OfType<MessageEntryViewModel>())
         {
             row.IsHighlighted = false;
+        }
+    }
+
+    private void SetFar(bool far)
+    {
+        if (_far != far)
+        {
+            _far = far;
+            this.OnPropertyChanged(nameof(this.ShowsFloatingPill));
         }
     }
 

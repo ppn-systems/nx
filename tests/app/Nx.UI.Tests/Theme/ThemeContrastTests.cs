@@ -28,6 +28,7 @@ public sealed class ThemeContrastTests
         ("TextOnAccent", "PrimaryButtonBg AccentHover InternalNoteFill"),
         ("Link", Surfaces + " BubbleOther BubbleMine QuoteBgOther QuoteBgMine PinnedBannerBg MentionRowBg"),
         ("BubbleMineText", "BubbleMine QuoteBgMine"),
+        ("TextPrimary", "BubbleMine"),
         ("BubbleMineMuted", "BubbleMine QuoteBgMine AttachmentPreviewCanvasBg:light"),
         ("MentionTextOther", "BubbleOther"),
         ("MentionTextMine", "BubbleMine"),
@@ -55,6 +56,7 @@ public sealed class ThemeContrastTests
         ("Online", "SidebarBg"),
         ("Link", "BubbleMine"),
         ("Danger", "BubbleMine"),
+        ("Accent", "BubbleMine"),
         ("Warning", "BubbleOther"),
         ("DisabledText", "DisabledFill"),
         ("GroupAdminKey", "GroupAdminChip"),
@@ -113,8 +115,8 @@ public sealed class ThemeContrastTests
         ThemePalette palette = ThemePalette.Instance;
 
         // Told apart by hue more than by lightness, so the distance of the colours counts, not their contrast ratio.
-        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.BubbleOther")) >= 8);
-        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.Surface")) >= 5);
+        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.BubbleOther")) >= 16);
+        Assert.True(Rgba.Distance(palette.Color(theme, "Nx.BubbleMine"), palette.Color(theme, "Nx.Surface")) >= 12);
     }
 
     [Theory]
