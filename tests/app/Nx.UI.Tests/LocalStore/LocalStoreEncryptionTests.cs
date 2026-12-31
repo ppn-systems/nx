@@ -22,23 +22,14 @@ public sealed class LocalStoreEncryptionTests : IDisposable
 
     private static readonly byte[] s_plainHeader = "SQLite format 3\0"u8.ToArray();
 
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-enc-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-enc-");
 
-    private string DbPath => Path.Combine(this._dir, "workspace.db");
+    private string DbPath => _temp.File("workspace.db");
 
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
-        try
-        {
-            if (Directory.Exists(this._dir))
-            {
-                Directory.Delete(this._dir, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-        }
+        _temp.Dispose();
     }
 
     [Fact]
@@ -83,7 +74,7 @@ public sealed class LocalStoreEncryptionTests : IDisposable
         byte[] key = NewKey();
         Assert.Equal([Title], await this.ReadTitlesAsync(key).ConfigureAwait(true));
         Assert.False(this.HasPlainHeader());
-        Assert.Empty(Directory.GetFiles(this._dir, "*.unreadable-*"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "*.unreadable-*"));
     }
 
     [Fact]
@@ -92,14 +83,14 @@ public sealed class LocalStoreEncryptionTests : IDisposable
         await this.WriteRoomAsync(NewKey()).ConfigureAwait(true);
 
         Assert.Empty(await this.ReadTitlesAsync(NewKey()).ConfigureAwait(true));
-        _ = Assert.Single(Directory.GetFiles(this._dir, "workspace.db.unreadable-*"));
+        _ = Assert.Single(Directory.GetFiles(_temp.Path, "workspace.db.unreadable-*"));
         Assert.True(File.Exists(this.DbPath));
     }
 
     [Fact]
     public async Task FileScopeKeyStore_ReturnsSameKeyAcrossInstances_AndFileIsOwnerOnly()
     {
-        string root = Path.Combine(this._dir, "scopes");
+        string root = _temp.File("scopes");
         byte[] first = await Unlocked(new FileScopeKeyStore(root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
         byte[] second = await Unlocked(new FileScopeKeyStore(root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
 
@@ -114,7 +105,7 @@ public sealed class LocalStoreEncryptionTests : IDisposable
     [Fact]
     public async Task FileScopeKeyStore_ProtectHooksAreApplied()
     {
-        string root = Path.Combine(this._dir, "scopes");
+        string root = _temp.File("scopes");
         static byte[] Xor(byte[] data) => [.. data.Select(static b => (byte)(b ^ 0xFF))];
         FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(root, Xor, Xor));
 
@@ -130,18 +121,18 @@ public sealed class LocalStoreEncryptionTests : IDisposable
     [Fact]
     public async Task KeyStoreUnavailable_DoesNotMoveDatabaseAside()
     {
-        string root = Path.Combine(this._dir, "scopes");
+        string root = _temp.File("scopes");
         string keyFile = Path.Combine(root, ScopeKey, "db.key");
         _ = Directory.CreateDirectory(Path.GetDirectoryName(keyFile)!);
         await File.WriteAllBytesAsync(keyFile, [1, 2, 3, 4, 5]).ConfigureAwait(true);
         byte[] dbBytes = [9, 8, 7, 6];
-        _ = Directory.CreateDirectory(this._dir);
+        _ = Directory.CreateDirectory(_temp.Path);
         await File.WriteAllBytesAsync(this.DbPath, dbBytes).ConfigureAwait(true);
 
         _ = await Assert.ThrowsAsync<ScopeKeyUnavailableException>(async () => await Unlocked(new FileScopeKeyStore(root)).GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.Equal(dbBytes, await File.ReadAllBytesAsync(this.DbPath).ConfigureAwait(true));
-        Assert.Empty(Directory.GetFiles(this._dir, "workspace.db.unreadable-*"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "workspace.db.unreadable-*"));
         Assert.Equal([1, 2, 3, 4, 5], await File.ReadAllBytesAsync(keyFile).ConfigureAwait(true));
     }
 

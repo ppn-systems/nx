@@ -545,14 +545,7 @@ public sealed class ComposerDropHeadlessTests : IDisposable
 
         public string Error => this.Host.Workspace.CustomerInfo.OmnichannelErrorText;
 
-        public static void PumpJobs()
-        {
-            for (int i = 0; i < 8; i++)
-            {
-                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-            }
-        }
+        public static void PumpJobs() => HeadlessPump.Run(8);
 
         public async Task<DataTransfer> DragDataAsync(params string[] paths)
         {

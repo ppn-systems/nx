@@ -244,6 +244,20 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
         }
     }
 
+    private readonly HashSet<(OrganizationId OrganizationId, RoomId RoomId)> _heldRooms = [];
+
+    /// <summary>Test helper: puts a room under legal hold, as far as the queue of deletions looks.</summary>
+    public void HoldRoom(OrganizationId organizationId, RoomId roomId)
+    {
+        lock (_gate)
+        {
+            _ = _heldRooms.Add((organizationId, roomId));
+        }
+    }
+
+    private bool IsHeld(StorageObjectRecord record)
+        => record.RoomId is { } room && _heldRooms.Contains((record.OrganizationId, room));
+
     /// <inheritdoc />
     public Task<IReadOnlyList<PendingObjectDeletion>> ListObjectsPendingDeletionAsync(
         OrganizationId organizationId,
@@ -258,13 +272,14 @@ public sealed class InMemoryStorageObjectStore : IStorageObjectStore
                 .Where(kv => kv.Key.OrganizationId == organizationId
                     && kv.Value.Status == StorageObjectStatus.PendingDelete
                     && _deletionQueue.TryGetValue(kv.Key, out (int Attempts, DateTimeOffset NextAttemptAt) state)
-                    && state.NextAttemptAt <= nowUtc)
+                    && state.NextAttemptAt <= nowUtc
+                    && !this.IsHeld(kv.Value))
                 .Take(limit)
                 .Select(kv => new PendingObjectDeletion(kv.Value.Id, kv.Value.ObjectKey, _deletionQueue[kv.Key].Attempts,
                     _objects.Values.Any(o => o.OrganizationId == organizationId
                         && o.ObjectKey == kv.Value.ObjectKey
                         && o.Id != kv.Value.Id
-                        && o.Status != StorageObjectStatus.PendingDelete)))];
+                        && (o.Status != StorageObjectStatus.PendingDelete || this.IsHeld(o)))))];
             return Task.FromResult(items);
         }
     }
