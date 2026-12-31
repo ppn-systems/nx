@@ -11,4 +11,10 @@ public interface IConnectionCheckWorkspaceSession
     /// a session that has ended.
     /// </summary>
     void CheckConnectionNow();
+
+    /// <summary>
+    /// Whether a check of a connection that called itself up is not answered yet: it is no proof of the server until it
+    /// is.
+    /// </summary>
+    bool IsConnectionUnproven { get; }
 }

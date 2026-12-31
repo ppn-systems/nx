@@ -52,6 +52,7 @@ internal sealed class ClosedDataHarness : IDisposable
     {
         this.Socket = Substitute.For<ISocketSession>();
         _ = this.Socket.IsNegotiated.Returns(_ => this.IsOnline);
+        _ = this.Socket.PingAsync(Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(this.IsOnline));
         _ = this.Socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>())
             .Returns(_ => this.IsOnline
                 ? Task.FromResult(new WireHelloOutcome(WireHelloStatus.Ok, 0))

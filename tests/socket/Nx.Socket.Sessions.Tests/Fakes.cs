@@ -30,6 +30,11 @@ internal sealed class TrackingTimeProvider : FakeTimeProvider
 
     public override long GetTimestamp() => _stoppedAt ?? base.GetTimestamp();
 
+    /// <summary>Moves the date alone: no timer comes due and the running clock stays.</summary>
+    public TimeSpan DateChange { get; set; }
+
+    public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + this.DateChange;
+
     public int TimersCreated => Volatile.Read(ref _timers);
 
     /// <summary>Runs on the creating thread immediately after the count becomes visible (regression-test hook).</summary>

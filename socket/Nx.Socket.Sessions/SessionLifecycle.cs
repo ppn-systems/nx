@@ -67,6 +67,9 @@ public sealed class SessionLifecycle : IAsyncDisposable
     private TaskCompletionSource _checkRequest = NewRequest();
     private (long Stamp, DateTimeOffset Date)? _checkedAt;
 
+    // A check was asked of a link that called itself up, and nothing has come from the server since.
+    private volatile bool _unproven;
+
     /// <summary>Initializes a new <see cref="SessionLifecycle"/>.</summary>
     /// <param name="transport">The long-lived connection to the pinned server.</param>
     /// <param name="vault">Token vault.</param>
@@ -123,6 +126,12 @@ public sealed class SessionLifecycle : IAsyncDisposable
     /// <summary>Whether the session is authenticated on a connection that is up now.</summary>
     public bool HasAuthenticatedConnection => _state == SessionState.Connected && _transport.IsConnected;
 
+    /// <summary>
+    /// Whether a check of a connected session is not answered yet. Until it is, <see cref="HasAuthenticatedConnection"/>
+    /// may still say that a dead link is up.
+    /// </summary>
+    public bool IsConnectionUnproven => _unproven;
+
     /// <summary>How long a check waits for the server to answer before the connection counts as dropped.</summary>
     public static readonly TimeSpan CheckLimit = TimeSpan.FromSeconds(3);
 
@@ -160,6 +169,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             }
 
             _checkedAt = (_time.GetTimestamp(), _time.GetUtcNow());
+            _unproven |= _state == SessionState.Connected;
             request = _checkRequest;
         }
 
@@ -322,6 +332,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             signedIn = ToPrincipal(reply);
             _principal = signedIn;
             _state = SessionState.Connected;
+            _unproven = false;
             _ = Interlocked.Exchange(ref _ended, 0);
             this.StartLoop(key);
             result = new SessionSignInResult(SessionSignInStatus.SignedIn, IdentityAuthFailure.None, reply.MustChangePassword);
@@ -800,7 +811,15 @@ public sealed class SessionLifecycle : IAsyncDisposable
     {
         try
         {
-            return await _transport.PingAsync(CheckLimit, ct).WaitAsync(CheckLimit, _time, ct).ConfigureAwait(false);
+            bool answered = await _transport.PingAsync(CheckLimit, ct).WaitAsync(CheckLimit, _time, ct).ConfigureAwait(false);
+            if (answered)
+            {
+                // The ping answers a check asked while it was under way, too.
+                this.TakeCheckRequest();
+                _unproven = false;
+            }
+
+            return answered;
         }
         catch (Exception ex) when (IsUnanswered(ex, ct))
         {
@@ -1038,6 +1057,7 @@ public sealed class SessionLifecycle : IAsyncDisposable
             }
 
             _state = state;
+            _unproven &= state != SessionState.Connected;
             return true;
         }
     }

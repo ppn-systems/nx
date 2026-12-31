@@ -88,6 +88,36 @@ public sealed class SessionLifecycleCheckTests
         }
     }
 
+    [Fact]
+    public async Task UntilThePingAnswers_TheLinkIsUnproven_AndACheckAskedMeanwhileSendsNoSecondPing()
+    {
+        using Harness h = new();
+        await h.SignInAsync().ConfigureAwait(true);
+        TaskCompletionSource<bool> slow = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Transport.Ping = () => slow.Task;
+        Assert.False(h.Lifecycle.IsConnectionUnproven);
+
+        try
+        {
+            Assert.True(h.Lifecycle.CheckNow());
+            Assert.True(h.Lifecycle.IsConnectionUnproven);
+            await Spin.UntilAsync(() => h.Transport.PingCalls == 1, "ping under way").ConfigureAwait(true);
+
+            // The date moves past the spacing; the ping's own limit, on the running clock, does not.
+            h.Time.DateChange = SessionLifecycle.CheckSpacing;
+            Assert.True(h.Lifecycle.CheckNow());
+            slow.SetResult(true);
+            await Spin.UntilAsync(() => !h.Lifecycle.IsConnectionUnproven, "answered").ConfigureAwait(true);
+            await Spin.YieldManyAsync().ConfigureAwait(true);
+
+            Assert.Equal(1, h.Transport.PingCalls);
+        }
+        finally
+        {
+            _ = slow.TrySetResult(true);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -103,6 +133,8 @@ public sealed class SessionLifecycleCheckTests
         Assert.Equal(1, h.Transport.AuthCalls);
         Assert.Equal(0, h.EndedCount);
         Assert.Equal(0, h.Vault.Deletes);
+        // The new sign-in is proof of the server again.
+        Assert.False(h.Lifecycle.IsConnectionUnproven);
     }
 
     [Fact]

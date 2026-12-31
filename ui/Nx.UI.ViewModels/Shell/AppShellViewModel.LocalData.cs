@@ -45,6 +45,10 @@ public sealed partial class AppShellViewModel
     private readonly Dictionary<string, CancellationTokenSource> _signingOut = new(StringComparer.Ordinal);
     private ITimer? _watch;
 
+    // When the local data was last looked at: a gap means that the app did not run, as in a sleep.
+    private AliveMark? _watchedAt;
+    private bool _wasAway;
+
     // The member opened the choose-server screen over an account: one that closes or opens meanwhile stays behind it.
     private bool _isAddingServer;
 
@@ -498,7 +502,13 @@ public sealed partial class AppShellViewModel
     }
 
     private void StartWatch()
-        => _watch ??= _time.CreateTimer(_ => _dispatcher.Post(this.CheckLocalData), null, s_watchInterval, s_watchInterval);
+    {
+        if (_watch is null)
+        {
+            _watchedAt = this.MarkNow();
+            _watch = _time.CreateTimer(_ => _dispatcher.Post(this.CheckLocalData), null, s_watchInterval, s_watchInterval);
+        }
+    }
 
     // Runs each second, and before anything is shown when the app comes back to the front.
     private void CheckLocalData()
@@ -507,6 +517,12 @@ public sealed partial class AppShellViewModel
         {
             return;
         }
+
+        // After a time in which the app did not run, a link may call itself up although it died: it counts for nothing
+        // in this look and is asked. The watch sees this itself, as its timer can run before the window says that it is
+        // in front, or without that. Never twice in a row: a timer that is only slow must not stop the count for good.
+        _wasAway = !_wasAway && _watchedAt is { } watched && this.Since(watched) >= s_checkSpacing;
+        _watchedAt = this.MarkNow();
 
         foreach (WorkspaceScope scope in _scopes.Scopes.ToArray())
         {
@@ -520,10 +536,16 @@ public sealed partial class AppShellViewModel
             {
                 _ = this.CloseAccountAsync(scope);
             }
-            else if (data.HasAuthenticatedConnection)
+            else if (!_wasAway && data.HasAuthenticatedConnection && data is not IConnectionCheckWorkspaceSession { IsConnectionUnproven: true })
             {
                 scope.LastAlive = this.MarkNow();
             }
+        }
+
+        // After the closing above: an account on its way out is not asked.
+        if (_wasAway)
+        {
+            this.CheckConnections();
         }
 
         foreach (HeldAccount account in _closed.Values)

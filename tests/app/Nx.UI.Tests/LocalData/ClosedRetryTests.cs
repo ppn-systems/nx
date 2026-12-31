@@ -252,7 +252,6 @@ public sealed class ClosedRetryTests
         {
             await shell.RestoreLastSessionAsync().ConfigureAwait(true);
             await this.UntilAsync(() => _gateway.Calls("b") == 1 && shell.RequiredPassword.IsBlocking).ConfigureAwait(true);
-            await this.UntilAsync(static () => true).ConfigureAwait(true);
 
             shell.SetAppInFront(true);
 
