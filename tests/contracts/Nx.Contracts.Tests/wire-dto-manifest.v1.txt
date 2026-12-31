@@ -55,7 +55,8 @@ Nx.Contracts.Omnichannel.Deals.DealStageWire | 0:StageId:Guid | 1:Name:String | 
 Nx.Contracts.Omnichannel.Deals.DealWire | 0:DealId:Guid | 1:ContactId:Guid | 2:StageId:Guid | 3:Need:String | 4:Amount:Int64 | 5:Outcome:DealOutcome | 6:LostReason:DealLostReason | 7:OpenedByMemberId:Guid | 8:ChannelAccountId:Guid | 9:OpenedAtUnixMs:Int64 | 10:ChangedAtUnixMs:Int64 | 11:ClosedAtUnixMs:Int64 | 12:ClosedByMemberId:Guid | 13:Version:Int64
 Nx.Contracts.Omnichannel.FollowUps.FollowUpWire | 0:FollowUpId:Guid | 1:ContactId:Guid | 2:ConversationId:Guid | 3:Kind:FollowUpKind | 4:Note:String | 5:DueAtUnixMs:Int64 | 6:MemberId:Guid | 7:CreatedByMemberId:Guid | 8:CreatedAtUnixMs:Int64 | 9:Version:Int32 | 10:DoneAtUnixMs:Int64 | 11:DoneByMemberId:Guid
 Nx.Contracts.Omnichannel.Messages.ChannelMentionWire | 0:ProviderUserId:String | 1:Offset:Int32 | 2:Length:Int32
-Nx.Contracts.Omnichannel.Messages.ChannelMessageWire | 0:MessageId:Guid | 1:ConversationId:Guid | 2:Seq:Int64 | 3:Direction:MessageDirection | 4:SenderMemberId:Guid | 5:ClientMessageId:Guid | 6:Body:String | 7:AttachmentObjectId:Guid | 8:AttachmentFileName:String | 9:AttachmentContentType:String | 10:AttachmentSizeBytes:Int64 | 11:DeliveryState:DeliveryState | 12:CreatedAtUnixMs:Int64 | 13:QuotedMessageId:Guid | 14:IsRecalled:Boolean | 15:CustomerReaction:Reaction | 16:AgentReaction:Reaction | 17:SenderProviderUserId:String | 18:SenderDisplayName:String | 19:ModSeq:Int64 | 20:FailureReason:DeliveryFailureReason
+Nx.Contracts.Omnichannel.Messages.ChannelMessageWire | 0:MessageId:Guid | 1:ConversationId:Guid | 2:Seq:Int64 | 3:Direction:MessageDirection | 4:SenderMemberId:Guid | 5:ClientMessageId:Guid | 6:Body:String | 7:AttachmentObjectId:Guid | 8:AttachmentFileName:String | 9:AttachmentContentType:String | 10:AttachmentSizeBytes:Int64 | 11:DeliveryState:DeliveryState | 12:CreatedAtUnixMs:Int64 | 13:QuotedMessageId:Guid | 14:IsRecalled:Boolean | 15:CustomerReaction:Reaction | 16:AgentReaction:Reaction | 17:SenderProviderUserId:String | 18:SenderDisplayName:String | 19:ModSeq:Int64 | 20:FailureReason:DeliveryFailureReason | 21:Poll:ChannelPollWire
+Nx.Contracts.Omnichannel.Messages.ChannelPollWire | 0:HasPoll:Boolean | 1:Options:String[] | 2:Counts:Int32[] | 3:Chosen:Boolean[] | 4:OptionsCut:Boolean | 5:Multiple:Boolean | 6:Anonymous:Boolean | 7:ResultHidden:Boolean | 8:IsOwn:Boolean | 9:IsClosed:Boolean | 10:IsOutdated:Boolean | 11:ClosesAtUnixMs:Int64 | 12:RefreshedAtUnixMs:Int64 | 13:Version:Int32
 Nx.Contracts.Omnichannel.Proxies.EgressProxyWire | 0:ProxyId:Guid | 1:Name:String | 2:Kind:EgressProxyKind | 3:Host:String | 4:Port:Int32 | 5:HasCredentials:Boolean | 6:LastCheckedAtUnixMs:Int64 | 7:LastCheckOutcome:EgressProxyCheckOutcome | 8:AccountCount:Int32
 Nx.Contracts.Omnichannel.QuickReplies.QuickReplyWire | 0:QuickReplyId:Guid | 1:Scope:QuickReplyScope | 2:OwnerMemberId:Guid | 3:Shortcut:String | 4:Title:String | 5:Body:String | 6:AttachmentObjectIds:Guid[] | 7:SendImmediately:Boolean | 8:SortOrder:Int32 | 9:UpdatedAtUnixMs:Int64
 Nx.Contracts.Omnichannel.Reports.CareDayWire | 0:DayStartAtUnixMs:Int64 | 1:Figures:CareFiguresWire
@@ -116,6 +117,7 @@ enum Nx.Contracts.Identity.StaffRecords.StaffRowKind : Byte | NotGiven=0 | Contr
 enum Nx.Contracts.Identity.StaffRecords.StaffSocialInsurance : Byte | NotAnswered=0 | No=1 | Yes=2
 enum Nx.Contracts.Identity.StaffRecords.StaffValueAction : Byte | Keep=0 | Set=1 | Clear=2
 enum Nx.Contracts.Omnichannel.Accounts.ChannelAccountState : Byte | Connecting=1 | Active=2 | Degraded=3 | NeedsRelogin=4 | Disabled=5
+enum Nx.Contracts.Omnichannel.Accounts.ChannelPollFeatures : Byte | None=0 | Read=1
 enum Nx.Contracts.Omnichannel.Capabilities.AccountLinking : Int32 | None=0 | QrLogin=1 | AccessToken=2
 enum Nx.Contracts.Omnichannel.Capabilities.ChannelHistoryPaging : Byte | None=0 | Direct=1 | Group=2
 enum Nx.Contracts.Omnichannel.Capabilities.ExternalAccountIdFormat : Int32 | Any=0 | Digits=1
@@ -141,6 +143,7 @@ enum Nx.Contracts.Omnichannel.Messages.DeliveryFailureReason : Byte | None=0 | R
 enum Nx.Contracts.Omnichannel.Messages.DeliveryState : Byte | None=0 | Pending=1 | Sent=2 | Failed=3 | PartiallySent=4
 enum Nx.Contracts.Omnichannel.Messages.MessageDirection : Byte | Inbound=1 | Outbound=2 | InternalNote=3
 enum Nx.Contracts.Omnichannel.Messages.Reaction : Byte | None=0 | Like=1 | Heart=2 | Haha=3 | Wow=4 | Cry=5 | Angry=6
+enum Nx.Contracts.Omnichannel.Polls.ChannelPollReadOutcome : Byte | Ok=1 | Throttled=2 | Failed=3
 enum Nx.Contracts.Omnichannel.Proxies.EgressProxyCheckOutcome : Byte | None=0 | Works=1 | Unreachable=2 | CredentialsRefused=3 | AddressNotAllowed=4 | ProviderUnreachable=5
 enum Nx.Contracts.Omnichannel.Proxies.EgressProxyKind : Byte | Unspecified=0 | Http=1 | Socks5=2
 enum Nx.Contracts.Omnichannel.QuickReplies.QuickReplyScope : Byte | Organization=1 | Personal=2

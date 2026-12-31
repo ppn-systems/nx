@@ -80,7 +80,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         string Body,
         Guid? AttachmentObjectId,
         DateTimeOffset CreatedAt,
-        DateTimeOffset? RecalledAt);
+        DateTimeOffset? RecalledAt,
+        IReadOnlyList<string> PollOptions);
 
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ContactId), Guid> _mergedContacts = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ContactId), ContactExportSeed> _contactExports = [];
@@ -1020,7 +1021,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
                     m.AttachmentObjectId,
                     m.AttachmentObjectId is null ? string.Empty : "attachment.bin",
                     m.AttachmentObjectId is null ? string.Empty : "application/octet-stream",
-                    m.AttachmentObjectId is null ? 0 : 10))];
+                    m.AttachmentObjectId is null ? 0 : 10,
+                    m.PollOptions))];
             return Task.FromResult(page);
         }
     }
@@ -1140,7 +1142,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         DateTimeOffset createdAt,
         Guid? attachmentObjectId = null,
         Guid? conversationId = null,
-        DateTimeOffset? recalledAt = null)
+        DateTimeOffset? recalledAt = null,
+        IReadOnlyList<string>? pollOptions = null)
     {
         lock (_gate)
         {
@@ -1150,7 +1153,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             long seq = _groupConversationSeq.TryGetValue(conversation, out long last) ? last + 1 : 1;
             _groupConversationSeq[conversation] = seq;
             Guid id = Guid.CreateVersion7();
-            _groupMessages.Add(new GroupMessageRow(organizationId, channelAccountId, isGroup, conversation, seq, id, providerUserId, displayName, body, attachmentObjectId, createdAt, recalledAt));
+            _groupMessages.Add(new GroupMessageRow(organizationId, channelAccountId, isGroup, conversation, seq, id, providerUserId, displayName, body, attachmentObjectId, createdAt, recalledAt, pollOptions ?? []));
             return id;
         }
     }

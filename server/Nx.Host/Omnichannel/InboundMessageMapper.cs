@@ -87,6 +87,7 @@ internal static class InboundMessageMapper
             GroupMemberCount = isGroup ? Math.Max(0, payload.GroupMemberCount) : 0,
             SenderProviderUserId = isGroup ? payload.SenderId ?? string.Empty : string.Empty,
             SenderDisplayName = isGroup && !payload.IsSelf ? payload.SenderName ?? string.Empty : string.Empty,
+            Poll = isGroup && payload.Poll is { ProviderPollId: > 0 } poll ? new InboundPoll(poll.ProviderPollId, poll.Created) : null,
         };
     }
 }

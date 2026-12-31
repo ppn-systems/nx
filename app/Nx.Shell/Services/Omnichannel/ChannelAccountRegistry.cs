@@ -25,6 +25,7 @@ internal sealed class ChannelAccountRegistry
     private readonly ConcurrentDictionary<Guid, (ChannelKind Kind, string DisplayName, ChannelAccountState State, Guid ManagerMemberId)> _accounts = new();
     private volatile bool _callerCanManage;
     private volatile bool _listed;
+    private volatile ChannelPollFeatures _pollFeatures;
 
     public ChannelAccountRegistry(IChannelAccountSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
     {
@@ -41,6 +42,9 @@ internal sealed class ChannelAccountRegistry
 
     /// <summary>Whether the server has listed the accounts and none is connected; a disabled account is not.</summary>
     public bool HasNone => _listed && _accounts.Values.All(static a => a.State == ChannelAccountState.Disabled);
+
+    /// <summary>Whether this server reads the results of provider polls; without it there is nothing to ask for.</summary>
+    internal bool CanReadPolls => (_pollFeatures & ChannelPollFeatures.Read) != 0;
 
     /// <summary>Forgets that the server has listed the accounts: what it said before the member's rights changed.</summary>
     internal void ForgetListed() => _listed = false;
@@ -92,6 +96,7 @@ internal sealed class ChannelAccountRegistry
             }
 
             _callerCanManage = outcome.CallerCanManage;
+            _pollFeatures = outcome.PollFeatures;
             _listed = true;
             this.ChannelAccountNoticesChanged?.Invoke(this.BuildNotices());
         }

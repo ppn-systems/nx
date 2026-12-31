@@ -346,7 +346,8 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
                 r.IsDBNull(7) ? null : r.GetGuid(7),
                 r.GetString(8),
                 r.GetString(9),
-                r.GetInt64(10)),
+                r.GetInt64(10),
+                r.IsDBNull(11) ? [] : r.GetFieldValue<string[]>(11)),
             ct);
     }
 

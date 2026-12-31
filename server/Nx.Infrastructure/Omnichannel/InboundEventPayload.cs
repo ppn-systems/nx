@@ -27,6 +27,7 @@ namespace Nx.Infrastructure.Omnichannel;
 /// <param name="GroupMemberCount">Group member count, or 0 when unknown.</param>
 /// <param name="SenderId">Groups only: provider user id of the sender.</param>
 /// <param name="SenderName">Groups only: display name of the sender.</param>
+/// <param name="Poll">The poll of a group the message is about, or <see langword="null"/>; <paramref name="Text"/> is then the question.</param>
 public sealed record InboundEventPayload(
     int V,
     string ThreadId,
@@ -43,11 +44,17 @@ public sealed record InboundEventPayload(
     string? GroupName = null,
     int GroupMemberCount = 0,
     string SenderId = "",
-    string SenderName = "")
+    string SenderName = "",
+    InboundEventPoll? Poll = null)
 {
     /// <summary>The only accepted schema version; no older payload used this number, so an old row is dead-lettered instead of misread.</summary>
     public const int CurrentVersion = 4;
 }
+
+/// <summary>The poll an event of a group is about.</summary>
+/// <param name="ProviderPollId">Provider poll id.</param>
+/// <param name="Created">Whether the event creates the poll. Any other event carries no sender: that person would be a voter.</param>
+public sealed record InboundEventPoll(long ProviderPollId, bool Created);
 
 /// <summary>One attachment carried by <see cref="InboundEventPayload"/>.</summary>
 /// <param name="Type">Provider attachment type; kept even when re-hosting failed.</param>

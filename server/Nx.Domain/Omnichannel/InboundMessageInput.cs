@@ -65,4 +65,7 @@ public sealed record InboundMessageInput
 
     /// <summary>Gets the display name of the person who sent the message in a group; empty otherwise.</summary>
     public string SenderDisplayName { get; init; } = string.Empty;
+
+    /// <summary>Gets what the message says about a group poll, or <see langword="null"/> when it is about none.</summary>
+    public InboundPoll? Poll { get; init; }
 }

@@ -52,4 +52,13 @@ public interface IChannelMessageSocketClient
 
     /// <summary>Subscribes to live omnichannel message pushes.</summary>
     IDisposable SubscribeChannelMessages(Action<ChannelMessageSnapshot> callback);
+
+    /// <summary>Asks the server to have the results of a message's poll read from the provider.</summary>
+    Task<RefreshChannelPollOutcome> RefreshChannelPollAsync(Guid conversationId, Guid messageId, CancellationToken ct = default);
+
+    /// <summary>Subscribes to changes of stored polls; the callback gets copies.</summary>
+    IDisposable SubscribeChannelPollChanged(Action<ChannelPollChangedSnapshot> callback);
+
+    /// <summary>Subscribes to the end of reads this member asked for.</summary>
+    IDisposable SubscribeChannelPollReadFinished(Action<ChannelPollReadFinishedSnapshot> callback);
 }
