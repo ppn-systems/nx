@@ -51,6 +51,24 @@ public sealed class ZaloContentShapeLogTests
     }
 
     [Fact]
+    public void Enabled_Poll_LogsTheNamesOfContentAndParams_NeverValues()
+    {
+        CapturingLogger logger = new();
+        JsonNode content = JsonNode.Parse("""{"action":"vote","params":{"pollId":5550001,"question":"SENTINEL-TEXT","dName":"SENTINEL-ID-123"}}""")!;
+
+        Run(logger, true, TestData.Message(type: ZaloThreadType.Group, content: content) with { MsgType = "group.poll" });
+
+        string line = Assert.Single(logger.Lines);
+        Assert.Contains("params.dName", line, StringComparison.Ordinal);
+        Assert.Contains("params.question", line, StringComparison.Ordinal);
+        Assert.DoesNotContain("5550001", line, StringComparison.Ordinal);
+        foreach (string sentinel in s_sentinels)
+        {
+            Assert.DoesNotContain(sentinel, line, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void Enabled_CapsPropertyNamesAt32()
     {
         CapturingLogger logger = new();
