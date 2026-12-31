@@ -58,7 +58,8 @@ internal static class ChatMessageMapper
             wire.ExpiresAtUnixMs,
             wire.SenderErased,
             CopyReactions(wire.Reactions),
-            wire.Polls is [var poll, ..] ? CopyPoll(poll) : null);
+            wire.Polls is [var poll, ..] ? CopyPoll(poll) : null,
+            wire.RemovedFile);
     }
 
     internal static ChatPollSnapshot CopyPoll(PollWire wire)

@@ -2,9 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Text;
 
@@ -29,6 +31,35 @@ public static class RoomPreviewText
     {
         ArgumentNullException.ThrowIfNull(loc);
         return isMine ? loc.Get("PreviewSelfPrefix") : senderName + ": ";
+    }
+
+    /// <summary>The words that stand where an administrator removed a file; empty for <see cref="RemovedFileKind.None"/>.</summary>
+    /// <param name="removed">What was removed.</param>
+    /// <param name="loc">The strings.</param>
+    public static string RemovedFileNotice(RemovedFileKind removed, LocalizationService loc)
+    {
+        ArgumentNullException.ThrowIfNull(loc);
+        return removed switch
+        {
+            RemovedFileKind.Picture => loc.Get("PictureRemovedByAdministrator"),
+            RemovedFileKind.File => loc.Get("FileRemovedByAdministrator"),
+            RemovedFileKind.None or _ => string.Empty,
+        };
+    }
+
+    /// <summary>What a preview of <paramref name="message"/> says it carries.</summary>
+    /// <param name="message">The message.</param>
+    public static LastMessageAttachmentKind AttachmentKindOf(ChatMessageItem message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+        return message.RemovedFile switch
+        {
+            RemovedFileKind.Picture => LastMessageAttachmentKind.RemovedPicture,
+            RemovedFileKind.File => LastMessageAttachmentKind.RemovedFile,
+            RemovedFileKind.None or _ => message.Attachment is { } file
+                ? RoomPreviewRules.KindOfAttachment(file.ContentType, file.FileName)
+                : LastMessageAttachmentKind.None,
+        };
     }
 
     /// <summary>The preview itself: the text, cut short, or a label for what stands in its place.</summary>
@@ -60,6 +91,8 @@ public static class RoomPreviewText
             LastMessageAttachmentKind.Image => loc.Get("PreviewImageAttachment"),
             LastMessageAttachmentKind.Video => loc.Get("PreviewVideoAttachment"),
             LastMessageAttachmentKind.File => loc.Get("PreviewFileAttachment"),
+            LastMessageAttachmentKind.RemovedPicture => RemovedFileNotice(RemovedFileKind.Picture, loc),
+            LastMessageAttachmentKind.RemovedFile => RemovedFileNotice(RemovedFileKind.File, loc),
             LastMessageAttachmentKind.None or _ => string.Empty,
         };
     }

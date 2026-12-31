@@ -45,7 +45,8 @@ public sealed record DataSubjectExportMessage(
     short Kind,
     Guid? ReplyToMessageId,
     string? Body,
-    Guid? AttachmentObjectId);
+    Guid? AttachmentObjectId,
+    DateTimeOffset? AttachmentRemovedAt = null);
 
 /// <summary>Metadata of one stored object uploaded by the member or attached to a message they authored (never file bytes).</summary>
 public sealed record DataSubjectExportAttachment(

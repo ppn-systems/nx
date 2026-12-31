@@ -270,7 +270,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
             this.SelectedPhoto = null;
             this.IsOpen = false;
         }
-        else if (this.SelectedPhoto is { IsWithdrawn: true })
+        else if (this.SelectedPhoto is { } shown && !_photos.Contains(shown))
         {
             this.SelectPhotoById(_photos[Math.Clamp(selected - removedBefore, 0, _photos.Count - 1)].MessageId);
         }
@@ -356,7 +356,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     [RelayCommand]
     private void SharePhoto()
     {
-        if (this.SelectedPhoto is not { } photo)
+        if (this.SelectedPhoto is not { IsRemoved: false } photo)
         {
             return;
         }

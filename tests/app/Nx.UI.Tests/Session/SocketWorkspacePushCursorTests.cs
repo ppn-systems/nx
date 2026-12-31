@@ -180,6 +180,12 @@ public sealed class SocketWorkspacePushCursorTests
 
         public InMemoryLocalWorkspaceStore Inner { get; }
 
+        public event Action<ReleasedFiles>? FilesReleased
+        {
+            add => this.Inner.FilesReleased += value;
+            remove => this.Inner.FilesReleased -= value;
+        }
+
         public string ScopeKey => this.Inner.ScopeKey;
 
         public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)

@@ -115,6 +115,12 @@ internal static class ChatDataReaderMapper
         DateTimeOffset? pinnedAt = await reader.ReadNullableDateTimeOffsetAsync(14, ct).ConfigureAwait(false);
         DateTimeOffset? expiresAt = await reader.ReadNullableDateTimeOffsetAsync(15, ct).ConfigureAwait(false);
         Guid? attachmentGuid = await reader.ReadNullableGuidAsync(16, ct).ConfigureAwait(false);
+        bool fileRemoved = recalledAt is null && reader.GetBoolean(22);
+        bool noFile = recalledAt is not null || fileRemoved;
+        if (fileRemoved && RoomPreviewRules.IsGeneratedAttachmentText(body, reader.GetString(17)))
+        {
+            body = string.Empty;
+        }
 
         return new MessageRecord
         {
@@ -134,17 +140,22 @@ internal static class ChatDataReaderMapper
             RecalledAt = recalledAt,
             PinnedAt = pinnedAt,
             ExpiresAt = expiresAt,
+            // The id of a removed file stays: a device needs it to drop its stored copy.
             AttachmentObjectId = recalledAt is not null || attachmentGuid is not { } att ? null : new StorageObjectId(att),
-            AttachmentFileName = recalledAt is not null ? string.Empty : reader.GetString(17),
-            AttachmentContentType = recalledAt is not null ? string.Empty : reader.GetString(18),
-            AttachmentSizeBytes = recalledAt is not null ? 0L : reader.GetInt64(19),
-            AttachmentWidth = recalledAt is not null ? 0 : reader.GetInt32(20),
-            AttachmentHeight = recalledAt is not null ? 0 : reader.GetInt32(21),
+            AttachmentFileName = noFile ? string.Empty : reader.GetString(17),
+            AttachmentContentType = noFile ? string.Empty : reader.GetString(18),
+            AttachmentSizeBytes = noFile ? 0L : reader.GetInt64(19),
+            AttachmentWidth = noFile ? 0 : reader.GetInt32(20),
+            AttachmentHeight = noFile ? 0 : reader.GetInt32(21),
+            RemovedFile = fileRemoved ? RoomPreviewRules.KindOfRemoved(reader.GetString(18)) : RemovedFileKind.None,
 
-            // Write-returning statements select 22 columns (the writer is never erased); read statements append sender_erased.
-            SenderErased = reader.FieldCount > 22 && reader.GetBoolean(22),
+            // Write-returning statements select 23 columns (the writer is never erased); read statements append sender_erased.
+            SenderErased = reader.FieldCount > 23 && reader.GetBoolean(23),
         };
     }
+
+    private static LastMessageAttachmentKind RemovedKindOf(string? contentType)
+        => RoomPreviewRules.KindOfRemoved(contentType) == RemovedFileKind.Picture ? LastMessageAttachmentKind.RemovedPicture : LastMessageAttachmentKind.RemovedFile;
 
     public static async Task<RoomSummaryRecord> ReadRoomSummaryAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
@@ -157,6 +168,20 @@ internal static class ChatDataReaderMapper
         string? lastFileName = await reader.ReadNullableStringAsync(30, ct).ConfigureAwait(false);
         DateTimeOffset lastActivityAt = await reader.GetFieldValueAsync<DateTimeOffset>(32, ct).ConfigureAwait(false);
         DateTimeOffset? lastExpiresAt = await reader.ReadNullableDateTimeOffsetAsync(33, ct).ConfigureAwait(false);
+        bool lastFileRemoved = reader.GetBoolean(35);
+        string? pinnedRemovedFileName = await reader.ReadNullableStringAsync(36, ct).ConfigureAwait(false);
+        string lastPreview = reader.GetString(28);
+        if (lastFileRemoved && RoomPreviewRules.IsGeneratedAttachmentText(lastPreview, lastFileName))
+        {
+            lastPreview = string.Empty;
+        }
+
+        string pinnedPreview = reader.GetString(21);
+        if (RoomPreviewRules.IsGeneratedAttachmentText(pinnedPreview, pinnedRemovedFileName))
+        {
+            pinnedPreview = string.Empty;
+        }
+
 
         return new RoomSummaryRecord
         {
@@ -181,16 +206,16 @@ internal static class ChatDataReaderMapper
             AllowNewMemberHistory = reader.GetBoolean(18),
             DisappearingSeconds = reader.GetInt32(19),
             PinnedMessageId = pinnedMsgGuid is { } pm ? new MessageId(pm) : null,
-            PinnedMessagePreview = reader.GetString(21),
+            PinnedMessagePreview = pinnedPreview,
             ManagedUnitKind = OrganizationUnitRules.KindFromManagedSource(reader.GetString(22)),
             NotifyLevel = (NotifyLevel)reader.GetInt16(23),
             IsSharingBlocked = reader.GetBoolean(24),
             LastMessageSeq = reader.GetInt64(25),
             LastMessageSenderId = lastSenderGuid is { } sender ? new MemberId(sender) : null,
             IsLastMessageSenderErased = reader.GetBoolean(27),
-            LastMessagePreview = reader.GetString(28),
-            LastMessageAttachment = lastContentType is null
-                ? LastMessageAttachmentKind.None
+            LastMessagePreview = lastPreview,
+            LastMessageAttachment = lastFileRemoved ? RemovedKindOf(lastContentType)
+                : lastContentType is null ? LastMessageAttachmentKind.None
                 : RoomPreviewRules.KindOfAttachment(lastContentType, lastFileName),
             IsLastMessageRecalled = reader.GetBoolean(31),
             LastActivityAt = lastActivityAt,

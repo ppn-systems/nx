@@ -130,6 +130,8 @@ internal sealed class RoomSessionEvents : IDisposable
                 _timeline.RemoveFromSearches(new MessageRemoval(message.RoomId, new HashSet<Guid> { message.MessageId }));
             }
 
+            _timeline.ApplyRemovedFiles(message.RoomId, [message]);
+
             if (message.IsDueReminder && message.RoomId == _room.ActiveRoomId)
             {
                 _ = _room.Board.ReloadStoredAsync(message.RoomId);

@@ -92,6 +92,16 @@
                             </DataTemplate>
                         </controls:LazyPart>
 
+                        <controls:LazyPart IsShown="{Binding IsFileRemoved}">
+                            <DataTemplate x:DataType="timeline:MessageEntryViewModel">
+                                <TextBlock Text="{Binding RemovedFileText}"
+                                           FontStyle="Italic"
+                                           TextWrapping="Wrap"
+                                           Classes="italic-line msg-quiet"
+                                           Foreground="{DynamicResource Nx.BubbleMineMuted}" />
+                            </DataTemplate>
+                        </controls:LazyPart>
+
                         <controls:LazyPart IsShown="{Binding IsRecalled}">
                             <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <TextBlock Text="{Binding RecalledText}"

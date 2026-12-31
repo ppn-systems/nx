@@ -288,7 +288,8 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             locked.ExpiresAt,
             locked.AttachmentObjectId is not null,
             locked.Body,
-            locked.HasPoll);
+            locked.HasPoll,
+            locked.IsFileRemoved);
 
     private static async Task<LockedMessage?> LockMessageAsync(
         OrganizationDbSession session,
@@ -390,7 +391,8 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
             await reader.ReadNullableDateTimeOffsetAsync(5, ct).ConfigureAwait(false),
             await reader.GetFieldValueAsync<DateTimeOffset>(6, ct).ConfigureAwait(false),
             await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
-            reader.GetBoolean(8));
+            reader.GetBoolean(8),
+            reader.GetBoolean(9));
     }
 
     private sealed record LockedMessage(
@@ -402,5 +404,6 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
         DateTimeOffset? ExpiresAt,
         DateTimeOffset CreatedAt,
         Guid? AttachmentObjectId,
-        bool HasPoll);
+        bool HasPoll,
+        bool IsFileRemoved);
 }

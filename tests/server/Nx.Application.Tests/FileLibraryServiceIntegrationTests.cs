@@ -135,6 +135,18 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AMessageWhoseFileWasRemoved_DoesNotHoldItInTheList()
+    {
+        Library a = await this.SeedAsync().ConfigureAwait(true);
+        await this.ExecAsync($"UPDATE message SET attachment_removed_at = now() WHERE attachment_object_id = '{a.Public}'").ConfigureAwait(true);
+
+        Dictionary<Guid, LibraryFileRow> rows = await this.RowsAsync(this.Service(), Caller(a, "reader")).ConfigureAwait(true);
+
+        Assert.DoesNotContain(a.Public, rows.Keys);
+        Assert.Contains(a.Private, rows.Keys);
+    }
+
+    [Fact]
     public async Task ClosedFiles_AreListedWithoutNameOrPlaceDetail()
     {
         Library a = await this.SeedAsync().ConfigureAwait(true);

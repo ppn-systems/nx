@@ -66,6 +66,10 @@ public sealed partial class SidebarMessageHitViewModel
     /// <summary>Relative timestamp text.</summary>
     public string TimestampText { get; }
 
+    // The same hit with other words.
+    internal SidebarMessageHitViewModel Showing(SearchSnippet snippet)
+        => new(this.RoomId, this.MessageId, this.RoomSeq, this.RoomTitle, this.SenderName, snippet, this.TimestampText, _onJump);
+
     [RelayCommand]
     private void Jump() => _onJump(this.RoomId, this.MessageId, this.RoomSeq);
 }

@@ -9,6 +9,11 @@ using Nx.UI.Core.Models;
 
 namespace Nx.UI.Core.Abstractions;
 
+/// <summary>Files that no stored message names any more, after a write.</summary>
+/// <param name="Withdrawn">Files of messages that were recalled or that an administrator removed: never kept again.</param>
+/// <param name="Dropped">Files of rows a short sync dropped: they can be fetched again with their message.</param>
+public sealed record ReleasedFiles(IReadOnlyList<Guid> Withdrawn, IReadOnlyList<Guid> Dropped);
+
 /// <summary>
 /// Per-account-scope local workspace store (rooms, messages, members, labels, drafts, saved attachments, sync cursors).
 /// Image/avatar bytes are never persisted here; they belong to the media disk cache.
@@ -23,6 +28,11 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
 {
     /// <summary>Gets the scope key this store belongs to.</summary>
     string ScopeKey { get; }
+
+    /// <summary>
+    /// Raised after a committed write that left files no stored message names, on the thread that wrote.
+    /// </summary>
+    event Action<ReleasedFiles>? FilesReleased;
 
     /// <summary>
     /// Loads all rooms ordered by last activity descending. A stored internal room holds no preview of a message that

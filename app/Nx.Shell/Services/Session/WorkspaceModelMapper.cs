@@ -75,7 +75,9 @@ internal static class WorkspaceModelMapper
             IsRecalled = s.IsRecalled,
             IsPinned = s.IsPinned,
             Poll = s.IsRecalled || s.Poll is null ? null : MapPoll(s.Poll),
-            Attachment = s.AttachmentObjectId == Guid.Empty || s.IsRecalled
+            RemovedFile = s.IsRecalled ? RemovedFileKind.None : s.RemovedFile,
+            RemovedFileObjectId = s.IsRecalled || s.RemovedFile == RemovedFileKind.None ? Guid.Empty : s.AttachmentObjectId,
+            Attachment = s.AttachmentObjectId == Guid.Empty || s.IsRecalled || s.RemovedFile != RemovedFileKind.None
                 ? null
                 : ChatAttachmentPreview.Create(
                     s.AttachmentObjectId,
@@ -222,6 +224,8 @@ internal static class WorkspaceModelMapper
             IsLastMessageSenderErased = s.IsLastMessageSenderErased,
             LastMessageSeq = s.LastMessageSeq,
             LastMessageExpiresAtUtc = s.LastMessageExpiresAtUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(s.LastMessageExpiresAtUnixMs) : null,
+            IsLastMessageFileRemoved = hasLastMessage
+                && s.LastMessageAttachment is LastMessageAttachmentKind.RemovedPicture or LastMessageAttachmentKind.RemovedFile,
             LastMessagePreview = hasLastMessage
                 ? RoomPreviewText.Body(s.IsLastMessageRecalled, s.LastMessagePreview, s.LastMessageAttachment, externalChannel: null, loc)
                 : string.Empty,

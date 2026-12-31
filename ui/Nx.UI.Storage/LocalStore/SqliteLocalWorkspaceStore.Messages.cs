@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
+using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
@@ -17,6 +18,9 @@ namespace Nx.UI.Storage.LocalStore;
 /// <content>Messages and the per-room sync cursor.</content>
 public sealed partial class SqliteLocalWorkspaceStore
 {
+    /// <inheritdoc />
+    public event Action<ReleasedFiles>? FilesReleased;
+
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, int limit, CancellationToken ct = default)
     {
@@ -74,8 +78,11 @@ public sealed partial class SqliteLocalWorkspaceStore
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
+            FileRelease files = new();
+            await this.UpsertMessagesCoreAsync(roomId, messages, files, tx, workerCt).ConfigureAwait(false);
+            ReleasedFiles? released = await this.UnnamedAsync(files, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            this.Release(released);
             await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
@@ -88,7 +95,9 @@ public sealed partial class SqliteLocalWorkspaceStore
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
-            await this.UpsertMessagesCoreAsync(roomId, [message], tx, workerCt).ConfigureAwait(false);
+            FileRelease files = new();
+            await this.UpsertMessagesCoreAsync(roomId, [message], files, tx, workerCt).ConfigureAwait(false);
+            ReleasedFiles? released = await this.UnnamedAsync(files, tx, workerCt).ConfigureAwait(false);
 
             long current;
             using (SqliteCommand read = this.Command("SELECT highest_mod_seq FROM room_sync_state WHERE room_id = $room", tx))
@@ -113,6 +122,7 @@ public sealed partial class SqliteLocalWorkspaceStore
             }
 
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            this.Release(released);
             await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
             return advanced;
         }, ct);
@@ -131,9 +141,24 @@ public sealed partial class SqliteLocalWorkspaceStore
         {
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
+            FileRelease files = new();
             if (replaceRoomMessages)
             {
                 await this.StampSavedAttachmentRoomAsync(roomId, tx, workerCt).ConfigureAwait(false);
+                using (SqliteCommand named = this.Command(
+                    "SELECT json_extract(payload, '$.Attachment.ObjectId') FROM messages WHERE room_id = $room"
+                    + (removals.HeldIds is null ? string.Empty : " AND message_id IN (SELECT value FROM json_each($held))"),
+                    tx))
+                {
+                    _ = named.Parameters.AddWithValue("$room", Id(roomId));
+                    if (removals.HeldIds is { } ids)
+                    {
+                        _ = named.Parameters.AddWithValue("$held", IdArray(ids));
+                    }
+
+                    await CollectAsync(named, files.Dropped, workerCt).ConfigureAwait(false);
+                }
+
                 using SqliteCommand delete = this.Command(
                     removals.HeldIds is null
                         ? "DELETE FROM messages WHERE room_id = $room"
@@ -148,7 +173,7 @@ public sealed partial class SqliteLocalWorkspaceStore
                 _ = await delete.ExecuteNonQueryAsync(workerCt).ConfigureAwait(false);
             }
 
-            await this.UpsertMessagesCoreAsync(roomId, messages, tx, workerCt).ConfigureAwait(false);
+            await this.UpsertMessagesCoreAsync(roomId, messages, files, tx, workerCt).ConfigureAwait(false);
 
             if (messages.Count > 0)
             {
@@ -165,7 +190,9 @@ public sealed partial class SqliteLocalWorkspaceStore
             }
 
             await this.RemoveUnseenAsync(roomId, removals, tx, workerCt).ConfigureAwait(false);
+            ReleasedFiles? released = await this.UnnamedAsync(files, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            this.Release(released);
             await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
@@ -197,9 +224,17 @@ public sealed partial class SqliteLocalWorkspaceStore
             SqliteTransaction tx = await this.BeginAsync(workerCt).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable txScope = tx.ConfigureAwait(false);
             IReadOnlyList<StoredMessage> applied = messages;
+            FileRelease files = new();
             if (replaceRoomMessages)
             {
                 await this.StampSavedAttachmentRoomAsync(roomId, tx, workerCt).ConfigureAwait(false);
+                using (SqliteCommand named = this.Command("SELECT json_extract(payload, '$.Attachment.ObjectId') FROM messages WHERE room_id = $room AND mod_seq <= $cursor", tx))
+                {
+                    _ = named.Parameters.AddWithValue("$room", Id(roomId));
+                    _ = named.Parameters.AddWithValue("$cursor", cursor);
+                    await CollectAsync(named, files.Dropped, workerCt).ConfigureAwait(false);
+                }
+
                 using SqliteCommand delete = this.Command("DELETE FROM messages WHERE room_id = $room AND mod_seq <= $cursor", tx);
                 _ = delete.Parameters.AddWithValue("$room", Id(roomId));
                 _ = delete.Parameters.AddWithValue("$cursor", cursor);
@@ -215,9 +250,21 @@ public sealed partial class SqliteLocalWorkspaceStore
                 }
             }
 
-            await this.UpsertMessagesCoreAsync(roomId, applied, tx, workerCt).ConfigureAwait(false);
+            await this.UpsertMessagesCoreAsync(roomId, applied, files, tx, workerCt).ConfigureAwait(false);
+
+            // A removal below the stored rows is learned all the same.
+            foreach (StoredMessage stored in messages.Except(applied))
+            {
+                if (stored.Message.RemovedFile != RemovedFileKind.None)
+                {
+                    files.Note(null, stored.Message);
+                }
+            }
+
             await this.AdvanceCursorAsync(roomId, cursor, tx, workerCt).ConfigureAwait(false);
+            ReleasedFiles? released = await this.UnnamedAsync(files, tx, workerCt).ConfigureAwait(false);
             await tx.CommitAsync(workerCt).ConfigureAwait(false);
+            this.Release(released);
             await this.PurgeIfDueAsync(workerCt).ConfigureAwait(false);
         }, ct);
     }
@@ -371,7 +418,50 @@ public sealed partial class SqliteLocalWorkspaceStore
         _ = await cursor.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task UpsertMessagesCoreAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, SqliteTransaction tx, CancellationToken ct)
+    private static async Task CollectAsync(SqliteCommand command, HashSet<Guid> into, CancellationToken ct)
+    {
+        using SqliteDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            if (!await reader.IsDBNullAsync(0, ct).ConfigureAwait(false) && Guid.TryParse(reader.GetString(0), out Guid objectId))
+            {
+                _ = into.Add(objectId);
+            }
+        }
+    }
+
+    // Those of the noted files that no stored message names by now.
+    private async Task<ReleasedFiles?> UnnamedAsync(FileRelease files, SqliteTransaction tx, CancellationToken ct)
+    {
+        if (files.IsEmpty)
+        {
+            return null;
+        }
+
+        HashSet<Guid> named = [];
+        using (SqliteCommand cmd = this.Command(
+            """
+            SELECT json_extract(payload, '$.Attachment.ObjectId') FROM messages
+            WHERE json_extract(payload, '$.Attachment.ObjectId') IN (SELECT value FROM json_each($ids))
+            """,
+            tx))
+        {
+            _ = cmd.Parameters.AddWithValue("$ids", "[" + string.Join(",", files.Withdrawn.Union(files.Dropped).Select(static id => "\"" + id.ToString("D") + "\"")) + "]");
+            await CollectAsync(cmd, named, ct).ConfigureAwait(false);
+        }
+
+        return files.Except(named);
+    }
+
+    private void Release(ReleasedFiles? released)
+    {
+        if (released is not null)
+        {
+            this.FilesReleased?.Invoke(released);
+        }
+    }
+
+    private async Task UpsertMessagesCoreAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, FileRelease files, SqliteTransaction tx, CancellationToken ct)
     {
         using SqliteCommand cmd = this.Command(
             """
@@ -399,6 +489,12 @@ public sealed partial class SqliteLocalWorkspaceStore
             if (item.Poll is not null || item.ChannelPoll is not null || item.FriendInvite is not null)
             {
                 item = item.KeepingPoll(await this.ReadMessageAsync(item.MessageId, tx, ct).ConfigureAwait(false));
+            }
+
+            if (item.IsRecalled || item.RemovedFile != RemovedFileKind.None)
+            {
+                // The row as it was stored still names the file that goes.
+                files.Note(await this.ReadMessageAsync(item.MessageId, tx, ct).ConfigureAwait(false), item);
             }
 
             message.Value = Id(item.MessageId);

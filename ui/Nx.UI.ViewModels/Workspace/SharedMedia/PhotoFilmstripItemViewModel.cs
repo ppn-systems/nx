@@ -15,6 +15,8 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 /// </summary>
 public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
 {
+    private Func<CancellationToken, Task<byte[]?>>? _readBytes;
+
     /// <summary>Initializes a new <see cref="PhotoFilmstripItemViewModel"/>.</summary>
     public PhotoFilmstripItemViewModel(
         Guid messageId,
@@ -83,6 +85,28 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
     // Recalled, removed, expired or of a room that is gone: nothing is done with it any more.
     internal bool IsWithdrawn { get; set; }
 
+    /// <summary>What stands in place of a picture an administrator removed; <see langword="null"/> while it is there.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRemoved))]
+    [NotifyPropertyChangedFor(nameof(PlaceholderText))]
+    public partial string? RemovedText { get; private set; }
+
+    /// <summary>True when an administrator removed the picture.</summary>
+    public bool IsRemoved => this.RemovedText is not null;
+
+    /// <summary>What names the entry while it has no picture to show.</summary>
+    public string PlaceholderText => this.RemovedText ?? this.FileName;
+
+    // The picture is dropped from the entry, and nothing is read or done with it from now on.
+    internal void ShowRemoved(string notice)
+    {
+        this.IsWithdrawn = true;
+        this.RemovedText = notice;
+        this.ReadBytes = null;
+        this.HasReadPicture = false;
+        this.ImageBytes = null;
+    }
+
     /// <summary>Decoded image bytes when loaded.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasImageBytes))]
@@ -93,7 +117,11 @@ public sealed partial class PhotoFilmstripItemViewModel : ObservableObject
     public bool HasImageBytes => this.ImageBytes is { Length: > 0 };
 
     /// <summary>Reads the picture from this device for a tile that has no <see cref="ImageBytes"/>.</summary>
-    public Func<CancellationToken, Task<byte[]?>>? ReadBytes { get; internal set; }
+    public Func<CancellationToken, Task<byte[]?>>? ReadBytes
+    {
+        get => _readBytes;
+        internal set => this.SetProperty(ref _readBytes, value);
+    }
 
     /// <summary>True when the tile drew a picture it read itself; its bytes are not kept.</summary>
     [ObservableProperty]

@@ -434,6 +434,7 @@ public sealed class DataSubjectExportBuilder
         WriteNullableGuid(w, "replyToMessageId", m.ReplyToMessageId);
         w.WriteString("body", m.Body);
         WriteNullableGuid(w, "attachmentObjectId", m.AttachmentObjectId);
+        WriteNullableDate(w, "attachmentRemovedByAdministratorAt", m.AttachmentRemovedAt);
         EndRow(w);
     }
 

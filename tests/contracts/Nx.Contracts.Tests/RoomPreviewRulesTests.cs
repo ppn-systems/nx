@@ -3,6 +3,7 @@
 
 using System;
 using System.Text;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Xunit;
 
@@ -48,4 +49,25 @@ public sealed class RoomPreviewRulesTests
     [InlineData("application/pdf", "a.pdf", LastMessageAttachmentKind.File)]
     public void KindOfAttachment_FollowsContentTypeThenExtension(string contentType, string fileName, LastMessageAttachmentKind expected)
         => Assert.Equal(expected, RoomPreviewRules.KindOfAttachment(contentType, fileName));
+
+    [Theory]
+    [InlineData("a.png", "a.png", true)]
+    [InlineData("Đã gửi ảnh (a.png)", "a.png", true)]
+    [InlineData("Sent a file (hop-dong.pdf)", "hop-dong.pdf", true)]
+    [InlineData("Xem a.png giúp mình", "a.png", false)]
+    [InlineData("", "a.png", false)]
+    [InlineData(null, "a.png", false)]
+    [InlineData("()", "", false)]
+    public void IsGeneratedAttachmentText_IsTheFileNameOrEndsWithItInParentheses(string? body, string fileName, bool expected)
+        => Assert.Equal(expected, RoomPreviewRules.IsGeneratedAttachmentText(body, fileName));
+
+    [Theory]
+    [InlineData("image/png", RemovedFileKind.Picture)]
+    [InlineData("IMAGE/JPEG", RemovedFileKind.Picture)]
+    [InlineData("video/mp4", RemovedFileKind.File)]
+    [InlineData("audio/ogg", RemovedFileKind.File)]
+    [InlineData("application/pdf", RemovedFileKind.File)]
+    [InlineData(null, RemovedFileKind.File)]
+    public void KindOfRemoved_TellsAPictureFromEveryOtherFile(string? contentType, RemovedFileKind expected)
+        => Assert.Equal(expected, RoomPreviewRules.KindOfRemoved(contentType));
 }
