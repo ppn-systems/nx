@@ -429,12 +429,38 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           sparse-checkout: |
             scripts
+
+      # A pull request and a push run a part of the tests. It warns and never refuses (docs/deploy/README.md).
+      - name: Warn when no green full run of CI holds the released commit
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASED: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          warn() {
+            echo "::warning::$1"
+            printf '> [!WARNING]\n> %s Start a full run: Actions, CI, Run workflow (docs/deploy/README.md).\n\n' "$1" >> "$GITHUB_STEP_SUMMARY"
+          }
+          trap 'warn "Whether a full run of CI tested the released commit could not be read."' ERR
+          # The newest finished one of the daily runs and of the runs started by hand on master.
+          newest=$(for event in schedule workflow_dispatch; do
+              gh api "repos/$REPOSITORY/actions/workflows/ci.yml/runs?branch=master&event=$event&status=completed&per_page=20" \
+                --jq '.workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped") | [.created_at, .conclusion, .head_sha, .html_url] | @tsv'
+            done | sort -r)
+          if [ -z "$newest" ]; then warn "No full run of CI was found."; exit 0; fi
+          IFS=$'\t' read -r _ conclusion head url <<<"$newest"
+          if [ "$conclusion" != success ]; then warn "The newest full run of CI is not green: $url."; fi
+          status=$(gh api "repos/$REPOSITORY/compare/$RELEASED...$head" --jq .status)
+          case "$status" in ahead | identical) ;; *) warn "The newest full run of CI does not contain the released commit $RELEASED: $url." ;; esac
 
       - name: Write the summary of the run
         env:
