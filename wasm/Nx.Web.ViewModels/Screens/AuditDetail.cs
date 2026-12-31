@@ -28,6 +28,8 @@ public static class AuditDetail
         "row", "change", "value", "leavingDate", "termMonths", "fileId", "fileKind", "filesContract", "filesIdCardFront",
         "filesIdCardBack", "filesDegree", "filesCv", "filesDecision", "filesHealthCertificate", "filesOther",
         "reminder", "hiddenUntil", "conversationId", "messageId", "pollAct", "pollLimit",
+        "sort", "placeKind", "mediaKind", "senderId", "roomId", "fromUnixMs", "toUnixMs", "minSizeBytes", "fromDirect", "objectId",
+        "objectIds", "refusedCount", "fileLimit",
     ];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 
@@ -76,7 +78,7 @@ public static class AuditDetail
                 continue;
             }
 
-            items.Add(new AuditDetailItem(property.Name, IsKnown(property.Name), Values(property.Value)));
+            items.Add(new AuditDetailItem(property.Name, IsKnown(property.Name), Readable(property.Name, Values(property.Value))));
         }
     }
 
@@ -107,11 +109,18 @@ public static class AuditDetail
         }
     }
 
-    // A byte count is read as a size; 0 means "none" and stays as written.
+    // A byte count is read as a size and a time as a date; a byte count of 0 means "none" and stays as written.
     private static List<string> Readable(string key, List<string> values)
-        => key != "storageLimitBytes"
-            ? values
-            : values.ConvertAll(static v => long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out long bytes) && bytes > 0 ? ByteText.Format(bytes) : v);
+        => key switch
+        {
+            "storageLimitBytes" or "minSizeBytes" => values.ConvertAll(static v
+                => long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out long bytes) && bytes > 0 ? ByteText.Format(bytes) : v),
+            "fromUnixMs" or "toUnixMs" => values.ConvertAll(static v
+                => long.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out long ms) && ms <= DateTimeOffset.MaxValue.ToUnixTimeMilliseconds()
+                    ? DateTimeOffset.FromUnixTimeMilliseconds(ms).ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)
+                    : v),
+            _ => values,
+        };
 
     private static bool IsKnown(string key) => Array.IndexOf(s_knownKeys, key) >= 0;
 
