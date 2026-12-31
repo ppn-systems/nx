@@ -23,6 +23,7 @@ public static class AuditText
         AuditAction.StaffFileDownloaded,
         AuditAction.StaffFileChanged,
         AuditAction.StaffFileDeleted,
+        AuditAction.StaffReminderChanged,
         AuditAction.SessionRevoked,
         AuditAction.TokenReuseDetected,
         AuditAction.PasswordSignInSucceeded,
@@ -136,7 +137,7 @@ public static class AuditText
         AuditAction.StaffRecordCreated, AuditAction.StaffRecordChanged, AuditAction.StaffValueRevealed,
         AuditAction.StaffRecordDeleted, AuditAction.StaffRetentionChanged,
         AuditAction.StaffFileAdded, AuditAction.StaffFileOpened, AuditAction.StaffFileDownloaded,
-        AuditAction.StaffFileChanged, AuditAction.StaffFileDeleted,
+        AuditAction.StaffFileChanged, AuditAction.StaffFileDeleted, AuditAction.StaffReminderChanged,
     ];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
@@ -178,6 +179,8 @@ public static class AuditText
         "filters" => FilterKey(value),
         "owner" or "closed" => YesNoKey(value),
         "fileKind" => FileKindKey(value),
+        "reminder" => value is "contract" or "paper" or "retention" ? "Audit_Reminder_" + value : null,
+        "change" => action == AuditAction.StaffReminderChanged && value is "hidden" or "shown" ? "Audit_Reminder_" + value : null,
         "kind" => action is AuditAction.OrganizationUnitCreated or AuditAction.OrganizationUnitUpdated or AuditAction.OrganizationUnitDeleted
             ? UnitKindKey(value)
             : RequestKindKey(value),

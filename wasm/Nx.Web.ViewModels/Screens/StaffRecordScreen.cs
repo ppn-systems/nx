@@ -24,6 +24,7 @@ public sealed partial class StaffRecordScreen
     private readonly Func<IStaffRecordSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly Func<bool> _isAdmin;
+    private readonly Action? _written;
     private readonly TimeProvider _time;
     private readonly LoadSequence _loads = new();
     private (Guid AccountId, Guid NewRecordId)? _manager;
@@ -31,7 +32,12 @@ public sealed partial class StaffRecordScreen
     private int _generation;
 
     /// <summary>Initializes the screen.</summary>
-    public StaffRecordScreen(Func<IStaffRecordSocketClient?> client, Func<string, bool> can, Func<bool> isAdmin, TimeProvider time)
+    /// <param name="client">Accessor of the live client.</param>
+    /// <param name="can">Permission check of the signed-in member.</param>
+    /// <param name="isAdmin">Whether the member is an administrator of the organization.</param>
+    /// <param name="time">Time source.</param>
+    /// <param name="written">Called after a write that can change what is due.</param>
+    public StaffRecordScreen(Func<IStaffRecordSocketClient?> client, Func<string, bool> can, Func<bool> isAdmin, TimeProvider time, Action? written = null)
     {
         ArgumentNullException.ThrowIfNull(isAdmin);
         ArgumentNullException.ThrowIfNull(client);
@@ -41,6 +47,7 @@ public sealed partial class StaffRecordScreen
         _can = can;
         _isAdmin = isAdmin;
         _time = time;
+        _written = written;
         this.Managers = new PeopleListScreen(client, can, time);
     }
 

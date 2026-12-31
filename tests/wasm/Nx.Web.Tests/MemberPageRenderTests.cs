@@ -14,6 +14,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 using NSubstitute;
+using Nx.Web.ViewModels.Screens;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
@@ -168,6 +169,7 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());
         _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+        _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, new FakeTimeProvider()));
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);
         return services.BuildServiceProvider();

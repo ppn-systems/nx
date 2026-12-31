@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Contracts.Identity.StaffRecords;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -37,11 +38,12 @@ public sealed class OverviewScreenTests
             this.Time = new FakeTimeProvider(s_now);
             bool can(string node) => !this.Revoked.Contains(node) && set.Has(node);
             this.Channels = new ChannelAccountsScreen(() => this.Disconnected ? null : this.Replacement ?? this.Omni, can, this.Time);
-            this.Screen = new OverviewScreen(() => this.Offline ? null : this.Session.Compliance, () => this.Offline ? null : this.Session.Members, () => this.Offline ? null : this.Session.Storage, () => this.Offline ? null : this.Session.CareReports, this.Channels, can, this.Time);
+            this.Screen = new OverviewScreen(() => this.Offline ? null : this.Session.Compliance, () => this.Offline ? null : this.Session.Members, () => this.Offline ? null : this.Session.Storage, () => this.Offline ? null : this.Session.CareReports, this.Channels, this.Reminders = new StaffReminderWatch(() => this.Offline ? null : this.Session.StaffRecords, can, () => this.IsAdmin, this.Time), can, this.Time);
             this.SetAccounts();
             this.SetMembers();
             this.SetRequests();
             this.SetStorage(0, 0);
+            this.SetReminders();
             this.SetCare(new CareReportOutcome(OpStatus.Ok, Report()));
             _ = this.Session.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
                 .Returns(call => Task.FromResult(this.Audit(call.Arg<AuditLogFilter>())));
@@ -56,6 +58,14 @@ public sealed class OverviewScreenTests
         public ChannelAccountsScreen Channels { get; }
 
         public OverviewScreen Screen { get; }
+
+        public StaffReminderWatch Reminders { get; }
+
+        public bool IsAdmin { get; set; } = true;
+
+        public void SetReminders(StaffReminderSilence silence = StaffReminderSilence.None, params StaffReminderTally[] kinds)
+            => _ = this.Session.StaffRecords.CountRemindersAsync(Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult((OpStatus.Ok, (StaffReminderSummary?)new StaffReminderSummary(20261223, silence, kinds))));
 
         public bool Offline { get; set; }
 

@@ -142,6 +142,7 @@ public sealed partial class StaffRecordScreen
         }
         finally
         {
+            _written?.Invoke();
             if (generation == _generation)
             {
                 this.IsBusy = false;

@@ -27,6 +27,7 @@ public static class AuditDetail
         "reason", "minPasswordLength", "sessionIdleDays", "sessionMaxDays", "maxDevices", "storageLimitBytes", "filters",
         "row", "change", "value", "leavingDate", "termMonths", "fileId", "fileKind", "filesContract", "filesIdCardFront",
         "filesIdCardBack", "filesDegree", "filesCv", "filesDecision", "filesHealthCertificate", "filesOther",
+        "reminder", "hiddenUntil",
     ];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];
 

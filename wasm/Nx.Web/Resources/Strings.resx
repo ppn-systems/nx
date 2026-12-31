@@ -2083,4 +2083,47 @@
   <data name="Staff_Retention_Help" xml:space="preserve"><value>Không có gì tự bị xóa: hết thời hạn thì quản trị viên mới xóa được. Nhập 0 để bỏ thời hạn.</value></data>
   <data name="Staff_Retention_Error" xml:space="preserve"><value>Nhập số tháng từ 0 đến 1200.</value></data>
   <data name="Staff_Filter_RetentionOver" xml:space="preserve"><value>Đã hết thời hạn lưu</value></data>
+  <data name="Nav_StaffReminders" xml:space="preserve"><value>Việc cần nhắc</value></data>
+  <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Số việc cần nhắc</value></data>
+  <data name="Layout_ReminderNotice" xml:space="preserve"><value>{0} việc đã quá hạn cần xử lý.</value></data>
+  <data name="Layout_ReminderNotice_Action" xml:space="preserve"><value>Xem việc cần nhắc</value></data>
+  <data name="Overview_Item_Contracts" xml:space="preserve"><value>Hợp đồng sắp hết hạn hoặc đã hết hạn: {0}</value></data>
+  <data name="Overview_Item_Papers" xml:space="preserve"><value>Giấy tờ sắp hết hạn hoặc đã hết hạn: {0}</value></data>
+  <data name="Overview_Item_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên: {0}</value></data>
+  <data name="Overview_Item_NoTerm" xml:space="preserve"><value>Chưa đặt thời hạn lưu thông tin nhân viên</value></data>
+  <data name="Reminders_OnlyHere" xml:space="preserve"><value>Nx chỉ nhắc trong trang quản trị này, không nhắc trong ứng dụng.</value></data>
+  <data name="Reminders_NoTerm" xml:space="preserve"><value>Chưa đặt thời hạn lưu thông tin nhân viên, nên Nx không nhắc được.</value></data>
+  <data name="Reminders_NoTerm_Link" xml:space="preserve"><value>Đặt thời hạn lưu</value></data>
+  <data name="Reminders_LegalHold" xml:space="preserve"><value>Hiện đang tạm giữ dữ liệu theo yêu cầu pháp lý nên không xóa được thông tin nhân viên nào. Các nhắc này sẽ hiện lại sau đó.</value></data>
+  <data name="Reminders_ShowHidden" xml:space="preserve"><value>Xem mục đang tạm ẩn</value></data>
+  <data name="Reminders_HiddenCount" xml:space="preserve"><value>{0} mục đang tạm ẩn</value></data>
+  <data name="Reminders_Col_What" xml:space="preserve"><value>Việc</value></data>
+  <data name="Reminders_Contract_Ahead" xml:space="preserve"><value>Hợp đồng sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Contract_Today" xml:space="preserve"><value>Hợp đồng hết hạn hôm nay ({0})</value></data>
+  <data name="Reminders_Contract_Over" xml:space="preserve"><value>Hợp đồng đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
+  <data name="Reminders_Probation_Ahead" xml:space="preserve"><value>Hợp đồng thử việc sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Probation_Today" xml:space="preserve"><value>Hợp đồng thử việc hết hạn hôm nay ({0})</value></data>
+  <data name="Reminders_Probation_Over" xml:space="preserve"><value>Hợp đồng thử việc đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
+  <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Giấy tờ sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Paper_Today" xml:space="preserve"><value>Giấy tờ hết hạn hôm nay ({0})</value></data>
+  <data name="Reminders_Paper_Over" xml:space="preserve"><value>Giấy tờ đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
+  <data name="Reminders_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên từ sau ngày {0}</value></data>
+  <data name="Reminders_Retention_Note" xml:space="preserve"><value>Tổ chức quyết định xóa hay giữ; Nx không tự xóa gì.</value></data>
+  <data name="Reminders_Retention_NeedsAdmin" xml:space="preserve"><value>Cần quản trị viên tổ chức quyết định.</value></data>
+  <data name="Reminders_Hide" xml:space="preserve"><value>Tạm ẩn đến ngày {0}</value></data>
+  <data name="Reminders_ShowAgain" xml:space="preserve"><value>Hiện lại</value></data>
+  <data name="Reminders_HiddenUntil" xml:space="preserve"><value>Đang tạm ẩn đến ngày {0}</value></data>
+  <data name="Reminders_Empty" xml:space="preserve"><value>Chưa có việc nào cần nhắc.</value></data>
+  <data name="Reminders_EmptyHidden" xml:space="preserve"><value>Không có mục nào đang tạm ẩn.</value></data>
+  <data name="Reminders_More" xml:space="preserve"><value>Xem thêm</value></data>
+  <data name="Reminders_Error_Stale" xml:space="preserve"><value>Mục này vừa thay đổi; danh sách đã được đọc lại.</value></data>
+  <data name="Audit_Name_95" xml:space="preserve"><value>Ẩn hoặc hiện lại nhắc việc nhân viên</value></data>
+  <data name="Audit_Sentence_95" xml:space="preserve"><value>đã ẩn hoặc hiện lại một nhắc việc của một nhân viên</value></data>
+  <data name="Audit_Detail_reminder" xml:space="preserve"><value>Loại nhắc</value></data>
+  <data name="Audit_Detail_hiddenUntil" xml:space="preserve"><value>Ẩn đến ngày</value></data>
+  <data name="Audit_Reminder_contract" xml:space="preserve"><value>Hợp đồng</value></data>
+  <data name="Audit_Reminder_paper" xml:space="preserve"><value>Giấy tờ</value></data>
+  <data name="Audit_Reminder_retention" xml:space="preserve"><value>Thời hạn lưu</value></data>
+  <data name="Audit_Reminder_hidden" xml:space="preserve"><value>Tạm ẩn</value></data>
+  <data name="Audit_Reminder_shown" xml:space="preserve"><value>Hiện lại</value></data>
 </root>

@@ -206,6 +206,11 @@ public sealed partial class StaffRecordScreen
         }
         finally
         {
+            if (form is StaffContractForm)
+            {
+                _written?.Invoke();
+            }
+
             if (generation == _generation)
             {
                 this.IsBusy = false;
@@ -292,6 +297,11 @@ public sealed partial class StaffRecordScreen
         }
         finally
         {
+            if (question.Kind == StaffRowKind.Contract)
+            {
+                _written?.Invoke();
+            }
+
             if (generation == _generation)
             {
                 this.IsBusy = false;

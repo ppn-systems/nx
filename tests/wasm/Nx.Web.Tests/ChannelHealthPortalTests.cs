@@ -108,7 +108,8 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
             Row("fresh", ChannelAccountState.Degraded, TimeSpan.FromMinutes(9)),
             Row("active", ChannelAccountState.Active, null)).ConfigureAwait(true);
         ISocketSession session = Substitute.For<ISocketSession>();
-        OverviewScreen screen = new(() => session.Compliance, () => session.Members, () => session.Storage, () => session.CareReports, channels, node => node == AdminPermissions.ChannelAccountManage, this._time);
+        using StaffReminderWatch reminders = new(() => null, static _ => false, static () => false, this._time);
+        OverviewScreen screen = new(() => session.Compliance, () => session.Members, () => session.Storage, () => session.CareReports, channels, reminders, node => node == AdminPermissions.ChannelAccountManage, this._time);
 
         Assert.Equal(new ChannelFigures(1, 0, 1, 0, DegradedForShort: 1), screen.ChannelFigures);
         Assert.Equal(
@@ -184,6 +185,7 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
         _ = services.AddLogging();
         _ = services.AddLocalization(options => options.ResourcesPath = translated ? "Resources" : string.Empty);
         _ = services.AddSingleton(admin);
+        _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, this._time));
         _ = services.AddSingleton(channels);
         _ = services.AddSingleton<TimeProvider>(this._time);
         _ = services.AddSingleton(Substitute.For<IJSRuntime>());

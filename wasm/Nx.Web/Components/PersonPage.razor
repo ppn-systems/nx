@@ -3,6 +3,7 @@
 @inject IJSRuntime Js
 @inject ToastService Toasts
 @inject TimeProvider Time
+@inject StaffReminderWatch Reminders
 @inject IStringLocalizer<Strings> L
 @using Microsoft.JSInterop
 @using Nx.Socket.Identity
@@ -159,8 +160,8 @@
     protected override void OnInitialized()
     {
         base.OnInitialized();
-        _screen = new StaffRecordScreen(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time);
-        _merge = new PersonMerge(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time);
+        _screen = new StaffRecordScreen(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time, OnWritten);
+        _merge = new PersonMerge(() => Session.StaffRecords, Session.Can, () => Session.IsOrganizationAdmin, Time, OnWritten);
         _screen.Changed += OnScreenChanged;
         Session.Changed += OnAccessChanged;
     }
@@ -196,6 +197,9 @@
             await _screen!.LoadAccountAsync(AccountId);
         }
     }
+
+    // A write can change what is due.
+    private void OnWritten() => _ = Reminders.RefreshAsync();
 
     private void OnScreenChanged() => _ = InvokeAsync(() =>
     {

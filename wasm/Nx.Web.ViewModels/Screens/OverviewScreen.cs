@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
@@ -22,7 +23,7 @@ namespace Nx.Web.ViewModels.Screens;
 /// <summary>
 /// State of <c>/overview</c>: what needs attention, the customers of this moment, channels and employees, and the latest
 /// administrative actions, built from existing requests only. Channel accounts come from the shell's
-/// <see cref="ChannelAccountsScreen"/>. Nothing polls.
+/// <see cref="ChannelAccountsScreen"/> and what is due for employees from its <see cref="StaffReminderWatch"/>. Nothing polls.
 /// </summary>
 public sealed class OverviewScreen
 {
@@ -66,6 +67,7 @@ public sealed class OverviewScreen
     /// <param name="storage">Accessor of the live storage client.</param>
     /// <param name="reports">Accessor of the live customer-care figures client.</param>
     /// <param name="channels">The shell's channel-account list.</param>
+    /// <param name="reminders">The shell's figures of what is due.</param>
     /// <param name="can">Permission check of the signed-in member.</param>
     /// <param name="time">Time source for the 24-hour window and for the day of the figures.</param>
     public OverviewScreen(
@@ -74,6 +76,7 @@ public sealed class OverviewScreen
         Func<IStorageSocketClient?> storage,
         Func<ICareReportSocketClient?> reports,
         ChannelAccountsScreen channels,
+        StaffReminderWatch reminders,
         Func<string, bool> can,
         TimeProvider time)
     {
@@ -82,6 +85,7 @@ public sealed class OverviewScreen
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(reports);
         ArgumentNullException.ThrowIfNull(channels);
+        ArgumentNullException.ThrowIfNull(reminders);
         ArgumentNullException.ThrowIfNull(can);
         ArgumentNullException.ThrowIfNull(time);
         _compliance = compliance;
@@ -89,6 +93,7 @@ public sealed class OverviewScreen
         _storage = storage;
         _reports = reports;
         this.Channels = channels;
+        this.Reminders = reminders;
         _can = can;
         _time = time;
 
@@ -123,7 +128,7 @@ public sealed class OverviewScreen
     {
         ArgumentNullException.ThrowIfNull(can);
         return MemberReading.CanReadAdminList(can) || CanSeeRequests(can) || CanSeeAudit(can)
-            || can(AdminPermissions.ChannelAccountManage) || can(AdminPermissions.SettingsManage);
+            || can(AdminPermissions.ChannelAccountManage) || can(AdminPermissions.SettingsManage) || AdminRights.ReadsStaff(can);
     }
 
     /// <summary>Gets a value indicating whether the channel block is on the page.</summary>
@@ -132,15 +137,18 @@ public sealed class OverviewScreen
     /// <summary>Gets a value indicating whether the page has any block to show.</summary>
     public bool HasBlocks
         => this.ShowsChannels || this.Members.IsShown || this.Requests.IsShown || this.SignIns.IsShown || this.Activity.IsShown
-            || this.Storage.IsShown || this.Care.IsShown;
+            || this.Storage.IsShown || this.Care.IsShown || this.ShowsReminders;
+
+    /// <summary>Gets a value indicating whether what is due for employees is part of the verdict.</summary>
+    public bool ShowsReminders => this.Reminders.CanSee;
 
     /// <summary>
     /// Gets the key of the line shown when nothing needs attention. It names only what was checked: channels, the system
-    /// (data requests, sign-ins, storage) or both.
+    /// (data requests, sign-ins, storage, what is due for employees) or both.
     /// </summary>
     public string InOrderKey
         => !this.ShowsChannels ? "Overview_InOrder_System"
-            : this.Requests.IsShown || this.SignIns.IsShown || this.Storage.IsShown ? "Overview_InOrder_Both"
+            : this.Requests.IsShown || this.SignIns.IsShown || this.Storage.IsShown || this.ShowsReminders ? "Overview_InOrder_Both"
             : "Overview_InOrder_Channels";
 
     /// <summary>Gets a value indicating whether this is a first day: the channel list is loaded and empty.</summary>
@@ -163,6 +171,9 @@ public sealed class OverviewScreen
 
     /// <summary>Gets the shell's channel-account list.</summary>
     public ChannelAccountsScreen Channels { get; }
+
+    /// <summary>Gets the shell's figures of what is due.</summary>
+    public StaffReminderWatch Reminders { get; }
 
     /// <summary>Gets the member figures.</summary>
     public OverviewBlock<MemberFigures> Members { get; }
@@ -229,6 +240,17 @@ public sealed class OverviewScreen
                 Add(items, "Overview_Item_Storage", new OverviewCount(level.Percent), "storage");
             }
 
+            if (this.ShowsReminders)
+            {
+                Add(items, "Overview_Item_Contracts", new OverviewCount(this.Reminders.Due(StaffReminderKind.Contract)), "staff-reminders");
+                Add(items, "Overview_Item_Papers", new OverviewCount(this.Reminders.Due(StaffReminderKind.Paper)), "staff-reminders");
+                Add(items, "Overview_Item_Retention", new OverviewCount(this.Reminders.Due(StaffReminderKind.Retention)), "staff-reminders");
+                if (this.Reminders.CanDecide && this.Reminders.Summary?.Silence == StaffReminderSilence.NoTerm)
+                {
+                    items.Add(new OverviewAttention("Overview_Item_NoTerm", new OverviewCount(1), "staff-reminders"));
+                }
+            }
+
             return [.. items];
         }
     }
@@ -238,10 +260,14 @@ public sealed class OverviewScreen
         => (this.ShowsChannels && !this.Channels.HasLoaded && this.Channels.ErrorKey is null && this.Channels.IsFetching)
             || (this.Requests.IsShown && this.Requests.IsLoading)
             || (this.SignIns.IsShown && this.SignIns.IsLoading)
-            || (this.Storage.IsShown && this.Storage.IsLoading);
+            || (this.Storage.IsShown && this.Storage.IsLoading)
+            || (this.ShowsReminders && this.Reminders.Summary is null && this.Reminders.IsLoading);
 
     /// <summary>Gets a value indicating whether loading again could check something that was not checked.</summary>
-    public bool CanRetryVerdict => this.ChannelsUnchecked || HasFailed(this.Requests) || HasFailed(this.SignIns) || HasFailed(this.Storage);
+    public bool CanRetryVerdict
+        => this.ChannelsUnchecked || HasFailed(this.Requests) || HasFailed(this.SignIns) || HasFailed(this.Storage) || this.RemindersUnchecked;
+
+    private bool RemindersUnchecked => this.ShowsReminders && this.Reminders.Summary is null && !this.Reminders.IsLoading;
 
     /// <summary>Gets a value indicating whether part of what the verdict is about was not checked.</summary>
     public bool IsIncomplete => this.CanRetryVerdict || this.OlderRequestsNotChecked;
@@ -255,7 +281,7 @@ public sealed class OverviewScreen
     {
         get
         {
-            if (!this.ShowsChannels && !this.Requests.IsShown && !this.SignIns.IsShown && !this.Storage.IsShown)
+            if (!this.ShowsChannels && !this.Requests.IsShown && !this.SignIns.IsShown && !this.Storage.IsShown && !this.ShowsReminders)
             {
                 return OverviewVerdict.None;
             }
@@ -286,7 +312,8 @@ public sealed class OverviewScreen
             this.Members.LoadAsync(ct),
             this.Requests.LoadAsync(ct),
             this.SignIns.LoadAsync(ct),
-            this.Storage.LoadAsync(ct)).ConfigureAwait(false);
+            this.Storage.LoadAsync(ct),
+            this.Reminders.OpenedAsync()).ConfigureAwait(false);
         await Task.WhenAll(this.Activity.LoadAsync(ct), care).ConfigureAwait(false);
     }
 
@@ -296,7 +323,8 @@ public sealed class OverviewScreen
             this.ChannelsUnchecked ? this.Channels.RefreshAsync() : Task.CompletedTask,
             HasFailed(this.Requests) ? this.Requests.LoadAsync(ct) : Task.CompletedTask,
             HasFailed(this.SignIns) ? this.SignIns.LoadAsync(ct) : Task.CompletedTask,
-            HasFailed(this.Storage) ? this.Storage.LoadAsync(ct) : Task.CompletedTask);
+            HasFailed(this.Storage) ? this.Storage.LoadAsync(ct) : Task.CompletedTask,
+            this.RemindersUnchecked ? this.Reminders.RefreshAsync() : Task.CompletedTask);
 
     /// <summary>
     /// Follows a change of the member's rights while the page is open. The shell does the same for the channel list.

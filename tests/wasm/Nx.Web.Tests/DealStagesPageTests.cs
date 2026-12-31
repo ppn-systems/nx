@@ -519,6 +519,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         _ = services.AddSingleton(navigation);
         ChannelAccountsScreen channels = new(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider());
         this._channels.Add(channels);
+        _ = services.AddSingleton(_ => new StaffReminderWatch(() => null, admin.Can, () => admin.IsOrganizationAdmin, this._clock));
         _ = services.AddSingleton(channels);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.UpdateBridge", throwOnError: true)!);
         _ = services.AddSingleton(portal.GetType("Nx.Web.Services.ToastService", throwOnError: true)!);

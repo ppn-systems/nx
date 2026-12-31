@@ -29,15 +29,17 @@ public sealed class PersonMerge
 {
     private readonly Func<IStaffRecordSocketClient?> _client;
     private readonly Func<string, bool> _can;
+    private readonly Action? _written;
     private readonly Func<bool> _isAdmin;
     private int _generation;
 
     /// <summary>Initializes a closed flow.</summary>
-    public PersonMerge(Func<IStaffRecordSocketClient?> client, Func<string, bool> can, Func<bool> isAdmin, TimeProvider time)
+    public PersonMerge(Func<IStaffRecordSocketClient?> client, Func<string, bool> can, Func<bool> isAdmin, TimeProvider time, Action? written = null)
     {
         ArgumentNullException.ThrowIfNull(isAdmin);
         _client = client;
         _can = can;
+        _written = written;
         _isAdmin = isAdmin;
         this.List = new PeopleListScreen(client, can, time);
     }
@@ -239,6 +241,7 @@ public sealed class PersonMerge
         }
         finally
         {
+            _written?.Invoke();
             if (generation == _generation)
             {
                 this.IsBusy = false;
