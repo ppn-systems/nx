@@ -146,6 +146,14 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
             }).ConfigureAwait(true);
             ushort sequenceId = request.Value.Header.SequenceId;
 
+            // The line comes after the FAIL. Nalix's throttle makes its state at a connection's first line without a
+            // lock, so a second fault that runs beside that line writes a second one.
+            using CancellationTokenSource bound = new(TimeSpan.FromSeconds(30));
+            while (!_logger.Entries.Any(IsHandlerError))
+            {
+                await Task.Delay(10, bound.Token).ConfigureAwait(true);
+            }
+
             // The control for "exactly one": a later request is answered, so a second answer to the first would be here.
             using PacketScope<TRequest> later = PacketFactory<TRequest>.Acquire();
             _ = await Assert.ThrowsAsync<RequestRejectedException>(async () =>
@@ -160,12 +168,6 @@ public sealed partial class PipelineEscapeWebSocketTests : IAsyncLifetime
 
             Assert.NotEqual(sequenceId, later.Value.Header.SequenceId);
             _ = Assert.Single(answered, id => id == sequenceId);
-
-            using CancellationTokenSource bound = new(TimeSpan.FromSeconds(15));
-            while (!_logger.Entries.Any(IsHandlerError))
-            {
-                await Task.Delay(10, bound.Token).ConfigureAwait(true);
-            }
         }
 
         // Nalix writes one line for faults that follow one another closely.
