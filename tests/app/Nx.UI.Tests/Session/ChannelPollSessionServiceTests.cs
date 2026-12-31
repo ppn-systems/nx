@@ -76,11 +76,20 @@ public sealed class ChannelPollSessionServiceTests
                 await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
                 long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
                 List<ChannelPollItem> changes = [];
-                ChannelPollSessionService service = new(Socket(Guid.Empty), store, TimeProvider.System, (_, _, poll) => changes.Add(poll));
+                using SemaphoreSlim told = new(0);
+                ChannelPollSessionService service = new(Socket(Guid.Empty), store, TimeProvider.System, (_, _, poll) =>
+                {
+                    changes.Add(poll);
+                    _ = told.Release();
+                });
 
-                service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, Poll(3, false, 3, 2)));
-                service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, Poll(1, false, 0, 1)));
-                service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, Poll(3, true, 3, 2)));
+                // A push is stored behind the back of its caller: each is waited for before the next.
+                foreach (ChannelPollSnapshot pushed in (ChannelPollSnapshot[])[Poll(3, false, 3, 2), Poll(1, false, 0, 1), Poll(3, true, 3, 2)])
+                {
+                    service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, pushed));
+                    Assert.True(await told.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
+                }
+
                 // A snapshot read before all this comes in late.
                 await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
 
