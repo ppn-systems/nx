@@ -14,4 +14,7 @@ public enum ChannelPollFeatures : byte
 
     /// <summary>An agent may ask for the results of a poll.</summary>
     Read = 1,
+
+    /// <summary>An agent may vote, end and create polls.</summary>
+    Act = 2,
 }

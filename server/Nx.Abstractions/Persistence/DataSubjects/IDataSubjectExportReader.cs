@@ -45,6 +45,9 @@ public interface IDataSubjectExportReader
     /// <summary>Lists the friend requests the member sent or received; a received one carries no greeting and no source.</summary>
     Task<IReadOnlyList<DataSubjectExportFriendRequest>> ListExportFriendRequestsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 
+    /// <summary>Lists the votes, ends and creates of platform polls the member asked for.</summary>
+    Task<IReadOnlyList<DataSubjectExportPollAction>> ListExportPollActionsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
+
     /// <summary>Lists the member's private conversation labels.</summary>
     Task<IReadOnlyList<DataSubjectExportConversationLabel>> ListExportConversationLabelsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default);
 

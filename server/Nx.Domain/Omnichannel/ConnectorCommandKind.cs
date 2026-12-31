@@ -39,6 +39,15 @@ public enum ConnectorCommandKind : short
     /// <summary>Open a connection to the provider through an egress proxy, with no account or session, and store the outcome on the proxy (never retried).</summary>
     CheckProxy = 41,
 
+    /// <summary>Create a poll in a group (never retried; the request JSON holds what was typed and is replaced by a result code).</summary>
+    CreateConversationPoll = 51,
+
+    /// <summary>Set the choice of the connected account in a poll (never retried; the request JSON is replaced by a result code).</summary>
+    VoteConversationPoll = 52,
+
+    /// <summary>End a poll of the connected account (never retried; the request JSON carries ids only).</summary>
+    EndConversationPoll = 53,
+
     /// <summary>Read the results of one poll of a conversation (ephemeral, never retried; the request JSON carries ids only and is replaced by a result code).</summary>
     ReadConversationPoll = 54,
 }

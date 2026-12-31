@@ -648,6 +648,16 @@ public sealed class SettingsViewModelTests
 
         public Task<ChannelPollRefresh> RefreshChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => throw new NotSupportedException();
 
+        public bool CanActOnChannelPolls => false;
+
+        public Task<ChannelPollActResult> VoteChannelPollAsync(Guid roomId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task<ChannelPollActResult> EndChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public Task<ChannelPollActResult> CreateChannelPollAsync(Guid roomId, NewChannelPoll poll, CancellationToken ct = default) => throw new NotSupportedException();
+
+        public string? ChannelPollMemberName(Guid memberId) => null;
+
         public event Action<Guid, Guid, PollItem>? PollChanged
         {
             add => _inner.PollChanged += value;

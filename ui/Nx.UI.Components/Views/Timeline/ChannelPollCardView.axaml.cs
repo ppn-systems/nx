@@ -53,10 +53,12 @@ public partial class ChannelPollCardView : UserControl
     private void Follow(ChannelPollCardViewModel? card)
     {
         _followed?.ReadState.Changed -= this.OnStateChanged;
+        _followed?.ActState?.Changed -= this.OnStateChanged;
         _followed = card;
         if (card is not null)
         {
             card.ReadState.Changed += this.OnStateChanged;
+            card.ActState?.Changed += this.OnStateChanged;
             card.Refresh();
         }
     }

@@ -26,6 +26,9 @@ internal sealed class MessageRowActions(
     // Kept across rooms: a read on its way stays on its way.
     private readonly Dictionary<Guid, ChannelPollReadState> _channelPollReads = [];
 
+    // Kept across rooms too: marks stay on this device until they are sent.
+    private readonly Dictionary<Guid, ChannelPollActState> _channelPollActs = [];
+
     public bool CanCopyText => operations.CanCopyText;
 
     public bool CanOpenSenderProfile => openMemberProfile is not null;
@@ -66,6 +69,23 @@ internal sealed class MessageRowActions(
 
     public Task RefreshChannelPollAsync(MessageEntryViewModel row)
         => operations.RefreshChannelPollAsync(row.Model.Rights.RoomId, row.MessageId, this.ChannelPollRead(row), row.Message.ChannelPoll?.Version ?? 0);
+
+    public ChannelPollActState ChannelPollAct(MessageEntryViewModel row)
+    {
+        if (!_channelPollActs.TryGetValue(row.MessageId, out ChannelPollActState? state))
+        {
+            state = new ChannelPollActState();
+            _channelPollActs.Add(row.MessageId, state);
+        }
+
+        return state;
+    }
+
+    public Task VoteChannelPollAsync(MessageEntryViewModel row, IReadOnlyList<int> positions)
+        => operations.VoteChannelPollAsync(row.Model.Rights.RoomId, row.MessageId, this.ChannelPollAct(row), row.Message.ChannelPoll?.Version ?? 0, positions);
+
+    public void AskEndChannelPoll(MessageEntryViewModel row)
+        => timeline.AskEndChannelPoll(row.Model.Rights.RoomId, row.MessageId, this.ChannelPollAct(row), row.Message.ChannelPoll?.Version ?? 0);
 
     public void AskClosePoll(MessageEntryViewModel row) => timeline.AskClosePoll(row.Model.Rights.RoomId, row.MessageId);
 
