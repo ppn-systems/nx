@@ -270,6 +270,8 @@ public sealed class ThemeFollowsTheSystemTests : IDisposable
             {
                 shell.Settings.SelectLightThemeCommand.Execute(null);
                 shell.Settings.SendTypingIndicator = false;
+                // Twice, to end on a language the file does not hold.
+                shell.L.ToggleLocale();
                 shell.L.ToggleLocale();
                 shell.Settings.RecordLastSignIn("moi.example.com", "vi-du", "binh@example.com");
                 shell.Settings.ForgetShownAccount("fedcba9876543210");
