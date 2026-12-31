@@ -114,7 +114,8 @@ internal static class PostgresHost
                     permissions,
                     realtime,
                     storage.ForgetFigures,
-                    TimeProvider.System),
+                    TimeProvider.System,
+                    loggerFactory.CreateLogger("Nx.Application.Storage")),
                 omnichannelFactory: notifiers => OmnichannelComposition.CreateOmnichannelService(
                     stores.Omnichannel,
                     stores.Members,

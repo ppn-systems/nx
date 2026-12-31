@@ -3,9 +3,11 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence;
@@ -46,6 +48,7 @@ public sealed class FileDeletionService : IFileDeletionService
     private readonly IChatRealtimeNotifier _notifier;
     private readonly Action<OrganizationId> _forgetFigures;
     private readonly TimeProvider _time;
+    private readonly ILogger _logger;
     private readonly LibraryLinkLimiter _limiter;
 
     /// <summary>Initializes a new <see cref="FileDeletionService"/>.</summary>
@@ -56,6 +59,7 @@ public sealed class FileDeletionService : IFileDeletionService
     /// <param name="notifier">Pushes the changed messages.</param>
     /// <param name="forgetFigures">Drops the held figures and quota of an organization.</param>
     /// <param name="time">Clock.</param>
+    /// <param name="logger">Says that the database failed.</param>
     public FileDeletionService(
         IFileDeletionStore store,
         IFileLibraryStore audit,
@@ -63,7 +67,8 @@ public sealed class FileDeletionService : IFileDeletionService
         IMemberPermissionResolver permissions,
         IChatRealtimeNotifier notifier,
         Action<OrganizationId> forgetFigures,
-        TimeProvider time)
+        TimeProvider time,
+        ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(audit);
@@ -72,6 +77,7 @@ public sealed class FileDeletionService : IFileDeletionService
         ArgumentNullException.ThrowIfNull(notifier);
         ArgumentNullException.ThrowIfNull(forgetFigures);
         ArgumentNullException.ThrowIfNull(time);
+        ArgumentNullException.ThrowIfNull(logger);
 
         _store = store;
         _audit = audit;
@@ -80,6 +86,7 @@ public sealed class FileDeletionService : IFileDeletionService
         _notifier = notifier;
         _forgetFigures = forgetFigures;
         _time = time;
+        _logger = logger;
         _limiter = new LibraryLinkLimiter(time, HourLimit);
     }
 
@@ -168,6 +175,11 @@ public sealed class FileDeletionService : IFileDeletionService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            return (deleted, true);
+        }
+        catch (DbException ex)
+        {
+            _logger.FileDeletionDatabaseFailed(run.Context.OrganizationId.Value, ex.GetType().Name);
             return (deleted, true);
         }
     }
@@ -259,6 +271,12 @@ public sealed class FileDeletionService : IFileDeletionService
         {
             return OpStatus.Unavailable;
         }
+        catch (DbException ex)
+        {
+            // Answered for this file, so the files already deleted are still reported; the file may be asked for again.
+            _logger.FileDeletionDatabaseFailed(context.OrganizationId.Value, ex.GetType().Name);
+            return OpStatus.Unavailable;
+        }
     }
 
     // One's own file, an erased sender's, and a sender whose rank is strictly lower; a standing owner acts on everyone.
@@ -330,6 +348,11 @@ public sealed class FileDeletionService : IFileDeletionService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            return new FileRemovalSum(0, false);
+        }
+        catch (DbException ex)
+        {
+            _logger.FileDeletionDatabaseFailed(organizationId.Value, ex.GetType().Name);
             return new FileRemovalSum(0, false);
         }
     }

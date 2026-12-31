@@ -494,6 +494,8 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
         SendMessageResult result = await sending.ConfigureAwait(true);
         Assert.NotEqual(OpStatus.Ok, result.Status);
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message WHERE room_id = $1", to.Value).ConfigureAwait(true));
+        // The copy made for the refused forward serves no link.
+        Assert.Equal((int)StorageObjectStatus.Recalled, await this.StatusAsync(forward.ClientMessageId).ConfigureAwait(true));
     }
 
     [Fact]
@@ -535,8 +537,9 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
         await _db.ExecAdminAsync("REVOKE INSERT ON audit_log FROM nx_app").ConfigureAwait(true);
         try
         {
-            _ = await Assert.ThrowsAsync<PostgresException>(
-                () => this.Service().DeleteAsync(Caller(organization), [sent.Object], withCopies: false)).ConfigureAwait(true);
+            FileDeletionOutcome outcome = await this.Service().DeleteAsync(Caller(organization), [sent.Object], withCopies: true).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Unavailable, Assert.Single(outcome.Items).Status);
 
             Assert.False(await this.RemovedAsync(sent.Message).ConfigureAwait(true));
             Assert.Equal((int)StorageObjectStatus.Committed, await this.StatusAsync(sent.Object).ConfigureAwait(true));
@@ -547,6 +550,27 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
         {
             await _db.ExecAdminAsync("GRANT INSERT ON audit_log TO nx_app").ConfigureAwait(true);
         }
+    }
+
+    [Fact]
+    public async Task ADatabaseErrorOnOneFileStillAnswersForTheOthers()
+    {
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        RoomId room = await this.ChannelAsync(organization).ConfigureAwait(true);
+        Sent first = await this.SendFileAsync(organization, room, organization.Members[1]).ConfigureAwait(true);
+        Sent second = await this.SendFileAsync(organization, room, organization.Members[1]).ConfigureAwait(true);
+        await _db.ExecAdminAsync(
+            $"""
+            CREATE FUNCTION refuse_one() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
+            CREATE TRIGGER refuse_one BEFORE UPDATE ON message FOR EACH ROW WHEN (OLD.id = '{second.Message}') EXECUTE FUNCTION refuse_one();
+            """).ConfigureAwait(true);
+
+        FileDeletionOutcome outcome = await this.Service()
+            .DeleteAsync(Caller(organization), [first.Object, second.Object], withCopies: false).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, Size), (outcome.Status, outcome.FreedBytes));
+        Assert.Equal([OpStatus.Ok, OpStatus.Unavailable], outcome.Items.Select(static i => i.Status));
+        Assert.False(await this.RemovedAsync(second.Message).ConfigureAwait(true));
     }
 
     [Fact]
@@ -654,7 +678,8 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
             new MemberPermissionResolver(_db.Identity.Roles, batch, _db.Identity.Members, new NoSessions(), _db.Time),
             _pushes,
             forget ?? _forgotten.Add,
-            time ?? _db.Time);
+            time ?? _db.Time,
+            NullLogger.Instance);
     }
 
     private Task PurgeAsync(Organization organization, FakeStoredObjectInspector blobs, DateTimeOffset now)

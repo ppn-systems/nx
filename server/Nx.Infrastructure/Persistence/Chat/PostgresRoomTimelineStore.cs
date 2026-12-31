@@ -103,6 +103,20 @@ public sealed class PostgresRoomTimelineStore : IRoomTimelineStore
                     }
                 }
 
+                // The room is still locked and nothing was written for the message, so this commits the retirement alone.
+                if (result.Status == ChatStoreAppendStatus.AttachmentUnavailable
+                    && request.AttachmentObjectId is { } copy
+                    && request.ForwardedObjectId is { } source
+                    && source != copy)
+                {
+                    using NpgsqlCommand retire = new(StorageSql.RetireRefusedForwardCopy, session.Connection, session.Transaction);
+                    _ = retire.Parameters.AddWithValue(organizationId.Value);
+                    _ = retire.Parameters.AddWithValue(copy.Value);
+                    _ = retire.Parameters.AddWithValue(request.NowUtc.UtcDateTime);
+                    _ = await retire.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    await session.CommitAsync(ct).ConfigureAwait(false);
+                }
+
                 return result;
             }
         }
