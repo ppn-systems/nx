@@ -55,6 +55,8 @@ public sealed class PostgresDataSourceFactoryTests
         Assert.Equal("-c jit_above_cost=5 -c jit=off", OptionsFor(";Options='-c jit_above_cost=5'"));
         Assert.Equal("-c jit=on", OptionsFor(";Options='-c jit=on'"));
         Assert.Equal("--JIT=on", OptionsFor(";Options='--JIT=on'"));
+        Assert.Equal("-c search_path=nx -c jit=off", OptionsFor(string.Empty, "-c search_path=nx"));
+        Assert.Equal("-c jit=off", OptionsFor(";Options='-c jit=off'", "-c search_path=nx"));
     }
 
     [Fact]
@@ -64,9 +66,9 @@ public sealed class PostgresDataSourceFactoryTests
         Assert.Null(OptionsFor(";Max Auto Prepare=0"));
     }
 
-    private static string? OptionsFor(string keys)
+    private static string? OptionsFor(string keys, string? environmentOptions = null)
         => new NpgsqlConnectionStringBuilder(
-            PostgresDataSourceFactory.BuildConnectionString(Base + keys, PostgresDataSourceOptions.Default)).Options;
+            PostgresDataSourceFactory.BuildConnectionString(Base + keys, PostgresDataSourceOptions.Default, environmentOptions)).Options;
 
     [Theory]
     [InlineData(-1)]

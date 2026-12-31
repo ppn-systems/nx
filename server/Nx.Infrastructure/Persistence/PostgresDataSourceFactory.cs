@@ -37,6 +37,9 @@ public static partial class PostgresDataSourceFactory
     }
 
     internal static string BuildConnectionString(string connectionString, PostgresDataSourceOptions options)
+        => BuildConnectionString(connectionString, options, Environment.GetEnvironmentVariable("PGOPTIONS"));
+
+    internal static string BuildConnectionString(string connectionString, PostgresDataSourceOptions options, string? environmentOptions)
     {
         NpgsqlConnectionStringBuilder csb = new(connectionString);
 
@@ -58,7 +61,7 @@ public static partial class PostgresDataSourceFactory
         if (csb.MaxAutoPrepare > 0)
         {
             // Npgsql reads PGOPTIONS only while Options is unset, so setting Options must carry it along.
-            string startupOptions = csb.Options ?? Environment.GetEnvironmentVariable("PGOPTIONS") ?? string.Empty;
+            string startupOptions = csb.Options ?? environmentOptions ?? string.Empty;
             if (!JitSetting().IsMatch(startupOptions))
             {
                 csb.Options = $"{startupOptions} -c jit=off".TrimStart();
