@@ -15,7 +15,7 @@ Nó tự chạy mỗi tuần một lần (03:23 sáng Chủ nhật, giờ Việt
 
 ## Xem kết quả
 
-Mở lần chạy → mục **Artifacts** ở cuối trang → tải `ios-simulator` (giữ 7 ngày). Trong đó có `first-screen-light.png` (giao diện sáng) và `first-screen-dark.png` (giao diện tối). App hỏi quyền gửi thông báo ngay lần mở đầu tiên, nên hộp hỏi của iOS có thể nằm đè lên màn hình trong ảnh.
+Mở lần chạy → mục **Artifacts** ở cuối trang → tải `ios-simulator` (giữ 7 ngày). Trong đó có `first-screen-light.png` (giao diện sáng) và `first-screen-dark.png` (giao diện tối). Ảnh là màn hình trước khi đăng nhập: app chỉ hỏi quyền gửi thông báo sau khi đã đăng nhập.
 
 Lần chạy **đỏ** ở bước *Start it in a simulator* nghĩa là app không chạy được đủ 30 giây hoặc đã để lại báo cáo sập (crash report). Cuối log có phần cuối của báo cáo đó; artifact giữ cả file báo cáo, `device.log` và `failure.png`.
 

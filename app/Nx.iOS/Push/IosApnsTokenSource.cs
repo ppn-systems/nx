@@ -8,12 +8,14 @@ using Foundation;
 using Nx.Contracts.Identity.Push;
 using Nx.UI.Core.Abstractions;
 using UIKit;
+using UserNotifications;
 
 namespace Nx.iOS.Push;
 
 /// <summary>
 /// iOS push token source that uses the native APNs device token directly (<c>provider = apns</c>, no Firebase SDK).
 /// The app delegate feeds it from the <c>RegisteredForRemoteNotifications</c> callbacks. Tokens are never logged.
+/// Only a signed-in account asks for a token, and only then is the member asked to allow notifications.
 /// A discard unregisters from APNs, which needs no network, until a signed-in account asks for a token again.
 /// </summary>
 public sealed class IosApnsTokenSource : IPushTokenSource
@@ -26,7 +28,7 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     /// <summary>Process-wide instance fed by <see cref="AppDelegate"/>.</summary>
     public static IosApnsTokenSource Instance { get; } = new();
 
-    /// <summary>Whether the last thing asked for was a discard: the launch then registers nothing.</summary>
+    /// <summary>Whether the last thing asked for was a discard: nothing is then registered.</summary>
     public static bool IsDiscarded => NSUserDefaults.StandardUserDefaults.BoolForKey(DiscardedKey);
 
     /// <inheritdoc />
@@ -44,7 +46,6 @@ public sealed class IosApnsTokenSource : IPushTokenSource
         if (IsDiscarded)
         {
             NSUserDefaults.StandardUserDefaults.SetBool(false, DiscardedKey);
-            NSRunLoop.Main.BeginInvokeOnMainThread(static () => UIApplication.SharedApplication.RegisterForRemoteNotifications());
         }
 
         string? current = Volatile.Read(ref _token);
@@ -52,6 +53,8 @@ public sealed class IosApnsTokenSource : IPushTokenSource
         {
             return current;
         }
+
+        this.AuthorizeAndRegister();
 
         // Wait (bounded) for the system to hand us a token after RegisterForRemoteNotifications.
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -81,7 +84,7 @@ public sealed class IosApnsTokenSource : IPushTokenSource
     {
         ArgumentNullException.ThrowIfNull(deviceToken);
 
-        // The launch registers whatever was discarded: undo it until a signed-in account asks for a token.
+        // A registration asked for before the discard can still arrive: undo it until a signed-in account asks for a token.
         if (IsDiscarded)
         {
             NSRunLoop.Main.BeginInvokeOnMainThread(static () => UIApplication.SharedApplication.UnregisterForRemoteNotifications());
@@ -100,4 +103,24 @@ public sealed class IosApnsTokenSource : IPushTokenSource
 
     /// <summary>Called when remote-notification registration failed or was denied: no token is available.</summary>
     public void OnRegistrationFailed() => _ = _first.TrySetResult(null);
+
+    // The system shows its question once; later calls answer with what the member chose.
+    private void AuthorizeAndRegister()
+        => UNUserNotificationCenter.Current.RequestAuthorization(
+            UNAuthorizationOptions.Alert | UNAuthorizationOptions.Sound | UNAuthorizationOptions.Badge,
+            (granted, _) =>
+            {
+                if (!granted)
+                {
+                    this.OnRegistrationFailed();
+                    return;
+                }
+
+                // A sign-out while the question was open discards: nothing is registered then.
+                if (!IsDiscarded)
+                {
+                    // UIKit requires remote-notification registration on the main thread.
+                    NSRunLoop.Main.BeginInvokeOnMainThread(static () => UIApplication.SharedApplication.RegisterForRemoteNotifications());
+                }
+            });
 }
