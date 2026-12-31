@@ -3291,6 +3291,12 @@
   <data name="CareTaskNoNext" xml:space="preserve">
     <value>No new task</value>
   </data>
+  <data name="CareTaskDoneShort" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="CustomerCopyPhone" xml:space="preserve">
+    <value>Copy phone number</value>
+  </data>
   <data name="CareTaskDoneOffer" xml:space="preserve">
     <value>Done. Add the next task?</value>
   </data>
@@ -3920,6 +3926,9 @@
   </data>
   <data name="PipelineRestore" xml:space="preserve">
     <value>Restore</value>
+  </data>
+  <data name="PipelineStepOpenState" xml:space="preserve">
+    <value>Open</value>
   </data>
   <data name="PipelineArchived" xml:space="preserve">
     <value>Archived</value>
