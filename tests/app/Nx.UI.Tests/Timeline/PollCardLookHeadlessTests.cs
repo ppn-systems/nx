@@ -131,31 +131,28 @@ public sealed class PollCardLookHeadlessTests
     }
 
     [SingleThreadFact]
-    public async Task AReplyOlderThanAPush_LeavesTheOwnChoiceRight()
+    public async Task AReplyThatALaterPushPassed_StillSetsTheMark()
     {
         IWorkspaceSession session = Session();
+        WorkspaceViewModel vm = await OpenAsync(session, Poll(mask: 1)).ConfigureAwait(true);
         _ = session.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(_ =>
         {
-            // Somebody voted after the member; that push passes the reply, which the client then drops as older.
+            // Somebody voted after the member, and that push is here before the reply to the member's vote.
             Push(session, Poll(version: 4, mask: null, counts: [1, 2, 0]));
+            Assert.True(Card(vm).Options[1].IsSending);
+            Push(session, Poll(version: 3, mask: 2, counts: [1, 1, 0]));
             return Task.FromResult(OpStatus.Ok);
         });
-        WorkspaceViewModel vm = await OpenAsync(session, Poll(mask: 1)).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            // Stubbed only now: opening the room asks for the polls too.
-            _ = session.RefreshPollsAsync(default, default!, default).ReturnsForAnyArgs(_ =>
-            {
-                Push(session, Poll(version: 4, mask: 2, counts: [1, 2, 0]));
-                return Task.CompletedTask;
-            });
-            Assert.True(Card(vm).Options[0].HasCheck);
-
             await Card(vm).Options[1].VoteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(Card(vm).Options[1].HasCheck);
+
             Push(session, Poll(version: 5, mask: null, counts: [1, 3, 0]));
 
             Assert.True(Card(vm).Options[1].HasCheck);
             Assert.False(Card(vm).Options[0].IsChosen);
+            Assert.Equal("100%", Card(vm).Options[1].PercentText);
         }
     }
 
