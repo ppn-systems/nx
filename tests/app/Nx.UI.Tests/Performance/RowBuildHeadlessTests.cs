@@ -129,6 +129,34 @@ public sealed class RowBuildHeadlessTests
             Assert.Equal(200, seen.Count);
         });
 
+    // CacheLength keeps half a screen of rows on each side: twice what is seen, where 1.5 kept four times that.
+    [Theory]
+    [InlineData("messages")]
+    [InlineData("contacts")]
+    [InlineData("customers")]
+    public Task AList_HoldsLittleMoreThanItShows(string which)
+        => RowCostScene.RunAsync(390, 844, async (workspace, window, view) =>
+        {
+            ListBox list = which switch
+            {
+                "messages" => await RowCostScene.MessagesAsync(workspace, view).ConfigureAwait(true),
+                "contacts" => await RowCostScene.ContactsAsync(workspace, window).ConfigureAwait(true),
+                _ => await RowCostScene.CustomersAsync(workspace, window).ConfigureAwait(true),
+            };
+            ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            double step = which == "messages" ? -300 : 300;
+            for (int i = 0; i < 12; i++)
+            {
+                scroll.Offset = scroll.Offset.WithY(scroll.Offset.Y + step);
+                RowCostScene.Pump(2);
+            }
+
+            Control[] held = [.. list.GetRealizedContainers()];
+            int shown = held.Count(row => row.TranslatePoint(default, scroll) is { } at && at.Y < scroll.Viewport.Height && at.Y + row.Bounds.Height > 0);
+            System.Console.WriteLine($"{which}: {held.Length} held, {shown} shown");
+            Assert.InRange(held.Length, shown, (int)(shown * 2.5));
+        });
+
     private static LazyPart Menu(Button more) => Assert.IsType<LazyPart>(((Flyout)more.Flyout!).Content);
 
     private static int Layouts(Control row, string name)
