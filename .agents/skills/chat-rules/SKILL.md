@@ -67,7 +67,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 
 ## Polls
 
-- A poll is a message with a `poll` row; internal rooms only. The question is the message body, so quote, pin, reaction, search and copy work as for text. It cannot be edited or forwarded.
+- A poll of Nx is a message with a `poll` row; internal rooms only. A poll of a Zalo group is another thing: an `omni_poll` row that mirrors Zalo (see `omnichannel`). The question is the message body, so quote, pin, reaction, search and copy work as for text. It cannot be edited or forwarded.
 - A vote is not a timeline change: it takes no sequence value, moves no `mod_seq` and writes no notification. Counts are computed on read, never stored. Clients learn of votes through `PollChangedEvent`, coalesced per poll, and ask `GetPolls` for the polls they hold after every reconnect and when a room is shown. Closing is a timeline change and takes one sequence value.
 - A pushed state carries no viewer mask; the client keeps the one it holds, and ignores a state with an older version.
 - No wire type carries voter ids with a poll. `ListPollVoters` is the only way to names, and it refuses an anonymous poll for everyone. An overseer sees counts only, and cannot vote or list voters.

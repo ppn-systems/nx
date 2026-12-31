@@ -206,7 +206,7 @@ internal static class TimelineEntryProjector
             string pillText = hasPill ? context.SeenByLabelOf(msg.MessageId) ?? DeliveryStateText.Label(msg, labels) : string.Empty;
             // A poll is only looked at when nobody can be asked: kept, overseen or offline.
             bool pollReachable = msg.Poll is not null && !msg.IsKept && !room.IsOverseeReadOnly && context.IsOnline;
-            bool pollClosed = msg.Poll?.IsClosedAt(context.NowUtc) == true;
+            bool pollClosed = msg.Poll?.IsClosedAt(context.NowUtc) == true || msg.ChannelPoll?.IsClosedAt(context.NowUtc) == true;
             bool canVote = pollReachable && !room.IsClosed && !pollClosed;
             bool canClosePoll = canVote
                 && (msg.IsMine
@@ -261,7 +261,9 @@ internal static class TimelineEntryProjector
                     canVote,
                     pollReachable,
                     canClosePoll,
-                    pollClosed),
+                    pollClosed,
+                    msg.ChannelPoll is not null && !msg.IsKept && !room.IsOverseeReadOnly && context.IsOnline && context.CanReadChannelPolls,
+                    msg.ChannelPoll is null ? string.Empty : loc.Get(ChannelPresentationTable.For(room.ExternalChannel).NameKey)),
                 labels);
 
             MessageEntryViewModel row = Row(model, context, held);

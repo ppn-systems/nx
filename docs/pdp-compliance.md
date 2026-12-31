@@ -35,6 +35,13 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Retention:** recalling the message and both retention tombstones delete the poll and its votes. A legal hold keeps them.
 - **Erasure and export:** an erased member's votes are deleted; polls they created stay, like their other messages. A member's export holds their votes on named polls and the options of the polls they created. Votes in anonymous polls are left out entirely (no room, message, option, time or count), because an administrator downloads the file, and the manifest says so. Accepted residual: erasing a member lowers a poll's counts by their vote, so whoever compares the counts before and after can see which option that member had chosen.
 
+## Polls of a Zalo group
+
+- **Purpose** (owner decision 2026-12-31): an agent sees a poll of a group the connected account already belongs to, and reads its results when asking for them. Stored beside the message: the question (the message), the provider's poll id, the option texts, the count of each option, which options the connected account chose, the poll's settings and the times. No voter, voter id or creator id is stored: the connector drops them before anything is written.
+- **Retention:** as long as the message. A recall hides the poll and keeps it, like the message's text; the retention purge deletes no customer message. A legal hold keeps it.
+- **Erasure and export:** erasing a contact clears the option texts, counts and choices with the message's text. A group sender's export holds the option texts of the polls that sender created.
+- Logs, audit rows, push payloads and command results carry ids and codes only, never the question or an option.
+
 ## Connector commands
 
 - **Purpose:** a connector command asks a channel connector to act for an agent or an administrator, and carries the answer back. A find-by-phone or a friend request holds the phone digits or the greeting until it is carried out; a finished lookup then holds the display name found, who may never have written to the organization. A sign-in holds the QR image while it waits and then the linked account's display name; seen, recall and history loading hold provider thread and message ids.

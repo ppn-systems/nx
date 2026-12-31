@@ -61,6 +61,12 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default);
 
     /// <summary>
+    /// Puts a newer state of the poll of a platform's group into a stored message, by <see cref="ChannelPollItem.Merge"/>.
+    /// It touches no cursor; a message that is not held, or was recalled, is left alone.
+    /// </summary>
+    Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default);
+
+    /// <summary>
     /// Upserts one pushed message and advances the room cursor in one atomic unit: the cursor moves to
     /// <paramref name="message"/>.<c>ModSeq</c> only when that value is exactly the stored cursor plus one (a gapless
     /// stream, otherwise the next delta sync catches up from the old cursor), never backwards. When the upsert fails

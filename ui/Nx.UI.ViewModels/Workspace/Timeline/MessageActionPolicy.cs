@@ -28,7 +28,8 @@ internal static class MessageActionPolicy
             && !msg.IsInternalNote
             && !msg.IsRecalled
             && msg.Attachment is null
-            && msg.Poll is null;
+            && msg.Poll is null
+            && msg.ChannelPoll is null;
 
     /// <summary>
     /// True when a reply may quote <paramref name="msg"/>. In a customer conversation the platform must carry quotes, the
@@ -41,6 +42,7 @@ internal static class MessageActionPolicy
                     && !isComposingNote
                     && !msg.IsInternalNote
                     && !msg.IsRecalled
+                    && msg.ChannelPoll is null
                     && !msg.IsAwaitingPlatform
                     && msg.DeliveryState is MessageDeliveryState.Sent or MessageDeliveryState.PartiallySent));
 

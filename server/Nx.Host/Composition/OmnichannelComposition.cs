@@ -185,7 +185,8 @@ internal static class OmnichannelComposition
         ILogger<OmnichannelService> logger,
         RoutingStores routing,
         IPageTokenProtector? pageTokens,
-        IAccessTokenAccountStore tokenAccountStore)
+        IAccessTokenAccountStore tokenAccountStore,
+        ChannelPollSettings? polls = null)
     {
         ArgumentNullException.ThrowIfNull(stores);
         ArgumentNullException.ThrowIfNull(routing);
@@ -193,7 +194,7 @@ internal static class OmnichannelComposition
         CallerAccessGuard guard = new(memberDirectory, stores.Conversations);
         ConversationEventPublisher publisher = new(stores.Conversations, realtime, logger);
 
-        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, tokenAccountStore, stores.Proxies);
+        ChannelAccountService accounts = new(stores.Accounts, stores.Commands, guard, time, logger, tokenAccountStore, stores.Proxies, polls);
         AccessTokenAccountService tokenAccounts = new(stores.Accounts, tokenAccountStore, pageTokens, guard, time, logger);
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
         ConversationHistoryService history = new(stores.Messages, stores.Accounts, stores.Commands, guard, time);
@@ -379,6 +380,19 @@ internal static class OmnichannelComposition
             realtime,
             time,
             loggerFactory.CreateLogger<FollowUpService>());
+    }
+
+    /// <summary>Creates the service that reads poll results on request.</summary>
+    internal static ChannelPollService CreateChannelPollService(
+        OmnichannelStores stores,
+        IMemberDirectoryReader members,
+        ChannelPollSettings settings,
+        TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(stores);
+
+        CallerAccessGuard guard = new(members, stores.Conversations);
+        return new ChannelPollService(stores.Messages, stores.Accounts, stores.Commands, guard, settings, time);
     }
 
     /// <summary>Creates the manual friend lookup and friend request service.</summary>

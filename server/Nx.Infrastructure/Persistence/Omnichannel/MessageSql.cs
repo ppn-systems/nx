@@ -16,12 +16,30 @@ internal static class MessageSql
                COALESCE((SELECT mc.mod_seq FROM omni_message_change AS mc
                          WHERE mc.organization_id = omni_message.organization_id
                            AND mc.conversation_id = omni_message.conversation_id AND mc.seq = omni_message.seq), 0) AS mod_seq,
-               failure_reason
+               failure_reason,
+               poll_provider_id, poll_option_texts, poll_option_counts, poll_option_chosen,
+               poll_options_cut, poll_is_multiple, poll_is_anonymous, poll_is_result_hidden, poll_is_own, poll_is_closed,
+               poll_is_outdated, poll_closes_at, poll_refreshed_at, poll_version
+        """;
+
+    // Every column of the poll carries a prefix, so MessageColumns stay unambiguous without qualifying them.
+    private const string PollJoin = """
+        LEFT JOIN LATERAL (
+            SELECT p.provider_poll_id AS poll_provider_id, p.option_texts AS poll_option_texts,
+                   p.option_counts AS poll_option_counts, p.option_chosen AS poll_option_chosen, p.options_cut AS poll_options_cut,
+                   p.is_multiple AS poll_is_multiple, p.is_anonymous AS poll_is_anonymous, p.is_result_hidden AS poll_is_result_hidden,
+                   p.is_own AS poll_is_own, p.is_closed AS poll_is_closed, p.is_outdated AS poll_is_outdated,
+                   p.closes_at AS poll_closes_at, p.refreshed_at AS poll_refreshed_at,
+                   p.version AS poll_version
+            FROM omni_poll AS p
+            WHERE p.organization_id = omni_message.organization_id
+              AND p.conversation_id = omni_message.conversation_id AND p.seq = omni_message.seq) AS poll ON true
         """;
 
     internal const string GetMessage = $"""
         SELECT {MessageColumns}
         FROM omni_message
+        {PollJoin}
         WHERE organization_id = $1 AND id = $2;
         """;
 
@@ -35,6 +53,7 @@ internal static class MessageSql
               LIMIT $4) AS changed
         JOIN omni_message ON omni_message.organization_id = $1 AND omni_message.conversation_id = $2
             AND omni_message.seq = changed.changed_seq
+        {PollJoin}
         ORDER BY changed.changed_mod_seq;
         """;
 
@@ -42,6 +61,7 @@ internal static class MessageSql
     internal const string GetOlderMessages = $"""
         SELECT {MessageColumns}
         FROM omni_message
+        {PollJoin}
         WHERE organization_id = $1 AND conversation_id = $2 AND seq < $3
         ORDER BY seq DESC
         LIMIT $4;
@@ -69,6 +89,7 @@ internal static class MessageSql
     internal const string GetMessageBySeq = $"""
         SELECT {MessageColumns}
         FROM omni_message
+        {PollJoin}
         WHERE organization_id = $1 AND conversation_id = $2 AND seq = $3;
         """;
 }

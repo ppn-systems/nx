@@ -33,5 +33,6 @@ internal static class ZaloPersonalCapabilities
         egressProxy: true,
         quotes: true,
         quoteNeedsCliMessageId: true,
-        homeCountry: "VN");
+        homeCountry: "VN",
+        polls: true);
 }

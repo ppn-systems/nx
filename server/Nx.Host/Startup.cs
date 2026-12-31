@@ -62,7 +62,8 @@ internal static class Startup
         IStaffFileService? staffFileService = null,
         ICustomerListService? customerListService = null,
         IInboxFilterService? inboxFilterService = null,
-        ICustomerBookService? customerBookService = null)
+        ICustomerBookService? customerBookService = null,
+        Func<IChannelPollService>? omniPollFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -141,6 +142,7 @@ internal static class Startup
             OmnichannelInbox = omniInboxService,
             OmnichannelFollowUps = omniFollowUpService,
             OmnichannelFriendRequests = omniFriendRequestService,
+            OmnichannelPolls = omniPollFactory?.Invoke(),
             OmnichannelProxies = omniProxyService,
             PushDevices = pushDeviceService,
             AuditLog = auditLogService,

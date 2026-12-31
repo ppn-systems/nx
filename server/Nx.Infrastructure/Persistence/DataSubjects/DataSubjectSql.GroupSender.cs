@@ -27,9 +27,11 @@ internal static partial class DataSubjectSql
     // $2 channel account, $3 provider user id, $4/$5 keyset position, $6 page size. Recalled rows are included.
     internal const string GroupSenderListMessages = $"""
         SELECT m.id, m.conversation_id, m.seq, m.created_at, m.recalled_at, m.body, m.sender_display_name,
-               m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes
+               m.attachment_object_id, m.attachment_file_name, m.attachment_content_type, m.attachment_size_bytes,
+               p.option_texts
         FROM omni_message m
         JOIN omni_conversation c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+        LEFT JOIN omni_poll p ON p.organization_id = m.organization_id AND p.conversation_id = m.conversation_id AND p.seq = m.seq
         WHERE m.organization_id = $1
           AND c.organization_id = $1
           AND c.channel_account_id = $2
