@@ -115,8 +115,15 @@
     <Grid x:Name="CustomerBookRoot" RowDefinitions="Auto,Auto,Auto,*,Auto" Classes.touch="{Binding Navigation.IsCompactLayout}">
         <Border BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,0,0,1" Padding="10,6,8,6">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
-                <TextBox x:Name="BookSearchBox" VerticalContentAlignment="Center" Text="{Binding CustomerBook.SearchText, Mode=TwoWay}" PlaceholderText="{Binding CustomerBook.SearchHint}"
-                         MaxLength="{x:Static customers:CustomerBookViewModel.MaxSearchLength}" AutomationProperties.Name="{Binding CustomerBook.SearchName}" />
+                <Border Classes="field-frame" Background="{DynamicResource Nx.Surface}" BorderThickness="1"
+                        CornerRadius="{DynamicResource Nx.RadiusSmall}" Padding="10,0">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="14" Height="14" Margin="0,0,8,0"
+                                  VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBox x:Name="BookSearchBox" Classes="search inline" Grid.Column="1" FontSize="13" Text="{Binding CustomerBook.SearchText, Mode=TwoWay}" PlaceholderText="{Binding CustomerBook.SearchHint}"
+                                 MaxLength="{x:Static customers:CustomerBookViewModel.MaxSearchLength}" AutomationProperties.Name="{Binding CustomerBook.SearchName}" />
+                    </Grid>
+                </Border>
                 <Button x:Name="BookFilterButton" Grid.Column="1" Classes="quiet tool" Classes.selected="{Binding CustomerBook.HasChoices}"
                         AutomationProperties.Name="{Binding CustomerBook.FilterName}" ToolTip.Tip="{Binding CustomerBook.FilterName}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
