@@ -43,13 +43,11 @@ public sealed class PictureTileTests
             Assert.Same(link, Assert.Single(panel.Links));
             Assert.Equal([4, 2], tile.ThumbnailBytes!);
 
-            // An edit brings the message without its bytes: the tile follows the message until they are read again.
-            TaskCompletionSource<byte[]?> again = new();
-            scene.Download = _ => again.Task;
+            // An edit brings the message without its bytes: it keeps those read, and nothing is read again.
             scene.Push(picture with { Body = "chú thích", ModSeq = 9 });
-            Assert.False(tile.HasThumbnail);
-            again.SetResult([7]);
-            await PictureScene.UntilAsync(() => tile.HasThumbnail).ConfigureAwait(true);
+            Assert.True(tile.HasThumbnail);
+            Assert.Equal([4, 2], tile.ThumbnailBytes!);
+            Assert.Equal(1, scene.DownloadsOf(picture));
 
             // A new file of the room still builds them.
             scene.Push(scene.Next(PictureScene.Picture("hai.png")));

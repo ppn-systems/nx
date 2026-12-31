@@ -160,7 +160,8 @@ internal static class PhoneRoom
             .Returns(Task.FromResult<IReadOnlyList<KeptMessage>>(
                 [.. messages.Where(static m => m.IsKept).Select(static m => new KeptMessage(new OutgoingMessage(s_room, m.ClientMessageId, m.Body), m, 1))]));
         _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(download ?? Task.FromResult<byte[]?>(picture));
-        WorkspaceViewModel vm = new(session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), time ?? new FakeTimeProvider(s_now));
+        FakeTimeProvider clock = time ?? new FakeTimeProvider(s_now);
+        WorkspaceViewModel vm = new(session, dispatcher, new LocalizationService(), new InMemoryFilePickerService(), clock);
         await vm.InitializeAsync().ConfigureAwait(true);
         vm.Navigation.IsCompactLayout = compact;
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
@@ -171,6 +172,8 @@ internal static class PhoneRoom
                    .Any(static e => e.Message.Attachment is { IsImage: true, ImageBytes: null } && !e.ShowsFailedPicture()))
         {
             await Task.Delay(5, bound.Token).ConfigureAwait(true);
+            // Pictures after the first are shown together, when a short wait of the workspace ends.
+            clock.Advance(TimeSpan.FromMilliseconds(100));
         }
 
         return vm;

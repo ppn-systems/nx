@@ -140,9 +140,12 @@ internal sealed class WorkspaceLoader
             }
 
             _room.NotifySharingBlockedChanged();
-            _list.Labels.ApplyLabels(cachedLabels);
-            _list.RebuildFilterTabs();
-            _list.RefreshConversationList();
+            using (_list.HoldRefresh())
+            {
+                _list.Labels.ApplyLabels(cachedLabels);
+                _list.RebuildFilterTabs();
+                _list.RefreshConversationList();
+            }
 
             await _opener.OpenFirstAsync(true, ct).ConfigureAwait(true);
 
@@ -189,6 +192,8 @@ internal sealed class WorkspaceLoader
         _room.NotifySharingBlockedChanged();
         if (renderedFromCache)
         {
+            // Saving the draft asks for a refresh too: one for both.
+            using ConversationListViewModel.RefreshHold hold = _list.HoldRefresh();
             _list.RebuildFilterTabs();
             _list.RefreshConversationList();
 
@@ -234,8 +239,8 @@ internal sealed class WorkspaceLoader
     }
 
     // None of these reads needs another, so they run together and are applied in the order written here. The contacts apply
-    // themselves when their read answers and are drawn again when the labels they show are applied. A failure of theirs
-    // does not keep the other lists out.
+    // themselves when their read answers, which draws the list, and are drawn again when the labels they show are applied.
+    // A failure of theirs does not keep the other lists out.
     private async Task ShowListsAsync(bool renderedFromCache, CancellationToken ct)
     {
         Task<LoadQuickRepliesResult> repliesRead = _session.LoadQuickRepliesAsync(ct);
@@ -249,7 +254,10 @@ internal sealed class WorkspaceLoader
             // that read has ended, also when it failed.
             _ = await Task.WhenAny(contactsRead).ConfigureAwait(true);
             _list.RebuildFilterTabs();
-            _list.RefreshConversationList();
+            if (!contactsRead.IsCompletedSuccessfully)
+            {
+                _list.RefreshConversationList();
+            }
         }
 
         await Task.WhenAll(repliesRead, labelsRead, omnichannelLabelsRead, noticesRead).ConfigureAwait(true);
@@ -268,12 +276,17 @@ internal sealed class WorkspaceLoader
         _customerInfo.ApplyChannelAccountNotices(await noticesRead.ConfigureAwait(true));
         _cache.ReplaceQuickReplies(replies);
         _composer.ShowQuickReplies(replies);
-        _list.Labels.ApplyLabels(await labelsRead.ConfigureAwait(true));
-        _list.OmnichannelLabels.ApplyLabels(await omnichannelLabelsRead.ConfigureAwait(true));
+        IReadOnlyList<ConversationLabelItem> labels = await labelsRead.ConfigureAwait(true);
+        IReadOnlyList<ConversationLabelItem> omnichannelLabels = await omnichannelLabelsRead.ConfigureAwait(true);
+        using (_list.HoldRefresh())
+        {
+            _list.Labels.ApplyLabels(labels);
+            _list.OmnichannelLabels.ApplyLabels(omnichannelLabels);
+        }
+
         await contactsRead.ConfigureAwait(true);
 
         _list.RebuildFilterTabs();
-        _list.RefreshConversationList();
         _customerInfo.OmnichannelAssignment.RefreshLocalizedText();
         _room.GroupParticipants.RefreshLocalizedText();
         _timeline.History.RefreshLocalizedText();

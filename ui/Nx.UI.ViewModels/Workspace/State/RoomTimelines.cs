@@ -463,7 +463,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
         {
             if (at.TryGetValue(changes[i].MessageId, out int index) && changes[i].ModSeq > rows[index].ModSeq)
             {
-                rows[index] = changes[i].KeepingPoll(rows[index]);
+                rows[index] = changes[i].KeepingPoll(rows[index]).KeepingPicture(rows[index]);
             }
         }
     }
@@ -699,7 +699,12 @@ internal sealed class RoomTimelines(KeptMessages kept)
         }
 
         // A poll changes without a new ModSeq, so its own version decides, whichever row is kept.
-        next[index] = RoomLoad.IsNewer(row, next[index]) ? row.KeepingPoll(next[index]) : next[index].KeepingPoll(row);
+        ChatMessageItem taken = RoomLoad.IsNewer(row, next[index])
+            ? row.KeepingPoll(next[index])
+            : next[index].KeepingPoll(row).KeepingPicture(row);
+
+        // A row that says the same stays the one the reader holds, so that nothing is built for it.
+        next[index] = MessageCopies.IsSame(taken, row) ? row : taken;
 
         return true;
     }
@@ -737,6 +742,11 @@ internal sealed class RoomTimelines(KeptMessages kept)
         // Edit/recall snapshots carry the message's ModSeq; an older snapshot (late push, old delta page) must never overwrite a newer one,
         // so a recall can never be resurrected by a late "edited" snapshot.
         bool isStale = existingIdx >= 0 && message.ModSeq > 0 && list[existingIdx].ModSeq > message.ModSeq;
+
+        if (existingIdx >= 0)
+        {
+            message = message.KeepingPicture(list[existingIdx]);
+        }
 
         if (existingIdx < 0)
         {

@@ -80,7 +80,7 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
             roomId,
             [message],
             _preferences.Current.AutoPreloadMediaOnSync || _cache.ManuallyLoadedAttachments.Contains(message.MessageId),
-            this.OnMessageMediaBytesReady);
+            this.OnPictureArrived);
 
     IEnumerable<PictureRoom> IPictureRows.Rooms()
     {
@@ -107,7 +107,7 @@ public sealed partial class MessageTimelineViewModel : IPictureRows
         // What was pushed and waits for its pass is built as arrivals are, not moved by this.
         if (roomId == _entriesRoomId)
         {
-            this.ShowStaleRows();
+            this.ShowPostedRows();
         }
 
         HashSet<Guid> inPanel = this.InPanel(roomId);
