@@ -88,7 +88,8 @@ public sealed partial class AccessTokenAssetsTests
         foreach (Match m in TokenMember().Matches(flow))
         {
             string name = m.Groups[1].Value;
-            Assert.True(name is "MaxTokenLength" or "FieldErrorKey", "unexpected member " + name);
+            // The two enums are types of the dialog that carry "Token" in their name; they hold no value.
+            Assert.True(name is "MaxTokenLength" or "FieldErrorKey" or nameof(AccessTokenConnectPhase) or nameof(AccessTokenConnectField), "unexpected member " + name);
         }
     }
 
