@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations.C2S;

@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
-using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 
 namespace Nx.Application.Omnichannel.Routing;

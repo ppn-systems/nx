@@ -6,14 +6,16 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Application.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Conversations;
 
 namespace Nx.Application.Omnichannel.Conversations;
 

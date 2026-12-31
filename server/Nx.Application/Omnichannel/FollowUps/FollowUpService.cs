@@ -13,13 +13,14 @@ using Nx.Abstractions.Identity;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Application.Omnichannel.Tags;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
 

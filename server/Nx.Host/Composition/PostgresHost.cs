@@ -7,11 +7,12 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Routing;
+using Nx.Application.Omnichannel.Inbox;
 using Nx.Application.Storage;
 using Nx.Application.Identity;
 using Nx.Application.Omnichannel;
-using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Customers;
 using Nx.Application.Omnichannel.Reports;
 using Nx.Application.Push;
@@ -23,6 +24,10 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
+using Nx.Infrastructure.Persistence.Omnichannel.Customers;
+using Nx.Infrastructure.Persistence.Omnichannel.Friends;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 
 namespace Nx.Host.Composition;
 

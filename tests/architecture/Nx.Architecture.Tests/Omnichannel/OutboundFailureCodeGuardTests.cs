@@ -25,7 +25,7 @@ public sealed partial class OutboundFailureCodeGuardTests
             .Select(RepositoryLayout.Relative)
             .Where(static f => f.Contains("/Outbound/", StringComparison.Ordinal) || f.EndsWith("GraphErrorMap.cs", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)];
-        string sql = "server/Nx.Infrastructure/Persistence/Omnichannel/OutboundJobSql.cs";
+        string sql = "server/Nx.Infrastructure/Persistence/Omnichannel/Messaging/OutboundJobSql.cs";
 
         List<string> violations = [.. files.Append(sql)
             .SelectMany(f => Literals(File.ReadAllText(Path.Combine(RepositoryLayout.Root, f))).Select(code => $"{f}: {code}"))];

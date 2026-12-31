@@ -11,10 +11,13 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Inbound;
+using Nx.Domain.Omnichannel.Messaging;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
+using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Server.TestDoubles;
 using Xunit;
 

@@ -5,7 +5,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel.Messaging.Delivery;

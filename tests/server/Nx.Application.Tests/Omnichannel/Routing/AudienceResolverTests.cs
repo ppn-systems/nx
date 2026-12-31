@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;

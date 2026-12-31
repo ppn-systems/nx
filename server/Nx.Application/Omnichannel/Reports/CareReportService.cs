@@ -8,7 +8,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel.Reports;

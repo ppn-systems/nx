@@ -9,10 +9,10 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 using Nx.Server.TestDoubles;
 using Xunit;
 

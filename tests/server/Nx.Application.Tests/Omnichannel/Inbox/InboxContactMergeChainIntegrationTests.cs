@@ -4,13 +4,13 @@
 using System;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 using Nx.Server.TestDoubles;
 using Xunit;
 

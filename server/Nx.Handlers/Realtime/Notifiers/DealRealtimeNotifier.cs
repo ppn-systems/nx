@@ -13,7 +13,7 @@ using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Deals.S2C;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Internal;

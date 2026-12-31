@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 using System.Net.Http;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Friends;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts.Exceptions;
 

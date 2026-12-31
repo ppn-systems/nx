@@ -7,12 +7,14 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Connector.Zalo.Internal;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 

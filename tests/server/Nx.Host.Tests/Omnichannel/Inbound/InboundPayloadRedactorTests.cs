@@ -9,8 +9,15 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
+using Nx.Abstractions.Persistence.Omnichannel.Inbound;
+using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Domain.Identifiers;
 using Nx.Host.Omnichannel;
 using Nx.Host.Tests.Realtime;
@@ -183,7 +190,7 @@ public sealed class InboundPayloadRedactorTests
         IChannelRegistryStore registry = Substitute.For<IChannelRegistryStore>();
         _ = registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
         _ = this._events.ClaimInboundEventsAsync(Arg.Any<OrganizationId>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<Nx.Domain.Omnichannel.InboundEventRecord>>([]));
+            .Returns(Task.FromResult<IReadOnlyList<Nx.Domain.Omnichannel.Inbound.InboundEventRecord>>([]));
         using OmnichannelInboundWorker worker = new(
             registry,
             this._events,

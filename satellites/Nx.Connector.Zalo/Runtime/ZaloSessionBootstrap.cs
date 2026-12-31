@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Security;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;

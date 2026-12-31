@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Application.Identity;
-using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Conversations;

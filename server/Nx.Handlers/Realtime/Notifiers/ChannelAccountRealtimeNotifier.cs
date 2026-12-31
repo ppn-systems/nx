@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Accounts.S2C;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
@@ -16,7 +16,7 @@ using Nx.Contracts.Omnichannel.Linking.S2C;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Nx.Handlers.Internal;
 
 namespace Nx.Handlers.Realtime.Notifiers;

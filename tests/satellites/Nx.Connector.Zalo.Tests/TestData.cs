@@ -10,12 +10,13 @@ using System.Runtime.CompilerServices;
 using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Zalo.Net.Contracts;
 
 namespace Nx.Connector.Zalo.Tests;

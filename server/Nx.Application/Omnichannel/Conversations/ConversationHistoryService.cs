@@ -9,14 +9,17 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Messaging;
 
 namespace Nx.Application.Omnichannel.Conversations;
 

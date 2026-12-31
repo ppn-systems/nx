@@ -156,7 +156,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
         this.FieldErrorKey = null;
         this.FieldInError = ConnectField.None;
 
-        // Mirrors server/Nx.Domain/Omnichannel/AccessTokenCredentials.cs (wasm/ may not reference server/*).
+        // Mirrors server/Nx.Domain/Omnichannel/Accounts/AccessTokenCredentials.cs (wasm/ may not reference server/*).
         if (update ? id.Length != 0 : !IsValidExternalId(id, this.IdFormat))
         {
             return this.Invalid(ConnectField.ExternalId, texts.ExternalIdError);

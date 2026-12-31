@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Nx.Infrastructure.Security;
 
 namespace Nx.Connector.Zalo.Tests;

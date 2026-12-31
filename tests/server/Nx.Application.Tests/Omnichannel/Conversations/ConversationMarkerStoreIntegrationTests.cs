@@ -6,15 +6,15 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using Nx.Server.TestDoubles;
 using Xunit;
-using Nx.Abstractions.Persistence.Omnichannel;
 
 namespace Nx.Application.Tests.Omnichannel.Conversations;
 

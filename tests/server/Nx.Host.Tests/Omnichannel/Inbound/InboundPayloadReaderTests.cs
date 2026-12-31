@@ -3,7 +3,7 @@
 
 using System;
 using System.Text.Json;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Friends;
 using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;

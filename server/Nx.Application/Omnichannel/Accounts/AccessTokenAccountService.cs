@@ -6,14 +6,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Identity;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 
 namespace Nx.Application.Omnichannel.Accounts;
 

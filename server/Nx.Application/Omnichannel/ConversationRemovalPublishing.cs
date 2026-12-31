@@ -5,8 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Application.Omnichannel;

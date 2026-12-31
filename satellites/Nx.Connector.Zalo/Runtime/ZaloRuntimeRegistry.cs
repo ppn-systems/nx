@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Nx.Connector.Zalo.Internal;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
 using Zalo.Net.Contracts;
 using Nx.Satellites.Runtime;
 

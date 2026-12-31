@@ -8,10 +8,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Conversations;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using Nx.Server.TestDoubles;
 using Xunit;
 

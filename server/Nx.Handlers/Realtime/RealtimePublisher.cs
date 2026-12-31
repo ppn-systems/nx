@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking;
 using Nx.Abstractions.Chat.Rooms;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Chat.Messages;

@@ -7,8 +7,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Omnichannel.Routing;
+using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Application.Omnichannel.Routing;

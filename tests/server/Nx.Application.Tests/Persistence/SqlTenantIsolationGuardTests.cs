@@ -10,6 +10,11 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
+using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
+using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
+using Nx.Infrastructure.Persistence.Omnichannel.Routing;
 using Xunit;
 
 namespace Nx.Application.Tests.Persistence;

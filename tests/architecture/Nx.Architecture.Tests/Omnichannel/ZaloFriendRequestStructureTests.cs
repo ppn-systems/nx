@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Friends;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Xunit;
 

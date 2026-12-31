@@ -11,7 +11,12 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.Domain.Omnichannel;
+using Nx.Domain.Omnichannel.Accounts;
+using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Friends;
+using Nx.Domain.Omnichannel.Inbound;
+using Nx.Domain.Omnichannel.Messaging;
+using Nx.Domain.Omnichannel.Polls;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
