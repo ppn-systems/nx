@@ -158,6 +158,7 @@ public sealed class OmnichannelQuickReplyWiringTests
             Assert.Contains(after, q => q.Id == s_personalId);
 
             (_, IReadOnlyList<QuickReplyTemplate> afterDelete) = await f.Session.DeleteQuickReplyAsync(s_personalId).ConfigureAwait(true);
+            _ = await f.Socket.QuickReplies.Received(1).DeleteQuickReplyTemplateAsync(s_personalId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             Assert.DoesNotContain(afterDelete, q => q.Id == s_personalId);
             Assert.Contains(afterDelete, q => q.Id == created);
