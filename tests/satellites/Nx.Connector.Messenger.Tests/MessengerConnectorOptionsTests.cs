@@ -29,7 +29,7 @@ public sealed class MessengerConnectorOptionsTests
     {
         MessengerConnectorOptions options = Load(Valid());
 
-        Assert.Equal("v21.0", options.GraphVersion);
+        Assert.Equal("v27.0", options.GraphVersion);
         Assert.Equal("https://graph.facebook.com/", options.GraphBaseUrl);
         Assert.Equal(TimeSpan.FromSeconds(30), options.CallTimeout);
         Assert.Equal(TimeSpan.FromSeconds(30), options.SweepInterval);
