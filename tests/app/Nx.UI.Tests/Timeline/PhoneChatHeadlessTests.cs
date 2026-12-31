@@ -150,6 +150,7 @@ public sealed class PhoneChatHeadlessTests
     [Theory]
     [InlineData(320, AppLocale.Vietnamese)]
     [InlineData(360, AppLocale.Vietnamese)]
+    [InlineData(320, AppLocale.English)]
     [InlineData(360, AppLocale.English)]
     public Task ACustomerConversation_NamesBothModesAboveTheInput(int width, AppLocale locale)
         => RunAsync(PhoneRoom.Messages("prose"), width, AsCustomer, host =>

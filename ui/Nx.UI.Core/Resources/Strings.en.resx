@@ -4012,7 +4012,7 @@
     <value>Message</value>
   </data>
   <data name="ReplyModeCustomer" xml:space="preserve">
-    <value>Reply</value>
+    <value>Reply to customer</value>
   </data>
   <data name="ReplyModeSelected" xml:space="preserve">
     <value>Selected</value>
