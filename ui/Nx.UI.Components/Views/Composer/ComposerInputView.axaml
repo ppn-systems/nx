@@ -191,21 +191,23 @@
             </StackPanel>
 
             <Border Grid.Column="1" Classes="input-field">
-            <TextBox x:Name="ComposerInput"
-                     Classes="bare"
-                     AutomationProperties.Name="{Binding MessageComposer.ComposerAccessibleName}"
-                     ClearSelectionOnLostFocus="False"
-                     Text="{Binding MessageComposer.ComposerText, Mode=TwoWay}"
-                     IsEnabled="{Binding MessageComposer.IsComposerInputEnabled}"
-                     PlaceholderText="{Binding MessageComposer.ComposerWatermark}"
-                     AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     Background="Transparent"
-                     BorderThickness="0"
-                     Padding="0,6"
-                     Foreground="{DynamicResource Nx.TextPrimary}"
-                     TextInputOptions.Multiline="True"
-                     TextInputOptions.ShowSuggestions="True" />
+                <Panel>
+                    <TextBox x:Name="ComposerInput"
+                             Classes="bare"
+                             AutomationProperties.Name="{Binding MessageComposer.ComposerAccessibleName}"
+                             ClearSelectionOnLostFocus="False"
+                             Text="{Binding MessageComposer.ComposerText, Mode=TwoWay}"
+                             IsEnabled="{Binding MessageComposer.IsComposerInputEnabled}"
+                             PlaceholderText="{Binding MessageComposer.ComposerWatermark}"
+                             AcceptsReturn="True"
+                             TextWrapping="Wrap"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             Padding="0,6"
+                             Foreground="{DynamicResource Nx.TextPrimary}"
+                             TextInputOptions.Multiline="True"
+                             TextInputOptions.ShowSuggestions="True" />
+                </Panel>
             </Border>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="4,0,0,0">

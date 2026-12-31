@@ -30,6 +30,7 @@
         </Style>
         <!-- The risk badge: a small chip in the line under the name, and on a phone a target of its own beside it. -->
         <Style Selector="Button#UnofficialChannelBadge">
+            <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0,0,5,0" />
             <Setter Property="MinHeight" Value="0" />
@@ -146,37 +147,8 @@
                 </Grid>
             </Button>
 
-            <!-- Where the badge and the labels stand on a phone: the code behind moves the badge there. -->
-            <StackPanel x:Name="CompactHeaderExtras"
-                        Grid.Column="3"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Center">
-                <StackPanel.IsVisible>
-                    <MultiBinding Converter="{x:Static BoolConverters.And}">
-                        <Binding Path="Navigation.IsCompactLayout" />
-                        <Binding Path="Room.HasSelectedRoom" />
-                    </MultiBinding>
-                </StackPanel.IsVisible>
-                <Decorator x:Name="CompactBadgeSlot" VerticalAlignment="Center" IsVisible="{Binding Navigation.IsCompactLayout}" />
-                <Button x:Name="CompactLabelsButton"
-                        AutomationProperties.Name="{Binding L.HeaderLabelTagTooltip}"
-                        Classes="header-touch"
-                        Padding="0"
-                        HorizontalContentAlignment="Center"
-                        VerticalContentAlignment="Center"
-                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                        Background="Transparent">
-                    <PathIcon Data="{DynamicResource Nx.Icon.LabelTag}"
-                              Width="18"
-                              Height="18"
-                              Foreground="{DynamicResource Nx.TextSecondary}" />
-                    <Button.Flyout>
-                        <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
-                            <views:QuickLabelsPanelView />
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-            </StackPanel>
+            <!-- Where the badge stands on a phone: the code behind moves it there. -->
+            <Decorator x:Name="CompactBadgeSlot" Grid.Column="3" VerticalAlignment="Center" IsVisible="{Binding Navigation.IsCompactLayout}" />
 
             <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
                 <StackPanel.IsVisible>

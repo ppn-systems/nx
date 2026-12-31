@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
+using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Platform;
@@ -33,7 +34,7 @@ public sealed class PhoneChatHeadlessTests
         => RunAsync(PhoneRoom.Messages("quote"), width, shape: null, host =>
         {
             WorkspaceViewModel vm = host.Workspace;
-            Named(host, "CompactTitleButton", "MobileBackButton", "MobileInfoButton", "CompactLabelsButton", "MobileStickerButton", "MobileMoreToolsButton", "CompactPhotoButton");
+            Named(host, "CompactTitleButton", "MobileBackButton", "MobileInfoButton", "MobileStickerButton", "MobileMoreToolsButton", "CompactPhotoButton");
             AssertNoSmallText(host);
 
             vm.MessageComposer.ComposerText = "Chào bạn";
@@ -99,11 +100,39 @@ public sealed class PhoneChatHeadlessTests
             Assert.True(badge.IsEffectivelyVisible);
             AssertTouch(badge, "badge");
             Assert.Null(badge.FindAncestorOfType<Button>());
-            Named(host, "CompactTitleButton", "CompactLabelsButton", "MobileInfoButton");
+            Named(host, "CompactTitleButton", "MobileInfoButton");
             Assert.True(title.TranslatePoint(new Point(title.Bounds.Width, 0), host.Window)!.Value.X <= badge.TranslatePoint(default, host.Window)!.Value.X + 2.5);
             AssertNoSmallText(host);
             return Task.CompletedTask;
         });
+
+    [Fact]
+    public Task TheLabelsOfAPhone_StandInTheDetails_NotInTheHeader()
+        => ConversationViewHost.RunAsync(
+            () => PhoneRoom.OpenAsync(PhoneRoom.Messages("prose")),
+            host =>
+            {
+                Assert.DoesNotContain(
+                    host.View.GetVisualDescendants().OfType<Button>(),
+                    b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == host.Workspace.L.HeaderLabelTagTooltip);
+
+                ConversationDetailsView details = new() { DataContext = host.Workspace };
+                host.Window.Content = details;
+                PhoneRoom.AddTheme(host.Window);
+                host.Workspace.ToggleDetailsPaneCommand.Execute(null);
+                host.Pump();
+
+                Button row = details.GetVisualDescendants().OfType<Button>().Single(static b => b.Name == "DetailsLabelsRow");
+                Assert.True(row.IsEffectivelyVisible);
+                AssertTouch(row, "labels row");
+                Assert.NotNull(row.Flyout);
+
+                host.Workspace.Navigation.IsCompactLayout = false;
+                host.Pump();
+                Assert.False(row.IsEffectivelyVisible);
+                return Task.CompletedTask;
+            },
+            360);
 
     [Theory]
     [InlineData(320)]

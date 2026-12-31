@@ -34,6 +34,10 @@ A feature that talks to the server passes through these, and the build breaks if
 - No Vietnamese or English literal in `.axaml` or view-model code.
 - User-facing text contains no technical words (Nalix, WebSocket, TOFU, key algorithm names and the like), also in Showcase seed data. A test enforces the word list.
 
+## Phone layout
+
+- In the chat screen a compact control has a hit area of at least 44 by 44 and no text is under 12 (messages and the input are 16 with a line of 22). The desktop sizes are smaller. Give both as styles, the compact one under `.compact`: a value written on the control itself beats every style, and a `UserControl` subclass is matched by `:is(UserControl).compact`, not `UserControl.compact`. `PhoneChatHeadlessTests` checks the chat screen.
+
 ## Vietnamese input
 
 Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the composer's keyboard and focus handling exists because of real bugs. Read [reference/vietnamese-ime.md](reference/vietnamese-ime.md) before changing the composer, its send button, focus handling or anything that writes the composer text.
