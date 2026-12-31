@@ -37,7 +37,7 @@ public sealed class RowCostHeadlessTests(ITestOutputHelper output)
         => RowCostScene.RunAsync(390, 844, async (workspace, window, _) =>
         {
             ListBox list = await RowCostScene.ContactsAsync(workspace, window).ConfigureAwait(true);
-            this.Check("contacts", list, list.GetVisualDescendants().OfType<ScrollViewer>().First(), 0, Step, limit: 570);
+            this.Check("contacts", list, list.GetVisualDescendants().OfType<ScrollViewer>().First(), 0, Step, limit: 450);
         });
 
     [Fact]

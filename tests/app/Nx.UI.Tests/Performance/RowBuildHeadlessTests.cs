@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -101,6 +102,31 @@ public sealed class RowBuildHeadlessTests
             RowCostScene.Pump();
             Assert.False(first.Flyout.IsOpen);
             Assert.Same(first, window.FocusManager!.GetFocusedElement());
+        });
+
+    [Fact]
+    public Task ScrollingThroughTwoHundredFriends_BuildsNoMenu()
+        => RowCostScene.RunAsync(390, 844, async (workspace, window, _) =>
+        {
+            ListBox list = await RowCostScene.ContactsAsync(workspace, window).ConfigureAwait(true);
+            ScrollViewer scroll = list.GetVisualDescendants().OfType<ScrollViewer>().First();
+            HashSet<object> seen = [];
+            double before;
+            do
+            {
+                foreach (Button more in list.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("friendMore")))
+                {
+                    Assert.Null(Menu(more).Child);
+                    _ = seen.Add(more.DataContext!);
+                }
+
+                before = scroll.Offset.Y;
+                scroll.Offset = scroll.Offset.WithY(before + 300);
+                RowCostScene.Pump(1);
+            }
+            while (scroll.Offset.Y > before);
+
+            Assert.Equal(200, seen.Count);
         });
 
     private static LazyPart Menu(Button more) => Assert.IsType<LazyPart>(((Flyout)more.Flyout!).Content);

@@ -171,7 +171,7 @@ public sealed class ThumbnailImage : Image
             this.Source = null;
         }
 
-        if (change.Property == BytesProperty || change.Property == ObjectIdProperty || change.Property == DecodeWidthProperty
+        if (change.Property == BytesProperty || change.Property == ObjectIdProperty || change.Property == DecodeWidthProperty || change.Property == DecodeHeightProperty
             || change.Property == ReadBytesProperty || change.Property == IsNearProperty || change.Property == SourceWidthProperty || change.Property == SourceHeightProperty || change.Property == StretchProperty)
         {
             this.Refresh();

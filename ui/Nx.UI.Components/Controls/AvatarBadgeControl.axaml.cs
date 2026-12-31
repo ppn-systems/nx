@@ -233,7 +233,8 @@ public sealed partial class AvatarBadgeControl : UserControl
     private static readonly ConditionalWeakTable<byte[], StrongBox<Guid>> s_pictureKeys = new();
 
     // Decodes under way: rows that show one picture and miss the cache together decode it once. A cleared cache
-    // starts over, and a decode leaves this when it ends, so that nothing here holds a picture.
+    // starts over, and a decode leaves this when it ends, so that nothing here holds a picture. No row cancels a
+    // shared decode: one whose rows have all moved on still ends and is cached.
     private static readonly ConcurrentDictionary<(ThumbnailKey Key, int Generation), Lazy<Task<Bitmap?>>> s_decoding = new();
 
     /// <summary>Replaces the platform codec of <see cref="ThumbnailDecoder"/>, so that decodes can be counted.</summary>

@@ -14,7 +14,7 @@ public sealed class RowPicturesHeadlessTests
     [Theory]
     [InlineData(390, 844)]
     [InlineData(1320, 844)]
-    public Task TheLists_AreDrawn(int width, int height)
+    public Task TheLists_CanBePictured(int width, int height)
         => RowCostScene.RunAsync(width, height, async (workspace, window, view) =>
         {
             Assert.NotNull(await RowCostScene.MessagesAsync(workspace, view).ConfigureAwait(true));
