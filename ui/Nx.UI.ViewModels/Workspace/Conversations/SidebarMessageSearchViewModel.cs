@@ -3,9 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -35,6 +38,9 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     private readonly Func<WorkspaceSection> _activeSection;
     private readonly MessageSearchRun _run;
     private string _query = string.Empty;
+    private readonly Func<Guid, RemovedFileKind> _removedFileOf;
+    // The shown hits whose words are those of their file, not of the member.
+    private readonly HashSet<Guid> _fileHits = [];
 
     /// <summary>Creates the sidebar message search.</summary>
     public SidebarMessageSearchViewModel(
@@ -43,7 +49,8 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         TimeProvider time,
         MessageJumpCoordinator jump,
         Func<Guid, ConversationRoomItem?> findRoom,
-        Func<WorkspaceSection> activeSection)
+        Func<WorkspaceSection> activeSection,
+        Func<Guid, RemovedFileKind> removedFileOf)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -51,6 +58,8 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(jump);
         ArgumentNullException.ThrowIfNull(findRoom);
         ArgumentNullException.ThrowIfNull(activeSection);
+        ArgumentNullException.ThrowIfNull(removedFileOf);
+        _removedFileOf = removedFileOf;
         _session = session;
         _loc = localization;
         _time = time;
@@ -113,6 +122,34 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
         {
             this.HasNoResults = !this.IsSearching && !this.HasFailed && !this.CanLoadMore;
         }
+    }
+
+    // An administrator removed files: a hit that showed one says so. A hit with words of its own keeps them.
+    internal void ApplyRemovedFiles(IReadOnlyList<ChatMessageItem> removed)
+    {
+        for (int i = 0; i < this.Results.Count; i++)
+        {
+            SidebarMessageHitViewModel hit = this.Results[i];
+            ChatMessageItem? row = removed.FirstOrDefault(m => m.MessageId == hit.MessageId);
+            if (row is not null && _fileHits.Contains(hit.MessageId))
+            {
+                this.Results[i] = hit.Showing(new SearchSnippet(RoomPreviewText.RemovedFileNotice(row.RemovedFile, _loc), string.Empty, string.Empty));
+            }
+        }
+    }
+
+    // The words of a hit; those of a removed file give way to the notice.
+    private SearchSnippet Snippet(ChatMessageItem hit, ConversationRoomItem room, string query)
+    {
+        // The answer can be older than what this device knows of the message by now.
+        RemovedFileKind removed = hit.RemovedFile != RemovedFileKind.None ? hit.RemovedFile : _removedFileOf(hit.MessageId);
+        bool showsFile = hit.Attachment is { } file
+            ? string.IsNullOrWhiteSpace(hit.Body) || RoomPreviewRules.IsGeneratedAttachmentText(hit.Body, file.FileName)
+            : removed != RemovedFileKind.None && string.IsNullOrWhiteSpace(hit.Body);
+        _ = showsFile ? _fileHits.Add(hit.MessageId) : _fileHits.Remove(hit.MessageId);
+        return showsFile && removed != RemovedFileKind.None
+            ? new SearchSnippet(RoomPreviewText.RemovedFileNotice(removed, _loc), string.Empty, string.Empty)
+            : SearchSnippetBuilder.Build(MessageBodyDisplay.Resolve(hit.Body, room.ExternalChannel, _loc), query);
     }
 
     /// <summary>Applies the raw sidebar query: short queries deactivate, longer ones start a debounced search.</summary>
@@ -228,7 +265,7 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
                 hit.RoomSeq,
                 room.Title,
                 hit.SenderName,
-                SearchSnippetBuilder.Build(MessageBodyDisplay.Resolve(hit.Body, room.ExternalChannel, _loc), query),
+                this.Snippet(hit, room, query),
                 RelativeTimeFormatter.FormatShort(hit.CreatedAtUtc, now, _loc),
                 this.OnJump));
         }

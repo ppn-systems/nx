@@ -137,7 +137,9 @@
                                               Width="44"
                                               Height="44"
                                               Foreground="#6B7280" />
-                                    <TextBlock Text="{Binding SelectedPhoto.FileName, FallbackValue=''}"
+                                    <TextBlock Text="{Binding SelectedPhoto.PlaceholderText, FallbackValue=''}"
+                                               TextWrapping="Wrap"
+                                               TextAlignment="Center"
                                                FontSize="13"
                                                Foreground="#9CA3AF" />
                                 </StackPanel>
@@ -250,7 +252,7 @@
                                                     <AutomationProperties.Name>
                                                         <MultiBinding StringFormat="{}{0}: {1}">
                                                             <Binding Path="$parent[UserControl].((media:PhotoViewerViewModel)DataContext).L.PhotoViewerOpenTooltip" />
-                                                            <Binding Path="FileName" />
+                                                            <Binding Path="PlaceholderText" />
                                                         </MultiBinding>
                                                     </AutomationProperties.Name>
                                                     <Border Width="76"
@@ -384,6 +386,7 @@
                             Spacing="6"
                             VerticalAlignment="Center">
                     <Button Command="{Binding ToggleLikeCommand}"
+                            IsEnabled="{Binding !SelectedPhoto.IsRemoved, FallbackValue=True}"
                             AutomationProperties.Name="{Binding L.QuickReactThumbAccessibleName}"
                             Height="34"
                             Padding="10,0"
@@ -411,6 +414,7 @@
                     </Button>
                     <Button Classes="pv-btn"
                             Command="{Binding SharePhotoCommand}"
+                            IsEnabled="{Binding !SelectedPhoto.IsRemoved, FallbackValue=True}"
                             IsVisible="{Binding !IsSharingBlocked}"
                             AutomationProperties.Name="{Binding L.ShareMessageTooltip}"
                             ToolTip.Tip="{Binding L.ShareMessageTooltip}"
@@ -422,6 +426,7 @@
                     </Button>
                     <Button Classes="pv-btn"
                             Command="{Binding CopyImageCommand}"
+                            IsEnabled="{Binding !SelectedPhoto.IsRemoved, FallbackValue=True}"
                             IsVisible="{Binding !IsSharingBlocked}"
                             AutomationProperties.Name="{Binding L.PhotoViewerCopyTooltip}"
                             ToolTip.Tip="{Binding L.PhotoViewerCopyTooltip}"
@@ -433,6 +438,7 @@
                     </Button>
                     <Button Classes="pv-btn"
                             Command="{Binding SaveImageCommand}"
+                            IsEnabled="{Binding !SelectedPhoto.IsRemoved, FallbackValue=True}"
                             IsVisible="{Binding !IsSharingBlocked}"
                             AutomationProperties.Name="{Binding L.PhotoViewerSaveTooltip}"
                             ToolTip.Tip="{Binding L.PhotoViewerSaveTooltip}"

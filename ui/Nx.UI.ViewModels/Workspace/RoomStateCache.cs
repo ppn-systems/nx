@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.State;
@@ -41,6 +42,9 @@ internal sealed class RoomStateCache
 
     /// <inheritdoc cref="RoomTimelines.IsOver" />
     public bool IsOver(Guid messageId) => _timelines.IsOver(messageId);
+
+    /// <inheritdoc cref="RoomTimelines.RemovedFileOf" />
+    public RemovedFileKind RemovedFileOf(Guid messageId) => _timelines.RemovedFileOf(messageId);
 
     /// <inheritdoc cref="RoomTimelines.NoteRecalled" />
     public void NoteRecalled(IReadOnlyList<ChatMessageItem> rows) => _timelines.NoteRecalled(rows);

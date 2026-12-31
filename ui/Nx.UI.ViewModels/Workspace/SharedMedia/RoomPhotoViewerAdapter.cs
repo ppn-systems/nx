@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
@@ -35,6 +36,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private readonly Func<Guid, bool> _isRoomBlocked;
     private readonly Func<Guid, bool> _isRoomGone;
     private readonly Func<Guid, bool> _isMessageOver;
+    private readonly Func<Guid, RemovedFileKind> _removedFileOf;
     private readonly IUIDispatcher _dispatcher;
     private ITimer? _expiry;
 
@@ -56,7 +58,8 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         Func<Guid, bool> isRoomBlocked,
         Func<Guid, bool> isRoomGone,
         IUIDispatcher dispatcher,
-        Func<Guid, bool> isMessageOver)
+        Func<Guid, bool> isMessageOver,
+        Func<Guid, RemovedFileKind> removedFileOf)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -71,7 +74,9 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ArgumentNullException.ThrowIfNull(isRoomGone);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(isMessageOver);
+        ArgumentNullException.ThrowIfNull(removedFileOf);
         _isMessageOver = isMessageOver;
+        _removedFileOf = removedFileOf;
         _isRoomBlocked = isRoomBlocked;
         _isRoomGone = isRoomGone;
         _dispatcher = dispatcher;
@@ -183,6 +188,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     public void RefreshSharingBlocked() => this.Viewer.IsSharingBlocked = _isRoomBlocked(this.ViewerRoomId);
 
     // What the timeline holds now: recalled and expired pictures leave the viewer; with its room gone it closes.
+    // A picture an administrator removed stays in its place, and the notice stands where it was.
     internal void Refresh()
     {
         if (!this.Viewer.IsOpen)
@@ -197,7 +203,21 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         }
 
         List<ChatMessageItem>? messages = _messagesOf(this.ViewerRoomId);
-        this.Viewer.Withdraw(photo => this.IsGone(photo, messages?.Find(m => m.MessageId == photo.MessageId)));
+        foreach (PhotoFilmstripItemViewModel photo in this.Viewer.AllPhotos)
+        {
+            if (!photo.IsRemoved && this.RemovedFileOf(photo.MessageId, messages) is RemovedFileKind kind and not RemovedFileKind.None)
+            {
+                photo.ShowRemoved(RoomPreviewText.RemovedFileNotice(kind, _loc));
+            }
+        }
+
+        this.Viewer.Withdraw(photo =>
+        {
+            ChatMessageItem? row = messages?.Find(m => m.MessageId == photo.MessageId);
+            return photo.IsRemoved
+                ? _isMessageOver(photo.MessageId) || this.IsExpired(row?.ExpiresAtUtc ?? photo.ExpiresAtUtc) || row is { IsRecalled: true }
+                : this.IsGone(photo, row);
+        });
         this.WatchExpiry();
     }
 
@@ -275,6 +295,12 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         }
     }
 
+    // Asked by message too: the row may not be held.
+    private RemovedFileKind RemovedFileOf(Guid messageId, List<ChatMessageItem>? messages)
+        => messages?.Find(m => m.MessageId == messageId) is { RemovedFile: not RemovedFileKind.None } row
+            ? row.RemovedFile
+            : _removedFileOf(messageId);
+
     private bool IsExpired(DateTimeOffset? end) => end is { } at && at <= _time.GetUtcNow();
 
     // A row that is not held says nothing: the cache of a room that is not shown can be dropped.
@@ -284,6 +310,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         // Recalls and ends are asked by message: the row may not be held, and another may carry the same file.
         return photo.IsWithdrawn
             || _isMessageOver(photo.MessageId)
+            || _removedFileOf(photo.MessageId) != RemovedFileKind.None
             || this.IsExpired(photo.ExpiresAtUtc)
             || row is { IsRecalled: true } or { Attachment: not { IsImage: true } };
     }
