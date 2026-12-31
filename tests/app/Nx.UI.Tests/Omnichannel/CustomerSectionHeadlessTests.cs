@@ -902,31 +902,11 @@ public sealed class CustomerSectionHeadlessTests
             Assert.All(buttons, static b => Assert.True(b.Bounds.Height >= 44, $"{b.Name} {AutomationProperties.GetName(b)}: {b.Bounds.Height}"));
         });
 
-    [Fact]
-    public async Task TheShowcase_SetsTheTaskOfACustomerNamedAlone_AndNamesThem()
-    {
-        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));
-        FakeWorkspaceSession session = new(time);
-        await using (session.ConfigureAwait(true))
-        {
-            ICustomerCareClient care = session.CustomerCareClient!;
-            CustomerListPage page = await care.LoadCustomersAsync(new CustomerListRequest(time.GetUtcNow(), Nx.Contracts.Omnichannel.Customers.CustomerListFilter.All, Guid.Empty, false), null).ConfigureAwait(true);
-            CustomerListEntry byHand = page.Customers.First(static e => e.ConversationId == Guid.Empty);
-
-            CustomerTaskWrite set = await care.SetContactTaskAsync(
-                byHand.Key.ContactId, new CustomerTaskDraft(FollowUpKind.Meet, string.Empty, time.GetUtcNow().AddDays(1), Guid.Empty)).ConfigureAwait(true);
-
-            Assert.Equal((OpStatus.Ok, byHand.Key.ContactId, Guid.Empty), (set.Status, set.Open!.ContactId, set.Open.ConversationId));
-            Assert.Equal((OpStatus.Ok, byHand.Name), await care.LoadCustomerNameAsync(byHand.Key.ContactId).ConfigureAwait(true));
-            Assert.Equal(OpStatus.NotFound, (await care.LoadCustomerNameAsync(Guid.CreateVersion7()).ConfigureAwait(true)).Status);
-        }
-    }
-
-    // The offline showcase, and the pictures of the screen for a pull request.
+    // Customers of every state, and the pictures of the screen for a pull request.
     [Theory]
     [InlineData("desktop", 320, false)]
     [InlineData("phone390", 390, true)]
-    public async Task TheShowcase_HasCustomersForEveryFilter(string device, int width, bool compact)
+    public async Task TheCustomerList_HasCustomersForEveryFilter(string device, int width, bool compact)
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));

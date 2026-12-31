@@ -36,7 +36,7 @@ public sealed class CustomerCarePictureTests
     [Theory]
     [InlineData("desktop", 320, false)]
     [InlineData("phone360", 360, true)]
-    public async Task EveryState_OfTheShowcaseCustomers_IsOnTheCard(string device, int width, bool compact)
+    public async Task EveryState_OfACustomer_IsOnTheCard(string device, int width, bool compact)
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));

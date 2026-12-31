@@ -425,11 +425,17 @@ public sealed class PhoneDuplicateLineTests
             merge.RefreshLocalizedText();
             Assert.Equal([false, true, false], merge.MergeCandidates.Select(static c => c.IsSelected));
             session.ClearReceivedCalls();
+            Assert.True(vm.CustomerInfo.PhoneDuplicates.HasLine);
+            _ = session.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
+                .Returns(Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>([]));
             await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
             await merge.ConfirmMergeCustomersCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(s_an.ContactId, Assert.Single(Assert.Single(sent)));
             Assert.True(Questions(session) > 0);
+
+            // The server holds one customer now, so the line is gone.
+            Assert.False(vm.CustomerInfo.PhoneDuplicates.HasLine);
         }
     }
 

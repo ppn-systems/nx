@@ -523,11 +523,11 @@ public sealed class CustomerBookHeadlessTests
         await Task.CompletedTask.ConfigureAwait(true);
     }, compact: true);
 
-    // The offline showcase, and the pictures of the screen for a pull request.
+    // A book of thirty customers, and the pictures of the screen for a pull request.
     [Theory]
     [InlineData("desktop", 1280, false)]
     [InlineData("phone390", 390, true)]
-    public async Task TheShowcase_HasAboutThirtyCustomers(string device, int width, bool compact)
+    public async Task ABookOfThirtyCustomers_IsDrawn(string device, int width, bool compact)
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));

@@ -23,7 +23,7 @@ public sealed class WorkspaceViewModelTests
     private readonly LocalizationService _loc = new();
 
     [Fact]
-    public async Task ShowcaseWorkspace_SupportsUnaccentedSearch_DraftRestore_OverseeLock_AndOmnichannelQuickReplies()
+    public async Task AWorkspace_SupportsUnaccentedSearch_DraftRestore_OverseeLock_AndOmnichannelQuickReplies()
     {
         FakeWorkspaceSession session = new(_time);
         await using (session.ConfigureAwait(true))

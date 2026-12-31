@@ -12,7 +12,6 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -222,30 +221,6 @@ public sealed class CustomerExportTests
             Assert.False(stage.Export.CanOffer);
             Assert.False(stage.More.IsVisible);
         });
-
-    [Fact]
-    public async Task TheOfflineShowcase_OffersTheExport()
-    {
-        FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 8, 0, 0, TimeSpan.Zero));
-        FakeWorkspaceSession showcase = new(time);
-        await using (showcase.ConfigureAwait(true))
-        {
-            WorkspaceViewModel vm = new(showcase, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
-            await using (vm.ConfigureAwait(true))
-            {
-                await vm.InitializeAsync().ConfigureAwait(true);
-                ConversationRoomItem room = (await showcase.LoadRoomsAsync().ConfigureAwait(true))
-                    .First(static r => r is { Kind: ConversationKind.ExternalCustomer, IsGroup: false, IsHidden: false });
-                await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
-                await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
-
-                Assert.True(vm.CustomerInfo.Export.CanOffer);
-                vm.CustomerInfo.Export.OpenCommand.Execute(null);
-                await vm.CustomerInfo.Export.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.CustomerInfo.Export.IsRequested);
-            }
-        }
-    }
 
     [Fact]
     public Task TheLanguageChanging_RewritesTheTexts_UntilTheWorkspaceIsGone()

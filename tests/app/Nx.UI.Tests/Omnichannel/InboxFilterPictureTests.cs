@@ -23,7 +23,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
 
-/// <summary>The filtered customer inbox of the offline Showcase, and its pictures for a pull request.</summary>
+/// <summary>The filtered customer inbox over the fake workspace, and its pictures for a pull request.</summary>
 [Collection("Headless")]
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The workspace view model disposes the showcase session.")]
 public sealed class InboxFilterPictureTests
@@ -31,7 +31,7 @@ public sealed class InboxFilterPictureTests
     [Theory]
     [InlineData("desktop1440", 1440, 900, false)]
     [InlineData("phone390", 390, 844, true)]
-    public async Task TheShowcaseAnswersTheFilters(string device, int width, int height, bool compact)
+    public async Task TheScreenAnswersTheFilters(string device, int width, int height, bool compact)
         => _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 29, 10, 0, 0, TimeSpan.Zero));

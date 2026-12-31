@@ -264,24 +264,6 @@ public sealed class MakeConversationKnownTests
         }
     }
 
-    [Fact]
-    public async Task Showcase_GivesACustomerConversationItHolds_AndNoOther()
-    {
-        FakeWorkspaceSession session = new(TimeProvider.System);
-        await using (session.ConfigureAwait(true))
-        {
-            IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
-            ConversationRoomItem customer = rooms.First(static r => r.Section == WorkspaceSection.Omnichannel);
-            ConversationRoomItem internalRoom = rooms.First(static r => r.Section == WorkspaceSection.InternalChat);
-
-            (OpStatus status, ConversationRoomItem? room) = await session.MakeOmnichannelConversationKnownAsync(customer.RoomId).ConfigureAwait(true);
-
-            Assert.Equal((OpStatus.Ok, customer.RoomId), (status, room!.RoomId));
-            Assert.Equal((OpStatus.NotFound, null), await session.MakeOmnichannelConversationKnownAsync(internalRoom.RoomId).ConfigureAwait(true));
-            Assert.Equal((OpStatus.NotFound, null), await session.MakeOmnichannelConversationKnownAsync(Guid.CreateVersion7()).ConfigureAwait(true));
-        }
-    }
-
     private static object Answering(SessionHarness h, ConversationSnapshot conversation)
         => h.Socket.Conversations.GetConversationAsync(conversation.ConversationId, Arg.Any<CancellationToken>())
             .Returns(new GetConversationOutcome(OpStatus.Ok, conversation));
