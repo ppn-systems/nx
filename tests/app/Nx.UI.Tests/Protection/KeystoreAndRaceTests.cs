@@ -17,15 +17,9 @@ namespace Nx.UI.Tests.Protection;
 
 public sealed class KeystoreAndRaceTests : IDisposable
 {
-    private readonly string _dir = Path.Combine(Path.GetTempPath(), "nx-race-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-race-");
 
-    public void Dispose()
-    {
-        if (Directory.Exists(_dir))
-        {
-            Directory.Delete(_dir, recursive: true);
-        }
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Fact]
     public void Map_Permanent_IsCryptographic_NotUnavailable()
@@ -57,7 +51,7 @@ public sealed class KeystoreAndRaceTests : IDisposable
     [Fact]
     public async Task FileWrapKeyStore_ConcurrentCreators_ConvergeOnOneKey()
     {
-        string path = Path.Combine(_dir, "secret-wrap.key");
+        string path = _temp.File("secret-wrap.key");
         using Barrier barrier = new(8);
 
         // Each creator has a thread of its own: all eight wait at the barrier, and a busy pool would not give them eight.
@@ -75,14 +69,14 @@ public sealed class KeystoreAndRaceTests : IDisposable
         Assert.All(keys, k => Assert.Equal(keys[0], k));
         Assert.True(new FileWrapKeyStore(path).TryGetKey(out byte[]? stored));
         Assert.Equal(keys[0], stored);
-        Assert.Empty(Directory.GetFiles(_dir, "*.tmp"));
+        Assert.Empty(Directory.GetFiles(_temp.Path, "*.tmp"));
     }
 
     [Fact]
     public async Task NewerEnvelopeVersion_Vault_IsLeftUntouched_NotQuarantined_AndPermanentlyUnavailable()
     {
-        string path = Path.Combine(_dir, "sessions.bin");
-        _ = Directory.CreateDirectory(_dir);
+        string path = _temp.File("sessions.bin");
+        _ = Directory.CreateDirectory(_temp.Path);
         byte[] newer = SecretEnvelope.Write(SecretScheme.AesGcmWrapKey, SecretPurpose.SessionVault, new byte[60]);
         newer[4] = 2;
         await File.WriteAllBytesAsync(path, newer).ConfigureAwait(true);
@@ -93,7 +87,7 @@ public sealed class KeystoreAndRaceTests : IDisposable
 
         Assert.True(ex.IsPermanent);
         Assert.Equal(newer, await File.ReadAllBytesAsync(path).ConfigureAwait(true));
-        Assert.Equal([path], Directory.GetFiles(_dir));
+        Assert.Equal([path], Directory.GetFiles(_temp.Path));
     }
 
     [Fact]

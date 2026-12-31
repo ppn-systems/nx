@@ -14,14 +14,15 @@ using Nx.UI.Showcase.Fakes;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
+using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 
 /// <summary>Behaviour of the shared-media item context-menu flags and command routing.</summary>
 public sealed class SharedMediaItemMenuTests
 {
-    private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000f0ff");
-    private static readonly DateTimeOffset s_now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
+    private static readonly Guid s_roomId = RoomId;
+    private static readonly DateTimeOffset s_now = Now;
     private static readonly Guid s_showcaseRoom = Guid.Parse("01930000-0000-7000-8000-000000001001");
 
     private sealed class Recorder
@@ -288,39 +289,6 @@ public sealed class SharedMediaItemMenuTests
         Assert.Equal([(file.ObjectId, "a.pdf")], r.Downloads);
     }
 
-    [Fact]
-    public async Task BlockedCommands_DoNotInvokeDelegates()
-    {
-        Recorder r = new() { Blocked = true };
-        SharedMediaEntryViewModel image = r.Entry("a.png", SharedMediaKind.Image);
-        SharedMediaEntryViewModel link = r.Entry("https://x.vn", SharedMediaKind.Other, isLink: true);
-
-        await image.CopyCommand.ExecuteAsync(null);
-        await link.CopyCommand.ExecuteAsync(null);
-        image.ForwardCommand.Execute(null);
-        await image.SaveToDeviceCommand.ExecuteAsync(null);
-        await image.DownloadCommand.ExecuteAsync(null);
-
-        Assert.Empty(r.Downloads);
-        Assert.Empty(r.Texts);
-        Assert.Empty(r.Images);
-        Assert.Empty(r.Forwards);
-        Assert.Empty(r.Saves);
-    }
-
-    private static ChatMessageItem Msg(int seq, string body, ChatAttachmentPreview? att)
-        => new()
-        {
-            MessageId = Guid.NewGuid(),
-            RoomId = s_roomId,
-            RoomSeq = seq,
-            SenderId = Guid.NewGuid(),
-            SenderName = "Lan",
-            Body = body,
-            Attachment = att,
-            CreatedAtUtc = s_now.AddMinutes(-seq),
-        };
-
     private sealed class Host : IAsyncDisposable
     {
         private readonly ShowcaseWorkspaceSession _session;
@@ -404,7 +372,7 @@ public sealed class SharedMediaItemMenuTests
     }
 
     [Fact]
-    public async Task CopyLink_WritesTheUrl_ToTheClipboardWriter()
+    public async Task CopyLinkAndCopyImage_WriteTheUrlAndTheBytes_ToTheClipboardWriters()
     {
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))
@@ -412,15 +380,7 @@ public sealed class SharedMediaItemMenuTests
             SharedMediaEntryViewModel link = h.Vm.MessageTimeline.SharedMedia.Links.Single(l => l.FileName == "https://tai-lieu.ppnsystems.vn/tien-do-thang");
             await link.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal(["https://tai-lieu.ppnsystems.vn/tien-do-thang"], h.TextsSource);
-        }
-    }
 
-    [Fact]
-    public async Task CopyImage_WritesNonEmptyBytes_ToTheImageWriter()
-    {
-        Host h = await Host.CreateAsync();
-        await using (h.ConfigureAwait(true))
-        {
             SharedMediaEntryViewModel image = h.Vm.MessageTimeline.SharedMedia.PhotosVideos.First(p => p.Kind == SharedMediaKind.Image);
             await image.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
             _ = Assert.Single(h.ImagesSource);

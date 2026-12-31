@@ -50,6 +50,30 @@ public sealed partial class LocalizationResxTests
         }
     }
 
+    // The parity test cannot see a key that is missing from both files: the key itself is then shown.
+    [Theory]
+    [InlineData("MentionLimitExceededFormat", 1)]
+    [InlineData("RateLimitedNotice", 0)]
+    [InlineData("ErrorSignInRateLimitedMessage", 0)]
+    [InlineData("ErrorSignInServerBusyMessage", 0)]
+    [InlineData("ErrorSignInUpdateRequiredMessage", 0)]
+    [InlineData("ErrorSignInFailedMessage", 0)]
+    [InlineData("ErrorDeviceStorageMessage", 0)]
+    [InlineData("ErrorDeviceStorageTitle", 0)]
+    public void Key_HasItsOwnTextInBothLanguages(string key, int placeholders)
+    {
+        LocalizationService loc = new();
+        string vietnamese = loc.Get(key);
+        loc.Locale = AppLocale.English;
+        string english = loc.Get(key);
+
+        Assert.NotEqual(key, vietnamese);
+        Assert.NotEqual(key, english);
+        Assert.NotEqual(vietnamese, english);
+        Assert.Equal(placeholders, ExtractPlaceholders(vietnamese).Count);
+        Assert.Equal(placeholders, ExtractPlaceholders(english).Count);
+    }
+
     [Fact]
     public void LocalizationService_SetLocale_RaisesPropertyChangedAndSwitchesStrings()
     {

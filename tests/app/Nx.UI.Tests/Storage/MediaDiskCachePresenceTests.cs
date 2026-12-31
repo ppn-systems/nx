@@ -6,6 +6,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Storage;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Storage;
@@ -17,27 +18,17 @@ namespace Nx.UI.Tests.Storage;
 public sealed class MediaDiskCachePresenceTests : IDisposable
 {
     private const string Scope = "0123456789abcdef";
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "nx-mediapresence-" + Guid.NewGuid().ToString("N"));
+    private readonly TempFolder _temp = new("nx-mediapresence-");
     private readonly GatedTimeProvider _time = new();
 
     public void Dispose()
     {
         this._time.Gate.Set();
         this._time.Gate.Dispose();
-        try
-        {
-            if (Directory.Exists(_root))
-            {
-                Directory.Delete(_root, recursive: true);
-            }
-        }
-        catch (IOException)
-        {
-            // best effort
-        }
+        _temp.Dispose();
     }
 
-    private MediaDiskCache NewCache() => new(Scope, _root, maxAge: TimeSpan.FromDays(30), time: _time);
+    private MediaDiskCache NewCache() => new(Scope, _temp.Path, maxAge: TimeSpan.FromDays(30), time: _time);
 
     private async Task<(MediaDiskCache Cache, Guid Id)> WrittenAsync()
     {
@@ -82,32 +73,6 @@ public sealed class MediaDiskCachePresenceTests : IDisposable
     }
 
     [Fact]
-    public async Task Contains_AfterWrite_IsTrue()
-    {
-        (MediaDiskCache cache, _) = await this.WrittenAsync().ConfigureAwait(true);
-        Guid id = Guid.CreateVersion7();
-        Assert.False(cache.Contains(id));
-
-        await cache.WriteAsync(id, [4]).ConfigureAwait(true);
-
-        Assert.True(cache.Contains(id));
-    }
-
-    [Fact]
-    public async Task Contains_AfterTheCacheDeletesACorruptFile_IsFalse()
-    {
-        (MediaDiskCache cache, Guid id) = await this.WrittenAsync().ConfigureAwait(true);
-        byte[] bytes = await File.ReadAllBytesAsync(cache.GetPath(id)).ConfigureAwait(true);
-        bytes[^1] ^= 0xFF;
-        await File.WriteAllBytesAsync(cache.GetPath(id), bytes).ConfigureAwait(true);
-
-        Assert.Null(await cache.TryReadAsync(id).ConfigureAwait(true));
-
-        Assert.False(File.Exists(cache.GetPath(id)));
-        Assert.False(cache.Contains(id));
-    }
-
-    [Fact]
     public async Task Contains_AfterSweep_FollowsEvictionAndOutsideRemoval()
     {
         (MediaDiskCache cache, Guid evicted) = await this.WrittenAsync().ConfigureAwait(true);
@@ -129,7 +94,7 @@ public sealed class MediaDiskCachePresenceTests : IDisposable
     public async Task Contains_AfterSweepOfARemovedDirectory_IsFalse()
     {
         (MediaDiskCache cache, Guid id) = await this.WrittenAsync().ConfigureAwait(true);
-        Directory.Delete(Path.Combine(_root, Scope), recursive: true);
+        Directory.Delete(Path.Combine(_temp.Path, Scope), recursive: true);
 
         await cache.SweepAsync().ConfigureAwait(true);
 

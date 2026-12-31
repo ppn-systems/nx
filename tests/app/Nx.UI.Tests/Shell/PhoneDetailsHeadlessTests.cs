@@ -7,10 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Components.Controls;
@@ -115,14 +113,14 @@ public sealed class PhoneDetailsHeadlessTests(ITestOutputHelper output)
                 if (host != details)
                 {
                     window.Content = host;
-                    Pump();
+                    HeadlessPump.Run(6);
                     // The record hides what it has no customer for; a hidden part is never laid out.
                     foreach (Control part in host.GetLogicalDescendants().OfType<Control>().ToArray())
                     {
                         part.IsVisible = true;
                     }
 
-                    Pump();
+                    HeadlessPump.Run(6);
                 }
 
                 Sizes(host, "merge-label", 12);
@@ -169,24 +167,24 @@ public sealed class PhoneDetailsHeadlessTests(ITestOutputHelper output)
                     window.Show();
                     try
                     {
-                        Pump();
+                        HeadlessPump.Run(6);
                         shell.Settings.SelectedLanguageIndex = language;
                         ViewModels.Workspace.WorkspaceViewModel vm = shell.ActiveWorkspace!;
                         vm.BackToConversationListCommand.Execute(null);
                         if (customer)
                         {
                             vm.SwitchSectionCommand.Execute(WorkspaceSection.Omnichannel);
-                            Pump();
+                            HeadlessPump.Run(6);
                         }
 
                         vm.ConversationList.SelectedConversation = customer
                             ? vm.ConversationList.Conversations[0]
                             : vm.ConversationList.Conversations.First(static c => c.Kind is not ConversationKind.Direct);
-                        Pump();
+                        HeadlessPump.Run(6);
                         if (width < 780 || !vm.Navigation.IsDetailsPaneOpen)
                         {
                             vm.ToggleDetailsPaneCommand.Execute(null);
-                            Pump();
+                            HeadlessPump.Run(6);
                         }
 
                         body(window, view.GetVisualDescendants().OfType<ConversationDetailsView>().Single(static d => d.IsEffectivelyVisible));
@@ -200,13 +198,4 @@ public sealed class PhoneDetailsHeadlessTests(ITestOutputHelper output)
                 return true;
             },
             CancellationToken.None).ConfigureAwait(true);
-
-    private static void Pump()
-    {
-        for (int i = 0; i < 6; i++)
-        {
-            Dispatcher.UIThread.RunJobs();
-            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-        }
-    }
 }
