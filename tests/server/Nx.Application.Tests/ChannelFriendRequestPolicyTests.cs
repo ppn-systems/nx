@@ -64,9 +64,9 @@ public sealed class ChannelFriendRequestPolicyTests
         => Assert.Equal(TimeSpan.FromMinutes(minutes), ChannelFriendRequestPolicy.PauseFor(blocks));
 
     [Fact]
-    public void Settings_DefaultIsDisabledWithThirtyPerDay()
+    public void Settings_DefaultIsEnabledWithThirtyPerDay()
     {
-        Assert.False(ChannelFriendRequestSettings.Default.Enabled);
+        Assert.True(ChannelFriendRequestSettings.Default.Enabled);
         Assert.Equal(30, ChannelFriendRequestSettings.Default.DailyCap);
         Assert.Equal(ChannelFriendRequestSettings.Default, ChannelFriendRequestSettings.Parse(null, null));
         Assert.Equal(ChannelFriendRequestSettings.Default, ChannelFriendRequestSettings.Parse(string.Empty, "  "));

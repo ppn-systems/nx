@@ -41,6 +41,12 @@ public sealed class HostOptionsIdentityKeyTests
         => Assert.Null(new HostOptions { EnvironmentName = "development" }.ValidateIdentityKeyPath());
 
     [Fact]
-    public void FriendRequests_UnconfiguredOptions_AreDisabled()
-        => Assert.False(new HostOptions().FriendRequests.Enabled);
+    public void ZaloFeatures_UnconfiguredOptions_AreOn()
+    {
+        HostOptions options = new();
+
+        Assert.True(options.FriendRequests.Enabled);
+        Assert.True(options.ChannelPolls.ReadEnabled);
+        Assert.True(options.ChannelPolls.ActionsEnabled);
+    }
 }

@@ -9,10 +9,10 @@ The scope itself is the owner decision in `SKILL.md`. This page is what an imple
 - After a block-like provider error the account pauses with a growing back-off.
 - Outbound sends are sequential per account with a minimum interval; accounts do not delay each other.
 - History backfill after a reconnect is bounded in age and count.
-- Switches are off by default and are turned on only after the owner verified the behaviour on a real account: friend requests on the Host, conversation marker sync and on-demand history load on the connector (`ZaloConnectorOptions`). Never flip a default.
+- Each built feature has a variable that turns it off (rule and date: `SKILL.md`): friend requests and polls on the Host, conversation marker sync and on-demand history load on the connector (`ZaloConnectorOptions`).
 - The permission to send friend requests is explicit-only: no wildcard grants it.
 
-Marker sync is implemented as pin, mute and manual unread behind a process-wide connector switch. The owner decision says "labels" and "enabled per account". Treat the difference as an open point for the owner, not as permission to widen either side.
+Marker sync is implemented as pin, mute and manual unread behind a process-wide connector switch. The owner decision says "labels". Treat the difference as an open point for the owner, not as permission to widen either side.
 
 ## The phone number
 
@@ -51,7 +51,7 @@ All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Runtime/
 - The sender of a vote message is the voter. The connector drops the id and the name before anything is stored.
 - Results are read only when an agent asks: one read per poll in 60 s, six per account in a minute.
 - An answer without options is a failed read: the library returns an empty poll, not an error, when Zalo sends no data.
-- Host switches, off until the owner verified them on a real account: `NX_CHANNEL_POLL_READ_ENABLED`, `NX_CHANNEL_POLL_ACTIONS_ENABLED`.
+- Host switches: `NX_CHANNEL_POLL_READ_ENABLED`, `NX_CHANNEL_POLL_ACTIONS_ENABLED`.
 - A vote, end or create leaves at most once: the ledger notes that it is about to leave, and an unknown outcome is never repeated. Acts and reads of one account run one after another.
 - Never used: `SharePollAsync`, `GetGroupBoardListAsync`, the voters of a poll's detail.
 

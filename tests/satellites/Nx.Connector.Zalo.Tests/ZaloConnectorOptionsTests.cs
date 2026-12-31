@@ -39,45 +39,62 @@ public sealed class ZaloConnectorOptionsTests
         return name => values.GetValueOrDefault(name);
     }
 
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("0")]
-    [InlineData("false")]
-    [InlineData("yes")]
-    public void ConversationMarkerSync_UnsetOrFalse_IsOff(string? value)
-        => Assert.False(ZaloConnectorOptions.Load(Env(markerSync: value)).ConversationMarkerSyncEnabled);
+    private static Func<string, string?> With(string variable, string? value)
+        => name => name == variable ? value : Env()(name);
+
+    private static bool Switch(ZaloConnectorOptions options, string variable)
+        => variable == ZaloConnectorOptions.HistoryLoadVariable ? options.HistoryLoadEnabled : options.ConversationMarkerSyncEnabled;
 
     [Theory]
-    [InlineData("1")]
-    [InlineData("true")]
-    [InlineData("TRUE")]
-    public void ConversationMarkerSync_OneOrTrue_IsOn(string value)
-        => Assert.True(ZaloConnectorOptions.Load(Env(markerSync: value)).ConversationMarkerSyncEnabled);
-
-    [Fact]
-    public void HistoryLoad_Unset_IsOff()
-        => Assert.False(ZaloConnectorOptions.Load(Env()).HistoryLoadEnabled);
+    [InlineData(ZaloConnectorOptions.ConversationMarkerSyncVariable, null)]
+    [InlineData(ZaloConnectorOptions.ConversationMarkerSyncVariable, "")]
+    [InlineData(ZaloConnectorOptions.ConversationMarkerSyncVariable, "  ")]
+    [InlineData(ZaloConnectorOptions.ConversationMarkerSyncVariable, "1")]
+    [InlineData(ZaloConnectorOptions.ConversationMarkerSyncVariable, "TRUE")]
+    [InlineData(ZaloConnectorOptions.HistoryLoadVariable, null)]
+    [InlineData(ZaloConnectorOptions.HistoryLoadVariable, "")]
+    [InlineData(ZaloConnectorOptions.HistoryLoadVariable, "  ")]
+    [InlineData(ZaloConnectorOptions.HistoryLoadVariable, "1")]
+    [InlineData(ZaloConnectorOptions.HistoryLoadVariable, "true")]
+    public void FeatureSwitch_UnsetEmptyOrTrue_IsOn(string variable, string? value)
+        => Assert.True(Switch(ZaloConnectorOptions.Load(With(variable, value)), variable));
 
     [Theory]
-    [InlineData("1")]
-    [InlineData("true")]
-    public void HistoryLoad_OneOrTrue_IsOn(string value)
+    [InlineData(ZaloConnectorOptions.ConversationMarkerSyncVariable, "0")]
+    [InlineData(ZaloConnectorOptions.ConversationMarkerSyncVariable, "false")]
+    [InlineData(ZaloConnectorOptions.HistoryLoadVariable, "0")]
+    [InlineData(ZaloConnectorOptions.HistoryLoadVariable, "FALSE")]
+    public void FeatureSwitch_ZeroOrFalse_IsOff(string variable, string value)
+        => Assert.False(Switch(ZaloConnectorOptions.Load(With(variable, value)), variable));
+
+    [Theory]
+    [InlineData(ZaloConnectorOptions.ConversationMarkerSyncVariable)]
+    [InlineData(ZaloConnectorOptions.HistoryLoadVariable)]
+    public void FeatureSwitch_InvalidText_IsRefused_NamingTheVariableOnly(string variable)
     {
-        string? Lookup(string name) => name == ZaloConnectorOptions.HistoryLoadVariable ? value : Env()(name);
+        ConnectorConfigurationException ex = Assert.Throws<ConnectorConfigurationException>(() => ZaloConnectorOptions.Load(With(variable, "yes")));
 
-        Assert.True(ZaloConnectorOptions.Load(Lookup).HistoryLoadEnabled);
+        Assert.Equal($"Environment variable {variable} must be true, false, 1 or 0.", ex.Message);
     }
 
     [Fact]
-    public void Load_ComposeSwitchNames_TurnBothFeaturesOn()
+    public void NewOptions_WithoutAnyVariable_HaveBothFeaturesOn()
     {
-        static string? Lookup(string name) => name is "NX_ZALO_HISTORY_LOAD" or "NX_ZALO_CONVERSATION_MARKER_SYNC" ? "1" : Env()(name);
-
-        ZaloConnectorOptions options = ZaloConnectorOptions.Load(Lookup);
+        ZaloConnectorOptions options = new() { ConnectionString = "Host=localhost", SecretKey = new byte[32] };
 
         Assert.True(options.HistoryLoadEnabled);
         Assert.True(options.ConversationMarkerSyncEnabled);
+    }
+
+    [Fact]
+    public void Load_ComposeSwitchNames_TurnBothFeaturesOff()
+    {
+        static string? Lookup(string name) => name is "NX_ZALO_HISTORY_LOAD" or "NX_ZALO_CONVERSATION_MARKER_SYNC" ? "0" : Env()(name);
+
+        ZaloConnectorOptions options = ZaloConnectorOptions.Load(Lookup);
+
+        Assert.False(options.HistoryLoadEnabled);
+        Assert.False(options.ConversationMarkerSyncEnabled);
     }
 
     [Fact]

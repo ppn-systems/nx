@@ -34,7 +34,9 @@ Allowed, each as its own later prompt, always agent-initiated and rate-limited p
 - Zalo group chat: receive and reply in groups the connected account already belongs to, and see the participants.
 - Polls of a Zalo group the account already belongs to: see them, vote, create, and end the account's own. One poll and one group per agent action, limits enforced on the server, an audit row with ids only. Who voted is never stored or shown.
 - Friend requests and find-by-phone: manual, one at a time (one target per agent action, no UI that accepts a list), with per-account daily caps and cooldowns enforced on the server and recorded in an audit row with ids only; never bulk, never scanning.
-- Conversation pin, mute and labels sync: off by default, enabled per account only after it was verified on a real account.
+- Conversation pin, mute and labels sync.
+
+**Built features are on** (owner decision 2026-12-31): every built Zalo personal feature works without setting anything. A new Zalo feature the owner approved ships on by default, with a variable that turns it off.
 
 Still forbidden: bulk or marketing messaging, bots and auto-replies, automatic votes, one poll sent to several groups, contact-list scraping or import from the phone book, bulk phone-lookup sweeps, and group administration (create, rename, add or remove members, change roles).
 
