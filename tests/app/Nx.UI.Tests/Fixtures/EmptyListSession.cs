@@ -96,7 +96,7 @@ internal sealed class EmptyListSession
     }
 
     public WorkspaceViewModel Create(LocalizationService? localization = null, TimeProvider? time = null)
-        => new(this.Session, new SynchronousUIDispatcher(), localization ?? new LocalizationService(), new InMemoryFilePickerService(), time);
+        => new(this.Session, new SynchronousUIDispatcher(), localization ?? new LocalizationService(), new InMemoryFilePickerService(), time ?? this.Time);
 
     public static ConversationRoomItem Chat(string title = "kênh một", int id = 1)
         => new()
