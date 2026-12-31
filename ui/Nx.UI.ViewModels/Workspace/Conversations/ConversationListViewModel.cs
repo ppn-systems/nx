@@ -479,6 +479,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
                 }
 
                 this.CustomerMarks?.Apply(reused, r);
+                reused.ShowStranger(r.IsCustomerStranger, _loc);
                 items.Add(reused);
                 continue;
             }
@@ -511,6 +512,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
             };
             this.LoadAvatar(item);
             this.CustomerMarks?.Apply(item, r);
+            item.ShowStranger(r.IsCustomerStranger, _loc);
             _rows[r.RoomId] = item;
             items.Add(item);
         }

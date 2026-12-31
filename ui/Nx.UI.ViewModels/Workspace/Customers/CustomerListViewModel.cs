@@ -18,6 +18,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Common;
 using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Rooms;
 
@@ -49,7 +50,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private readonly DeadlineTimer _clock;
     private readonly List<IDisposable> _subscriptions = [];
     private readonly Dictionary<Guid, CustomerRowViewModel> _byContact = [];
-    private readonly CustomerColumnViewModel _list = new(Guid.Empty);
+    private readonly CustomerColumnViewModel _list;
+
+    // The board waits for the pipelines: there is no column yet to wait in.
+    private readonly LoadingPlaceholder _columnsWait;
 
     // A deal moved on screen whose write has not been answered.
     private readonly Dictionary<Guid, CustomerDeal> _moving = [];
@@ -96,6 +100,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private CancellationTokenSource? _dueTimer;
     private int _dueGeneration;
     private int _namesGeneration;
+    private bool _readAfterLock;
     private bool _withheld;
     private (string Name, string Key, string Argument)? _notice;
 
@@ -127,6 +132,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _requestAvatar = requestAvatar;
         _late = late;
         _clock = new DeadlineTimer(time, dispatcher.Post, this.ArmedBoundary, this.OnClock, TimeSpan.FromHours(1));
+        _list = new(Guid.Empty, time, dispatcher.Post);
+        _list.Screen.Changed += this.ShowState;
+        _columnsWait = new LoadingPlaceholder(time, dispatcher.Post);
+        _columnsWait.PropertyChanged += (_, _) => this.ShowState();
         this.TaskForm = new CustomerTaskFormViewModel(session, localization, time, this.RescheduleToAsync, this.IsReplyClosedAt);
         this.Chips =
         [
@@ -138,7 +147,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _mine = this.MineByDefault;
         this.Chooser = new CustomerPipelineChooserViewModel(stages, localization);
         this.Closed = new CustomerClosedDealsViewModel(
-            _client, localization, time, () => (_scope, _mine), room, requestAvatar, this.OnClosedRead);
+            _client, localization, time, () => (_scope, _mine), room, requestAvatar, dispatcher.Post, this.OnClosedRead);
         this.Closing = new CustomerCloseDealViewModel(
             session,
             localization,
@@ -271,9 +280,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [ObservableProperty]
     public partial string FilterText { get; private set; } = string.Empty;
 
-    /// <summary>True while nothing is on screen and a read is under way.</summary>
+    /// <summary>True while a placeholder stands on screen where rows will.</summary>
     [ObservableProperty]
     public partial bool IsLoading { get; private set; }
+
+    /// <summary>True while the board waits, long enough to say so, for its columns.</summary>
+    [ObservableProperty]
+    public partial bool IsLoadingColumns { get; private set; }
 
     /// <summary>True when no customer is in care.</summary>
     [ObservableProperty]
@@ -379,7 +392,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Pipelines.OnPermissionsChanged();
         if ((_mineChosen ?? this.MineByDefault) != _mine)
         {
-            this.ChangeMine();
+            // Rows of everybody are not the member's to look at once the right is gone.
+            this.ChangeMine(keep: false);
         }
 
         this.ShowTabs();
@@ -410,6 +424,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                 bucket.Failure = OpStatus.Unavailable;
             }
 
+            this.StopWaiting();
+
             this.ShowState();
         }
     }
@@ -422,6 +438,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Closed.OnConversationGone(conversationId);
         // Handed back later, it is new again.
         _ = _heard.Remove(conversationId);
+        foreach (CustomerColumnViewModel bucket in this.Columns.Append(_list))
+        {
+            bucket.Screen.RemoveOld(r => r.ConversationId == conversationId);
+        }
+
         if (_open && _byContact.Values.FirstOrDefault(r => r.ConversationId == conversationId) is { } row)
         {
             this.Remove(row);
@@ -443,6 +464,47 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             this.ShowChooser();
             _ = this.RefreshAsync(keepTail: false);
         }
+    }
+
+    /// <summary>The app's lock covers the section: rows of an older question do not wait behind it.</summary>
+    internal void SetLocked(bool locked)
+    {
+        if (locked)
+        {
+            // A read under way does not put rows behind the lock; it is asked again afterwards.
+            if (_open && this.Buckets.Any(static b => b.Reading))
+            {
+                _generation++;
+                _readAfterLock = true;
+                foreach (CustomerColumnViewModel bucket in this.Buckets)
+                {
+                    bucket.StopReading();
+                }
+            }
+
+            this.StopWaiting();
+            this.ShowState();
+        }
+        else if (_readAfterLock)
+        {
+            _readAfterLock = false;
+            if (_open)
+            {
+                _ = this.RefreshAsync(keepTail: false);
+            }
+        }
+    }
+
+    // Nothing of an older question stays on screen, and no placeholder waits.
+    private void StopWaiting()
+    {
+        foreach (CustomerColumnViewModel bucket in this.Columns.Append(_list))
+        {
+            bucket.Screen.Stop();
+        }
+
+        this.Closed.StopWaiting();
+        _columnsWait.Stop();
     }
 
     /// <summary>What the member chose before, on this device; <see langword="null"/> leaves it to the width.</summary>
@@ -507,12 +569,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
         else if (before.Book)
         {
-            this.StartOver();
+            this.StartOver(keep: false);
             this.ShowTabs();
         }
         else if (this.IsBoard != before.Board)
         {
-            this.StartOver();
+            this.StartOver(keep: false);
         }
     }
 
@@ -541,6 +603,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             each.IsSelected = ReferenceEquals(each, column);
         }
+
+        this.ShowState();
     }
 
     [RelayCommand]
@@ -549,7 +613,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (chip is not null && chip.Filter != _filter)
         {
             _filter = chip.Filter;
-            this.StartOver();
+            this.StartOver(keep: true);
         }
     }
 
@@ -570,7 +634,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
         else
         {
-            this.StartOver();
+            this.StartOver(keep: true);
         }
     }
 
@@ -580,7 +644,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (step is not null && step.StageId != _stageId)
         {
             _stageId = step.StageId;
-            this.StartOver();
+            this.StartOver(keep: true);
         }
     }
 
@@ -608,7 +672,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void ShowPipeline()
     {
         _stageId = Guid.Empty;
-        this.StartOver();
+        this.StartOver(keep: true);
     }
 
     // The quiet line leads to the customers it counts.
@@ -641,7 +705,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
         else
         {
-            this.StartOver();
+            this.StartOver(keep: true);
         }
     }
 
@@ -719,25 +783,33 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void Open(CustomerRowViewModel? row)
     {
-        if (row is null)
+        if (row is null or { IsOld: true })
         {
             return;
         }
 
         this.DismissNotice();
-        this.Record.Open(row.ContactId, row.ConversationId, row.Name);
+        this.Record.Open(
+            row.ContactId,
+            row.ConversationId,
+            row.Name,
+            new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StageName, row.StepColorArgb, row.Deal?.Outcome == DealOutcome.Open));
     }
 
     [RelayCommand]
     private void OpenCard(CustomerDealCardViewModel? card)
     {
-        if (card is null)
+        if (card is null or { IsOld: true })
         {
             return;
         }
 
         this.DismissNotice();
-        this.Record.Open(card.ContactId, card.ConversationId, card.Name);
+        this.Record.Open(
+            card.ContactId,
+            card.ConversationId,
+            card.Name,
+            new(card.Initials, card.ColorIndex, card.AvatarBytes, card.ChannelBadgeText, string.Empty, 0, HasDeal: false));
     }
 
     /// <summary>
@@ -746,7 +818,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     /// </summary>
     internal async Task MoveAsync(CustomerRowViewModel row, Guid stageId)
     {
-        if (!this.CanMove || row.Deal is not { } deal || deal.StageId == stageId
+        if (!this.CanMove || row.IsOld || row.Deal is not { } deal || deal.StageId == stageId
             || _stages.Find(stageId) is not { IsArchived: false } || !this.TryBegin(row.ContactId, row.Name))
         {
             return;
@@ -826,7 +898,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void CloseCard(CustomerClose? close)
     {
-        if (close is not { Row: { Deal: { } deal } row } || !this.CanMove)
+        if (close is not { Row: { IsOld: false, Deal: { } deal } row } || !this.CanMove)
         {
             return;
         }
@@ -838,7 +910,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ReopenCardAsync(CustomerReopen? reopen)
     {
-        if (reopen is not { Card: { } card } || !this.CanMove || !this.TryBegin(card.ContactId, card.Name))
+        if (reopen is not { Card: { IsOld: false } card } || !this.CanMove || !this.TryBegin(card.ContactId, card.Name))
         {
             return;
         }
@@ -938,7 +1010,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task FinishAsync(CustomerRowViewModel? row)
     {
-        if (row?.NextTask is not { } task || !_permissions().CanHandle || !this.TryBegin(row.ContactId, row.Name))
+        if (row is not { IsOld: false, NextTask: { } task } || !_permissions().CanHandle || !this.TryBegin(row.ContactId, row.Name))
         {
             return;
         }
@@ -954,7 +1026,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     private void Reschedule(CustomerRowViewModel? row)
     {
-        if (row?.NextTask is not { } task || !_permissions().CanHandle)
+        if (row is not { IsOld: false, NextTask: { } task } || !_permissions().CanHandle)
         {
             return;
         }
@@ -1202,7 +1274,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             this.ShowViewKind();
             if (_boardChosen is null)
             {
-                this.StartOver();
+                this.StartOver(keep: false);
             }
         }
         else if (e.PropertyName == nameof(WorkspaceNavigationViewModel.IsInView) && _navigation.IsInView)
@@ -1243,7 +1315,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         Guid scope = this.Chooser.Scope(this.IsBoard);
         if (scope != _scope)
         {
-            this.StartOver();
+            this.StartOver(keep: false);
             return;
         }
 
@@ -1263,6 +1335,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             bucket.StopReading();
         }
 
+        this.StopWaiting();
         foreach (IDisposable subscription in _subscriptions)
         {
             subscription.Dispose();
@@ -1291,6 +1364,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _everyPipeline = null;
         this.ForgetNextDue();
         this.Closed.Clear();
+        _columnsWait.Stop();
         this.Closing.Close();
         this.Pipelines.Close();
         this.Record.Close();
@@ -1306,22 +1380,24 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.ShowState();
     }
 
-    private void ChangeMine()
+    private void ChangeMine(bool keep = true)
     {
         _mine = _mineChosen ?? this.MineByDefault;
         _totals = null;
         _everyPipeline = null;
         this.ForgetNextDue();
         this.OnPropertyChanged(nameof(this.IsMineOnly));
-        this.StartOver();
+        this.StartOver(keep);
     }
 
-    // Other filters: the rows of the old ones go at once, and their answers never land.
-    private void StartOver()
+    // Other filters: the rows of the old ones leave the state at once, and their answers never land. With keep they
+    // stay on screen, only to be looked at, until the answer or the placeholder takes their place.
+    private void StartOver(bool keep)
     {
+        keep &= _open;
         _generation++;
-        this.ClearBuckets();
-        this.Closed.Clear();
+        this.ClearBuckets(keep);
+        this.Closed.Clear(keep && this.IsBoard);
         this.Closing.Close();
         _rescheduled = null;
         this.TaskForm.Close();
@@ -1366,11 +1442,25 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     // The buckets of the view that is chosen.
     private IEnumerable<CustomerColumnViewModel> Buckets => this.IsBoard ? this.Columns : [_list];
 
-    private void ClearBuckets()
+    private void ClearBuckets(bool keep = false)
     {
+        CustomerColumnViewModel[] shown = keep ? [.. this.Buckets] : [];
         foreach (CustomerColumnViewModel bucket in this.Columns.Append(_list))
         {
-            bucket.Rows.Clear();
+            if (shown.Contains(bucket))
+            {
+                foreach (CustomerRowViewModel row in bucket.Rows)
+                {
+                    row.IsOld = true;
+                }
+
+                bucket.Screen.Age();
+            }
+            else
+            {
+                bucket.Screen.Drop();
+            }
+
             bucket.Forget();
         }
 
@@ -1392,7 +1482,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             CustomerPipeline? pipeline = _stages.Pipeline(this.Chooser.BoardPipeline);
             foreach (CustomerDealStage stage in CustomerStageCatalog.StagesOf(pipeline).Where(s => _stageId == Guid.Empty || s.StageId == _stageId))
             {
-                CustomerColumnViewModel column = this.Columns.FirstOrDefault(c => c.StageId == stage.StageId) ?? new(stage.StageId);
+                CustomerColumnViewModel column = this.Columns.FirstOrDefault(c => c.StageId == stage.StageId) ?? this.NewColumn(stage.StageId);
                 column.Name = stage.Name;
                 column.ColorArgb = stage.ColorArgb;
                 columns.Add(column);
@@ -1410,6 +1500,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             {
                 this.Remove(row);
             }
+
+            gone.Screen.Stop();
         }
 
         if (!columns.SequenceEqual(this.Columns))
@@ -1431,6 +1523,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         this.Select(this.SelectedColumn is { } chosen && board.Contains(chosen) ? chosen : board.FirstOrDefault());
         this.ShowColumns();
+    }
+
+    private CustomerColumnViewModel NewColumn(Guid stageId)
+    {
+        CustomerColumnViewModel column = new(stageId, _time, _dispatcher.Post);
+        column.Screen.Changed += this.ShowState;
+        return column;
     }
 
     private void ShowColumns()
@@ -1511,6 +1610,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             bucket.Reading = true;
             bucket.LoadingMore = false;
+            if (!bucket.Loaded)
+            {
+                bucket.Screen.Begin();
+            }
         }
 
         this.ShowState();
@@ -1543,6 +1646,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (page.Status != OpStatus.Ok)
         {
             bucket.Failure = page.Status;
+            bucket.Screen.Stop();
             this.ShowState();
             return;
         }
@@ -1550,6 +1654,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         bucket.Failure = null;
         bucket.Loaded = true;
         this.Land(bucket, page with { Customers = read }, since, keepTail);
+        bucket.Screen.End();
     }
 
     private void Land(CustomerColumnViewModel bucket, CustomerListPage page, long since, bool keepTail)
@@ -2069,7 +2174,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         // The shown pipeline fell back, or there are now several to tell apart.
         if (scope != _scope || stepLost)
         {
-            this.StartOver();
+            this.StartOver(keep: true);
         }
         else
         {
@@ -2242,8 +2347,25 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         bool loaded = buckets.Length > 0 && buckets.All(static b => b.Loaded);
         this.IsRefused = failure == OpStatus.Forbidden;
         this.IsOffline = failure is not null && !this.IsRefused;
-        this.IsLoading = none && failure is null && (reading || !loaded);
-        bool empty = none && failure is null && !reading && loaded;
+        // The board has no column until the pipelines are read.
+        if (_open && this.IsBoard && buckets.Length == 0 && failure is null)
+        {
+            _columnsWait.Begin();
+        }
+        else
+        {
+            _columnsWait.End();
+        }
+
+        this.IsLoadingColumns = _columnsWait.IsShown;
+        // Only what is on screen is said: a phone shows one column of the board.
+        bool skeleton = !this.IsBoard ? _list.Screen.IsSkeleton
+            : this.ShowsOneStep ? this.SelectedColumn is { Waiting.IsSkeleton: true }
+            : this.BoardColumns.Any(static c => c.Waiting.IsSkeleton);
+        this.IsLoading = _open && (_columnsWait.IsShown || skeleton);
+        // A placeholder that stays its time holds the answer back, so nothing is said about it yet.
+        bool held = buckets.Any(static b => b.Screen.IsSkeleton);
+        bool empty = none && failure is null && !reading && loaded && !held;
         // A board without a card may still have customers who stand on no step, and says so in its own line.
         bool narrowed = _filter != CustomerListFilter.All || _stageId != Guid.Empty || _mine != this.MineByDefault;
         this.IsNothingForFilter = empty && narrowed && !this.HasNoStepLine;

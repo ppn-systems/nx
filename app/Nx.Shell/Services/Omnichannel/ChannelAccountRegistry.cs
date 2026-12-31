@@ -26,6 +26,7 @@ internal sealed class ChannelAccountRegistry
     private volatile bool _callerCanManage;
     private volatile bool _listed;
     private volatile ChannelPollFeatures _pollFeatures;
+    private volatile bool _friendAnswersEnabled;
 
     public ChannelAccountRegistry(IChannelAccountSocketClient socket, IWorkspaceSessionState state, ChannelRoomStore rooms)
     {
@@ -48,6 +49,9 @@ internal sealed class ChannelAccountRegistry
 
     /// <summary>Whether this server sends votes, ends and creates of provider polls.</summary>
     internal bool CanActOnPolls => (_pollFeatures & ChannelPollFeatures.Act) != 0;
+
+    /// <summary>Whether this server lets agents answer received friend requests; <see langword="null"/> until it said.</summary>
+    internal bool? CanAnswerFriendInvites => _listed ? _friendAnswersEnabled : null;
 
     /// <summary>Forgets that the server has listed the accounts: what it said before the member's rights changed.</summary>
     internal void ForgetListed() => _listed = false;
@@ -100,6 +104,7 @@ internal sealed class ChannelAccountRegistry
 
             _callerCanManage = outcome.CallerCanManage;
             _pollFeatures = outcome.PollFeatures;
+            _friendAnswersEnabled = outcome.FriendAnswersEnabled;
             _listed = true;
             this.ChannelAccountNoticesChanged?.Invoke(this.BuildNotices());
         }

@@ -2752,4 +2752,7 @@ public sealed partial class LocalizationService
 
     /// <summary>Localized screen-reader state of the chosen composer mode.</summary>
     public string ReplyModeSelected => this.Get(nameof(this.ReplyModeSelected));
+
+    /// <summary>Localized mark of a customer who is not a friend of the channel account.</summary>
+    public string CustomerStrangerPill => this.Get(nameof(this.CustomerStrangerPill));
 }

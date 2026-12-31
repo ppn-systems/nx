@@ -381,6 +381,12 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Action<string>? Sink { get; set; }
 
+    public event Action<ReleasedFiles>? FilesReleased
+    {
+        add => _inner.FilesReleased += value;
+        remove => _inner.FilesReleased -= value;
+    }
+
     public bool ThrowOnUpsertRoom { get; set; }
 
     /// <summary>A write that removes messages fails, as on a full disk.</summary>
@@ -484,6 +490,8 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
     public Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default) => _inner.UpdatePollAsync(roomId, messageId, poll, ct);
 
     public Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default) => _inner.UpdateChannelPollAsync(roomId, messageId, poll, ct);
+
+    public Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default) => _inner.UpdateFriendInviteAsync(roomId, messageId, invite, ct);
 
     public Task<long> GetHighestModSeqAsync(Guid roomId, CancellationToken ct = default) => _inner.GetHighestModSeqAsync(roomId, ct);
 

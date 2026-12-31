@@ -4,9 +4,11 @@
 using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -29,6 +31,12 @@ public sealed class TimelineLabels
     /// <summary>Localized <c>RecalledTombstone</c> text.</summary>
     public required string RecalledTombstone { get; init; }
 
+    /// <summary>Localized <c>PictureRemovedByAdministrator</c> text.</summary>
+    public required string PictureRemoved { get; init; }
+
+    /// <summary>Localized <c>FileRemovedByAdministrator</c> text.</summary>
+    public required string FileRemoved { get; init; }
+
     /// <summary>Localized <c>EditedLabel</c> text.</summary>
     public required string EditedLabel { get; init; }
 
@@ -46,6 +54,9 @@ public sealed class TimelineLabels
 
     /// <summary>The strings of the card of a platform poll.</summary>
     public required ChannelPollLabels ChannelPoll { get; init; }
+
+    /// <summary>The strings of the card of a received friend request.</summary>
+    public required FriendInviteLabels FriendInvite { get; init; }
 
     /// <summary>Localized <c>ShareTooltip</c> text.</summary>
     public required string ShareTooltip { get; init; }
@@ -152,12 +163,15 @@ public sealed class TimelineLabels
             UnreadDivider = loc.Get("UnreadMessagesDivider"),
             RecalledShort = loc.Get("MessageRecalledShort"),
             RecalledTombstone = loc.Get("MessageRecalledTombstone"),
+            PictureRemoved = RoomPreviewText.RemovedFileNotice(RemovedFileKind.Picture, loc),
+            FileRemoved = RoomPreviewText.RemovedFileNotice(RemovedFileKind.File, loc),
             EditedLabel = loc.Get("MessageEditedLabel"),
             QuoteReplyTooltip = loc.Get("QuoteReplyTooltip"),
             QuickReactAccessibleName = loc.Get("QuickReactThumbAccessibleName"),
             InternalNotePrefix = loc.Get("InternalNoteCardPrefix"),
             Poll = PollLabels.Create(loc),
             ChannelPoll = ChannelPollLabels.Create(loc),
+            FriendInvite = FriendInviteLabels.Create(loc),
             ShareTooltip = loc.Get("ShareMessageTooltip"),
             MoreActionsTooltip = loc.Get("MoreMessageActionsTooltip"),
             CopyText = loc.Get("MessageActionCopyText"),

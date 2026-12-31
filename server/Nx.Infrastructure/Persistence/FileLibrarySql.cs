@@ -26,7 +26,7 @@ internal static class FileLibrarySql
             SELECT m.id, m.room_id, m.sender_id, COALESCE(m.body, '') <> '' AS has_text, m.attachment_file_name AS file_name,
                    r.kind AS room_kind, r.sharing_blocked,
                    (m.recalled_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > $2)
-                    AND m.seq > r.cleared_for_all_seq) AS visible
+                    AND m.seq > r.cleared_for_all_seq AND m.attachment_removed_at IS NULL) AS visible
             FROM message AS m JOIN room AS r ON r.organization_id = $1 AND r.id = m.room_id
             WHERE m.organization_id = $1 AND m.attachment_object_id = o.id
               AND o.purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
@@ -379,7 +379,7 @@ internal static class FileLibrarySql
             LEFT JOIN (
                 SELECT m.attachment_object_id AS object_id, m.room_id, m.sender_id, r.kind AS room_kind,
                        (m.recalled_at IS NULL AND (m.expires_at IS NULL OR m.expires_at > $2)
-                        AND m.seq > r.cleared_for_all_seq) AS visible
+                        AND m.seq > r.cleared_for_all_seq AND m.attachment_removed_at IS NULL) AS visible
                 FROM message AS m JOIN room AS r ON r.organization_id = $1 AND r.id = m.room_id
                 WHERE m.organization_id = $1 AND m.attachment_object_id IS NOT NULL) AS msg ON msg.object_id = o.id
             LEFT JOIN (

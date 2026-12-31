@@ -66,6 +66,7 @@ internal static class OmnichannelModelMapper
             ChannelContactId = s.ContactId,
             ChannelAccountId = s.ChannelAccountId,
             IsExternalSendUnavailable = sendUnavailable,
+            IsCustomerStranger = s.IsStranger,
             IsGroup = isGroup,
             GroupMemberCount = s.GroupMemberCount,
             LastSeq = s.LastSeq,
@@ -162,6 +163,7 @@ internal static class OmnichannelModelMapper
             Body = m.IsRecalled ? string.Empty : m.Body,
             IsRecalled = m.IsRecalled,
             ChannelPoll = m.IsRecalled || m.Poll is null ? null : ChannelPollSessionService.Map(m.Poll),
+            FriendInvite = m.IsRecalled || m.FriendInvite is null ? null : ChannelFriendInviteSessionService.Map(m.FriendInvite),
             QuoteReply = m.QuotedMessageId == Guid.Empty
                 ? null
                 : new QuoteReplyPreview(m.QuotedMessageId, loc?.Get("QuoteOriginalAuthorFallback") ?? string.Empty, string.Empty),

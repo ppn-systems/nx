@@ -84,7 +84,7 @@ internal sealed class DesktopAccount
     }
 
     /// <summary>A message of somebody else arrives in <paramref name="room"/>.</summary>
-    public void Receive(ConversationRoomItem room, DateTimeOffset at, long seq = 6, bool isDueReminder = false, string body = "nội dung kín", Guid? messageId = null)
+    public void Receive(ConversationRoomItem room, DateTimeOffset at, long seq = 6, bool isDueReminder = false, string body = "nội dung kín", Guid? messageId = null, ChannelFriendInviteItem? invite = null)
         => this.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(new ChatMessageItem
         {
             MessageId = messageId ?? Guid.CreateVersion7(),
@@ -96,6 +96,7 @@ internal sealed class DesktopAccount
             IsFromCustomer = room.Section == WorkspaceSection.Omnichannel,
             IsSystem = isDueReminder,
             IsDueReminder = isDueReminder,
+            FriendInvite = invite,
             CreatedAtUtc = at,
         });
 

@@ -387,6 +387,7 @@ internal sealed class ComposerSender
                 IsLastMessageSenderErased = before.IsLastMessageSenderErased,
                 LastMessageSenderPrefix = before.LastMessageSenderPrefix,
                 LastMessagePreview = before.LastMessagePreview,
+                IsLastMessageFileRemoved = before.IsLastMessageFileRemoved,
                 LastActivityAtUtc = before.LastActivityAtUtc,
             });
         }

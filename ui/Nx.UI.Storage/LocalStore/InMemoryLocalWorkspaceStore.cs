@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 
@@ -31,6 +32,9 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     private readonly Dictionary<Guid, string> _savedPaths = [];
     private readonly Dictionary<Guid, Guid> _savedRooms = [];
     private List<ConversationLabelItem> _labels = [];
+
+    /// <inheritdoc />
+    public event Action<ReleasedFiles>? FilesReleased;
 
     /// <summary>Initializes a new in-memory store.</summary>
     /// <param name="scopeKey">Scope key reported by <see cref="ScopeKey"/>.</param>
@@ -220,11 +224,15 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     public Task UpsertMessagesAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
+        FileRelease files = new();
+        ReleasedFiles? released;
         lock (_lock)
         {
-            this.UpsertCore(roomId, messages);
+            this.UpsertCore(roomId, messages, files);
+            released = this.Unnamed(files);
         }
 
+        this.Release(released);
         return Task.CompletedTask;
     }
 
@@ -263,21 +271,43 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
+    public Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(invite);
+        lock (_lock)
+        {
+            if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows)
+                && rows.TryGetValue(messageId, out StoredMessage? stored)
+                && stored.Message is { IsRecalled: false, FriendInvite: { } held })
+            {
+                rows[messageId] = stored with { Message = stored.Message with { FriendInvite = ChannelFriendInviteItem.Merge(held, invite) } };
+            }
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
     public Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(message);
+        FileRelease files = new();
+        ReleasedFiles? released;
+        bool advanced;
         lock (_lock)
         {
-            this.UpsertCore(roomId, [message]);
+            this.UpsertCore(roomId, [message], files);
+            released = this.Unnamed(files);
             long current = _modSeq.TryGetValue(roomId, out long value) ? value : 0L;
-            if (message.ModSeq != current + 1)
+            advanced = message.ModSeq == current + 1;
+            if (advanced)
             {
-                return Task.FromResult(false);
+                _modSeq[roomId] = message.ModSeq;
             }
-
-            _modSeq[roomId] = message.ModSeq;
-            return Task.FromResult(true);
         }
+
+        this.Release(released);
+        return Task.FromResult(advanced);
     }
 
     /// <inheritdoc />
@@ -289,6 +319,8 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     {
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(removals);
+        FileRelease files = new();
+        ReleasedFiles? released;
         lock (_lock)
         {
             if (replaceRoomMessages)
@@ -296,6 +328,11 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
                 foreach (Guid id in this.SavedIdsIn(roomId))
                 {
                     _savedRooms[id] = roomId;
+                }
+
+                if (_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? before))
+                {
+                    this.NoteDropped(files, before.Values.Where(m => removals.HeldIds?.Contains(m.Message.MessageId) != false));
                 }
 
                 if (removals.HeldIds is null)
@@ -311,7 +348,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
                 }
             }
 
-            this.UpsertCore(roomId, messages);
+            this.UpsertCore(roomId, messages, files);
             if (messages.Count > 0)
             {
                 long maxModSeq = messages[0].ModSeq;
@@ -327,8 +364,10 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
             }
 
             this.RemoveUnseen(roomId, removals);
+            released = this.Unnamed(files);
         }
 
+        this.Release(released);
         return Task.CompletedTask;
     }
 
@@ -397,6 +436,8 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     public Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
+        FileRelease files = new();
+        ReleasedFiles? released;
         lock (_lock)
         {
             IReadOnlyList<StoredMessage> applied = messages;
@@ -409,6 +450,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
                         _savedRooms[id] = roomId;
                     }
 
+                    this.NoteDropped(files, rows.Values.Where(m => m.ModSeq <= cursor));
                     foreach (Guid id in rows.Where(p => p.Value.ModSeq <= cursor).Select(static p => p.Key).ToArray())
                     {
                         _ = rows.Remove(id);
@@ -425,10 +467,22 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
                 }
             }
 
-            this.UpsertCore(roomId, applied);
+            this.UpsertCore(roomId, applied, files);
+
+            // A removal below the stored rows is learned all the same.
+            foreach (StoredMessage stored in messages.Except(applied))
+            {
+                if (stored.Message.RemovedFile != RemovedFileKind.None)
+                {
+                    files.Note(null, stored.Message);
+                }
+            }
+
             _modSeq[roomId] = _modSeq.TryGetValue(roomId, out long existing) ? Math.Max(existing, cursor) : cursor;
+            released = this.Unnamed(files);
         }
 
+        this.Release(released);
         return Task.CompletedTask;
     }
 
@@ -660,7 +714,35 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         }
     }
 
-    private void UpsertCore(Guid roomId, IReadOnlyList<StoredMessage> messages)
+    private void NoteDropped(FileRelease files, IEnumerable<StoredMessage> rows)
+    {
+        foreach (StoredMessage row in rows)
+        {
+            if (row.Message.Attachment is { ObjectId: var held } && held != Guid.Empty)
+            {
+                _ = files.Dropped.Add(held);
+            }
+        }
+    }
+
+    // Under the lock: those of the noted files that no stored message names by now.
+    private ReleasedFiles? Unnamed(FileRelease files)
+        => files.IsEmpty
+            ? null
+            : files.Except(_messages.Values
+                .SelectMany(static rows => rows.Values)
+                .Select(static m => m.Message.Attachment?.ObjectId ?? Guid.Empty)
+                .ToHashSet());
+
+    private void Release(ReleasedFiles? released)
+    {
+        if (released is not null)
+        {
+            this.FilesReleased?.Invoke(released);
+        }
+    }
+
+    private void UpsertCore(Guid roomId, IReadOnlyList<StoredMessage> messages, FileRelease files)
     {
         if (!_messages.TryGetValue(roomId, out Dictionary<Guid, StoredMessage>? rows))
         {
@@ -671,6 +753,11 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
         foreach (StoredMessage stored in messages)
         {
             Guid id = stored.Message.MessageId;
+            if (stored.Message.IsRecalled || stored.Message.RemovedFile != RemovedFileKind.None)
+            {
+                files.Note(rows.GetValueOrDefault(id)?.Message, stored.Message);
+            }
+
             if (!rows.TryGetValue(id, out StoredMessage? existing) || stored.ModSeq >= existing.ModSeq)
             {
                 rows[id] = stored with { Message = SqliteLocalWorkspaceStore.StripBytes(stored.Message.KeepingPoll(existing?.Message)) };

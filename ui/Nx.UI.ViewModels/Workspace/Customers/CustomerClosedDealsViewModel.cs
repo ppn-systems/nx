@@ -33,6 +33,9 @@ public sealed partial class CustomerDealCardViewModel : ObservableObject
 
     internal CustomerDeal Deal { get; set; } = null!;
 
+    // Still on screen for a moment, of an older question: nothing acts on it.
+    internal bool IsOld { get; set; }
+
     internal Guid ConversationId { get; private set; }
 
     /// <summary>Name of the customer.</summary>
@@ -77,13 +80,23 @@ public sealed partial class CustomerDealCardViewModel : ObservableObject
 /// <summary>A closing column: the deals won, or lost, in the last 30 days.</summary>
 public sealed class CustomerClosedColumnViewModel : CustomerBoardColumnViewModel
 {
-    internal CustomerClosedColumnViewModel(DealOutcome outcome) => this.Outcome = outcome;
+    internal CustomerClosedColumnViewModel(DealOutcome outcome, TimeProvider time, Action<Action> post)
+    {
+        this.Outcome = outcome;
+        this.Screen = new(time, post);
+    }
+
+    /// <summary>The cards on screen, and those of the question that is asked.</summary>
+    public CustomerRowsScreen<CustomerDealCardViewModel> Screen { get; }
+
+    /// <inheritdoc />
+    public override CustomerRowsScreen Waiting => this.Screen;
 
     /// <summary>Won or lost.</summary>
     public DealOutcome Outcome { get; }
 
     /// <summary>The cards, newest first.</summary>
-    public ObservableRangeList<CustomerDealCardViewModel> Cards { get; } = [];
+    public ObservableRangeList<CustomerDealCardViewModel> Cards => this.Screen.Items;
 
     /// <summary>The words that say which days are shown.</summary>
     public string PeriodText { get; internal set; } = string.Empty;
@@ -93,7 +106,6 @@ public sealed class CustomerClosedColumnViewModel : CustomerBoardColumnViewModel
     internal void Forget()
     {
         this.StopReading();
-        this.Cards.Clear();
         this.Loaded = false;
         this.Failure = null;
         this.Next = null;
@@ -129,6 +141,7 @@ internal sealed class CustomerClosedDealsViewModel
         Func<(Guid PipelineId, bool Mine)> scope,
         Func<Guid, ConversationRoomItem?> room,
         Action<Guid, Action<byte[]>> requestAvatar,
+        Action<Action> post,
         Action changed)
     {
         _client = client;
@@ -138,11 +151,15 @@ internal sealed class CustomerClosedDealsViewModel
         _room = room;
         _requestAvatar = requestAvatar;
         _changed = changed;
+        this.Won = new(DealOutcome.Won, time, post);
+        this.Lost = new(DealOutcome.Lost, time, post);
+        this.Won.Screen.Changed += changed;
+        this.Lost.Screen.Changed += changed;
     }
 
-    public CustomerClosedColumnViewModel Won { get; } = new(DealOutcome.Won);
+    public CustomerClosedColumnViewModel Won { get; }
 
-    public CustomerClosedColumnViewModel Lost { get; } = new(DealOutcome.Lost);
+    public CustomerClosedColumnViewModel Lost { get; }
 
     public IReadOnlyList<CustomerClosedColumnViewModel> Columns => [this.Won, this.Lost];
 
@@ -184,16 +201,41 @@ internal sealed class CustomerClosedDealsViewModel
         foreach (CustomerClosedColumnViewModel column in this.Columns)
         {
             column.StopReading();
+            column.Screen.Stop();
         }
     }
 
-    public void Clear()
+    /// <summary>A failure, a lock: the cards of an older question go, and nothing waits.</summary>
+    public void StopWaiting()
+    {
+        foreach (CustomerClosedColumnViewModel column in this.Columns)
+        {
+            column.Screen.Stop();
+        }
+    }
+
+    /// <summary>Takes the cards out of the state; with <paramref name="keep"/> they stay on screen for a moment.</summary>
+    public void Clear(bool keep = false)
     {
         _generation++;
         _stale.Clear();
         _pushed.Clear();
         foreach (CustomerClosedColumnViewModel column in this.Columns)
         {
+            if (keep)
+            {
+                foreach (CustomerDealCardViewModel card in column.Cards)
+                {
+                    card.IsOld = true;
+                }
+
+                column.Screen.Age();
+            }
+            else
+            {
+                column.Screen.Drop();
+            }
+
             column.Forget();
         }
     }
@@ -203,6 +245,7 @@ internal sealed class CustomerClosedDealsViewModel
         // An answer under way may still hold the conversation.
         foreach (CustomerClosedColumnViewModel column in this.Columns)
         {
+            column.Screen.RemoveOld(c => c.ConversationId == conversationId);
             foreach (CustomerDealCardViewModel card in column.Cards.Where(c => c.ConversationId == conversationId).ToArray())
             {
                 _ = column.Cards.Remove(card);
@@ -305,6 +348,11 @@ internal sealed class CustomerClosedDealsViewModel
     private async Task ReadAsync(CustomerClosedColumnViewModel column, bool keepTail)
     {
         column.Reading = true;
+        if (!column.Loaded)
+        {
+            column.Screen.Begin();
+        }
+
         int generation = _generation;
         long since = _sequence;
         CustomerClosedPage page = await this.ReadPageAsync(column.Outcome, after: null).ConfigureAwait(true);
@@ -317,6 +365,7 @@ internal sealed class CustomerClosedDealsViewModel
         if (page.Status != OpStatus.Ok)
         {
             column.Failure = page.Status;
+            column.Screen.Stop();
             _changed();
             return;
         }
@@ -335,6 +384,7 @@ internal sealed class CustomerClosedDealsViewModel
 
         column.Next = kept ? column.Next : page.Next;
         column.Cards.SynchronizeTo(target);
+        column.Screen.End();
         _changed();
     }
 

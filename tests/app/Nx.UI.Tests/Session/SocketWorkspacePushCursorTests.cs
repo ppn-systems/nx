@@ -180,6 +180,12 @@ public sealed class SocketWorkspacePushCursorTests
 
         public InMemoryLocalWorkspaceStore Inner { get; }
 
+        public event Action<ReleasedFiles>? FilesReleased
+        {
+            add => this.Inner.FilesReleased += value;
+            remove => this.Inner.FilesReleased -= value;
+        }
+
         public string ScopeKey => this.Inner.ScopeKey;
 
         public Task SetStrangerFlagsAsync(IReadOnlySet<Guid> friendMemberIds, CancellationToken ct = default)
@@ -208,6 +214,8 @@ public sealed class SocketWorkspacePushCursorTests
         public Task UpdatePollAsync(Guid roomId, Guid messageId, PollItem poll, CancellationToken ct = default) => this.Inner.UpdatePollAsync(roomId, messageId, poll, ct);
 
         public Task UpdateChannelPollAsync(Guid roomId, Guid messageId, ChannelPollItem poll, CancellationToken ct = default) => this.Inner.UpdateChannelPollAsync(roomId, messageId, poll, ct);
+
+        public Task UpdateFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem invite, CancellationToken ct = default) => this.Inner.UpdateFriendInviteAsync(roomId, messageId, invite, ct);
 
         public async Task<bool> UpsertPushedMessageAsync(Guid roomId, StoredMessage message, CancellationToken ct = default)
         {

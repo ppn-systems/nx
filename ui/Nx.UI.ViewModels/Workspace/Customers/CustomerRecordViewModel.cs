@@ -6,8 +6,19 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;
+
+// What a row already knows about the customer whose record it opens.
+internal sealed record CustomerRecordPreview(
+    string Initials,
+    int ColorIndex,
+    byte[]? AvatarBytes,
+    string ChannelBadgeText,
+    string StepName,
+    uint StepColorArgb,
+    bool HasDeal);
 
 /// <summary>
 /// The record of one customer, inside the customers section. The panels it shows are those of the conversation, which is
@@ -76,8 +87,47 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
     internal (Guid ContactId, Guid ConversationId)? Shown
         => this.IsOpen && _navigation.IsCrmSection ? (this.ContactId, this.ConversationId) : null;
 
-    internal void Open(Guid contactId, Guid conversationId, string name)
+    /// <summary>Initials for the picture, from the row the record was opened from.</summary>
+    [ObservableProperty]
+    public partial string Initials { get; private set; } = string.Empty;
+
+    /// <summary>Colour of the initials.</summary>
+    [ObservableProperty]
+    public partial int ColorIndex { get; private set; }
+
+    /// <summary>Picture of the customer, when the row had one.</summary>
+    [ObservableProperty]
+    public partial byte[]? AvatarBytes { get; private set; }
+
+    /// <summary>Channel mark.</summary>
+    [ObservableProperty]
+    public partial string ChannelBadgeText { get; private set; } = string.Empty;
+
+    /// <summary>Step of the row; the care card says it once it is read.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStep))]
+    public partial string StepName { get; private set; } = string.Empty;
+
+    /// <summary>Colour of that step.</summary>
+    [ObservableProperty]
+    public partial uint StepColorArgb { get; private set; }
+
+    /// <summary>True when there is a step to show.</summary>
+    public bool HasStep => this.StepName.Length > 0;
+
+    /// <summary>True unless the row said there is no open deal: the shape the care card waits in.</summary>
+    [ObservableProperty]
+    public partial bool ExpectsDeal { get; private set; } = true;
+
+    internal void Open(Guid contactId, Guid conversationId, string name, CustomerRecordPreview? preview = null)
     {
+        this.Initials = preview?.Initials ?? VietnameseTextFolder.ExtractInitials(name);
+        this.ColorIndex = preview?.ColorIndex ?? AvatarPalette.FromId(conversationId == Guid.Empty ? contactId : conversationId);
+        this.AvatarBytes = preview?.AvatarBytes;
+        this.ChannelBadgeText = preview?.ChannelBadgeText ?? string.Empty;
+        this.StepName = preview?.StepName ?? string.Empty;
+        this.StepColorArgb = preview?.StepColorArgb ?? 0;
+        this.ExpectsDeal = preview?.HasDeal ?? true;
         this.ConversationId = conversationId;
         this.HasConversation = conversationId != Guid.Empty;
         this.Name = name;
@@ -100,6 +150,11 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
         this.ConversationId = Guid.Empty;
         this.HasConversation = false;
         this.Name = string.Empty;
+        this.Initials = string.Empty;
+        this.AvatarBytes = null;
+        this.ChannelBadgeText = string.Empty;
+        this.StepName = string.Empty;
+        this.ExpectsDeal = true;
         this.ShowReady();
         _navigation.IsCustomerRecordOpen = false;
         _follow();
@@ -111,6 +166,7 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
         if (this.ContactId == contactId && name.Length > 0)
         {
             this.Name = name;
+            this.Initials = VietnameseTextFolder.ExtractInitials(name);
         }
     }
 

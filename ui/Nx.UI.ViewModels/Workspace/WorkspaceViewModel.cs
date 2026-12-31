@@ -204,7 +204,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             onDueReminderCandidate,
             pictures ?? new PictureBudget());
         this.MessageTimeline.ListInvalidated += this.RefreshConversationList;
-        SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.Intake.LoadMessageWindowAsync) { BeginJump = this.MessageTimeline.BeginJump, WatchJump = this.MessageTimeline.WatchJump, Shown = () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } } }, _cache.FindRoom, () => this.Navigation.ActiveSection);
+        SidebarMessageSearchViewModel messageSearch = new(_session, _loc, _time, new MessageJumpCoordinator(this.Room, id => this.SelectRoomAsync(id), this.MessageTimeline.TryJumpToMessage, this.MessageTimeline.Intake.LoadMessageWindowAsync) { BeginJump = this.MessageTimeline.BeginJump, WatchJump = this.MessageTimeline.WatchJump, Shown = () => { if (this.Navigation.IsCompactLayout) { this.Navigation.IsMobileConversationOpen = true; } } }, _cache.FindRoom, () => this.Navigation.ActiveSection, _cache.RemovedFileOf);
         this.ConversationList = new ConversationListViewModel(
             _session,
             _cache,
@@ -318,10 +318,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             }
         };
         this.MessageTimeline.RowsBuilt += this.MessageComposer.RefreshQuoteAuthor;
+        this.MessageTimeline.RowsBuilt += this.CustomerInfo.NotifyFriendInviteCards;
         this.MessageTimeline.CustomerDetailsRequested += this.ShowCustomerDetails;
         this.MessageTimeline.MessagesEnded += this.MessageComposer.BlankQuote;
         this.MessageTimeline.MessagesEnded += (_, ended) => messageSearch.Remove(new MessageRemoval(Guid.Empty, ended));
         this.MessageTimeline.MessagesRemoved += messageSearch.Remove;
+        this.MessageTimeline.FilesRemoved += this.MessageComposer.BlankRemovedQuotes;
+        this.MessageTimeline.FilesRemoved += (_, rows) => messageSearch.ApplyRemovedFiles(rows);
         _cache.RoomList.Gone += roomId => this.MessageTimeline.RemoveFromSearches(new MessageRemoval(roomId, new HashSet<Guid>(), IsWholeRoom: true));
         this.Room.HistoryCleared += room => this.MessageTimeline.RemoveFromSearches(new MessageRemoval(room.RoomId, new HashSet<Guid>(), room.LastSeq));
         this.CustomerInfo.RoomUpdated += updated => _refresher!.UpdateCachedRoom(updated);

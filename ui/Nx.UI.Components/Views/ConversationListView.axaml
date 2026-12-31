@@ -840,7 +840,7 @@
             </controls:RowListBox.Styles>
             <controls:RowListBox.ItemTemplate>
                 <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
-                    <Border AutomationProperties.Name="{Binding Title}" CornerRadius="{DynamicResource Nx.Radius}"
+                    <Border AutomationProperties.Name="{Binding AccessibleName}" CornerRadius="{DynamicResource Nx.Radius}"
                             Classes="row" Classes.unread="{Binding IsUnread}" Classes.muted="{Binding IsMuted}">
                         <Border.ContextMenu>
                             <!-- Its entries are built when it is first opened, not with the row. -->
@@ -915,12 +915,28 @@
                                                 <controls:LabelTagIconControl ColorIndex="{Binding PrimaryLabelColorIndex}" TagSize="12" />
                                             </DataTemplate>
                                         </controls:LazyPart>
-                                        <TextBlock Grid.Column="1"
-                                                   Classes="rowTitle"
-                                                   Text="{Binding Title}"
-                                                   AutomationProperties.AccessibilityView="Raw"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   VerticalAlignment="Center" />
+                                        <!-- The mark keeps its width; the name is what shortens. -->
+                                        <DockPanel Grid.Column="1" HorizontalAlignment="Left">
+                                            <controls:LazyPart DockPanel.Dock="Right"
+                                                               IsShown="{Binding IsCustomerStranger}"
+                                                               VerticalAlignment="Center">
+                                                <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
+                                                    <Border Name="StrangerPill" Margin="6,0,0,0" Padding="6,1"
+                                                            CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                                            Background="{DynamicResource Nx.AccentSoft}"
+                                                            AutomationProperties.AccessibilityView="Raw">
+                                                        <TextBlock Text="{Binding StrangerText}" FontSize="12" FontWeight="SemiBold"
+                                                                   AutomationProperties.AccessibilityView="Raw"
+                                                                   Foreground="{DynamicResource Nx.Accent}" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </controls:LazyPart>
+                                            <TextBlock Classes="rowTitle"
+                                                       Text="{Binding Title}"
+                                                       AutomationProperties.AccessibilityView="Raw"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" />
+                                        </DockPanel>
                                     </Grid>
 
                                     <TextBlock Grid.Column="2"

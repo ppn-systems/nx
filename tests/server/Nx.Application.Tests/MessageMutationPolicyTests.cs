@@ -140,4 +140,14 @@ public sealed class MessageMutationPolicyTests
     [InlineData(true, true, true)]
     public void CanAttemptRecall_TruthTable(bool own, bool others, bool expected)
         => Assert.Equal(expected, MessageMutationPolicy.CanAttemptRecall(own, others));
+
+    [Fact]
+    public void DecideEdit_MessageWhoseFileWasRemoved_IsNotEditable()
+    {
+        // The row of a removed file names no attachment any more: only the removal refuses.
+        MessageMutationSubject removed = Subject() with { IsFileRemoved = true };
+
+        Assert.Equal(MessageMutationStatus.NotEditable, MessageMutationPolicy.DecideEdit(removed, s_author, "new", s_now).Status);
+        Assert.Equal(MessageMutationStatus.Updated, MessageMutationPolicy.DecideEdit(Subject(), s_author, "new", s_now).Status);
+    }
 }

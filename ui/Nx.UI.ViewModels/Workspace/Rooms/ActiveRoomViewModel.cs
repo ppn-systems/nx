@@ -205,10 +205,15 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>The picture loader of the workspace.</summary>
     internal AvatarBytesHydrator Avatars => _avatars;
 
-    // What the rows of a customer conversation were last built with.
-    private (Guid RoomId, string Title, Guid AvatarObjectId) _rowIdentity;
+    // What the rows of a customer conversation were last built with. The card of a friend request also shows who may
+    // answer and whether the account can.
+    private (Guid RoomId, string Title, Guid AvatarObjectId, string Assignees, bool Unavailable) _rowIdentity;
 
-    partial void OnActiveRoomTitleChanged(string value) => this.FollowRowIdentity();
+    partial void OnActiveRoomTitleChanged(string value)
+    {
+        this.OnPropertyChanged(nameof(this.SpokenTitle));
+        this.FollowRowIdentity();
+    }
 
     // The rows of a customer conversation carry its name and picture, so a change of either builds them again.
     private void FollowRowIdentity()
@@ -218,7 +223,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             return;
         }
 
-        (Guid RoomId, string Title, Guid AvatarObjectId) now = (room.RoomId, room.Title, room.AvatarObjectId);
+        (Guid RoomId, string Title, Guid AvatarObjectId, string Assignees, bool Unavailable) now = (room.RoomId, room.Title, room.AvatarObjectId, string.Join(',', room.AssigneeMemberIds), room.IsExternalSendUnavailable);
         if (now == _rowIdentity)
         {
             return;
@@ -232,11 +237,22 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         }
     }
 
+    /// <summary>Whether the customer of the open conversation is not a friend of the channel account.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SpokenTitle))]
+    public partial bool IsActiveCustomerStranger { get; set; }
+
+    /// <summary>The title as a screen reader says it, with the mark when there is one.</summary>
+    public string SpokenTitle => this.IsActiveCustomerStranger
+        ? string.Format(_loc.ActiveCulture, _loc.Get("CustomerStrangerNameFormat"), this.ActiveRoomTitle)
+        : this.ActiveRoomTitle;
+
     /// <summary>Shows the title of <paramref name="room"/> and the initials made from it.</summary>
     internal void ShowTitle(ConversationRoomItem room)
     {
         this.ActiveRoomTitle = room.Title;
         this.ActiveRoomInitials = VietnameseTextFolder.ExtractInitials(room.Title);
+        this.IsActiveCustomerStranger = room.IsCustomerStranger;
     }
 
     /// <summary>Shows the markers, channel badge and send state of <paramref name="room"/>.</summary>
@@ -381,6 +397,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ActiveRoomId = Guid.Empty;
         this.MessagesLoading.Stop();
         this.ActiveRoomTitle = string.Empty;
+        this.IsActiveCustomerStranger = false;
         this.ActiveRoomSubtitle = string.Empty;
         this.ActiveRoomInitials = string.Empty;
         this.ActiveRoomColorIndex = 0;
@@ -549,6 +566,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.RaiseMuteState();
         this.IsExternalSendUnavailable = room.IsExternalSendUnavailable;
         this.ReplyWindow.Show(room);
+        this.IsActiveCustomerStranger = room.IsCustomerStranger;
         this.FollowRowIdentity();
     }
 

@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Abstractions;
@@ -47,6 +48,9 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     private readonly MessageJumpCoordinator _jump;
     private readonly Func<IReadOnlyList<ConversationMemberItem>> _members;
     private readonly MessageSearchRun _run;
+    private readonly Func<Guid, RemovedFileKind> _removedFileOf;
+    // The shown hits whose words are those of their file, not of the member.
+    private readonly HashSet<Guid> _fileHits = [];
     private SearchRequest _last;
 
     /// <summary>Creates the search over the active-room context.</summary>
@@ -56,7 +60,8 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         TimeProvider time,
         IActiveRoomContext room,
         MessageJumpCoordinator jump,
-        Func<IReadOnlyList<ConversationMemberItem>> members)
+        Func<IReadOnlyList<ConversationMemberItem>> members,
+        Func<Guid, RemovedFileKind>? removedFileOf = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);
@@ -64,6 +69,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(room);
         ArgumentNullException.ThrowIfNull(jump);
         ArgumentNullException.ThrowIfNull(members);
+        _removedFileOf = removedFileOf ?? (static _ => RemovedFileKind.None);
         _session = session;
         _loc = localization;
         _time = time;
@@ -111,6 +117,20 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
         }
 
         this.ResultsChanged?.Invoke();
+    }
+
+    // An administrator removed files: a hit that showed one says so. A hit with words of its own keeps them.
+    internal void ApplyRemovedFiles(IReadOnlyList<ChatMessageItem> removed)
+    {
+        for (int i = 0; i < this.Results.Count; i++)
+        {
+            RoomSearchHitViewModel hit = this.Results[i];
+            ChatMessageItem? row = removed.FirstOrDefault(m => m.MessageId == hit.MessageId);
+            if (row is not null && _fileHits.Contains(hit.MessageId))
+            {
+                this.Results[i] = hit.Showing(RoomPreviewText.RemovedFileNotice(row.RemovedFile, _loc));
+            }
+        }
     }
 
     /// <summary>Search hits returned inside the <c>Search in chat</c> sub-pane.</summary>
@@ -289,6 +309,17 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     // The words of a hit; without any, the file it carries, or the word for its kind.
     private string Snippet(ChatMessageItem hit)
     {
+        // The answer can be older than what this device knows of the message by now.
+        RemovedFileKind removed = hit.RemovedFile != RemovedFileKind.None ? hit.RemovedFile : _removedFileOf(hit.MessageId);
+        bool showsFile = hit.Attachment is { } file
+            ? string.IsNullOrWhiteSpace(hit.Body) || RoomPreviewRules.IsGeneratedAttachmentText(hit.Body, file.FileName)
+            : removed != RemovedFileKind.None && string.IsNullOrWhiteSpace(hit.Body);
+        _ = showsFile ? _fileHits.Add(hit.MessageId) : _fileHits.Remove(hit.MessageId);
+        if (showsFile && removed != RemovedFileKind.None)
+        {
+            return RoomPreviewText.RemovedFileNotice(removed, _loc);
+        }
+
         if (!string.IsNullOrWhiteSpace(hit.Body) || hit.Attachment is not { } attachment)
         {
             return MessageBodyDisplay.Resolve(hit.Body, _room.ActiveRoom?.ExternalChannel, _loc);

@@ -329,6 +329,11 @@
                     </Border>
                 </DataTemplate>
 
+                <!-- A received friend request: its line and card -->
+                <DataTemplate x:DataType="timeline:FriendInviteEntryViewModel">
+                    <parts:FriendInviteView />
+                </DataTemplate>
+
                 <!-- 4. Partitioned Message Bubble Templates (Incoming / Outgoing / Internal Note) -->
                 <views:MessageEntryTemplateSelector>
                     <views:MessageEntryTemplateSelector.IncomingTemplate>

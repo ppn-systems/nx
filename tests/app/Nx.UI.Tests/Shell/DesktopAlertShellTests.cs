@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -70,6 +71,29 @@ public sealed class DesktopAlertShellTests
             _first.Receive(room, _time.GetUtcNow());
 
             Assert.Equal(("Người Gửi Kín", text), Assert.Single(Assert.Single(_notifier.Created).Shown));
+        }
+    }
+
+    // A received friend request is never called a new message, and its greeting stays in the app when text is hidden.
+    [Theory]
+    [InlineData(true, "Chào shop", "Chào shop")]
+    [InlineData(true, "[friend.request]", "Đã gửi lời mời kết bạn")]
+    [InlineData(false, "Chào shop", "Mở Nx để xem")]
+    public async Task AFriendRequest_NotifiesOnce_WithItsGreetingOnlyWhereTextMayBeShown(bool showsText, string body, string text)
+    {
+        ConversationRoomItem room = _first.AddRoom("Bích Ngọc", customer: true) with { ExternalChannel = Nx.Contracts.Omnichannel.ChannelKind.ZaloPersonal };
+        _first.Rooms[^1] = room;
+        AppShellViewModel shell = this.CreateShell(_notifier);
+        await using (shell.ConfigureAwait(true))
+        {
+            await shell.AttachSessionAsync(_first.Session).ConfigureAwait(true);
+            shell.Settings.ShowMessageInNotification = showsText;
+            shell.SetAppInFront(false);
+
+            _first.Receive(room, _time.GetUtcNow(), body: body, invite: new ChannelFriendInviteItem(ChannelFriendInviteState.Waiting, ChannelFriendInviteNote.None, _time.GetUtcNow()));
+
+            (string _, string shown) = Assert.Single(Assert.Single(_notifier.Created).Shown);
+            Assert.Equal(text, shown);
         }
     }
 

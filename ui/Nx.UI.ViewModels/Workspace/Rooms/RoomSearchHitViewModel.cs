@@ -55,6 +55,13 @@ public sealed partial class RoomSearchHitViewModel
     /// <summary>When the matched message ends; <see langword="null"/> when never.</summary>
     public DateTimeOffset? ExpiresAtUtc { get; init; }
 
+    // The same hit with other words.
+    internal RoomSearchHitViewModel Showing(string snippet)
+        => new(this.RoomId, this.MessageId, this.RoomSeq, this.SenderName, snippet, this.TimestampText, _onJump)
+        {
+            ExpiresAtUtc = this.ExpiresAtUtc,
+        };
+
     [RelayCommand]
     private void Jump() => _onJump(this.RoomId, this.MessageId, this.RoomSeq);
 }

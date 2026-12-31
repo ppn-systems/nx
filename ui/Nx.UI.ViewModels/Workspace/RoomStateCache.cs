@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Workspace.State;
@@ -41,6 +42,9 @@ internal sealed class RoomStateCache
 
     /// <inheritdoc cref="RoomTimelines.IsOver" />
     public bool IsOver(Guid messageId) => _timelines.IsOver(messageId);
+
+    /// <inheritdoc cref="RoomTimelines.RemovedFileOf" />
+    public RemovedFileKind RemovedFileOf(Guid messageId) => _timelines.RemovedFileOf(messageId);
 
     /// <inheritdoc cref="RoomTimelines.NoteRecalled" />
     public void NoteRecalled(IReadOnlyList<ChatMessageItem> rows) => _timelines.NoteRecalled(rows);
@@ -195,6 +199,13 @@ internal sealed class RoomStateCache
     /// <summary>Shows a newer state of a held message's platform poll; false when nothing held changed.</summary>
     public bool UpdateMessageChannelPoll(Guid roomId, Guid messageId, ChannelPollItem poll)
         => _timelines.UpdateMessageChannelPoll(roomId, messageId, poll);
+
+    /// <summary>Whether a held friend request card of the room is not closed yet.</summary>
+    public bool HasOpenFriendInvite(Guid roomId) => _timelines.HasOpenFriendInvite(roomId);
+
+    /// <summary>Shows a newer state of a held message's friend request card; false when nothing held changed.</summary>
+    public bool UpdateMessageFriendInvite(Guid roomId, Guid messageId, ChannelFriendInviteItem invite)
+        => _timelines.UpdateMessageFriendInvite(roomId, messageId, invite);
 
     public void UpdateMessageReactions(Guid roomId, Guid messageId, IReadOnlyList<ReactionSummaryItem> updated)
         => _timelines.UpdateMessageReactions(roomId, messageId, updated);

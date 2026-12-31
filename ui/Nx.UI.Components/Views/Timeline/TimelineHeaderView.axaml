@@ -105,7 +105,7 @@
                 </Button.IsVisible>
                 <AutomationProperties.Name>
                     <MultiBinding StringFormat="{}{0}, {1}">
-                        <Binding Path="Room.ActiveRoomTitle" />
+                        <Binding Path="Room.SpokenTitle" />
                         <Binding Path="L.DetailsTooltip" />
                     </MultiBinding>
                 </AutomationProperties.Name>
@@ -118,13 +118,23 @@
                                                  InitialsFontSize="13"
                                                  VerticalAlignment="Center" />
                     <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
-                        <TextBlock x:Name="CompactTitle"
-                                   Text="{Binding Room.ActiveRoomTitle}"
-                                   AutomationProperties.AccessibilityView="Raw"
-                                   FontSize="15"
-                                   FontWeight="Bold"
-                                   TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <DockPanel HorizontalAlignment="Left">
+                            <Border x:Name="CompactStrangerPill" DockPanel.Dock="Right" Margin="6,0,0,0" Padding="6,1"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.AccentSoft}"
+                                    IsVisible="{Binding Room.IsActiveCustomerStranger}" VerticalAlignment="Center"
+                                    AutomationProperties.AccessibilityView="Raw">
+                                <TextBlock Text="{Binding L.CustomerStrangerPill}" FontSize="12" FontWeight="SemiBold"
+                                           AutomationProperties.AccessibilityView="Raw"
+                                           Foreground="{DynamicResource Nx.Accent}" />
+                            </Border>
+                            <TextBlock x:Name="CompactTitle"
+                                       Text="{Binding Room.ActiveRoomTitle}"
+                                       AutomationProperties.AccessibilityView="Raw"
+                                       FontSize="15"
+                                       FontWeight="Bold"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </DockPanel>
                         <TextBlock Text="{Binding Room.RoomMembers.CountText}"
                                    AutomationProperties.AccessibilityView="Raw"
                                    IsVisible="{Binding Room.IsGroupOrChannel}"
@@ -157,7 +167,7 @@
                         <Binding Path="Room.HasSelectedRoom" />
                     </MultiBinding>
                 </StackPanel.IsVisible>
-                <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
+                <Grid ColumnDefinitions="*,Auto,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
                     <TextBlock Grid.Column="0"
                                Text="{Binding Room.ActiveRoomTitle}"
                                FontSize="15"
@@ -165,7 +175,13 @@
                                TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center"
                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <controls:RoomInfoButton Grid.Column="1"
+                    <Border x:Name="HeaderStrangerPill" Grid.Column="1" Padding="6,1" VerticalAlignment="Center"
+                            CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.AccentSoft}"
+                            IsVisible="{Binding Room.IsActiveCustomerStranger}">
+                        <TextBlock Text="{Binding L.CustomerStrangerPill}" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.Accent}" />
+                    </Border>
+                    <controls:RoomInfoButton Grid.Column="2"
                                              IsVisible="{Binding Room.CanEditActiveRoomInfo}"
                                              Width="24"
                                              Height="24"
