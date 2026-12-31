@@ -173,7 +173,8 @@ public sealed partial class MessageDetailsModalViewModel : ObservableObject
         string shownBody = MessageBodyDisplay.Resolve(message.Body, _externalChannelOf?.Invoke(message.RoomId), _loc);
         this.Body = message.IsRecalled
             ? _loc.Get("MessageRecalledTombstone")
-            : (!string.IsNullOrWhiteSpace(shownBody) ? shownBody : (message.Attachment?.FileName ?? string.Empty));
+            : (!string.IsNullOrWhiteSpace(shownBody) ? shownBody
+                : message.Attachment?.FileName ?? RoomPreviewText.RemovedFileNotice(message.RemovedFile, _loc));
     }
 
     /// <summary>Hides the modal.</summary>

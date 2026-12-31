@@ -287,9 +287,7 @@ internal sealed class TimelineRowIntake(
             return string.Empty;
         }
 
-        LastMessageAttachmentKind attachment = message.Attachment is { } file
-            ? RoomPreviewRules.KindOfAttachment(file.ContentType, file.FileName)
-            : LastMessageAttachmentKind.None;
+        LastMessageAttachmentKind attachment = RoomPreviewText.AttachmentKindOf(message);
         string text = RoomPreviewText.Body(message.IsRecalled, message.Body, attachment, room.ExternalChannel, loc);
         return message.IsInternalNote ? loc.Get("PreviewInternalNotePrefix") + text : text;
     }

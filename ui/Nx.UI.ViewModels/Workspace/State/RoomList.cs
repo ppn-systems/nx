@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
@@ -778,9 +779,7 @@ internal sealed class RoomList : IRoomMuteStore
             };
         }
 
-        LastMessageAttachmentKind attachment = last.Attachment is { } file
-            ? RoomPreviewRules.KindOfAttachment(file.ContentType, file.FileName)
-            : LastMessageAttachmentKind.None;
+        LastMessageAttachmentKind attachment = RoomPreviewText.AttachmentKindOf(last);
         return room with
         {
             LastMessageSeq = last.RoomSeq,
@@ -788,6 +787,7 @@ internal sealed class RoomList : IRoomMuteStore
             LastMessageSenderId = last.SenderId,
             IsLastMessageSenderErased = last.IsSenderErased,
             LastMessageSenderPrefix = RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
+            IsLastMessageFileRemoved = last.RemovedFile != RemovedFileKind.None,
             LastMessagePreview = RoomPreviewText.Body(last.IsRecalled, last.Body, attachment, room.ExternalChannel, loc),
             // A message the server has not numbered is timed by this device's clock, which must not order rooms.
             LastActivityAtUtc = last.RoomSeq > 0 ? last.CreatedAtUtc : room.LastActivityAtUtc,

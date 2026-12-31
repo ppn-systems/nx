@@ -46,7 +46,7 @@ internal sealed class MessageRowActions(
             row.MessageId,
             row.Message.SenderId,
             row.SenderName,
-            row.IsRecalled ? row.Model.Labels.RecalledShort : row.Model.Content.ShownBody);
+            row.QuotableText);
 
     public void JumpToQuote(MessageEntryViewModel row) => timeline.JumpToReferencedMessage(row.Model.Quote?.TargetMessageId ?? Guid.Empty);
 

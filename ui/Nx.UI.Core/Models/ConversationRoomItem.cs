@@ -95,6 +95,12 @@ public sealed record ConversationRoomItem
     public bool IsLastMessageSenderErased { get; init; }
 
     /// <summary>
+    /// Whether the preview was made from a message whose file an administrator had removed, so that it says nothing of
+    /// that file any more.
+    /// </summary>
+    public bool IsLastMessageFileRemoved { get; init; }
+
+    /// <summary>
     /// The room sequence of the message an internal room previews, which the head passes with every edit or reaction;
     /// 0 when there is none or the server has not numbered it.
     /// </summary>

@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
@@ -28,6 +29,7 @@ internal static class MessageActionPolicy
             && !msg.IsInternalNote
             && !msg.IsRecalled
             && msg.Attachment is null
+            && msg.RemovedFile == RemovedFileKind.None
             && msg.Poll is null
             && msg.ChannelPoll is null;
 

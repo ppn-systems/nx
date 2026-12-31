@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
@@ -192,6 +193,8 @@ internal static class TimelineEntryProjector
                     string targetBody = MessageBodyDisplay.Resolve(target.Body, room.ExternalChannel, loc);
                     quoteSnippet = target.IsRecalled
                         ? labels.RecalledShort
+                        : target.RemovedFile != RemovedFileKind.None && targetBody.Length == 0
+                        ? target.RemovedFile == RemovedFileKind.Picture ? labels.PictureRemoved : labels.FileRemoved
                         : (targetBody.Length > QuoteSnippetMaxLength
                             ? string.Concat(targetBody.AsSpan(0, QuoteSnippetMaxLength), "…")
                             : targetBody);

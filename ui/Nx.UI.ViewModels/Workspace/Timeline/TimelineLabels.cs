@@ -2,11 +2,13 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Chat.Messages;
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using Nx.UI.Core.Models;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
+using Nx.UI.Core.Text;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
 
@@ -28,6 +30,12 @@ public sealed class TimelineLabels
 
     /// <summary>Localized <c>RecalledTombstone</c> text.</summary>
     public required string RecalledTombstone { get; init; }
+
+    /// <summary>Localized <c>PictureRemovedByAdministrator</c> text.</summary>
+    public required string PictureRemoved { get; init; }
+
+    /// <summary>Localized <c>FileRemovedByAdministrator</c> text.</summary>
+    public required string FileRemoved { get; init; }
 
     /// <summary>Localized <c>EditedLabel</c> text.</summary>
     public required string EditedLabel { get; init; }
@@ -152,6 +160,8 @@ public sealed class TimelineLabels
             UnreadDivider = loc.Get("UnreadMessagesDivider"),
             RecalledShort = loc.Get("MessageRecalledShort"),
             RecalledTombstone = loc.Get("MessageRecalledTombstone"),
+            PictureRemoved = RoomPreviewText.RemovedFileNotice(RemovedFileKind.Picture, loc),
+            FileRemoved = RoomPreviewText.RemovedFileNotice(RemovedFileKind.File, loc),
             EditedLabel = loc.Get("MessageEditedLabel"),
             QuoteReplyTooltip = loc.Get("QuoteReplyTooltip"),
             QuickReactAccessibleName = loc.Get("QuickReactThumbAccessibleName"),

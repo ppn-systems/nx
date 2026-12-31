@@ -546,6 +546,12 @@
   <data name="UnreadMessagesDivider" xml:space="preserve">
     <value>Unread messages</value>
   </data>
+  <data name="FileRemovedByAdministrator" xml:space="preserve">
+    <value>File removed by an administrator</value>
+  </data>
+  <data name="PictureRemovedByAdministrator" xml:space="preserve">
+    <value>Picture removed by an administrator</value>
+  </data>
   <data name="MessageRecalledShort" xml:space="preserve">
     <value>Message recalled</value>
   </data>
