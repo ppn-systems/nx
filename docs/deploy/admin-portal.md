@@ -53,7 +53,7 @@ Cổng gửi và nhận logo của tổ chức và tệp của hồ sơ nhân vi
 
 Tệp của hồ sơ nhân viên cần cả `ADMIN_STORAGE_ORIGIN` và `NX_STORAGE_ENCRYPTED_AT_REST` trên host (mô tả trong [`secrets-and-variables.md`](secrets-and-variables.md)): thiếu biến đầu thì không xem, tải lên hay tải xuống được, thiếu biến sau thì không nhận tệp mới.
 
-Trang "Thư viện tệp" (chỉ người được cấp quyền `compliance.file.read` thấy; tệp của kênh riêng và của tin nhắn 1-1 không mở được; trang chưa xóa tệp) dùng chính địa chỉ lưu trữ này và chính quy tắc CORS của kho ở dưới (đọc bằng `GET` từ origin của cổng): không có biến hay cài đặt mới. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang vẫn liệt kê tệp và nói vì sao không mở được. Trang tự tải ảnh nhỏ (ảnh không quá 3 MB) của những thẻ đang trên màn hình, tối đa ba ảnh cùng lúc và 200 MB mỗi lần đăng nhập; mọi tệp khác chỉ tải khi bấm. Mỗi link đều được ghi vào nhật ký.
+Trang "Thư viện tệp" (chỉ người được cấp quyền `compliance.file.read` thấy; tệp của kênh riêng và của tin nhắn 1-1 không mở được; người có thêm quyền `compliance.file.delete` chọn và xóa được tệp của tin nhắn trong kênh và tin nhắn 1-1) dùng chính địa chỉ lưu trữ này và chính quy tắc CORS của kho ở dưới (đọc bằng `GET` từ origin của cổng): không có biến hay cài đặt mới. Không đặt `ADMIN_STORAGE_ORIGIN` thì trang vẫn liệt kê tệp và nói vì sao không mở được. Trang tự tải ảnh nhỏ (ảnh không quá 3 MB) của những thẻ đang trên màn hình, tối đa ba ảnh cùng lúc và 200 MB mỗi lần đăng nhập; mọi tệp khác chỉ tải khi bấm. Mỗi link đều được ghi vào nhật ký.
 
 ### Ảnh đại diện
 
