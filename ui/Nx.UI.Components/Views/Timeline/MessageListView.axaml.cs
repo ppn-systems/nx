@@ -17,7 +17,7 @@ using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.Components.Views.Timeline;
 
-/// <summary>Chronological virtualized message list and the floating new-messages pill; owns the scrolling.</summary>
+/// <summary>Chronological virtualized message list and the button back to the newest; owns the scrolling.</summary>
 public sealed partial class MessageListView : UserControl
 {
     private WorkspaceViewModel? _attachedVm;
@@ -77,10 +77,8 @@ public sealed partial class MessageListView : UserControl
             return;
         }
 
-        if (isAtBottom != _attachedVm.MessageTimeline.IsAtBottom || (isAtBottom && _attachedVm.MessageTimeline.FloatingNewMessageCount > 0))
-        {
-            _attachedVm.MessageTimeline.UpdateScrollAtBottom(isAtBottom);
-        }
+        // Told on every scroll: the model raises a change only when an answer differs.
+        _attachedVm.MessageTimeline.UpdateScrollAtBottom(isAtBottom, this.IsFarFromEnd());
 
         this.LoadWhatComesNear(e.OffsetDelta.Y, fits: maxOffset <= 4);
     }
@@ -90,6 +88,10 @@ public sealed partial class MessageListView : UserControl
         double maxOffset = Math.Max(0, _scrollViewer!.Extent.Height - _scrollViewer.Viewport.Height);
         return maxOffset <= 4 || _scrollViewer.Offset.Y >= maxOffset - 24;
     }
+
+    // More than one screen of messages below the reader.
+    private bool IsFarFromEnd()
+        => _scrollViewer!.Extent.Height - _scrollViewer.Offset.Y - _scrollViewer.Viewport.Height > _scrollViewer.Viewport.Height;
 
     // Reported once the scroll to the target, posted at a higher priority, is done: also when nothing moved.
     private void OnJumpStarted()
@@ -101,7 +103,7 @@ public sealed partial class MessageListView : UserControl
             _jumping = false;
             if (_scrollViewer is not null && _attachedVm is not null)
             {
-                _attachedVm.MessageTimeline.UpdateScrollAtBottom(this.IsScrolledToEnd());
+                _attachedVm.MessageTimeline.UpdateScrollAtBottom(this.IsScrolledToEnd(), this.IsFarFromEnd());
             }
         }, DispatcherPriority.ContextIdle);
     }

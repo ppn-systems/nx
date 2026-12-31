@@ -16,7 +16,7 @@
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile4}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.File}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
-                    <TextBlock Text="{Binding L.MobileToolDocument}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.MobileToolDocument}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
 
@@ -26,7 +26,7 @@
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile2}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Folder}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
-                    <TextBlock Text="{Binding L.MobileToolFolder}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.MobileToolFolder}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
 
@@ -36,7 +36,7 @@
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile7}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Clock}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
-                    <TextBlock Text="{Binding L.MobileToolReminder}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.MobileToolReminder}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
 
@@ -46,7 +46,7 @@
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile3}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Poll}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
-                    <TextBlock Text="{Binding L.MobileToolPoll}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.MobileToolPoll}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
 
@@ -56,7 +56,7 @@
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile1}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.ContactCard}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
-                    <TextBlock Text="{Binding L.MobileToolContactCard}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.MobileToolContactCard}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
 
@@ -66,7 +66,7 @@
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile5}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
-                    <TextBlock Text="{Binding L.MobileToolNote}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.MobileToolNote}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
 
@@ -76,7 +76,7 @@
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile0}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.QuickBolt}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
-                    <TextBlock Text="{Binding L.MobileToolQuickReply}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.MobileToolQuickReply}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
 
@@ -86,7 +86,7 @@
                     <Border Width="48" Height="48" CornerRadius="{DynamicResource Nx.RadiusPill}" Background="{DynamicResource Nx.ToolTile6}" HorizontalAlignment="Center">
                         <PathIcon Data="{DynamicResource Nx.Icon.TextFormat}" Width="21" Height="21" Foreground="{DynamicResource Nx.TextOnColor}" />
                     </Border>
-                    <TextBlock Text="{Binding L.MobileToolFormat}" FontSize="11.5" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBlock Text="{Binding L.MobileToolFormat}" FontSize="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 </StackPanel>
             </Button>
         </UniformGrid>

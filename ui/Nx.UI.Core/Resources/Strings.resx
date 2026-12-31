@@ -2742,9 +2742,6 @@
   <data name="FormatClearButton" xml:space="preserve">
     <value>Xóa định dạng</value>
   </data>
-  <data name="ToggleReplyModeButton" xml:space="preserve">
-    <value>Chuyển giữa trả lời khách và ghi chú nội bộ</value>
-  </data>
   <data name="ScreenshotOptionsButton" xml:space="preserve">
     <value>Tùy chọn chụp màn hình</value>
   </data>
@@ -4001,5 +3998,14 @@
   </data>
   <data name="PipelineArchiveQuestionFormat" xml:space="preserve">
     <value>Đang còn khách ở "{0}". Chuyển họ đi đâu?</value>
+  </data>
+  <data name="ComposerPhonePlaceholder" xml:space="preserve">
+    <value>Tin nhắn</value>
+  </data>
+  <data name="ReplyModeCustomer" xml:space="preserve">
+    <value>Trả lời khách</value>
+  </data>
+  <data name="ReplyModeSelected" xml:space="preserve">
+    <value>Đang chọn</value>
   </data>
 </root>

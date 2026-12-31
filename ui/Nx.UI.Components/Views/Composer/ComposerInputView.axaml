@@ -2,8 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              x:Class="Nx.UI.Components.Views.Composer.ComposerInputView"
-             x:DataType="vm:WorkspaceViewModel">
+             x:DataType="vm:WorkspaceViewModel"
+             Classes.compact="{Binding Navigation.IsCompactLayout}">
     <UserControl.Styles>
         <!-- Desktop and compact Send -->
         <Style Selector="Button.send">
@@ -11,6 +13,81 @@
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
         </Style>
         <Style Selector="Button.send.note">
+            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+        </Style>
+        <!-- The compact Send: a 38 circle in a 44 target. -->
+        <Style Selector="Button.send-round">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.send-round /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.send-round Border.send-dot">
+            <Setter Property="Background" Value="{DynamicResource Nx.PrimaryButtonBg}" />
+        </Style>
+        <Style Selector="Button.send-round:pointerover Border.send-dot">
+            <Setter Property="Background" Value="{DynamicResource Nx.AccentHover}" />
+        </Style>
+        <Style Selector="Button.send-round.note Border.send-dot">
+            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
+        </Style>
+        <Style Selector="Button.send-round PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+        </Style>
+        <Style Selector="Button.send-round:disabled Border.send-dot">
+            <Setter Property="Background" Value="{DynamicResource Nx.DisabledFill}" />
+        </Style>
+        <Style Selector="Button.send-round:disabled PathIcon">
+            <Setter Property="Foreground" Value="{DynamicResource Nx.DisabledText}" />
+        </Style>
+        <!-- The text box: bare on the desktop, in a rounded field on a phone. The box itself has no frame and no fill. -->
+        <Style Selector="TextBox#ComposerInput">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="MaxHeight" Value="130" />
+        </Style>
+        <Style Selector=":is(UserControl).compact TextBox#ComposerInput">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="LineHeight" Value="22" />
+            <!-- Five whole lines of 22 and the padding: no line is cut in half. -->
+            <Setter Property="MaxHeight" Value="122" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Border.input-field">
+            <Setter Property="Background" Value="{DynamicResource Nx.Surface}" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="CornerRadius" Value="20" />
+            <Setter Property="Padding" Value="14,0" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Margin" Value="0,2" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Border.note Border.input-field">
+            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceRaised}" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Border.input-bar">
+            <Setter Property="Padding" Value="6,4,6,6" />
+        </Style>
+        <Style Selector="Border.input-bar">
+            <Setter Property="Padding" Value="12,5,12,8" />
+        </Style>
+        <!-- Who reads what is typed: the customer, or only colleagues. -->
+        <Style Selector="Button.reply-mode">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        </Style>
+        <Style Selector="Button.reply-mode.active">
+            <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+        </Style>
+        <Style Selector="Button.reply-mode.note">
+            <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
+        </Style>
+        <Style Selector="Button.reply-mode.active /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Nx.AccentSoft}" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
+        </Style>
+        <Style Selector="Button.reply-mode.note /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
             <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
         </Style>
@@ -25,7 +102,7 @@
         </Style>
     </UserControl.Styles>
     <Border x:Name="ComposerBar"
-            Padding="12,5,12,8"
+            Classes="input-bar"
             BorderThickness="0,1,0,0"
             Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
         <Border.Styles>
@@ -41,46 +118,97 @@
                 <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteBackground}" />
             </Style>
         </Border.Styles>
+        <StackPanel Spacing="4">
+        <Grid x:Name="CompactReplyModeRow" ColumnDefinitions="*,*" ColumnSpacing="4">
+            <Grid.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="Navigation.IsCompactLayout" />
+                    <Binding Path="Room.IsOmnichannelRoom" />
+                </MultiBinding>
+            </Grid.IsVisible>
+            <Button x:Name="CompactReplyModeCustomer"
+                    Classes="reply-mode"
+                    Classes.active="{Binding !MessageComposer.IsInternalNoteMode}"
+                    Command="{Binding MessageComposer.SetPublicReplyModeCommand}"
+                    MinHeight="44"
+                    Padding="8,0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    CornerRadius="{DynamicResource Nx.Radius}">
+                <AutomationProperties.ItemStatus>
+                    <MultiBinding Converter="{x:Static controls:SectionHeaderButton.StateText}">
+                        <Binding Path="!MessageComposer.IsInternalNoteMode" />
+                        <Binding Path="L.ReplyModeSelected" />
+                        <Binding Source="{x:Static sys:String.Empty}" />
+                    </MultiBinding>
+                </AutomationProperties.ItemStatus>
+                <TextBlock Text="{Binding L.ReplyModeCustomer}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            </Button>
+            <Button x:Name="CompactReplyModeNote"
+                    Grid.Column="1"
+                    Classes="reply-mode"
+                    Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
+                    Command="{Binding MessageComposer.SetInternalNoteModeCommand}"
+                    MinHeight="44"
+                    Padding="8,0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center"
+                    VerticalContentAlignment="Center"
+                    CornerRadius="{DynamicResource Nx.Radius}">
+                <AutomationProperties.ItemStatus>
+                    <MultiBinding Converter="{x:Static controls:SectionHeaderButton.StateText}">
+                        <Binding Path="MessageComposer.IsInternalNoteMode" />
+                        <Binding Path="L.ReplyModeSelected" />
+                        <Binding Source="{x:Static sys:String.Empty}" />
+                    </MultiBinding>
+                </AutomationProperties.ItemStatus>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{DynamicResource Nx.Icon.Lock}" Width="14" Height="14" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding L.InternalNoteModeTooltip}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </Grid>
         <Grid ColumnDefinitions="Auto,*,Auto">
             <!-- Mobile Left Inline Control (Sticker) -->
             <StackPanel Grid.Column="0"
                         IsVisible="{Binding Navigation.IsCompactLayout}"
                         Orientation="Horizontal"
                         Spacing="4"
-                        Margin="0,0,6,0"
+                        Margin="0,0,4,0"
                         VerticalAlignment="Bottom">
                 <Button x:Name="MobileStickerButton"
                         Command="{Binding MessageComposer.Panels.ToggleMobileStickerCommand}"
                         AutomationProperties.Name="{Binding L.ComposerStickerTooltip}"
-                        Width="32"
-                        Height="32"
+                        Width="44"
+                        Height="44"
                         Padding="0"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Classes.active="{Binding MessageComposer.Panels.IsMobileStickerOpen}"
                         Classes="mobile-toggle">
-                    <PathIcon Data="{DynamicResource Nx.Icon.Sticker}" Width="20" Height="20" />
+                    <PathIcon Data="{DynamicResource Nx.Icon.Sticker}" Width="24" Height="24" />
                 </Button>
             </StackPanel>
 
+            <Border Grid.Column="1" Classes="input-field">
             <TextBox x:Name="ComposerInput"
                      Classes="bare"
-                     Grid.Column="1"
+                     AutomationProperties.Name="{Binding MessageComposer.ComposerAccessibleName}"
                      ClearSelectionOnLostFocus="False"
                      Text="{Binding MessageComposer.ComposerText, Mode=TwoWay}"
                      IsEnabled="{Binding MessageComposer.IsComposerInputEnabled}"
                      PlaceholderText="{Binding MessageComposer.ComposerWatermark}"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
-                     MaxHeight="130"
                      Background="Transparent"
                      BorderThickness="0"
-                     FontSize="14"
                      Padding="0,6"
                      Foreground="{DynamicResource Nx.TextPrimary}"
                      TextInputOptions.Multiline="True"
                      TextInputOptions.ShowSuggestions="True" />
+            </Border>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="6,0,0,0">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="4,0,0,0">
                 <!-- Desktop Send Button -->
                 <Button x:Name="DesktopSendButton"
                         Command="{Binding MessageComposer.SendMessageCommand}"
@@ -101,66 +229,33 @@
                     </StackPanel>
                 </Button>
 
-                <!-- Mobile Right Inline Controls (reply or note for a customer, then ••• More and Photo, or Send once there is content) -->
+                <!-- Mobile Right Inline Controls (••• More and Photo, or Send once there is content) -->
                 <StackPanel IsVisible="{Binding Navigation.IsCompactLayout}"
-                            Orientation="Horizontal"
-                            Spacing="4">
-                    <Button x:Name="CompactReplyModeButton"
-                            AutomationProperties.Name="{Binding L.ToggleReplyModeButton}"
-                            Command="{Binding MessageComposer.ToggleOmnichannelComposerModeCommand}"
-                            IsVisible="{Binding Room.IsOmnichannelRoom}"
-                            Width="32"
-                            Height="32"
-                            Padding="0"
-                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
-                            Classes.note="{Binding MessageComposer.IsInternalNoteMode}">
-                        <AutomationProperties.ItemStatus>
-                            <MultiBinding Converter="{x:Static controls:SectionHeaderButton.StateText}">
-                                <Binding Path="MessageComposer.IsInternalNoteMode" />
-                                <Binding Path="L.InternalNoteModeTooltip" />
-                                <Binding Path="L.PublicReplyModeTooltip" />
-                            </MultiBinding>
-                        </AutomationProperties.ItemStatus>
-                        <Button.Styles>
-                            <Style Selector="Button">
-                                <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="Foreground" Value="{DynamicResource Nx.Accent}" />
-                            </Style>
-                            <Style Selector="Button.note">
-                                <Setter Property="Background" Value="{DynamicResource Nx.InternalNoteFill}" />
-                                <Setter Property="Foreground" Value="{DynamicResource Nx.TextOnAccent}" />
-                            </Style>
-                        </Button.Styles>
-                        <Grid>
-                            <PathIcon Data="{DynamicResource Nx.Icon.CustomerReply}" IsVisible="{Binding !MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
-                            <PathIcon Data="{DynamicResource Nx.Icon.InternalNote}" IsVisible="{Binding MessageComposer.IsInternalNoteMode}" Width="17" Height="17" />
-                        </Grid>
-                    </Button>
-
+                            Orientation="Horizontal">
                     <Button x:Name="MobileMoreToolsButton"
                             Command="{Binding MessageComposer.Panels.ToggleMobileToolsCommand}"
                             IsVisible="{Binding !MessageComposer.HasComposerContent}"
                             AutomationProperties.Name="{Binding L.ComposerMoreToolsTooltip}"
-                            Width="32"
-                            Height="32"
+                            Width="44"
+                            Height="44"
                             Padding="0"
                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             Classes.active="{Binding MessageComposer.Panels.IsMobileToolsOpen}"
                             Classes="mobile-toggle">
-                        <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="20" Height="20" />
+                        <PathIcon Data="{DynamicResource Nx.Icon.MoreHorizontal}" Width="24" Height="24" />
                     </Button>
 
                     <Button x:Name="CompactPhotoButton"
                             Command="{Binding MessageComposer.Attachments.PickAndSendImageCommand}"
                             IsVisible="{Binding !MessageComposer.HasComposerContent}"
                             AutomationProperties.Name="{Binding L.ComposerAttachImageTooltip}"
-                            Width="32"
-                            Height="32"
+                            Width="44"
+                            Height="44"
                             Padding="0"
                             CornerRadius="{DynamicResource Nx.RadiusMedium}"
                             Background="Transparent"
                             Foreground="{DynamicResource Nx.TextSecondary}">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Image}" Width="21" Height="21" />
+                        <PathIcon Data="{DynamicResource Nx.Icon.Image}" Width="24" Height="24" />
                     </Button>
 
                     <Button x:Name="CompactSendButton"
@@ -169,16 +264,24 @@
                             IsVisible="{Binding MessageComposer.HasComposerContent}"
                             IsEnabled="{Binding MessageComposer.CanSubmitComposer}"
                             AutomationProperties.Name="{Binding L.SendButtonAccessibleName}"
-                            Width="34"
-                            Height="34"
+                            Width="44"
+                            Height="44"
                             Padding="0"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
                             CornerRadius="{DynamicResource Nx.RadiusPill}"
                             Classes.note="{Binding MessageComposer.IsInternalNoteMode}"
-                            Classes="send">
-                        <PathIcon Data="{DynamicResource Nx.Icon.Send}" Width="16" Height="16" />
+                            Classes="send-round">
+                        <Border Classes="send-dot" Width="38" Height="38" CornerRadius="{DynamicResource Nx.RadiusPill}">
+                            <Panel>
+                                <PathIcon Data="{DynamicResource Nx.Icon.Send}" IsVisible="{Binding !MessageComposer.IsInternalNoteMode}" Width="18" Height="18" />
+                                <PathIcon Data="{DynamicResource Nx.Icon.Lock}" IsVisible="{Binding MessageComposer.IsInternalNoteMode}" Width="18" Height="18" />
+                            </Panel>
+                        </Border>
                     </Button>
                 </StackPanel>
             </StackPanel>
         </Grid>
+        </StackPanel>
     </Border>
 </UserControl>

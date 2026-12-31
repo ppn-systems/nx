@@ -31,7 +31,7 @@
                 </controls:PointerPart>
             </Border>
 
-            <Grid Grid.Column="1" MaxWidth="620">
+            <Grid Grid.Column="1" MaxWidth="620" Classes="bubble-out" Classes.att="{Binding HasAttachment}" Classes.poll="{Binding HasPoll}">
                 <Border x:Name="Bubble"
                         Background="{DynamicResource Nx.BubbleMine}"
                         BorderBrush="{DynamicResource Nx.BubbleMineBorder}"
@@ -44,7 +44,7 @@
                                    Text="{Binding SenderName}"
                                    IsVisible="{Binding ShowSenderHeader}"
                                    TextWrapping="Wrap"
-                                   FontSize="12.5"
+                                   Classes="msg-sender"
                                    FontWeight="Bold"
                                    Foreground="{DynamicResource Nx.BubbleMineMuted}" />
 
@@ -83,8 +83,7 @@
                             <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <TextBlock Text="{Binding RecalledText}"
                                            FontStyle="Italic"
-                                           Classes="italic-line"
-                                           FontSize="13.5"
+                                           Classes="italic-line msg-quiet"
                                            Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                             </DataTemplate>
                         </controls:LazyPart>
@@ -93,9 +92,8 @@
                             <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                 <TextBlock Text="{Binding PlaceholderText}"
                                            FontStyle="Italic"
-                                           Classes="italic-line"
-                                           FontSize="13.5"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                           Classes="italic-line msg-quiet"
+                                           Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                             </DataTemplate>
                         </controls:LazyPart>
 
@@ -123,12 +121,12 @@
                             <controls:LazyPart IsShown="{Binding IsEdited}">
                                 <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                                     <TextBlock Text="{Binding EditedText}"
-                                               FontSize="10.5"
+                                               Classes="msg-time"
                                                Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                                 </DataTemplate>
                             </controls:LazyPart>
                             <TextBlock Text="{Binding TimestampText}"
-                                       FontSize="10.5"
+                                       Classes="msg-time"
                                        Foreground="{DynamicResource Nx.BubbleMineMuted}" />
                             <controls:DeliveryTickIconControl Kind="{Binding DeliveryTick}"
                                                               AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
@@ -144,7 +142,7 @@
                                       ButtonSize="24"
                                       HorizontalAlignment="Right"
                                       VerticalAlignment="Bottom"
-                                      Margin="0,0,6,-9">
+                                      Margin="0,0,-10,-9">
                     <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                         <parts:QuickReactButton Margin="0" />
                     </DataTemplate>
@@ -156,7 +154,7 @@
                                       ButtonSize="24"
                                       HorizontalAlignment="Right"
                                       VerticalAlignment="Bottom"
-                                      Margin="0,0,6,-9">
+                                      Margin="0,0,-10,-9">
                     <DataTemplate x:DataType="timeline:MessageEntryViewModel">
                         <controls:ReactionPickerControl />
                     </DataTemplate>
@@ -177,7 +175,6 @@
                             Spacing="8"
                             Margin="0,2,2,0">
                     <TextBlock Text="{Binding SendStatusText}"
-                               FontSize="11"
                                FontWeight="SemiBold"
                                VerticalAlignment="Center"
                                Classes="send-line"
@@ -185,13 +182,13 @@
                     <Button Content="{Binding SendAgainActionLabel}"
                             Command="{Binding SendAgainCommand}"
                             IsVisible="{Binding CanSendAgain}"
-                            FontSize="11"
+                            Classes="send-action"
                             Padding="10,3"
                             CornerRadius="{DynamicResource Nx.RadiusPill}" />
                     <Button Content="{Binding RemoveUnsentActionLabel}"
                             Command="{Binding RemoveUnsentCommand}"
                             IsVisible="{Binding HasUnsentActions}"
-                            FontSize="11"
+                            Classes="send-action"
                             Padding="10,3"
                             CornerRadius="{DynamicResource Nx.RadiusPill}" />
                 </StackPanel>
@@ -205,7 +202,6 @@
                    TextAlignment="Right"
                    HorizontalAlignment="Right"
                    Margin="0,2,2,0"
-                   FontSize="11"
                    FontWeight="SemiBold"
                    Classes="send-line"
                    Classes.failed="{Binding Message, Converter={x:Static parts:FailedSend.Converter}}" />
@@ -222,7 +218,7 @@
                                                             TickSize="14"
                                                             Foreground="{DynamicResource Nx.TextSecondary}" />
                         <TextBlock Text="{Binding BottomDeliveryPillText}"
-                                   FontSize="11"
+                                   Classes="pill-line"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextSecondary}" />
                     </StackPanel>

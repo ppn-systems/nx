@@ -4,7 +4,40 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Composer.ComposerAttachmentsView"
-             x:DataType="vm:WorkspaceViewModel">
+             x:DataType="vm:WorkspaceViewModel"
+             Classes.compact="{Binding Navigation.IsCompactLayout}">
+    <UserControl.Styles>
+        <Style Selector="TextBlock.tile-line">
+            <Setter Property="FontSize" Value="9" />
+        </Style>
+        <Style Selector=":is(UserControl).compact TextBlock.tile-line">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Button.tile-remove">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+            <Setter Property="Margin" Value="0,3,3,0" />
+        </Style>
+        <Style Selector="Border.tile-mark">
+            <Setter Property="Width" Value="18" />
+            <Setter Property="Height" Value="18" />
+        </Style>
+        <!-- A finger hits a whole corner of the picture; what is seen stays a small mark in it. -->
+        <Style Selector=":is(UserControl).compact Button.tile-remove">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Border.tile-mark">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="Margin" Value="0,3,3,0" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Button.tray-action">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
     <Border IsVisible="{Binding MessageComposer.Attachments.HasPendingAttachment}"
             BorderBrush="{DynamicResource Nx.Border}"
             BorderThickness="0,1,0,0"
@@ -18,6 +51,7 @@
                            VerticalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextPrimary}" />
                 <Button Grid.Column="1"
+                        Classes="tray-action"
                         Command="{Binding MessageComposer.Attachments.ClearPendingAttachmentCommand}"
                         Padding="6,2"
                         Background="Transparent">
@@ -51,8 +85,8 @@
                                             <Viewbox Width="20" Height="22">
                                                 <controls:FileTypeBadgeControl BadgeKind="{Binding FileBadgeKind}" BadgeText="{Binding FileBadgeText}" />
                                             </Viewbox>
-                                            <TextBlock Text="{Binding FileName}" ToolTip.Tip="{Binding FileName}" FontSize="9" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <TextBlock Text="{Binding Preview.FileSizeLabel}" FontSize="9" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Text="{Binding FileName}" ToolTip.Tip="{Binding FileName}" Classes="tile-line" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding Preview.FileSizeLabel}" Classes="tile-line" HorizontalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
                                         <StackPanel IsVisible="{Binding ShowFileBadge}"
                                                     HorizontalAlignment="Center"
@@ -64,22 +98,25 @@
                                     </Grid>
                                 </Border>
                                 <Button Command="{Binding RemoveCommand}"
-                                        Width="18"
-                                        Height="18"
+                                        Classes="tile-remove"
                                         Padding="0"
                                         CornerRadius="{DynamicResource Nx.RadiusPill}"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Top"
-                                        Margin="0,3,3,0"
-                                        Background="{DynamicResource Nx.MediaScrim}"
-                                        Foreground="{DynamicResource Nx.TextOnColor}">
+                                        HorizontalContentAlignment="Right"
+                                        VerticalContentAlignment="Top"
+                                        Background="Transparent">
                                     <AutomationProperties.Name>
                                         <MultiBinding StringFormat="{}{0}: {1}">
                                             <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.RemoveItemButton" />
                                             <Binding Path="FileName" />
                                         </MultiBinding>
                                     </AutomationProperties.Name>
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="9" Height="9" />
+                                    <Border Classes="tile-mark"
+                                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                            Background="{DynamicResource Nx.MediaScrim}">
+                                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="9" Height="9" Foreground="{DynamicResource Nx.TextOnColor}" />
+                                    </Border>
                                 </Button>
                             </Grid>
                         </DataTemplate>

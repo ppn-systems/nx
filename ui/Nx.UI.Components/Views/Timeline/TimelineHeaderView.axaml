@@ -5,21 +5,63 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:views="clr-namespace:Nx.UI.Components.Views"
              x:Class="Nx.UI.Components.Views.Timeline.TimelineHeaderView"
-             x:DataType="vm:WorkspaceViewModel">
+             x:DataType="vm:WorkspaceViewModel"
+             Classes.compact="{Binding Navigation.IsCompactLayout}">
+    <UserControl.Styles>
+        <Style Selector="Border.header-bar">
+            <Setter Property="Padding" Value="16,0" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Border.header-bar">
+            <Setter Property="Padding" Value="4,0" />
+        </Style>
+        <Style Selector="Button.header-touch">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Button.header-touch">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+        </Style>
+        <Style Selector="StackPanel.header-actions">
+            <Setter Property="Spacing" Value="6" />
+        </Style>
+        <Style Selector=":is(UserControl).compact StackPanel.header-actions">
+            <Setter Property="Spacing" Value="0" />
+        </Style>
+        <!-- The risk badge: a small chip in the line under the name, and on a phone a target of its own beside it. -->
+        <Style Selector="Button#UnofficialChannelBadge">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,5,0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="Button#UnofficialChannelBadge Border">
+            <Setter Property="Padding" Value="5,1" />
+        </Style>
+        <Style Selector="Button#UnofficialChannelBadge TextBlock.badge-word">
+            <Setter Property="FontSize" Value="10.5" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Button#UnofficialChannelBadge">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Margin" Value="2,0" />
+        </Style>
+        <Style Selector=":is(UserControl).compact Button#UnofficialChannelBadge TextBlock.badge-word">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="MaxWidth" Value="70" />
+        </Style>
+    </UserControl.Styles>
     <Border Height="58"
+            Classes="header-bar"
             Background="{DynamicResource Nx.SidebarBg}"
             BorderBrush="{DynamicResource Nx.Border}"
-            BorderThickness="0,0,0,1"
-            Padding="16,0">
-        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+            BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
             <Button x:Name="MobileBackButton"
                     Grid.Column="0"
                     Command="{Binding BackToConversationListCommand}"
                     AutomationProperties.Name="{Binding L.BackTooltip}"
                     ToolTip.Tip="{Binding L.BackTooltip}"
-                    Width="34"
-                    Height="34"
-                    Margin="0,0,6,0"
+                    Classes="header-touch"
                     Padding="0"
                     CornerRadius="{DynamicResource Nx.RadiusMedium}"
                     IsVisible="False"
@@ -44,7 +86,105 @@
                 </controls:RoomInfoButton>
             </Panel>
 
-            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1" IsVisible="{Binding Room.HasSelectedRoom}">
+            <Button x:Name="CompactTitleButton"
+                    Grid.Column="2"
+                    Command="{Binding ToggleDetailsPaneCommand}"
+                    Padding="2,0"
+                    MinHeight="44"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    VerticalContentAlignment="Center"
+                    CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                    Background="Transparent">
+                <Button.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Navigation.IsCompactLayout" />
+                        <Binding Path="Room.HasSelectedRoom" />
+                    </MultiBinding>
+                </Button.IsVisible>
+                <AutomationProperties.Name>
+                    <MultiBinding StringFormat="{}{0}, {1}">
+                        <Binding Path="Room.ActiveRoomTitle" />
+                        <Binding Path="L.DetailsTooltip" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
+                <Grid ColumnDefinitions="Auto,8,*">
+                    <controls:AvatarBadgeControl Initials="{Binding Room.ActiveRoomInitials}"
+                                                 ColorIndex="{Binding Room.ActiveRoomColorIndex}"
+                                                 ImageBytes="{Binding Room.ActiveRoomAvatarBytes}"
+                                                 ChannelBadgeText="{Binding Room.ActiveRoomChannelBadge}"
+                                                 AvatarSize="36"
+                                                 InitialsFontSize="13"
+                                                 VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock x:Name="CompactTitle"
+                                   Text="{Binding Room.ActiveRoomTitle}"
+                                   AutomationProperties.AccessibilityView="Raw"
+                                   FontSize="15"
+                                   FontWeight="Bold"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <TextBlock Text="{Binding Room.RoomMembers.CountText}"
+                                   AutomationProperties.AccessibilityView="Raw"
+                                   IsVisible="{Binding Room.IsGroupOrChannel}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                        <TextBlock Text="{Binding Room.ActiveRoomSubtitle}"
+                                   AutomationProperties.AccessibilityView="Raw"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource Nx.TextMuted}">
+                            <TextBlock.IsVisible>
+                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                    <Binding Path="!Room.IsGroupOrChannel" />
+                                    <Binding Path="Room.ActiveRoomSubtitle" Converter="{x:Static StringConverters.IsNotNullOrEmpty}" />
+                                </MultiBinding>
+                            </TextBlock.IsVisible>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Button>
+
+            <!-- Where the badge and the labels stand on a phone: the code behind moves the badge there. -->
+            <StackPanel x:Name="CompactHeaderExtras"
+                        Grid.Column="3"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center">
+                <StackPanel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="Navigation.IsCompactLayout" />
+                        <Binding Path="Room.HasSelectedRoom" />
+                    </MultiBinding>
+                </StackPanel.IsVisible>
+                <Decorator x:Name="CompactBadgeSlot" VerticalAlignment="Center" IsVisible="{Binding Navigation.IsCompactLayout}" />
+                <Button x:Name="CompactLabelsButton"
+                        AutomationProperties.Name="{Binding L.HeaderLabelTagTooltip}"
+                        Classes="header-touch"
+                        Padding="0"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                        Background="Transparent">
+                    <PathIcon Data="{DynamicResource Nx.Icon.LabelTag}"
+                              Width="18"
+                              Height="18"
+                              Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <Button.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
+                            <views:QuickLabelsPanelView />
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
+            </StackPanel>
+
+            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                <StackPanel.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="!Navigation.IsCompactLayout" />
+                        <Binding Path="Room.HasSelectedRoom" />
+                    </MultiBinding>
+                </StackPanel.IsVisible>
                 <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" ColumnSpacing="6">
                     <TextBlock Grid.Column="0"
                                Text="{Binding Room.ActiveRoomTitle}"
@@ -76,23 +216,27 @@
                                                  CornerRadius="4"
                                                  VerticalAlignment="Center" />
                     <!-- Permanent account-risk badge: no close action; a tap or click shows the sentence. -->
+                    <Decorator x:Name="DesktopBadgeSlot" DockPanel.Dock="Left">
                     <Button x:Name="UnofficialChannelBadge"
-                            DockPanel.Dock="Left"
-                            Margin="0,0,5,0"
                             IsVisible="{Binding Room.ShowsUnofficialChannelBadge}"
                             AutomationProperties.Name="{Binding L.UnofficialChannelRisk}"
                             ToolTip.Tip="{Binding L.UnofficialChannelRisk}"
-                            Padding="5,1"
-                            MinHeight="0"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center"
                             CornerRadius="4"
                             VerticalAlignment="Center"
-                            Background="{DynamicResource Nx.OverseeBannerBg}"
-                            BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
-                            BorderThickness="1">
-                        <TextBlock Text="{Binding L.UnofficialChannelBadge}"
-                                   FontSize="10.5"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Nx.OverseeText}" />
+                            Background="Transparent">
+                        <Border CornerRadius="4"
+                                Background="{DynamicResource Nx.OverseeBannerBg}"
+                                BorderBrush="{DynamicResource Nx.OverseeBannerBorder}"
+                                BorderThickness="1">
+                            <TextBlock Classes="badge-word"
+                                       Text="{Binding L.UnofficialChannelBadge}"
+                                       TextWrapping="Wrap"
+                                       TextAlignment="Center"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Nx.OverseeText}" />
+                        </Border>
                         <Button.Flyout>
                             <Flyout Placement="BottomEdgeAlignedLeft">
                                 <TextBlock Text="{Binding L.UnofficialChannelRisk}"
@@ -103,6 +247,7 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
+                    </Decorator>
                     <Button AutomationProperties.Name="{Binding L.HeaderLabelTagTooltip}" DockPanel.Dock="Right"
                             ToolTip.Tip="{Binding L.HeaderLabelTagTooltip}"
                             Width="22"
@@ -147,7 +292,7 @@
                 </DockPanel>
             </StackPanel>
 
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" IsVisible="{Binding Room.HasSelectedRoom}">
+            <StackPanel Grid.Column="4" Classes="header-actions" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding Room.HasSelectedRoom}">
                 <!-- Desktop Header Buttons -->
                 <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
                         IsVisible="{Binding !Navigation.IsCompactLayout}"
@@ -205,8 +350,9 @@
                 <!-- Mobile Header Buttons (Search + List Info) -->
                 <Button Command="{Binding Room.DetailsDrawer.OpenSearchInChatCommand}"
                         AutomationProperties.Name="{Binding L.HeaderSearchInChatTooltip}"
-                        Width="34"
-                        Height="34"
+                        Classes="header-touch"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
                         Padding="0"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="Transparent"
@@ -219,19 +365,20 @@
                             <Binding Path="!Room.IsOverseeReadOnly" />
                         </MultiBinding>
                     </Button.IsVisible>
-                    <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="18" Height="18" />
+                    <PathIcon Data="{DynamicResource Nx.Icon.Search}" Width="22" Height="22" />
                 </Button>
                 <Button x:Name="MobileInfoButton"
                         Command="{Binding ToggleDetailsPaneCommand}"
                         IsVisible="{Binding Navigation.IsCompactLayout}"
                         AutomationProperties.Name="{Binding L.DetailsTooltip}"
-                        Width="34"
-                        Height="34"
+                        Classes="header-touch"
+                        HorizontalContentAlignment="Center"
+                        VerticalContentAlignment="Center"
                         Padding="0"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         Background="Transparent"
                         Foreground="{DynamicResource Nx.TextPrimary}">
-                    <PathIcon Data="{DynamicResource Nx.Icon.MenuList}" Width="19" Height="19" />
+                    <PathIcon Data="{DynamicResource Nx.Icon.MenuList}" Width="22" Height="22" />
                 </Button>
             </StackPanel>
         </Grid>
