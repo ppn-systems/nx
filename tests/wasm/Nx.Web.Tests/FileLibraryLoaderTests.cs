@@ -47,7 +47,7 @@ public sealed class FileLibraryLoaderTests : IDisposable
     [Fact]
     public async Task LinksAreAskedInPacketsOfTwelve_NoMoreThanTwoASecond_AndThreeTransfersRunAtOnce()
     {
-        _script.Held = new TaskCompletionSource();
+        _script.Holds = true;
         await this.WatchAsync().ConfigureAwait(true);
         _ = _script.Show(_files);
 
@@ -56,9 +56,7 @@ public sealed class FileLibraryLoaderTests : IDisposable
         Assert.Equal([12], _packets);
         Assert.Equal(LibraryTileLoader.MaxTransfers, _script.Loads.Count);
 
-        TaskCompletionSource held = _script.Held;
-        _script.Held = null;
-        await Task.Run(held.SetResult).ConfigureAwait(true);
+        await _script.ReleaseAsync().ConfigureAwait(true);
         this.Advance(TimeSpan.FromMilliseconds(400));
         Assert.Equal([12], _packets);
         this.Advance(TimeSpan.FromMilliseconds(100));
@@ -161,14 +159,14 @@ public sealed class FileLibraryLoaderTests : IDisposable
     [Fact]
     public async Task ASlowStorage_HoldsThreeTransfers_AndWhatArrivesAfterLeavingDoesNothing()
     {
-        _script.Held = new TaskCompletionSource();
+        _script.Holds = true;
         await this.WatchAsync().ConfigureAwait(true);
         _ = _script.Show(_files[..6]);
         this.Advance(TimeSpan.FromSeconds(1));
         Assert.Equal(3, _script.Loads.Count);
 
         _loader.Leave();
-        await Task.Run(_script.Held.SetResult).ConfigureAwait(true);
+        await _script.ReleaseAsync().ConfigureAwait(true);
         this.Advance(TimeSpan.FromMinutes(1));
 
         Assert.Equal(3, _script.Loads.Count);

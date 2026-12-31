@@ -20,6 +20,7 @@ namespace Nx.Web.Tests;
 internal sealed class FakeLibraryScript : ILibraryScript
 {
     private readonly HashSet<Guid> _copies = [];
+    private readonly Queue<TaskCompletionSource> _held = new();
     private Action<IReadOnlyList<LibrarySighting>>? _seen;
     private Action? _more;
     private int _key;
@@ -45,8 +46,8 @@ internal sealed class FakeLibraryScript : ILibraryScript
 
     public TransferResult Saved { get; set; } = TransferResult.Done;
 
-    /// <summary>Gets or sets what a transfer of a small picture waits for.</summary>
-    public TaskCompletionSource? Held { get; set; }
+    /// <summary>Gets or sets a value indicating whether a transfer of a small picture waits to be released.</summary>
+    public bool Holds { get; set; }
 
     /// <summary>Gets or sets what the picture of the dialog waits for.</summary>
     public TaskCompletionSource? HeldOpen { get; set; }
@@ -79,9 +80,10 @@ internal sealed class FakeLibraryScript : ILibraryScript
     public async Task<(LibraryPicture Result, long Bytes)> LoadAsync(int key, Guid file, string url)
     {
         this.Loads.Add((file, url));
-        if (this.Held is { } held)
+        if (this.Holds)
         {
-            // Released on a thread without a context, the transfers end one after another, as in a browser.
+            TaskCompletionSource held = new();
+            _held.Enqueue(held);
             await held.Task.ConfigureAwait(false);
         }
 
@@ -94,6 +96,20 @@ internal sealed class FakeLibraryScript : ILibraryScript
 
         return (result, bytes);
     }
+
+    /// <summary>
+    /// Ends the held transfers one after another, as a browser's single thread would: each has a signal of its own and is
+    /// released on a thread without a context, so that what follows it runs before the next.
+    /// </summary>
+    public Task ReleaseAsync()
+        => Task.Run(() =>
+        {
+            this.Holds = false;
+            while (_held.TryDequeue(out TaskCompletionSource? held))
+            {
+                held.SetResult();
+            }
+        });
 
     public async Task<LibraryPicture> OpenAsync(string elementId, Guid file, string url)
     {
