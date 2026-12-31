@@ -123,7 +123,7 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(s_organizationA, command.OrganizationId);
         Assert.Equal(_time.GetUtcNow().AddMinutes(3), command.ExpiresAt);
         Assert.Contains($"\"tosWarningVersion\":{ChannelAccountService.QrLoginWarningVersion}", command.ResultJson, StringComparison.Ordinal);
-        Assert.Contains("\"tosWarningVersion\":3", command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains("\"tosWarningVersion\":4", command.ResultJson, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -13,4 +13,5 @@ namespace Nx.Abstractions.Omnichannel;
 /// <param name="Accounts">The accounts of the caller's organization; state reason and last connection time are cleared for callers who cannot manage channel accounts.</param>
 /// <param name="CallerCanManage">Whether the caller holds channel account management.</param>
 /// <param name="PollFeatures">What this server lets agents do with polls.</param>
-public readonly record struct ListChannelAccountsResult(OpStatus Status, IReadOnlyList<ChannelAccountRecord> Accounts, bool CallerCanManage, ChannelPollFeatures PollFeatures = ChannelPollFeatures.None);
+/// <param name="FriendAnswersEnabled">Whether this server lets agents answer received friend requests.</param>
+public readonly record struct ListChannelAccountsResult(OpStatus Status, IReadOnlyList<ChannelAccountRecord> Accounts, bool CallerCanManage, ChannelPollFeatures PollFeatures = ChannelPollFeatures.None, bool FriendAnswersEnabled = false);

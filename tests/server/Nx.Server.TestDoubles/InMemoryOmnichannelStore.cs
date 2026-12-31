@@ -894,6 +894,21 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
+    /// <summary>The friend events applied, in order. What they change is SQL, proven against PostgreSQL.</summary>
+    public List<InboundFriendEventInput> FriendEvents { get; } = [];
+
+    /// <inheritdoc />
+    public Task<ApplyInboundResult> ApplyFriendEventAsync(OrganizationId organizationId, InboundFriendEventInput input, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        lock (_gate)
+        {
+            this.FriendEvents.Add(input);
+        }
+
+        return Task.FromResult(new ApplyInboundResult(false, Guid.Empty, 0, Guid.Empty, InboundPlacement.Appended, false, default));
+    }
+
     public Task<ApplyInboundResult> ApplyInboundMessageAsync(OrganizationId organizationId, InboundMessageInput input, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(input);

@@ -88,7 +88,7 @@ internal static class InboundMessageSql
 
     // The conversation is locked before its contact is written: the lock order of a contact merge.
     internal const string LockConversationByThread = """
-        SELECT id, last_seq, kind, contact_id, assignee_member_ids
+        SELECT id, last_seq, kind, contact_id, assignee_member_ids, last_inbound_at IS NULL
         FROM omni_conversation
         WHERE organization_id = $1 AND channel_account_id = $2 AND provider_thread_id = $3
         FOR UPDATE;
@@ -137,12 +137,25 @@ internal static class InboundMessageSql
         WHERE organization_id = $1 AND conversation_id = $2 AND provider_message_id = $3;
         """;
 
-    // The lowest-seq stored row of a conversation, read under the conversation lock to place an inbound row.
+    // The lowest-seq stored row of a conversation, read under the conversation lock to place an inbound row. The card of a
+    // friend request is not a row to place against: what the person writes is new, also when it is a little older.
     internal const string GetFirstStoredMessageEdge = """
-        SELECT seq, created_at
-        FROM omni_message
-        WHERE organization_id = $1 AND conversation_id = $2
-        ORDER BY seq
+        SELECT m.seq, m.created_at
+        FROM omni_message AS m
+        WHERE m.organization_id = $1 AND m.conversation_id = $2
+          AND NOT EXISTS (SELECT 1 FROM omni_friend_invite AS f
+                          WHERE f.organization_id = $1 AND f.conversation_id = $2 AND f.seq = m.seq)
+        ORDER BY m.seq
         LIMIT 1;
+        """;
+
+    // Whether the conversation has a friend request card and no message besides cards and the row at $3.
+    internal const string HoldsOnlyCards = """
+        SELECT EXISTS (SELECT 1 FROM omni_friend_invite WHERE organization_id = $1 AND conversation_id = $2)
+           AND NOT EXISTS (SELECT 1
+                           FROM omni_message AS m
+                           WHERE m.organization_id = $1 AND m.conversation_id = $2 AND m.seq <> $3
+                             AND NOT EXISTS (SELECT 1 FROM omni_friend_invite AS f
+                                             WHERE f.organization_id = $1 AND f.conversation_id = $2 AND f.seq = m.seq));
         """;
 }

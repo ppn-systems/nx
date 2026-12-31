@@ -34,4 +34,8 @@ public sealed partial class ListChannelAccountsReply : PacketBase<ListChannelAcc
     /// <summary>What this server lets agents do with polls.</summary>
     [SerializeOrder(3)]
     public ChannelPollFeatures PollFeatures { get; set; }
+
+    /// <summary>Whether this server lets agents answer received friend requests.</summary>
+    [SerializeOrder(4)]
+    public bool FriendAnswersEnabled { get; set; }
 }

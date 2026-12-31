@@ -67,6 +67,7 @@ CATALOG=(
   "variable|NX_CHANNEL_POLL_ACTIONS_ENABLED|optional"
   "variable|NX_FRIEND_REQUEST_ENABLED|optional"
   "variable|NX_FRIEND_REQUEST_DAILY_CAP|optional"
+  "variable|NX_CHANNEL_FRIEND_ANSWER_ENABLED|optional"
   "variable|NX_MESSENGER_MEDIA_MAX_BYTES|optional"
   "variable|NX_MESSENGER_MEDIA_HOST_SUFFIXES|optional"
   "variable|NX_MESSENGER_MEDIA_TIMEOUT_SECONDS|optional"
