@@ -23,7 +23,7 @@ D15 (c) says: a new platform changes only one table row, one `satellites/Nx.Conn
 ## Tests
 
 - `tests/satellites/Nx.Connector.<Platform>.Tests` with a subclass of `OutboundDeliveryContractTests`.
-- Five architecture guards list today's platform names literally and do not cover a third until they are extended: `InboundNeutralityGuardTests`, `ConnectorRuntimeStructureTests`, `ChannelKindSwitchGuardTests`, `ClientChannelKindGuardTests`, `PortalChannelKindGuardTests`. Extend them in the same PR.
+- Five architecture guards list today's platform names literally and do not cover a third until they are extended: `InboundNeutralityGuardTests`, `ConnectorRuntimeStructureTests`, `ChannelKindSwitchGuardTests`, `ClientChannelKindGuardTests`, `ChannelKindProductionGuardTests`. Extend them in the same PR.
 
 ## Solutions, CI and deploy
 
