@@ -162,6 +162,18 @@ public sealed class PhoneMenuHeadlessTests
             Assert.False(flyout.IsOpen);
         });
 
+    [Fact]
+    public Task AMenuThatNoLongerClosesOnAChoice_Stays()
+        => RunAsync(true, (vm, view, window) =>
+        {
+            Button more = Named<Button>(view, "ConversationMoreButton");
+            MenuBehavior.SetClosesOnChoice((Control)((Flyout)more.Flyout!).Content!, false);
+            Tap(window, more);
+            Tap(window, Entry(window, vm.ConversationList.ToggleShowHiddenConversationsCommand));
+
+            Assert.True(more.Flyout!.IsOpen);
+        });
+
     private static T Named<T>(Control root, string name, bool logical = false)
         where T : Control
         => (logical ? root.GetLogicalDescendants().OfType<T>() : root.GetVisualDescendants().OfType<T>()).Single(c => c.Name == name);
