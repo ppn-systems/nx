@@ -87,7 +87,7 @@ jobs:
           # the check, the workflows and the setup action that run it, the SDK, the package versions and the shared build settings.
           apk_re='^(app/Nx\.Android/|app/Nx\.Shell/Platform/|socket/Nx\.Socket\.Sessions/|brands/|scripts/android-emulator-(check\.sh|signin\.py)$|Directory\.(Build|Packages)\.(props|targets)$|global\.json$|\.github/actions/|\.github/workflows/(ci|packages)\.yml$)'
           # The image builds of the two smoke tests are the Native AOT publish of the Host and of the satellites.
-          smoke_re="^(contracts/|server/|deploy/docker-compose\.yml$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
+          smoke_re="^(contracts/|server/|deploy/docker-compose(\.postgres17)?\.yml$|deploy/remote-deploy\.sh$|deploy/deploy-lib\.sh$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
           # Both compose smoke tests share a file; the satellite one also runs migrate-init, so what changes the Host image counts.
           smoke_lib_re='^tests/deploy/smoke-lib\.sh$'
           satellite_re="^(contracts/|server/|satellites/|deploy/docker-compose\.yml$|deploy/docker/[^/]+\.Dockerfile$|deploy/postgres/|tests/deploy/satellite-smoke\.(sh|hcl)$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
@@ -430,7 +430,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -454,7 +454,7 @@ jobs:
 
       - name: Start the compose stack
         shell: bash
-        timeout-minutes: 10
+        timeout-minutes: 20
         env:
           NX_SMOKE_IMAGE: nx-host:smoke
         run: bash tests/deploy/host-smoke.sh

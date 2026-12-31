@@ -38,7 +38,8 @@ jobs:
   deploy:
     name: Deploy ${{ inputs.target }} ${{ inputs.version }}
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # Room for a backup, a deploy with its rollback, and the two copies of the one move from PostgreSQL 17 to 18.
+    timeout-minutes: 120
     environment: ${{ inputs.target }}
     env:
       VERSION: ${{ inputs.version }}
@@ -77,6 +78,7 @@ jobs:
       CLOUDFLARED_VERSION: ${{ vars.CLOUDFLARED_VERSION }}
       NX_ENVIRONMENT: ${{ vars.NX_ENVIRONMENT }}
       NX_WS_PORT: ${{ vars.NX_WS_PORT }}
+      NX_POSTGRES_COPY_TIMEOUT: ${{ vars.NX_POSTGRES_COPY_TIMEOUT }}
       NX_SIDECAR_PUBLIC_URL: ${{ vars.NX_SIDECAR_PUBLIC_URL }}
       NX_S3_ENDPOINT: ${{ vars.NX_S3_ENDPOINT }}
       NX_S3_PUBLIC_ENDPOINT: ${{ vars.NX_S3_PUBLIC_ENDPOINT }}
@@ -291,8 +293,8 @@ jobs:
           set -euo pipefail
           # shellcheck disable=SC2029
           ssh nx-deploy "mkdir -p -- '${DEPLOY_PATH}' '${DEPLOY_PATH}/postgres' '${DEPLOY_PATH}/backup' '${DEPLOY_PATH}/seaweedfs'"
-          scp deploy/docker-compose.yml deploy/remote-deploy.sh deploy/deploy-lib.sh "nx-deploy:${DEPLOY_PATH}/"
-          scp deploy/postgres/runtime-role.sql "nx-deploy:${DEPLOY_PATH}/postgres/"
+          scp deploy/docker-compose.yml deploy/docker-compose.postgres17.yml deploy/remote-deploy.sh deploy/deploy-lib.sh "nx-deploy:${DEPLOY_PATH}/"
+          scp deploy/postgres/runtime-role.sql deploy/postgres/upgrade.sh "nx-deploy:${DEPLOY_PATH}/postgres/"
           scp deploy/backup/check-config.sh "nx-deploy:${DEPLOY_PATH}/backup/"
           scp deploy/seaweedfs/entrypoint.sh "nx-deploy:${DEPLOY_PATH}/seaweedfs/"
 
@@ -345,7 +347,12 @@ jobs:
           # shellcheck disable=SC2029
           ssh nx-deploy "bash '${DEPLOY_PATH}/remote-deploy.sh' '${DEPLOY_PATH}' '${VERSION}' '${TARGET}' '${ENVIRONMENT_NAME}'" | tee "$log"
           key="$(sed -n 's/^Server public key: \([0-9a-f]\{64\}\)$/\1/p' "$log" | tail -n1)"
+          postgres="$(grep '^PostgreSQL: ' "$log" | tail -n1 || true)"
           rm -f "$log"
+          if [ -n "$postgres" ]; then
+            printf '\n**%s**\n' "$postgres" >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::$postgres"
+          fi
           if [ -n "$key" ]; then
             # shellcheck disable=SC2016 # the backticks are Markdown
             printf '\nServer public key: `%s`\n' "$key" >> "$GITHUB_STEP_SUMMARY"
