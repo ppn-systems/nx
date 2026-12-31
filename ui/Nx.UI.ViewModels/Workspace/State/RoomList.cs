@@ -273,6 +273,7 @@ internal sealed class RoomList : IRoomMuteStore
             LastMessageSenderId = source.LastMessageSenderId,
             IsLastMessageSenderErased = source.IsLastMessageSenderErased,
             LastMessagePreview = source.LastMessagePreview,
+            IsLastMessageFileRemoved = source.IsLastMessageFileRemoved,
             LastMessageSenderPrefix = source.LastMessageSenderPrefix,
             LastActivityAtUtc = source.LastActivityAtUtc,
         };
@@ -739,6 +740,7 @@ internal sealed class RoomList : IRoomMuteStore
             IsLastMessageSenderErased = false,
             LastMessageSenderPrefix = string.Empty,
             LastMessagePreview = string.Empty,
+            IsLastMessageFileRemoved = false,
             LastMessageExpiresAtUtc = null,
         };
 
@@ -775,6 +777,7 @@ internal sealed class RoomList : IRoomMuteStore
                     ? loc.Get("PreviewInternalNotePrefix")
                     : IsFromNoMember(last) ? string.Empty : RoomPreviewText.SenderPrefix(last.IsMine, last.SenderName, loc),
                 LastMessagePreview = last.IsRecalled ? loc.Get("MessageRecalledShort") : MessageBodyDisplay.Resolve(last.Body, room.ExternalChannel, loc),
+                IsLastMessageFileRemoved = false,
                 LastActivityAtUtc = last.CreatedAtUtc,
             };
         }
