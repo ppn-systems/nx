@@ -44,10 +44,10 @@ These test files in `tests/server/Nx.Application.Tests` are pinned to the migrat
 
 | File | What to change |
 |:--|:--|
-| `BaselineSchemaMigrationTests.cs` | the list of embedded script names |
-| `SqlMigrationRunnerHistoryIntegrationTests.cs` | the list of applied versions |
+| `Persistence/Migrations/BaselineSchemaMigrationTests.cs` | the list of embedded script names |
+| `Persistence/Migrations/SqlMigrationRunnerHistoryIntegrationTests.cs` | the list of applied versions |
 | `Snapshots/schema-catalog.txt` | replace with the text the failing `SchemaCatalogSnapshotTests` prints between its BEGIN and END markers (needs Docker; without it, say so and let CI print it) |
-| `OrganizationRenameMigrationIntegrationTests.cs` | the policy count, when the script adds a tenant table |
+| `Persistence/Migrations/OrganizationRenameMigrationIntegrationTests.cs` | the policy count, when the script adds a tenant table |
 
 ## How migrations reach a database
 

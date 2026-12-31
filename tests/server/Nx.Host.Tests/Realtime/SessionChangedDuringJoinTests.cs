@@ -21,6 +21,7 @@ using Nx.Domain.Identity;
 using Nx.Handlers.Identity;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
+using Nx.Host.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.Host.Tests.Realtime;
