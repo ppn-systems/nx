@@ -3,13 +3,19 @@
 
 using System;
 using System.Net.Http;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.Web.HtmlRendering;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
+using Nx.Web.Layout;
 using Nx.Web.ViewModels.Session;
 using NSubstitute;
 using Xunit;
@@ -230,6 +236,37 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
         Assert.False(admin.CanShowPrivacyNotice);
         Assert.Equal(OpStatus.Invalid, await admin.AcknowledgePrivacyNoticeAsync());
         _ = session.Compliance.DidNotReceive().AcknowledgePrivacyNoticeAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task Form_OffersAcceptanceOnlyForTheTextThePortalCarries(int offset, bool offered)
+    {
+        ISocketSession session = this.QueueSignIn(mustChange: false, acknowledged: 0);
+        _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<PrivacyNoticeStatusSnapshot?>(new PrivacyNoticeStatusSnapshot(PrivacyNoticeText.Version + offset, 0)));
+        AdminSession admin = this.Create();
+        await admin.StartAsync();
+        _ = await admin.SignInAsync("acme", "o@acme.vn", "secret", remember: true);
+
+        ServiceCollection services = PortalPageHarness.Services(admin, this._time, new FixedNavigation(), new RecordingJs());
+        _ = services.AddSingleton(new Nx.Web.Services.PortalBrand());
+        ServiceProvider provider = services.BuildServiceProvider();
+        await using ConfiguredAsyncDisposable provided = provider.ConfigureAwait(true);
+        HtmlRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>());
+        await using ConfiguredAsyncDisposable rendering = renderer.ConfigureAwait(true);
+        string page = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            HtmlRootComponent root = await renderer.RenderComponentAsync<PrivacyNoticeForm>().ConfigureAwait(true);
+            await root.QuiescenceTask.ConfigureAwait(true);
+            return root.ToHtmlString();
+        }).ConfigureAwait(true);
+
+        Assert.Equal(offered, page.Contains("id=\"pn-accept\"", StringComparison.Ordinal));
+        Assert.Equal(offered, page.Contains("id=\"pn-continue\"", StringComparison.Ordinal));
+        Assert.Equal(!offered, page.Contains("id=\"pn-reload\"", StringComparison.Ordinal));
+        Assert.Contains("id=\"pn-sign-out\"", page, StringComparison.Ordinal);
     }
 
     private AdminSession Create() => this.Create(this.Factory, this._time);
