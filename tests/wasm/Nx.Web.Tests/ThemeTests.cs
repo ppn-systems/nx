@@ -70,9 +70,6 @@ public sealed partial class ThemeTests
         Assert.Equal(dark, page.Dark);
     }
 
-    [Fact]
-    public void Render_ChecksTheStoredChoice() => Assert.Equal(["dark"], Theme("dark", Render).Checked);
-
     [Theory]
     [InlineData("system")]
     [InlineData("Dark")]

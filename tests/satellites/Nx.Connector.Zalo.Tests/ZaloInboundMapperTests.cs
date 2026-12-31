@@ -67,6 +67,7 @@ public sealed class ZaloInboundMapperTests
         Assert.Equal("chào bạn", payload.Text);
         Assert.Equal(InboundEventPayload.CurrentVersion, payload.V);
         Assert.Equal("m-42", payload.MessageId);
+        Assert.Equal("cli-m-42", payload.ClientMessageId);
         Assert.Equal(1700000000000L, payload.TimestampMs);
         Assert.Equal("msg:m-42", ZaloInboundMapper.ProviderEventKey(message));
         Assert.Equal("chat.photo", Assert.Single(payload.Attachments!).Type);

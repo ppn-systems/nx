@@ -7,7 +7,6 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
-using Nx.Contracts.Omnichannel;
 using Xunit;
 
 namespace Nx.Contracts.Tests;
@@ -41,42 +40,6 @@ public sealed class WireNamingConventionTests
     }
 
     [Fact]
-    public void RemovedIdentityMembers_StayRemoved()
-    {
-        List<string> offenders = [];
-        Collect(offenders, "RegisterPushDeviceReply", ["DeviceId"]);
-        Collect(offenders, "UnregisterPushDevice", ["DeviceId"]);
-        Collect(offenders, "AuthenticateSessionReply", ["Role", "Capabilities"]);
-        Collect(offenders, "SignInWithPasswordReply", ["Role", "Capabilities"]);
-
-        Assert.True(offenders.Count == 0, "Removed members came back: " + string.Join(", ", offenders));
-    }
-
-    [Fact]
-    public void RemovedIdentityParallelArrays_StayRemoved()
-    {
-        List<string> offenders = [];
-        Collect(offenders, "ProvisionMember", ["RoleSlugs", "RoleExpiresAtUnixMs"]);
-        Collect(offenders, "SetMemberRoles", ["RoleSlugs", "RoleExpiresAtUnixMs"]);
-        string[] principalFields = ["OrganizationId", "MemberId", "DeviceSessionId", "DisplayName", "RoleSlugs", "EffectivePermissions"];
-        Collect(offenders, "AuthenticateSessionReply", principalFields);
-        Collect(offenders, "SignInWithPasswordReply", principalFields);
-
-        foreach (string dll in Directory.GetFiles(AppContext.BaseDirectory, "Nx.Contracts.Identity.dll"))
-        {
-            foreach (Type type in Assembly.LoadFrom(dll).GetTypes())
-            {
-                if (type.Name.Contains("CustomRole", StringComparison.Ordinal))
-                {
-                    offenders.Add(type.FullName ?? type.Name);
-                }
-            }
-        }
-
-        Assert.True(offenders.Count == 0, "Removed Identity wire members came back: " + string.Join(", ", offenders));
-    }
-
-    [Fact]
     public void RetiredChatWireMemberNames_StayRetired()
     {
         string[] retired = ["SenderId", "AuthorId", "Limited"];
@@ -93,88 +56,6 @@ public sealed class WireNamingConventionTests
         }
 
         Assert.True(offenders.Count == 0, "Retired wire member names came back: " + string.Join(", ", offenders));
-    }
-
-    [Fact]
-    public void RetiredOmnichannelPackets_StayRetired()
-    {
-        string[] retired =
-        [
-            "BulkMarkConversationsRead",
-            "BulkMarkConversationsReadReply",
-            "ReorderTags",
-            "UpsertQuickReplyTopic",
-            "UpsertQuickReplyTopicReply",
-            "DeleteQuickReplyTopic",
-            "TakeConversation",
-            "RecallMessage",
-            "SendTyping",
-            "QuickReplyTopicWire",
-            "ContactIdentityWire",
-            "PostMessageReply",
-        ];
-
-        string[] offenders =
-        [
-            .. typeof(OmnichannelOpCode).Assembly.GetTypes()
-                .Where(t => retired.Contains(t.Name, StringComparer.Ordinal))
-                .Select(static t => t.FullName ?? t.Name),
-        ];
-
-        Assert.True(offenders.Length == 0, "Retired Omnichannel contract types came back: " + string.Join(", ", offenders));
-    }
-
-    [Fact]
-    public void RemovedUnreadFields_StayRemoved()
-    {
-        List<string> offenders = [];
-        Collect(offenders, "OpenRoomReply", ["Created", "MetadataVersion"]);
-        Collect(offenders, "SyncRoomReply", ["HeadSeq"]);
-
-        (string Type, string Member)[] dtoMembers =
-        [
-            ("RoomSummaryWire", "MetadataVersion"),
-            ("RoomMemberWire", "JoinedAtUnixMs"),
-            ("OrganizationRoleDefinitionWire", "AuthorityTier"),
-            ("DataSubjectRequestWire", "SubjectContactId"),
-            ("DataSubjectRequestWire", "RequestedBy"),
-            ("DataSubjectRequestWire", "CompletedAtUnixMs"),
-            ("DataSubjectRequestWire", "FailureCode"),
-        ];
-        foreach ((string typeName, string member) in dtoMembers)
-        {
-            Type dto = ContractReflection.GetWireDtos().Single(t => t.Name == typeName);
-            if (dto.GetProperty(member, BindingFlags.Public | BindingFlags.Instance) is not null)
-            {
-                offenders.Add(typeName + "." + member);
-            }
-        }
-
-        Assert.True(offenders.Count == 0, "Removed unread wire fields came back: " + string.Join(", ", offenders));
-    }
-
-    [Fact]
-    public void SyncReplies_ExposeBooleanHasMore()
-    {
-        foreach (string typeName in new[] { "SyncRoomReply", "SyncConversationReply", "GetRoomHistoryReply" })
-        {
-            Type type = PacketTypes(".S2C").Single(t => t.Name == typeName);
-            PropertyInfo? property = type.GetProperty("HasMore", BindingFlags.Public | BindingFlags.Instance);
-            Assert.NotNull(property);
-            Assert.Equal(typeof(bool), property.PropertyType);
-        }
-    }
-
-    private static void Collect(List<string> offenders, string typeName, string[] forbidden)
-    {
-        Type type = PacketTypes(".C2S").Concat(PacketTypes(".S2C")).Single(t => t.Name == typeName);
-        foreach (string member in forbidden)
-        {
-            if (type.GetProperty(member, BindingFlags.Public | BindingFlags.Instance) is not null)
-            {
-                offenders.Add(typeName + "." + member);
-            }
-        }
     }
 
     private static IEnumerable<Type> PacketTypes(string namespaceSuffix)

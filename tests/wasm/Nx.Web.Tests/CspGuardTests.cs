@@ -57,40 +57,17 @@ public sealed partial class CspGuardTests
         }
     }
 
+    // One policy line in the whole file, compared whole: a second, looser one under a path block fails here too.
     [Fact]
-    public void Headers_CspKeepsSameOriginStyleAndNoUnsafeInline()
+    public void Headers_CspIsExactlyTheDecidedPolicy()
     {
-        string headers = PortalAssets.ReadWwwroot("_headers");
+        string line = Assert.Single(
+            PortalAssets.ReadWwwroot("_headers").Split('\n'),
+            static line => line.Contains("Content-Security-Policy", StringComparison.OrdinalIgnoreCase));
 
-        Assert.Contains("style-src 'self';", headers, StringComparison.Ordinal);
-        Assert.Contains("img-src 'self' data:", headers, StringComparison.Ordinal);
-        Assert.Contains("manifest-src 'self'", headers, StringComparison.Ordinal);
-        Assert.DoesNotContain("unsafe-inline", headers, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Headers_ConnectSrc_IsExactlyTheDecidedString()
-    {
-        string headers = PortalAssets.ReadWwwroot("_headers");
-        Match directive = ConnectSrcDirective().Match(headers);
-
-        Assert.True(directive.Success, "connect-src directive missing");
-        Assert.Equal("connect-src 'self' wss: ws://localhost:*", directive.Value.TrimEnd());
-        Assert.DoesNotContain("http:", directive.Value, StringComparison.Ordinal);
-        Assert.DoesNotContain("https:", directive.Value, StringComparison.Ordinal);
-        Assert.DoesNotContain(" * ", directive.Value + " ", StringComparison.Ordinal);
-        Assert.DoesNotContain(" ws: ", directive.Value + " ", StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Headers_OtherDirectivesUnchanged()
-    {
-        string headers = PortalAssets.ReadWwwroot("_headers");
-
-        Assert.Contains(
+        Assert.Equal(
             "Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:*; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'",
-            headers,
-            StringComparison.Ordinal);
+            line.Trim());
     }
 
     [Fact]
@@ -106,15 +83,6 @@ public sealed partial class CspGuardTests
     }
 
     [Fact]
-    public void Headers_CspStillAllowsWasmCompilationOnly()
-    {
-        string headers = PortalAssets.ReadWwwroot("_headers");
-
-        Assert.Contains("script-src 'self' 'wasm-unsafe-eval'", headers, StringComparison.Ordinal);
-        Assert.DoesNotContain("'unsafe-eval'", headers, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void NoThirdPartyHostsInWwwroot()
     {
         foreach (string name in new[] { "index.html", "manifest.webmanifest" })
@@ -126,9 +94,6 @@ public sealed partial class CspGuardTests
             }
         }
     }
-
-    [GeneratedRegex(@"connect-src ([^;\r\n]*)")]
-    private static partial Regex ConnectSrcDirective();
 
     [GeneratedRegex(@"<script\b[^>]*>")]
     private static partial Regex ScriptTag();

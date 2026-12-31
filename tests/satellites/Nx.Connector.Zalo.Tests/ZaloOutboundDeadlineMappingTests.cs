@@ -124,19 +124,6 @@ public sealed class ZaloOutboundDeadlineMappingTests
         return default!;
     }
 
-    private static async Task WrapVoidAsync(TaskCompletionSource began, CancellationToken ct)
-    {
-        _ = began.TrySetResult();
-        try
-        {
-            await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException oce)
-        {
-            throw Wrap("http", oce);
-        }
-    }
-
     private static Exception Wrap(string kind, Exception inner) => kind switch
     {
         "http" => new HttpRequestException("wrapped", inner),
