@@ -4,8 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -110,8 +108,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
     {
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-host-omni-routing-tests-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
         _organization = OrganizationId.NewVersion7();
         _owner = MemberId.NewVersion7();
@@ -140,7 +136,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         _omniStore.Routing = _routingStore;
 
         ConnectionAuthThrottle authThrottle = new();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -151,8 +147,8 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
         };
 
         AudienceResolver audience = new(_omniStore, _routingStore);
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             NullLogger.Instance,
             realtime =>
             {
@@ -198,9 +194,8 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 presence,
                 NullLoggerFactory.Instance),
             omniAudienceResolver: audience,
-            omniNotifiersCreated: created => _notifiers = created);
+            omniNotifiersCreated: created => _notifiers = created)).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -764,15 +759,6 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                 Action = AuditAction.MemberProvisioned,
                 CreatedAt = now,
             }).ConfigureAwait(false);
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 
     /// <summary>Records which of the two conversation pushes one client got for one conversation.</summary>

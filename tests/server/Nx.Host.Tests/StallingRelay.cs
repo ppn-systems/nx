@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,7 +17,7 @@ namespace Nx.Host.Tests;
 /// </summary>
 internal sealed class StallingRelay : IDisposable
 {
-    private readonly HttpListener _listener = new();
+    private readonly HttpListener _listener;
     private readonly Uri _upstream;
     private readonly Lock _lock = new();
     private readonly List<int> _held = [];
@@ -28,15 +27,8 @@ internal sealed class StallingRelay : IDisposable
     public StallingRelay(Uri upstream)
     {
         _upstream = upstream;
-        using (TcpListener probe = new(IPAddress.Loopback, 0))
-        {
-            probe.Start();
-            this.Uri = new Uri($"ws://127.0.0.1:{((IPEndPoint)probe.LocalEndpoint).Port}/ws/");
-            probe.Stop();
-        }
-
-        _listener.Prefixes.Add($"http://127.0.0.1:{this.Uri.Port}/ws/");
-        _listener.Start();
+        _listener = TestHost.Listen(out ushort port);
+        this.Uri = new Uri($"ws://127.0.0.1:{port}/ws/");
         _ = this.AcceptAsync();
     }
 

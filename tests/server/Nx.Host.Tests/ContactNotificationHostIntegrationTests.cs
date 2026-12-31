@@ -4,11 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Contracts.Common;
@@ -21,7 +18,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Storage;
-using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
@@ -68,9 +64,7 @@ public sealed class ContactNotificationHostIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task StartingTheHost_PublishesAContactWhosePictureAConnectorStored()
     {
-        using CancellationTokenSource stop = new(TimeSpan.FromMinutes(2));
-        ushort port = FreeTcpPort();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -79,10 +73,11 @@ public sealed class ContactNotificationHostIntegrationTests : IAsyncLifetime
             CertificatePath = Path.Combine(_tempDir, "host.cert"),
             PostgresConnectionString = _postgres.GetConnectionString(),
         };
-        Task host = PostgresHost.RunAsync(options, NullLoggerFactory.Instance, NullLogger.Instance, stop);
+        (Task host, Uri uri, CancellationTokenSource stop) = await TestHost.RunAsync(Options, TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        using CancellationTokenSource stopped = stop;
         try
         {
-            SocketSession session = await ConnectAsync(new Uri($"ws://127.0.0.1:{port}/ws/"), host, stop.Token).ConfigureAwait(true);
+            SocketSession session = await ConnectAsync(uri, host, stop.Token).ConfigureAwait(true);
             await using (session.ConfigureAwait(true))
             {
                 (OrganizationId organization, Guid account) = await this.SeedAsync().ConfigureAwait(true);
@@ -265,12 +260,5 @@ public sealed class ContactNotificationHostIntegrationTests : IAsyncLifetime
 
             await Task.Delay(100, ct).ConfigureAwait(false);
         }
-    }
-
-    private static ushort FreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        return (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
     }
 }
