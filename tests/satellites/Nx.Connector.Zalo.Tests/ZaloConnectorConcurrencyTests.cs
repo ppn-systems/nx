@@ -435,15 +435,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         }
 
         // A send is signalled only for an account that has a session and is stored as active.
-        async Task SendableAsync()
-        {
-            while (!list.All(entry => _registry!.CanSend(entry.Item2)))
-            {
-                await Task.Yield();
-            }
-        }
-
-        await SendableAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => list.All(entry => _registry!.CanSend(entry.Item2))).ConfigureAwait(true);
     }
 
     private Task StartListener()
