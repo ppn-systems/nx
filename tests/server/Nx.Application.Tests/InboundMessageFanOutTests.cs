@@ -237,6 +237,7 @@ public sealed class InboundMessageFanOutTests
         Assert.DoesNotContain(ContactName, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(ContactPhone, entry.Message, StringComparison.Ordinal);
         Assert.DoesNotContain("900 000 123", entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("900000123", LogPrivacy.StripIdentifiers(entry.Message).Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.False(LogPrivacy.ContainsDigitRun(entry.Message, 9), "Log message holds a phone-like digit run: " + LogPrivacy.StripIdentifiers(entry.Message));
     }
 
