@@ -148,4 +148,26 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
             },
             null,
             ct);
+
+    public Task PublishChannelPollActionFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid clientRequestId,
+        ChannelPollActionKind kind,
+        ChannelPollActionStatus outcome,
+        CancellationToken ct)
+        => _sender.ToMemberAsync<ChannelPollActionFinishedEvent, (Guid ClientRequestId, ChannelPollActionKind Kind, ChannelPollActionStatus Outcome)>(
+            RealtimeOperation.ChannelPollActionFinished,
+            organizationId,
+            requestedByMemberId,
+            static () => PacketFactory<ChannelPollActionFinishedEvent>.Acquire(),
+            (clientRequestId, kind, outcome),
+            static (packet, result) =>
+            {
+                packet.ClientRequestId = result.ClientRequestId;
+                packet.Kind = result.Kind;
+                packet.Outcome = result.Outcome;
+            },
+            null,
+            ct);
 }

@@ -334,6 +334,14 @@
 0x4107 Nx.Contracts.Omnichannel.Deals.C2S.ReorderDealPipelines | 0:PipelineIds:Guid[]
 0x4110 Nx.Contracts.Omnichannel.Polls.C2S.RefreshChannelPoll | 0:ConversationId:Guid | 1:MessageId:Guid
 0x4111 Nx.Contracts.Omnichannel.Polls.S2C.RefreshChannelPollReply | 0:Status:OpStatus | 1:CommandId:Guid | 2:Poll:ChannelPollWire
+0x4112 Nx.Contracts.Omnichannel.Polls.C2S.VoteChannelPoll | 0:ClientRequestId:Guid | 1:ConversationId:Guid | 2:MessageId:Guid | 3:Version:Int32 | 4:Positions:Int32[]
+0x4113 Nx.Contracts.Omnichannel.Polls.S2C.VoteChannelPollReply | 0:Status:OpStatus | 1:Poll:ChannelPollWire
+0x4114 Nx.Contracts.Omnichannel.Polls.C2S.CreateChannelPoll | 0:ClientRequestId:Guid | 1:ConversationId:Guid | 2:Question:String | 3:Options:String[] | 4:Multiple:Boolean | 5:Anonymous:Boolean
+0x4115 Nx.Contracts.Omnichannel.Polls.S2C.CreateChannelPollReply | 0:Status:OpStatus
+0x4116 Nx.Contracts.Omnichannel.Polls.C2S.EndChannelPoll | 0:ClientRequestId:Guid | 1:ConversationId:Guid | 2:MessageId:Guid
+0x4117 Nx.Contracts.Omnichannel.Polls.S2C.EndChannelPollReply | 0:Status:OpStatus
+0x4118 Nx.Contracts.Omnichannel.Polls.C2S.GetChannelPollAction | 0:ClientRequestId:Guid
+0x4119 Nx.Contracts.Omnichannel.Polls.S2C.GetChannelPollActionReply | 0:Status:OpStatus | 1:Kind:ChannelPollActionKind | 2:ActionStatus:ChannelPollActionStatus
 0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:DisplayName:String | 5:Failure:QrLoginFailure
 0x4801 Nx.Contracts.Omnichannel.Accounts.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
 0x4802 Nx.Contracts.Omnichannel.Messages.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire
@@ -352,6 +360,7 @@
 0x4819 Nx.Contracts.Omnichannel.FollowUps.S2C.FollowUpDueEvent | 0:FollowUp:FollowUpWire
 0x4820 Nx.Contracts.Omnichannel.Polls.S2C.ChannelPollChangedEvent | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Poll:ChannelPollWire
 0x4821 Nx.Contracts.Omnichannel.Polls.S2C.ChannelPollReadFinishedEvent | 0:CommandId:Guid | 1:Outcome:ChannelPollReadOutcome
+0x4822 Nx.Contracts.Omnichannel.Polls.S2C.ChannelPollActionFinishedEvent | 0:ClientRequestId:Guid | 1:Kind:ChannelPollActionKind | 2:Outcome:ChannelPollActionStatus
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
 0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid

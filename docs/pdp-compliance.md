@@ -41,6 +41,9 @@ Verify: an operator whose core business is processing personal data is reported 
 - **Retention:** as long as the message. A recall hides the poll and keeps it, like the message's text; the retention purge deletes no customer message. A legal hold keeps it.
 - **Erasure and export:** erasing a contact clears the option texts, counts and choices with the message's text. A group sender's export holds the option texts of the polls that sender created.
 - Logs, audit rows, push payloads and command results carry ids and codes only, never the question or an option.
+- **Acting on a poll:** an agent may vote, end and create one. Each act is stored as who asked, the account, the conversation, its kind, its status and its times: no question, option or choice. A create's command holds the question and the options only until it ends, then they are overwritten. The poll also keeps who in Nx created it and who voted last.
+- **Retention of acts:** 90 days, by the retention purge. A legal hold keeps them.
+- **Export and erasure of acts:** a member's export lists that member's acts (kind, status, time). Erasing a member keeps the rows, which then point to the anonymised member.
 
 ## Connector commands
 

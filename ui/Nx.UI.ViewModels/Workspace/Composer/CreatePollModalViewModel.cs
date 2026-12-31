@@ -11,6 +11,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Models;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Workspace.Timeline;
 
 namespace Nx.UI.ViewModels.Workspace.Composer;
 
@@ -29,6 +30,11 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
 
     // One per opening, so a retry after an unanswered request cannot make a second poll.
     private Guid _clientMessageId;
+
+    // Set while the form is for a poll of a platform's group.
+    private Func<NewChannelPoll, Task<ChannelPollActResult>>? _channelSubmit;
+    private Action<string>? _tell;
+    private string _platform = string.Empty;
 
     // What was sent under that id. An edited form is another poll, so it is sent under a new one.
     private string? _sentContent;
@@ -88,6 +94,12 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
     /// <summary>True when fewer than <see cref="ComposerLimits.MaxPollOptions"/> options exist.</summary>
     public bool CanAddOption => this.Options.Count < ComposerLimits.MaxPollOptions;
 
+    /// <summary>Whether the poll goes to a platform's group, which has no end time.</summary>
+    public bool IsChannel => _channelSubmit is not null;
+
+    /// <summary>Said above the button of such a poll; empty for an internal one.</summary>
+    public string ChannelNoticeText => this.IsChannel ? _loc.Format("ChannelPollCreateNotice", _platform) : string.Empty;
+
     /// <summary>True when a question and at least 2 non-empty, different options are filled.</summary>
     public bool CanCreate
     {
@@ -113,6 +125,31 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
     /// <summary>Opens the poll modal with 2 blank choices.</summary>
     public void Open()
     {
+        _channelSubmit = null;
+        _tell = null;
+        this.Reset();
+        _submit = _bindSubmit();
+        this.IsOpen = true;
+    }
+
+    /// <summary>Opens the form for a poll of a platform's group.</summary>
+    /// <param name="submit">Sends it to the conversation the form was opened in.</param>
+    /// <param name="platform">The platform's name.</param>
+    /// <param name="tell">Shows an outcome once the form is gone.</param>
+    internal void OpenForChannel(Func<NewChannelPoll, Task<ChannelPollActResult>> submit, string platform, Action<string> tell)
+    {
+        _channelSubmit = submit;
+        _tell = tell;
+        _platform = platform;
+        _submit = null;
+        this.Reset();
+        this.IsOpen = true;
+    }
+
+    private void Reset()
+    {
+        this.OnPropertyChanged(nameof(this.IsChannel));
+        this.OnPropertyChanged(nameof(this.ChannelNoticeText));
         this.Question = string.Empty;
         this.Options.ReplaceAll(
         [
@@ -129,8 +166,6 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
         this.NotifyValidity();
         _clientMessageId = Guid.CreateVersion7();
         _sentContent = null;
-        _submit = _bindSubmit();
-        this.IsOpen = true;
     }
 
     [RelayCommand]
@@ -157,6 +192,12 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmCreateAsync()
     {
+        if (this.CanCreate && _channelSubmit is { } send)
+        {
+            await this.SendChannelPollAsync(send).ConfigureAwait(true);
+            return;
+        }
+
         if (!this.CanCreate || _submit is not { } submit)
         {
             return;
@@ -191,6 +232,35 @@ public sealed partial class CreatePollModalViewModel : ObservableObject
         else
         {
             this.ErrorText = _loc.PollCreateFailed;
+        }
+    }
+
+    // Sent once. Done and unknown close the form, so that a second press cannot make a second poll by accident.
+    private async Task SendChannelPollAsync(Func<NewChannelPoll, Task<ChannelPollActResult>> send)
+    {
+        Guid opening = _clientMessageId;
+        Action<string>? tell = _tell;
+        string platform = _platform;
+        this.ErrorText = string.Empty;
+        ChannelPollActResult result = await send(new NewChannelPoll(this.Question.Trim(), this.FilledOptions(), this.IsMultiple, this.IsAnonymous))
+            .ConfigureAwait(true);
+        bool shown = this.IsOpen && opening == _clientMessageId;
+        if (result is ChannelPollActResult.Done or ChannelPollActResult.Unknown)
+        {
+            if (shown)
+            {
+                this.IsOpen = false;
+            }
+
+            tell?.Invoke(result == ChannelPollActResult.Done ? _loc.Get("ChannelPollCreateDone") : _loc.Get("ChannelPollCreateUnknown"));
+        }
+        else if (shown)
+        {
+            this.ErrorText = ChannelPollActText.Of(_loc, result, platform);
+        }
+        else
+        {
+            tell?.Invoke(ChannelPollActText.Of(_loc, result, platform));
         }
     }
 

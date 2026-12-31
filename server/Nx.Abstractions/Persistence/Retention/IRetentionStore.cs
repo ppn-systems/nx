@@ -50,6 +50,12 @@ public interface IRetentionStore
     Task<int> PurgeConnectorCommandsAsync(OrganizationId organizationId, DateTimeOffset expiredBefore, int limit, CancellationToken ct = default);
 
     /// <summary>
+    /// Deletes up to <paramref name="limit"/> rows of the ledger of poll acts asked for before <paramref name="createdBefore"/>,
+    /// oldest first, skipping rows locked by another transaction; returns the number deleted.
+    /// </summary>
+    Task<int> PurgePollActionsAsync(OrganizationId organizationId, DateTimeOffset createdBefore, int limit, CancellationToken ct = default);
+
+    /// <summary>
     /// Deletes up to <paramref name="limit"/> push registrations invalidated before <paramref name="invalidatedBefore"/>, skipping rows
     /// locked by another transaction; an active registration is never deleted. Returns the number deleted.
     /// </summary>
