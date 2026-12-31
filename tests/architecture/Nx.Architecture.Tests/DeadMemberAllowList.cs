@@ -168,23 +168,6 @@ internal static class DeadMemberAllowList
         ["Nx.UI.ViewModels.Workspace.RoomStateCache.Time"] = "The workspace sets the clock; the getter pairs with KeptMessages.Time.",
         ["Nx.Web.ViewModels.Configuration.ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
         ["Nx.Web.ViewModels.Screens.MembersScreen.Check"] = "The page writes it from the address; the screen filters on its own field.",
-        ["Nx.Socket.Identity.StaffFile.ContentType"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFile.ContractRowId"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFile.CreatedAtUnixMs"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFile.EventRowId"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFile.Name"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFile.SizeBytes"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFile.UploaderName"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFile.Version"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileLink.Status"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileLink.Url"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileList.Files"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileList.StoreEncrypts"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileUpload.ContentType"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileUpload.Headers"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileUpload.ObjectId"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileUpload.Status"] = "used by the files tab of a later prompt",
-        ["Nx.Socket.Identity.StaffFileUpload.Url"] = "used by the files tab of a later prompt",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)
@@ -207,8 +190,5 @@ internal static class DeadMemberAllowList
         ["Nx.Domain.Storage.StorageObjectStatus.PendingDelete"] = "Value of a stored column, written and matched by SQL as a number.",
         ["Nx.Domain.Storage.StorageObjectStatus.Recalled"] = "Value of a stored column, written and matched by SQL as a number.",
         ["Nx.Socket.Sessions.Protection.SecretScheme.None"] = "Zero value of the scheme byte in a stored secret; a file without a scheme reads as this.",
-        ["Nx.Contracts.Identity.StaffRecords.StaffFileKind.Degree"] = "used by the files tab of a later prompt",
-        ["Nx.Contracts.Identity.StaffRecords.StaffFileKind.HealthCertificate"] = "used by the files tab of a later prompt",
-        ["Nx.Contracts.Identity.StaffRecords.StaffFileKind.Other"] = "used by the files tab of a later prompt",
     };
 }

@@ -143,6 +143,11 @@ public abstract class CrmHarness : IAsyncLifetime
         }
     }
 
+    /// <summary>Gets or sets the script's side of a transfer and where files go. Set before signing in.</summary>
+    internal IFileTransfer Transfer { get; set; } = Substitute.For<IFileTransfer>();
+
+    internal StorageOptions Storage { get; set; } = new();
+
     private ISocketSession NewSession(string[] permissions)
     {
         ISocketSession session = SessionFactoryFake.NewSession();
@@ -164,8 +169,8 @@ public abstract class CrmHarness : IAsyncLifetime
         _ = services.AddSingleton<NavigationManager>(this.Navigation);
         _ = services.AddSingleton<INavigationInterception>(this.Navigation);
         _ = services.AddSingleton<CrmViewState>();
-        _ = services.AddSingleton(Substitute.For<IFileTransfer>());
-        _ = services.AddSingleton(new StorageOptions());
+        _ = services.AddSingleton(this.Transfer);
+        _ = services.AddSingleton(this.Storage);
         ChannelAccountsScreen channels = new(() => this.Admin.ChannelAccounts, this.Admin.Can, this.Time);
         this._channels.Add(channels);
         _ = services.AddSingleton(channels);
