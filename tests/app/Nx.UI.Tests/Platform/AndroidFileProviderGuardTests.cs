@@ -5,8 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Xml.Linq;
+using Nx.Contracts.Tests;
 using Xunit;
-using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Platform;
 
@@ -56,5 +56,5 @@ public sealed class AndroidFileProviderGuardTests
     private static IEnumerable<string> Entries(XDocument paths)
         => paths.Root!.Elements().Select(entry => entry.Name.LocalName + ":" + (string?)entry.Attribute("path"));
 
-    private static string HeadDirectory() => Path.Combine(RepositoryFolder.Root, "app", "Nx.Android");
+    private static string HeadDirectory() => RepositoryFiles.PathOf("app/Nx.Android");
 }

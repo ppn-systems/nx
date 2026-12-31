@@ -19,6 +19,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\..\contracts\Nx.Contracts.Tests\RepositoryFiles.cs" Link="Fixtures\RepositoryFiles.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\..\app\Nx.Desktop\Nx.Desktop.csproj" />
         <ProjectReference Include="..\..\..\installer\Nx.Install\Nx.Install.csproj" />
         <ProjectReference Include="..\..\..\app\Nx.Shell\Nx.Shell.csproj" />
@@ -29,6 +33,14 @@
         <ProjectReference Include="..\..\..\ui\Nx.UI.Showcase\Nx.UI.Showcase.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.Storage\Nx.UI.Storage.csproj" />
         <ProjectReference Include="..\..\..\ui\Nx.UI.ViewModels\Nx.UI.ViewModels.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- What the tests read outside the project's references: scripts/ci-select.py selects by it, RepositoryFiles enforces it. -->
+        <ReadsAtRunTime Include="..\..\..\app\Nx.Android\" />
+        <ReadsAtRunTime Include="..\..\..\app\Nx.iOS\" />
+        <ReadsAtRunTime Include="..\..\..\brands\" />
+        <ReadsAtRunTime Include="..\..\contracts\Nx.Contracts.Tests\c2s-bounds.v1.txt" />
     </ItemGroup>
 
 </Project>

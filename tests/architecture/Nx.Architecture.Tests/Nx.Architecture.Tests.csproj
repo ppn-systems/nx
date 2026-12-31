@@ -42,4 +42,17 @@
         <ProjectReference Include="..\..\..\wasm\Nx.Web\Nx.Web.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+        <!-- What these tests read of files that no project owns. scripts/ci-select.py runs them for every change but of documentation. -->
+        <ReadsAtRunTime Include="..\..\..\.dockerignore" />
+        <ReadsAtRunTime Include="..\..\..\.github\dependabot.yml" />
+        <ReadsAtRunTime Include="..\..\..\.github\release-drafter.yml" />
+        <ReadsAtRunTime Include="..\..\..\.github\workflows\" />
+        <ReadsAtRunTime Include="..\..\..\deploy\" />
+        <ReadsAtRunTime Include="..\..\..\docs\deploy\" />
+        <ReadsAtRunTime Include="..\..\..\installer\msi\" />
+        <ReadsAtRunTime Include="..\..\..\scripts\" />
+        <ReadsAtRunTime Include="..\..\deploy\" />
+    </ItemGroup>
+
 </Project>

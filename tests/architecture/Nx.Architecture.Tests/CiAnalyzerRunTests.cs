@@ -21,6 +21,7 @@ public sealed partial class CiAnalyzerRunTests
 {
     private const string Solution = "tests/Nx.Tests.slnx";
     private const string SwitchedByTheMatrix = "      RunAnalyzers: ${{ matrix.analyzers }}\n";
+    private const string AffectedOnly = "'$(NX_ANALYZE)' != '' and !$(NX_ANALYZE.Contains(';$(MSBuildProjectName);'))";
 
     private static readonly string[] s_mobileHeads = ["app/Nx.Android/Nx.Android.csproj", "app/Nx.iOS/Nx.iOS.csproj"];
 
@@ -71,6 +72,8 @@ public sealed partial class CiAnalyzerRunTests
             """
                     env:
                       PROJECTS: ${{ matrix.build || matrix.projects }}
+                      # A pull request analyzes what it can break (Directory.Build.props); empty analyzes every project.
+                      NX_ANALYZE: ${{ needs.changes.outputs.analyze }}
                     run: |
                       set -euo pipefail
                       for p in $PROJECTS; do
@@ -124,10 +127,17 @@ public sealed partial class CiAnalyzerRunTests
         List<string> off = [.. CommittableFiles.All()
             .Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets")
             .SelectMany(static file => XDocument.Load(Path.Combine(RepositoryLayout.Root, file)).Descendants()
-                .Where(static element => s_switches.Contains(element.Name.LocalName, StringComparer.OrdinalIgnoreCase)
+                .Where(element => s_switches.Contains(element.Name.LocalName, StringComparer.OrdinalIgnoreCase)
+                    && !(file == "Directory.Build.props" && (string?)element.Parent!.Attribute("Condition") == AffectedOnly)
                     && !string.Equals(element.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase))
                 .Select(element => $"{file}: {element.Name.LocalName} is '{element.Value.Trim()}'"))];
         Assert.Empty(off);
+        // The one condition that does turn them off, for a project a pull request cannot break, stands there once.
+        Assert.Equal(["Directory.Build.props"], CommittableFiles.All().Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets"
+            && File.ReadAllText(Path.Combine(RepositoryLayout.Root, file)).Contains("Condition=\"'$(NX_ANALYZE)'", StringComparison.Ordinal)));
+        Assert.Equal(["ci.yml"], Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, ".github", "workflows"))
+            .Where(static file => File.ReadAllText(file).Contains("NX_ANALYZE:", StringComparison.Ordinal))
+            .Select(static file => Path.GetFileName(file)));
 
         // A response file passes properties to every build under its folder.
         List<string> responses = [.. CommittableFiles.All()
