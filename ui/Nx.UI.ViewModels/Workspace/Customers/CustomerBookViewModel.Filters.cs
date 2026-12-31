@@ -292,7 +292,7 @@ public sealed partial class CustomerBookViewModel
         _ascending = ascending;
         this.ShowFilterChoices();
         this.ShowOrder();
-        this.StartOver();
+        this.StartOver(keep: true);
     }
 
     private void DisposeFilters() => this.Search.Close();
@@ -340,7 +340,7 @@ public sealed partial class CustomerBookViewModel
     private void OnChoiceChanged()
     {
         this.ShowFilterChoices();
-        this.StartOver();
+        this.StartOver(keep: true);
     }
 
     private void OnFilterRightsChanged()

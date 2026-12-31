@@ -27,6 +27,9 @@ public sealed partial class CustomerBookRowViewModel : ObservableObject
     // What the page the row came in was asked after; the first page has none.
     internal CustomerBookKey? Page { get; set; }
 
+    // Still on screen for a moment, of an older question: nothing acts on it.
+    internal bool IsOld { get; set; }
+
     /// <summary>Name of the customer.</summary>
     [ObservableProperty]
     public partial string Name { get; set; } = string.Empty;

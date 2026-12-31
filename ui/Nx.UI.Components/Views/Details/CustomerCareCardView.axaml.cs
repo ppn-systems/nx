@@ -54,7 +54,7 @@ public partial class CustomerCareCardView : UserControl
     // Under the notice on a phone with a task to do; else under the deal, where the desktop has it.
     private void PlaceTask()
     {
-        Avalonia.Controls.Controls body = this.CareBody.Children;
+        Avalonia.Controls.Controls body = this.CareContent.Children;
         bool first = this.CareRoot.Classes.Contains("touch") && this.CareTaskRow.IsVisible;
         Control after = first ? this.CareNotice : this.CareOpenPipelineButton;
         int at = body.IndexOf(this.CareTaskAnchor);

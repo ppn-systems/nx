@@ -238,6 +238,9 @@
                 </Border>
 
                 <Panel Grid.Row="2">
+                    <controls:SkeletonRows x:Name="CustomerBoardSkeleton" Kind="BoardCards" Margin="12,8" MaxWidth="320" HorizontalAlignment="Stretch"
+                                           IsTouch="{Binding Navigation.IsCompactLayout}" Fill="{DynamicResource Nx.Skeleton}"
+                                           IsVisible="{Binding Customers.IsLoadingColumns}" />
                     <customerViews:CustomerColumnView x:Name="CustomerListColumn" DataContext="{Binding Customers.List}"
                                                       Classes.wide="{Binding !$parent[UserControl].((vm:WorkspaceViewModel)DataContext).Navigation.IsCompactLayout}"
                                                       IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.IsList}"
@@ -312,8 +315,9 @@
                 </Panel>
 
                 <StackPanel x:Name="CustomerStates" Grid.Row="2" IsHitTestVisible="False" VerticalAlignment="Center" Margin="24,0" Spacing="6">
+                    <!-- Said to a screen reader, not drawn: the blocks say it to the eye. -->
                     <TextBlock x:Name="CustomerLoading" Text="{Binding Customers.LoadingText}" IsVisible="{Binding Customers.IsLoading}"
-                               HorizontalAlignment="Center" FontSize="13" Foreground="{DynamicResource Nx.TextMuted}" />
+                               Opacity="0" AutomationProperties.LiveSetting="Polite" />
                     <TextBlock x:Name="CustomerEmpty" Text="{Binding Customers.EmptyText}" IsVisible="{Binding Customers.IsEmpty}"
                                TextAlignment="Center" TextWrapping="Wrap" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
                     <TextBlock x:Name="CustomerEmptyHint" Text="{Binding Customers.EmptyHint}" IsVisible="{Binding Customers.IsEmpty}"
