@@ -428,9 +428,22 @@ public sealed class OrganizationUnitServiceTests
         this._h.Realtime.OnRoomListChanged = request.Cancel;
         Assert.Equal(OpStatus.Ok, (await this._h.Service.UpsertUnitAsync(this.AdminCtx, unitId, OrganizationUnitKind.Class, "10A2", request.Token).ConfigureAwait(true)).Status);
 
-        Assert.Equal(
-            new HashSet<MemberId> { this._a, this._b },
-            [.. this._h.Realtime.Events.Where(e => e.Kind == RoomListChangeKind.MetadataUpdated).Select(e => e.Member)]);
+        Assert.Equivalent(
+            new[] { this._a, this._b },
+            this._h.Realtime.Events.Where(e => e.Kind == RoomListChangeKind.MetadataUpdated).Select(e => e.Member),
+            strict: true);
+    }
+
+    [Fact]
+    public async Task Rename_WhosePublishFails_StillSucceeds()
+    {
+        (_, Guid unitId, RoomId roomId) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
+
+        this._h.Realtime.FailPublish = true;
+
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.UpsertUnitAsync(this.AdminCtx, unitId, OrganizationUnitKind.Class, "10A2").ConfigureAwait(true)).Status);
+        Assert.Equal("10A2", (await this._h.Chat.GetRoomAsync(this._organizationA, roomId).ConfigureAwait(true))!.Name);
     }
 
     [Fact]
