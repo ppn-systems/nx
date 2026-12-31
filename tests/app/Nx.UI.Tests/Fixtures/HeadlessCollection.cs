@@ -38,7 +38,10 @@ public sealed class HeadlessSessionFixture : IDisposable
     }
 }
 
-/// <summary>Tracks windows created by headless tests so the fixture can close any a failing test left open.</summary>
+/// <summary>
+/// Tracks windows created by headless tests so the fixture can close any a failing test left open. A closed window is
+/// forgotten at once: the list would otherwise hold every view and view model of the run.
+/// </summary>
 internal static class HeadlessWindows
 {
     private static readonly List<Window> s_windows = [];
@@ -51,7 +54,16 @@ internal static class HeadlessWindows
             s_windows.Add(window);
         }
 
+        window.Closed += Forget;
         return window;
+    }
+
+    private static void Forget(object? sender, EventArgs e)
+    {
+        lock (s_lock)
+        {
+            _ = s_windows.Remove((Window)sender!);
+        }
     }
 
     public static void CloseAllOnSession()
