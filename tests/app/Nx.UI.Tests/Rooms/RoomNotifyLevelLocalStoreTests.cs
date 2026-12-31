@@ -13,6 +13,25 @@ namespace Nx.UI.Tests.Rooms;
 public sealed class RoomNotifyLevelLocalStoreTests
 {
     [Fact]
+    public void ConversationRoomItem_NotifyLevel_RoundTripsThroughLocalStoreJson()
+    {
+        ConversationRoomItem room = new()
+        {
+            RoomId = Guid.NewGuid(),
+            Section = WorkspaceSection.InternalChat,
+            Kind = ConversationKind.PrivateChannel,
+            Title = "kenh",
+            NotifyLevel = NotifyLevel.None,
+        };
+
+        string json = JsonSerializer.Serialize(room, LocalStoreJsonContext.Default.ConversationRoomItem);
+        ConversationRoomItem? copy = JsonSerializer.Deserialize(json, LocalStoreJsonContext.Default.ConversationRoomItem);
+
+        Assert.NotNull(copy);
+        Assert.Equal(NotifyLevel.None, copy.NotifyLevel);
+    }
+
+    [Fact]
     public void ConversationRoomItem_LegacyJsonWithoutNotifyLevel_DeserializesAsDefault()
     {
         Guid id = Guid.NewGuid();

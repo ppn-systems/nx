@@ -542,6 +542,7 @@ public sealed class DangerConfirmationTests
         Assert.Equal(offered, scene.Vm.Room.RoomActions.CanDissolve);
         scene.Vm.Room.RoomActions.DeleteCommand.Execute(null);
         Assert.Equal(offered, scene.Question.IsOpen);
+        _ = scene.Session.DidNotReceiveWithAnyArgs().DeleteRoomAsync(default);
     }
 
     [Fact]

@@ -132,6 +132,7 @@ public sealed class TagBehaviourTests
             OpStatus status = await h.Session.DeleteOmnichannelLabelAsync(s_tag).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
+            _ = await h.Socket.Tags.Received(1).ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.DoesNotContain(Assert.Single(raised), l => l.LabelId == s_tag);
 
             // The server still has the archived tag attached, and every conversation it pushes carries it.

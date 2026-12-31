@@ -290,7 +290,6 @@ public sealed class SharingBlockedActionsTests
             Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.False(h.Entry(1).IsSharingBlocked);
             Assert.True(h.Entry(1).HasCopyableText);
-            Assert.False(h.Entry(1).IsSharingBlocked);
         }
     }
 
