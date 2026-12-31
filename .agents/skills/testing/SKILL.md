@@ -55,6 +55,10 @@ Without Docker, an existing PostgreSQL 18 can stand in for most database tests: 
 - In-process host: copy `WireHelloWebSocketIntegrationTests` in `tests/server/Nx.Host.Tests`. Such classes share the collection `NxHostWebSocket`, because Nalix keeps process-wide state, and bind to a free port.
 - A store interface has an in-memory double; a new method needs it.
 
+## Reading files of the repository
+
+A test reads a file only of what its project references, links or declares, and finds it with `RepositoryFiles.PathOf("server/Nx.Host")` (link `tests/contracts/Nx.Contracts.Tests/RepositoryFiles.cs`; it throws for any other path). For anything else add `<ReadsAtRunTime Include="..\..\..\deploy\backup\" />` to the project file. CI runs a project's tests only for changes of what it reaches (`scripts/ci-select.py`, see `deploy-and-ci`), so never find the root by hand. `Nx.Architecture.Tests` reads everything with `RepositoryLayout` and runs for every change but of documentation; a new folder outside all projects that it reads is declared in its project file, or its changes run everything.
+
 ## Guard tests
 
 A guard in `Nx.Architecture.Tests` protects a standing rule for the whole tree. Before you delete or loosen a guard or any other test:

@@ -124,8 +124,8 @@ public sealed partial class CiAnalyzerRunTests
     public void NoProjectOrSharedBuildFileTurnsAnalyzersOff()
     {
         // A project may say that an analyzer is on. Any other value, an expression included, may turn it off.
-        string[] builds = [.. CommittableFiles.All().Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets")];
-        List<string> off = [.. builds
+        List<string> off = [.. CommittableFiles.All()
+            .Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets")
             .SelectMany(static file => XDocument.Load(Path.Combine(RepositoryLayout.Root, file)).Descendants()
                 .Where(element => s_switches.Contains(element.Name.LocalName, StringComparer.OrdinalIgnoreCase)
                     && !(file == "Directory.Build.props" && (string?)element.Parent!.Attribute("Condition") == AffectedOnly)
@@ -133,7 +133,8 @@ public sealed partial class CiAnalyzerRunTests
                 .Select(element => $"{file}: {element.Name.LocalName} is '{element.Value.Trim()}'"))];
         Assert.Empty(off);
         // The one condition that does turn them off, for a project a pull request cannot break, stands there once.
-        Assert.Equal(["Directory.Build.props"], builds.Where(static file => File.ReadAllText(Path.Combine(RepositoryLayout.Root, file)).Contains("Condition=\"'$(NX_ANALYZE)'", StringComparison.Ordinal)));
+        Assert.Equal(["Directory.Build.props"], CommittableFiles.All().Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets"
+            && File.ReadAllText(Path.Combine(RepositoryLayout.Root, file)).Contains("Condition=\"'$(NX_ANALYZE)'", StringComparison.Ordinal)));
         Assert.Equal(["ci.yml"], Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, ".github", "workflows"))
             .Where(static file => File.ReadAllText(file).Contains("NX_ANALYZE:", StringComparison.Ordinal))
             .Select(static file => Path.GetFileName(file)));

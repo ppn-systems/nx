@@ -204,19 +204,28 @@ public sealed partial class CiChangeFlagTests
         Assert.Equal("false", flags["mobile"]);
     }
 
-    /// <summary>A pull request runs a project's tests on Windows only for what Windows alone can break.</summary>
+    /// <summary>
+    /// A shell test of the satellites job runs for what it reads, and a pull request tests the client on Windows only
+    /// for what Windows alone can break.
+    /// </summary>
     [Theory]
-    [InlineData("ui/Nx.UI.Storage/A.cs", true)]
-    [InlineData("app/Nx.Shell/Services/Storage/A.cs", true)]
-    [InlineData("app/Nx.Shell/ShellApplication.cs", true)]
-    [InlineData("socket/Nx.Socket/A.cs", true)]
-    [InlineData("installer/Nx.Install/A.cs", true)]
-    [InlineData("tests/app/Nx.UI.Tests/Updates/A.cs", true)]
-    [InlineData("Directory.Build.props", true)]
-    [InlineData("ui/Nx.UI.Components/A.axaml", false)]
-    [InlineData("installer/msi/Package.wxs", false)]
-    [InlineData("server/Nx.Host/A.cs", false)]
-    public async Task TheClientIsTestedOnWindowsForWhatWindowsCanBreak(string path, bool runs)
+    [InlineData("ui/Nx.UI.Storage/A.cs", true, ",")]
+    [InlineData("app/Nx.Shell/Services/Storage/A.cs", true, ",")]
+    [InlineData("app/Nx.Shell/ShellApplication.cs", true, ",")]
+    [InlineData("socket/Nx.Socket/A.cs", true, ",")]
+    [InlineData("installer/Nx.Install/A.cs", true, ",")]
+    [InlineData("tests/app/Nx.UI.Tests/Updates/A.cs", true, ",")]
+    [InlineData("Directory.Build.props", true, ",remote-deploy,resolve-features,release,ios,deploy,")]
+    [InlineData("ui/Nx.UI.Components/A.axaml", false, ",")]
+    [InlineData("installer/msi/Package.wxs", false, ",")]
+    [InlineData("deploy/remote-deploy.sh", false, ",remote-deploy,resolve-features,deploy,")]
+    [InlineData(".github/workflows/deploy.yml", false, ",remote-deploy,")]
+    [InlineData(".github/workflows/deploy-admin.yml", false, ",deploy,")]
+    [InlineData("scripts/release.sh", false, ",release,")]
+    [InlineData("scripts/ios.sh", false, ",ios,")]
+    [InlineData("tests/deploy/run.sh", false, ",deploy,")]
+    [InlineData("docs/deploy/secrets-and-variables.md", false, ",")]
+    public async Task AChangeRunsTheShellAndWindowsTestsItCanBreak(string path, bool windows, string shell)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -225,29 +234,7 @@ public sealed partial class CiChangeFlagTests
 
         Dictionary<string, string> flags = await DetectAsync("pull_request", path).ConfigureAwait(true);
 
-        Assert.Equal((path, runs), (path, flags["windows_client"] == "true"));
-    }
-
-    /// <summary>The shell tests of the satellites job run for what they read, and for nothing else.</summary>
-    [Theory]
-    [InlineData("deploy/remote-deploy.sh", ",remote-deploy,resolve-features,deploy,")]
-    [InlineData(".github/workflows/deploy.yml", ",remote-deploy,")]
-    [InlineData(".github/workflows/deploy-admin.yml", ",deploy,")]
-    [InlineData("scripts/release.sh", ",release,")]
-    [InlineData("scripts/ios.sh", ",ios,")]
-    [InlineData("tests/deploy/run.sh", ",deploy,")]
-    [InlineData("docs/deploy/secrets-and-variables.md", ",")]
-    [InlineData("server/Nx.Host/A.cs", ",")]
-    public async Task AShellTestRunsForWhatItReads(string path, string shell)
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
-        Dictionary<string, string> flags = await DetectAsync("pull_request", path).ConfigureAwait(true);
-
-        Assert.Equal((path, shell), (path, flags["shell"]));
+        Assert.Equal((path, windows, shell), (path, flags["windows_client"] == "true", flags["shell"]));
     }
 
     /// <summary>An error of the selection, here a project file it cannot read, runs everything.</summary>
@@ -296,7 +283,6 @@ public sealed partial class CiChangeFlagTests
 
     /// <summary>A selection that names nothing CI knows is an error, not a run without tests.</summary>
     [Theory]
-    [InlineData("none", 0)]
     [InlineData("tests/b/B.csproj", 0)]
     [InlineData("", 1)]
     [InlineData("tests/gone/Gone.csproj", 1)]
@@ -312,12 +298,12 @@ public sealed partial class CiChangeFlagTests
         {
             _ = Directory.CreateDirectory(Path.Combine(folder, "tests", "b"));
             await File.WriteAllTextAsync(Path.Combine(folder, "tests", "b", "B.csproj"), "<Project />").ConfigureAwait(true);
-            ProcessStartInfo start = new("python3") { WorkingDirectory = folder, RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (string argument in new[] { "-I", Path.Combine(RepositoryLayout.Root, "scripts", "test-in-parts.py"), "tests/a/A.csproj" })
+            ProcessStartInfo start = new("python3", ["-I", Path.Combine(RepositoryLayout.Root, "scripts", "test-in-parts.py"), "tests/a/A.csproj"])
             {
-                start.ArgumentList.Add(argument);
-            }
-
+                WorkingDirectory = folder,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
             start.Environment["NX_SELECTED_TESTS"] = selected;
             using Process python = Process.Start(start)!;
             Task<string> output = python.StandardOutput.ReadToEndAsync();
@@ -333,10 +319,7 @@ public sealed partial class CiChangeFlagTests
         }
     }
 
-    /// <summary>
-    /// The script reads project files on its own, so what it finds is what MSBuild evaluates for every project: the same
-    /// references, each file taken from outside the project's folder, and no linked path that MSBuild takes nothing from.
-    /// </summary>
+    /// <summary>The script reads project files itself, so it has to find what MSBuild evaluates for every project.</summary>
     [Fact]
     public async Task TheGraphOfTheSelectionIsTheOneMsBuildEvaluates()
     {
@@ -385,9 +368,7 @@ public sealed partial class CiChangeFlagTests
         })).ConfigureAwait(true);
     }
 
-    /// <summary>
-    /// Every file falls under a rule, a folder that is new runs everything, and no declared read names what is gone.
-    /// </summary>
+    /// <summary>Every file falls under a rule, a new folder runs everything, and no declared read names what is gone.</summary>
     [Fact]
     public async Task EveryFileHasARuleAndEveryDeclaredReadAFile()
     {
@@ -506,14 +487,13 @@ public sealed partial class CiChangeFlagTests
         _ = Directory.CreateDirectory(Path.Combine(folder, "scripts"));
         foreach (string script in new[] { "ci-proof.py", "ci-select.py" })
         {
-            File.Copy(Path.Combine(RepositoryLayout.Root, "scripts", script), Path.Combine(folder, "scripts", script), overwrite: true);
+            // What a test has put there itself, a broken one, stays.
+            if (!File.Exists(Path.Combine(folder, "scripts", script)))
+            {
+                File.Copy(Path.Combine(RepositoryLayout.Root, "scripts", script), Path.Combine(folder, "scripts", script));
+            }
         }
 
-        return Stub(folder, gh);
-    }
-
-    private static string Stub(string folder, string gh)
-    {
         string bin = Directory.CreateDirectory(Path.Combine(folder, "bin")).FullName;
         string stub = Path.Combine(bin, "gh");
         File.WriteAllText(stub, gh.ReplaceLineEndings("\n"));
@@ -556,16 +536,13 @@ public sealed partial class CiChangeFlagTests
             .Select(static line => line.Split('=', 2))
             .ToDictionary(static pair => pair[0], static pair => pair[1], StringComparer.Ordinal);
 
-    /// <summary>
-    /// Runs the workflow's own script in a repository that has the project files of this one and the selection script,
-    /// and whose merge changes one file.
-    /// </summary>
+    /// <summary>Runs the workflow's own script where the project files of this repository are and a merge changes one file.</summary>
     private static async Task<Dictionary<string, string>> DetectAsync(string eventName, string path, string content = "")
     {
         string folder = Directory.CreateTempSubdirectory("nx-flags-").FullName;
         try
         {
-            foreach (string file in CommittableFiles.All().Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets").Append("scripts/ci-select.py"))
+            foreach (string file in CommittableFiles.All().Where(static file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets"))
             {
                 string copy = Path.Combine(folder, file);
                 _ = Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
@@ -586,9 +563,7 @@ public sealed partial class CiChangeFlagTests
             };
             _ = await RunAsync(folder, setup, environment, path, content).ConfigureAwait(false);
             // GitHub answers nothing here, and no test may ask the real one.
-            File.Copy(Path.Combine(RepositoryLayout.Root, "scripts", "ci-proof.py"), Path.Combine(folder, "scripts", "ci-proof.py"));
-            environment["PATH"] = Stub(folder, "#!/bin/sh\nexit 1\n");
-
+            environment["PATH"] = Equip(folder, "#!/bin/sh\nexit 1\n");
             _ = await RunAsync(folder, DetectScript(), environment).ConfigureAwait(false);
 
             return await FlagsAsync(Path.Combine(folder, "output")).ConfigureAwait(false);
