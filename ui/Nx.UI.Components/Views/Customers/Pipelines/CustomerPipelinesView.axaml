@@ -1,0 +1,425 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Pipelines"
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerPipelinesView"
+             x:DataType="vm:WorkspaceViewModel">
+    <!-- The member's own pipelines: a page over the customers, left with Back. -->
+    <UserControl.Styles>
+        <Style Selector="Button.quiet.icon">
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="MinWidth" Value="30" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.swatch">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusMedium}" />
+        </Style>
+        <Style Selector="Button.swatch.selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
+        </Style>
+        <Style Selector=".touch Button.swatch">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector=".touch Button.quiet.icon">
+            <Setter Property="MinWidth" Value="44" />
+        </Style>
+        <Style Selector=".touch TextBox">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <!-- On a phone a step is one row of 56 that opens to the rest; the desktop shows all of it at once. -->
+        <Style Selector="StackPanel.stepLine">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style Selector=".touch StackPanel.stepLine">
+            <Setter Property="Margin" Value="0" />
+        </Style>
+        <Style Selector="Grid.stepHead">
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector=".touch Grid.stepHead">
+            <Setter Property="MinHeight" Value="56" />
+        </Style>
+        <Style Selector="Button.stepToggle">
+            <Setter Property="IsVisible" Value="False" />
+            <Setter Property="Padding" Value="4,4,8,4" />
+            <Setter Property="MinHeight" Value="56" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusMedium}" />
+        </Style>
+        <Style Selector=".touch Button.stepToggle">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector=".touch Ellipse.stepDot">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Panel.stepName">
+            <Setter Property="Grid.Column" Value="2" />
+        </Style>
+        <Style Selector=".touch Panel.stepName">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector=".touch Panel.stepName.editing">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="Grid.Row" Value="1" />
+            <Setter Property="Grid.Column" Value="0" />
+            <Setter Property="Grid.ColumnSpan" Value="3" />
+        </Style>
+        <Style Selector=".touch TextBlock.stepArchived">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector=".touch StackPanel.stepBody">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector=".touch StackPanel.stepBody.open">
+            <Setter Property="IsVisible" Value="True" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector=".touch Border.handle">
+            <Setter Property="MinWidth" Value="44" />
+            <Setter Property="MinHeight" Value="44" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border x:Name="CustomerPipelinesPage" Background="{DynamicResource Nx.SidebarBg}"
+            behaviors:DialogBehavior.IsDialog="True"
+            behaviors:DialogBehavior.Close="{Binding Customers.Pipelines.BackCommand}">
+        <Grid RowDefinitions="Auto,*">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="8,8,12,4">
+                <Button x:Name="PipelinesBackButton" Classes="quiet icon" Command="{Binding Customers.Pipelines.BackCommand}"
+                        AutomationProperties.Name="{Binding L.PipelineBack}" ToolTip.Tip="{Binding L.PipelineBack}">
+                    <PathIcon Data="{DynamicResource Nx.Icon.ChevronLeft}" Width="12" Height="12" />
+                </Button>
+                <TextBlock Grid.Column="1" Text="{Binding L.PipelineMine}" AutomationProperties.HeadingLevel="2" VerticalAlignment="Center"
+                           FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Grid>
+            <ScrollViewer x:Name="PipelinesScroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="12,4,12,16" Spacing="8" MaxWidth="560" HorizontalAlignment="Stretch">
+                    <TextBlock x:Name="PipelinesNotice" Text="{Binding Customers.Pipelines.Notice}"
+                               IsVisible="{Binding Customers.Pipelines.HasNotice}" AutomationProperties.LiveSetting="Polite"
+                               TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource Nx.Danger}" />
+
+                    <StackPanel x:Name="PipelinesList" IsVisible="{Binding Customers.Pipelines.IsList}" Spacing="8">
+                        <ItemsControl x:Name="OwnPipelines" ItemsSource="{Binding Customers.Pipelines.Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="customers:CustomerPipelineLineViewModel">
+                                    <StackPanel Margin="0,0,0,10" Spacing="4">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                        <Border Classes="handle" Background="Transparent" IsVisible="{Binding IsActive}" Cursor="SizeAll">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.MenuBars}" Width="12" Height="12" Margin="4"
+                                                      Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Border>
+                                            <TextBlock Grid.Column="1" Text="{Binding Name}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                       FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                        </Grid>
+                                        <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineArchived}" IsVisible="{Binding IsArchived}" FontSize="12"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <WrapPanel ItemSpacing="4" LineSpacing="4">
+                                        <Button Classes="quiet edit" IsVisible="{Binding IsActive}" Content="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineEdit}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.EditCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineEdit" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                        </Button>
+                                        <Button Classes="quiet icon up" IsVisible="{Binding IsActive}" IsEnabled="{Binding CanMoveUp}" ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineMoveUp}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.MoveUpCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineMoveUp" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                            <PathIcon Data="{DynamicResource Nx.Icon.ChevronUp}" Width="11" Height="11" />
+                                        </Button>
+                                        <Button Classes="quiet icon down" IsVisible="{Binding IsActive}" IsEnabled="{Binding CanMoveDown}" ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineMoveDown}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.MoveDownCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineMoveDown" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                            <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="11" Height="11" />
+                                        </Button>
+                                        <Button Classes="quiet archive" IsVisible="{Binding IsActive}" Content="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineArchive}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.ArchiveCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineArchive" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                        </Button>
+                                        <Button Classes="quiet restore" IsVisible="{Binding IsArchived}" Content="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineRestore}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.RestoreCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineRestore" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                        </Button>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox x:Name="NewPipelineBox" Text="{Binding Customers.Pipelines.NewName, Mode=TwoWay}"
+                                     MaxLength="{x:Static customers:CustomerPipelinesViewModel.MaxNameLength}"
+                                     AutomationProperties.Name="{Binding L.PipelineNewName}" PlaceholderText="{Binding L.PipelineNewName}">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding Customers.Pipelines.AddCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button x:Name="AddPipelineButton" Grid.Column="1" Classes="quiet primary"
+                                    Command="{Binding Customers.Pipelines.AddCommand}" Content="{Binding L.PipelineAdd}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PipelineEditor" IsVisible="{Binding Customers.Pipelines.ShowsEditor}" Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox x:Name="PipelineNameBox" Text="{Binding Customers.Pipelines.NameInput, Mode=TwoWay}"
+                                     MaxLength="{x:Static customers:CustomerPipelinesViewModel.MaxNameLength}"
+                                     AutomationProperties.Name="{Binding L.PipelineName}">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding Customers.Pipelines.RenameCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button x:Name="RenamePipelineButton" Grid.Column="1" Classes="quiet"
+                                    Command="{Binding Customers.Pipelines.RenameCommand}" Content="{Binding L.PipelineRename}" />
+                        </Grid>
+                        <TextBlock Text="{Binding L.PipelineSteps}" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <ItemsControl x:Name="PipelineStepLines" ItemsSource="{Binding Customers.Pipelines.Steps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="customers:CustomerPipelineLineViewModel">
+                                    <StackPanel Classes="stepLine" Spacing="4">
+                                        <Grid Classes="stepHead" ColumnDefinitions="Auto,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="6">
+                                        <Border Classes="handle" Background="Transparent" IsVisible="{Binding IsActive}" Cursor="SizeAll">
+                                            <PathIcon Data="{DynamicResource Nx.Icon.MenuBars}" Width="12" Height="12" Margin="4"
+                                                      Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </Border>
+                                            <Ellipse Grid.Column="1" Classes="stepDot" Width="10" Height="10" VerticalAlignment="Center"
+                                                     Fill="{Binding ColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                            <Button Grid.Column="1" Grid.ColumnSpan="2" Classes="stepToggle" HorizontalAlignment="Stretch"
+                                                    Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.ToggleStepCommand}" CommandParameter="{Binding}">
+                                                <AutomationProperties.Name>
+                                                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                        <Binding Path="Name" />
+                                                        <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                            <Binding Path="IsOpen" />
+                                                            <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineStepOpenState" />
+                                                        </MultiBinding>
+                                                    </MultiBinding>
+                                                </AutomationProperties.Name>
+                                                <Grid ColumnDefinitions="10,*,Auto" ColumnSpacing="10">
+                                                    <Ellipse Width="10" Height="10" VerticalAlignment="Center"
+                                                             Fill="{Binding ColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="14" AutomationProperties.AccessibilityView="Raw"
+                                                                   Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                        <TextBlock Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineArchived}" IsVisible="{Binding IsArchived}"
+                                                                   FontSize="12" AutomationProperties.AccessibilityView="Raw" Foreground="{DynamicResource Nx.TextMuted}" />
+                                                    </StackPanel>
+                                                    <Panel Grid.Column="2" VerticalAlignment="Center">
+                                                        <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="11" Height="11" IsVisible="{Binding !IsOpen}" />
+                                                        <PathIcon Data="{DynamicResource Nx.Icon.ChevronUp}" Width="11" Height="11" IsVisible="{Binding IsOpen}" />
+                                                    </Panel>
+                                                </Grid>
+                                            </Button>
+                                            <Panel Classes="stepName" Classes.editing="{Binding ShowsNameField}">
+                                                <TextBox Text="{Binding Input, Mode=TwoWay}" IsVisible="{Binding IsActive}"
+                                                         MaxLength="{x:Static customers:CustomerPipelinesViewModel.MaxNameLength}"
+                                                         AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineStepName}">
+                                                    <TextBox.KeyBindings>
+                                                        <KeyBinding Gesture="Enter" Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.RenameStepCommand}" CommandParameter="{Binding}" />
+                                                    </TextBox.KeyBindings>
+                                                </TextBox>
+                                                <TextBlock Text="{Binding Name}" IsVisible="{Binding IsArchived}" TextWrapping="Wrap"
+                                                           VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </Panel>
+                                        </Grid>
+                                        <TextBlock Classes="stepArchived" Text="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineArchived}" IsVisible="{Binding IsArchived}" FontSize="12"
+                                                   Foreground="{DynamicResource Nx.TextMuted}" />
+                                        <StackPanel Classes="stepBody" Classes.open="{Binding IsOpen}" Spacing="4">
+                                        <ItemsControl ItemsSource="{Binding Swatches}" IsVisible="{Binding IsActive}"
+                                                      AutomationProperties.Name="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineColor}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <customerViews:ColorLinePanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="customers:CustomerColorChoice">
+                                                    <Button Classes="swatch" Classes.selected="{Binding IsSelected}"
+                                                            Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.ColorStepCommand}" CommandParameter="{Binding}"
+                                                            ToolTip.Tip="{Binding Name}">
+                                                        <AutomationProperties.Name>
+                                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                                <Binding Path="Name" />
+                                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                                    <Binding Path="IsSelected" />
+                                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.SelectedState" />
+                                                                </MultiBinding>
+                                                            </MultiBinding>
+                                                        </AutomationProperties.Name>
+                                                        <Ellipse Width="16" Height="16"
+                                                                 Fill="{Binding ColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <WrapPanel ItemSpacing="4" LineSpacing="4">
+                                        <Button Classes="quiet rename" IsVisible="{Binding IsActive}" Content="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineRename}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.RenameStepCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineRename" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                        </Button>
+                                        <Button Classes="quiet icon up" IsVisible="{Binding IsActive}" IsEnabled="{Binding CanMoveUp}" ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineMoveUp}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.MoveUpCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineMoveUp" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                            <PathIcon Data="{DynamicResource Nx.Icon.ChevronUp}" Width="11" Height="11" />
+                                        </Button>
+                                        <Button Classes="quiet icon down" IsVisible="{Binding IsActive}" IsEnabled="{Binding CanMoveDown}" ToolTip.Tip="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineMoveDown}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.MoveDownCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineMoveDown" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                            <PathIcon Data="{DynamicResource Nx.Icon.ChevronDown}" Width="11" Height="11" />
+                                        </Button>
+                                        <Button Classes="quiet archive" IsVisible="{Binding IsActive}" Content="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineArchive}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.ArchiveStepCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineArchive" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                        </Button>
+                                        <Button Classes="quiet restore" IsVisible="{Binding IsArchived}" Content="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineRestore}"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.RestoreStepCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.PipelineRestore" />
+                                                    <Binding Path="Name" />
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                        </Button>
+                                        </WrapPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox x:Name="NewStepBox" Text="{Binding Customers.Pipelines.NewStepName, Mode=TwoWay}"
+                                     MaxLength="{x:Static customers:CustomerPipelinesViewModel.MaxNameLength}"
+                                     AutomationProperties.Name="{Binding L.PipelineNewStep}" PlaceholderText="{Binding L.PipelineNewStep}">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding Customers.Pipelines.AddStepCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button x:Name="AddStepButton" Grid.Column="1" Classes="quiet primary"
+                                    Command="{Binding Customers.Pipelines.AddStepCommand}" Content="{Binding L.PipelineAddStep}" />
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PipelineQuestion" IsVisible="{Binding Customers.Pipelines.IsAsking}" Spacing="8">
+                        <TextBlock x:Name="PipelineQuestionText" Text="{Binding Customers.Pipelines.QuestionText}" TextWrapping="Wrap"
+                                   FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        <StackPanel IsVisible="{Binding !!Customers.Pipelines.TargetPipelines.Count}" Spacing="4">
+                            <TextBlock Text="{Binding L.PipelineTargetPipeline}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                            <ItemsControl x:Name="TargetPipelineChoices" ItemsSource="{Binding Customers.Pipelines.TargetPipelines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="customers:CustomerTargetChoice">
+                                        <Button Classes="quiet" Classes.selected="{Binding IsSelected}" Margin="0,0,0,2" HorizontalAlignment="Stretch"
+                                                Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.ChooseTargetPipelineCommand}" CommandParameter="{Binding}">
+                                            <AutomationProperties.Name>
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                    <Binding Path="Name" />
+                                                    <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                        <Binding Path="IsSelected" />
+                                                        <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.SelectedState" />
+                                                    </MultiBinding>
+                                                </MultiBinding>
+                                            </AutomationProperties.Name>
+                                            <Grid ColumnDefinitions="*,14" ColumnSpacing="8">
+                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                                <PathIcon Grid.Column="1" Data="{DynamicResource Nx.Icon.Check}" Width="12" Height="12"
+                                                          IsVisible="{Binding IsSelected}" Foreground="{DynamicResource Nx.Accent}" />
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <TextBlock Text="{Binding L.PipelineTargetStep}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                        <ItemsControl x:Name="TargetStepChoices" ItemsSource="{Binding Customers.Pipelines.TargetSteps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="customers:CustomerTargetChoice">
+                                    <Button Classes="quiet" Classes.selected="{Binding IsSelected}" Margin="0,0,0,2" HorizontalAlignment="Stretch"
+                                            Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.Pipelines.ChooseTargetStepCommand}" CommandParameter="{Binding}">
+                                        <AutomationProperties.Name>
+                                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                                <Binding Path="Name" />
+                                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                                    <Binding Path="IsSelected" />
+                                                    <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.SelectedState" />
+                                                </MultiBinding>
+                                            </MultiBinding>
+                                        </AutomationProperties.Name>
+                                        <Grid ColumnDefinitions="*,14" ColumnSpacing="8">
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                                            <PathIcon Grid.Column="1" Data="{DynamicResource Nx.Icon.Check}" Width="12" Height="12"
+                                                      IsVisible="{Binding IsSelected}" Foreground="{DynamicResource Nx.Accent}" />
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
+                            <Button x:Name="CancelArchiveButton" Classes="quiet" Command="{Binding Customers.Pipelines.CancelQuestionCommand}"
+                                    Content="{Binding L.CareCancel}" />
+                            <Button x:Name="ConfirmArchiveButton" Classes="quiet primary"
+                                    Command="{Binding Customers.Pipelines.ConfirmArchiveCommand}" Content="{Binding L.PipelineConfirmArchive}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Border>
+</UserControl>

@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
+             xmlns:messageActions="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.MessageActions;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Controls.Messages.ReactionBarControl"
+             x:DataType="timeline:MessageEntryViewModel">
+    <ItemsControl ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}">
+        <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+                <WrapPanel ItemSpacing="4" LineSpacing="4" />
+            </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="messageActions:ReactionChipViewModel">
+                <Button Command="{Binding ToggleCommand}"
+                        Padding="0"
+                        BorderThickness="0"
+                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                        Background="Transparent"
+                        Classes="reaction"
+                        Classes.mine="{Binding ReactedByMe}">
+                    <AutomationProperties.Name>
+                        <MultiBinding StringFormat="{}{0} {1}">
+                            <Binding Path="Emoji" />
+                            <Binding Path="Count" />
+                        </MultiBinding>
+                    </AutomationProperties.Name>
+                    <Button.Styles>
+                        <!-- The button is what a finger hits, the chip in it is what is seen. -->
+                        <Style Selector="Border.chip">
+                            <Setter Property="Background" Value="{DynamicResource Nx.ReactionBg}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
+                        </Style>
+                        <Style Selector="Button:pointerover Border.chip">
+                            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceHover}" />
+                        </Style>
+                        <Style Selector="Button.mine Border.chip">
+                            <Setter Property="Background" Value="{DynamicResource Nx.ReactionMineBg}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Nx.ReactionMineBorder}" />
+                        </Style>
+                        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                            <Setter Property="Background" Value="Transparent" />
+                        </Style>
+                        <Style Selector="ListBox.compact Button">
+                            <Setter Property="MinWidth" Value="44" />
+                            <Setter Property="MinHeight" Value="44" />
+                        </Style>
+                        <Style Selector="ListBox.compact Border.chip">
+                            <Setter Property="MinHeight" Value="28" />
+                        </Style>
+                    </Button.Styles>
+                    <Border Classes="chip"
+                            Padding="8,2"
+                            BorderThickness="1"
+                            CornerRadius="{DynamicResource Nx.RadiusPill}"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Classes="reaction-emoji" Text="{Binding Emoji}" AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock Classes="reaction-count" Text="{Binding Count}" AutomationProperties.AccessibilityView="Raw" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                        </StackPanel>
+                    </Border>
+                </Button>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

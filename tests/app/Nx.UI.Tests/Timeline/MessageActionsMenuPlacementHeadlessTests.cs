@@ -9,7 +9,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Nx.Contracts.Omnichannel;
-using Nx.UI.Components.Views.Timeline;
+using Nx.UI.Components.Views.Timeline.Rows;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;

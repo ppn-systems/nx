@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Microsoft.Extensions.Time.Testing;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.ViewModels.Workspace;

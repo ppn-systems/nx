@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Contacts;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Contacts"
+             x:Class="Nx.UI.Components.Views.Contacts.ContactsView"
+             x:DataType="vm:WorkspaceViewModel"
+             Background="{DynamicResource Nx.SidebarBg}">
+    <Grid ColumnDefinitions="Auto,*">
+        <!-- Left Contacts Category Sidebar (Desktop Only) -->
+        <parts:ContactsSidebarView x:Name="Sidebar" Grid.Column="0" />
+
+        <!-- Right Contacts Content Pane -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*">
+            <!-- Desktop Header Bar -->
+            <Border Grid.Row="0"
+                    Height="58"
+                    IsVisible="{Binding !Navigation.IsCompactLayout}"
+                    Background="{DynamicResource Nx.SidebarBg}"
+                    BorderBrush="{DynamicResource Nx.Border}"
+                    BorderThickness="0,0,0,1"
+                    Padding="20,0">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <PathIcon Data="{DynamicResource Nx.Icon.ContactsFriends}"
+                              IsVisible="{Binding Contacts.IsFriendsTab}"
+                              Width="18"
+                              Height="18"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <PathIcon Data="{DynamicResource Nx.Icon.Users}"
+                              IsVisible="{Binding Contacts.IsGroupsTab}"
+                              Width="18"
+                              Height="18"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}"
+                              IsVisible="{Binding Contacts.IsFriendRequestsTab}"
+                              Width="18"
+                              Height="18"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}"
+                              IsVisible="{Binding Contacts.IsGroupInvitationsTab}"
+                              Width="18"
+                              Height="18"
+                              Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock Text="{Binding Contacts.ActiveTabTitle}"
+                               FontSize="15.5"
+                               FontWeight="SemiBold"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Mobile Header Bar + Sub-Tab Bar -->
+            <parts:ContactsCompactHeaderView Grid.Row="1" />
+
+            <!-- Tab Content Area -->
+            <Grid Grid.Row="2">
+                <!-- 1. Friends List -->
+                <controls:KeptPart IsShown="{Binding Contacts.IsFriendsTab}">
+                    <DataTemplate>
+                        <parts:FriendsTabView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 2. Joined Groups & Communities -->
+                <controls:KeptPart IsShown="{Binding Contacts.IsGroupsTab}">
+                    <DataTemplate>
+                        <parts:GroupsTabView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 3. Friend Requests (Received & Sent Cards) -->
+                <controls:KeptPart IsShown="{Binding Contacts.IsFriendRequestsTab}">
+                    <DataTemplate>
+                        <parts:FriendRequestsTabView />
+                    </DataTemplate>
+                </controls:KeptPart>
+
+                <!-- 4. Group & Community Invitations -->
+                <controls:KeptPart IsShown="{Binding Contacts.IsGroupInvitationsTab}">
+                    <DataTemplate>
+                        <parts:GroupInvitationsTabView />
+                    </DataTemplate>
+                </controls:KeptPart>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

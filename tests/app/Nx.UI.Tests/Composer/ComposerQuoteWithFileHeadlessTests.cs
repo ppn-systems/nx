@@ -11,7 +11,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Contacts;

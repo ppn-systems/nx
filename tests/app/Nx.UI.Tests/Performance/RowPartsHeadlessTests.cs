@@ -14,7 +14,7 @@ using Avalonia.VisualTree;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Conversations;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;

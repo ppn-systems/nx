@@ -16,7 +16,6 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Views;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;

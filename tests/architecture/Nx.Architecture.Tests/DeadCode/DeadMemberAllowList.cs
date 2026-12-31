@@ -149,7 +149,7 @@ internal static class DeadMemberAllowList
         ["Nx.Socket.Omnichannel.UpsertDealStageOutcome.IsOk"] = "Deals on the socket client, used by the app in a later prompt.",
         ["Nx.Socket.Omnichannel.UpsertDealStageOutcome.StageId"] = "Deals on the socket client, used by the app in a later prompt.",
         ["Nx.UI.Components.Media.ThumbnailCache.Count"] = "Tests watch the cache staying bounded through it.",
-        ["Nx.UI.Components.Views.Timeline.MessageActionsBar.MenuPlacement"] = "XAML sets it; only the setter is used.",
+        ["Nx.UI.Components.Views.Timeline.Rows.MessageActionsBar.MenuPlacement"] = "XAML sets it; only the setter is used.",
         ["Nx.UI.Core.Contacts.FriendRequestItem.PeerEmail"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
         ["Nx.UI.Core.Rooms.RoomBoardEntryItem.AuthorId"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
         ["Nx.UI.Core.Rooms.RoomInvitationItem.InviterMemberId"] = "Mapped from the server snapshot with the row; no screen reads it yet.",

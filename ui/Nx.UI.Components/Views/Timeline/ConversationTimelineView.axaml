@@ -1,0 +1,60 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
+             xmlns:dialogs="clr-namespace:Nx.UI.Components.Views.Timeline.Dialogs"
+             xmlns:dock="clr-namespace:Nx.UI.Components.Views.Composer"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls.Lists"
+             x:Class="Nx.UI.Components.Views.Timeline.ConversationTimelineView"
+             x:DataType="vm:WorkspaceViewModel"
+             Background="{DynamicResource Nx.Surface}"
+             DragDrop.AllowDrop="True">
+    <UserControl.Styles>
+        <!-- Held back under the placeholder, not hidden: the list is laid out and scrolled to its end meanwhile. -->
+        <Style Selector="parts|MessageListView.waiting">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+    </UserControl.Styles>
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto">
+        <parts:TimelineHeaderView x:Name="Header" Grid.Row="0" />
+        <parts:TimelineBannersView Grid.Row="1" />
+        <parts:MessageListView x:Name="Messages" Grid.Row="2" IsVisible="{Binding Room.HasSelectedRoom}"
+                               Classes.waiting="{Binding Room.MessagesLoading.IsShown}" />
+        <controls:SkeletonRows x:Name="MessagesSkeleton" Grid.Row="2" Kind="MessageBubbles" Margin="16,12"
+                               IsTouch="{Binding Navigation.IsCompactLayout}"
+                               Fill="{DynamicResource Nx.Skeleton}"
+                               IsVisible="{Binding Room.MessagesLoading.IsShown}" />
+        <!-- Said to a screen reader, not drawn: the blocks say it to the eye. -->
+        <TextBlock x:Name="MessagesLoadingText" Grid.Row="2" Opacity="0" IsHitTestVisible="False"
+                   VerticalAlignment="Bottom"
+                   Text="{Binding L.Loading}"
+                   IsVisible="{Binding Room.MessagesLoading.IsShown}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <parts:InboxErrorStripView Grid.Row="3" />
+        <dock:ComposerView x:Name="Composer" Grid.Row="4" />
+        <dialogs:MessageDialogsView Grid.RowSpan="5" ZIndex="50" />
+        <!-- Shown while dragged files would be attached; it takes no pointer input. -->
+        <Border x:Name="DropHint"
+                Grid.RowSpan="5"
+                ZIndex="60"
+                IsVisible="False"
+                IsHitTestVisible="False"
+                Background="{DynamicResource Nx.BackdropScrim}">
+            <Border HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Margin="16"
+                    Padding="20,14"
+                    CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                    Background="{DynamicResource Nx.SurfaceRaised}"
+                    BorderBrush="{DynamicResource Nx.Accent}"
+                    BorderThickness="2">
+                <TextBlock x:Name="DropHintText"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource Nx.TextPrimary}" />
+            </Border>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,131 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Polls;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Timeline.Polls.ChannelPollCardView"
+             x:DataType="timeline:ChannelPollCardViewModel"
+             HorizontalAlignment="Left">
+    <UserControl.Styles>
+        <Style Selector="ProgressBar.poll-share">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.PollFill}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+        <Style Selector="Border.poll-option">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource Nx.SidebarBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.BorderStrong}" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+        <Style Selector="Border.poll-option.chosen">
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
+        </Style>
+        <Style Selector="Border.poll-option.marked">
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.poll-mark">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="TextBlock.poll-note">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource Nx.TextSecondary}" />
+        </Style>
+        <Style Selector="Button.poll-link">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="ListBox.compact Button.poll-link">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="MinWidth" Value="44" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel Spacing="8">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+            <PathIcon Data="{DynamicResource Nx.Icon.Poll}" Width="14" Height="14" VerticalAlignment="Top" Margin="0,1,0,0"
+                      Foreground="{DynamicResource Nx.Link}" />
+            <TextBlock x:Name="ChannelPollTitle" Grid.Column="1" Classes="poll-note" Text="{Binding Title}" VerticalAlignment="Center" />
+        </Grid>
+
+        <TextBlock x:Name="ChannelPollNotRead" Classes="poll-note" Text="{Binding NotReadText}" IsVisible="{Binding IsNotRead}" />
+        <TextBlock x:Name="ChannelPollHidden" Classes="poll-note" Text="{Binding HiddenText}" IsVisible="{Binding IsResultHidden}" />
+
+        <ItemsControl x:Name="ChannelPollOptions" ItemsSource="{Binding Options}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="6" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="timeline:ChannelPollOptionRow">
+                    <Border Classes="poll-option" Classes.chosen="{Binding IsChosen}" Classes.marked="{Binding IsMarked}"
+                            AutomationProperties.Name="{Binding AccessibleName}">
+                        <Panel>
+                        <Panel AutomationProperties.AccessibilityView="Raw">
+                            <ProgressBar Classes="poll-share" Minimum="0" Maximum="100" Value="{Binding Share}"
+                                         HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="10,6">
+                                <PathIcon Data="{DynamicResource Nx.Icon.Check}" Width="12" Height="12" Margin="0,0,8,0"
+                                          VerticalAlignment="Center" IsVisible="{Binding IsChosen}"
+                                          ToolTip.Tip="{Binding OwnChoiceText}"
+                                          Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="14" TextWrapping="Wrap"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                <TextBlock Grid.Column="2" Text="{Binding CountText}" IsVisible="{Binding HasCount}" Margin="8,0,0,0"
+                                           FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextSecondary}" />
+                            </Grid>
+                        </Panel>
+                        <Button Classes="poll-mark" VerticalAlignment="Stretch" IsVisible="{Binding CanMark}"
+                                Command="{Binding Toggle}" AutomationProperties.Name="{Binding AccessibleName}" />
+                        </Panel>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Button x:Name="ChannelPollShowMore" Classes="poll-link" HorizontalAlignment="Left"
+                IsVisible="{Binding CanShowMore}" Command="{Binding ShowMoreCommand}"
+                AutomationProperties.Name="{Binding ShowMoreText}">
+            <TextBlock Text="{Binding ShowMoreText}" FontSize="12.5" Foreground="{DynamicResource Nx.Link}" />
+        </Button>
+
+        <TextBlock x:Name="ChannelPollTooMany" Classes="poll-note" Text="{Binding TooManyText}" IsVisible="{Binding HasTooMany}" />
+        <TextBlock x:Name="ChannelPollVoteNote" Classes="poll-note" Text="{Binding VoteNoteText}" IsVisible="{Binding HasVoteNote}" />
+        <Button x:Name="ChannelPollSend" Classes="poll-link" HorizontalAlignment="Left"
+                IsVisible="{Binding ShowsSend}" Command="{Binding SendCommand}" AutomationProperties.Name="{Binding SendText}">
+            <TextBlock Text="{Binding SendText}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Link}" />
+        </Button>
+        <TextBlock x:Name="ChannelPollSending" Classes="poll-note" Text="{Binding SendingText}" IsVisible="{Binding IsSending}" />
+        <TextBlock x:Name="ChannelPollActNotice" Classes="poll-note" Text="{Binding ActNoticeText}" IsVisible="{Binding HasActNotice}" />
+        <TextBlock x:Name="ChannelPollCreatedBy" Classes="poll-note" Text="{Binding CreatedText}" IsVisible="{Binding HasCreated}" />
+        <TextBlock x:Name="ChannelPollVotedBy" Classes="poll-note" Text="{Binding VotedText}" IsVisible="{Binding HasVoted}" />
+
+        <TextBlock x:Name="ChannelPollCut" Classes="poll-note" Text="{Binding CutText}" IsVisible="{Binding IsCut}" />
+        <TextBlock x:Name="ChannelPollEnded" Classes="poll-note" Text="{Binding EndedText}" IsVisible="{Binding IsEnded}" />
+        <TextBlock x:Name="ChannelPollUpdated" Classes="poll-note" Text="{Binding UpdatedText}" IsVisible="{Binding HasUpdated}" />
+        <TextBlock x:Name="ChannelPollOutdated" Classes="poll-note" Text="{Binding OutdatedText}" IsVisible="{Binding IsOutdated}" />
+        <TextBlock x:Name="ChannelPollNotice" Classes="poll-note" Text="{Binding NoticeText}" IsVisible="{Binding HasNotice}" />
+
+        <Button x:Name="ChannelPollRead" Classes="poll-link" HorizontalAlignment="Left"
+                IsVisible="{Binding CanRead}" Command="{Binding ReadCommand}"
+                AutomationProperties.Name="{Binding ReadText}">
+            <TextBlock Text="{Binding ReadText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Link}" />
+        </Button>
+
+        <Button x:Name="ChannelPollEnd" Classes="poll-link" HorizontalAlignment="Left"
+                IsVisible="{Binding ShowsEnd}" Command="{Binding EndCommand}" AutomationProperties.Name="{Binding EndText}">
+            <TextBlock Text="{Binding EndText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Link}" />
+        </Button>
+    </StackPanel>
+</UserControl>

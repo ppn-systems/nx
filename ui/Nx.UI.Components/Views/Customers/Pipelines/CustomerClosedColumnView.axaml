@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerClosedColumnView"
+             x:DataType="customers:CustomerClosedColumnViewModel">
+    <!-- A closing column: a card is a closed deal, not a customer on a step. -->
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceHover}" />
+        </Style>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceRaised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Border}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="TextBlock.fine">
+            <Setter Property="FontSize" Value="11.5" />
+        </Style>
+        <Style Selector=".touch TextBlock.fine">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Border.column.drop">
+            <Setter Property="BorderBrush" Value="{DynamicResource Nx.Accent}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border x:Name="ColumnFrame" Classes="column" BorderThickness="1" BorderBrush="Transparent" CornerRadius="{DynamicResource Nx.Radius}">
+        <Grid RowDefinitions="Auto,*">
+            <StackPanel x:Name="ColumnHeader" Margin="10,6" Background="Transparent" AutomationProperties.Name="{Binding AccessibleName}">
+                <Grid x:Name="ColumnTitle" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                    <TextBlock x:Name="ColumnName" Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw"
+                               FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <TextBlock x:Name="ColumnCount" Grid.Column="1" Text="{Binding CountText}" AutomationProperties.AccessibilityView="Raw"
+                               FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                </Grid>
+                <TextBlock x:Name="ColumnPeriod" Classes="fine" Text="{Binding PeriodText}" AutomationProperties.AccessibilityView="Raw"
+                           Foreground="{DynamicResource Nx.TextMuted}" />
+            </StackPanel>
+            <lists:SkeletonRows x:Name="CardSkeleton" Grid.Row="1" Kind="BoardCards" Margin="6,4,6,8"
+                                   Fill="{DynamicResource Nx.Skeleton}" IsVisible="{Binding Screen.IsSkeleton, FallbackValue=False}" />
+            <customerViews:AgedRows x:Name="CardRows" Grid.Row="1" IsOld="{Binding Screen.IsOld, FallbackValue=False}"
+                                    IsVisible="{Binding !Screen.IsSkeleton, FallbackValue=True}">
+            <ListBox x:Name="CardList" ItemsSource="{Binding Screen.Shown}" SelectionMode="Single" Background="Transparent"
+                     BorderThickness="0" Padding="6,4,6,8" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     AutoScrollToSelectedItem="False">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel CacheLength="0.5" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="customers:CustomerDealCardViewModel">
+                        <Border Classes="card" AutomationProperties.Name="{Binding AccessibleName}" Padding="10,9" CornerRadius="{DynamicResource Nx.Radius}">
+                            <Grid ColumnDefinitions="Auto,10,*">
+                                <controls:AvatarBadgeControl Grid.Column="0" Initials="{Binding Initials}" ImageBytes="{Binding AvatarBytes}"
+                                                             ColorIndex="{Binding ColorIndex}" ChannelBadgeText="{Binding ChannelBadgeText}"
+                                                             AvatarSize="44" InitialsFontSize="14" />
+                                <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" AutomationProperties.AccessibilityView="Raw" FontSize="14" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding DetailText}" AutomationProperties.AccessibilityView="Raw" FontSize="12"
+                                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextMuted}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            </customerViews:AgedRows>
+        </Grid>
+    </Border>
+</UserControl>

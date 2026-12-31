@@ -1,0 +1,65 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Rooms"
+             x:Class="Nx.UI.Components.Views.Timeline.Dialogs.SendContactDialogView"
+             x:DataType="vm:WorkspaceViewModel"
+             ClipToBounds="False">
+    <Border IsVisible="{Binding MessageComposer.SendContactModal.IsOpen, FallbackValue=False}"
+            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageComposer.SendContactModal.CloseCommand}">
+        <Border MaxWidth="380"
+                MaxHeight="480"
+                Margin="16"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                Padding="20"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                    <TextBlock Grid.Column="0" Text="{Binding L.ComposerContactModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
+                    </Button>
+                </Grid>
+                <TextBox Classes="search"
+                         Grid.Row="1"
+                         Margin="0,0,0,8"
+                         Text="{Binding MessageComposer.SendContactModal.SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
+                         PlaceholderText="{Binding L.MemberSearchPlaceholder}" />
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding MessageComposer.SendContactModal.Search.LoadMoreCommand}">
+                    <StackPanel>
+                    <ItemsControl ItemsSource="{Binding MessageComposer.SendContactModal.Candidates}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
+                                <Button Command="{Binding StartChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,2" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="Transparent">
+                                    <AutomationProperties.Name>
+                                        <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                            <Binding Path="DisplayName" />
+                                            <Binding Path="Subtitle" />
+                                        </MultiBinding>
+                                    </AutomationProperties.Name>
+                                    <Grid ColumnDefinitions="Auto,10,*">
+                                        <controls:AvatarBadgeControl Grid.Column="0" Initials="{Binding Initials}" ColorIndex="{Binding ColorIndex}" AvatarSize="36" InitialsFontSize="12" />
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="1">
+                                            <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                            <TextBlock Text="{Binding Subtitle}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.TextMuted}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                        <views:MemberSearchStatusView DataContext="{Binding MessageComposer.SendContactModal.Search}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Border>
+</UserControl>

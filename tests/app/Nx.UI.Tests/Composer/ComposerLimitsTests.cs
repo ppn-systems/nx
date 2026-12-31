@@ -237,22 +237,22 @@ public sealed class ComposerLimitsTests
         string views = RepositoryFiles.PathOf("ui/Nx.UI.Components/Views");
         (string File, string Binding, string Const)[] bound =
         [
-            ("EditRoomProfileModalView.axaml", "Text=\"{Binding Name, Mode=TwoWay}\"", nameof(ComposerLimits.RoomName)),
-            ("EditRoomProfileModalView.axaml", "Text=\"{Binding Topic, Mode=TwoWay}\"", nameof(ComposerLimits.RoomTopic)),
-            ("ProfileModalView.axaml", "Text=\"{Binding Form.EditDisplayName}\"", nameof(ComposerLimits.DisplayName)),
-            ("ProfileModalView.axaml", "Text=\"{Binding Form.EditBioDescription}\"", nameof(ComposerLimits.BioDescription)),
-            ("ProfileModalView.axaml", "Text=\"{Binding Form.EditPhoneNumber}\"", nameof(ComposerLimits.PhoneNumber)),
-            ("ManageLabelsModalView.axaml", "Text=\"{Binding DraftName, Mode=TwoWay}\"", nameof(ComposerLimits.LabelName)),
-            ("Details/BoardPaneView.axaml", "Text=\"{Binding Room.Board.NewItemTitle, Mode=TwoWay}\"", nameof(ComposerLimits.BoardTitle)),
-            ("Details/BoardPaneView.axaml", "Text=\"{Binding Room.Board.NewItemContent, Mode=TwoWay}\"", nameof(ComposerLimits.BoardContent)),
+            ("Rooms/EditRoomProfileModalView.axaml", "Text=\"{Binding Name, Mode=TwoWay}\"", nameof(ComposerLimits.RoomName)),
+            ("Rooms/EditRoomProfileModalView.axaml", "Text=\"{Binding Topic, Mode=TwoWay}\"", nameof(ComposerLimits.RoomTopic)),
+            ("Profile/ProfileModalView.axaml", "Text=\"{Binding Form.EditDisplayName}\"", nameof(ComposerLimits.DisplayName)),
+            ("Profile/ProfileModalView.axaml", "Text=\"{Binding Form.EditBioDescription}\"", nameof(ComposerLimits.BioDescription)),
+            ("Profile/ProfileModalView.axaml", "Text=\"{Binding Form.EditPhoneNumber}\"", nameof(ComposerLimits.PhoneNumber)),
+            ("Conversations/ManageLabelsModalView.axaml", "Text=\"{Binding DraftName, Mode=TwoWay}\"", nameof(ComposerLimits.LabelName)),
+            ("Details/Groups/BoardPaneView.axaml", "Text=\"{Binding Room.Board.NewItemTitle, Mode=TwoWay}\"", nameof(ComposerLimits.BoardTitle)),
+            ("Details/Groups/BoardPaneView.axaml", "Text=\"{Binding Room.Board.NewItemContent, Mode=TwoWay}\"", nameof(ComposerLimits.BoardContent)),
             ("Details/SearchInChatPaneView.axaml", "Text=\"{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}\"", nameof(ComposerLimits.SearchQuery)),
-            ("Details/CustomerEditorView.axaml", "Text=\"{Binding CustomerInfo.EditCustomerNameInput, Mode=TwoWay}\"", nameof(ComposerLimits.ContactDisplayName)),
+            ("Customers/Record/CustomerEditorView.axaml", "Text=\"{Binding CustomerInfo.EditCustomerNameInput, Mode=TwoWay}\"", nameof(ComposerLimits.ContactDisplayName)),
             ("Composer/QuickReplyFlyoutView.axaml", "Text=\"{Binding MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyShortcut)),
             ("Composer/QuickReplyFlyoutView.axaml", "Text=\"{Binding MessageComposer.QuickReplyLibrary.QuickReplyTitleInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyTitle)),
             ("Composer/QuickReplyFlyoutView.axaml", "Text=\"{Binding MessageComposer.QuickReplyLibrary.QuickReplyContentInput, Mode=TwoWay}\"", nameof(ComposerLimits.QuickReplyBody)),
-            ("ChooseServerView.axaml", "Text=\"{Binding OrganizationSlugInput, Mode=TwoWay}\"", nameof(ComposerLimits.OrganizationSlug)),
-            ("ChooseServerView.axaml", "Text=\"{Binding EmailInput, Mode=TwoWay}\"", nameof(ComposerLimits.Email)),
-            ("ChooseServerView.axaml", "Text=\"{Binding PasswordInput, Mode=TwoWay}\"", nameof(ComposerLimits.Password)),
+            ("Onboarding/ChooseServerView.axaml", "Text=\"{Binding OrganizationSlugInput, Mode=TwoWay}\"", nameof(ComposerLimits.OrganizationSlug)),
+            ("Onboarding/ChooseServerView.axaml", "Text=\"{Binding EmailInput, Mode=TwoWay}\"", nameof(ComposerLimits.Email)),
+            ("Onboarding/ChooseServerView.axaml", "Text=\"{Binding PasswordInput, Mode=TwoWay}\"", nameof(ComposerLimits.Password)),
         ];
 
         foreach ((string file, string binding, string constant) in bound)

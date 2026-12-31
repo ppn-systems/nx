@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             x:Class="Nx.UI.Components.Views.Customers.Record.CustomerChannelsCardView"
+             x:DataType="vm:WorkspaceViewModel">
+    <Border Background="{DynamicResource Nx.SidebarBg}">
+        <StackPanel>
+            <controls:SectionHeaderButton x:Name="ToggleCustomerChannelsSectionButton"
+                                          Command="{Binding Room.DetailsDrawer.ToggleCustomerChannelsCommand}"
+                                          Title="{Binding L.DetailsCustomerChannelsHeader}"
+                                          IsExpanded="{Binding Room.DetailsDrawer.IsCustomerChannelsExpanded}" />
+
+            <StackPanel IsVisible="{Binding Room.DetailsDrawer.IsCustomerChannelsExpanded}" Margin="14,0,14,12">
+                <Border Background="{DynamicResource Nx.Surface}"
+                        BorderBrush="{DynamicResource Nx.Border}"
+                        BorderThickness="1"
+                        CornerRadius="{DynamicResource Nx.Radius}"
+                        Padding="4">
+                    <StackPanel Spacing="2">
+                        <ItemsControl x:Name="CustomerChannelRows" ItemsSource="{Binding CustomerInfo.CustomerChannels.Rows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="omnichannel:CustomerChannelRowViewModel">
+                                    <Button Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerInfo.CustomerChannels.OpenCommand}"
+                                            CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{Binding AccessibleName}"
+                                            HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            MinHeight="44"
+                                            Padding="8,6"
+                                            CornerRadius="{DynamicResource Nx.RadiusMedium}"
+                                            Background="Transparent">
+                                        <Grid ColumnDefinitions="Auto,8,*,Auto" VerticalAlignment="Center">
+                                            <controls:ChannelLogoControl Grid.Column="0"
+                                                                         BadgeText="{Binding ChannelBadgeText}"
+                                                                         Width="20"
+                                                                         Height="20"
+                                                                         CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                                                         VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ChannelName}"
+                                                           FontSize="12.5"
+                                                           FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource Nx.TextPrimary}" />
+                                                <TextBlock Text="{Binding LastActivityText}"
+                                                           FontSize="11"
+                                                           Foreground="{DynamicResource Nx.TextMuted}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding ViewingText}"
+                                                           IsVisible="{Binding IsOpen}"
+                                                           FontSize="11"
+                                                           FontWeight="SemiBold"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource Nx.Link}" />
+                                                <Border IsVisible="{Binding HasUnread}"
+                                                        Background="{DynamicResource Nx.PrimaryButtonBg}"
+                                                        CornerRadius="{DynamicResource Nx.RadiusPill}"
+                                                        MinWidth="18"
+                                                        Height="18"
+                                                        Padding="5,0">
+                                                    <TextBlock Text="{Binding UnreadBadgeText}"
+                                                               FontSize="10.5"
+                                                               FontWeight="Bold"
+                                                               HorizontalAlignment="Center"
+                                                               VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource Nx.TextOnAccent}" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock x:Name="CustomerChannelsLinkHint"
+                                   Text="{Binding L.DetailsCustomerChannelsLinkHint}"
+                                   IsVisible="{Binding CustomerInfo.CustomerChannels.ShowLinkHint}"
+                                   FontSize="11.5"
+                                   TextWrapping="Wrap"
+                                   Margin="8,2"
+                                   Foreground="{DynamicResource Nx.TextMuted}" />
+
+                        <Grid ColumnDefinitions="*,Auto" Margin="8,2" MinHeight="24" VerticalAlignment="Center">
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding CustomerInfo.DetailsCustomerHandle}"
+                                       FontSize="12"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Nx.TextMuted}" />
+                            <Button x:Name="CustomerHandleCopyButton"
+                                    Grid.Column="1"
+                                    Command="{Binding CustomerInfo.CopyCustomerHandleCommand}"
+                                    IsVisible="{Binding CustomerInfo.HasCustomerHandle}"
+                                    ToolTip.Tip="{Binding L.OmnichannelCopyHandleTooltip}"
+                                    AutomationProperties.Name="{Binding L.OmnichannelCopyHandleTooltip}"
+                                    Width="24"
+                                    Height="24"
+                                    Padding="0"
+                                    CornerRadius="{DynamicResource Nx.RadiusSmall}"
+                                    Background="Transparent">
+                                <Grid>
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !CustomerInfo.IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding CustomerInfo.IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.Success}" />
+                                </Grid>
+                            </Button>
+                        </Grid>
+                        <details:PhoneDuplicateLineView DataContext="{Binding CustomerInfo.PhoneDuplicates}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

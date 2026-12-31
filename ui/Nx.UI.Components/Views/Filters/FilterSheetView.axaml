@@ -1,0 +1,72 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Filters"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Pipelines"
+             xmlns:book="clr-namespace:Nx.UI.Components.Views.Customers.Book"
+             x:Class="Nx.UI.Components.Views.Filters.FilterSheetView"
+             x:DataType="vm:WorkspaceViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.sheetAction">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusMedium}" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+    </UserControl.Styles>
+
+    <!-- Drawn over the tab bar too. A tap above the sheet, Escape and Back close it; each tap in it applies at once. -->
+    <Border x:Name="FilterSheetScrim" Background="{DynamicResource Nx.BackdropScrim}"
+            behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.CloseOnTapBeside="True"
+            behaviors:DialogBehavior.Close="{Binding FilterSheet.CloseCommand}">
+        <Border x:Name="FilterSheet" VerticalAlignment="Bottom" Margin="0,48,0,0" MaxWidth="560"
+                Background="{DynamicResource Nx.SidebarBg}" CornerRadius="16,16,0,0"
+                BorderBrush="{DynamicResource Nx.BorderStrong}" BorderThickness="1,1,1,0">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="16,8,8,4">
+                    <TextBlock x:Name="FilterSheetTitle" Text="{Binding L.FilterSheetTitle}" VerticalAlignment="Center"
+                               AutomationProperties.HeadingLevel="2" FontSize="17" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Nx.TextPrimary}" />
+                    <Button x:Name="FilterSheetCloseButton" Grid.Column="1" Width="44" Height="44" Padding="0"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                            CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="Transparent"
+                            Command="{Binding FilterSheet.CloseCommand}" AutomationProperties.Name="{Binding L.CloseButton}">
+                        <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    </Button>
+                </Grid>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Nx.Border}" BorderThickness="0,1,0,0" Padding="16,10,16,12">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button x:Name="FilterSheetClearButton" Classes="sheetAction" Command="{Binding FilterSheet.ClearCommand}"
+                                Background="{DynamicResource Nx.SurfacePill}" Foreground="{DynamicResource Nx.TextPrimary}"
+                                Content="{Binding L.InboxFilterClear}" />
+                        <Button x:Name="FilterSheetDoneButton" Grid.Column="1" Classes="primary sheetAction" Command="{Binding FilterSheet.CloseCommand}"
+                                Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}"
+                                Content="{Binding L.FilterSheetDone}" />
+                    </Grid>
+                </Border>
+                <Panel Margin="6,0,2,6">
+                    <controls:KeptPart IsShown="{Binding FilterSheet.IsInbox}">
+                        <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                            <views:InboxFilterPanelView Classes="sheet" />
+                        </DataTemplate>
+                    </controls:KeptPart>
+                    <controls:KeptPart IsShown="{Binding FilterSheet.IsCustomerSteps}">
+                        <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                            <customerViews:CustomerStepFilterView Classes="sheet" />
+                        </DataTemplate>
+                    </controls:KeptPart>
+                    <controls:KeptPart IsShown="{Binding FilterSheet.IsCustomerBook}">
+                        <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                            <book:CustomerBookFilterView Classes="sheet" />
+                        </DataTemplate>
+                    </controls:KeptPart>
+                </Panel>
+            </DockPanel>
+        </Border>
+    </Border>
+</UserControl>

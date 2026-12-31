@@ -15,7 +15,7 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Shell.Platform;
 using Nx.Shell.Services.Storage;
-using Nx.UI.Components.Controls;
+using Nx.UI.Components.Controls.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Tests.Fixtures;

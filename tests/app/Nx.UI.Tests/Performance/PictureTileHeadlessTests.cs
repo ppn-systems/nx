@@ -11,7 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Views.Details;
+using Nx.UI.Components.Views.SharedMedia;
 using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Xunit;

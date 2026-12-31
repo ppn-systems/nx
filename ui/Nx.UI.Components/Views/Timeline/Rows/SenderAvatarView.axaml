@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             x:Class="Nx.UI.Components.Views.Timeline.Rows.SenderAvatarView"
+             x:DataType="timeline:MessageEntryViewModel">
+    <!-- Initials until the picture is decoded, off the UI thread; the control draws the key over whichever it shows. -->
+    <controls:AvatarBadgeControl Initials="{Binding AvatarInitials}"
+                                 ColorIndex="{Binding AvatarColorIndex}"
+                                 ImageBytes="{Binding AvatarBytes}"
+                                 ShowAdminKey="{Binding ShowAdminKeyBadge}"
+                                 AvatarSize="34"
+                                 InitialsFontSize="11.5" />
+</UserControl>

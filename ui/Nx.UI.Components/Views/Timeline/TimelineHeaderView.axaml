@@ -3,7 +3,7 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Conversations"
              x:Class="Nx.UI.Components.Views.Timeline.TimelineHeaderView"
              x:DataType="vm:WorkspaceViewModel"
              Classes.compact="{Binding Navigation.IsCompactLayout}">

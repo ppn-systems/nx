@@ -5,7 +5,7 @@ using System;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Filters;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;
