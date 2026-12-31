@@ -6,14 +6,10 @@ using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.Media;
 using Nx.Satellites.TestDoubles;
@@ -24,19 +20,9 @@ using Zalo.Net.Contracts.Exceptions;
 namespace Nx.Connector.Zalo.Tests;
 
 /// <summary>After the send fence a job reaches Zalo at most once, unless Zalo itself refused it.</summary>
-public sealed class ZaloOutboundAtMostOnceTests
+public sealed class ZaloOutboundAtMostOnceTests : ZaloOutboundFixture
 {
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
-    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
-    private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
-    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IMediaBlobStore _blobs = Substitute.For<IMediaBlobStore>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero));
     private readonly ZaloOutboundSender _sender;
 
     // The queue of one job: it is claimable again only while its last outcome scheduled a retry.
@@ -46,10 +32,7 @@ public sealed class ZaloOutboundAtMostOnceTests
 
     public ZaloOutboundAtMostOnceTests()
     {
-        _sender = new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, _blobs);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
+        _sender = this.CreateSender(blobs: _blobs);
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>())
             .Returns(_ => _queued is null ? [] : new[] { _queued });
         _ = _jobs.FailOutboundJobAsync(default, default, default!, default, default)

@@ -8,20 +8,17 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
-using Nx.Infrastructure.Security;
 using Nx.Satellites.Media;
 using Xunit;
 
 namespace Nx.Connector.Messenger.Tests;
 
-public sealed class MessengerOutboundAttachmentTests : IDisposable
+public sealed class MessengerOutboundAttachmentTests : MessengerOutboundFixture
 {
     private const long MiB = 1024L * 1024;
     private const string StoredKey = "organization/chat/obj-secret-key";
@@ -30,35 +27,16 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     private static readonly byte[] s_png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
     private static readonly byte[] s_pdf = "%PDF-1.7\n%%EOF"u8.ToArray();
 
-    private readonly OrganizationId _organizationId = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IMediaBlobStore _blobs = Substitute.For<IMediaBlobStore>();
-    private readonly FakeGraphHandler _handler = new();
     private readonly ListLogger _log = new();
-    private readonly HttpClient _http;
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly Nx.Connector.Messenger.Configuration.MessengerConnectorOptions _options = TestData.Options();
-    private readonly ChaChaPageTokenProtector _protector = TestData.Protector();
     private readonly MessengerOutboundSender _sender;
 
     public MessengerOutboundAttachmentTests()
     {
-        _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", _log);
         _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, _log, TestData.MediaGate, _protector, _media, _blobs);
-        TestData.SeedToken(_accounts, _protector, _organizationId, _account);
-        _ = _accounts.GetChannelAccountAsync(_organizationId, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organizationId, _account));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-    }
-
-    public void Dispose()
-    {
-        _http.Dispose();
-        _handler.Dispose();
-        _protector.Dispose();
     }
 
     [Fact]
@@ -67,7 +45,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
         _handler.EnqueueSuccess("m_png");
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         RecordedRequest request = Assert.Single(_handler.Requests);
         Assert.Equal("/v21.0/123/messages", request.RequestUri!.AbsolutePath);
@@ -75,7 +53,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         Assert.Contains("{\"attachment\":{\"type\":\"image\",\"payload\":{\"is_reusable\":false}},\"metadata\":\"nx:" + job.Id.ToString("D") + "\"}", request.Body, StringComparison.Ordinal);
         Assert.Contains("name=filedata; filename=B_ng_gi__th_t.png", request.Body, StringComparison.Ordinal);
         Assert.Contains("Content-Type: image/png", request.Body, StringComparison.Ordinal);
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organizationId, job.Id, "m_png", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_png", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -84,13 +62,13 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         OutboundJobRecord job = this.Queue(s_pdf, "application/pdf", 1024);
         _handler.EnqueueSuccess("m_pdf");
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         RecordedRequest request = Assert.Single(_handler.Requests);
         Assert.Contains("\"type\":\"file\"", request.Body, StringComparison.Ordinal);
         Assert.Contains("filename=B_ng_gi__th_t.pdf", request.Body, StringComparison.Ordinal);
         Assert.Contains("Content-Type: application/pdf", request.Body, StringComparison.Ordinal);
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organizationId, job.Id, "m_pdf", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_pdf", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -98,10 +76,10 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(s_pdf, "image/png", 1024);
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().MarkOutboundSendStartedAsync(default, default, default);
     }
 
@@ -110,10 +88,10 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     {
         OutboundJobRecord job = this.Queue("<html>not an image</html>"u8.ToArray(), "image/png", 1024);
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -121,10 +99,10 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(s_png, "image/png", (20 * MiB) + 1);
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "attachment_too_large", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_too_large", null, Arg.Any<CancellationToken>());
         _ = _blobs.DidNotReceiveWithAnyArgs().GetAsync(default!, default, default);
     }
 
@@ -133,10 +111,10 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     {
         OutboundJobRecord job = this.Queue(s_png, "image/webp", 1024);
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "attachment_kind_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_kind_not_supported", null, Arg.Any<CancellationToken>());
         _ = _blobs.DidNotReceiveWithAnyArgs().GetAsync(default!, default, default);
     }
 
@@ -146,13 +124,13 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024, body: "kèm chú thích");
 
         // A whole message that still holds both stays refused; the server splits such a caption before it reaches the sender.
-        _ = _jobs.GetOutboundDispatchAsync(_organizationId, job.Id, Arg.Any<CancellationToken>())
+        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(TestData.Dispatch(job, "kèm chú thích", TestData.Psid, Guid.CreateVersion7()) with { Part = OutboundPart.Whole });
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "attachment_caption_not_supported", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_caption_not_supported", null, Arg.Any<CancellationToken>());
         _ = _blobs.DidNotReceiveWithAnyArgs().GetAsync(default!, default, default);
     }
 
@@ -163,22 +141,22 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         MessengerOutboundSender sender = new(_jobs, _accounts, graph, _options, _time, _log, TestData.MediaGate, _protector, _media, null);
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
 
-        await sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "media_not_configured", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task AttachmentRowMissing_FailsAttachmentNotFound()
     {
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
-        _ = _media.GetOutboundAttachmentAsync(_organizationId, job.Id, Arg.Any<CancellationToken>()).Returns((OutboundAttachment?)null);
+        _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns((OutboundAttachment?)null);
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "attachment_not_found", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_not_found", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -187,11 +165,11 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
         _ = _blobs.GetAsync(StoredKey, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns<byte[]>(_ => throw new MediaStorageException("bucket down"));
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Empty(_handler.Requests);
         _ = _jobs.DidNotReceiveWithAnyArgs().MarkOutboundSendStartedAsync(default, default, default);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "media_unavailable", _time.GetUtcNow() + TimeSpan.FromSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "media_unavailable", _time.GetUtcNow() + TimeSpan.FromSeconds(30), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -207,14 +185,14 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
             return new HttpResponseMessage(HttpStatusCode.OK);
         });
 
-        Task run = _sender.ProcessAccountAsync(_organizationId, _account, default);
+        Task run = _sender.ProcessAccountAsync(_organization, _account, default);
         await started.Task.ConfigureAwait(true);
         _time.Advance(_options.CallTimeout);
         Assert.False(run.IsCompleted, "An attachment upload gets twice the text deadline.");
         _time.Advance(_options.CallTimeout);
         await run.ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -223,10 +201,10 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
         _handler.EnqueueError(HttpStatusCode.BadRequest, 190);
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organizationId, job.Id, "auth_expired", null, Arg.Any<CancellationToken>());
-        _ = _accounts.Received(1).TryExpireChannelAccountAsync(_organizationId, _account, null, "auth_expired", Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "auth_expired", null, Arg.Any<CancellationToken>());
+        _ = _accounts.Received(1).TryExpireChannelAccountAsync(_organization, _account, null, "auth_expired", Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -236,7 +214,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         _handler.EnqueueError(HttpStatusCode.BadRequest, 100);
         _ = this.Queue(s_pdf, "image/png", 1024);
 
-        await _sender.ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.NotEmpty(_log.Lines);
         foreach (string line in _log.Lines)
@@ -264,7 +242,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"message_id\":\"m_gate\"}") };
         });
 
-        Task run = sender.ProcessAccountAsync(_organizationId, _account, default);
+        Task run = sender.ProcessAccountAsync(_organization, _account, default);
 
         Assert.False(run.IsCompleted);
         _ = _blobs.DidNotReceiveWithAnyArgs().GetAsync(default!, default, default);
@@ -276,7 +254,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         answer.SetResult();
         await run.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
         Assert.Equal(1, gate.CurrentCount);
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organizationId, job.Id, "m_gate", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_gate", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -286,7 +264,7 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         _ = this.Queue(s_png, "image/png", 1024);
         _ = _blobs.GetAsync(StoredKey, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns<byte[]>(_ => throw new MediaStorageException("bucket down"));
 
-        await this.SenderWith(gate).ProcessAccountAsync(_organizationId, _account, default).ConfigureAwait(true);
+        await this.SenderWith(gate).ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         Assert.Equal(1, gate.CurrentCount);
     }
@@ -297,13 +275,13 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
         using SemaphoreSlim gate = new(0, 1);
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
         using CancellationTokenSource stop = new();
-        Task run = this.SenderWith(gate).ProcessAccountAsync(_organizationId, _account, stop.Token);
+        Task run = this.SenderWith(gate).ProcessAccountAsync(_organization, _account, stop.Token);
         Assert.False(run.IsCompleted);
 
         await stop.CancelAsync().ConfigureAwait(true);
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run.WaitAsync(TimeSpan.FromSeconds(30))).ConfigureAwait(true);
-        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organizationId, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(job.Id)), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).ReleaseUnstartedOutboundJobsAsync(_organization, Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(job.Id)), Arg.Any<CancellationToken>());
         Assert.Empty(_handler.Requests);
     }
 
@@ -311,14 +289,14 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
     public async Task Text_DoesNotWaitAtTheGate()
     {
         using SemaphoreSlim gate = new(0, 1);
-        OutboundJobRecord job = TestData.Job(_organizationId, _account, 1);
-        _ = _jobs.ClaimOutboundJobsAsync(_organizationId, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = _jobs.GetOutboundDispatchAsync(_organizationId, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, "xin chào", TestData.Psid, null));
+        OutboundJobRecord job = TestData.Job(_organization, _account, 1);
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, "xin chào", TestData.Psid, null));
         _handler.EnqueueSuccess("m_text");
 
-        await this.SenderWith(gate).ProcessAccountAsync(_organizationId, _account, default).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+        await this.SenderWith(gate).ProcessAccountAsync(_organization, _account, default).WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organizationId, job.Id, "m_text", Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_text", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     private MessengerOutboundSender SenderWith(SemaphoreSlim gate)
@@ -326,11 +304,11 @@ public sealed class MessengerOutboundAttachmentTests : IDisposable
 
     private OutboundJobRecord Queue(byte[] bytes, string declaredContentType, long sizeBytes, string body = "")
     {
-        OutboundJobRecord job = TestData.Job(_organizationId, _account, 1);
+        OutboundJobRecord job = TestData.Job(_organization, _account, 1);
         Guid attachmentId = Guid.CreateVersion7();
-        _ = _jobs.ClaimOutboundJobsAsync(_organizationId, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = _jobs.GetOutboundDispatchAsync(_organizationId, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, body, TestData.Psid, attachmentId));
-        _ = _media.GetOutboundAttachmentAsync(_organizationId, job.Id, Arg.Any<CancellationToken>())
+        _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
+        _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(TestData.Dispatch(job, body, TestData.Psid, attachmentId));
+        _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment(StoredKey, StoredName, declaredContentType, sizeBytes));
         _ = _blobs.GetAsync(StoredKey, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(bytes);
         return job;

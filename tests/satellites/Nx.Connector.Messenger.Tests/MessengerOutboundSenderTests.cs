@@ -10,49 +10,27 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Messenger.Graph;
 using Nx.Connector.Messenger.Outbound;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
-using Nx.Infrastructure.Security;
 using Xunit;
 
 namespace Nx.Connector.Messenger.Tests;
 
-public sealed class MessengerOutboundSenderTests : IDisposable
+public sealed class MessengerOutboundSenderTests : MessengerOutboundFixture
 {
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly FakeGraphHandler _handler = new();
-    private readonly HttpClient _http;
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly Nx.Connector.Messenger.Configuration.MessengerConnectorOptions _options = TestData.Options();
-    private readonly ChaChaPageTokenProtector _protector = TestData.Protector();
     private readonly MessengerOutboundSender _sender;
 
     public MessengerOutboundSenderTests()
     {
-        _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
         _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, TestData.MediaGate, _protector);
-        TestData.SeedToken(_accounts, _protector, _organization, _account);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
         _ = _accounts.TryExpireChannelAccountAsync(_organization, _account, Arg.Any<DateTimeOffset?>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
-    }
-
-    public void Dispose()
-    {
-        _http.Dispose();
-        _handler.Dispose();
-        _protector.Dispose();
     }
 
     [Fact]

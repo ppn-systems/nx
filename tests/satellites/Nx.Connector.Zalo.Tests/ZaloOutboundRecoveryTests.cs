@@ -6,14 +6,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
@@ -21,26 +17,8 @@ using Zalo.Net.Contracts;
 namespace Nx.Connector.Zalo.Tests;
 
 /// <summary>Claim recovery on the sender side: per-job fault barrier, fencing, release on cancel, reclaim before claim.</summary>
-public sealed class ZaloOutboundRecoveryTests
+public sealed class ZaloOutboundRecoveryTests : ZaloOutboundFixture
 {
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
-    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
-    private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
-    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
-
-    public ZaloOutboundRecoveryTests()
-    {
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-    }
-
     [Fact]
     public async Task UnexpectedException_FailsOnlyThatJob_AndDeliversTheRest()
     {
@@ -101,7 +79,7 @@ public sealed class ZaloOutboundRecoveryTests
     }
 
     private ZaloOutboundSender NewSender(TimeSpan minInterval)
-        => new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, minInterval, NullLogger.Instance);
+        => this.CreateSender(minInterval: minInterval);
 
     private OutboundJobRecord Job(string thread)
     {
