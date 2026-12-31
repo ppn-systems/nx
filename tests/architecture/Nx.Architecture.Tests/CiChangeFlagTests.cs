@@ -266,9 +266,9 @@ public sealed partial class CiChangeFlagTests
             return;
         }
 
-        string workflow = Read(".github/workflows/ci.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/ci.yml");
         Dictionary<string, HashSet<string>> jobs = JobFlags(workflow);
-        foreach (string project in Projects().Where(static p => Read(p).Contains("\"Microsoft.NET.Test.Sdk\"", StringComparison.Ordinal)))
+        foreach (string project in Projects().Where(static p => RepositoryLayout.ReadText(p).Contains("\"Microsoft.NET.Test.Sdk\"", StringComparison.Ordinal)))
         {
             Dictionary<string, string> flags = await DetectAsync("pull_request", $"{project[..project.LastIndexOf('/')]}/A.cs").ConfigureAwait(true);
 
@@ -386,7 +386,7 @@ public sealed partial class CiChangeFlagTests
         Assert.Equal(files.Order(StringComparer.Ordinal), rules.Keys.Order(StringComparer.Ordinal));
         Assert.All(files[^3..], file => Assert.Equal((file, "everything"), (file, rules[file])));
         Assert.All(
-            Projects().SelectMany(static project => DeclaredRead().Matches(Read(project))
+            Projects().SelectMany(static project => DeclaredRead().Matches(RepositoryLayout.ReadText(project))
                 .Select(m => RepositoryLayout.Relative(Path.GetFullPath(Path.Combine(RepositoryLayout.Root, project, "..", m.Groups["path"].Value.Replace('\\', '/')))))),
             read => Assert.Contains(files, file => file == read || file.StartsWith(read.TrimEnd('/') + "/", StringComparison.Ordinal)));
     }
@@ -400,7 +400,7 @@ public sealed partial class CiChangeFlagTests
             return;
         }
 
-        string workflow = Read(".github/workflows/ci.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/ci.yml");
         Match[] declared = [.. Output().Matches(workflow).Cast<Match>()];
         string[] names = [.. declared.Select(static m => m.Groups["name"].Value)];
         Dictionary<string, string> written = await DetectAsync("pull_request", "ui/A.cs").ConfigureAwait(true);
@@ -414,9 +414,9 @@ public sealed partial class CiChangeFlagTests
     [Fact]
     public void TheSmokeJobsPublishEveryNativeAotProject()
     {
-        string workflow = Read(".github/workflows/ci.yml");
-        string bake = Read(Bake);
-        string script = Read("tests/deploy/satellite-smoke.sh");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/ci.yml");
+        string bake = RepositoryLayout.ReadText(Bake);
+        string script = RepositoryLayout.ReadText("tests/deploy/satellite-smoke.sh");
         string[] satellites = Words(ScriptList().Match(script).Groups["names"].Value, ' ');
         string[] baked = Words(BakeList().Match(bake).Groups["names"].Value, ',');
 
@@ -430,7 +430,7 @@ public sealed partial class CiChangeFlagTests
         Assert.Contains("\n          file: deploy/docker/host.Dockerfile\n", workflow, StringComparison.Ordinal);
 
         IEnumerable<string> published = satellites.Append("host")
-            .SelectMany(static name => Publish().Matches(Read($"deploy/docker/{name}.Dockerfile")))
+            .SelectMany(static name => Publish().Matches(RepositoryLayout.ReadText($"deploy/docker/{name}.Dockerfile")))
             .Select(static m => m.Groups["project"].Value);
         IEnumerable<string> native = s_publishedFolders
             .SelectMany(static top => Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, top), "*.csproj", SearchOption.AllDirectories))
@@ -439,9 +439,6 @@ public sealed partial class CiChangeFlagTests
 
         Assert.Equal(native.Order(StringComparer.Ordinal), published.Order(StringComparer.Ordinal));
     }
-
-    private static string Read(string path)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, path)).ReplaceLineEndings("\n");
 
     private static List<string> Projects()
         => [.. CommittableFiles.All().Where(static file => file.EndsWith(".csproj", StringComparison.Ordinal))];
@@ -470,7 +467,7 @@ public sealed partial class CiChangeFlagTests
     /// <summary>The script of the step that classifies the changes.</summary>
     internal static string DetectScript()
     {
-        string workflow = Read(".github/workflows/ci.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/ci.yml");
         int start = workflow.IndexOf("        id: detect\n", StringComparison.Ordinal);
         Match body = Block().Match(workflow, start);
 

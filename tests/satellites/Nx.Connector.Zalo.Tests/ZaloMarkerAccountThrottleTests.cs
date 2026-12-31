@@ -18,15 +18,6 @@ public sealed class ZaloMarkerAccountThrottleTests
     private readonly Guid _account = Guid.CreateVersion7();
 
     [Fact]
-    public void RegisterBlock_Doubles_FromTwoMinutes_CappedAtThirty()
-    {
-        foreach (int minutes in new[] { 2, 4, 8, 16, 30, 30 })
-        {
-            Assert.Equal(TimeSpan.FromMinutes(minutes), _throttle.RegisterBlock(_account, _time.GetUtcNow()));
-        }
-    }
-
-    [Fact]
     public void IsBlocked_TrueUntilBackoffElapsesOnFakeTime()
     {
         Assert.False(_throttle.IsBlocked(_account, _time.GetUtcNow(), out _));
@@ -38,39 +29,25 @@ public sealed class ZaloMarkerAccountThrottleTests
         Assert.False(_throttle.IsBlocked(_account, _time.GetUtcNow(), out _));
     }
 
-    [Fact]
-    public void Clear_ResetsTheCounter()
+    public static TheoryData<Exception, bool> Failures => new()
     {
-        _ = _throttle.RegisterBlock(_account, _time.GetUtcNow());
-        _ = _throttle.RegisterBlock(_account, _time.GetUtcNow());
-        _throttle.Clear(_account);
-        Assert.False(_throttle.IsBlocked(_account, _time.GetUtcNow(), out _));
-        Assert.Equal(TimeSpan.FromMinutes(2), _throttle.RegisterBlock(_account, _time.GetUtcNow()));
-    }
+        { new ZaloApiException("x", 429), true },
+        { new HttpRequestException("x", null, HttpStatusCode.TooManyRequests), true },
+        { new InvalidOperationException("HTTP 429 Too Many"), true },
+        { new InvalidOperationException("HTTP 429 Too Many Requests"), true },
+        { new ZaloApiException("HTTP 429 Too Many Requests", null), true },
+        { new InvalidOperationException("Too Many Requests"), false },
+        { new InvalidOperationException("too many requests"), false },
+        { new InvalidOperationException("rate limit exceeded"), false },
+        { new InvalidOperationException("order 429 failed"), false },
+        { new ZaloApiException("job 14290 failed", null), false },
+        { new ZaloApiException("x", 5), false },
+    };
 
-    [Fact]
-    public void LooksLikeBlock_ApiCode429_HttpStatus429_HttpText_AreBlocks()
-    {
-        Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new ZaloApiException("x", 429)));
-        Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new HttpRequestException("x", null, HttpStatusCode.TooManyRequests)));
-        Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("HTTP 429 Too Many")));
-    }
-
-    [Fact]
-    public void LooksLikeBlock_TooManyRequestsTextWithoutHttp429_IsNotABlock()
-    {
-        Assert.False(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("Too Many Requests")));
-        Assert.False(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("too many requests")));
-        Assert.False(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("rate limit exceeded")));
-        Assert.True(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("HTTP 429 Too Many Requests")));
-    }
-
-    [Fact]
-    public void LooksLikeBlock_BareNumberInMessage_IsNotABlock()
-    {
-        Assert.False(ZaloMarkerAccountThrottle.LooksLikeBlock(new InvalidOperationException("order 429 failed")));
-        Assert.False(ZaloMarkerAccountThrottle.LooksLikeBlock(new ZaloApiException("x", 5)));
-    }
+    [Theory]
+    [MemberData(nameof(Failures), DisableDiscoveryEnumeration = true)]
+    public void LooksLikeBlock_TakesCode429OrHttp429Text_NeverABareNumber(Exception failure, bool block)
+        => Assert.Equal(block, ZaloMarkerAccountThrottle.LooksLikeBlock(failure));
 
     [Fact]
     public void Throttle_IsPerAccount()

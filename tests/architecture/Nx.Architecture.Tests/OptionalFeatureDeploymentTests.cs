@@ -36,26 +36,10 @@ public sealed partial class OptionalFeatureDeploymentTests
     [GeneratedRegex(@"for name in (?<names>[^;]+); do", RegexOptions.CultureInvariant)]
     private static partial Regex RequiredList();
 
-    [GeneratedRegex(@"^  \S", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
-    private static partial Regex NextServiceLine();
-
-    private static string Read(string relative)
-        => File.ReadAllText(Path.Combine(RepositoryLayout.Root, relative)).Replace("\r", string.Empty, StringComparison.Ordinal);
-
-    private static string Service(string name)
-    {
-        string compose = Read("deploy/docker-compose.yml");
-        int start = compose.IndexOf("\n  " + name + ":", StringComparison.Ordinal);
-        Assert.True(start >= 0, "service not found: " + name);
-        start++;
-        Match next = NextServiceLine().Match(compose, start + 3);
-        return next.Success ? compose[start..next.Index] : compose[start..];
-    }
-
     [Fact]
     public void DeployWorkflow_RequiresExactlyTheSevenCoreKeys()
     {
-        string workflow = Read(".github/workflows/deploy.yml").Replace("\\\n", " ", StringComparison.Ordinal);
+        string workflow = RepositoryLayout.ReadText(".github/workflows/deploy.yml").Replace("\\\n", " ", StringComparison.Ordinal);
         Match list = Assert.Single(RequiredList().Matches(workflow));
         string[] required = list.Groups["names"].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(s_coreKeys.Order(StringComparer.Ordinal), required.Order(StringComparer.Ordinal));
@@ -64,7 +48,7 @@ public sealed partial class OptionalFeatureDeploymentTests
     [Fact]
     public void DeployWorkflow_AppliesTheFeatureOverrides_WhileWritingTheFragment()
     {
-        string workflow = Read(".github/workflows/deploy.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/deploy.yml");
         int upload = workflow.IndexOf("- name: Upload configuration", StringComparison.Ordinal);
         int script = workflow.IndexOf("sh deploy/resolve-features.sh", StringComparison.Ordinal);
         int write = workflow.IndexOf(">> \"$fragment\"", StringComparison.Ordinal);
@@ -75,12 +59,12 @@ public sealed partial class OptionalFeatureDeploymentTests
     [InlineData("cloudflared", "tunnel")]
     [InlineData("fcm", "push")]
     public void OptionalService_IsBehindItsOwnProfile(string service, string profile)
-        => Assert.Contains($"profiles: [\"{profile}\"]", Service(service), StringComparison.Ordinal);
+        => Assert.Contains($"profiles: [\"{profile}\"]", ComposeFile.Service(service), StringComparison.Ordinal);
 
     [Fact]
     public void Compose_OptionalVariablesOfHostAndSidecar_DoNotRequireAValue()
     {
-        foreach (string block in new[] { Service("host"), Service("sidecar") })
+        foreach (string block in new[] { ComposeFile.Service("host"), ComposeFile.Service("sidecar") })
         {
             foreach (string key in s_featureKeys)
             {
@@ -156,7 +140,7 @@ public sealed partial class OptionalFeatureDeploymentTests
             environment["NX_PAGE_TOKEN_KEY"] = s_pageKey;
         }
 
-        (int exit, string output, string error) = RunShell(Read("deploy/resolve-features.sh"), "sh", environment);
+        (int exit, string output, string error) = RunShell(RepositoryLayout.ReadText("deploy/resolve-features.sh"), "sh", environment);
 
         Assert.Equal(0, exit);
         Assert.Equal(overrides, Lines(output));
@@ -174,7 +158,7 @@ public sealed partial class OptionalFeatureDeploymentTests
             ["NX_PAGE_TOKEN_KEY"] = " ",
         };
 
-        (int exit, string output, string error) = RunShell(Read("deploy/resolve-features.sh"), "sh", environment);
+        (int exit, string output, string error) = RunShell(RepositoryLayout.ReadText("deploy/resolve-features.sh"), "sh", environment);
 
         Assert.Equal((0, string.Empty, string.Empty), (exit, output, error));
     }
@@ -244,7 +228,7 @@ public sealed partial class OptionalFeatureDeploymentTests
     internal static string RunBlock(string step)
     {
         string header = "- name: " + step + "\n        run: |\n";
-        string workflow = Read(".github/workflows/deploy.yml");
+        string workflow = RepositoryLayout.ReadText(".github/workflows/deploy.yml");
         int start = workflow.IndexOf(header, StringComparison.Ordinal);
         Assert.True(start >= 0, "step not found: " + step);
         return string.Join('\n', workflow[(start + header.Length)..]
@@ -257,7 +241,7 @@ public sealed partial class OptionalFeatureDeploymentTests
 
     internal static (int Exit, string Output, string Error) RunShell(string script, string shell, Dictionary<string, string> environment)
     {
-        // Read() has already dropped CR, so a CRLF checkout does not break the shell.
+        // RepositoryLayout.ReadText() has already dropped CR, so a CRLF checkout does not break the shell.
         string file = Path.Combine(Path.GetTempPath(), "nx-deploy-" + Guid.NewGuid().ToString("N") + ".sh");
         File.WriteAllText(file, script);
         try

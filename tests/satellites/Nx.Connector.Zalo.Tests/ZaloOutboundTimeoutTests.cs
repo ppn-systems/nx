@@ -2,21 +2,17 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Configuration;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.TestDoubles;
 using Xunit;
@@ -25,29 +21,13 @@ using Zalo.Net.Endpoints;
 
 namespace Nx.Connector.Zalo.Tests;
 
-public sealed class ZaloOutboundTimeoutTests
+public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
 
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
-    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
-    private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
-    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly ZaloOutboundSender _sender;
 
-    public ZaloOutboundTimeoutTests()
-    {
-        _sender = new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-    }
+    public ZaloOutboundTimeoutTests() => _sender = this.CreateSender();
 
     [Fact]
     public async Task Characterize_OperationCanceledWithLiveToken_AfterFence_FailsNonRetryable_AndIsNotResent()
@@ -65,12 +45,12 @@ public sealed class ZaloOutboundTimeoutTests
     [Fact]
     public async Task CallTimeout_TextSend_NeverReturns_FailsAsOutcomeUnknown_AndIsNotResent()
     {
-        RecordingLogger logger = new();
+        CapturingLogger logger = new();
         ZaloOutboundSender sender = this.NewSender(logger);
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
+            .Returns(call => TestData.HangAsync(began, call.Arg<CancellationToken>()));
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
@@ -80,7 +60,7 @@ public sealed class ZaloOutboundTimeoutTests
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
         _ = _api.Received(1).SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        _ = Assert.Single(logger.Messages, static m => m.Contains("timed out", StringComparison.Ordinal));
+        _ = Assert.Single(logger.Lines, static m => m.Contains("timed out", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -90,7 +70,7 @@ public sealed class ZaloOutboundTimeoutTests
     public async Task CallTimeout_EveryProviderCall_FailsAsOutcomeUnknown(string call)
     {
         FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs, callTimeout: TimeSpan.FromSeconds(30));
+        ZaloOutboundSender sender = this.CreateSender(blobs: blobs, callTimeout: TimeSpan.FromSeconds(30));
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         switch (call)
@@ -100,7 +80,7 @@ public sealed class ZaloOutboundTimeoutTests
                     .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "hi", null, Guid.CreateVersion7()));
                 _ = _jobs.GetQuoteDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(new QuoteDispatch("thread-9", "q-1", "cli-q", "peer", "quoted", 1700000000000L));
                 _ = _api.SendQuoteAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<QuoteDispatch>(), Arg.Any<CancellationToken>())
-                    .Returns(c => HangAsync(began, c.Arg<CancellationToken>()));
+                    .Returns(c => TestData.HangAsync(began, c.Arg<CancellationToken>()));
                 break;
             case "image":
                 _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
@@ -108,7 +88,7 @@ public sealed class ZaloOutboundTimeoutTests
                 _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>()).Returns(new OutboundAttachment("k", "a.png", "image/png", MediaBytes.Png.Length));
                 blobs.Objects["k"] = (MediaBytes.Png, "image/png");
                 _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-                    .Returns(c => HangAsync(began, c.Arg<CancellationToken>()));
+                    .Returns(c => TestData.HangAsync(began, c.Arg<CancellationToken>()));
                 break;
             default:
                 OutboundJobRecord action = job with { Kind = OutboundJobKind.React };
@@ -141,7 +121,7 @@ public sealed class ZaloOutboundTimeoutTests
             .Returns(new OutboundDispatch(_account, second.MessageId, "thread-10", "hai", null));
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .Returns(call => HangAsync(began, call.Arg<CancellationToken>()));
+            .Returns(call => TestData.HangAsync(began, call.Arg<CancellationToken>()));
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), "thread-10", Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(new ZaloSendResult("m2", "c2"));
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
@@ -224,15 +204,8 @@ public sealed class ZaloOutboundTimeoutTests
         await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
     }
 
-    private static async Task<ZaloSendResult> HangAsync(TaskCompletionSource began, CancellationToken ct)
-    {
-        _ = began.TrySetResult();
-        await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
-        return new ZaloSendResult("never", "never");
-    }
-
     private ZaloOutboundSender NewSender(ILogger logger)
-        => new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, logger, callTimeout: TimeSpan.FromSeconds(30));
+        => this.CreateSender(logger, callTimeout: TimeSpan.FromSeconds(30));
 
     private OutboundJobRecord QueueTextJob(int attempts)
     {
@@ -250,20 +223,5 @@ public sealed class ZaloOutboundTimeoutTests
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "xin chào", null));
         return job;
-    }
-
-    private sealed class RecordingLogger : ILogger
-    {
-        private readonly ConcurrentQueue<string> _messages = new();
-
-        public IReadOnlyCollection<string> Messages => _messages;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => _messages.Enqueue(formatter(state, exception));
     }
 }

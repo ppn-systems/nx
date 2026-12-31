@@ -13,8 +13,6 @@ namespace Nx.Architecture.Tests;
 /// <summary>Fails when a persistence-port method has no production caller.</summary>
 public sealed partial class StoreInterfaceCallerGuardTests
 {
-    private static readonly string[] s_skippedDirectories = ["bin", "obj", ".git", "node_modules", "TestResults"];
-
     // Key = Interface.Method, value = mandatory reason. Must stay empty: dead ports are deleted, not excused.
     private static readonly Dictionary<string, string> s_allowList = new(StringComparer.Ordinal);
 
@@ -30,7 +28,7 @@ public sealed partial class StoreInterfaceCallerGuardTests
         List<(string Path, string Text)> sources = [];
         foreach (string layer in RepositoryLayout.Layers)
         {
-            foreach (string file in EnumerateCs(Path.Combine(RepositoryLayout.Root, layer)))
+            foreach (string file in RepositoryLayout.SourceFiles(Path.Combine(RepositoryLayout.Root, layer)))
             {
                 sources.Add((RepositoryLayout.Relative(file), File.ReadAllText(file)));
             }
@@ -90,23 +88,6 @@ public sealed partial class StoreInterfaceCallerGuardTests
 
         Dictionary<string, string> blank = new(StringComparer.Ordinal) { ["IFooStore.FooAsync"] = " " };
         _ = Assert.Throws<ArgumentException>(() => StoreInterfaceScanner.Scan([(interfacePath, declaration)], blank));
-    }
-
-    private static IEnumerable<string> EnumerateCs(string root)
-    {
-        if (!Directory.Exists(root))
-        {
-            yield break;
-        }
-
-        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
-        {
-            string[] segments = Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-            if (!segments.Any(static s => s_skippedDirectories.Contains(s, StringComparer.Ordinal)))
-            {
-                yield return file;
-            }
-        }
     }
 }
 

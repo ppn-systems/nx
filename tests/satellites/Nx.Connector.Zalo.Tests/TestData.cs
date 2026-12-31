@@ -1,8 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Threading;
+using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -32,6 +35,61 @@ internal static class TestData
 
     public static ZaloSession Session(ZaloSessionMaterial material)
         => new(material, material.Uid, [], new Dictionary<string, string[]>(), 30000, null);
+
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(15);
+
+    /// <summary>A connector command as the store hands it out.</summary>
+    public static ConnectorCommandRecord Command(
+        OrganizationId organization,
+        Guid? account,
+        ConnectorCommandKind kind,
+        string json,
+        DateTimeOffset expiresAt,
+        ConnectorCommandState state = ConnectorCommandState.Running,
+        MemberId? member = null)
+        => new()
+        {
+            OrganizationId = organization,
+            Id = Guid.CreateVersion7(),
+            ChannelKind = ChannelKind.ZaloPersonal,
+            ChannelAccountId = account,
+            Kind = kind,
+            State = state,
+            RequestedByMemberId = member ?? MemberId.NewVersion7(),
+            ResultJson = json,
+            ExpiresAt = expiresAt,
+        };
+
+    /// <summary>The state and JSON of the last result written to the command store.</summary>
+    public static (ConnectorCommandState State, string Json) Written(IConnectorCommandStore commands)
+    {
+        object?[] args = commands.ReceivedCalls()
+            .Last(static c => c.GetMethodInfo().Name == nameof(IConnectorCommandStore.UpdateConnectorCommandAsync))
+            .GetArguments();
+        return ((ConnectorCommandState)args[2]!, (string)args[3]!);
+    }
+
+    /// <summary>Yields until the condition holds; the limit only guards against a hung test.</summary>
+    public static async Task WaitForAsync(Func<bool> condition)
+    {
+        async Task Loop()
+        {
+            while (!condition())
+            {
+                await Task.Yield();
+            }
+        }
+
+        await Loop().WaitAsync(s_patience).ConfigureAwait(false);
+    }
+
+    /// <summary>A provider call that signals it began and then lasts until it is cancelled.</summary>
+    public static async Task<ZaloSendResult> HangAsync(TaskCompletionSource began, CancellationToken ct)
+    {
+        _ = began.TrySetResult();
+        await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
+        return new ZaloSendResult("never", "never");
+    }
 
     /// <summary>A recall marker for tests that deliver no recall.</summary>
     public static ZaloRecallMarker Recalls()

@@ -386,9 +386,12 @@ public sealed class RoomJoinRaceTests : IDisposable
     public async Task UnitReconcileCancelledAfterTheCommit_TakesEveryRemovedMemberOut(string cancelledAt)
     {
         MemberId other = RealtimeIds.NewMember();
-        MemberId joining = RealtimeIds.NewMember();
+        MemberId[] joining = [RealtimeIds.NewMember(), RealtimeIds.NewMember()];
         TestConnection otherConnection = _kit.Connect(_organization, other);
+        TestConnection[] joiningConnections = [.. joining.Select(member => _kit.Connect(_organization, member))];
         using CancellationTokenSource request = new();
+        List<(MemberId Member, RoomListChangeKind Kind)> heard = [];
+        bool cancelAtJoin = false;
         IRealtimeGroupManager groups = this.ForwardingGroups([]);
         _ = groups.RemoveMemberFromRoomGroupAsync(default, default, default, default)
             .ReturnsForAnyArgs(call => _groups.RemoveMemberFromRoomGroupAsync(
@@ -396,23 +399,33 @@ public sealed class RoomJoinRaceTests : IDisposable
         _ = groups.AddMemberToRoomGroupAsync(default, default, default, default)
             .ReturnsForAnyArgs(async call =>
             {
-                if (cancelledAt == "add" && request.Token == call.ArgAt<CancellationToken>(3))
+                if (cancelAtJoin)
                 {
                     await request.CancelAsync().ConfigureAwait(false);
-                    request.Token.ThrowIfCancellationRequested();
                 }
+
+                call.ArgAt<CancellationToken>(3).ThrowIfCancellationRequested();
+                await _groups.AddMemberToRoomGroupAsync(
+                    call.ArgAt<OrganizationId>(0), call.ArgAt<MemberId>(1), call.ArgAt<RoomId>(2), call.ArgAt<CancellationToken>(3)).ConfigureAwait(false);
             });
-        (OrganizationUnitService service, Guid unitId, RoomId room) = await this.SeedUnitAsync(groups, request, cancelledAt == "removal notification").ConfigureAwait(true);
+        (OrganizationUnitService service, Guid unitId, RoomId room) = await this.SeedUnitAsync(groups, request, cancelledAt == "removal notification", heard).ConfigureAwait(true);
         _ = await service.ChangeUnitMembersAsync(this.Context(_owner), unitId, [_member, other], []).ConfigureAwait(true);
         await _groups.AddMemberToRoomGroupAsync(_organization, _member, room).ConfigureAwait(true);
         await _groups.AddMemberToRoomGroupAsync(_organization, other, room).ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.ChangeUnitMembersAsync(this.Context(_owner), unitId, [joining], [_member, other], request.Token)).ConfigureAwait(true);
+        cancelAtJoin = cancelledAt == "add";
+        (OpStatus status, _, _) = await service.ChangeUnitMembersAsync(this.Context(_owner), unitId, joining, [_member, other], request.Token).ConfigureAwait(true);
 
+        Assert.Equal(OpStatus.Ok, status);
         Assert.True(request.IsCancellationRequested);
         Assert.False(this.InGroup(room));
         Assert.DoesNotContain(_kit.Groups.GetGroupMembers(RealtimeIds.Room(_organization, room)), c => c.ConnectionId == otherConnection.Id);
+        foreach (TestConnection connection in joiningConnections)
+        {
+            Assert.Contains(_kit.Groups.GetGroupMembers(RealtimeIds.Room(_organization, room)), c => c.ConnectionId == connection.Id);
+        }
+
+        Assert.All(joining, member => Assert.Contains((member, RoomListChangeKind.Joined), heard));
     }
 
     [Fact]
@@ -436,7 +449,8 @@ public sealed class RoomJoinRaceTests : IDisposable
     private async Task<(OrganizationUnitService Service, Guid UnitId, RoomId RoomId)> SeedUnitAsync(
         IRealtimeGroupManager groups,
         CancellationTokenSource request,
-        bool cancelOnRemoval)
+        bool cancelOnRemoval,
+        List<(MemberId Member, RoomListChangeKind Kind)>? heard = null)
     {
         IChatRealtimeNotifier notifier = Substitute.For<IChatRealtimeNotifier>();
         _ = notifier.PublishRoomListChangedAsync(default, default, default, default, ct: default)
@@ -448,6 +462,7 @@ public sealed class RoomJoinRaceTests : IDisposable
                 }
 
                 call.ArgAt<CancellationToken>(6).ThrowIfCancellationRequested();
+                heard?.Add((call.ArgAt<MemberId>(1), call.ArgAt<RoomListChangeKind>(3)));
             });
         InMemoryOrganizationUnitStore units = new(_chat, _directory);
         OrganizationUnitMutationOutcome unit = await units

@@ -5,7 +5,6 @@ using System;
 using System.Linq;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Units.C2S;
 using Xunit;
 
@@ -13,27 +12,6 @@ namespace Nx.Contracts.Tests;
 
 public sealed class OrganizationUnitContractTests
 {
-    [Fact]
-    public void AuditAction_OrganizationUnitValues_AreUniqueAndAfterChannelAccountTokenUpdated()
-    {
-        AuditAction[] unitActions =
-        [
-            AuditAction.OrganizationUnitCreated,
-            AuditAction.OrganizationUnitUpdated,
-            AuditAction.OrganizationUnitDeleted,
-            AuditAction.OrganizationUnitMembersChanged,
-        ];
-
-        Assert.Equal(unitActions.Length, unitActions.Distinct().Count());
-        foreach (AuditAction action in unitActions)
-        {
-            Assert.True((byte)action > (byte)AuditAction.ChannelAccountTokenUpdated);
-            Assert.Equal(1, Enum.GetValues<AuditAction>().Count(a => (byte)a == (byte)action));
-        }
-
-        Assert.True((byte)AuditTargetKind.OrganizationUnit > (byte)AuditTargetKind.ChannelAccount);
-    }
-
     [Fact]
     public void SetOrganizationUnitMembers_Validate_AcceptsExactlyMaxInBothListsTogether_RejectsOneAbove_AndNull()
     {

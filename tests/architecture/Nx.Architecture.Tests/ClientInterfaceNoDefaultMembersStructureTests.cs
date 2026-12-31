@@ -46,16 +46,9 @@ public sealed class ClientInterfaceNoDefaultMembersStructureTests
     public void Interfaces_DeclareNoDefaultMembers(string name, Type anchor)
     {
         ArgumentNullException.ThrowIfNull(anchor);
+        Assert.Contains(anchor.Assembly.GetTypes(), static t => t.IsInterface); // Something to scan.
         IReadOnlyList<string> offenders = DefaultMembers(anchor.Assembly);
         Assert.True(offenders.Count == 0, name + " declares default interface members: " + string.Join(", ", offenders));
-    }
-
-    [Theory]
-    [MemberData(nameof(Anchors))]
-    public void EachAssembly_HasInterfacesToScan(string name, Type anchor)
-    {
-        ArgumentNullException.ThrowIfNull(anchor);
-        Assert.True(anchor.Assembly.GetTypes().Any(t => t.IsInterface), name + " has no interfaces to scan");
     }
 
     [Fact]

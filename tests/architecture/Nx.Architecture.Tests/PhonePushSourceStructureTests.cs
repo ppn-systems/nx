@@ -26,7 +26,7 @@ public sealed partial class PhonePushSourceStructureTests
         foreach (string head in (string[])["Nx.Android", "Nx.iOS"])
         {
             string folder = Path.Combine(RepositoryLayout.Root, "app", head);
-            foreach (string file in Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in RepositoryLayout.SourceFiles(folder))
             {
                 string source = File.ReadAllText(file);
                 (int start, int end) = BodyOfCustomizeAppBuilder(source);

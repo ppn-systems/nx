@@ -28,7 +28,6 @@ using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.Components;
 using Nx.Web.Pages;
-using Nx.Web.ViewModels.Configuration;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -225,7 +224,7 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(js ?? Substitute.For<IJSRuntime>());
         _ = services.AddSingleton<IComponentActivator>(activator);
-        _ = services.AddSingleton<NavigationManager>(new FixedNavigation());
+        _ = services.AddSingleton<NavigationManager>(new FixedNavigation("channels"));
         _ = services.AddSingleton(_ => new StaffReminderWatch(() => admin.StaffRecords, admin.Can, () => admin.IsOrganizationAdmin, new FakeTimeProvider()));
         _ = services.AddSingleton(_ => new ChannelAccountsScreen(() => admin.ChannelAccounts, admin.Can, new FakeTimeProvider()));
         // The page's browser services are internal to the portal; the container can still build them.
@@ -260,13 +259,8 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
 
     private async Task<AdminSession> SignInAsync()
     {
-        this._vault.Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner");
-        ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
-        AdminSession admin = new(
-            options, "admin.example.com", this._factory, this._vault, new RecordingLock(), this._time, InMemoryServerKeyStore.ConfiguredTrust(options));
+        AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, Guid.CreateVersion7(), this._time, this._vault).ConfigureAwait(true);
         this._created.Add(admin);
-        await admin.StartAsync().ConfigureAwait(true);
-        Assert.Equal(AdminState.SignedIn, admin.State);
         return admin;
     }
 
@@ -315,11 +309,6 @@ public sealed class ReconnectingPageTests : IAsyncLifetime
                 throw new InvalidOperationException("The release failed.");
             }
         }
-    }
-
-    private sealed class FixedNavigation : NavigationManager
-    {
-        public FixedNavigation() => this.Initialize("https://admin.example.com/", "https://admin.example.com/channels");
     }
 
     private sealed class CapturingActivator : IComponentActivator

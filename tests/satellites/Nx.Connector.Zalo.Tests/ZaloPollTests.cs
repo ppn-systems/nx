@@ -9,7 +9,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -22,6 +21,7 @@ using Nx.Domain.Omnichannel;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -132,7 +132,7 @@ public sealed class ZaloPollTests
             7,
             Arg.Is<ChannelPollSnapshot>(s => s.ProviderPollId == PollId && s.OptionTexts.Count == 2 && s.OptionChosen[1]),
             Arg.Any<CancellationToken>());
-        Assert.DoesNotContain(_logger.Messages, static m => m.Contains("OPTION", StringComparison.Ordinal) || m.Contains("5550001", StringComparison.Ordinal));
+        Assert.DoesNotContain(_logger.Lines, static m => m.Contains("OPTION", StringComparison.Ordinal) || m.Contains("5550001", StringComparison.Ordinal));
     }
 
     public static TheoryData<string> UnusableAnswers => new("empty", "other-poll", "zero-id", "same-id-twice", "throws");
@@ -165,7 +165,7 @@ public sealed class ZaloPollTests
 
         Assert.Equal((ConnectorCommandState.Failed, "failed"), this.Written());
         _ = await _polls.DidNotReceiveWithAnyArgs().ApplySnapshotAsync(default, default, default, default!, default);
-        Assert.DoesNotContain(_logger.Messages, static m => m.Contains("OPTION", StringComparison.Ordinal));
+        Assert.DoesNotContain(_logger.Lines, static m => m.Contains("OPTION", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -243,18 +243,12 @@ public sealed class ZaloPollTests
         => new(_commands, _polls, _api, _sessions, _throttle, TimeSpan.FromSeconds(30), _time, _logger);
 
     private ConnectorCommandRecord Command()
-        => new()
-        {
-            OrganizationId = _organization,
-            ChannelKind = Nx.Contracts.Omnichannel.ChannelKind.ZaloPersonal,
-            RequestedByMemberId = MemberId.NewVersion7(),
-            State = ConnectorCommandState.Running,
-            Id = Guid.CreateVersion7(),
-            ChannelAccountId = _account,
-            Kind = ConnectorCommandKind.ReadConversationPoll,
-            ResultJson = JsonSerializer.Serialize(new PollReadRequest(PollId, Guid.CreateVersion7(), 7), OmnichannelPayloadJsonContext.Default.PollReadRequest),
-            ExpiresAt = _time.GetUtcNow().AddSeconds(60),
-        };
+        => TestData.Command(
+            _organization,
+            _account,
+            ConnectorCommandKind.ReadConversationPoll,
+            JsonSerializer.Serialize(new PollReadRequest(PollId, Guid.CreateVersion7(), 7), OmnichannelPayloadJsonContext.Default.PollReadRequest),
+            _time.GetUtcNow().AddSeconds(60));
 
     private (ConnectorCommandState State, string Status) Written()
     {
@@ -263,24 +257,5 @@ public sealed class ZaloPollTests
             .GetArguments();
         using JsonDocument result = JsonDocument.Parse(args.OfType<string>().Single());
         return (args.OfType<ConnectorCommandState>().Single(), result.RootElement.GetProperty("status").GetString()!);
-    }
-
-    private sealed class CapturingLogger : ILogger
-    {
-        private readonly List<string> _messages = [];
-
-        public IReadOnlyList<string> Messages => _messages;
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull
-            => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-            _messages.Add(formatter(state, exception) + exception);
-        }
     }
 }
