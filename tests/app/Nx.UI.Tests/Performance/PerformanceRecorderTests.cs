@@ -103,6 +103,7 @@ public sealed class PerformanceRecorderTests
     public void TheReport_HasEveryKeyOfTheFixedList_AndLeavesTheDeviceOutOnAComputer()
     {
         PerformanceRecorder recorder = new();
+        recorder.Frame(TimeSpan.FromMilliseconds(16), moved: 0b1111);
         recorder.Opened(TimeSpan.FromMilliseconds(120), waited: false);
         recorder.Opened(TimeSpan.FromMilliseconds(900), waited: true);
 
@@ -114,6 +115,17 @@ public sealed class PerformanceRecorderTests
         Assert.Equal(
             ("Maker Model", "Some OS 1", "8", "61", "1", "120", "1", "900"),
             (phone["device"], phone["os"], phone["cores"], phone["seconds"], phone["room.count"], phone["room.worst_ms"], phone["room_waited.count"], phone["room_waited.worst_ms"]));
+    }
+
+    [Fact]
+    public void AListOrRoomThatCountedNothing_HasItsCountAndNoTimes()
+    {
+        Dictionary<string, string> numbers = Parse(PerformanceReport.Write(new PerformanceRecorder(), TimeSpan.Zero, new PerformanceDevice("9.9.9", Device: null, "Some OS", 8)));
+
+        Assert.Equal(
+            PerformanceReport.Keys.Where(static k => k != "device" && (k.StartsWith("other.", StringComparison.Ordinal) || !k.EndsWith("_ms", StringComparison.Ordinal) || k.Contains(".over_", StringComparison.Ordinal))),
+            numbers.Keys);
+        Assert.Equal(("0", "0"), (numbers["chats.frames"], numbers["room.count"]));
     }
 
     internal static Dictionary<string, string> Parse(string report)

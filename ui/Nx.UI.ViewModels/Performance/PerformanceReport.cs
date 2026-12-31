@@ -18,7 +18,7 @@ public sealed record PerformanceDevice(string App, string? Device, string Os, in
 
 /// <summary>
 /// The text a member copies: one <c>key=value</c> per line, with the keys of <see cref="Keys"/>, the same in every
-/// language.
+/// language. A list or room that counted nothing has its count line and no times.
 /// </summary>
 public static class PerformanceReport
 {
@@ -47,10 +47,10 @@ public static class PerformanceReport
         {
             DurationStatistics list = recorder.List((PerformanceList)i);
             values.Add(Number(list.Count));
-            values.Add(Milliseconds(list.Percentile(50)));
-            values.Add(Milliseconds(list.Percentile(95)));
-            values.Add(Milliseconds(list.Percentile(99)));
-            values.Add(Milliseconds(list.Worst.TotalMilliseconds));
+            values.Add(Time(list, list.Percentile(50)));
+            values.Add(Time(list, list.Percentile(95)));
+            values.Add(Time(list, list.Percentile(99)));
+            values.Add(Time(list, list.Worst.TotalMilliseconds));
             values.Add(Number(list.Over25));
             values.Add(Number(list.Over50));
             values.Add(Number(list.Over100));
@@ -64,8 +64,8 @@ public static class PerformanceReport
         foreach (DurationStatistics room in (ReadOnlySpan<DurationStatistics>)[recorder.Room, recorder.RoomWaited])
         {
             values.Add(Number(room.Count));
-            values.Add(Milliseconds(room.Percentile(50)));
-            values.Add(Milliseconds(room.Worst.TotalMilliseconds));
+            values.Add(Time(room, room.Percentile(50)));
+            values.Add(Time(room, room.Worst.TotalMilliseconds));
         }
 
         StringBuilder text = new();
@@ -104,6 +104,10 @@ public static class PerformanceReport
     private static string Number(long value) => value.ToString(CultureInfo.InvariantCulture);
 
     private static string Milliseconds(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+
+    // Nothing counted has no time: a 0 would read as fast.
+    private static string? Time(DurationStatistics sample, double milliseconds)
+        => sample.Count == 0 ? null : Milliseconds(milliseconds);
 
     private static string OneLine(string value) => value.ReplaceLineEndings(" ");
 }

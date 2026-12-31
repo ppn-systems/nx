@@ -21,6 +21,8 @@ namespace Nx.UI.ViewModels.Performance;
 /// <remarks>Public so the test assembly can reach it without <c>InternalsVisibleTo</c>; not part of the app's API surface.</remarks>
 public sealed class PerformanceMeasurement : IDisposable
 {
+    private static readonly TimeSpan s_longestGap = TimeSpan.FromSeconds(30);
+
     private readonly PerformanceRecorder _recorder;
     private readonly TimeProvider _time;
     private readonly Func<bool> _isHidden;
@@ -80,8 +82,15 @@ public sealed class PerformanceMeasurement : IDisposable
         bool hidden = _isHidden();
         TimeSpan gap = _time.GetElapsedTime(_lastFrame, now);
 
-        // A gap longer than a whole run is a computer that slept, not a frame.
-        if (_hasFrame && !hidden && !_wasHidden && gap <= PerformanceViewModel.Longest)
+        // A gap this long is a computer that slept, not a frame: it counts nowhere, nor does a room that opened across it.
+        bool slept = _hasFrame && gap > s_longestGap;
+        if (slept)
+        {
+            _opening = Guid.Empty;
+            _laidOutNextFrame = false;
+        }
+
+        if (_hasFrame && !hidden && !_wasHidden && !slept)
         {
             // While a room opens its frames are the room's: no list counts them.
             _recorder.Frame(gap, _opening == Guid.Empty ? _moved : 0);

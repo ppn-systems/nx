@@ -37,6 +37,28 @@ public sealed class PerformanceRoomHeadlessTests
             session: rooms.Session);
     }
 
+    [Fact]
+    public Task ARoomThatOpenedAcrossASleep_CountsNowhere()
+    {
+        PerformanceRooms rooms = new();
+        return PerformanceScene.RunAsync(
+            async scene =>
+            {
+                scene.Start();
+                Task open = scene.Vm.SelectRoomAsync(PerformanceRooms.Second);
+                scene.Frame();
+
+                scene.Frame(31_000);
+                rooms.Answer.SetResult([PerformanceRooms.Message(PerformanceRooms.Second)]);
+                await open.ConfigureAwait(true);
+                scene.Settle();
+                Dictionary<string, string> numbers = scene.Stop();
+
+                Assert.Equal(("0", "0"), (numbers["room.count"], numbers["room_waited.count"]));
+            },
+            session: rooms.Session);
+    }
+
     [Theory]
     [InlineData(1200)]
     [InlineData(380)]

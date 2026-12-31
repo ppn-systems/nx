@@ -129,26 +129,20 @@ public sealed class PerformanceMeasurementHeadlessTests
             },
             width);
 
-    // A computer that slept with the app in front: a gap longer than a whole run is no frame.
-    [Fact]
-    public Task AGapLongerThanARun_IsNoFrame()
-    {
-        SleepingTime time = new();
-        return PerformanceScene.RunAsync(
-            scene =>
-            {
-                scene.Start();
-                scene.Frame(40);
+    // A computer that slept with the app in front: a gap over 30 seconds is no frame.
+    [Theory]
+    [InlineData(30_000, "30000")]
+    [InlineData(30_001, "40")]
+    public Task AGapOverThirtySeconds_IsNoFrame(int gap, string worst)
+        => PerformanceScene.RunAsync(scene =>
+        {
+            scene.Start();
+            scene.Frame(40);
+            scene.Frame(gap);
 
-                // The run's own timer has not fired yet when the first frame after the sleep comes.
-                time.Slept = TimeSpan.FromHours(1);
-                scene.Frame();
-
-                Assert.Equal("40", scene.Stop()["other.worst_ms"]);
-                return Task.CompletedTask;
-            },
-            clock: time);
-    }
+            Assert.Equal(worst, scene.Stop()["other.worst_ms"]);
+            return Task.CompletedTask;
+        });
 
     [Fact]
     public Task AFrameOfTheMeasurement_AllocatesNothing()
@@ -202,7 +196,12 @@ public sealed class PerformanceMeasurementHeadlessTests
 
                 Assert.Equal(first, second);
                 Dictionary<string, string> numbers = PerformanceRecorderTests.Parse(first);
-                Assert.Equal(Nx.UI.ViewModels.Performance.PerformanceReport.Keys.Where(k => device is not null || k != "device"), numbers.Keys);
+                string[] empty = [.. numbers.Where(static n => n.Value == "0" && (n.Key.EndsWith(".frames", StringComparison.Ordinal) || n.Key.EndsWith(".count", StringComparison.Ordinal)))
+                    .Select(static n => n.Key[..(n.Key.IndexOf('.', StringComparison.Ordinal) + 1)])];
+                Assert.Equal(
+                    Nx.UI.ViewModels.Performance.PerformanceReport.Keys.Where(k => (device is not null || k != "device")
+                        && !(k.EndsWith("_ms", StringComparison.Ordinal) && empty.Any(e => k.StartsWith(e, StringComparison.Ordinal)))),
+                    numbers.Keys);
                 Assert.Equal(ClientBrand.BuildVersion, numbers["app"]);
                 Assert.Equal("Test System 1", numbers["os"]);
                 Assert.Equal(device, numbers.GetValueOrDefault("device"));
@@ -248,13 +247,5 @@ public sealed class PerformanceMeasurementHeadlessTests
         scene.Clipboard.ClipboardText = null;
         await scene.Shell.Performance.CopyCommand.ExecuteAsync(null).ConfigureAwait(true);
         return Assert.IsType<string>(scene.Clipboard.ClipboardText);
-    }
-
-    /// <summary>A clock whose timestamps can leap ahead of its timers, as after a sleep.</summary>
-    private sealed class SleepingTime : Microsoft.Extensions.Time.Testing.FakeTimeProvider
-    {
-        public TimeSpan Slept { get; set; }
-
-        public override long GetTimestamp() => base.GetTimestamp() + (long)(this.Slept.TotalSeconds * this.TimestampFrequency);
     }
 }
