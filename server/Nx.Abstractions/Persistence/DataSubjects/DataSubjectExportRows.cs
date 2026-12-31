@@ -109,6 +109,9 @@ public sealed record DataSubjectExportFriendRequest(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt);
 
+/// <summary>One vote, end or create the member sent to a platform: the kind, how it ended and when. No question, option or choice is kept.</summary>
+public sealed record DataSubjectExportPollAction(short Kind, short Status, DateTimeOffset CreatedAt);
+
 /// <summary>One private conversation label of the member.</summary>
 public sealed record DataSubjectExportConversationLabel(Guid LabelId, string Name, short ColorIndex, int SortOrder, DateTimeOffset UpdatedAt);
 

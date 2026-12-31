@@ -10,7 +10,6 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Abstractions.Persistence.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Domain.Chat;
@@ -19,6 +18,7 @@ using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
@@ -198,10 +198,10 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
 
         // What the sender of pushes takes names the contact and no conversation.
         PostgresPushDeliveryStore sender = new(_runtime!, new FakeTimeProvider(s_now.AddDays(2)));
-        PushClaim claim = await sender.ClaimPushJobsAsync(tenant.Id, TimeSpan.FromMinutes(5), TimeSpan.FromHours(1), 10).ConfigureAwait(true);
+        IReadOnlyList<PushJob> jobs = await sender.ClaimPushJobsAsync(tenant.Id, 10).ConfigureAwait(true);
         Assert.Equal(
             Enumerable.Repeat((contact, Guid.Empty), pushes),
-            claim.Jobs.Select(static j => (j.Entry.ContactId, j.Entry.ConversationId)));
+            jobs.Select(static j => (j.Entry.ContactId, j.Entry.ConversationId)));
     }
 
     // The sweep read it without a conversation and then waited for the contact: what a merge gave it meanwhile is left

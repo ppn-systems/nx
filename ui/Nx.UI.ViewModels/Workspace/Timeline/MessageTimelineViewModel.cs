@@ -525,6 +525,9 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             IsComposingNote = _isComposingNote,
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             CanReadChannelPolls = _session.CanReadChannelPolls,
+            CanActOnChannelPolls = _session.CanActOnChannelPolls,
+            ChannelPollMemberName = _session.ChannelPollMemberName,
+            MemberId = _session.Account.MemberId,
             Loc = _loc,
             Labels = _rowLabels,
             Actions = _rowActions,
@@ -753,6 +756,14 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         if (_cache.FindRoom(roomId) is { } room)
         {
             _room.RoomActions.Confirmation.AskClosePoll(room, messageId, () => _operations.ClosePollAsync(roomId, messageId));
+        }
+    }
+
+    internal void AskEndChannelPoll(Guid roomId, Guid messageId, ChannelPollActState state, int version)
+    {
+        if (_cache.FindRoom(roomId) is { } room)
+        {
+            _room.RoomActions.Confirmation.AskEndChannelPoll(room, () => _operations.EndChannelPollAsync(roomId, messageId, state, version));
         }
     }
 

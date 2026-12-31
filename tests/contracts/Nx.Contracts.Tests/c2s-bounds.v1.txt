@@ -137,6 +137,9 @@ Nx.Contracts.Omnichannel.Messages.C2S.AddInternalNote.Body | chars | const=4064
 Nx.Contracts.Omnichannel.Messages.C2S.SendChannelMessage.Body | chars | const=4064
 Nx.Contracts.Omnichannel.Messages.C2S.SendChannelMessage.Mentions | array | const=20
 Nx.Contracts.Omnichannel.Messages.ChannelMentionWire.ProviderUserId | chars | const=64
+Nx.Contracts.Omnichannel.Polls.C2S.CreateChannelPoll.Options | items | const=10 | itemConst=184
+Nx.Contracts.Omnichannel.Polls.C2S.CreateChannelPoll.Question | chars | const=364
+Nx.Contracts.Omnichannel.Polls.C2S.VoteChannelPoll.Positions | array | const=50
 Nx.Contracts.Omnichannel.Proxies.C2S.UpsertEgressProxy.Host | chars | const=317
 Nx.Contracts.Omnichannel.Proxies.C2S.UpsertEgressProxy.Name | chars | const=144
 Nx.Contracts.Omnichannel.Proxies.C2S.UpsertEgressProxy.Password | chars | const=255

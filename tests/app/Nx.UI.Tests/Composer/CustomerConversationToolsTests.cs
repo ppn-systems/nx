@@ -87,6 +87,37 @@ public sealed class CustomerConversationToolsTests
         return session;
     }
 
+    [Fact]
+    public async Task TheCreatePollTool_InAGroupOfAPlatform_OpensItsForm_AndSendsOnePollOnOnePress()
+    {
+        IWorkspaceSession session = CreateSession();
+        _ = session.CanActOnChannelPolls.Returns(true);
+        _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign));
+        IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync(CancellationToken.None).ConfigureAwait(true);
+        rooms = [rooms[0] with { IsGroup = true }, rooms[1]];
+        _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
+        _ = session.CreateChannelPollAsync(default, default!, default).ReturnsForAnyArgs(Task.FromResult(ChannelPollActResult.Done));
+        WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            MessageComposerViewModel composer = vm.MessageComposer;
+            Assert.True(composer.OffersPollTool);
+
+            composer.OpenCreatePollCommand.Execute(null);
+            Assert.True(composer.PollModal.IsOpen);
+            Assert.True(composer.PollModal.IsChannel);
+            composer.PollModal.Question = "Ăn gì?";
+            composer.PollModal.Options[0].Text = "Phở";
+            composer.PollModal.Options[1].Text = "Bún";
+            await composer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+            _ = await session.Received(1)
+                .CreateChannelPollAsync(ChannelVmFixture.Room, Arg.Is<NewChannelPoll>(static p => p.Question == "Ăn gì?" && p.Options.Count == 2), Arg.Any<CancellationToken>())
+                .ConfigureAwait(true);
+        }
+    }
+
     private static async Task OpenAllAsync(MessageComposerViewModel composer)
     {
         composer.OpenCreatePollCommand.Execute(null);
