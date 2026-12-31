@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
@@ -494,8 +495,6 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
         SendMessageResult result = await sending.ConfigureAwait(true);
         Assert.NotEqual(OpStatus.Ok, result.Status);
         Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM message WHERE room_id = $1", to.Value).ConfigureAwait(true));
-        // The copy made for the refused forward serves no link.
-        Assert.Equal((int)StorageObjectStatus.Recalled, await this.StatusAsync(forward.ClientMessageId).ConfigureAwait(true));
     }
 
     [Fact]
@@ -553,24 +552,40 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ADatabaseErrorOnOneFileStillAnswersForTheOthers()
+    public async Task ADatabaseErrorEndsTheRequest_AndStillSaysWhatWasDeleted()
     {
         Organization organization = await this.SeedAsync().ConfigureAwait(true);
         RoomId room = await this.ChannelAsync(organization).ConfigureAwait(true);
-        Sent first = await this.SendFileAsync(organization, room, organization.Members[1]).ConfigureAwait(true);
+        Sent first = await this.SendFileAsync(organization, room, organization.Members[1], key: "k").ConfigureAwait(true);
         Sent second = await this.SendFileAsync(organization, room, organization.Members[1]).ConfigureAwait(true);
-        await _db.ExecAdminAsync(
-            $"""
-            CREATE FUNCTION refuse_one() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
-            CREATE TRIGGER refuse_one BEFORE UPDATE ON message FOR EACH ROW WHEN (OLD.id = '{second.Message}') EXECUTE FUNCTION refuse_one();
-            """).ConfigureAwait(true);
+        Sent third = await this.SendFileAsync(organization, room, organization.Members[1]).ConfigureAwait(true);
+        Sent copy = await this.SendFileAsync(organization, room, organization.Members[1], key: "k").ConfigureAwait(true);
+        FaultingStore store = new(new PostgresFileDeletionStore(_db.Runtime)) { FailingFile = second.Object };
 
-        FileDeletionOutcome outcome = await this.Service()
-            .DeleteAsync(Caller(organization), [first.Object, second.Object], withCopies: false).ConfigureAwait(true);
+        FileDeletionOutcome outcome = await this.Service(store: store)
+            .DeleteAsync(Caller(organization), [first.Object, second.Object, third.Object], withCopies: true).ConfigureAwait(true);
 
-        Assert.Equal((OpStatus.Ok, Size), (outcome.Status, outcome.FreedBytes));
-        Assert.Equal([OpStatus.Ok, OpStatus.Unavailable], outcome.Items.Select(static i => i.Status));
-        Assert.False(await this.RemovedAsync(second.Message).ConfigureAwait(true));
+        Assert.Equal((OpStatus.Ok, 0, true), (outcome.Status, outcome.CopiesDeleted, outcome.KeptElsewhere));
+        Assert.Equal([OpStatus.Ok, OpStatus.Unavailable, OpStatus.Unavailable], outcome.Items.Select(static i => i.Status));
+        Assert.False(await this.RemovedAsync(third.Message).ConfigureAwait(true));
+        Assert.False(await this.RemovedAsync(copy.Message).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ADatabaseErrorAfterTheFilesStillAnswers(bool atTheCopies)
+    {
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        RoomId room = await this.ChannelAsync(organization).ConfigureAwait(true);
+        Sent sent = await this.SendFileAsync(organization, room, organization.Members[1]).ConfigureAwait(true);
+        FaultingStore store = new(new PostgresFileDeletionStore(_db.Runtime)) { FailsCopies = atTheCopies, FailsSum = !atTheCopies };
+
+        FileDeletionOutcome outcome = await this.Service(store: store)
+            .DeleteAsync(Caller(organization), [sent.Object], withCopies: true).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, Assert.Single(outcome.Items).Status);
+        Assert.Equal((atTheCopies ? Size : 0, atTheCopies), (outcome.FreedBytes, outcome.KeptElsewhere));
     }
 
     [Fact]
@@ -668,11 +683,11 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
             CancellationToken.None);
     }
 
-    private FileDeletionService Service(TimeProvider? time = null, Action<OrganizationId>? forget = null)
+    private FileDeletionService Service(TimeProvider? time = null, Action<OrganizationId>? forget = null, IFileDeletionStore? store = null)
     {
         PostgresMemberRoleBatchStore batch = new(_db.Runtime);
         return new FileDeletionService(
-            new PostgresFileDeletionStore(_db.Runtime),
+            store ?? new PostgresFileDeletionStore(_db.Runtime),
             new PostgresFileLibraryStore(_db.Runtime),
             _db.Identity.Members,
             new MemberPermissionResolver(_db.Identity.Roles, batch, _db.Identity.Members, new NoSessions(), _db.Time),
@@ -778,6 +793,32 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
     private sealed record Organization(OrganizationId Id, List<MemberId> Members);
 
     private sealed record Sent(Guid Object, Guid Message);
+
+    private sealed class StoreFault : DbException
+    {
+    }
+
+    // The real store, failing where a test says.
+    private sealed class FaultingStore(IFileDeletionStore inner) : IFileDeletionStore
+    {
+        public Guid FailingFile { get; init; }
+
+        public bool FailsCopies { get; init; }
+
+        public bool FailsSum { get; init; }
+
+        public Task<FileDeletionCandidate> InspectAsync(OrganizationId organizationId, Guid objectId, DateTimeOffset nowUtc, CancellationToken ct = default)
+            => objectId == this.FailingFile ? throw new StoreFault() : inner.InspectAsync(organizationId, objectId, nowUtc, ct);
+
+        public Task<FileRemovalResult> RemoveAsync(OrganizationId organizationId, FileRemoval removal, Func<Guid, Guid, long, AuditLogEntry> audit, CancellationToken ct = default)
+            => inner.RemoveAsync(organizationId, removal, audit, ct);
+
+        public Task<IReadOnlyList<Guid>> ListCopiesAsync(OrganizationId organizationId, IReadOnlyList<string> objectKeys, IReadOnlyList<Guid> excluded, int limit, DateTimeOffset nowUtc, CancellationToken ct = default)
+            => this.FailsCopies ? throw new StoreFault() : inner.ListCopiesAsync(organizationId, objectKeys, excluded, limit, nowUtc, ct);
+
+        public Task<FileRemovalSum> SumFreedAsync(OrganizationId organizationId, IReadOnlyList<string> objectKeys, CancellationToken ct = default)
+            => this.FailsSum ? throw new StoreFault() : inner.SumFreedAsync(organizationId, objectKeys, ct);
+    }
 
     private sealed class NoLinks : IStorageLinkIssuer
     {

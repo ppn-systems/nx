@@ -69,16 +69,6 @@ internal static class StorageSql
         FOR SHARE;
         """;
 
-    // The copy made for a forward that is refused because its source is gone: no link is given for it and the purge queues it.
-    // $1 organization, $2 copy, $3 now.
-    internal const string RetireRefusedForwardCopy = $"""
-        UPDATE storage_object AS s
-        SET status = {StorageObjectStatusRecalled},
-            purge_requested_at = $3::timestamptz
-        WHERE s.organization_id = $1 AND s.id = $2 AND s.status = {StorageObjectStatusCommitted}
-          AND NOT EXISTS (SELECT 1 FROM message AS m WHERE m.organization_id = $1 AND m.attachment_object_id = s.id);
-        """;
-
     // Waits for a writer that is storing one of the ids, so the statement after it sees what that writer stored.
     internal const string LockObjectsForRemoval = """
         SELECT id

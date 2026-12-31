@@ -120,14 +120,18 @@ public sealed class FileDeletionService : IFileDeletionService
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(ct, limit.Token);
 
         Dictionary<Guid, OpStatus> answers = asked.ToDictionary(static id => id, static _ => OpStatus.Unavailable);
-        for (int i = 0; i < asked.Length && !limit.IsCancellationRequested; i++)
+        for (int i = 0; i < asked.Length && !limit.IsCancellationRequested && !run.Failed; i++)
         {
             answers[asked[i]] = await this.DeleteOneAsync(run, asked[i], linked.Token, ct).ConfigureAwait(false);
         }
 
         int copies = 0;
         bool copiesLeft = false;
-        if (withCopies && run.Keys.Count > 0)
+        if (withCopies && run.Keys.Count > 0 && run.Failed)
+        {
+            copiesLeft = true;
+        }
+        else if (withCopies && run.Keys.Count > 0)
         {
             (copies, copiesLeft) = await this.DeleteCopiesAsync(run, asked, linked.Token, ct).ConfigureAwait(false);
         }
@@ -160,7 +164,7 @@ public sealed class FileDeletionService : IFileDeletionService
 
                 for (int i = 0; i < found.Count; i++)
                 {
-                    if (tried.Count - asked.Length >= MaxCopies || limited.IsCancellationRequested || run.LimitHit)
+                    if (tried.Count - asked.Length >= MaxCopies || limited.IsCancellationRequested || run.LimitHit || run.Failed)
                     {
                         return (deleted, true);
                     }
@@ -170,6 +174,11 @@ public sealed class FileDeletionService : IFileDeletionService
                     {
                         deleted++;
                     }
+                }
+
+                if (run.Failed)
+                {
+                    return (deleted, true);
                 }
             }
         }
@@ -273,7 +282,8 @@ public sealed class FileDeletionService : IFileDeletionService
         }
         catch (DbException ex)
         {
-            // Answered for this file, so the files already deleted are still reported; the file may be asked for again.
+            // The request ends here and still says what it deleted; what was not reached may be asked for again.
+            run.Failed = true;
             _logger.FileDeletionDatabaseFailed(context.OrganizationId.Value, ex.GetType().Name);
             return OpStatus.Unavailable;
         }
@@ -383,5 +393,8 @@ public sealed class FileDeletionService : IFileDeletionService
         public HashSet<string> Keys { get; } = new(StringComparer.Ordinal);
 
         public bool LimitHit { get; set; }
+
+        // The database failed: no further file is tried.
+        public bool Failed { get; set; }
     }
 }
