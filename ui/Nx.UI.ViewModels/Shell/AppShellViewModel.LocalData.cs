@@ -549,8 +549,10 @@ public sealed partial class AppShellViewModel
             .Where(scope => !_closed.ContainsKey(scope.ScopeKey))
             .Select(static scope => (IWorkspaceSession?)scope.Workspace.Session)
             .Concat(_closed.Values.Select(static account => account.Session))
-            .Concat(_waitingForGate);
-        foreach (IConnectionCheckWorkspaceSession session in sessions.OfType<IConnectionCheckWorkspaceSession>().ToArray())
+            .Concat(_waitingForGate)
+            // Restored and not attached yet: the one a password or privacy screen stands in front of.
+            .Concat(_restored.Keys);
+        foreach (IConnectionCheckWorkspaceSession session in sessions.OfType<IConnectionCheckWorkspaceSession>().Distinct().ToArray())
         {
             session.CheckConnectionNow();
         }

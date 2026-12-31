@@ -241,19 +241,23 @@ public sealed class ClosedRetryTests
     }
 
     [SingleThreadFact]
-    public async Task BackInFront_ASessionThatWaitsAtTheGate_IsChecked()
+    public async Task BackInFront_TheSessionAtTheGateAndTheOneWaitingBehindIt_AreChecked()
     {
-        IWorkspaceSession session = Session("a", requiresPassword: true);
-        _gateway.Restores("a", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, session)));
+        IWorkspaceSession first = Session("a", requiresPassword: true);
+        IWorkspaceSession second = Session("b", requiresPassword: true);
+        _gateway.Restores("a", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, first)));
+        _gateway.Restores("b", () => Task.FromResult(new AccountRestore(AccountRestoreStatus.Restored, second)));
         AppShellViewModel shell = this.Shell();
         await using (shell.ConfigureAwait(true))
         {
             await shell.RestoreLastSessionAsync().ConfigureAwait(true);
-            await this.UntilAsync(() => shell.RequiredPassword.IsBlocking).ConfigureAwait(true);
+            await this.UntilAsync(() => _gateway.Calls("b") == 1 && shell.RequiredPassword.IsBlocking).ConfigureAwait(true);
+            await this.UntilAsync(static () => true).ConfigureAwait(true);
 
             shell.SetAppInFront(true);
 
-            ((IConnectionCheckWorkspaceSession)session).Received(1).CheckConnectionNow();
+            ((IConnectionCheckWorkspaceSession)first).Received(1).CheckConnectionNow();
+            ((IConnectionCheckWorkspaceSession)second).Received(1).CheckConnectionNow();
         }
     }
 
