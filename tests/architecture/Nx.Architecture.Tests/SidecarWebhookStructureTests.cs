@@ -16,13 +16,7 @@ public sealed partial class SidecarWebhookStructureTests
     [GeneratedRegex(@"Map(Get|Post|Put|Delete|Patch|Methods)\(\s*""([^""]+)""", RegexOptions.CultureInvariant)]
     private static partial Regex MapRoute();
 
-    private static IEnumerable<string> SidecarSources()
-    {
-        string root = Path.Combine(RepositoryLayout.Root, "satellites", "Nx.Sidecar");
-        string sep = Path.DirectorySeparatorChar.ToString();
-        return Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains(sep + "obj" + sep, StringComparison.Ordinal) && !f.Contains(sep + "bin" + sep, StringComparison.Ordinal));
-    }
+    private static string[] SidecarSources() => RepositoryLayout.SourceFiles("satellites/Nx.Sidecar");
 
     [Fact]
     public void SidecarArrayPoolReturns_AlwaysClearTheBuffer()

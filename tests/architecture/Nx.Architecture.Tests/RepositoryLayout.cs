@@ -42,6 +42,25 @@ internal static class RepositoryLayout
     public static string Relative(string fullPath)
         => Path.GetRelativePath(Root, fullPath).Replace('\\', '/');
 
+    /// <summary>The C# files under the folders, repository-relative or full, build output left out.</summary>
+    public static string[] SourceFiles(params string[] folders) => Files("*.cs", folders);
+
+    /// <summary>The files matching the pattern under the folders, build output left out. None at all means a folder moved, and fails.</summary>
+    public static string[] Files(string searchPattern, params string[] folders)
+    {
+        List<string> files = [];
+        foreach (string folder in folders)
+        {
+            string root = Path.GetFullPath(folder, Root);
+            files.AddRange(Directory.EnumerateFiles(root, searchPattern, SearchOption.AllDirectories)
+                .Where(file => !Path.GetRelativePath(root, file).Split(Path.DirectorySeparatorChar).Any(static part => part is "bin" or "obj")));
+        }
+
+        return files.Count > 0
+            ? [.. files]
+            : throw new InvalidOperationException($"No {searchPattern} file under {string.Join(", ", folders)}.");
+    }
+
     public static string? LayerOf(string projectPath)
     {
         string rel = Relative(projectPath);

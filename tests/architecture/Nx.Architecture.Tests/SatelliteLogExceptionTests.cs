@@ -21,7 +21,7 @@ public sealed partial class SatelliteLogExceptionTests
     {
         List<string> violations = [];
         int declarations = 0;
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, "satellites"), "*.cs", SearchOption.AllDirectories)
+        foreach (string file in RepositoryLayout.SourceFiles("satellites")
             .Order(StringComparer.Ordinal))
         {
             string relative = RepositoryLayout.Relative(file);

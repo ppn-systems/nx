@@ -135,10 +135,8 @@ public sealed partial class AndroidReleaseBuildTests
     public void TheAndroidHeadNeverAsksTheDotNetObjectForAJavaInterface()
     {
         string head = Path.Combine(RepositoryLayout.Root, "app", "Nx.Android");
-        string[] sources = [.. Directory.EnumerateFiles(head, "*.cs", SearchOption.AllDirectories)
-            .Where(path => Path.GetRelativePath(head, path).Split(Path.DirectorySeparatorChar)[0] is not ("bin" or "obj"))];
+        string[] sources = RepositoryLayout.SourceFiles(head);
 
-        Assert.NotEmpty(sources);
         // Each file as one text without its comment lines: a type on the line after its `as` is the same cast.
         Assert.Empty(sources.SelectMany(path => InterfaceCast()
             .Matches(string.Join('\n', File.ReadLines(path).Where(line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal))))

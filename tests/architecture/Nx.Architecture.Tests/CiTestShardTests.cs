@@ -283,7 +283,7 @@ public sealed partial class CiTestShardTests
     private static bool HasIntegrationTests(string project)
     {
         string directory = Path.GetDirectoryName(Path.Combine(RepositoryLayout.Root, project))!;
-        return Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+        return RepositoryLayout.SourceFiles(directory)
             .Any(static file => IntegrationTrait().IsMatch(File.ReadAllText(file)));
     }
 

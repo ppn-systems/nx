@@ -21,7 +21,7 @@ public sealed partial class CiTestImageParityTests
     {
         string tests = Path.Combine(RepositoryLayout.Root, "tests");
         SortedSet<string> started = new(
-            Directory.EnumerateFiles(tests, "*.cs", SearchOption.AllDirectories)
+            RepositoryLayout.SourceFiles(tests)
                 .SelectMany(static file => StartedImages(File.ReadAllText(file))),
             StringComparer.Ordinal);
         SortedSet<string> pulled = new(

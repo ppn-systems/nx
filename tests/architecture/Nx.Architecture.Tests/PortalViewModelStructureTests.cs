@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -58,7 +57,7 @@ public sealed partial class PortalViewModelStructureTests
     {
         string wasm = Path.Combine(RepositoryLayout.Root, "wasm");
         string probeFile = Path.Combine(wasm, "Nx.Web", "Services", "BrowserServerKeyProbe.cs");
-        foreach (string path in SourceFiles(wasm))
+        foreach (string path in RepositoryLayout.SourceFiles(wasm))
         {
             string text = File.ReadAllText(path);
             string name = Path.GetFileName(path);
@@ -108,9 +107,4 @@ public sealed partial class PortalViewModelStructureTests
             yield return path;
         }
     }
-
-    private static IEnumerable<string> SourceFiles(string root)
-        => Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-            .Where(static p => !p.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
-                && !p.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
 }

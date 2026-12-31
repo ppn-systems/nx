@@ -288,16 +288,9 @@ public sealed partial class LayerDependencyTests
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
-                .OrderBy(static p => p, StringComparer.Ordinal))
+            foreach (string file in RepositoryLayout.SourceFiles(dir)
+                .Order(StringComparer.Ordinal))
             {
-                string normalizedPath = file.Replace('\\', '/');
-                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
                 using StreamReader reader = new(file);
                 string? first = reader.ReadLine();
                 string? second = reader.ReadLine();
@@ -328,12 +321,10 @@ public sealed partial class LayerDependencyTests
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
+            foreach (string file in RepositoryLayout.SourceFiles(dir))
             {
                 string normalizedPath = file.Replace('\\', '/');
-                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/ui/Nx.UI.Showcase/", StringComparison.Ordinal))
+                if (normalizedPath.Contains("/ui/Nx.UI.Showcase/", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -564,15 +555,8 @@ public sealed partial class LayerDependencyTests
         string serverRoot = Path.Combine(RepositoryLayout.Root, "server");
         List<string> violations = [];
 
-        foreach (string file in Directory.EnumerateFiles(serverRoot, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in RepositoryLayout.SourceFiles(serverRoot))
         {
-            string normalized = file.Replace('\\', '/');
-            if (normalized.Contains("/obj/", StringComparison.Ordinal)
-                || normalized.Contains("/bin/", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             string content = File.ReadAllText(file);
             if (content.Contains("System.Security.Cryptography", StringComparison.Ordinal))
             {
@@ -601,14 +585,8 @@ public sealed partial class LayerDependencyTests
         string root = Path.GetDirectoryName(sessions.ProjectPath)!;
         string[] banned = ["Nalix", "Avalonia", "Microsoft.JSInterop", "ILogger"];
         List<string> violations = [];
-        foreach (string file in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in RepositoryLayout.SourceFiles(root))
         {
-            string normalized = file.Replace('\\', '/');
-            if (normalized.Contains("/obj/", StringComparison.Ordinal) || normalized.Contains("/bin/", StringComparison.Ordinal))
-            {
-                continue;
-            }
-
             string content = File.ReadAllText(file);
             foreach (string word in banned)
             {
@@ -638,16 +616,9 @@ public sealed partial class LayerDependencyTests
                 continue;
             }
 
-            foreach (string file in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories)
-                .OrderBy(static p => p, StringComparer.Ordinal))
+            foreach (string file in RepositoryLayout.SourceFiles(dir)
+                .Order(StringComparer.Ordinal))
             {
-                string normalizedPath = file.Replace('\\', '/');
-                if (normalizedPath.Contains("/bin/", StringComparison.OrdinalIgnoreCase)
-                    || normalizedPath.Contains("/obj/", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
                 string content = File.ReadAllText(file);
                 if (!content.Contains("[LoggerMessage", StringComparison.Ordinal))
                 {
@@ -656,8 +627,8 @@ public sealed partial class LayerDependencyTests
 
                 string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
                 // The shared connector runtime library keeps its messages in Internal/RuntimeLog.cs so they stay distinct from each connector's own Logging.
-                bool isRuntimeLog = normalizedPath.EndsWith("/Nx.Satellites.Runtime/Internal/RuntimeLog.cs", StringComparison.Ordinal);
-                if (!isRuntimeLog && !normalizedPath.EndsWith("/Internal/Logging.cs", StringComparison.Ordinal))
+                bool isRuntimeLog = relative.EndsWith("/Nx.Satellites.Runtime/Internal/RuntimeLog.cs", StringComparison.Ordinal);
+                if (!isRuntimeLog && !relative.EndsWith("/Internal/Logging.cs", StringComparison.Ordinal))
                 {
                     locationViolations.Add(relative);
                     continue;

@@ -21,9 +21,8 @@ public sealed partial class OutboundFailureCodeGuardTests
     public void OutboundPaths_NameEveryFailureCode()
     {
         string satellites = Path.Combine(RepositoryLayout.Root, "satellites");
-        string[] files = [.. Directory.EnumerateFiles(satellites, "*.cs", SearchOption.AllDirectories)
+        string[] files = [.. RepositoryLayout.SourceFiles(satellites)
             .Select(RepositoryLayout.Relative)
-            .Where(static f => !f.Contains("/bin/", StringComparison.Ordinal) && !f.Contains("/obj/", StringComparison.Ordinal))
             .Where(static f => f.Contains("/Outbound/", StringComparison.Ordinal) || f.EndsWith("GraphErrorMap.cs", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal)];
         string sql = "server/Nx.Infrastructure/Persistence/Omnichannel/OutboundJobSql.cs";
@@ -31,9 +30,8 @@ public sealed partial class OutboundFailureCodeGuardTests
         List<string> violations = [.. files.Append(sql)
             .SelectMany(f => Literals(File.ReadAllText(Path.Combine(RepositoryLayout.Root, f))).Select(code => $"{f}: {code}"))];
         // Every satellite file, whatever the folder: any literal handed to a statement that records a failure.
-        violations.AddRange(Directory.EnumerateFiles(satellites, "*.cs", SearchOption.AllDirectories)
+        violations.AddRange(RepositoryLayout.SourceFiles(satellites)
             .Select(RepositoryLayout.Relative)
-            .Where(static f => !f.Contains("/bin/", StringComparison.Ordinal) && !f.Contains("/obj/", StringComparison.Ordinal))
             .SelectMany(f => CallLiterals(File.ReadAllText(Path.Combine(RepositoryLayout.Root, f))).Select(code => $"{f}: {code}")));
 
         Assert.Contains(files, static f => f.EndsWith("MessengerGraphErrorMap.cs", StringComparison.Ordinal));

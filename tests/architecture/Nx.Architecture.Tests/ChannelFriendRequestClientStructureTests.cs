@@ -62,7 +62,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         }
 
         string coreModels = Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.Core", "Models");
-        foreach (string file in Directory.EnumerateFiles(coreModels, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in RepositoryLayout.SourceFiles(coreModels))
         {
             foreach (string line in File.ReadAllLines(file))
             {

@@ -46,11 +46,6 @@ public sealed class GroupParticipantsStructureTests
     private static string[] Sources(string folder)
     {
         string root = Path.Combine(RepositoryLayout.Root, folder.Replace('/', Path.DirectorySeparatorChar));
-        string sep = Path.DirectorySeparatorChar.ToString();
-        return
-        [
-            .. Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
-                .Where(f => !f.Contains(sep + "bin" + sep, StringComparison.Ordinal) && !f.Contains(sep + "obj" + sep, StringComparison.Ordinal)),
-        ];
+        return RepositoryLayout.SourceFiles(root);
     }
 }

@@ -141,7 +141,7 @@ public sealed partial class HeadlessPlatformOwnershipStructureTests
         int scanned = 0;
         foreach (string folder in s_dispatcherFolders)
         {
-            foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryLayout.Root, folder), "*.cs", SearchOption.AllDirectories))
+            foreach (string file in RepositoryLayout.SourceFiles(folder))
             {
                 string text = File.ReadAllText(file);
                 scanned += UiDispatcherClass().Count(text);
@@ -334,13 +334,9 @@ public sealed partial class HeadlessPlatformOwnershipStructureTests
     private static List<(string Relative, string Text)> ReadUiTestFiles()
     {
         List<(string Relative, string Text)> files = [];
-        foreach (string file in Directory.EnumerateFiles(UiTestsFolder, "*.cs", SearchOption.AllDirectories))
+        foreach (string file in RepositoryLayout.SourceFiles(UiTestsFolder))
         {
             string relative = RepositoryLayout.Relative(file);
-            if (relative.Contains("/obj/", StringComparison.Ordinal) || relative.Contains("/bin/", StringComparison.Ordinal))
-            {
-                continue;
-            }
 
             files.Add((relative, File.ReadAllText(file)));
         }
