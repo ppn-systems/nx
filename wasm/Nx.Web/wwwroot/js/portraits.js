@@ -318,7 +318,6 @@
         // Signed out: nothing of a picture stays.
         clear: function () {
             epoch++;
-            decoding = Promise.resolve();
             copies.forEach(drop);
             copies.clear();
             entries.forEach(function (entry) { hide(entry.element); });

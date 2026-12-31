@@ -18,6 +18,7 @@ public sealed class PortraitScriptTests
     [InlineData("copyNumber1001DropsTheLongestUnused")]
     [InlineData("aCircleThatIsNowSomebodyElseIsNotDrawn")]
     [InlineData("rowsAddedRemovedAndChangedAreTold_AndAHeadIsInViewAtOnce")]
+    [InlineData("aDecodeStartedBeforeClearingIsWaitedFor")]
     [InlineData("clearingDropsEveryCopy_StopsThePictures_AndALateDecodeDrawsNothing")]
     public void Holds(string scenario)
     {

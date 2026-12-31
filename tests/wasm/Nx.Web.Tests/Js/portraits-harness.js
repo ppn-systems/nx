@@ -217,6 +217,23 @@ const scenarios = {
         portraits.unwatch('table');
     },
 
+    async aDecodeStartedBeforeClearingIsWaitedFor() {
+        const [[, key]] = show('m');
+        held = [];
+        const before = load(key, 'm', 'a', png(9, 9));
+        await settle();
+        portraits.clear();
+        const after = load(key, 'm', 'b', png(9, 9));
+        await settle();
+        assert.equal(decodes.length, 1);
+        held.shift()();
+        await settle();
+        assert.equal(decodes.length, 2);
+        held.shift()();
+        assert.deepEqual((await Promise.all([before, after])).map(r => r[0]), ['stopped', 'ok']);
+        assert.equal(mostAtOnce, 1);
+    },
+
     async clearingDropsEveryCopy_StopsThePictures_AndALateDecodeDrawsNothing() {
         const [[element, key]] = show('m');
         await load(key, 'm', 'p', png(9, 9));

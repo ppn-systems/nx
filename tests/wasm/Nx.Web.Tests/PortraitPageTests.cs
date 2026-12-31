@@ -8,6 +8,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
+using Microsoft.AspNetCore.Components;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Identity;
@@ -31,6 +32,8 @@ public sealed class PortraitPageTests : CrmHarness
 
     private static readonly Guid s_lan = Guid.CreateVersion7();
     private static readonly Guid s_picture = Guid.CreateVersion7();
+    private static readonly Guid s_minh = Guid.CreateVersion7();
+    private static readonly Guid s_second = Guid.CreateVersion7();
 
     private StaffFake _staff = default!;
     private Guid _record;
@@ -105,6 +108,51 @@ public sealed class PortraitPageTests : CrmHarness
     }
 
     [Fact]
+    public async Task RowsAddedByLoadMore_GetTheirPictures()
+    {
+        DomRenderer page = await this.OpenAsync<Members>([Read], "members", arrange: this.TwoPages).ConfigureAwait(true);
+        await this.ShowAndExpectAsync(page, "people-table", s_picture).ConfigureAwait(true);
+
+        await page.ClickAsync(await page.ByIdAsync("people-more").ConfigureAwait(true)).ConfigureAwait(true);
+
+        await this.ShowAndExpectAsync(page, "people-table", s_picture, s_second).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task RowsAFilterBrings_GetTheirPictures()
+    {
+        DomRenderer page = await this.OpenAsync<Members>([Read], "members", arrange: this.TwoPages).ConfigureAwait(true);
+        await this.ShowAndExpectAsync(page, "people-table", s_picture).ConfigureAwait(true);
+
+        // Only the second person has a name with an "i".
+        // The handler ends only once the typing pause is over.
+        Task typing = page.RaiseAsync(await page.ByIdAsync("people-search").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "Minh" });
+        this.Time.Advance(MemberSearch.Debounce);
+        await typing.ConfigureAwait(true);
+
+        await this.ShowAndExpectAsync(page, "people-table", s_picture, s_second).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task TheSecondPageOfTheSearchForAManager_GetsItsPictures()
+    {
+        // The record being edited is on the first page too, and is not offered.
+        DomRenderer page = await this.OpenRecordAsync([Read, AdminPermissions.StaffRecordManage], linked: false, StaffAddresses.WorkTab, () =>
+        {
+            this.TwoPages();
+            this._staff.PageSize = 2;
+        }).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("staff-edit").ConfigureAwait(true)).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("sw-manager-pick").ConfigureAwait(true)).ConfigureAwait(true);
+        await this.ShowAndExpectAsync(page, "pp-results", s_picture).ConfigureAwait(true);
+
+        DomNode pager = (await page.FindAsync(static n => n.HasClass("pager")).ConfigureAwait(true))!;
+        await page.ClickAsync(pager.All().First(static n => n.Tag == "button")).ConfigureAwait(true);
+
+        await this.ShowAndExpectAsync(page, "pp-results", s_picture, s_second).ConfigureAwait(true);
+    }
+
+    [Fact]
     public async Task SigningOut_ClearsWhatTheScriptHolds()
     {
         DomRenderer page = await this.OpenAsync<Members>([Read], "members").ConfigureAwait(true);
@@ -117,6 +165,22 @@ public sealed class PortraitPageTests : CrmHarness
         Assert.Empty(this.Portraits.Drawn);
     }
 
+    // Two people with a picture, one on each page of one row.
+    private void TwoPages()
+    {
+        this._staff.PageSize = 1;
+        this._staff.Accounts.Add(new AdminMemberSnapshot(s_minh, "Minh", "minh@acme.test", MemberStatus.Active, false, [], 0, 1, 0));
+        this._staff.Pictures[s_minh] = s_second;
+    }
+
+    private async Task ShowAndExpectAsync(DomRenderer page, string container, params Guid[] pictures)
+    {
+        _ = await this.Portraits.ShowAllAsync(page, container).ConfigureAwait(true);
+        this.Time.Advance(PortraitLoader.Dwell);
+
+        Assert.Equal(pictures, this.Portraits.Loads.Select(static l => l.Picture));
+    }
+
     private List<Guid[]> IdRequests()
         => [.. this.Session.Members.ReceivedCalls()
             .Where(static c => c.GetMethodInfo().Name == "GetMemberPicturesAsync")
@@ -126,18 +190,22 @@ public sealed class PortraitPageTests : CrmHarness
     private async Task<string[]> CircleTextsAsync(DomRenderer page)
         => [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("portrait")).Select(static n => n.Text.Split('<')[0].Trim())];
 
-    private Task<DomRenderer> OpenRecordAsync(string[] nodes, bool linked)
+    private Task<DomRenderer> OpenRecordAsync(string[] nodes, bool linked, string tab = StaffAddresses.PersonalTab, Action? arrange = null)
     {
         this._record = Guid.CreateVersion7();
         return this.OpenAsync<StaffRecord>(
             nodes,
-            StaffAddresses.Record(this._record, StaffAddresses.PersonalTab),
+            StaffAddresses.Record(this._record, tab),
             parameters: new()
             {
                 [nameof(StaffRecord.RecordIdText)] = this._record.ToString(),
-                [nameof(StaffRecord.TabKey)] = StaffAddresses.PersonalTab,
+                [nameof(StaffRecord.TabKey)] = tab,
             },
-            arrange: () => this._staff[this._record] = StaffFake.Snapshot(this._record, "Lan Nguyen", linked ? s_lan : default, linked ? "Lan" : string.Empty));
+            arrange: () =>
+            {
+                this._staff[this._record] = StaffFake.Snapshot(this._record, "Lan Nguyen", linked ? s_lan : default, linked ? "Lan" : string.Empty);
+                arrange?.Invoke();
+            });
     }
 
     private async Task<DomRenderer> OpenAsync<TPage>(

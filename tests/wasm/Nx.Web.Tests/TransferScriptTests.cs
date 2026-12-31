@@ -337,6 +337,16 @@ public sealed class TransferScriptTests
     }
 
     [Fact]
+    public void Picture_ThatOnlyTrickles_IsGivenUpAfterTwoMinutes()
+    {
+        Run run = Node(Picture(), Respond("image/png"), Advance(50_000), Chunk(1), Advance(50_000), Chunk(1), Advance(20_000));
+
+        Assert.Equal(["failed"], run.Results);
+        Assert.True(Assert.Single(run.Requests).Aborted);
+        Assert.Equal(0, run.Timers);
+    }
+
+    [Fact]
     public void Picture_FromAnotherOrigin_SendsNothing()
     {
         Run run = Node(Picture("https://elsewhere.example.com/key"), Picture(origin: string.Empty));

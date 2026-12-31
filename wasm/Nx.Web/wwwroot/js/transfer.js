@@ -8,6 +8,8 @@
     var TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
     var STALL_MS = 60 * 1000;
     var UPLOAD_MS = 5 * 60 * 1000;
+    // A picture holds one of the few places of the loader, so a store that only trickles is given up.
+    var PICTURE_MS = 2 * 60 * 1000;
     var SLOWEST_BYTES_PER_SECOND = 20 * 1024;
     // Long enough for a phone to ask where to save before the bytes are dropped.
     var SAVE_MS = 60 * 1000;
@@ -224,6 +226,7 @@
         picture: function (url, origin) {
             if (!origin || !allowed(url, origin)) { return Promise.resolve('foreign'); }
             return transfer('picture', function (job) {
+                job.timer('whole', PICTURE_MS);
                 read(job, url, MAX_BYTES, null, function (ignored, chunks) { job.end(chunks); });
             });
         },

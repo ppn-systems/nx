@@ -119,15 +119,15 @@ public sealed class PortraitLoaderTests : IDisposable
 
         List<PortraitSighting> shown = this.Show(12);
         this.Wait();
-        Assert.Equal(PortraitLoader.MaxTransfers, _script.Loads.Count);
+        Assert.Equal(3, _script.Loads.Count);
 
         // All but the running ones leave: nothing more is asked when those finish.
         this.Hide(shown);
         _script.Held.SetResult();
         await Task.Yield();
 
-        Assert.Equal(PortraitLoader.MaxTransfers, _script.Loads.Count);
-        Assert.Equal(PortraitLoader.MaxTransfers, this.LinkRequests);
+        Assert.Equal(3, _script.Loads.Count);
+        Assert.Equal(3, this.LinkRequests);
     }
 
     [Fact]
