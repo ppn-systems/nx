@@ -13,6 +13,7 @@ using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Omnichannel.Routing;
+using Nx.Contracts.Tests;
 using Nx.Socket.Abstractions;
 using Nx.Web.ViewModels.Screens;
 using Xunit;
@@ -165,19 +166,5 @@ public sealed class PortalLimitGuardTests
     }
 
     private static string PagePath(string relativeToPortal)
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            string candidate = Path.Combine(dir.FullName, "wasm", "Nx.Web", relativeToPortal);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new FileNotFoundException("Could not locate wasm/Nx.Web/" + relativeToPortal);
-    }
+        => RepositoryFiles.PathOf("wasm/Nx.Web/" + relativeToPortal);
 }

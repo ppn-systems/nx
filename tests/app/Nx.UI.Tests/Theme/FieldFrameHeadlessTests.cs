@@ -19,6 +19,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Nx.Contracts.Tests;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Views;
 using Nx.UI.Tests.Fixtures;
@@ -290,7 +291,7 @@ public sealed class FieldFrameHeadlessTests
     {
         XName classAttribute = XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml");
         Dictionary<string, int> views = new(StringComparer.Ordinal);
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(RepositoryFolder.Root, "ui", "Nx.UI.Components"), "*.axaml", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(RepositoryFiles.PathOf("ui/Nx.UI.Components"), "*.axaml", SearchOption.AllDirectories))
         {
             XElement markup = XDocument.Load(file).Root!;
             int uses = markup.DescendantsAndSelf()

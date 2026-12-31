@@ -37,7 +37,7 @@ public sealed class ProtocolContractGuardTests
     [Fact]
     public void AllContractsProjects_AreReferencedByContractTests()
     {
-        string contractsRoot = Path.Combine(FindRepoRoot(), "contracts");
+        string contractsRoot = RepositoryFiles.PathOf("contracts");
         string[] projectNames =
         [
             .. Directory.GetDirectories(contractsRoot, "Nx.Contracts.*")
@@ -314,20 +314,4 @@ public sealed class ProtocolContractGuardTests
 
     private static bool IsPacketType(Type type)
         => type.IsClass && !type.IsAbstract && typeof(IPacket).IsAssignableFrom(type);
-
-    private static string FindRepoRoot()
-    {
-        DirectoryInfo? dir = new(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            if (Directory.Exists(Path.Combine(dir.FullName, "contracts")) && File.Exists(Path.Combine(dir.FullName, "AGENTS.md")))
-            {
-                return dir.FullName;
-            }
-
-            dir = dir.Parent;
-        }
-
-        throw new DirectoryNotFoundException("Could not locate repository root from test base directory.");
-    }
 }

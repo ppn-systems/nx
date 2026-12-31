@@ -29,7 +29,7 @@ public sealed class ContractNamespaceTests
     [Fact]
     public void ContractTypes_NamespaceMatchesFolder_WithDirectionLast()
     {
-        string contractsRoot = Path.GetFullPath(Path.Combine(ContractReflection.FindContractsTestDir(), "..", "..", "..", "contracts"));
+        string contractsRoot = RepositoryFiles.PathOf("contracts");
         List<string> problems = [];
 
         foreach (string module in s_modules)

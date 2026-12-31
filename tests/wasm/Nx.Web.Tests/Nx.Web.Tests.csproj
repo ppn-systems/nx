@@ -13,11 +13,20 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\..\contracts\Nx.Contracts.Tests\RepositoryFiles.cs" Link="Fixtures\RepositoryFiles.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <!-- Tests only: the portal describes the server's permission catalog, and this is what holds them together. -->
         <ProjectReference Include="..\..\..\server\Nx.Domain\Nx.Domain.csproj" />
         <ProjectReference Include="..\..\..\wasm\Nx.Web.ViewModels\Nx.Web.ViewModels.csproj" />
         <ProjectReference Include="..\..\..\wasm\Nx.Web\Nx.Web.csproj" />
         <!-- The server's own rules, to check that the portal's copies agree with them. -->
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- What the tests read outside the project's references: scripts/ci-select.py selects by it, RepositoryFiles enforces it. -->
+        <ReadsAtRunTime Include="..\..\..\brands\" />
     </ItemGroup>
 
 </Project>

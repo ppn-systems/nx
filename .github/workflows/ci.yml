@@ -49,6 +49,11 @@ jobs:
       smoke: ${{ steps.detect.outputs.smoke }}
       satellite_smoke: ${{ steps.detect.outputs.satellite_smoke }}
       installer: ${{ steps.detect.outputs.installer }}
+      windows_client: ${{ steps.detect.outputs.windows_client }}
+      # What scripts/ci-select.py chose: test projects, shell tests of the satellites job, projects to analyze.
+      tests: ${{ steps.detect.outputs.tests }}
+      shell: ${{ steps.detect.outputs.shell }}
+      analyze: ${{ steps.detect.outputs.analyze }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,16 +72,18 @@ jobs:
           # The server tests on Windows run once a day and by hand, never for a pull request or a push.
           windows_all=false
           case "$EVENT_NAME" in schedule | workflow_dispatch) windows_all=true ;; esac
-          code=true; client=true; server=true; android=true; smoke=true; satellite=true; apk=true; installer=true
+          code=true; client=true; server=true; android=true; smoke=true; satellite=true; apk=true; installer=true; windows_client=true
+          shell_all=',remote-deploy,resolve-features,release,ios,deploy,'
+          tests=all; shell=$shell_all; analyze=
 
           # android_apk: the emulator job publishes the whole app, so the head is not compiled a second time.
           emit() {
             local mobile=false
             if [ "$android" = true ] && [ "$apk" != true ]; then mobile=true; fi
-            { echo "code=$code"; echo "client=$client"; echo "server=$server"; echo "windows_all=$windows_all"; echo "android=$android"; echo "smoke=$smoke"; echo "satellite_smoke=$satellite"; echo "android_apk=$apk"; echo "mobile=$mobile"; echo "installer=$installer"; } >> "$GITHUB_OUTPUT"
-            echo "CHANGES: code=$code client=$client server=$server windows_all=$windows_all android=$android smoke=$smoke satellite_smoke=$satellite android_apk=$apk mobile=$mobile installer=$installer"
+            { echo "code=$code"; echo "client=$client"; echo "server=$server"; echo "windows_all=$windows_all"; echo "android=$android"; echo "smoke=$smoke"; echo "satellite_smoke=$satellite"; echo "android_apk=$apk"; echo "mobile=$mobile"; echo "installer=$installer"; echo "windows_client=$windows_client"; echo "tests=$tests"; echo "shell=$shell"; echo "analyze=$analyze"; } >> "$GITHUB_OUTPUT"
+            echo "CHANGES: code=$code client=$client server=$server windows_all=$windows_all android=$android smoke=$smoke satellite_smoke=$satellite android_apk=$apk mobile=$mobile installer=$installer windows_client=$windows_client shell=$shell tests=$tests"
           }
-          all() { echo "$1"; code=true; client=true; server=true; android=true; smoke=true; satellite=true; apk=true; installer=true; emit; exit 0; }
+          all() { echo "$1"; code=true; client=true; server=true; android=true; smoke=true; satellite=true; apk=true; installer=true; windows_client=true; tests=all; shell=$shell_all; analyze=; emit; exit 0; }
 
           ignore='^(docs/|\.agents/|\.github/ISSUE_TEMPLATE/|LICENSE$|\.gitignore$|\.github/(labels|release-drafter|dependabot)\.yml$|\.github/(pull_request_template\.md|CODEOWNERS)$|\.github/workflows/(deploy|deploy-admin|release-drafter|repo-label-sync|cleanup-pr-caches)\.yml$)|\.md$'
           # Files of docs/ that a project embeds: code of the client, although ignore drops docs/.
@@ -94,14 +101,8 @@ jobs:
 
           installer_re='^(installer/|scripts/[^/]*windows[^/]*$|\.github/workflows/packages\.yml$|app/Nx\.Desktop/|app/Nx\.Shell/(Updates|Platform)/|ui/Nx\.UI\.Core/(Updates|Branding|Platform)/|brands/|global\.json$|Directory\.[^/]*\.(props|targets)$)'
 
-          # The tests a file can break, for the jobs of the client and of the server; the first rule that matches wins.
-          # Any other file, contracts/, server/Nx.Domain/, socket/Nx.Socket/, scripts/ and .github/ among them, runs both.
-          both_re='\.(csproj|props|targets|sln|slnx)$|(^|/)\.editorconfig$|^server/Nx\.Domain/'
-          client_re='^(app|ui|installer|brands|socket/Nx\.Socket\.Sessions|tests/(app|socket))/'
-          # Of the portal, the server's job tests only what the deploy script tests read. The workflow of the iOS app and its
-          # script are no side's: no test project reads them.
-          server_re='^(server|satellites|deploy|tests/(server|satellites|deploy))/|^wasm/Nx\.Web/deploy/|^wasm/Nx\.Web/wwwroot/([^/]+|(.*/)?index\.html)$'
-          neither_re='^(wasm|tests/wasm|tests/architecture)/|^\.github/workflows/ios\.yml$|^scripts/ios(\.test)?\.sh$'
+          # What Windows alone can break of the client: a pull request runs the client's tests there for these only.
+          windows_re='^(installer/|brands/|socket/|app/Nx\.Desktop/|app/Nx\.Shell/(Platform|Updates|Faults|Services/Storage|Services/Connection)/|app/Nx\.Shell/ShellApplication[^/]*\.cs$|ui/Nx\.UI\.Storage/|ui/Nx\.UI\.Core/(Platform|Storage|Updates)/|tests/socket/|tests/app/Nx\.UI\.Tests/(Connection|LocalStore|Platform|Storage|Updates)/|tests/app/Nx\.UI\.Tests/(Shell/SettingsViewModelTests|Timeline/VideoAttachmentTests)\.cs$)'
 
           # Here-string, not a pipe: `grep -q` exits early and pipefail would report the writer's SIGPIPE as "no match".
           matches() { local rc=0; grep -Eq "$@" <<<"$files" || rc=$?; [ "$rc" -le 1 ] || all "grep failed ($rc): run everything"; return "$rc"; }
@@ -124,12 +125,13 @@ jobs:
                 $'mode=documentation\n'*) code=true ;;
                 *) all "no proof: run everything" ;;
               esac
-              server=false
-              # The deploy script tests read the deploy workflows, which no rule of a pull request's flags covers.
-              case "$proof" in *$'\ndeploy_workflows=true') server=true ;; esac
+              server=false; tests=none; shell=,
+              [ "$code" != true ] || tests=all
+              # The deploy script tests read the deploy workflows, and a documentation commit has no run that tried them.
+              case "$proof" in *$'\ndeploy_workflows=true') server=true; shell=',remote-deploy,deploy,' ;; esac
               files=$(cat "$changed")
               [ -n "$files" ] || all "no changed files since the base: run everything"
-              client=false; android=false; apk=false; installer=false
+              client=false; android=false; apk=false; installer=false; windows_client=false
               # Only a push writes the image caches, also for a push that GitHub dropped from the queue.
               images
               emit
@@ -143,18 +145,18 @@ jobs:
           [ -n "$files" ] || all "empty diff: run everything"
           echo "Changed files:"; echo "$files"
 
-          code=false; client=false; server=false; android=false; apk=false; installer=false
-          while IFS= read -r file; do
-            if [[ $file =~ $linked ]]; then code=true; client=true; continue; fi
-            if [[ $file =~ $ignore ]]; then continue; fi
-            code=true
-            if [[ $file =~ $both_re ]]; then client=true; server=true
-            elif [[ $file =~ $client_re ]]; then client=true
-            elif [[ $file =~ $server_re ]]; then server=true
-            elif [[ $file =~ $neither_re ]]; then :
-            else client=true; server=true
-            fi
-          done <<<"$files"
+          # Which tests the change can break; scripts/ci-select.py reads that from the project files.
+          selection=$(python3 -I scripts/ci-select.py --ignore "$ignore" <<<"$files") || all "the selection failed: run everything"
+          tests=$(sed -n 's/^tests=//p' <<<"$selection"); shell=$(sed -n 's/^shell=//p' <<<"$selection"); analyze=$(sed -n 's/^analyze=//p' <<<"$selection")
+          [ -n "$tests" ] && [ -n "$shell" ] || all "the selection said nothing: run everything"
+
+          code=true; client=true; server=true; android=false; apk=false; installer=false; windows_client=true
+          if [ "$tests" != all ]; then
+            if [ "$tests" = none ]; then code=false; fi
+            if [[ $tests != *tests/app/* ]]; then client=false; fi
+            if [[ ! $tests =~ tests/(server|satellites)/ ]] && [ "$shell" = , ]; then server=false; fi
+            if ! matches "$windows_re" || [[ ! $tests =~ tests/(app|socket|contracts)/ ]]; then windows_client=false; fi
+          fi
           if matches "$and_re"; then android=true; fi
           if matches "$apk_re"; then apk=true; fi
           if matches "$installer_re"; then installer=true; fi
@@ -170,6 +172,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The analyzers run once per run, in the shard light; the other test jobs only compile.
+    # test-in-parts.py runs the projects of the shard that are among these.
+    env:
+      NX_SELECTED_TESTS: ${{ needs.changes.outputs.tests }}
     strategy:
       fail-fast: false
       matrix:
@@ -197,6 +202,8 @@ jobs:
         shell: bash
         env:
           PROJECTS: ${{ matrix.build || matrix.projects }}
+          # A pull request analyzes what it can break (Directory.Build.props); empty analyzes every project.
+          NX_ANALYZE: ${{ needs.changes.outputs.analyze }}
         run: |
           set -euo pipefail
           for p in $PROJECTS; do
@@ -219,6 +226,7 @@ jobs:
     # Compiles only: the analyzers run once per run, in the test shard light.
     env:
       RunAnalyzers: "false"
+      NX_SELECTED_TESTS: ${{ needs.changes.outputs.tests }}
     strategy:
       fail-fast: false
       matrix:
@@ -238,32 +246,32 @@ jobs:
       - uses: ./.github/actions/setup-dotnet
 
       - name: Deploy script tests
-        if: matrix.shard == 'satellites'
+        if: matrix.shard == 'satellites' && contains(needs.changes.outputs.shell, ',remote-deploy,')
         shell: bash
-        timeout-minutes: 2
+        timeout-minutes: 5
         run: bash deploy/remote-deploy.test.sh
 
       - name: Deploy feature resolution tests
-        if: matrix.shard == 'satellites'
+        if: matrix.shard == 'satellites' && contains(needs.changes.outputs.shell, ',resolve-features,')
         shell: bash
         timeout-minutes: 2
         run: bash deploy/resolve-features.test.sh
 
       - name: Release script tests
-        if: matrix.shard == 'satellites'
+        if: matrix.shard == 'satellites' && contains(needs.changes.outputs.shell, ',release,')
         shell: bash
         timeout-minutes: 2
         run: bash scripts/release.test.sh
 
       - name: iOS script tests
-        if: matrix.shard == 'satellites'
+        if: matrix.shard == 'satellites' && contains(needs.changes.outputs.shell, ',ios,')
         shell: bash
         timeout-minutes: 2
         run: bash scripts/ios.test.sh
 
       # The identity volume test builds an image on the postgres base. The tests' images are pulled after the build, below.
       - name: Pull the images of the deploy tests
-        if: matrix.shard == 'satellites'
+        if: matrix.shard == 'satellites' && contains(needs.changes.outputs.shell, ',deploy,')
         shell: bash
         timeout-minutes: 10
         env:
@@ -271,7 +279,7 @@ jobs:
         run: bash tests/deploy/pull-images.sh $IMAGES
 
       - name: Deploy backup tests
-        if: matrix.shard == 'satellites'
+        if: matrix.shard == 'satellites' && contains(needs.changes.outputs.shell, ',deploy,')
         shell: bash
         timeout-minutes: 2
         run: bash tests/deploy/run.sh
@@ -283,6 +291,7 @@ jobs:
         run: |
           set -euo pipefail
           for p in $PROJECTS; do
+            case " $NX_SELECTED_TESTS " in *" all "* | *" $p "*) ;; *) continue ;; esac
             dotnet build "$p" -c Release
           done
 
@@ -313,6 +322,7 @@ jobs:
     # Compiles only: the analyzers run once per run, in the test shard light.
     env:
       RunAnalyzers: "false"
+      NX_SELECTED_TESTS: ${{ needs.changes.outputs.tests }}
     strategy:
       fail-fast: false
       matrix:
@@ -348,12 +358,13 @@ jobs:
   windows-client:
     name: Client tests (windows-latest)
     needs: changes
-    if: needs.changes.outputs.client == 'true'
+    if: needs.changes.outputs.windows_client == 'true'
     runs-on: windows-latest
     timeout-minutes: 20
     # Compiles only: the analyzers run once per run, in the test shard light.
     env:
       RunAnalyzers: "false"
+      NX_SELECTED_TESTS: ${{ needs.changes.outputs.tests }}
 
     steps:
       - uses: actions/checkout@v7
@@ -655,6 +666,9 @@ jobs:
           SMOKE: ${{ needs.changes.outputs.smoke }}
           SATELLITE_SMOKE: ${{ needs.changes.outputs.satellite_smoke }}
           INSTALLER: ${{ needs.changes.outputs.installer }}
+          WINDOWS_CLIENT: ${{ needs.changes.outputs.windows_client }}
+          TESTS: ${{ needs.changes.outputs.tests }}
+          SHELL_TESTS: ${{ needs.changes.outputs.shell }}
           R_CHANGES: ${{ needs.changes.result }}
           R_TEST: ${{ needs.test.result }}
           R_TEST_SERVER: ${{ needs.test-server.result }}
@@ -668,16 +682,18 @@ jobs:
           R_INSTALLER: ${{ needs.windows-installer.result }}
         run: |
           set -uo pipefail
-          echo "CI gate: code=$CODE client=$CLIENT server=$SERVER windows_all=$WINDOWS_ALL mobile=$MOBILE smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK installer=$INSTALLER"
+          echo "CI gate: code=$CODE client=$CLIENT server=$SERVER windows_all=$WINDOWS_ALL mobile=$MOBILE smoke=$SMOKE satellite_smoke=$SATELLITE_SMOKE android_apk=$ANDROID_APK installer=$INSTALLER windows_client=$WINDOWS_CLIENT"
           fail=0
           if [ "$R_CHANGES" != "success" ]; then echo "::error::Detect changes: $R_CHANGES"; fail=1; fi
           # An empty flag (a misspelled output) would read as "not wanted", and its job would be skipped without a word.
-          for flag in CODE CLIENT SERVER WINDOWS_ALL MOBILE ANDROID_APK SMOKE SATELLITE_SMOKE INSTALLER; do
+          for flag in CODE CLIENT SERVER WINDOWS_ALL MOBILE ANDROID_APK SMOKE SATELLITE_SMOKE INSTALLER WINDOWS_CLIENT; do
             case "${!flag}" in
               true | false) ;;
               *) echo "::error::Detect changes: $flag is '${!flag}', not true or false"; fail=1 ;;
             esac
           done
+          # An empty selection would skip tests and shell tests inside jobs that succeed.
+          if [ -z "$TESTS" ] || [ -z "$SHELL_TESTS" ]; then echo "::error::Detect changes: no selection"; fail=1; fi
           check() { # name flag result
             if [ "$2" = "true" ]; then want=success; else want=skipped; fi
             if [ "$3" != "$want" ]; then echo "::error::$1: result '$3', expected '$want' (flag=$2)"; fail=1; fi
@@ -686,7 +702,7 @@ jobs:
           check "Test (server, satellites)" "$SERVER" "$R_TEST_SERVER"
           check "Test (ui)" "$CLIENT" "$R_TEST_UI"
           check "Build & Test (windows-latest)" "$WINDOWS_ALL" "$R_WINDOWS"
-          check "Client tests (windows-latest)" "$CLIENT" "$R_WINDOWS_CLIENT"
+          check "Client tests (windows-latest)" "$WINDOWS_CLIENT" "$R_WINDOWS_CLIENT"
           check "Mobile head" "$MOBILE" "$R_MOBILE"
           check "Host smoke test" "$SMOKE" "$R_SMOKE"
           check "Satellite smoke test" "$SATELLITE_SMOKE" "$R_SATELLITE_SMOKE"

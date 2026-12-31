@@ -26,6 +26,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Compile Include="..\..\contracts\Nx.Contracts.Tests\RepositoryFiles.cs" Link="Fixtures\RepositoryFiles.cs" />
+    </ItemGroup>
+
+    <ItemGroup>
         <ProjectReference Include="..\..\..\socket\Nx.Socket\Nx.Socket.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Handlers\Nx.Handlers.csproj" />
         <ProjectReference Include="..\..\..\server\Nx.Host\Nx.Host.csproj" />
