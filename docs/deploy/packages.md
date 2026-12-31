@@ -202,6 +202,10 @@ CI chạy cùng việc kiểm tra này khi `app/Nx.Android`, `app/Nx.Shell/Platf
 
 Thời gian trên runner Linux của GitHub (đo ngày 28/12/2026): job kiểm tra mất khoảng 6 phút (cài workload dưới 1 phút, dựng khoảng 3 phút, máy ảo và kiểm tra khoảng 2 phút). Job ký APK chạy cùng lúc, khoảng 4–5 phút; file chỉ lên release khi cả hai đạt. Mỗi job này bị giới hạn 40 phút. Job của CI có thêm bước đăng nhập: khoảng 10 phút, giới hạn 25 phút.
 
+## App iPhone
+
+**Apps** không dựng gì cho iOS và trang Release không có file nào cho iPhone. Workflow **iOS app** chỉ dựng và mở thử app trong simulator: [ios.md](ios.md).
+
 ## Tên image và tag
 
 `ghcr.io/<owner>/nx-<service>` với tag `<version>` và `sha-<12 ký tự>`, chỉ cho `linux/amd64`. Không có tag `latest`.
