@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 using Xunit;
 
 namespace Nx.Web.Tests;
@@ -132,6 +133,36 @@ public sealed partial class LegalPagesTests
         {
             string withoutToken = page.Replace("{{LEGAL_BACKUP_RETENTION}}", string.Empty, StringComparison.Ordinal);
             Assert.DoesNotMatch(@"\b\d+\s*(hours?|days?)\b", withoutToken);
+        }
+    }
+
+    [Fact]
+    public void LegalPages_SayWhatFilesARecordKeeps_AndWhatNxDoesNotEncrypt()
+    {
+        string privacy = PortalAssets.ReadWwwroot(PrivacyPath);
+        string deletion = PortalAssets.ReadWwwroot(DeletionPath);
+
+        Assert.All(
+            (string[])[privacy, deletion],
+            static page => Assert.Contains("accidents and occupational disease are sensitive personal data", page, StringComparison.Ordinal));
+        Assert.Contains("private object storage", deletion, StringComparison.Ordinal);
+        Assert.Contains("Erasure removes the CVs among them once a leaving date is set, and no other file", deletion, StringComparison.Ordinal);
+        Assert.Contains("The Service does not itself encrypt other stored data, and stored files in particular", privacy, StringComparison.Ordinal);
+        Assert.DoesNotContain("and encryption of stored data", privacy, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Resources/Strings.resx", "tệp")]
+    [InlineData("Resources/Strings.en.resx", "file")]
+    public void TheDeletionQuestions_AndTheEraseAndMergeDialogs_SpeakOfTheFiles(string resources, string word)
+    {
+        ArgumentNullException.ThrowIfNull(resources);
+        XElement root = XDocument.Parse(PortalAssets.ReadSource(resources)).Root!;
+
+        foreach (string key in new[] { "Staff_Delete_Question", "Staff_DeleteRow_FilesStay", "Dsr_Erase_Effect_StaffFiles", "Merge_Error_Conflict" })
+        {
+            string text = root.Elements("data").Single(e => (string?)e.Attribute("name") == key).Element("value")!.Value;
+            Assert.Contains(word, text, StringComparison.OrdinalIgnoreCase);
         }
     }
 
