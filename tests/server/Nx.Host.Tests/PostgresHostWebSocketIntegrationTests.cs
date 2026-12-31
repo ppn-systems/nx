@@ -4,8 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -127,10 +125,8 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
 
         _tempDir = Path.Combine(Path.GetTempPath(), "nx-pg-host-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(_tempDir);
-        ushort port = AllocateFreeTcpPort();
-        _wsUri = new Uri($"ws://127.0.0.1:{port}/ws/");
 
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -141,8 +137,8 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
 
         ConnectionAuthThrottle authThrottle = new();
 
-        _runtime = Startup.BuildHost(
-            options,
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+            Options(port),
             NullLogger.Instance,
             realtime =>
             {
@@ -168,9 +164,8 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            });
+            })).ConfigureAwait(false);
 
-        await _runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
 
@@ -283,14 +278,5 @@ public sealed class PostgresHostWebSocketIntegrationTests : IAsyncLifetime
         {
             await c2.DisposeAsync().ConfigureAwait(true);
         }
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }

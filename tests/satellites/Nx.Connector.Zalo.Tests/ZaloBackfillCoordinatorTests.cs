@@ -559,23 +559,21 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     }
 
     // Advances the fake clock whenever the pass waits, until it ends.
-    private async Task DrivePassAsync()
-    {
-        async Task Loop()
+    private Task DrivePassAsync()
+        => TestData.WaitForAsync(() =>
         {
-            while (_coordinator.Current is { IsCompleted: false })
+            if (_coordinator.Current is not { IsCompleted: false })
             {
-                if (_coordinator.PendingDelay is { } delay)
-                {
-                    _time.Advance(delay);
-                }
-
-                await Task.Yield();
+                return true;
             }
-        }
 
-        await Loop().WaitAsync(s_wait).ConfigureAwait(false);
-    }
+            if (_coordinator.PendingDelay is { } delay)
+            {
+                _time.Advance(delay);
+            }
+
+            return false;
+        });
 
     private static long Ms(TimeSpan ago) => (s_start - ago).ToUnixTimeMilliseconds();
 

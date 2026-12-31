@@ -3,8 +3,6 @@
 
 using System;
 using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,9 +43,8 @@ public sealed class WebSocketOriginIntegrationTests
     {
         string tempDir = Path.Combine(Path.GetTempPath(), "nx-host-tests-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(tempDir);
-        ushort port = AllocateFreeTcpPort();
 
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "*",
@@ -59,10 +56,9 @@ public sealed class WebSocketOriginIntegrationTests
         };
 
         ILogger logger = NullLogger.Instance;
-        HostRuntime runtime = Startup.BuildHost(options, logger);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(Options(port), logger)).ConfigureAwait(false);
         try
         {
-            await runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
 
             using ClientWebSocket socket = new();
             if (origin is not null)
@@ -73,7 +69,7 @@ public sealed class WebSocketOriginIntegrationTests
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
             try
             {
-                await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/ws/"), cts.Token).ConfigureAwait(false);
+                await socket.ConnectAsync(uri, cts.Token).ConfigureAwait(false);
             }
             catch (WebSocketException)
             {
@@ -95,14 +91,5 @@ public sealed class WebSocketOriginIntegrationTests
                 // Ignore temp cleanup races.
             }
         }
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }

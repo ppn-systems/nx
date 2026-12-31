@@ -4,7 +4,6 @@
 using System;
 using System.IO;
 using System.Net;
-using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Threading;
 using System.Threading.Tasks;
@@ -63,8 +62,7 @@ public sealed class ClientAddressForwardingWebSocketIntegrationTests
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-client-ip-ws-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(dir);
-        ushort port = AllocateFreeTcpPort();
-        HostOptions options = new()
+        HostOptions Options(ushort port) => new()
         {
             EnvironmentName = "Development",
             WebSocketHost = "127.0.0.1",
@@ -78,10 +76,9 @@ public sealed class ClientAddressForwardingWebSocketIntegrationTests
         // Nalix keeps one process-wide connection guard that reads the trusted-proxy file only when it is created; drop any guard left by an earlier host.
         _ = SingletonBase<InstanceManager>.Instance.RemoveInstance(typeof(IConnectionGuard));
         _ = SingletonBase<InstanceManager>.Instance.RemoveInstance(typeof(ConnectionGuard));
-        HostRuntime runtime = Startup.BuildHost(options, NullLogger.Instance);
+        (HostRuntime runtime, Uri uri) = await TestHost.StartAsync(port => Startup.BuildHost(Options(port), NullLogger.Instance)).ConfigureAwait(false);
         try
         {
-            await runtime.Application.ActivateAsync(CancellationToken.None).ConfigureAwait(false);
             await WaitForGuardToTrustAsync(clientAddress).ConfigureAwait(false);
 
             using ClientWebSocket socket = new();
@@ -91,7 +88,7 @@ public sealed class ClientAddressForwardingWebSocketIntegrationTests
             }
 
             using CancellationTokenSource timeout = new(TimeSpan.FromSeconds(10));
-            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/ws/"), timeout.Token).ConfigureAwait(false);
+            await socket.ConnectAsync(uri, timeout.Token).ConfigureAwait(false);
 
             // The hub registers the connection asynchronously after the upgrade; yield (no sleeps) until it is visible. The token is a hang guard only.
             while (runtime.ConnectionHub.ListConnections().Count == 0)
@@ -148,14 +145,5 @@ public sealed class ClientAddressForwardingWebSocketIntegrationTests
             timeout.Token.ThrowIfCancellationRequested();
             await Task.Yield();
         }
-    }
-
-    private static ushort AllocateFreeTcpPort()
-    {
-        using TcpListener listener = new(IPAddress.Loopback, 0);
-        listener.Start();
-        ushort port = (ushort)((IPEndPoint)listener.LocalEndpoint).Port;
-        listener.Stop();
-        return port;
     }
 }

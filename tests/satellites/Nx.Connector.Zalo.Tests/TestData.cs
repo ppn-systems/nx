@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Linq;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -37,7 +38,7 @@ internal static class TestData
     public static ZaloSession Session(ZaloSessionMaterial material)
         => new(material, material.Uid, [], new Dictionary<string, string[]>(), 30000, null);
 
-    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(30);
 
     /// <summary>A connector command as the store hands it out.</summary>
     public static ConnectorCommandRecord Command(
@@ -71,7 +72,7 @@ internal static class TestData
     }
 
     /// <summary>Yields until the condition holds; the limit only guards against a hung test.</summary>
-    public static async Task WaitForAsync(Func<bool> condition)
+    public static async Task WaitForAsync(Func<bool> condition, [CallerArgumentExpression(nameof(condition))] string? what = null)
     {
         // The loop ends itself: a limit around it would leave it running, and calling the condition, after the test failed.
         long started = Stopwatch.GetTimestamp();
@@ -79,7 +80,7 @@ internal static class TestData
         {
             if (Stopwatch.GetElapsedTime(started) > s_patience)
             {
-                throw new TimeoutException();
+                throw new TimeoutException($"Not within {s_patience.TotalSeconds} s: {what}");
             }
 
             await Task.Yield();
