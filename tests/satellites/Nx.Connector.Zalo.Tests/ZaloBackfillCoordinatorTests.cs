@@ -15,6 +15,7 @@ using Nx.Connector.Zalo.Runtime;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -27,7 +28,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     private readonly ConcurrentQueue<string> _handled = new();
     private readonly ZaloBackfillCoordinator _coordinator;
     private readonly ConcurrentQueue<string> _groupFetches = new();
-    private readonly RecordingLogger _logger = new();
+    private readonly CapturingLogger _logger = new();
     private Func<string, int, Task<IReadOnlyList<ZaloHistoryMessage>>> _fetchGroup;
     private int _fetches;
     private int _depth;
@@ -84,7 +85,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         };
 
         Assert.True(_coordinator.Request());
-        await WaitForAsync(() => _fetches == 1).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 1).ConfigureAwait(true);
         Assert.False(_coordinator.Request());
         Assert.False(_coordinator.Request());
         gate.SetResult();
@@ -158,7 +159,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         Volatile.Write(ref _depth, 600);
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         Assert.Equal(0, _fetches);
 
         Volatile.Write(ref _depth, 10);
@@ -177,7 +178,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         for (int i = 0; i < 5; i++)
         {
             int checks = i + 1;
-            await WaitForAsync(() => Volatile.Read(ref _depthChecks) == checks && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+            await TestData.WaitForAsync(() => Volatile.Read(ref _depthChecks) == checks && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
             _time.Advance(TimeSpan.FromSeconds(60));
         }
 
@@ -193,7 +194,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _fetch = _ => throw new TimeoutException();
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(60));
         await this.PassEndsAsync().ConfigureAwait(true);
 
@@ -206,7 +207,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _fetch = n => n == 1 ? throw new TimeoutException() : Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(1));
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(60));
         await this.PassEndsAsync().ConfigureAwait(true);
 
@@ -225,11 +226,11 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         {
             int attempt = i + 1;
             TimeSpan delay = TimeSpan.FromMinutes(expected[i]);
-            await WaitForAsync(() => _fetches == attempt && _coordinator.PendingDelay == delay).ConfigureAwait(true);
+            await TestData.WaitForAsync(() => _fetches == attempt && _coordinator.PendingDelay == delay).ConfigureAwait(true);
             _time.Advance(delay);
         }
 
-        await WaitForAsync(() => _fetches == 7).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 7).ConfigureAwait(true);
     }
 
     [Fact]
@@ -239,16 +240,16 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _fetch = _ => succeed ? Task.FromResult<IReadOnlyList<ZaloHistoryMessage>>(History(1)) : throw new ZaloApiException("blocked", null);
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromMinutes(2));
-        await WaitForAsync(() => _fetches == 2 && _coordinator.PendingDelay == TimeSpan.FromMinutes(4)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 2 && _coordinator.PendingDelay == TimeSpan.FromMinutes(4)).ConfigureAwait(true);
         succeed = true;
         _time.Advance(TimeSpan.FromMinutes(4));
         await this.PassEndsAsync().ConfigureAwait(true);
 
         succeed = false;
         Assert.True(_coordinator.Request());
-        await WaitForAsync(() => _fetches == 4 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 4 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -257,7 +258,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _fetch = _ => throw new ZaloApiException("blocked", 114);
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
 
         Assert.False(_coordinator.Request());
         _time.Advance(TimeSpan.FromMinutes(1));
@@ -266,7 +267,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         Assert.Equal(1, _fetches);
         Assert.Equal(TimeSpan.FromMinutes(2), _coordinator.PendingDelay);
         _time.Advance(TimeSpan.FromMinutes(1));
-        await WaitForAsync(() => _fetches == 2).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 2).ConfigureAwait(true);
     }
 
     [Fact]
@@ -274,7 +275,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         _fetch = _ => throw new ZaloApiException("blocked", 114);
         _ = _coordinator.Request();
-        await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
 
         await _coordinator.DisposeAsync().AsTask().WaitAsync(s_wait).ConfigureAwait(true);
 
@@ -297,7 +298,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     {
         for (int i = 0; i < 200; i++)
         {
-            RecordingLogger logger = new();
+            CapturingLogger logger = new();
 #pragma warning disable CA2000 // Disposed by the racing dispose task below; that disposal is the subject of the test.
             ZaloBackfillCoordinator racer = new(
                 Guid.CreateVersion7(),
@@ -357,7 +358,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _coordinator.NoteGroupActivity("g2", 1000);
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(2)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(2)).ConfigureAwait(true);
         _ = Assert.Single(_groupFetches);
         _time.Advance(TimeSpan.FromSeconds(2));
         await this.PassEndsAsync().ConfigureAwait(true);
@@ -393,7 +394,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _coordinator.NoteGroupActivity("g2", 1000);
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromMinutes(2)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromMinutes(2));
         await this.PassEndsAsync().ConfigureAwait(true);
 
@@ -430,10 +431,10 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
 
         // First pass: deferred by a deep live queue, then the group call is refused once and backed off.
         _ = _coordinator.Request();
-        await WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         Volatile.Write(ref _depth, 0);
         _time.Advance(TimeSpan.FromSeconds(60));
-        await WaitForAsync(() => _coordinator.PendingDelay is not null && _logger.Lines.Any(static l => l.Contains("backing off", StringComparison.Ordinal))).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _coordinator.PendingDelay is not null && _logger.Lines.Any(static l => l.Contains("backing off", StringComparison.Ordinal))).ConfigureAwait(true);
         _time.Advance(_coordinator.PendingDelay!.Value);
         await this.PassEndsAsync().ConfigureAwait(true);
 
@@ -492,7 +493,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         };
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _groupFetches.Count == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         _ = Assert.Single(_groupFetches);
         Volatile.Write(ref _depth, 0);
         _time.Advance(TimeSpan.FromSeconds(60));
@@ -508,7 +509,7 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
         _coordinator.NoteGroupActivity("g1", 2000);
 
         _ = _coordinator.Request();
-        await WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
+        await TestData.WaitForAsync(() => _fetches == 1 && _coordinator.PendingDelay == TimeSpan.FromSeconds(60)).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(60));
         await this.PassEndsAsync().ConfigureAwait(true);
 
@@ -585,19 +586,6 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     private static IReadOnlyList<ZaloHistoryMessage> History(int count)
         => [.. Enumerable.Range(0, count).Select(static i => Entry("m" + i.ToString("D3", CultureInfo.InvariantCulture), i))];
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        async Task Loop()
-        {
-            while (!condition())
-            {
-                await Task.Yield();
-            }
-        }
-
-        await Loop().WaitAsync(s_wait).ConfigureAwait(false);
-    }
-
     private Task<IReadOnlyList<ZaloHistoryMessage>> FetchAsync()
     {
         int n = Interlocked.Increment(ref _fetches);
@@ -605,33 +593,5 @@ public sealed class ZaloBackfillCoordinatorTests : IAsyncDisposable
     }
 
     private Task PassEndsAsync()
-        => WaitForAsync(() => _coordinator.Current is not { IsCompleted: false });
-
-    private sealed class RecordingLogger : Microsoft.Extensions.Logging.ILogger
-    {
-        private int _errors;
-
-        public int ErrorCount => Volatile.Read(ref _errors);
-
-        public ConcurrentQueue<string> Lines { get; } = new();
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
-
-        public void Log<TState>(
-            Microsoft.Extensions.Logging.LogLevel logLevel,
-            Microsoft.Extensions.Logging.EventId eventId,
-            TState state,
-            Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            this.Lines.Enqueue(formatter(state, exception) + exception);
-            if (logLevel >= Microsoft.Extensions.Logging.LogLevel.Error)
-            {
-                _ = Interlocked.Increment(ref _errors);
-            }
-        }
-    }
+        => TestData.WaitForAsync(() => _coordinator.Current is not { IsCompleted: false });
 }

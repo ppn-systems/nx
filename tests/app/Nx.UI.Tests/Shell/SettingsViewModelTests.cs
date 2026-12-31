@@ -237,6 +237,7 @@ public sealed class SettingsViewModelTests
             {
                 Locale = AppLocale.English,
                 Theme = ThemePreference.Light,
+                IsThemeChosen = true,
                 SendOnEnter = false,
                 EnableNotifications = false,
                 QuickSearchKey = "F",

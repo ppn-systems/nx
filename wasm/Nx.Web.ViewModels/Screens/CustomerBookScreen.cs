@@ -174,19 +174,24 @@ public sealed class CustomerBookScreen : IDisposable
             k => this.ErrorKey = k,
             async ticket =>
             {
-                ListDealPipelinesOutcome pipelines = await clients.Deals.ListDealPipelinesAsync(true, ct).ConfigureAwait(false);
-                ListTagsOutcome tags = await clients.Tags.ListTagsAsync(true, ct).ConfigureAwait(false);
-                ListChannelAccountsOutcome accounts = await clients.Accounts.ListChannelAccountsAsync(ct).ConfigureAwait(false);
-                CustomerBookOutcome read = await clients.Book.ListAsync(asked, null, ct).ConfigureAwait(false);
-                if (read.Status == OpStatus.Ok)
-                {
-                    await this.Names.ReadAsync(read.Customers.SelectMany(static r => r.AssigneeMemberIds).Append(address.PersonId), ct).ConfigureAwait(false);
-                }
+                // None of these needs the answer of another: they are asked for together.
+                Task<ListDealPipelinesOutcome> pipelinesRead = clients.Deals.ListDealPipelinesAsync(true, ct);
+                Task<ListTagsOutcome> tagsRead = clients.Tags.ListTagsAsync(true, ct);
+                Task<ListChannelAccountsOutcome> accountsRead = clients.Accounts.ListChannelAccountsAsync(ct);
+                Task<CustomerBookOutcome> bookRead = clients.Book.ListAsync(asked, null, ct);
+                await Task.WhenAll(pipelinesRead, tagsRead, accountsRead, bookRead).ConfigureAwait(false);
+                ListDealPipelinesOutcome pipelines = await pipelinesRead.ConfigureAwait(false);
+                ListTagsOutcome tags = await tagsRead.ConfigureAwait(false);
+                ListChannelAccountsOutcome accounts = await accountsRead.ConfigureAwait(false);
+                CustomerBookOutcome read = await bookRead.ConfigureAwait(false);
 
-                if (pipelines.Status == OpStatus.Ok)
-                {
-                    await this.Names.ReadAsync(pipelines.Pipelines.Select(static p => p.OwnerMemberId).Where(id => id != this.Pipelines.Me), ct).ConfigureAwait(false);
-                }
+                IEnumerable<Guid> inCharge = read.Status == OpStatus.Ok
+                    ? read.Customers.SelectMany(static r => r.AssigneeMemberIds).Append(address.PersonId)
+                    : [];
+                IEnumerable<Guid> owners = pipelines.Status == OpStatus.Ok
+                    ? pipelines.Pipelines.Select(static p => p.OwnerMemberId).Where(id => id != this.Pipelines.Me)
+                    : [];
+                await this.Names.ReadAsync(inCharge.Concat(owners), ct).ConfigureAwait(false);
 
                 if (!_sequence.IsCurrent(ticket))
                 {

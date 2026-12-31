@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
@@ -15,6 +14,7 @@ using Nx.Connector.Zalo.Runtime;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Satellites.TestDoubles;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -123,41 +123,11 @@ public sealed class ZaloGroupDirectoryTests : IDisposable
         _time.Advance(TimeSpan.FromMinutes(31));
         _ = await _directory.GetAsync(_account, GroupId, _session, default).ConfigureAwait(true);
 
-        Assert.True(_logger.Messages.Count >= 2);
-        Assert.All(_logger.Messages, m =>
+        Assert.True(_logger.Lines.Count >= 2);
+        Assert.All(_logger.Lines, m =>
         {
             Assert.DoesNotContain(GroupName, m, StringComparison.Ordinal);
             Assert.DoesNotContain(GroupId, m, StringComparison.Ordinal);
         });
-    }
-
-    private sealed class CapturingLogger : ILogger
-    {
-        private readonly List<string> _messages = [];
-
-        public IReadOnlyList<string> Messages
-        {
-            get
-            {
-                lock (_messages)
-                {
-                    return [.. _messages];
-                }
-            }
-        }
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            ArgumentNullException.ThrowIfNull(formatter);
-            lock (_messages)
-            {
-                _messages.Add(formatter(state, exception) + (exception?.ToString() ?? string.Empty).Length.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            }
-        }
     }
 }

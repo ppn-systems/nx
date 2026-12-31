@@ -247,14 +247,67 @@ public sealed class CustomerListScreen : IDisposable
                     }
                 }
 
-                CustomerTotalsOutcome totals = await customers.GetCustomerTotalsAsync(query.Mine, endOfDay, query.PipelineId, ct).ConfigureAwait(false);
-                CustomerTotalsOutcome? every = query.PipelineId == Guid.Empty
+                // None of these needs the answer of another: they are asked for together.
+                Task<CustomerTotalsOutcome> totalsRead = customers.GetCustomerTotalsAsync(query.Mine, endOfDay, query.PipelineId, ct);
+                Task<CustomerTotalsOutcome>? everyRead = query.PipelineId == Guid.Empty
                     ? null
-                    : await customers.GetCustomerTotalsAsync(query.Mine, endOfDay, ct: ct).ConfigureAwait(false);
-                List<CustomerSnapshot> rows = [];
+                    : customers.GetCustomerTotalsAsync(query.Mine, endOfDay, ct: ct);
+                Task<CustomerListOutcome> firstRead = customers.ListCustomersAsync(Ask(query, endOfDay), null, ct);
+                DealOutcome[] columns = surface == CrmSurface.Board ? [DealOutcome.Won, DealOutcome.Lost] : [];
+                Task<ClosedDealListOutcome>[] closedReads =
+                [
+                    .. columns.Select(o => customers.ListClosedDealsAsync(new ClosedDealQuery(o, query.PipelineId, query.Mine), null, ct)),
+                ];
+                await Task.WhenAll([totalsRead, everyRead ?? totalsRead, firstRead, .. closedReads]).ConfigureAwait(false);
+                if (!_sequence.IsCurrent(ticket))
+                {
+                    return;
+                }
+
+                CustomerTotalsOutcome totals = await totalsRead.ConfigureAwait(false);
+                CustomerTotalsOutcome? every = everyRead is null ? null : await everyRead.ConfigureAwait(false);
+                CustomerListOutcome first = await firstRead.ConfigureAwait(false);
+                if (first.Status != OpStatus.Ok)
+                {
+                    this.ErrorKey = ScreenErrors.ForStatus(first.Status);
+                    return;
+                }
+
+                Dictionary<DealOutcome, (List<CustomerSnapshot> Rows, ClosedDealPageKey? Next)> closed = [];
+                string? refused = null;
+                for (int i = 0; i < columns.Length; i++)
+                {
+                    ClosedDealListOutcome read = await closedReads[i].ConfigureAwait(false);
+                    if (read.Status != OpStatus.Ok)
+                    {
+                        refused = ScreenErrors.ForStatus(read.Status);
+                        continue;
+                    }
+
+                    closed[columns[i]] = ([.. read.Customers], read.Next);
+                }
+
                 HashSet<Guid> ids = [];
-                CustomerPageKey? after = null;
-                for (int page = 0; page < PagesRead && _sequence.IsCurrent(ticket); page++)
+                List<CustomerSnapshot> rows = [.. first.Customers.Where(r => ids.Add(r.ContactId))];
+                CustomerPageKey? after = first.Next;
+
+                // Where nothing is shown yet, the first page does not wait for the rest. Rows already shown are only
+                // replaced once every page is in, or cards would vanish meanwhile.
+                int shown = 0;
+                if (!this.IsLoaded && after is not null)
+                {
+                    await this.Names.ReadAsync(rows.SelectMany(Members).Concat(this.Pipelines.Owners), ct).ConfigureAwait(false);
+                    if (!_sequence.IsCurrent(ticket))
+                    {
+                        return;
+                    }
+
+                    shown = rows.Count;
+                    Show([.. rows], after);
+                    this.RaiseChanged();
+                }
+
+                for (int page = 1; page < PagesRead && after is not null && _sequence.IsCurrent(ticket); page++)
                 {
                     CustomerListOutcome read = await customers.ListCustomersAsync(Ask(query, endOfDay), after, ct).ConfigureAwait(false);
                     if (read.Status != OpStatus.Ok)
@@ -269,28 +322,6 @@ public sealed class CustomerListScreen : IDisposable
 
                     rows.AddRange(read.Customers.Where(r => ids.Add(r.ContactId)));
                     after = read.Next;
-                    if (after is null)
-                    {
-                        break;
-                    }
-                }
-
-                Dictionary<DealOutcome, (List<CustomerSnapshot> Rows, ClosedDealPageKey? Next)> closed = [];
-                string? refused = null;
-                if (surface == CrmSurface.Board)
-                {
-                    foreach (DealOutcome outcome in (DealOutcome[])[DealOutcome.Won, DealOutcome.Lost])
-                    {
-                        ClosedDealListOutcome read = await customers.ListClosedDealsAsync(
-                            new ClosedDealQuery(outcome, query.PipelineId, query.Mine), null, ct).ConfigureAwait(false);
-                        if (read.Status != OpStatus.Ok)
-                        {
-                            refused = ScreenErrors.ForStatus(read.Status);
-                            continue;
-                        }
-
-                        closed[outcome] = ([.. read.Customers], read.Next);
-                    }
                 }
 
                 await this.Names.ReadAsync(rows.SelectMany(Members).Concat(this.Pipelines.Owners), ct).ConfigureAwait(false);
@@ -299,22 +330,38 @@ public sealed class CustomerListScreen : IDisposable
                     return;
                 }
 
-                this.Totals = totals.Status == OpStatus.Ok ? totals : null;
-                _every = every is { Status: OpStatus.Ok } ? every : null;
-                _rows = rows;
-                _next = after;
-                _closed.Clear();
-                foreach ((DealOutcome outcome, (List<CustomerSnapshot> Rows, ClosedDealPageKey? Next) held) in closed)
+                if (shown == 0)
                 {
-                    _closed[outcome] = held;
+                    Show(rows, after);
+                }
+                else
+                {
+                    // What is shown may have been changed by a push or the member meanwhile, so the rest joins it, one
+                    // card a customer.
+                    HashSet<Guid> held = [.. _rows.Select(static r => r.ContactId)];
+                    _rows = [.. _rows, .. rows.Skip(shown).Where(r => held.Add(r.ContactId))];
+                    _next = after;
                 }
 
-                if (refused is not null)
+                void Show(List<CustomerSnapshot> read, CustomerPageKey? next)
                 {
-                    this.ActionErrorKey = refused;
-                }
+                    this.Totals = totals.Status == OpStatus.Ok ? totals : null;
+                    _every = every is { Status: OpStatus.Ok } ? every : null;
+                    _rows = read;
+                    _next = next;
+                    _closed.Clear();
+                    foreach ((DealOutcome outcome, (List<CustomerSnapshot> Rows, ClosedDealPageKey? Next) held) in closed)
+                    {
+                        _closed[outcome] = held;
+                    }
 
-                this.IsLoaded = true;
+                    if (refused is not null)
+                    {
+                        this.ActionErrorKey = refused;
+                    }
+
+                    this.IsLoaded = true;
+                }
             },
             ct).ConfigureAwait(false);
 

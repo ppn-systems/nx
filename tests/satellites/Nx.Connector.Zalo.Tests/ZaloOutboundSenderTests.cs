@@ -6,15 +6,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Accounts;
-using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel;
 using Nx.Satellites.TestDoubles;
 using Xunit;
@@ -23,27 +19,11 @@ using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Tests;
 
-public sealed class ZaloOutboundSenderTests
+public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
 {
-    private readonly OrganizationId _organization = OrganizationId.NewVersion7();
-    private readonly Guid _account = Guid.CreateVersion7();
-    private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
-    private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
-    private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
-    private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
-    private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
-    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
     private readonly ZaloOutboundSender _sender;
 
-    public ZaloOutboundSenderTests()
-    {
-        _sender = new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
-        _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
-        _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-    }
+    public ZaloOutboundSenderTests() => _sender = this.CreateSender();
 
     [Fact]
     public async Task Success_CompletesJobWithProviderId()
@@ -60,7 +40,8 @@ public sealed class ZaloOutboundSenderTests
     [InlineData(1, 30)]
     [InlineData(2, 120)]
     [InlineData(3, 600)]
-    public async Task ZaloFailure_SchedulesRetry(int attempts, int seconds)
+    [InlineData(4, null)] // The fourth attempt is the last one.
+    public async Task ZaloFailure_SchedulesRetry(int attempts, int? seconds)
     {
         OutboundJobRecord job = this.QueueJob(attempts, attachment: null);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -68,40 +49,21 @@ public sealed class ZaloOutboundSenderTests
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        DateTimeOffset expected = _time.GetUtcNow().AddSeconds(seconds);
+        DateTimeOffset? expected = seconds is null ? null : _time.GetUtcNow().AddSeconds(seconds.Value);
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "zalo_api_error", expected, Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task ZaloFailure_AfterFourAttempts_FailsPermanently()
-    {
-        OutboundJobRecord job = this.QueueJob(attempts: 4, attachment: null);
-        _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
-            .ThrowsAsync(new ZaloApiException("boom", 5));
-
-        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "zalo_api_error", null, Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task ImageJob_SendsTheBytesFromTheBucket_WithBodyAsCaption()
     {
-        FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
         byte[] bytes = MediaBytes.Png;
-        blobs.Objects["organization/omni-media/obj"] = (bytes, "image/png");
-        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
-        _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundAttachment("organization/omni-media/obj", "a.png", "image/png", bytes.Length));
-        _ = _api.SendImageAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<string?>(), Arg.Any<CancellationToken>())
-            .Returns(new ZaloSendResult("zalo-img-1", "cli-img-1"));
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(bytes, "a.png", "image/png", body: "xin chào");
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         _ = _api.Received(1).SendImageAsync(Arg.Any<ZaloSession>(), "thread-9", Arg.Any<ZaloThreadType>(), Arg.Is<byte[]>(b => System.Linq.Enumerable.SequenceEqual(b, bytes)), "a.png", "xin chào", Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
-        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-img-1", "cli-img-1", Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-file-1", "cli-file-1", Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -110,11 +72,8 @@ public sealed class ZaloOutboundSenderTests
     [InlineData("application/zip")]
     public async Task VideoAndAudioJobs_FailAttachmentKindNotSupported(string contentType)
     {
-        FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
-        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
-        _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundAttachment("organization/omni-media/obj", "a.bin", contentType, 10));
+        // Nothing is stored: the kind is refused before the bucket is read.
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob([], "a.bin", contentType, sizeBytes: 10, stored: false);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -123,11 +82,15 @@ public sealed class ZaloOutboundSenderTests
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
-    private (ZaloOutboundSender Sender, OutboundJobRecord Job) QueueAttachmentJob(byte[] bytes, string storedName, string declaredType, string body = "", long? sizeBytes = null)
+    private (ZaloOutboundSender Sender, OutboundJobRecord Job) QueueAttachmentJob(byte[] bytes, string storedName, string declaredType, string body = "", long? sizeBytes = null, bool stored = true)
     {
         FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
-        blobs.Objects["organization/omni-media/obj"] = (bytes, declaredType);
+        ZaloOutboundSender sender = this.CreateSender(blobs: blobs);
+        if (stored)
+        {
+            blobs.Objects["organization/omni-media/obj"] = (bytes, declaredType);
+        }
+
         OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7(), body);
         _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundAttachment("organization/omni-media/obj", storedName, declaredType, sizeBytes ?? bytes.Length));
@@ -173,36 +136,23 @@ public sealed class ZaloOutboundSenderTests
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
-    [Fact]
-    public async Task PdfJob_BytesAreHtml_FailsAttachmentContentMismatchAndNeverCallsProvider()
+    public static TheoryData<byte[], string, string, long?, string> RefusedFiles => new()
     {
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Html, "a.pdf", "application/pdf");
+        { MediaBytes.Html, "a.pdf", "application/pdf", null, "attachment_content_mismatch" },
+        { MediaBytes.Pdf, "a.png", "image/png", null, "attachment_content_mismatch" },
+        { MediaBytes.Pdf, "a.pdf", "application/pdf", 26214401, "attachment_too_large" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedFiles))]
+    public async Task UnfitFile_FailsAndNeverCallsProvider(byte[] bytes, string name, string declaredType, long? sizeBytes, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(bytes, name, declaredType, sizeBytes: sizeBytes);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
-    }
-
-    [Fact]
-    public async Task ImageJob_BytesArePdf_FailsAttachmentContentMismatch()
-    {
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "a.png", "image/png");
-
-        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_content_mismatch", null, Arg.Any<CancellationToken>());
-        _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
-    }
-
-    [Fact]
-    public async Task PdfJob_Over25MiB_FailsAttachmentTooLarge()
-    {
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "a.pdf", "application/pdf", sizeBytes: 26214401);
-
-        await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
-
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "attachment_too_large", null, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, reason, null, Arg.Any<CancellationToken>());
         _ = _api.DidNotReceiveWithAnyArgs().SendImageAsync(default!, default!, default, default!, default!, default, default);
     }
 
@@ -222,11 +172,7 @@ public sealed class ZaloOutboundSenderTests
     [Fact]
     public async Task ImageJob_BucketReadFailure_IsRetried()
     {
-        FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance, blobs);
-        OutboundJobRecord job = this.QueueJob(attempts: 1, attachment: Guid.CreateVersion7());
-        _ = _media.GetOutboundAttachmentAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new OutboundAttachment("missing-key", "a.png", "image/png", 10));
+        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob([], "a.png", "image/png", sizeBytes: 10, stored: false);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 

@@ -3,7 +3,6 @@
 
 using System;
 using System.IO;
-using System.Linq;
 using Xunit;
 
 namespace Nx.Architecture.Tests;
@@ -17,8 +16,7 @@ public sealed class ConnectorRuntimeStructureTests
     public void RuntimeSources_NameNoProviderOrConnector()
     {
         string root = Path.Combine(RepositoryLayout.Root, RuntimeDirectory.Replace('/', Path.DirectorySeparatorChar));
-        string[] files = [.. Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories).Where(static f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))];
-        Assert.NotEmpty(files);
+        string[] files = RepositoryLayout.SourceFiles(root);
 
         foreach (string file in files)
         {
