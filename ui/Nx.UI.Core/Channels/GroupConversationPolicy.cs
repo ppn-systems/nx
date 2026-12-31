@@ -35,6 +35,22 @@ public static class GroupConversationPolicy
         return Allows(room);
     }
 
+    /// <summary>
+    /// Mirrors the server <c>Poll</c> action: a vote, an end or a create on the platform, in a group of a platform that
+    /// has polls. An internal room keeps its own polls.
+    /// </summary>
+    public static bool AllowsPoll(ConversationRoomItem room)
+    {
+        System.ArgumentNullException.ThrowIfNull(room);
+        if (room.ExternalChannel is not ChannelKind kind)
+        {
+            return !room.IsGroup;
+        }
+
+        ChannelCapabilities capabilities = ChannelCapabilitiesTable.For(kind);
+        return room.IsGroup && capabilities.Groups && capabilities.Polls;
+    }
+
     private static bool Allows(ConversationRoomItem room)
     {
         if (!room.IsGroup)

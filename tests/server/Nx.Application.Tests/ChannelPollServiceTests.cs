@@ -4,6 +4,7 @@
 using System;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
@@ -25,6 +26,10 @@ using Nx.Domain.Identity;
 using Nx.Domain.Omnichannel;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Server.TestDoubles;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Contracts.Omnichannel.Polls;
 using Xunit;
 
 namespace Nx.Application.Tests;
@@ -40,6 +45,8 @@ public sealed class ChannelPollServiceTests
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly Guid _conversation = Guid.CreateVersion7();
+    private InMemoryOmniPollActionStore? _actions;
+    private IConnectorCommandStore? _queue;
 
     [Fact]
     public async Task AGroupPoll_WritesOneCommandOfIdsOnly()
@@ -141,6 +148,70 @@ public sealed class ChannelPollServiceTests
             message.Id,
             default);
 
+    [Fact]
+    public async Task APressWhoseCommandCouldNotBeStored_TakesNeitherTheWindowNorAReadOfTheAccount()
+    {
+        _queue = Substitute.For<IConnectorCommandStore>();
+        ChannelPollService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord message = this.Seed();
+        _ = _queue.CreateConnectorCommandAsync(Arg.Any<ConnectorCommandRecord>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("down"));
+
+        for (int press = 0; press <= ChannelPollService.ReadsPerAccount; press++)
+        {
+            _ = await Assert.ThrowsAsync<InvalidOperationException>(() => this.PressAsync(service, message)).ConfigureAwait(true);
+        }
+
+        _ = _queue.CreateConnectorCommandAsync(Arg.Any<ConnectorCommandRecord>(), Arg.Any<CancellationToken>())
+            .Returns(static call => Task.FromResult(call.Arg<ConnectorCommandRecord>()));
+        RefreshChannelPollResult result = await this.PressAsync(service, message).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Ok, result.Status);
+        Assert.NotEqual(Guid.Empty, result.CommandId);
+    }
+
+    [Fact]
+    public async Task AnActWithAnUnknownOutcome_DoesNotWaitForTheWindowOfTheLastRead()
+    {
+        ChannelPollService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord message = this.Seed();
+        _ = await this.PressAsync(service, message).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromSeconds(5));
+        ChannelPollActionRecord act = new()
+        {
+            OrganizationId = s_organization,
+            Id = Guid.CreateVersion7(),
+            ChannelAccountId = _account,
+            ConversationId = _conversation,
+            PollSeq = message.Seq,
+            ClientRequestId = Guid.CreateVersion7(),
+            Kind = ChannelPollActionKind.Vote,
+            Status = ChannelPollActionStatus.Pending,
+            RequestedByMemberId = s_agent,
+            CreatedAt = _time.GetUtcNow(),
+        };
+        _ = await _actions!.ReserveAsync(act, new ConnectorCommandRecord { OrganizationId = s_organization, Id = act.Id, ChannelKind = ChannelKind.ZaloPersonal, ChannelAccountId = _account, Kind = ConnectorCommandKind.VoteConversationPoll, State = ConnectorCommandState.Pending, RequestedByMemberId = s_agent, ResultJson = "{}", ExpiresAt = _time.GetUtcNow() }, Entry(), null).ConfigureAwait(true);
+        _ = await _actions.FinishAsync(s_organization, act.Id, ChannelPollActionStatus.Unknown, null, _time.GetUtcNow()).ConfigureAwait(true);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        RefreshChannelPollResult after = await this.PressAsync(service, message).ConfigureAwait(true);
+        _time.Advance(TimeSpan.FromSeconds(5));
+        RefreshChannelPollResult again = await this.PressAsync(service, message).ConfigureAwait(true);
+
+        Assert.NotEqual(Guid.Empty, after.CommandId);
+        Assert.Equal(Guid.Empty, again.CommandId);
+    }
+
+    private static AuditLogEntry Entry()
+        => new()
+        {
+            OrganizationId = s_organization,
+            Id = Guid.CreateVersion7(),
+            ActorMemberId = s_agent,
+            Action = AuditAction.ChannelPollVoted,
+            CreatedAt = DateTimeOffset.UnixEpoch,
+        };
+
     private ChannelMessageRecord Seed(bool poll = true, string body = "Ăn gì?", bool recalled = false)
         => _store.SeedMessage(new ChannelMessageRecord
         {
@@ -214,6 +285,7 @@ public sealed class ChannelPollServiceTests
         _ = await routing
             .SaveSettingsAsync(s_organization, RoutingSettings.CreateDefault(_account) with { Visibility = VisibilityMode.AssignedOnly }, [], false, s_agent)
             .ConfigureAwait(false);
-        return new ChannelPollService(_store, _store, _store, new CallerAccessGuard(_identity, _store), new ChannelPollSettings(enabled), _time);
+        _actions = new InMemoryOmniPollActionStore(_store);
+        return new ChannelPollService(_store, _store, _queue ?? _store, _actions, new CallerAccessGuard(_identity, _store), new ChannelPollSettings(enabled), _time);
     }
 }

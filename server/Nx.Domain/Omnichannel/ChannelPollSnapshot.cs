@@ -54,6 +54,9 @@ public sealed record ChannelPollSnapshot
     /// <summary>When the poll ends by itself.</summary>
     public DateTimeOffset? ClosesAt { get; init; }
 
+    /// <summary>The member whose vote this read followed, or <see langword="null"/> for a plain read.</summary>
+    public Guid? VotedByMemberId { get; init; }
+
     /// <summary>When the read started; what happened to the poll later leaves it outdated.</summary>
     public required DateTimeOffset ReadStartedAt { get; init; }
 }
