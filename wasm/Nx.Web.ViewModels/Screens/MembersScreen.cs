@@ -28,7 +28,11 @@ public sealed class MembersScreen
     private readonly Func<Guid> _selfId;
     private readonly MemberDialogGate _gate;
     private const string OwnerSlug = "owner";
+    private const int RowStep = 100;
+    private static readonly TimeSpan s_typingPause = TimeSpan.FromMilliseconds(150);
     private readonly TimeProvider _time;
+    private CancellationTokenSource? _typing;
+    private int _rows = RowStep;
     private AccountCheck _check;
     private IReadOnlyList<MemberRow> _members = [];
     private string[] _foldedNames = [];
@@ -82,7 +86,7 @@ public sealed class MembersScreen
         this.Search.Changed += this.OnSearchChanged;
     }
 
-    /// <summary>Raised when a search changed what the table shows.</summary>
+    /// <summary>Raised when a search or a pause in typing changed what the table shows.</summary>
     public event Action? Changed;
 
     /// <summary>
@@ -96,13 +100,24 @@ public sealed class MembersScreen
     /// <summary>Gets the filtered members.</summary>
     public IReadOnlyList<MemberRow> Visible { get; private set; } = [];
 
+    /// <summary>Gets the rows of <see cref="Visible"/> the table draws: a step of them, and a step more on each request.</summary>
+    public IEnumerable<MemberRow> Drawn => this.Visible.Take(_rows);
+
+    /// <summary>Gets a value indicating whether the filter keeps rows the table does not draw yet.</summary>
+    public bool HasUndrawnRows => this.Visible.Skip(_rows).Any();
+
+    /// <summary>Draws one more step of rows.</summary>
+    public void DrawMore() => _rows += RowStep;
+
     /// <summary>Gets or sets the filter text; accents and case are ignored.</summary>
     public string Query
     {
         get => _query;
         set
         {
+            this.StopTyping();
             _query = value ?? string.Empty;
+            _rows = RowStep;
             if (this.IsAdminList || !this.Search.IsOpen)
             {
                 this.ApplyFilter();
@@ -114,6 +129,43 @@ public sealed class MembersScreen
         }
     }
 
+    /// <summary>
+    /// Takes the text of the filter box. The rows loaded here are filtered once typing pauses; a list the server searches
+    /// has its own pause.
+    /// </summary>
+    public async Task TypeAsync(string text)
+    {
+        if (!this.IsAdminList)
+        {
+            this.Query = text;
+            return;
+        }
+
+        this.StopTyping();
+        using CancellationTokenSource typing = new();
+        _typing = typing;
+        try
+        {
+            await Task.Delay(s_typingPause, _time, typing.Token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (typing.IsCancellationRequested)
+        {
+            return;
+        }
+        finally
+        {
+            if (_typing == typing)
+            {
+                _typing = null;
+            }
+        }
+
+        this.Query = text;
+        this.Changed?.Invoke();
+    }
+
+    private void StopTyping() => _typing?.Cancel();
+
     /// <summary>Gets or sets the status filter (null shows every status; only meaningful on the administrative list).</summary>
     public MemberStatus? StatusFilter
     {
@@ -121,6 +173,7 @@ public sealed class MembersScreen
         set
         {
             _statusFilter = value;
+            _rows = RowStep;
             this.ApplyFilter();
         }
     }
@@ -185,6 +238,7 @@ public sealed class MembersScreen
         set
         {
             _check = value;
+            _rows = RowStep;
             this.ApplyFilter();
         }
     }

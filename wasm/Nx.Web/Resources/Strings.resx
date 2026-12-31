@@ -81,6 +81,7 @@
   <data name="Common_Close" xml:space="preserve"><value>Đóng</value></data>
   <data name="Members_Filter" xml:space="preserve"><value>Tìm theo tên hoặc email</value></data>
   <data name="Members_Name" xml:space="preserve"><value>Tên</value></data>
+  <data name="Members_ShowMore" xml:space="preserve"><value>Xem thêm</value></data>
   <data name="Members_Email" xml:space="preserve"><value>Email</value></data>
   <data name="Members_Add" xml:space="preserve"><value>Thêm nhân viên</value></data>
   <data name="Members_Roles" xml:space="preserve"><value>Vai trò</value></data>

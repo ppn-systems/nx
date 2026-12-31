@@ -1291,6 +1291,9 @@ public sealed class RestoreEveryAccountShellTests
             privacyAckStore: gated ? new HookedAcks(_acks, _ackReads) : null,
             privacyNoticeClients: gated ? new PrivacyNoticeGateViewModelTests.Source(client) : null);
         shell.SetCompactLayout(true);
+
+        // As the app does at a start: nothing is saved before the stored preferences are loaded.
+        _ = shell.Settings.LoadAsync();
         return shell;
     }
 
