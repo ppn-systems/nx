@@ -11,9 +11,11 @@ using Microsoft.Data.Sqlite;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <content>
-/// The device keeps the newest messages of a room, not all of them. A store trims once, some time after it opened, and
-/// not while the app runs on: a room on screen may show rows that a later trim would remove, and a sync asks about
-/// hidden messages only down to the oldest stored row. The file does not get smaller: its free pages are used again.
+/// The device keeps the newest messages of a room, not all of them. A store trims once, some seconds after it opened,
+/// and does not trim again while the app runs on: a room on screen may show rows that a later trim would remove, and a
+/// sync asks about hidden messages only down to the oldest stored row. So an old row that comes back afterwards (a sync
+/// or a push brings a change to it) stands alone below the kept block until the next open's trim. The file does not get
+/// smaller: its free pages are used again.
 /// </content>
 public sealed partial class SqliteLocalWorkspaceStore
 {

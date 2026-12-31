@@ -169,6 +169,10 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
         await store.ApplyConversationSyncAsync(customer.RoomId, Changes(customerRows), 903, replaceRoomMessages: false).ConfigureAwait(true);
 
         Assert.Equal(chatBefore, await Shown(store, chat.RoomId).ConfigureAwait(true));
+        // In an internal room the three rows are stored again, below the kept block, until the next open's trim.
+        Assert.Equal(
+            [1L, 2L, 3L, .. Enumerable.Range(500 - Keep + 1, Keep).Select(static i => (long)i)],
+            (await store.GetRoomSeqsAsync(chat.RoomId).ConfigureAwait(true)).Values.Order());
         Assert.Equal(customerBefore, await Shown(store, customer.RoomId).ConfigureAwait(true));
         Assert.Equal(Keep, (await store.GetRoomSeqsAsync(customer.RoomId).ConfigureAwait(true)).Count);
     }
