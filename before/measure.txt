@@ -1,0 +1,23 @@
+1920 person-full-personal: back -204px
+1920 person-full-work: back -204px
+1920 person-full-contracts: back -204px
+1920 person-full-pay: back -204px
+1920 person-full-history: back -204px
+1920 person-full-files: back -204px
+1920 person-full-sign-in: back -204px
+1920 person-empty-personal: back -204px
+1920 person-empty-work: back -204px
+1920 person-empty-contracts: back -204px
+1920 person-empty-pay: back -204px
+1920 person-empty-history: back -204px
+1920 person-empty-files: back -204px
+1920 person-empty-sign-in: back -204px
+1920 role-new: back -204px
+1920 unit-members: back -204px
+1920 routing: back -204px
+1920 room: back -204px
+1920 without-step: back nullpx
+1366 without-step: back nullpx
+390 without-step: back nullpx
+390 without-step: div.toolbar.crm-bar / div.table-wrap: 8px
+390 book: div.toolbar.crm-bar / div.table-wrap: 8px
