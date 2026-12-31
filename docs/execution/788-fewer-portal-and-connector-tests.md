@@ -26,7 +26,7 @@ A second reader defended every test; where they agreed only in part, **Condition
   - **Condition:** The substring checks on the global policy are covered by the full string. But that string is only searched with Contains. Two removed asserts look at the whole _headers file: DoesNotContain "unsafe-inline" and DoesNotContain "'unsafe-eval'". A second, looser Content-Security-Policy added under a path block such as /privacy/ or /index.html leaves the global line intact, so only those asserts fail. Move both into Headers_OtherDirectivesUnchanged, or assert there that exactly one Content-Security-Policy line exists. After that the three tests and the CSP line in LegalPagesTests can go.
 - **web-sat-2** (6 lines). LegalPagesTests.LegalPages_SpellOutOrganizationInFull (2 rows)
   - Why: The repository-wide test scans every committed text file, including both legal pages, for the same abbreviation.
-  - Kept by: NamingTests.NoOrgAbbreviation_AnywhereInTheRepository
+  - Kept by: the test of NamingTests that scans the repository
 - **web-sat-5** (4 lines). ThemeTests.Render_ChecksTheStoredChoice
   - Why: The row ("nx.admin.lang", "light", "dark") of the keeper renders through the same path and fails if the stored choice is not read.
   - Kept by: ThemeTests.SecondTab_IsFollowed
