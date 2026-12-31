@@ -171,8 +171,10 @@ public sealed class ContactsLoadStateTests
         }
     }
 
-    [Fact]
-    public async Task ClosingTheWorkspace_DuringAHeldRead_ShowsNothingLater()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ClosingTheWorkspace_DuringAHeldRead_ShowsNothingLater(bool answered)
     {
         TaskCompletionSource<ContactsSnapshot> held = this.Holds();
         WorkspaceViewModel vm = _server.Create();
@@ -181,8 +183,10 @@ public sealed class ContactsLoadStateTests
 
         _server.Time.Advance(TimeSpan.FromSeconds(1));
         Assert.False(vm.Contacts.Placeholder.IsShown);
-        held.SetResult(ContactsSnapshot.Empty);
+        held.SetResult(answered ? Friends(2) : ContactsSnapshot.Empty);
         await read.ConfigureAwait(true);
+        Assert.False(vm.Contacts.IsKnown);
+        Assert.Equal(0, vm.Contacts.Friends.TotalFriendsCount);
         Assert.False(vm.Contacts.Placeholder.IsShown);
         Assert.False(vm.Contacts.IsLoadFailed);
     }

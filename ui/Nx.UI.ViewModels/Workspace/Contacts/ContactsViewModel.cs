@@ -244,7 +244,7 @@ public sealed partial class ContactsViewModel : ObservableObject
         try
         {
             ContactsSnapshot snapshot = await _session.LoadContactsAsync(ct).ConfigureAwait(true);
-            if (snapshot.IsAnswered && read > _readApplied)
+            if (!_closed && snapshot.IsAnswered && read > _readApplied)
             {
                 _readApplied = read;
                 this.IsKnown = true;
@@ -256,6 +256,12 @@ public sealed partial class ContactsViewModel : ObservableObject
         finally
         {
             this.EndRead();
+        }
+
+        // An answer that comes after sign-out touches nothing of the closed workspace.
+        if (_closed)
+        {
+            return;
         }
 
         // Also after a read that was not applied: the rooms may have been read again, and the views and the list show them.
