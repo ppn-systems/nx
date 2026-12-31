@@ -274,7 +274,7 @@ public sealed class WaitingReplyTests
                 IsMine = true,
                 IsAwaitingPlatform = waiting,
             };
-            await store.UpsertMessagesAsync(s_omni, [new StoredMessage(row, 0, 0)]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(s_omni, [new StoredMessage(row, 0)]).ConfigureAwait(true);
 
             Assert.Equal(waiting, Assert.Single(await store.LoadMessagesAsync(s_omni, 10).ConfigureAwait(true)).IsAwaitingPlatform);
         }

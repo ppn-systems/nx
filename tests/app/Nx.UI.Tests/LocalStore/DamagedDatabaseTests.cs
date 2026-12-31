@@ -14,6 +14,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -323,9 +324,8 @@ public sealed class DamagedDatabaseTests : IDisposable
                     SenderName = "An",
                     Body = new string('b', 500),
                     CreatedAtUtc = DateTimeOffset.UnixEpoch,
-                },
-                i,
-                4_000_000_000_000));
+                }.EndingAt(4_000_000_000_000),
+                i));
         }
 
         await store.UpsertMessagesAsync(s_room, messages).ConfigureAwait(true);

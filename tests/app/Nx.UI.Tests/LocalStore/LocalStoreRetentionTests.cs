@@ -51,9 +51,9 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         Guid room = Guid.NewGuid();
         await store.UpsertMessagesAsync(room,
         [
-            new StoredMessage(Message(room, 1, "forever"), 1, 0),
-            new StoredMessage(Message(room, 2, "later"), 2, s_t0.AddHours(1).ToUnixTimeMilliseconds()),
-            new StoredMessage(Message(room, 3, "expired"), 3, s_t0.AddSeconds(-1).ToUnixTimeMilliseconds()),
+            new StoredMessage(Message(room, 1, "forever"), 1),
+            new StoredMessage(Message(room, 2, "later").EndingAt(s_t0.AddHours(1).ToUnixTimeMilliseconds()), 2),
+            new StoredMessage(Message(room, 3, "expired").EndingAt(s_t0.AddSeconds(-1).ToUnixTimeMilliseconds()), 3),
         ]).ConfigureAwait(true);
 
         IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(room, 50).ConfigureAwait(true);
@@ -73,10 +73,10 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         long now = s_t0.ToUnixTimeMilliseconds();
         StoredMessage[] rows =
         [
-            new StoredMessage(Message(room, 1, "a"), 1, 0),
-            new StoredMessage(Message(room, 2, "b"), 2, s_t0.AddHours(1).ToUnixTimeMilliseconds()),
-            new StoredMessage(Message(room, 3, "c"), 3, now - 1000),
-            new StoredMessage(Message(room, 4, "d"), 4, now),
+            new StoredMessage(Message(room, 1, "a"), 1),
+            new StoredMessage(Message(room, 2, "b").EndingAt(s_t0.AddHours(1).ToUnixTimeMilliseconds()), 2),
+            new StoredMessage(Message(room, 3, "c").EndingAt(now - 1000), 3),
+            new StoredMessage(Message(room, 4, "d").EndingAt(now), 4),
         ];
         await store.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
         foreach (StoredMessage row in rows)
@@ -102,9 +102,9 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         Guid room = Guid.NewGuid();
         await first.UpsertMessagesAsync(room,
         [
-            new StoredMessage(Message(room, 1, "a"), 1, 0),
-            new StoredMessage(Message(room, 2, "b"), 2, s_t0.AddMinutes(5).ToUnixTimeMilliseconds()),
-            new StoredMessage(Message(room, 3, "c"), 3, s_t0.AddMinutes(6).ToUnixTimeMilliseconds()),
+            new StoredMessage(Message(room, 1, "a"), 1),
+            new StoredMessage(Message(room, 2, "b").EndingAt(s_t0.AddMinutes(5).ToUnixTimeMilliseconds()), 2),
+            new StoredMessage(Message(room, 3, "c").EndingAt(s_t0.AddMinutes(6).ToUnixTimeMilliseconds()), 3),
         ]).ConfigureAwait(true);
         await first.DisposeAsync().ConfigureAwait(true);
         Assert.Equal(3L, CountRows(this.DbPath, "messages"));
@@ -123,23 +123,23 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         long t0 = s_t0.ToUnixTimeMilliseconds();
 
         // The open path purged at t0; the next purge is due at t0 + 15 min, so a write inside the interval never purges.
-        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, "A"), 1, t0 + 60_000)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, "A").EndingAt(t0 + 60_000), 1)]).ConfigureAwait(true);
         time.Advance(TimeSpan.FromMinutes(2));
-        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 2, "B"), 2, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 2, "B"), 2)]).ConfigureAwait(true);
         Assert.Equal(2L, CountRows(this.DbPath, "messages"));
 
         // Past the interval the next write purges A and schedules the following purge 15 min later.
         time.Advance(TimeSpan.FromMinutes(14));
-        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 3, "C"), 3, t0 + (17 * 60_000) + 1)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 3, "C").EndingAt(t0 + (17 * 60_000) + 1), 3)]).ConfigureAwait(true);
         Assert.Equal(2L, CountRows(this.DbPath, "messages"));
 
         // C expires at +17 min but the next purge is not due until +31 min.
         time.Advance(TimeSpan.FromMinutes(2));
-        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 4, "D"), 4, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 4, "D"), 4)]).ConfigureAwait(true);
         Assert.Equal(3L, CountRows(this.DbPath, "messages"));
 
         time.Advance(TimeSpan.FromMinutes(16));
-        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 5, "E"), 5, 0)]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 5, "E"), 5)]).ConfigureAwait(true);
         Assert.Equal(3L, CountRows(this.DbPath, "messages"));
     }
 
@@ -150,7 +150,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         long future = s_t0.AddHours(1).ToUnixTimeMilliseconds();
-        List<StoredMessage> rows = [.. Enumerable.Range(1, 5001).Select(i => new StoredMessage(Message(room, i, "m"), i, future))];
+        List<StoredMessage> rows = [.. Enumerable.Range(1, 5001).Select(i => new StoredMessage(Message(room, i, "m").EndingAt(future), i))];
         await store.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
 
         time.Advance(TimeSpan.FromHours(2));
@@ -169,7 +169,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, time, key).ConfigureAwait(true);
         this._stores.Add(store);
         Guid room = Guid.NewGuid();
-        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, Marker), 1, s_t0.AddMinutes(1).ToUnixTimeMilliseconds())]).ConfigureAwait(true);
+        await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, Marker).EndingAt(s_t0.AddMinutes(1).ToUnixTimeMilliseconds()), 1)]).ConfigureAwait(true);
         await PurgeByWritingAsync(store, time, room).ConfigureAwait(true);
         await store.DisposeAsync().ConfigureAwait(true);
 

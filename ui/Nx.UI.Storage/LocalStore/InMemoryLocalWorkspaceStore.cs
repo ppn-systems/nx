@@ -66,13 +66,6 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     /// <inheritdoc />
     public IRoomListReplacement BeginRoomListReplacement() => _roomWrites.Begin(this.ReplaceRoomsCoreAsync);
 
-    /// <inheritdoc />
-    public Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(rooms);
-        return this.ReplaceRoomsCoreAsync(rooms, static () => new Dictionary<Guid, bool>(), ct);
-    }
-
     private Task ReplaceRoomsCoreAsync(IReadOnlyList<ConversationRoomItem> rooms, Func<IReadOnlyDictionary<Guid, bool>> written, CancellationToken ct)
     {
         lock (_lock)
@@ -311,10 +304,6 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
     }
 
     /// <inheritdoc />
-    public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default)
-        => this.ApplyRoomSyncAsync(roomId, messages, replaceRoomMessages, new RoomRemovals(0, []), ct);
-
-    /// <inheritdoc />
     public Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, RoomRemovals removals, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messages);
@@ -469,10 +458,11 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 
             this.UpsertCore(roomId, applied, files);
 
-            // A removal below the stored rows is learned all the same.
+            // A removal below the stored rows is learned all the same, once: up to the cursor it was learned before.
+            long learned = _modSeq.GetValueOrDefault(roomId);
             foreach (StoredMessage stored in messages.Except(applied))
             {
-                if (stored.Message.RemovedFile != RemovedFileKind.None)
+                if (stored.ModSeq > learned && stored.Message.RemovedFile != RemovedFileKind.None)
                 {
                     files.Note(null, stored.Message);
                 }

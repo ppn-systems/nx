@@ -40,9 +40,6 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// </summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadRoomsAsync(CancellationToken ct = default);
 
-    /// <summary>Authoritative room list: upserts all, removes absent rooms together with their dependent rows.</summary>
-    Task ReplaceRoomsAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default);
-
     /// <summary>Call before asking the server for the room list; the result writes that list.</summary>
     IRoomListReplacement BeginRoomListReplacement();
 
@@ -111,12 +108,7 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <paramref name="messages"/> (same rule as <see cref="UpsertMessagesAsync"/>), and, only when
     /// <paramref name="messages"/> is not empty, advances the room cursor to <c>max(stored cursor, highest ModSeq of messages)</c>.
     /// The cursor is the highest mod-seq actually received, never the server head sequence (hidden or expired rows
-    /// would otherwise skip a gap). When any step fails nothing is changed.
-    /// </summary>
-    Task ApplyRoomSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, bool replaceRoomMessages, CancellationToken ct = default);
-
-    /// <summary>
-    /// As the other overload, and in the same atomic unit removes what the member no longer sees: the messages up to
+    /// would otherwise skip a gap). The same unit removes what the member no longer sees: the messages up to
     /// <see cref="RoomRemovals.ClearedUpToSeq"/> and the hidden ones, with their saved-attachment paths. A stored reply
     /// to one of them loses the quoted text, and so does, after a clear, a reply to a message that is not stored.
     /// </summary>
@@ -130,6 +122,7 @@ public interface ILocalWorkspaceStore : IAsyncDisposable
     /// <c>max(stored cursor, <paramref name="cursor"/>)</c>. With <paramref name="replaceRoomMessages"/> (the newest page,
     /// asked for without a cursor) the stored messages whose mod-seq is not above <paramref name="cursor"/> are dropped
     /// first. Otherwise a message older than every stored one is skipped: nothing of it is held, so nothing of it is stale.
+    /// A file removed from a skipped message is released once, when its mod-seq is above the stored cursor.
     /// </summary>
     Task ApplyConversationSyncAsync(Guid roomId, IReadOnlyList<StoredMessage> messages, long cursor, bool replaceRoomMessages, CancellationToken ct = default);
 
@@ -192,8 +185,8 @@ public sealed record RoomRemovals(long ClearedUpToSeq, IReadOnlyList<Guid> Hidde
 public interface IRoomListReplacement : IDisposable
 {
     /// <summary>
-    /// As <see cref="ILocalWorkspaceStore.ReplaceRoomsAsync"/>, except that a room removed or upserted since this began
-    /// is left as it is: the list is older than that write.
+    /// Writes the authoritative room list: upserts all and removes absent rooms with their dependent rows. A room removed
+    /// or upserted since this began is left as it is: the list is older than that write.
     /// </summary>
     Task ReplaceAsync(IReadOnlyList<ConversationRoomItem> rooms, CancellationToken ct = default);
 }

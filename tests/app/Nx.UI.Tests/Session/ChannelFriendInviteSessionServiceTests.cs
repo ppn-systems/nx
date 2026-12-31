@@ -18,6 +18,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Abstractions;
 using Nx.UI.Core.Models;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -51,8 +52,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
                 FriendInvite = invite,
                 ChangeSeq = 7,
             },
-            7,
-            0);
+            7);
 
     private static async Task WithStoreAsync(bool sqlite, Func<ILocalWorkspaceStore, Func<Task<ILocalWorkspaceStore>>, Task> body)
     {
@@ -173,7 +173,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
             await using (store.ConfigureAwait(true))
             {
                 await store.UpsertMessagesAsync(s_room, [Held(null)]).ConfigureAwait(true);
-                await store.ReplaceRoomsAsync([new ConversationRoomItem { RoomId = s_room, Title = "A", Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer }]).ConfigureAwait(true);
+                await store.ReplaceRoomListAsync([new ConversationRoomItem { RoomId = s_room, Title = "A", Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer }]).ConfigureAwait(true);
             }
 
             SqliteConnection raw = new($"Data Source={path};Pooling=False");
@@ -212,11 +212,11 @@ public sealed class ChannelFriendInviteSessionServiceTests
         => WithStoreAsync(sqlite, async (store, restart) =>
         {
             ConversationRoomItem room = new() { RoomId = s_room, Title = "A", Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer, IsCustomerStranger = true };
-            await store.ReplaceRoomsAsync([room]).ConfigureAwait(true);
+            await store.ReplaceRoomListAsync([room]).ConfigureAwait(true);
             store = await restart().ConfigureAwait(true);
             Assert.True(Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).IsCustomerStranger);
 
-            await store.ReplaceRoomsAsync([room with { IsCustomerStranger = false }]).ConfigureAwait(true);
+            await store.ReplaceRoomListAsync([room with { IsCustomerStranger = false }]).ConfigureAwait(true);
             store = await restart().ConfigureAwait(true);
             Assert.False(Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).IsCustomerStranger);
         });

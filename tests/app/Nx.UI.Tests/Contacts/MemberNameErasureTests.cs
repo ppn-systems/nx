@@ -288,7 +288,7 @@ public sealed class MemberNameErasureTests
             await store.UpsertRoomAsync(assigned).ConfigureAwait(true);
             await store.ReplaceMembersAsync(s_room, [Member(s_lan, "Lan")]).ConfigureAwait(true);
             await store.ReplaceMembersAsync(s_minh, [Member(s_lan, "Lan"), Member(s_minh, "Minh")]).ConfigureAwait(true);
-            await store.UpsertMessagesAsync(s_minh, [new StoredMessage(Message(s_minh, "Lan"), 1, 0)]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(s_minh, [new StoredMessage(Message(s_minh, "Lan"), 1)]).ConfigureAwait(true);
 
             await store.SaveMemberNamesAsync([new MemberNameEntry(s_lan, string.Empty, true)]).ConfigureAwait(true);
 
@@ -343,7 +343,7 @@ public sealed class MemberNameErasureTests
             Title = "phong",
             LastActivityAtUtc = DateTimeOffset.UnixEpoch,
         }).ConfigureAwait(false);
-        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message(s_room, "Dong nghiep"), 1, 0)]).ConfigureAwait(false);
+        await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message(s_room, "Dong nghiep"), 1)]).ConfigureAwait(false);
         if (remember)
         {
             await store.ReplaceMembersAsync(s_room, [Member(s_lan, "Lan")]).ConfigureAwait(false);

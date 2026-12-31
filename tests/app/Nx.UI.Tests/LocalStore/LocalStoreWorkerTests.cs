@@ -90,11 +90,11 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
 
         for (int i = 1; i <= 200; i++)
         {
-            tasks.Add(store.UpsertMessagesAsync(roomId, [new StoredMessage(Message(roomId, i, "m" + i, Guid.NewGuid()), i, 0)]));
+            tasks.Add(store.UpsertMessagesAsync(roomId, [new StoredMessage(Message(roomId, i, "m" + i, Guid.NewGuid()), i)]));
         }
 
-        tasks.Add(store.UpsertMessagesAsync(roomId, [new StoredMessage(Message(roomId, 201, "first", reusedId), 1000, 0)]));
-        tasks.Add(store.UpsertMessagesAsync(roomId, [new StoredMessage(Message(roomId, 201, "last", reusedId), 1001, 0)]));
+        tasks.Add(store.UpsertMessagesAsync(roomId, [new StoredMessage(Message(roomId, 201, "first", reusedId), 1000)]));
+        tasks.Add(store.UpsertMessagesAsync(roomId, [new StoredMessage(Message(roomId, 201, "last", reusedId), 1001)]));
         await Task.WhenAll(tasks).ConfigureAwait(true);
 
         Assert.Equal(500, await store.GetHighestModSeqAsync(roomId).ConfigureAwait(true));

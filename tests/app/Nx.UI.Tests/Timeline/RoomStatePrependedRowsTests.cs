@@ -240,7 +240,7 @@ public sealed class RoomStatePrependedRowsTests
         Assert.False(cache.KnowsHistory());
     }
 
-    private static StoredMessage Stored(long seq) => new(Msg(seq), 0, 0);
+    private static StoredMessage Stored(long seq) => new(Msg(seq), 0);
 
     private static ChatMessageItem Peer(long seq)
         => Msg(seq) with { RoomId = ChannelRecallMenuTimelineTests.Own().RoomId, SenderId = s_peer, IsMine = false, SenderName = "Khách" };

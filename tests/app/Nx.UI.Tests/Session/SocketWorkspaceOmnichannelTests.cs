@@ -167,8 +167,8 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await store.ApplyConversationSyncAsync(
             s_omni,
             [
-                new StoredMessage(Cached(1), 2, 0),
-                new StoredMessage(Cached(2), 2, 0),
+                new StoredMessage(Cached(1), 2),
+                new StoredMessage(Cached(2), 2),
             ],
             2,
             replaceRoomMessages: false).ConfigureAwait(true);
@@ -267,9 +267,9 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             .Returns(new SyncConversationOutcome(OpStatus.Ok, false, 5, []));
 
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
-        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1, 0)], 1, replaceRoomMessages: true).ConfigureAwait(true);
+        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1)], 1, replaceRoomMessages: true).ConfigureAwait(true);
         await store.ApplyConversationSyncAsync(
-            next, [new StoredMessage(Cached(2) with { RoomId = next }, 1, 0)], 1, replaceRoomMessages: true).ConfigureAwait(true);
+            next, [new StoredMessage(Cached(2) with { RoomId = next }, 1)], 1, replaceRoomMessages: true).ConfigureAwait(true);
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
         {
@@ -292,7 +292,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangePage(socket, after: 0, cursor: 5000, Msg(2000, MessageDirection.Inbound));
 
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
-        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1, 0)], 1, replaceRoomMessages: true).ConfigureAwait(true);
+        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1)], 1, replaceRoomMessages: true).ConfigureAwait(true);
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
         {
@@ -315,17 +315,17 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
-            await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(10), 3, 0)], 3, replaceRoomMessages: true).ConfigureAwait(true);
+            await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(10), 3)], 3, replaceRoomMessages: true).ConfigureAwait(true);
 
             // A change to a message below the cached ones would leave a hole in the timeline.
             await store.ApplyConversationSyncAsync(
-                s_omni, [new StoredMessage(Cached(2), 4, 0), new StoredMessage(Cached(11), 5, 0)], 5, replaceRoomMessages: false).ConfigureAwait(true);
+                s_omni, [new StoredMessage(Cached(2), 4), new StoredMessage(Cached(11), 5)], 5, replaceRoomMessages: false).ConfigureAwait(true);
             Assert.Equal([10L, 11L], (await store.LoadMessagesAsync(s_omni, 10).ConfigureAwait(true)).Select(static m => m.RoomSeq));
             Assert.Equal(5, await store.GetHighestModSeqAsync(s_omni).ConfigureAwait(true));
 
             // The newest page replaces what is not newer than it; a row pushed after it stays.
-            await store.UpsertMessagesAsync(s_omni, [new StoredMessage(Cached(13), 9, 0)]).ConfigureAwait(true);
-            await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(12), 6, 0)], 6, replaceRoomMessages: true).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(s_omni, [new StoredMessage(Cached(13), 9)]).ConfigureAwait(true);
+            await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(12), 6)], 6, replaceRoomMessages: true).ConfigureAwait(true);
             Assert.Equal([12L, 13L], (await store.LoadMessagesAsync(s_omni, 10).ConfigureAwait(true)).Select(static m => m.RoomSeq));
         }
     }
@@ -339,7 +339,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         TaskCompletionSource<SyncConversationOutcome> page = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = socket.ChannelMessages.SyncConversationAsync(s_omni, 1, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(page.Task);
         InMemoryLocalWorkspaceStore store = new(ScopeKey);
-        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1, 0)], 1, replaceRoomMessages: true).ConfigureAwait(true);
+        await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1)], 1, replaceRoomMessages: true).ConfigureAwait(true);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         List<Guid> caughtUp = [];
