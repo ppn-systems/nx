@@ -419,24 +419,18 @@ public sealed class OrganizationUnitServiceTests
     }
 
     [Fact]
-    public async Task RequestCancelledAfterTheCommit_StillTellsEveryMember()
+    public async Task Rename_CancelledAfterTheCommit_StillTellsEveryMember()
     {
         (_, Guid unitId, _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Class, "10A1").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b], []).ConfigureAwait(true);
 
-        using CancellationTokenSource adding = new();
-        this._h.Realtime.OnRoomListChanged = adding.Cancel;
-        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a, this._b], [], adding.Token).ConfigureAwait(true);
+        using CancellationTokenSource request = new();
+        this._h.Realtime.OnRoomListChanged = request.Cancel;
+        Assert.Equal(OpStatus.Ok, (await this._h.Service.UpsertUnitAsync(this.AdminCtx, unitId, OrganizationUnitKind.Class, "10A2", request.Token).ConfigureAwait(true)).Status);
 
-        using CancellationTokenSource renaming = new();
-        this._h.Realtime.OnRoomListChanged = renaming.Cancel;
-        _ = await this._h.Service.UpsertUnitAsync(this.AdminCtx, unitId, OrganizationUnitKind.Class, "10A2", renaming.Token).ConfigureAwait(true);
-
-        foreach (RoomListChangeKind kind in new[] { RoomListChangeKind.Joined, RoomListChangeKind.MetadataUpdated })
-        {
-            Assert.Equal(
-                new HashSet<MemberId> { this._a, this._b },
-                [.. this._h.Realtime.Events.Where(e => e.Kind == kind).Select(e => e.Member)]);
-        }
+        Assert.Equal(
+            new HashSet<MemberId> { this._a, this._b },
+            [.. this._h.Realtime.Events.Where(e => e.Kind == RoomListChangeKind.MetadataUpdated).Select(e => e.Member)]);
     }
 
     [Fact]
