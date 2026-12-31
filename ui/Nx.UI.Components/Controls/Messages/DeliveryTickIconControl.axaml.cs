@@ -6,7 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Messages;
 
 /// <summary>
 /// Vector delivery tick (single check, double check, alert, or waiting clock) that replaces text glyphs.

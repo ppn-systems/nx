@@ -3,7 +3,7 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer.Dialogs;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.Workspace.CreatePollDialogView"
+             x:Class="Nx.UI.Components.Views.Timeline.Polls.CreatePollDialogView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
     <UserControl.Styles>

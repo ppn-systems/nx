@@ -14,7 +14,7 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Shell.Platform;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Contacts;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Workspace;

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>The menus that name pipelines. A name can be long and a phone narrow, so it wraps.</summary>
 internal static class PipelineMenus

@@ -10,7 +10,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.UI.Components.Controls;
+using Nx.UI.Components.Controls.Lists;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;

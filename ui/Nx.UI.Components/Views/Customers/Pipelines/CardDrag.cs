@@ -11,7 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace.Customers;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>
 /// A card dragged with a mouse or a pen from one column of the board to another. Near the left or the right edge of the

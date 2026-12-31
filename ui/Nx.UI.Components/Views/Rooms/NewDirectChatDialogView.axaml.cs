@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Workspace;
+namespace Nx.UI.Components.Views.Rooms;
 
 /// <summary>
 /// New direct chat dialog overlay.

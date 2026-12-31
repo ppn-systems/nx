@@ -6,11 +6,20 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.Labels;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Rooms"
+             xmlns:dialogs="clr-namespace:Nx.UI.Components.Views.Timeline.Dialogs"
+             xmlns:sharedMedia="clr-namespace:Nx.UI.Components.Views.SharedMedia"
+             xmlns:profile="clr-namespace:Nx.UI.Components.Views.Profile"
+             xmlns:filters="clr-namespace:Nx.UI.Components.Views.Filters"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             xmlns:conversationsParts="clr-namespace:Nx.UI.Components.Views.Conversations"
+             xmlns:contacts="clr-namespace:Nx.UI.Components.Views.Contacts"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Workspace"
+             xmlns:polls="clr-namespace:Nx.UI.Components.Views.Timeline.Polls"
+             xmlns:rooms="clr-namespace:Nx.UI.Components.Views.Rooms"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
              xmlns:messageViews="clr-namespace:Nx.UI.Components.Views.Timeline"
-             x:Class="Nx.UI.Components.Views.WorkspaceView"
+             x:Class="Nx.UI.Components.Views.Workspace.WorkspaceView"
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
     <Grid>
@@ -41,7 +50,7 @@
                 </StackPanel>
             </Border>
 
-            <views:AnnouncementBannerView Grid.Row="1"
+            <parts:AnnouncementBannerView Grid.Row="1"
                                           DataContext="{Binding ActiveWorkspace.Announcements}"
                                           IsVisible="{Binding HasBanner, FallbackValue=False}" />
 
@@ -55,12 +64,12 @@
                     Width="316"
                     BorderBrush="{DynamicResource Nx.Border}"
                     BorderThickness="0,0,1,0">
-                <views:ConversationListView x:Name="ConversationListControl" DataContext="{Binding ActiveWorkspace}" />
+                <conversationsParts:ConversationListView x:Name="ConversationListControl" DataContext="{Binding ActiveWorkspace}" />
             </Border>
 
             <!-- 3. Conversation Timeline & Composer -->
             <Border x:Name="TimelinePaneHost" Grid.Column="2">
-                <views:ConversationTimelineView x:Name="TimelineView" DataContext="{Binding ActiveWorkspace}" />
+                <messageViews:ConversationTimelineView x:Name="TimelineView" DataContext="{Binding ActiveWorkspace}" />
             </Border>
 
             <!-- 4. Contextual Details Drawer -->
@@ -71,7 +80,7 @@
                     IsVisible="False">
                 <controls:KeptPart x:Name="DetailsPart">
                     <DataTemplate x:DataType="shell:AppShellViewModel">
-                        <views:ConversationDetailsView DataContext="{Binding ActiveWorkspace}" />
+                        <details:ConversationDetailsView DataContext="{Binding ActiveWorkspace}" />
                     </DataTemplate>
                 </controls:KeptPart>
             </Border>
@@ -81,7 +90,7 @@
                                Grid.Column="1"
                                Grid.ColumnSpan="3">
                 <DataTemplate x:DataType="shell:AppShellViewModel">
-                    <views:ContactsView DataContext="{Binding ActiveWorkspace}" />
+                    <contacts:ContactsView DataContext="{Binding ActiveWorkspace}" />
                 </DataTemplate>
             </controls:KeptPart>
 
@@ -99,7 +108,7 @@
                                Grid.Column="1"
                                Grid.ColumnSpan="3">
                 <DataTemplate>
-                    <views:MobileMeView />
+                    <profile:MobileMeView />
                 </DataTemplate>
             </controls:KeptPart>
         </Grid>
@@ -111,7 +120,7 @@
         <!-- A list's filters on a phone: over the tab bar, under what a filter opens, like the tags' dialog. -->
         <controls:KeptPart IsShown="{Binding ActiveWorkspace.FilterSheet.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <views:FilterSheetView DataContext="{Binding ActiveWorkspace}"
+                <filters:FilterSheetView DataContext="{Binding ActiveWorkspace}"
                                        IsVisible="{Binding FilterSheet.IsOpen, FallbackValue=False}" />
             </DataTemplate>
         </controls:KeptPart>
@@ -119,20 +128,20 @@
         <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->
         <controls:KeptPart IsShown="{Binding ActiveWorkspace.CreateGroupModal.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <parts:CreateGroupDialogView />
+                <rooms:CreateGroupDialogView />
             </DataTemplate>
         </controls:KeptPart>
 
         <controls:KeptPart IsShown="{Binding ActiveWorkspace.BrowseGroupsModal.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <parts:BrowseGroupsDialogView />
+                <rooms:BrowseGroupsDialogView />
             </DataTemplate>
         </controls:KeptPart>
 
         <!-- New 1-1 Direct Chat Colleague Picker Modal Overlay -->
         <controls:KeptPart IsShown="{Binding ActiveWorkspace.NewDirectChatModal.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <parts:NewDirectChatDialogView />
+                <rooms:NewDirectChatDialogView />
             </DataTemplate>
         </controls:KeptPart>
 
@@ -142,7 +151,7 @@
             <Border DataContext="{Binding ActiveWorkspace.ConversationList.DialogLabels}"
                     x:DataType="conversations:ConversationLabelManagerViewModel"
                     Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseModalCommand}" behaviors:DialogBehavior.Confirm="{Binding SaveLabelCommand}">
-                <views:ManageLabelsModalView />
+                <conversationsParts:ManageLabelsModalView />
             </Border>
             </DataTemplate>
         </controls:KeptPart>
@@ -152,17 +161,17 @@
               x:DataType="vm:WorkspaceViewModel">
             <controls:KeptPart IsShown="{Binding Room.MuteModal.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:MuteConversationModalView DataContext="{Binding Room.MuteModal}" />
+                    <conversationsParts:MuteConversationModalView DataContext="{Binding Room.MuteModal}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding CustomerInfo.ChannelFriendRequestModal.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:ChannelFriendRequestModalView DataContext="{Binding CustomerInfo.ChannelFriendRequestModal}" />
+                    <contacts:ChannelFriendRequestModalView DataContext="{Binding CustomerInfo.ChannelFriendRequestModal}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding CustomerInfo.Export.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:CustomerExportModalView DataContext="{Binding CustomerInfo.Export}" />
+                    <customerViews:CustomerExportModalView DataContext="{Binding CustomerInfo.Export}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding Room.RoomActions.NotifyLevel.IsOpen, FallbackValue=False}">
@@ -187,53 +196,53 @@
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding MessageTimeline.ShareModal.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:ShareMessageModalView DataContext="{Binding MessageTimeline.ShareModal}" />
+                    <dialogs:ShareMessageModalView DataContext="{Binding MessageTimeline.ShareModal}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding MessageTimeline.MessageDetails.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <parts:MessageDetailsDialogView />
+                    <dialogs:MessageDetailsDialogView />
                 </DataTemplate>
             </controls:KeptPart>
 
             <controls:KeptPart IsShown="{Binding MessageTimeline.ActionSheet.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <messageViews:MessageActionSheetView />
+                    <dialogs:MessageActionSheetView />
                 </DataTemplate>
             </controls:KeptPart>
 
             <!-- Who voted in a poll -->
             <controls:KeptPart IsShown="{Binding MessageTimeline.PollVoters.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <parts:PollVotersDialogView />
+                    <polls:PollVotersDialogView />
                 </DataTemplate>
             </controls:KeptPart>
 
             <!-- Create Poll Modal -->
             <controls:KeptPart IsShown="{Binding MessageComposer.PollModal.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <parts:CreatePollDialogView />
+                    <polls:CreatePollDialogView />
                 </DataTemplate>
             </controls:KeptPart>
 
             <!-- Send Contact Card Modal -->
             <controls:KeptPart IsShown="{Binding MessageComposer.SendContactModal.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <parts:SendContactDialogView />
+                    <dialogs:SendContactDialogView />
                 </DataTemplate>
             </controls:KeptPart>
 
             <!-- Quick Reminder / Note Modal -->
             <controls:KeptPart IsShown="{Binding MessageComposer.QuickBoardModal.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <parts:QuickBoardDialogView />
+                    <rooms:QuickBoardDialogView />
                 </DataTemplate>
             </controls:KeptPart>
 
             <!-- Receive status, opened by its row of the customer list -->
             <controls:KeptPart IsShown="{Binding AgentStatus.IsDialogOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:AgentStatusDialogView />
+                    <conversationsParts:AgentStatusDialogView />
                 </DataTemplate>
             </controls:KeptPart>
         </Grid>
@@ -241,14 +250,14 @@
         <!-- User / Colleague Profile Modal Overlay -->
         <controls:KeptPart IsShown="{Binding Profile.IsOpen}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <views:ProfileModalView DataContext="{Binding Profile}" />
+                <profile:ProfileModalView DataContext="{Binding Profile}" />
             </DataTemplate>
         </controls:KeptPart>
 
         <!-- Embedded Photo Viewer Fallback (Mobile / Headless) -->
         <controls:KeptPart IsShown="{Binding ActiveWorkspace.MessageTimeline.PhotoViewer.IsEmbeddedOverlayVisible, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <views:PhotoViewerView DataContext="{Binding ActiveWorkspace.MessageTimeline.PhotoViewer}" />
+                <sharedMedia:PhotoViewerView DataContext="{Binding ActiveWorkspace.MessageTimeline.PhotoViewer}" />
             </DataTemplate>
         </controls:KeptPart>
 

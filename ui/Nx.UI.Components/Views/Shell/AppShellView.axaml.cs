@@ -13,7 +13,7 @@ using Nx.UI.Components.Media;
 using Nx.UI.Components.Performance;
 using Nx.UI.ViewModels.Shell;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Shell;
 
 /// <summary>
 /// Root shell view switching between the Choose-Server onboarding flow and the active 3-pane workspace.

@@ -9,7 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Timeline;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;

@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>The filters of the CRM's board and list.</summary>
 public sealed partial class CustomerStepFilterView : UserControl

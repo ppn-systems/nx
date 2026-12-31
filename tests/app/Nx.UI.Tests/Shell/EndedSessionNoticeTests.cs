@@ -14,7 +14,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Identity.Sessions;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Platform.Abstractions;

@@ -5,8 +5,8 @@
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
-             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerBookFilterView"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Book"
+             x:Class="Nx.UI.Components.Views.Customers.Book.CustomerBookFilterView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- The filters of the book of all customers: in a flyout on a computer, in the sheet on a phone. -->
     <UserControl.Resources>

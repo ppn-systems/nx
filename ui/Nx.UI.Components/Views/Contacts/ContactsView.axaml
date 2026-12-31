@@ -4,7 +4,7 @@
              xmlns:contacts="clr-namespace:Nx.UI.ViewModels.Workspace.Contacts;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Contacts"
-             x:Class="Nx.UI.Components.Views.ContactsView"
+             x:Class="Nx.UI.Components.Views.Contacts.ContactsView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
     <Grid ColumnDefinitions="Auto,*">

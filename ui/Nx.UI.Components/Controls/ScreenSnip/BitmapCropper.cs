@@ -7,9 +7,8 @@ using System.IO;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Nx.UI.Components.Controls;
 
-namespace Nx.UI.Components.Media;
+namespace Nx.UI.Components.Controls.ScreenSnip;
 
 /// <summary>
 /// Crops a region from a captured <see cref="Bitmap"/>, composites optional markup strokes, and encodes PNG bytes.

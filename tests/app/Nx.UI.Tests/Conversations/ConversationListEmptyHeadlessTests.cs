@@ -13,7 +13,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Conversations;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Platform;

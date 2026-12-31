@@ -26,7 +26,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.VisualTree;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Lists;
 
 /// <summary>
 /// A vertical virtualizing panel whose rows are built once: a row that leaves the view is hidden and shows another item

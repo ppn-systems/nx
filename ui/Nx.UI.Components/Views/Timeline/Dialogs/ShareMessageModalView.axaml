@@ -3,7 +3,7 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Forwarding;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.ShareMessageModalView"
+             x:Class="Nx.UI.Components.Views.Timeline.Dialogs.ShareMessageModalView"
              x:DataType="timeline:ShareMessageModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}">
         <Border MaxWidth="440"

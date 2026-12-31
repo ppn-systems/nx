@@ -10,7 +10,7 @@ using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>
 /// The member's own pipelines and their steps. A line is ordered by dragging its handle, or with its up and down buttons.

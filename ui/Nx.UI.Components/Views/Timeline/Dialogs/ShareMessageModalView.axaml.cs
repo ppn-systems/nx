@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Timeline.Dialogs;
 
 /// <summary>
 /// Modal dialog for forwarding a message to one or more rooms or contacts.

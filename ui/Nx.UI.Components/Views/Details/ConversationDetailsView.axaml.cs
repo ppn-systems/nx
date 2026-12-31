@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Details;
 
 /// <summary>
 /// Contextual right drawer displaying room members (Internal Chat) or customer profile &amp; quick replies (Omnichannel).

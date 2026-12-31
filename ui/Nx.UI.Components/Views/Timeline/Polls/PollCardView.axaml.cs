@@ -11,7 +11,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Polls;
 
 /// <summary>
 /// The poll of a message row: options, counts, the member's choice and who voted. It keeps the keyboard focus on the

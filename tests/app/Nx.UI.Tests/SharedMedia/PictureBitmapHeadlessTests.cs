@@ -13,7 +13,7 @@ using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.SharedMedia;
 using Nx.UI.Core.Localization;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.SharedMedia;

@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Messages;
 
 /// <summary>
 /// Reusable inline quote-reply card adapting its tint for incoming and outgoing message bubbles.

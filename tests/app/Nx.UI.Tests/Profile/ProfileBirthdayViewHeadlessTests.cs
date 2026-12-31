@@ -9,7 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Themes.Fluent;
 using Avalonia.VisualTree;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Profile;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Profile;
 using Xunit;

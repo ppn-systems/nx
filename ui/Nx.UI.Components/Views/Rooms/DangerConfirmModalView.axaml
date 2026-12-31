@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.DangerConfirmModalView"
+             x:Class="Nx.UI.Components.Views.Rooms.DangerConfirmModalView"
              x:DataType="rooms:DangerConfirmViewModel">
     <!-- No Confirm command for Enter: a dangerous action runs only from its own button. -->
     <Border Background="{DynamicResource Nx.BackdropScrim}"

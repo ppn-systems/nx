@@ -7,7 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Customers.Record;
 
 /// <summary>The form of a customer's next task: a flyout on the desktop, a sheet on the phone.</summary>
 public partial class CustomerTaskFormView : UserControl

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>A screen reader that walks into a message finds the buttons a pointer would bring.</summary>
 internal sealed class MessageRowAutomationPeer(Control row, Action reach) : ControlAutomationPeer(row)

@@ -8,7 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Threading;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>One message of a peer: avatar, bubble, actions and reactions.</summary>
 public sealed partial class IncomingMessageRow : Border

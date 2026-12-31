@@ -4,7 +4,7 @@
 using System;
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.SharedMedia;
 
 /// <summary>Overlay that selects or deselects one shared-media item while the pane is selecting.</summary>
 public sealed partial class MediaSelectToggle : Button

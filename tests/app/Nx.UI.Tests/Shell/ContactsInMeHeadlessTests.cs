@@ -18,7 +18,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Workspace;

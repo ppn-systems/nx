@@ -12,6 +12,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Controls;
+using Nx.UI.Components.Controls.Messages;
 using Nx.UI.Components.Views.Timeline;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;

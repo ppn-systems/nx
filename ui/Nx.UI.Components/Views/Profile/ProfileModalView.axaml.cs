@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Profile;
 
 /// <summary>
 /// Zalo-style User and Colleague Profile modal with S3-backed avatar/cover upload and personal info editing.

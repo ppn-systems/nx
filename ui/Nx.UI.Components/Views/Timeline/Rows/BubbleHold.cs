@@ -4,9 +4,9 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Nx.UI.Components.Controls;
+using Nx.UI.Components.Controls.Messages;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>
 /// Without the hover buttons, the bubble itself opens the actions: a finger holds it, a mouse or a pen right-clicks it.

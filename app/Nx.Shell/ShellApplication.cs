@@ -21,7 +21,7 @@ using Nx.Shell.Theme;
 using Nx.Shell.Updates;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Components.Services;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Shell;
 using Nx.UI.Components.Windows;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;

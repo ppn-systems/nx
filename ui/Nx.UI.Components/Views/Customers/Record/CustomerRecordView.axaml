@@ -3,10 +3,12 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
-             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerRecordView"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Conversations"
+             xmlns:record="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             xmlns:omnichannel="clr-namespace:Nx.UI.Components.Views.Details.Omnichannel"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             x:Class="Nx.UI.Components.Views.Customers.Record.CustomerRecordView"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.Details;assembly=Nx.UI.ViewModels"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
@@ -229,8 +231,8 @@
                     <details:CustomerCareCardView x:Name="CustomerRecordCare" IsVisible="{Binding CustomerCare.IsVisible}" />
 
                     <StackPanel x:Name="CustomerRecordPanels" IsVisible="{Binding Customers.Record.IsReady}" Classes.held="{Binding CustomerCare.IsHoldingLayout}" Spacing="5">
-                        <views:CustomerChannelsCardView />
-                        <details:AssigneeSectionView />
+                        <record:CustomerChannelsCardView />
+                        <omnichannel:AssigneeSectionView />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

@@ -10,10 +10,9 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Nx.UI.Components.Media;
 using Nx.UI.Core.Localization;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.ScreenSnip;
 
 /// <summary>
 /// Full-screen interactive region selection, resize, move, and markup overlay for screen snipping.

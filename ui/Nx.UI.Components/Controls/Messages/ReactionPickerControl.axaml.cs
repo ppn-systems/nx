@@ -6,7 +6,7 @@ using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Messages;
 
 /// <summary>
 /// Round reaction trigger whose flyout lays the six Zalo reactions out in a single horizontal row.

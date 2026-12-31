@@ -3,7 +3,7 @@
              xmlns:sys="clr-namespace:System;assembly=System.Runtime"
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerDetailsFormView"
+             x:Class="Nx.UI.Components.Views.Customers.Record.CustomerDetailsFormView"
              x:DataType="customers:CustomerDetailsForm">
     <StackPanel Spacing="6">
         <TextBlock Text="{Binding BirthdayLabel}" FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />

@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>The avatar beside a row: the picture or the initials, and the key of a leader.</summary>
 public sealed partial class SenderAvatarView : UserControl

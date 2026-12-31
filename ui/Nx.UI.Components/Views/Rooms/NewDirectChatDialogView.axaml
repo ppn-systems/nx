@@ -5,8 +5,8 @@
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
-             x:Class="Nx.UI.Components.Views.Workspace.NewDirectChatDialogView"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Rooms"
+             x:Class="Nx.UI.Components.Views.Rooms.NewDirectChatDialogView"
              x:DataType="shell:AppShellViewModel"
              ClipToBounds="False">
     <Border DataContext="{Binding ActiveWorkspace.NewDirectChatModal}"

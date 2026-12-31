@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Messages;
 
 /// <summary>
 /// Reusable emoji reaction chip strip bound to a timeline message entry.

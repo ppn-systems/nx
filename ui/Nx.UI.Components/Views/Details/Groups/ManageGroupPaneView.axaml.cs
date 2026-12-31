@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Details.Groups;
 
 /// <summary>Group permissions and deletion.</summary>
 public sealed partial class ManageGroupPaneView : UserControl

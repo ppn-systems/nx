@@ -4,11 +4,13 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:labels="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.Labels;assembly=Nx.UI.ViewModels"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Conversations"
+             xmlns:filters="clr-namespace:Nx.UI.Components.Views.Filters"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             x:Class="Nx.UI.Components.Views.ConversationListView"
+             x:Class="Nx.UI.Components.Views.Conversations.ConversationListView"
              x:DataType="vm:WorkspaceViewModel"
              Background="{DynamicResource Nx.SidebarBg}">
     <UserControl.Styles>
@@ -503,7 +505,7 @@
                     </StackPanel>
                     <Button.Flyout>
                         <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
-                            <views:InboxFilterPanelView />
+                            <filters:InboxFilterPanelView />
                         </Flyout>
                     </Button.Flyout>
                 </Button>
@@ -809,7 +811,7 @@
                 </Grid>
             </Button>
 
-            <controls:RowListBox x:Name="ConversationsListBox"
+            <lists:RowListBox x:Name="ConversationsListBox"
                      Grid.Row="3"
                      ItemsSource="{Binding ConversationList.Conversations}"
                      SelectedItem="{Binding ConversationList.SelectedConversation, Mode=TwoWay}"
@@ -820,12 +822,12 @@
                      Classes.touch="{Binding Navigation.IsCompactLayout}"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      ScrollViewer.BringIntoViewOnFocusChange="False">
-            <controls:RowListBox.ItemsPanel>
+            <lists:RowListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <controls:RowStackPanel CacheLength="0.5" />
+                    <lists:RowStackPanel CacheLength="0.5" />
                 </ItemsPanelTemplate>
-            </controls:RowListBox.ItemsPanel>
-            <controls:RowListBox.Styles>
+            </lists:RowListBox.ItemsPanel>
+            <lists:RowListBox.Styles>
                 <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0" />
                     <Setter Property="Margin" Value="0,1" />
@@ -838,14 +840,14 @@
                 <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
                     <Setter Property="Background" Value="{DynamicResource Nx.SurfaceSelected}" />
                 </Style>
-            </controls:RowListBox.Styles>
-            <controls:RowListBox.ItemTemplate>
+            </lists:RowListBox.Styles>
+            <lists:RowListBox.ItemTemplate>
                 <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
                     <Border AutomationProperties.Name="{Binding AccessibleName}" CornerRadius="{DynamicResource Nx.Radius}"
                             Classes="row" Classes.unread="{Binding IsUnread}" Classes.muted="{Binding IsMuted}">
                         <Border.ContextMenu>
                             <!-- Its entries are built when it is first opened, not with the row. -->
-                            <controls:RowContextMenu IsVisible="{Binding OffersMarkers}">
+                            <lists:RowContextMenu IsVisible="{Binding OffersMarkers}">
                                 <DataTemplate x:DataType="conversations:ConversationListItemViewModel">
                                     <StackPanel>
                                         <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionPinLabel}"
@@ -874,7 +876,7 @@
                                                   CommandParameter="{Binding RoomId}" />
                                     </StackPanel>
                                 </DataTemplate>
-                            </controls:RowContextMenu>
+                            </lists:RowContextMenu>
                         </Border.ContextMenu>
                         <Grid ColumnDefinitions="Auto,10,*">
                             <controls:AvatarBadgeControl Grid.Column="0" Classes="rowAvatar"
@@ -1107,8 +1109,8 @@
                         </Grid>
                     </Border>
                 </DataTemplate>
-            </controls:RowListBox.ItemTemplate>
-        </controls:RowListBox>
+            </lists:RowListBox.ItemTemplate>
+        </lists:RowListBox>
 
             <views:ConversationListEmptyView Grid.Row="3" IsVisible="{Binding ConversationList.HasEmptyState}" />
 

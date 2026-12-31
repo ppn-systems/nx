@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Onboarding;
 
 /// <summary>Full-window screen of an account whose stored data is closed until the server answers.</summary>
 public sealed partial class ClosedAccountView : UserControl

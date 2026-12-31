@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Controls.QuoteReplyCardControl"
+             x:Class="Nx.UI.Components.Controls.Messages.QuoteReplyCardControl"
              x:DataType="timeline:MessageEntryViewModel">
     <Button Command="{Binding JumpToQuoteCommand}"
             IsVisible="{Binding HasQuoteReply}"

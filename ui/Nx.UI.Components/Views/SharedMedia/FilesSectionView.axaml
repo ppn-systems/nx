@@ -3,7 +3,7 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.Details.FilesSectionView"
+             x:Class="Nx.UI.Components.Views.SharedMedia.FilesSectionView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.SidebarBg}">
         <StackPanel>

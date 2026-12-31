@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Shell;
 
 /// <summary>The screen of a start, until it is known what to show: no sign-in form in between.</summary>
 public sealed partial class StartScreenView : UserControl

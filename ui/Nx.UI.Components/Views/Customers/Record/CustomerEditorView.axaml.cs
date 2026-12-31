@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Customers.Record;
 
 /// <summary>Inline editor of the customer name and handle.</summary>
 public sealed partial class CustomerEditorView : UserControl

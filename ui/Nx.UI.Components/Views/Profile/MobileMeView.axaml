@@ -3,7 +3,7 @@
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Workspace;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.MobileMeView"
+             x:Class="Nx.UI.Components.Views.Profile.MobileMeView"
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
     <Grid RowDefinitions="Auto,*">

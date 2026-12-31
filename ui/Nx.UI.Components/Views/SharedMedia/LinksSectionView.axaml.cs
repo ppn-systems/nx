@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.SharedMedia;
 
 /// <summary>Collapsible preview of shared links.</summary>
 public sealed partial class LinksSectionView : UserControl

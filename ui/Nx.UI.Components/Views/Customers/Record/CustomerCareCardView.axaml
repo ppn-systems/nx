@@ -4,9 +4,10 @@
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
-             x:Class="Nx.UI.Components.Views.Details.CustomerCareCardView"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             x:Class="Nx.UI.Components.Views.Customers.Record.CustomerCareCardView"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
         <!-- A phone says the word where the desktop shows the mark, and has no text under 12. -->
@@ -26,10 +27,10 @@
             <Setter Property="FontSize" Value="12" />
         </Style>
         <!-- Takes its room from the start, so that the card does not grow; drawn only once the wait is long. -->
-        <Style Selector="controls|SkeletonRows#CareSkeleton">
+        <Style Selector="lists|SkeletonRows#CareSkeleton">
             <Setter Property="Opacity" Value="0" />
         </Style>
-        <Style Selector="controls|SkeletonRows#CareSkeleton.shown">
+        <Style Selector="lists|SkeletonRows#CareSkeleton.shown">
             <Setter Property="Opacity" Value="1" />
         </Style>
         <Style Selector="Button.care">
@@ -105,7 +106,7 @@
             </Grid>
 
             <Panel x:Name="CareBody" IsVisible="{Binding Room.DetailsDrawer.IsCareExpanded}" Margin="14,0,14,12">
-            <controls:SkeletonRows x:Name="CareSkeleton" Kind="CareCard" VerticalAlignment="Top"
+            <lists:SkeletonRows x:Name="CareSkeleton" Kind="CareCard" VerticalAlignment="Top"
                                    IsTouch="{Binding Navigation.IsCompactLayout}"
                                    HasDeal="{Binding Customers.Record.ExpectsDeal}"
                                    Fill="{DynamicResource Nx.Skeleton}" IsVisible="{Binding CustomerCare.IsHoldingLayout, FallbackValue=False}"

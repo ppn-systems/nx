@@ -3,8 +3,8 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;assembly=Nx.UI.ViewModels"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerCloseDealView"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerCloseDealView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- What a board asks before a deal counts as won or lost. Nothing is sent before it is answered. -->
     <Border x:Name="CustomerCloseDialog" Background="{DynamicResource Nx.BackdropScrim}"

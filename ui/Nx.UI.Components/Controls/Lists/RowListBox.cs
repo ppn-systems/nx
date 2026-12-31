@@ -12,7 +12,7 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Lists;
 
 /// <summary>
 /// A list whose rows are built once, one kind of row for one kind of item, and change only their data context after

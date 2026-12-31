@@ -3,9 +3,11 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerColumnView"
+             xmlns:pipelines="clr-namespace:Nx.UI.Components.Views.Customers.Pipelines"
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerColumnView"
              x:DataType="customers:CustomerColumnViewModel">
     <UserControl.Styles>
         <Style Selector="ListBoxItem">
@@ -63,7 +65,7 @@
                 <TextBlock x:Name="ColumnCount" Grid.Column="2" Text="{Binding CountText}" AutomationProperties.AccessibilityView="Raw"
                            FontSize="12" Foreground="{DynamicResource Nx.TextMuted}" />
             </Grid>
-            <controls:SkeletonRows x:Name="CardSkeleton" Grid.Row="1" Kind="CustomerRows" Margin="6,4,6,8"
+            <lists:SkeletonRows x:Name="CardSkeleton" Grid.Row="1" Kind="CustomerRows" Margin="6,4,6,8"
                                    IsTouch="{Binding $parent[customerViews:CustomerSectionView].((vm:WorkspaceViewModel)DataContext).Navigation.IsCompactLayout, FallbackValue=False}"
                                    Fill="{DynamicResource Nx.Skeleton}" IsVisible="{Binding Screen.IsSkeleton, FallbackValue=False}" />
             <customerViews:AgedRows x:Name="CardRows" Grid.Row="1" IsOld="{Binding Screen.IsOld, FallbackValue=False}"
@@ -97,7 +99,7 @@
                                     <!-- The task keeps its width; the step has the rest of the line. -->
                                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <Panel Classes="step">
-                                        <customerViews:StepNamePanel Background="Transparent" IsVisible="{Binding HasStep}" ToolTip.Tip="{Binding StepName}">
+                                        <pipelines:StepNamePanel Background="Transparent" IsVisible="{Binding HasStep}" ToolTip.Tip="{Binding StepName}">
                                             <Ellipse Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center"
                                                      Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
                                             <TextBlock x:Name="CustomerStepPipeline" Text="{Binding PipelineName}" AutomationProperties.AccessibilityView="Raw"
@@ -111,7 +113,7 @@
                                             <TextBlock x:Name="CustomerStep" Text="{Binding StageName}" AutomationProperties.AccessibilityView="Raw"
                                                        FontSize="12" TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
-                                        </customerViews:StepNamePanel>
+                                        </pipelines:StepNamePanel>
                                         </Panel>
                                         <TextBlock x:Name="CustomerTask" Grid.Column="1" Classes="task" Classes.overdue="{Binding IsOverdue}"
                                                    Text="{Binding TaskText}" AutomationProperties.AccessibilityView="Raw"

@@ -15,7 +15,7 @@ using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>
 /// The deals won, or lost, in the last days. A tap or Enter opens the record. A card opens again by dragging it onto a

@@ -3,10 +3,12 @@
         xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Polls;assembly=Nx.UI.ViewModels"
         xmlns:rows="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
         xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
-        xmlns:views="clr-namespace:Nx.UI.Components.Views"
+        xmlns:messages="clr-namespace:Nx.UI.Components.Controls.Messages"
+        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline.Rows"
+        xmlns:polls="clr-namespace:Nx.UI.Components.Views.Timeline.Polls"
+        xmlns:views="clr-namespace:Nx.UI.Components.Views.Timeline"
         xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-        x:Class="Nx.UI.Components.Views.Timeline.IncomingMessageRow"
+        x:Class="Nx.UI.Components.Views.Timeline.Rows.IncomingMessageRow"
         x:DataType="rows:MessageEntryViewModel"
         Margin="0,2"
         Padding="6,2"
@@ -88,11 +90,11 @@
                         <!-- Inline Quote-Reply Snippet -->
                         <controls:LazyPart IsShown="{Binding HasQuoteReply}">
                             <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <controls:QuoteReplyCardControl />
+                                <messages:QuoteReplyCardControl />
                             </DataTemplate>
                         </controls:LazyPart>
 
-                        <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+                        <messages:RichMessageTextControl Spans="{Binding BodySpans}"
                                                          IsCopyBlocked="{Binding IsSharingBlocked}"
                                                          IsOutgoing="False"
                                                          IsVisible="{Binding HasVisibleBodyText}" />
@@ -103,7 +105,7 @@
                                 <ContentControl Content="{Binding Poll}" HorizontalAlignment="Stretch">
                                     <ContentControl.ContentTemplate>
                                         <DataTemplate DataType="timeline:PollCardViewModel">
-                                            <parts:PollCardView />
+                                            <polls:PollCardView />
                                         </DataTemplate>
                                     </ContentControl.ContentTemplate>
                                 </ContentControl>
@@ -116,7 +118,7 @@
                                 <ContentControl Content="{Binding ChannelPoll}" HorizontalAlignment="Stretch">
                                     <ContentControl.ContentTemplate>
                                         <DataTemplate DataType="timeline:ChannelPollCardViewModel">
-                                            <parts:ChannelPollCardView />
+                                            <polls:ChannelPollCardView />
                                         </DataTemplate>
                                     </ContentControl.ContentTemplate>
                                 </ContentControl>
@@ -126,7 +128,7 @@
                         <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
                         <controls:LazyPart IsShown="{Binding HasAttachment}">
                             <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <controls:AttachmentPreviewControl />
+                                <messages:AttachmentPreviewControl />
                             </DataTemplate>
                         </controls:LazyPart>
 
@@ -195,7 +197,7 @@
                 </Border>
 
                 <!-- Hover Quick-Like Badge -->
-                <controls:PointerPart x:Name="QuickReactSlot"
+                <messages:PointerPart x:Name="QuickReactSlot"
                                       IsShown="{Binding ShowQuickReact}"
                                       ButtonSize="24"
                                       HorizontalAlignment="Right"
@@ -204,24 +206,24 @@
                     <DataTemplate x:DataType="rows:MessageEntryViewModel">
                         <parts:QuickReactButton Margin="0" />
                     </DataTemplate>
-                </controls:PointerPart>
+                </messages:PointerPart>
 
                 <!-- Zalo reaction picker (six reactions) -->
-                <controls:PointerPart x:Name="PickerSlot"
+                <messages:PointerPart x:Name="PickerSlot"
                                       IsShown="{Binding HasReactionPicker}"
                                       ButtonSize="24"
                                       HorizontalAlignment="Right"
                                       VerticalAlignment="Bottom"
                                       Margin="0,0,-10,-9">
                     <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                        <controls:ReactionPickerControl />
+                        <messages:ReactionPickerControl />
                     </DataTemplate>
-                </controls:PointerPart>
+                </messages:PointerPart>
             </Grid>
 
             <!-- Hover Floating Actions (Quote, Forward, More) -->
             <Border Grid.Column="1" Classes="msg-actions-slot" VerticalAlignment="Bottom">
-                <controls:PointerPart x:Name="ActionsSlot"
+                <messages:PointerPart x:Name="ActionsSlot"
                                       IsShown="{Binding HasMessageActions}"
                                       Buttons="{Binding ActionButtonCount}"
                                       ButtonSize="28"
@@ -230,14 +232,14 @@
                     <DataTemplate x:DataType="rows:MessageEntryViewModel">
                         <parts:MessageActionsBar />
                     </DataTemplate>
-                </controls:PointerPart>
+                </messages:PointerPart>
             </Border>
         </Grid>
 
         <!-- Under the bubble and not beside the picture, so that the picture stands at the foot of the bubble. -->
         <controls:LazyPart Grid.Row="1" Grid.Column="2" IsShown="{Binding HasReactions}">
             <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                <controls:ReactionBarControl Margin="2,6,0,0" />
+                <messages:ReactionBarControl Margin="2,6,0,0" />
             </DataTemplate>
         </controls:LazyPart>
     </Grid>

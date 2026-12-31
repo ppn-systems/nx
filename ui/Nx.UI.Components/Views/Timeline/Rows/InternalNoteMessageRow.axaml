@@ -1,9 +1,10 @@
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
-        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
+        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline.Rows"
         xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-        x:Class="Nx.UI.Components.Views.Timeline.InternalNoteMessageRow"
+        xmlns:messages="clr-namespace:Nx.UI.Components.Controls.Messages"
+        x:Class="Nx.UI.Components.Views.Timeline.Rows.InternalNoteMessageRow"
         x:DataType="timeline:MessageEntryViewModel"
         Margin="38,4"
         HorizontalAlignment="Stretch"
@@ -39,7 +40,7 @@
                        Foreground="{DynamicResource Nx.InternalNoteText}" />
         </Grid>
 
-        <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+        <messages:RichMessageTextControl Spans="{Binding BodySpans}"
                                          IsCopyBlocked="{Binding IsSharingBlocked}"
                                          IsInternalNote="True"
                                          IsVisible="{Binding !IsRecalled}" />

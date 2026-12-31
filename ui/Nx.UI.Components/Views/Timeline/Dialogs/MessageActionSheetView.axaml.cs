@@ -5,7 +5,7 @@ using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Dialogs;
 
 /// <summary>The sheet of actions on one message, at the foot of a narrow layout.</summary>
 public sealed partial class MessageActionSheetView : UserControl

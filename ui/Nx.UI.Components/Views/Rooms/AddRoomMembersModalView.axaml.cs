@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Rooms;
 
 /// <summary>
 /// Modal dialog for selecting organization colleagues to add to the active group or channel.

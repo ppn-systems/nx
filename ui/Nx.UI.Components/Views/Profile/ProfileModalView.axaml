@@ -4,7 +4,7 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:profile="clr-namespace:Nx.UI.ViewModels.Workspace.Profile;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.ProfileModalView"
+             x:Class="Nx.UI.Components.Views.Profile.ProfileModalView"
              x:DataType="profile:ProfileModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
             behaviors:DialogBehavior.CloseOnTapBeside="True">

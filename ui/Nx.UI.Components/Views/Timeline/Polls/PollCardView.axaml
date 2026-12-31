@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Polls;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.Timeline.PollCardView"
+             x:Class="Nx.UI.Components.Views.Timeline.Polls.PollCardView"
              x:DataType="timeline:PollCardViewModel"
              HorizontalAlignment="Left">
     <UserControl.Styles>

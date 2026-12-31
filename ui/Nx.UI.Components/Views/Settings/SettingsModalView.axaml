@@ -4,7 +4,7 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Settings;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:settings="clr-namespace:Nx.UI.Components.Views.Settings"
-             x:Class="Nx.UI.Components.Views.SettingsModalView"
+             x:Class="Nx.UI.Components.Views.Settings.SettingsModalView"
              x:DataType="vm:SettingsViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
             Classes.page="{Binding IsCompactLayout}">

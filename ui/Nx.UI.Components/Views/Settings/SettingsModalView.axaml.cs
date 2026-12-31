@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Settings;
 
 /// <summary>
 /// Zalo-style multi-category Settings modal overlay.

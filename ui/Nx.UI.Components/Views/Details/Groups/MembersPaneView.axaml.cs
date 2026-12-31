@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Details.Groups;
 
 /// <summary>Members of a room.</summary>
 public sealed partial class MembersPaneView : UserControl

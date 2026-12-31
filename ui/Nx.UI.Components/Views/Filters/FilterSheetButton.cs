@@ -6,7 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Filters;
 
 /// <summary>
 /// A filter button: a computer opens its flyout, a phone the sheet. A button with a flyout opens it on every press, so

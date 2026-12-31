@@ -9,7 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Nx.UI.Components.Views.Workspace;
+using Nx.UI.Components.Views.Timeline.Dialogs;
 using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;

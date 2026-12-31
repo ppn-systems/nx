@@ -7,8 +7,8 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
-             x:Class="Nx.UI.Components.Views.Details.CustomerTaskFormView"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             x:Class="Nx.UI.Components.Views.Customers.Record.CustomerTaskFormView"
              x:DataType="vm:WorkspaceViewModel"
              x:Name="TaskFormSelf">
     <UserControl.Styles>

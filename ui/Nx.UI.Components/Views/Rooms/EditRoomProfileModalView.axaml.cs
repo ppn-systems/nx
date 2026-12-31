@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Rooms;
 
 /// <summary>
 /// Modal dialog for renaming a group/channel, editing its topic, and uploading its S3 avatar.

@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.Details.CustomerEditorView"
+             x:Class="Nx.UI.Components.Views.Customers.Record.CustomerEditorView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.Surface}"
             BorderBrush="{DynamicResource Nx.BorderStrong}"

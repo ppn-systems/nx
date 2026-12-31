@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.ScreenSnip;
 
 /// <summary>
 /// Drawing tool mode inside the interactive region screen snipping overlay.

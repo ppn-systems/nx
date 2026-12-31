@@ -3,9 +3,10 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
-             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.FilterSheetView"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Filters"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Pipelines"
+             xmlns:book="clr-namespace:Nx.UI.Components.Views.Customers.Book"
+             x:Class="Nx.UI.Components.Views.Filters.FilterSheetView"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
         <Style Selector="Button.sheetAction">
@@ -61,7 +62,7 @@
                     </controls:KeptPart>
                     <controls:KeptPart IsShown="{Binding FilterSheet.IsCustomerBook}">
                         <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                            <customerViews:CustomerBookFilterView Classes="sheet" />
+                            <book:CustomerBookFilterView Classes="sheet" />
                         </DataTemplate>
                     </controls:KeptPart>
                 </Panel>

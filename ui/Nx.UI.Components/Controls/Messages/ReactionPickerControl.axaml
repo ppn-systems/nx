@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
              xmlns:messageActions="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.MessageActions;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Controls.ReactionPickerControl"
+             x:Class="Nx.UI.Components.Controls.Messages.ReactionPickerControl"
              x:DataType="timeline:MessageEntryViewModel">
     <Button x:Name="TriggerButton"
             Classes="hover-actions"

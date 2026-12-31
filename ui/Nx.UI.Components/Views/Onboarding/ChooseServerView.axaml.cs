@@ -9,7 +9,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Nx.UI.ViewModels.Onboarding;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Onboarding;
 
 /// <summary>
 /// Choose-server view: server address entry, TOFU public-key confirmation, then sign-in.

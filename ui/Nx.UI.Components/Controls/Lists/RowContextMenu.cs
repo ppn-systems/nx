@@ -8,7 +8,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.LogicalTree;
 using Avalonia.Metadata;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Lists;
 
 /// <summary>A context menu of a row that builds its entries when it is first opened, not with the row.</summary>
 public sealed class RowContextMenu : ContextMenu

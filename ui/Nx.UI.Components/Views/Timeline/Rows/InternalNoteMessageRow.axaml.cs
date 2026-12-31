@@ -4,7 +4,7 @@
 using System;
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>One internal note between agents.</summary>
 public sealed partial class InternalNoteMessageRow : Border

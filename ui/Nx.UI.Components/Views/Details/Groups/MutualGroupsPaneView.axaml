@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:core="clr-namespace:Nx.UI.Core.Rooms;assembly=Nx.UI.Core"
-             x:Class="Nx.UI.Components.Views.Details.MutualGroupsPaneView"
+             x:Class="Nx.UI.Components.Views.Details.Groups.MutualGroupsPaneView"
              x:DataType="vm:WorkspaceViewModel">
     <ItemsControl ItemsSource="{Binding Room.MutualGroups}" Margin="14,12">
         <ItemsControl.ItemTemplate>

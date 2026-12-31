@@ -4,7 +4,7 @@
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Conversations;
 
 /// <summary>
 /// Zalo-style Manage / Add / Edit Conversation Labels modal dialog.

@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Contacts;
 
 /// <summary>
 /// Modal dialog that looks up a user by phone, sends a friend request and withdraws requests sent in this session.

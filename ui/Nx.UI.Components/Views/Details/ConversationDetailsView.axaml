@@ -2,8 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             xmlns:sharedMedia="clr-namespace:Nx.UI.Components.Views.SharedMedia"
+             xmlns:groups="clr-namespace:Nx.UI.Components.Views.Details.Groups"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.ConversationDetailsView"
+             x:Class="Nx.UI.Components.Views.Details.ConversationDetailsView"
              x:DataType="vm:WorkspaceViewModel"
              Classes.touch="{Binding Navigation.IsCompactLayout}"
              Background="{DynamicResource Nx.SidebarBg}">
@@ -213,35 +215,35 @@
                 <!-- 2. Members Sub-Pane -->
                 <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMembers}">
                     <DataTemplate>
-                        <details:MembersPaneView />
+                        <groups:MembersPaneView />
                     </DataTemplate>
                 </controls:KeptPart>
 
                 <!-- 3. Manage Group Sub-Pane -->
                 <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsManageGroup}">
                     <DataTemplate>
-                        <details:ManageGroupPaneView />
+                        <groups:ManageGroupPaneView />
                     </DataTemplate>
                 </controls:KeptPart>
 
                 <!-- 4. Board Sub-Pane -->
                 <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsBoard}">
                     <DataTemplate>
-                        <details:BoardPaneView />
+                        <groups:BoardPaneView />
                     </DataTemplate>
                 </controls:KeptPart>
 
                 <!-- 5. Media storage pane: Photos/Videos, Files and Links tabs -->
                 <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMediaStorage}">
                     <DataTemplate>
-                        <details:MediaStoragePaneView />
+                        <sharedMedia:MediaStoragePaneView />
                     </DataTemplate>
                 </controls:KeptPart>
 
                 <!-- 8. Mutual Groups Sub-Pane -->
                 <controls:KeptPart IsShown="{Binding Room.DetailsDrawer.IsMutualGroups}">
                     <DataTemplate>
-                        <details:MutualGroupsPaneView />
+                        <groups:MutualGroupsPaneView />
                     </DataTemplate>
                 </controls:KeptPart>
 

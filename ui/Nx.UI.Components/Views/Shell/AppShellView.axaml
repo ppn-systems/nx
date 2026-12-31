@@ -2,9 +2,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Onboarding"
+             xmlns:workspace="clr-namespace:Nx.UI.Components.Views.Workspace"
+             xmlns:shellParts="clr-namespace:Nx.UI.Components.Views.Shell"
+             xmlns:settings="clr-namespace:Nx.UI.Components.Views.Settings"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.AppShellView"
+             x:Class="Nx.UI.Components.Views.Shell.AppShellView"
              x:DataType="shell:AppShellViewModel"
              Classes.phone="{Binding IsCompactLayout}"
              Background="{DynamicResource Nx.Surface}">
@@ -17,11 +20,11 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid x:Name="ShellContent">
-        <views:WorkspaceView x:Name="Workspace" IsVisible="{Binding IsShowingWorkspace}" />
+        <workspace:WorkspaceView x:Name="Workspace" IsVisible="{Binding IsShowingWorkspace}" />
         <views:ClosedAccountView IsVisible="{Binding IsShowingClosedData}" />
         <controls:LazyPart IsShown="{Binding IsShowingStartScreen}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <views:StartScreenView />
+                <shellParts:StartScreenView />
             </DataTemplate>
         </controls:LazyPart>
         <controls:KeptPart IsShown="{Binding IsShowingSignInForm}">
@@ -31,7 +34,7 @@
         </controls:KeptPart>
         <controls:KeptPart IsShown="{Binding Settings.IsOpen}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <views:SettingsModalView DataContext="{Binding Settings}" />
+                <settings:SettingsModalView DataContext="{Binding Settings}" />
             </DataTemplate>
         </controls:KeptPart>
 

@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Details.Groups;
 
 /// <summary>Collapsible board card of a group.</summary>
 public sealed partial class BoardSectionView : UserControl

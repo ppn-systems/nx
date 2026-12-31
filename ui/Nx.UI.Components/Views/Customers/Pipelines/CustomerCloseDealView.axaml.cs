@@ -6,7 +6,7 @@ using Avalonia.Threading;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>The amount or the reason a board asks for, and after "not now" the reminder of the care card.</summary>
 public partial class CustomerCloseDealView : UserControl

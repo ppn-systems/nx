@@ -10,7 +10,7 @@ using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Shell;
 
 /// <summary>
 /// The bands a phone leaves above and below the content, under its status bar and home indicator. They take the colour

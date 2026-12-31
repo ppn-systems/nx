@@ -12,7 +12,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Lists;
 
 /// <summary>The realized elements of a <see cref="RowStackPanel"/>: a run of indexes with their sizes.</summary>
 internal sealed class RealizedStackElements

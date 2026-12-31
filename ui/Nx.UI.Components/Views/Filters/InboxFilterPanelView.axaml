@@ -3,10 +3,11 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations;assembly=Nx.UI.ViewModels"
              xmlns:labels="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.Labels;assembly=Nx.UI.ViewModels"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Filters"
+             xmlns:rooms="clr-namespace:Nx.UI.Components.Views.Rooms"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             x:Class="Nx.UI.Components.Views.InboxFilterPanelView"
+             x:Class="Nx.UI.Components.Views.Filters.InboxFilterPanelView"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
         <StyleInclude Source="avares://Nx.UI.Components/Themes/FilterPanelStyles.axaml" />
@@ -94,7 +95,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <views:MemberSearchStatusView DataContext="{Binding ConversationList.Inbox.Search}" />
+                            <rooms:MemberSearchStatusView DataContext="{Binding ConversationList.Inbox.Search}" />
                         </StackPanel>
                     </ScrollViewer>
                 </StackPanel>

@@ -3,7 +3,7 @@
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             x:Class="Nx.UI.Components.Views.Workspace.BrowseGroupsDialogView"
+             x:Class="Nx.UI.Components.Views.Rooms.BrowseGroupsDialogView"
              x:DataType="shell:AppShellViewModel"
              ClipToBounds="False">
     <Border x:Name="BrowseGroupsOverlay"

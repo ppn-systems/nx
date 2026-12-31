@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Timeline;
 
 /// <summary>
 /// Selects an incoming, outgoing, or internal-note <see cref="IDataTemplate"/> per message row

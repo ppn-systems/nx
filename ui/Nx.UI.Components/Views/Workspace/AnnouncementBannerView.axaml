@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace.Notices;assembly=Nx.UI.ViewModels"
-             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.AnnouncementBannerView"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls.Messages"
+             x:Class="Nx.UI.Components.Views.Workspace.AnnouncementBannerView"
              x:DataType="vm:AnnouncementsViewModel">
     <Border x:Name="AnnouncementBanner"
             Background="{DynamicResource Nx.SurfaceRaised}"

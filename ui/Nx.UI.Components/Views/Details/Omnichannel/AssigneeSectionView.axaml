@@ -5,8 +5,8 @@
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
-             x:Class="Nx.UI.Components.Views.Details.AssigneeSectionView"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Rooms"
+             x:Class="Nx.UI.Components.Views.Details.Omnichannel.AssigneeSectionView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- Sizes live here and not in a host: the details panel and the customer record both show this view. -->
     <UserControl.Styles>

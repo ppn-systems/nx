@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Book;
 
 /// <summary>The form that adds a customer by hand, over the list of all customers.</summary>
 public partial class CustomerBookAddView : UserControl

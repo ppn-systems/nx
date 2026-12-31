@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="Nx.UI.Components.Controls.RichMessageTextControl">
+             x:Class="Nx.UI.Components.Controls.Messages.RichMessageTextControl">
     <UserControl.Styles>
         <!-- Here and not on the element, so that the compact message list can replace them. -->
         <Style Selector="SelectableTextBlock">

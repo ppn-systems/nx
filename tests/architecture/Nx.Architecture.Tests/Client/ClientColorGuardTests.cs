@@ -47,22 +47,22 @@ public sealed partial class ClientColorGuardTests
         ["ui/Nx.UI.Components/Controls/FileTypeBadgeControl.axaml.cs"] = (
             "file type colours, the fallback for Nx.FileBadge0..7",
             "#0B7EB2 #12883E #2A78CD #3B827B #4B5563 #7C3AED #B36205 #CA4C4D"),
-        ["ui/Nx.UI.Components/Controls/RichMessageTextControl.axaml.cs"] = (
+        ["ui/Nx.UI.Components/Controls/Messages/RichMessageTextControl.axaml.cs"] = (
             "a neutral veil behind inline code, readable on every bubble",
             "Color.FromArgb(48,128,128,128)"),
-        ["ui/Nx.UI.Components/Controls/ScreenSnipOverlayControl.cs"] = (
+        ["ui/Nx.UI.Components/Controls/ScreenSnip/ScreenSnipOverlayControl.cs"] = (
             "the snip overlay draws over a picture of the screen, not over the app",
             "#1D4ED8 #2563EB #262B34 #374151 #3B4252 #3B82F6 #66000000 #E5E7EB #EF4444 Brushes.White Color.FromArgb(130,255,255,255) Color.FromArgb(136,0,0,0) Color.FromArgb(160,75,85,99) Color.FromArgb(220,22,25,30) Color.FromArgb(242,24,27,33) Colors.White"),
         ["ui/Nx.UI.Components/Converters/ArgbBrushConverter.cs"] = (
             "the colour an organization chose for a step of a deal; it is data, the same in both themes",
             "Color.FromUInt32(argb)"),
-        ["ui/Nx.UI.Components/Media/BitmapCropper.cs"] = (
+        ["ui/Nx.UI.Components/Controls/ScreenSnip/BitmapCropper.cs"] = (
             "annotation ink burnt into the captured picture",
             "Brushes.Red"),
-        ["ui/Nx.UI.Components/Views/PhotoViewerView.axaml"] = (
+        ["ui/Nx.UI.Components/Views/SharedMedia/PhotoViewerView.axaml"] = (
             "the photo viewer is on black in both themes",
             "#0E1013 #13161B #16191E #1A1E25 #1B2028 #1D4ED8 #1E232B #232830 #252A32 #2D333E #323946 #3B82F6 #40FFFFFF #661A1E25 #6B7280 #9CA3AF #B31F242D #CC1F242D #D1D5DB #E5E7EB #E61F242D #E62C3340 #F3F4F6 #FFFFFF"),
-        ["ui/Nx.UI.Components/Views/ProfileModalView.axaml"] = (
+        ["ui/Nx.UI.Components/Views/Profile/ProfileModalView.axaml"] = (
             "the cover of a profile that has no picture of its own, the same in both themes",
             "#0D6EFD #1E3A5F"),
         ["ui/Nx.UI.Components/Windows/PhotoViewerWindow.cs"] = (

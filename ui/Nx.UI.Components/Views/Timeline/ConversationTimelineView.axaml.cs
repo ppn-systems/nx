@@ -14,7 +14,7 @@ using Nx.UI.Components.Views.Workspace;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer.Panels;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Timeline;
 
 /// <summary>One open conversation: header, banners, message list, composer and message dialogs. Files dropped on it are attached.</summary>
 public sealed partial class ConversationTimelineView : UserControl

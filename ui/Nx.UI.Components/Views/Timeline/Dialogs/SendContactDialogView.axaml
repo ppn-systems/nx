@@ -4,8 +4,8 @@
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
-             x:Class="Nx.UI.Components.Views.Workspace.SendContactDialogView"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Rooms"
+             x:Class="Nx.UI.Components.Views.Timeline.Dialogs.SendContactDialogView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
     <Border IsVisible="{Binding MessageComposer.SendContactModal.IsOpen, FallbackValue=False}"

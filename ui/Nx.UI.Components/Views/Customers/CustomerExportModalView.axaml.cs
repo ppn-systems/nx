@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Customers;
 
 /// <summary>The confirmation of a customer's data export.</summary>
 public sealed partial class CustomerExportModalView : UserControl

@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.ConversationListEmptyView"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls.Lists"
+             x:Class="Nx.UI.Components.Views.Conversations.ConversationListEmptyView"
              x:DataType="vm:WorkspaceViewModel">
     <Panel>
         <!-- While loading, over the rows that arrived before the placeholder had its time. -->

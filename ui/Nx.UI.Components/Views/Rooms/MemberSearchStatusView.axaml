@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.MemberSearchStatusView"
+             x:Class="Nx.UI.Components.Views.Rooms.MemberSearchStatusView"
              x:DataType="conversations:MemberSearch">
     <StackPanel Spacing="6">
         <TextBlock Text="{Binding L.MemberSearchLoading}"

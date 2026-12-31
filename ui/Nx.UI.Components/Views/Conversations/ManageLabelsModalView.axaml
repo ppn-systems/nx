@@ -3,8 +3,8 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.Labels;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
-             x:Class="Nx.UI.Components.Views.ManageLabelsModalView"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Conversations"
+             x:Class="Nx.UI.Components.Views.Conversations.ManageLabelsModalView"
              x:DataType="conversations:ConversationLabelManagerViewModel">
     <Border Background="{DynamicResource Nx.SurfaceRaised}"
             BorderBrush="{DynamicResource Nx.BorderStrong}"

@@ -12,7 +12,7 @@ using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Shell.Platform;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Conversations;
 using Nx.UI.Components.Views.Details;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Workspace;

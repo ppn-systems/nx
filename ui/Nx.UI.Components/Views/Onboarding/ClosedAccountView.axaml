@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              xmlns:onboarding="clr-namespace:Nx.UI.ViewModels.Onboarding;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.ClosedAccountView"
+             x:Class="Nx.UI.Components.Views.Onboarding.ClosedAccountView"
              x:DataType="shell:AppShellViewModel"
              Background="{DynamicResource Nx.Surface}">
     <!-- The data of the account is closed: the name of the organization and nothing of what is stored. -->

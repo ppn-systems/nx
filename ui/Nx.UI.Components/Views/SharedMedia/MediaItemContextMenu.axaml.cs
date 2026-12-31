@@ -4,7 +4,7 @@
 using System;
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.SharedMedia;
 
 /// <summary>Context menu of one shared-media item, used by the three storage lists.</summary>
 public sealed partial class MediaItemContextMenu : ContextMenu

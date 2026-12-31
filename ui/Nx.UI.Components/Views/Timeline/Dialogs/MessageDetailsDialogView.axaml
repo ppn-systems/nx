@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.Workspace.MessageDetailsDialogView"
+             x:Class="Nx.UI.Components.Views.Timeline.Dialogs.MessageDetailsDialogView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
     <UserControl.Styles>

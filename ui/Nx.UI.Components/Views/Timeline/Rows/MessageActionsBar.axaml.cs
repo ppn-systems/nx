@@ -11,7 +11,7 @@ using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>Hover actions of one message: quote, forward and the more menu.</summary>
 public sealed partial class MessageActionsBar : StackPanel

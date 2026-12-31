@@ -13,7 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Nx.UI.Components.Controls;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Profile;
 using Nx.UI.Tests.Fixtures;
 using Xunit;
 

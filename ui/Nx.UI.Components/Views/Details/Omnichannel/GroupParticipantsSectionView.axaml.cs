@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Details.Omnichannel;
 
 /// <summary>Read-only participants of a group conversation.</summary>
 public sealed partial class GroupParticipantsSectionView : UserControl

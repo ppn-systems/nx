@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls.Lists"
              x:Class="Nx.UI.Components.Views.Contacts.ContactsLoadStateView"
              x:DataType="vm:WorkspaceViewModel"
              x:Name="Root">

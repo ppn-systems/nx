@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Profile;
 
 /// <summary>
 /// Mobile personal hub screen displaying profile, workspaces, labels, storage, sync, and privacy shortcuts.

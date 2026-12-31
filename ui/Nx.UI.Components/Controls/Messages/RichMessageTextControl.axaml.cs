@@ -14,7 +14,7 @@ using Avalonia.Styling;
 using Nx.UI.Components.Services;
 using Nx.UI.Core.Text.MessageText;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Messages;
 
 /// <summary>
 /// Renders tokenized message body spans with distinct highlighting and clickable navigation

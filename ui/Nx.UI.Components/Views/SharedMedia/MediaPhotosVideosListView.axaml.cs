@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.SharedMedia;
 
 /// <summary>Shared photos and videos, grouped by date.</summary>
 public sealed partial class MediaPhotosVideosListView : UserControl

@@ -4,7 +4,7 @@
 using System;
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>Hover badge that reacts to a message with a thumbs-up.</summary>
 public sealed partial class QuickReactButton : Button

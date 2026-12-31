@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Microsoft.Extensions.Time.Testing;
-using Nx.UI.Components.Views;
+using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Components.Windows;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;

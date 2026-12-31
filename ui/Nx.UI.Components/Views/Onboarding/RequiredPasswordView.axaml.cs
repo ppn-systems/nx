@@ -4,7 +4,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Onboarding;
 
 /// <summary>Full-window screen of a temporary password; it has no close button.</summary>
 public sealed partial class RequiredPasswordView : UserControl

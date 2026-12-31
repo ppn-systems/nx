@@ -9,7 +9,7 @@ using Avalonia.Data.Converters;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Conversations;
 
 /// <summary>
 /// The row of the customer list that says the own receive status and opens its details. It also starts the feature,

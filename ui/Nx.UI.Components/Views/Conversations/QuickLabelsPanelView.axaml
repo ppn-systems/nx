@@ -4,7 +4,7 @@
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.Details;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             x:Class="Nx.UI.Components.Views.QuickLabelsPanelView"
+             x:Class="Nx.UI.Components.Views.Conversations.QuickLabelsPanelView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- The labels of the open conversation, on and off: the header of a conversation and a customer's record offer it. -->
     <Border Width="210"

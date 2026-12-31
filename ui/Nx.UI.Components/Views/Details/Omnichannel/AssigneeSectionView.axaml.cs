@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Details.Omnichannel;
 
 /// <summary>Collapsible multi-agent assignment of a customer conversation.</summary>
 public sealed partial class AssigneeSectionView : UserControl

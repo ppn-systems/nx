@@ -7,8 +7,9 @@ using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Views.Timeline;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Shell;
 
 /// <summary>
 /// The content of the app ends where the on-screen keyboard begins, on every screen. The platform only says where the

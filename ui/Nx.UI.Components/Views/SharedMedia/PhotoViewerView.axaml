@@ -3,7 +3,7 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.PhotoViewerView"
+             x:Class="Nx.UI.Components.Views.SharedMedia.PhotoViewerView"
              x:DataType="media:PhotoViewerViewModel"
              Focusable="True"
              behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"

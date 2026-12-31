@@ -3,8 +3,8 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:media="clr-namespace:Nx.UI.ViewModels.Workspace.SharedMedia;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
-             x:Class="Nx.UI.Components.Views.Details.MediaLinksListView"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.SharedMedia"
+             x:Class="Nx.UI.Components.Views.SharedMedia.MediaLinksListView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="10">
         <controls:SharedMediaFilterBar DataContext="{Binding MessageTimeline.SharedMedia.LinksTab}"

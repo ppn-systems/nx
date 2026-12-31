@@ -4,7 +4,7 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.Details;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.EditRoomProfileModalView"
+             x:Class="Nx.UI.Components.Views.Rooms.EditRoomProfileModalView"
              x:DataType="rooms:EditRoomProfileModalViewModel">
     <UserControl.Styles>
         <!-- A name that cannot be changed here looks it, also under the pointer and with the focus. -->

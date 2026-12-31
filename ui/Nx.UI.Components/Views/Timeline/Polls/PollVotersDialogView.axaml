@@ -4,7 +4,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Polls;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.Workspace.PollVotersDialogView"
+             x:Class="Nx.UI.Components.Views.Timeline.Polls.PollVotersDialogView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
     <UserControl.Styles>

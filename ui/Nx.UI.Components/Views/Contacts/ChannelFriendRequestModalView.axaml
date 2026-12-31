@@ -5,7 +5,7 @@
              xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;assembly=Nx.UI.ViewModels"
              xmlns:chan="clr-namespace:Nx.UI.Core.Channels;assembly=Nx.UI.Core"
              xmlns:core="clr-namespace:Nx.UI.Core.Omnichannel;assembly=Nx.UI.Core"
-             x:Class="Nx.UI.Components.Views.ChannelFriendRequestModalView"
+             x:Class="Nx.UI.Components.Views.Contacts.ChannelFriendRequestModalView"
              x:DataType="omnichannel:ChannelFriendRequestModalViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
             behaviors:DialogBehavior.CloseOnTapBeside="True">

@@ -7,7 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Filters;
 
 /// <summary>The panel of the customer inbox's filters.</summary>
 public sealed partial class InboxFilterPanelView : UserControl

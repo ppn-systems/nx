@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Rooms;
 
 /// <summary>The loading, nobody and failed states of a colleague search.</summary>
 public sealed partial class MemberSearchStatusView : UserControl

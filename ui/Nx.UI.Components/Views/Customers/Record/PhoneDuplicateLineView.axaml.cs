@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Customers.Record;
 
 /// <summary>Says that other customers have the same phone number, with the offer to merge them.</summary>
 public sealed partial class PhoneDuplicateLineView : UserControl

@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Workspace;
+namespace Nx.UI.Components.Views.Timeline.Polls;
 
 /// <summary>Who voted in a poll: a sheet on a phone, a dialog elsewhere.</summary>
 public sealed partial class PollVotersDialogView : UserControl

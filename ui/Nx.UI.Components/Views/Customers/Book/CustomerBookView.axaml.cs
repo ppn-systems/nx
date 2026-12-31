@@ -13,10 +13,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Views.Filters;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Book;
 
 /// <summary>
 /// All customers: a table on a computer, two lines a customer on a phone. A tap or Enter opens the record. A table that

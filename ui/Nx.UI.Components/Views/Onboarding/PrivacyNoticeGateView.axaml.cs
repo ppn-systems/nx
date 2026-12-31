@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Onboarding;
 
 /// <summary>Full-window blocking privacy notice gate; it has no close button.</summary>
 public sealed partial class PrivacyNoticeGateView : UserControl

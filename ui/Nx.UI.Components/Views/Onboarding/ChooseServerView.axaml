@@ -4,7 +4,7 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Onboarding;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.ChooseServerView"
+             x:Class="Nx.UI.Components.Views.Onboarding.ChooseServerView"
              x:DataType="vm:ChooseServerViewModel"
              Background="{DynamicResource Nx.Surface}">
     <Grid>

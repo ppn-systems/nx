@@ -8,7 +8,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Media;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.Lists;
 
 /// <summary>What the blocks of <see cref="SkeletonRows"/> stand for.</summary>
 public enum SkeletonKind

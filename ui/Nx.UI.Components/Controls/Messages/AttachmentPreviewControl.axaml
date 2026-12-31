@@ -2,10 +2,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:messages="clr-namespace:Nx.UI.Components.Controls.Messages"
              xmlns:conv="clr-namespace:Nx.UI.Components.Converters"
-             xmlns:views="clr-namespace:Nx.UI.Components.Views"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Timeline"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Controls.AttachmentPreviewControl"
+             x:Class="Nx.UI.Components.Controls.Messages.AttachmentPreviewControl"
              x:DataType="timeline:MessageEntryViewModel">
     <UserControl.Styles>
         <Style Selector="StackPanel#AttachmentCard">
@@ -42,7 +43,7 @@
                 MaxWidth="344"
                 Spacing="10">
         <!-- 1. Top Rounded Preview Area (photo thumbnail or video card only; documents have none) -->
-        <controls:PictureTile x:Name="PictureTileFrame"
+        <messages:PictureTile x:Name="PictureTileFrame"
                               IsFixed="{Binding HasFixedPictureTile}"
                               CornerRadius="{DynamicResource Nx.RadiusMedium}"
                               IsVisible="{Binding ShowAttachmentPreviewArea}"
@@ -143,7 +144,7 @@
                     </StackPanel>
                 </Button>
             </Grid>
-        </controls:PictureTile>
+        </messages:PictureTile>
 
         <!-- 2. Bottom File Info + Cloud Status + Folder/Download Action Buttons -->
         <Grid x:Name="AttachmentInfoRow" Classes.picture="{Binding ShowsPhotoAlone}" ColumnDefinitions="Auto,10,*,8,Auto">

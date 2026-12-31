@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Avalonia;
 
-namespace Nx.UI.Components.Controls;
+namespace Nx.UI.Components.Controls.ScreenSnip;
 
 /// <summary>
 /// Vector markup stroke drawn over a snipping selection region.

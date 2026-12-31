@@ -15,7 +15,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.UI.Components.Views.Details;
+using Nx.UI.Components.Views.Details.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Workspace.Abstractions;

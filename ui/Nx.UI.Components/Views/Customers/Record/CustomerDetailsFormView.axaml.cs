@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Record;
 
 /// <summary>Birthday, e-mail and gender of a customer as they are typed.</summary>
 public partial class CustomerDetailsFormView : UserControl

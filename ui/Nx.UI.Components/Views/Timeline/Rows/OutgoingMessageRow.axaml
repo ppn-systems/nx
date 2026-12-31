@@ -3,8 +3,10 @@
         xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Polls;assembly=Nx.UI.ViewModels"
         xmlns:rows="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
         xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline"
-        x:Class="Nx.UI.Components.Views.Timeline.OutgoingMessageRow"
+        xmlns:messages="clr-namespace:Nx.UI.Components.Controls.Messages"
+        xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline.Rows"
+        xmlns:polls="clr-namespace:Nx.UI.Components.Views.Timeline.Polls"
+        x:Class="Nx.UI.Components.Views.Timeline.Rows.OutgoingMessageRow"
         x:DataType="rows:MessageEntryViewModel"
         Margin="0,2"
         Padding="6,2"
@@ -20,7 +22,7 @@
         <Grid ColumnDefinitions="Auto,*">
             <!-- Hover Floating Actions (Quote, Forward, More) -->
             <Border Grid.Column="0" Classes="msg-actions-slot" VerticalAlignment="Bottom">
-                <controls:PointerPart x:Name="ActionsSlot"
+                <messages:PointerPart x:Name="ActionsSlot"
                                       IsShown="{Binding HasMessageActions}"
                                       Buttons="{Binding ActionButtonCount}"
                                       ButtonSize="28"
@@ -29,7 +31,7 @@
                     <DataTemplate x:DataType="rows:MessageEntryViewModel">
                         <parts:MessageActionsBar MenuPlacement="BottomEdgeAlignedRight" />
                     </DataTemplate>
-                </controls:PointerPart>
+                </messages:PointerPart>
             </Border>
 
             <Grid Grid.Column="1" MaxWidth="620" Classes="bubble-out" Classes.att="{Binding HasAttachment}" Classes.poll="{Binding HasPoll}" Classes.channelpoll="{Binding HasChannelPoll}">
@@ -51,11 +53,11 @@
 
                         <controls:LazyPart IsShown="{Binding HasQuoteReply}">
                             <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <controls:QuoteReplyCardControl />
+                                <messages:QuoteReplyCardControl />
                             </DataTemplate>
                         </controls:LazyPart>
 
-                        <controls:RichMessageTextControl Spans="{Binding BodySpans}"
+                        <messages:RichMessageTextControl Spans="{Binding BodySpans}"
                                                          IsCopyBlocked="{Binding IsSharingBlocked}"
                                                          IsOutgoing="True"
                                                          IsVisible="{Binding HasVisibleBodyText}" />
@@ -66,7 +68,7 @@
                                 <ContentControl Content="{Binding Poll}" HorizontalAlignment="Stretch">
                                     <ContentControl.ContentTemplate>
                                         <DataTemplate DataType="timeline:PollCardViewModel">
-                                            <parts:PollCardView />
+                                            <polls:PollCardView />
                                         </DataTemplate>
                                     </ContentControl.ContentTemplate>
                                 </ContentControl>
@@ -79,7 +81,7 @@
                                 <ContentControl Content="{Binding ChannelPoll}" HorizontalAlignment="Stretch">
                                     <ContentControl.ContentTemplate>
                                         <DataTemplate DataType="timeline:ChannelPollCardViewModel">
-                                            <parts:ChannelPollCardView />
+                                            <polls:ChannelPollCardView />
                                         </DataTemplate>
                                     </ContentControl.ContentTemplate>
                                 </ContentControl>
@@ -89,7 +91,7 @@
                         <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
                         <controls:LazyPart IsShown="{Binding HasAttachment}">
                             <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <controls:AttachmentPreviewControl />
+                                <messages:AttachmentPreviewControl />
                             </DataTemplate>
                         </controls:LazyPart>
 
@@ -150,7 +152,7 @@
                                         </DataTemplate>
                                     </controls:LazyPart>
                                     <TextBlock Text="{Binding TimestampText}" Classes="msg-time" />
-                                    <controls:DeliveryTickIconControl Kind="{Binding DeliveryTick}"
+                                    <messages:DeliveryTickIconControl Kind="{Binding DeliveryTick}"
                                                                       AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
                                                                         TickSize="12" />
                                 </StackPanel>
@@ -160,7 +162,7 @@
                 </Border>
 
                 <!-- Hover Quick-Like Badge -->
-                <controls:PointerPart x:Name="QuickReactSlot"
+                <messages:PointerPart x:Name="QuickReactSlot"
                                       IsShown="{Binding ShowQuickReact}"
                                       ButtonSize="24"
                                       HorizontalAlignment="Right"
@@ -169,25 +171,25 @@
                     <DataTemplate x:DataType="rows:MessageEntryViewModel">
                         <parts:QuickReactButton Margin="0" />
                     </DataTemplate>
-                </controls:PointerPart>
+                </messages:PointerPart>
 
                 <!-- Zalo reaction picker (six reactions) -->
-                <controls:PointerPart x:Name="PickerSlot"
+                <messages:PointerPart x:Name="PickerSlot"
                                       IsShown="{Binding HasReactionPicker}"
                                       ButtonSize="24"
                                       HorizontalAlignment="Right"
                                       VerticalAlignment="Bottom"
                                       Margin="0,0,-10,-9">
                     <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                        <controls:ReactionPickerControl />
+                        <messages:ReactionPickerControl />
                     </DataTemplate>
-                </controls:PointerPart>
+                </messages:PointerPart>
             </Grid>
         </Grid>
 
         <controls:LazyPart IsShown="{Binding HasReactions}">
             <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                <controls:ReactionBarControl HorizontalAlignment="Right" />
+                <messages:ReactionBarControl HorizontalAlignment="Right" />
             </DataTemplate>
         </controls:LazyPart>
 
@@ -236,7 +238,7 @@
                         CornerRadius="{DynamicResource Nx.RadiusPill}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <controls:DeliveryTickIconControl Kind="{Binding BottomDeliveryTick}"
+                        <messages:DeliveryTickIconControl Kind="{Binding BottomDeliveryTick}"
                                                             AutomationProperties.Name="{Binding DeliveryTickAccessibleName}"
                                                             TickSize="14"
                                                             Foreground="{DynamicResource Nx.TextSecondary}" />

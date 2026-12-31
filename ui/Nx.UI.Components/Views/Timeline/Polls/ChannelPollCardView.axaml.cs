@@ -6,7 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Nx.UI.ViewModels.Workspace.Timeline.Polls;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Polls;
 
 /// <summary>The card of a poll of a platform's group: what was last read, and the button that reads it again.</summary>
 public partial class ChannelPollCardView : UserControl

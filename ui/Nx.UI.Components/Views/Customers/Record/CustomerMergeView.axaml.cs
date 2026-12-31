@@ -4,7 +4,7 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Customers.Record;
 
 /// <summary>Merges another customer into the open one.</summary>
 public sealed partial class CustomerMergeView : UserControl

@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.Details.ReplyWindowView"
+             x:Class="Nx.UI.Components.Views.Details.Omnichannel.ReplyWindowView"
              x:DataType="vm:WorkspaceViewModel">
     <Border Background="{DynamicResource Nx.AccentSoft}"
             CornerRadius="{DynamicResource Nx.Radius}"

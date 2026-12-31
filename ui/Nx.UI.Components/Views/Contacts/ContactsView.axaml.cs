@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Contacts;
 
 /// <summary>
 /// Two-pane Zalo-style Contacts workspace view with Friends list,

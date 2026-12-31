@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Details.Omnichannel;
 
 /// <summary>Time left to reply, on a platform with a reply window.</summary>
 public sealed partial class ReplyWindowView : UserControl

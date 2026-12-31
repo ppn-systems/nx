@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Workspace;
 
 /// <summary>The announcement standing above the workspace.</summary>
 public sealed partial class AnnouncementBannerView : UserControl

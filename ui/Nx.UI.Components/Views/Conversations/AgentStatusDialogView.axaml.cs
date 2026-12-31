@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Conversations;
 
 /// <summary>Own receive status and, for supervisors, the live team availability list.</summary>
 public sealed partial class AgentStatusDialogView : UserControl

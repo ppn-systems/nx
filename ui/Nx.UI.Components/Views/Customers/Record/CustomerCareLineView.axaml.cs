@@ -3,10 +3,10 @@
 
 using System.Linq;
 using Avalonia.Controls;
-using Nx.UI.Components.Views.Customers;
+using Nx.UI.Components.Views.Customers.Pipelines;
 using Nx.UI.ViewModels.Workspace;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Customers.Record;
 
 /// <summary>The one line of sales care beside a conversation.</summary>
 public partial class CustomerCareLineView : UserControl

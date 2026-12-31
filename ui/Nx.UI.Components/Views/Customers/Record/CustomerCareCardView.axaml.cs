@@ -9,11 +9,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives.PopupPositioning;
 using Avalonia.Threading;
 using Nx.UI.Components.Behaviors;
-using Nx.UI.Components.Views.Customers;
+using Nx.UI.Components.Views.Customers.Pipelines;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Customers.Record;
 
 /// <summary>The sales care card of the open customer.</summary>
 public partial class CustomerCareCardView : UserControl

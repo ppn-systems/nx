@@ -6,7 +6,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Rooms;
 
 /// <summary>
 /// The confirmation before a history is cleared or a group is left or dissolved.

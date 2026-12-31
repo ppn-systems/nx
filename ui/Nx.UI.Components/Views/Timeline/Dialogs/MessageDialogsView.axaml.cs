@@ -9,7 +9,7 @@ using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Dialogs;
 
 /// <summary>Edit and recall dialogs and the message action notice, laid over the conversation.</summary>
 public sealed partial class MessageDialogsView : UserControl

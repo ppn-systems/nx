@@ -7,7 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Nx.UI.ViewModels.Workspace.Customers;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Book;
 
 /// <summary>The filters of the book of all customers.</summary>
 public sealed partial class CustomerBookFilterView : UserControl

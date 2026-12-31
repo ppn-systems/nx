@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.Details.Groups;
 
 /// <summary>Groups shared with the peer of a direct chat.</summary>
 public sealed partial class MutualGroupsPaneView : UserControl

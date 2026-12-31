@@ -5,7 +5,7 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
              xmlns:messageActions="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.MessageActions;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.Timeline.MessageActionSheetView"
+             x:Class="Nx.UI.Components.Views.Timeline.Dialogs.MessageActionSheetView"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
         <Style Selector="Button.sheet-row">

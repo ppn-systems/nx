@@ -11,6 +11,9 @@ using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.Components.Services;
+using Nx.UI.Components.Views.Contacts;
+using Nx.UI.Components.Views.Conversations;
+using Nx.UI.Components.Views.Shell;
 using Nx.UI.Components.Windows;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
@@ -19,7 +22,7 @@ using Nx.UI.ViewModels.Workspace.Profile;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Workspace;
 
 /// <summary>
 /// Responsive 4-zone workspace container adapting between wide desktop 3-pane inbox and narrow mobile stack navigation.

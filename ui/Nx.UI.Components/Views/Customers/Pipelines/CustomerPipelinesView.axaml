@@ -5,8 +5,8 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerPipelinesView"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Pipelines"
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerPipelinesView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- The member's own pipelines: a page over the customers, left with Back. -->
     <UserControl.Styles>

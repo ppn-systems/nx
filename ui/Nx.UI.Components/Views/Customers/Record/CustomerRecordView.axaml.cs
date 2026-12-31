@@ -5,7 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Record;
 
 /// <summary>
 /// The record of one customer: care, phone, tags, who is in charge, channels, export and merge. On a phone the number

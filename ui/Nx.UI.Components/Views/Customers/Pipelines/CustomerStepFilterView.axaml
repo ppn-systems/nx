@@ -4,8 +4,8 @@
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
-             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerStepFilterView"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Pipelines"
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerStepFilterView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- The filters of the CRM's board and list: in a flyout on a computer, in the sheet on a phone. -->
     <UserControl.Styles>

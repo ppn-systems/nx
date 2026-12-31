@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Rooms;
 
 /// <summary>
 /// Modal dialog for selecting the disappearing-message timer.

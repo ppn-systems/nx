@@ -1,7 +1,7 @@
 <Button xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
-        x:Class="Nx.UI.Components.Views.Timeline.QuickReactButton"
+        x:Class="Nx.UI.Components.Views.Timeline.Rows.QuickReactButton"
         x:DataType="timeline:MessageEntryViewModel"
         Classes="hover-actions"
         Command="{Binding QuickReactCommand}"

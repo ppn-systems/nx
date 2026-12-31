@@ -3,7 +3,7 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:nxc="clr-namespace:Nx.Contracts.Chat.Rooms;assembly=Nx.Contracts.Chat"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.RoomNotifyLevelModalView"
+             x:Class="Nx.UI.Components.Views.Rooms.RoomNotifyLevelModalView"
              x:DataType="rooms:RoomNotifyLevelViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
             behaviors:DialogBehavior.CloseOnTapBeside="True">

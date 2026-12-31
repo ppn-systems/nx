@@ -9,7 +9,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Shell;
 
 /// <summary>
 /// The swipe from the left edge of an iPhone, which has no Back button: it does what Back does on another phone.

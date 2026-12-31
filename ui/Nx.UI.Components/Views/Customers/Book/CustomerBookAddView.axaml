@@ -3,8 +3,8 @@
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerBookAddView"
+             xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Record"
+             x:Class="Nx.UI.Components.Views.Customers.Book.CustomerBookAddView"
              x:DataType="vm:WorkspaceViewModel">
     <UserControl.Styles>
         <Style Selector="Button.quiet">

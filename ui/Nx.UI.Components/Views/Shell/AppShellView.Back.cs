@@ -21,7 +21,7 @@ using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 using Nx.UI.ViewModels.Workspace.Profile;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Shell;
 
 /// <summary>
 /// The system Back of a phone: each press closes the one layer on top, as its own button does. A press that finds

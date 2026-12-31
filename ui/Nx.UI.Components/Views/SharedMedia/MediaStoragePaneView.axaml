@@ -1,8 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
-             xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
-             x:Class="Nx.UI.Components.Views.Details.MediaStoragePaneView"
+             xmlns:details="clr-namespace:Nx.UI.Components.Views.SharedMedia"
+             x:Class="Nx.UI.Components.Views.SharedMedia.MediaStoragePaneView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel x:Name="MediaStoragePane" Spacing="10" Margin="14,12">
         <StackPanel.Styles>

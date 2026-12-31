@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Conversations;
 
 /// <summary>What the conversation list says when it has nothing to show, with the action that helps.</summary>
 public sealed partial class ConversationListEmptyView : UserControl

@@ -4,9 +4,9 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
-using Nx.UI.Components.Controls;
+using Nx.UI.Components.Controls.Messages;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>
 /// Stacks the parts of a message bubble. The last child is the line with the time: right after text it stands at the end

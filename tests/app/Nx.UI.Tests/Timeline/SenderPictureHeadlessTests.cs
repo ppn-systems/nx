@@ -18,7 +18,7 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.UI.Components.Controls;
 using Nx.UI.Components.Media;
-using Nx.UI.Components.Views.Timeline;
+using Nx.UI.Components.Views.Timeline.Rows;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;

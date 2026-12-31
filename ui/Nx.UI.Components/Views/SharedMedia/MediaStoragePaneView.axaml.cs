@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views.Details;
+namespace Nx.UI.Components.Views.SharedMedia;
 
 /// <summary>Media storage pane: the Photos/Videos, Files and Links tabs.</summary>
 public sealed partial class MediaStoragePaneView : UserControl

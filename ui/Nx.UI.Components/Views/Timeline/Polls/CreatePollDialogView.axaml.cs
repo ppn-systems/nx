@@ -10,7 +10,7 @@ using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
 using Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 
-namespace Nx.UI.Components.Views.Workspace;
+namespace Nx.UI.Components.Views.Timeline.Polls;
 
 /// <summary>
 /// Create poll dialog overlay. Enter goes through the fields: it creates only a form that is complete, from the

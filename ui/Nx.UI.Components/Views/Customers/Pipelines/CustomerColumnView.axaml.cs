@@ -13,11 +13,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Behaviors;
-using Nx.UI.Components.Controls;
+using Nx.UI.Components.Controls.Lists;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
 
-namespace Nx.UI.Components.Views.Customers;
+namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>
 /// The customers of the list, or of one step of the board. A tap or Enter opens the record; a right click, a long press or

@@ -3,7 +3,7 @@
 
 using Avalonia.Controls;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Conversations;
 
 /// <summary>Puts labels on the open conversation and takes them off.</summary>
 public partial class QuickLabelsPanelView : UserControl

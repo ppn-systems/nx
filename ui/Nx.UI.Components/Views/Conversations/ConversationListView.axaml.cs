@@ -11,13 +11,14 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Behaviors;
+using Nx.UI.Components.Views.Filters;
 using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.Conversations;
 
 /// <summary>
 /// Sidebar conversation list with Zalo-style search, quick actions, 2-tab filter bar, and label filter flyout.

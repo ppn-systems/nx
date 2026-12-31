@@ -3,7 +3,7 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
-             x:Class="Nx.UI.Components.Views.Timeline.MessageDialogsView"
+             x:Class="Nx.UI.Components.Views.Timeline.Dialogs.MessageDialogsView"
              x:DataType="vm:WorkspaceViewModel">
     <Grid>
         <controls:KeptPart x:Name="EditPart" ZIndex="50" IsShown="{Binding MessageTimeline.MessageActions.IsEditOpen}">

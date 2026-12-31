@@ -4,7 +4,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.Board;assembly=Nx.UI.ViewModels"
-             x:Class="Nx.UI.Components.Views.Details.BoardPaneView"
+             x:Class="Nx.UI.Components.Views.Details.Groups.BoardPaneView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="10" Margin="14,12">
         <TextBox Text="{Binding Room.Board.NewItemTitle, Mode=TwoWay}" MaxLength="{x:Static composer:ComposerLimits.BoardTitle}" PlaceholderText="{Binding L.BoardTitlePlaceholder}" />

@@ -2,8 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.Customers.CustomerClosedColumnView"
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerClosedColumnView"
              x:DataType="customers:CustomerClosedColumnViewModel">
     <!-- A closing column: a card is a closed deal, not a customer on a step. -->
     <UserControl.Styles>
@@ -48,7 +49,7 @@
                 <TextBlock x:Name="ColumnPeriod" Classes="fine" Text="{Binding PeriodText}" AutomationProperties.AccessibilityView="Raw"
                            Foreground="{DynamicResource Nx.TextMuted}" />
             </StackPanel>
-            <controls:SkeletonRows x:Name="CardSkeleton" Grid.Row="1" Kind="BoardCards" Margin="6,4,6,8"
+            <lists:SkeletonRows x:Name="CardSkeleton" Grid.Row="1" Kind="BoardCards" Margin="6,4,6,8"
                                    Fill="{DynamicResource Nx.Skeleton}" IsVisible="{Binding Screen.IsSkeleton, FallbackValue=False}" />
             <customerViews:AgedRows x:Name="CardRows" Grid.Row="1" IsOld="{Binding Screen.IsOld, FallbackValue=False}"
                                     IsVisible="{Binding !Screen.IsSkeleton, FallbackValue=True}">

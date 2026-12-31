@@ -4,7 +4,7 @@
 using Avalonia.Data.Converters;
 using Nx.UI.Core.Messages;
 
-namespace Nx.UI.Components.Views.Timeline;
+namespace Nx.UI.Components.Views.Timeline.Rows;
 
 /// <summary>Which messages have their send lines drawn in the error colour, as the details dialog draws them.</summary>
 internal static class FailedSend

@@ -17,7 +17,7 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Media;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 
-namespace Nx.UI.Components.Views;
+namespace Nx.UI.Components.Views.SharedMedia;
 
 /// <summary>
 /// Dark Zalo-style Photo Viewer with fit-to-stage rendering, zoom, drag-to-pan,
