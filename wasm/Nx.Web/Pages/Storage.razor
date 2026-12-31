@@ -12,6 +12,10 @@
 </div>
 
 <div class="stack">
+@if (Session.Can(AdminPermissions.FileLibraryRead))
+{
+    <p><a id="storage-library" href="files?sort=biggest">@L["Storage_Library"]</a></p>
+}
 <FoldGroup>
 @if (_screen.Usage is { } usage && _screen.Level is { } level)
 {

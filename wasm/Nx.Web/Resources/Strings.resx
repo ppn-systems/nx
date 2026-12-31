@@ -2396,4 +2396,43 @@
   <data name="Files_Error_Busy" xml:space="preserve"><value>Kho tệp đang bận. Thử lại sau giây lát.</value></data>
   <data name="Files_Error_Gone" xml:space="preserve"><value>Tệp này không còn nữa.</value></data>
   <data name="Files_Error_NoDownload" xml:space="preserve"><value>Kênh này không cho tải tệp xuống.</value></data>
+  <data name="Files_Tick" xml:space="preserve"><value>Chọn tệp: {0}, {1}, {2}</value></data>
+  <data name="Files_ChooseAll" xml:space="preserve"><value>Chọn tất cả tệp đang hiện</value></data>
+  <data name="Files_Bar" xml:space="preserve"><value>Tệp đã chọn</value></data>
+  <data name="Files_Chosen" xml:space="preserve"><value>Đã chọn {0} tệp · {1}</value></data>
+  <data name="Files_ChosenMost" xml:space="preserve"><value>Mỗi lần chỉ chọn được {0} tệp.</value></data>
+  <data name="Files_Unchoose" xml:space="preserve"><value>Bỏ chọn</value></data>
+  <data name="Files_Delete" xml:space="preserve"><value>Xóa</value></data>
+  <data name="Files_DeleteOne" xml:space="preserve"><value>Xóa tệp</value></data>
+  <data name="Files_Delete_Title" xml:space="preserve"><value>Xóa {0} tệp?</value></data>
+  <data name="Files_Delete_Count" xml:space="preserve"><value>{0} tệp · {1}</value></data>
+  <data name="Files_Delete_Private" xml:space="preserve"><value>Trong đó {0} tệp từ kênh riêng và tin nhắn 1-1.</value></data>
+  <data name="Files_Delete_NoUndo" xml:space="preserve"><value>Không thể hoàn tác.</value></data>
+  <data name="Files_Delete_Copies" xml:space="preserve"><value>Xóa cả bản đã chuyển tiếp trong các nhóm</value></data>
+  <data name="Files_Delete_Truth" xml:space="preserve"><value>Chữ của tin nhắn vẫn còn. Thiết bị đang mất kết nối sẽ bỏ tệp khi kết nối lại. Bản mà mọi người đã lưu vẫn còn.</value></data>
+  <data name="Files_Delete_Type" xml:space="preserve"><value>Gõ số {0} để xác nhận</value></data>
+  <data name="Files_Running_Title" xml:space="preserve"><value>Đang xóa tệp</value></data>
+  <data name="Files_Running" xml:space="preserve"><value>Đã xử lý {0}/{1} tệp</value></data>
+  <data name="Files_Stop" xml:space="preserve"><value>Dừng</value></data>
+  <data name="Files_Stopping" xml:space="preserve"><value>Đang dừng sau lượt này.</value></data>
+  <data name="Files_Result_Title" xml:space="preserve"><value>Kết quả xóa tệp</value></data>
+  <data name="Files_Result_Deleted" xml:space="preserve"><value>Đã xóa {0} tệp.</value></data>
+  <data name="Files_Result_Freed" xml:space="preserve"><value>Khoảng {0} sẽ được giải phóng, sau một giờ hoặc lâu hơn.</value></data>
+  <data name="Files_Result_Copies" xml:space="preserve"><value>Đã xóa {0} bản chuyển tiếp.</value></data>
+  <data name="Files_Result_Elsewhere" xml:space="preserve"><value>Một số tệp vẫn còn được lưu ở nơi khác.</value></data>
+  <data name="Files_Result_Refused" xml:space="preserve"><value>Vai trò của bạn không cho phép xóa: {0} tệp.</value></data>
+  <data name="Files_Result_Held" xml:space="preserve"><value>Đang bị giữ theo yêu cầu pháp lý: {0} tệp.</value></data>
+  <data name="Files_Result_Gone" xml:space="preserve"><value>Đã không còn từ trước: {0} tệp.</value></data>
+  <data name="Files_Result_Unreached" xml:space="preserve"><value>Chưa xử lý được: {0} tệp.</value></data>
+  <data name="Files_End_Stopped" xml:space="preserve"><value>Đã dừng theo yêu cầu của bạn.</value></data>
+  <data name="Files_End_Limit" xml:space="preserve"><value>Đã đến giới hạn số tệp xóa trong một giờ. Thử lại sau.</value></data>
+  <data name="Files_End_Connection" xml:space="preserve"><value>Mất kết nối. Không gửi lại gì; một số tệp của lượt cuối có thể đã được xóa.</value></data>
+  <data name="Files_End_Right" xml:space="preserve"><value>Bạn không còn quyền xóa tệp.</value></data>
+  <data name="Files_End_Failed" xml:space="preserve"><value>Máy chủ không xử lý được yêu cầu.</value></data>
+  <data name="Files_NoDelete_Customer" xml:space="preserve"><value>Tệp của cuộc trò chuyện với khách chưa xóa được ở đây.</value></data>
+  <data name="Files_NoDelete_Profile" xml:space="preserve"><value>Ảnh đại diện và logo được đổi ở nơi đã đặt chúng, không xóa ở đây.</value></data>
+  <data name="Files_NoDelete_Staff" xml:space="preserve"><value>Tệp này được xóa trong hồ sơ nhân viên.</value></data>
+  <data name="Files_NoDelete_Export" xml:space="preserve"><value>Bản xuất dữ liệu không xóa ở đây.</value></data>
+  <data name="Files_NoDelete_Unused" xml:space="preserve"><value>Tệp không dùng ở đâu chưa xóa được ở đây.</value></data>
+  <data name="Storage_Library" xml:space="preserve"><value>Xem và dọn tệp</value></data>
 </root>

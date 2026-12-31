@@ -128,7 +128,7 @@ public sealed class FileLibraryScreenTests
     }
 
     private FileLibraryScreen Screen()
-        => new(() => _client, static _ => true, _script, new StorageOptions { Origin = LibraryData.Store }, new FakeTimeProvider(), TimeZoneInfo.Utc);
+        => new(() => _client, static _ => true, _script, new StorageOptions { Origin = LibraryData.Store }, new FakeTimeProvider(), TimeZoneInfo.Utc, static () => false);
 
     private async Task<FileLibraryScreen> OpenedAsync(LibraryFileSnapshot file, LibraryLinksSnapshot links)
     {
