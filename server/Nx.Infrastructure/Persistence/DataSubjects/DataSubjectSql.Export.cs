@@ -149,6 +149,13 @@ internal static partial class DataSubjectSql
         ORDER BY created_at, id;
         """;
 
+    internal const string ListExportPollActions = """
+        SELECT kind, status, created_at
+        FROM omni_poll_action
+        WHERE organization_id = $1 AND requested_by_member_id = $2
+        ORDER BY created_at, id;
+        """;
+
     internal const string ListExportConversationLabels = """
         SELECT id, name, color_index, sort_order, updated_at
         FROM conversation_label

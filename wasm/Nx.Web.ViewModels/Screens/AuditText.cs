@@ -98,6 +98,10 @@ public static class AuditText
         AuditAction.CustomerListExported,
         AuditAction.CustomersImported,
         AuditAction.DealPipelinesChanged,
+        AuditAction.ChannelPollVoted,
+        AuditAction.ChannelPollEnded,
+        AuditAction.ChannelPollCreated,
+        AuditAction.ChannelPollActionRefused,
     ];
 
     private static readonly AuditAction[] s_security =
