@@ -10,7 +10,7 @@
 @using Nx.Contracts.Omnichannel.FollowUps
 @using Nx.Socket.Omnichannel
 
-<div><a id="record-back" class="back-link" href="@View.Address">@L["Nav_Customers"]</a></div>
+<a id="record-back" class="back-link" href="@View.Address">@L["Nav_Customers"]</a>
 
 @if (_screen.IsLoaded)
 {
@@ -25,6 +25,7 @@
         }
 
         @* Who it is and the deal on the left, what is to do and what was done on the right. *@
+        <FoldGroup @key="ContactId">
         <div class="record">
             <div class="stack">
             <section class="card">
@@ -67,8 +68,7 @@
 
             <CustomerDetailsCard @key="ContactId" ContactId="ContactId" />
 
-            <section class="card stack stack--sm" aria-labelledby="record-care">
-                <h2 id="record-care">@L["Crm_Care"]</h2>
+            <Fold Kind="customer.care" Title="@L["Crm_Care"]" TitleId="record-care" Class="stack stack--sm" Empty="_screen.Deal is null" Needs="_screen.Editor != CrmEditor.None">
                 @if (_screen.Deal is { } deal)
                 {
                     @if (_screen.Pipelines.Several && _screen.DealPipeline is { } pipeline)
@@ -171,12 +171,11 @@
                 {
                     <p class="muted">@L["Crm_NoDeal"]</p>
                 }
-            </section>
+            </Fold>
 
             </div>
             <div class="stack">
-            <section class="card stack stack--sm" aria-labelledby="record-task-title">
-                <h2 id="record-task-title">@L["Crm_NextTask"]</h2>
+            <Fold Kind="customer.task" Title="@L["Crm_NextTask"]" TitleId="record-task-title" Class="stack stack--sm" Empty="_screen.OpenTask is null">
                 @if (_screen.OpenTask is { } task)
                 {
                     <p id="record-task">
@@ -209,57 +208,16 @@
                 {
                     <p class="muted">@L["Crm_NoTask"]</p>
                 }
-            </section>
+            </Fold>
 
             @if (_screen.Closed.Count > 0 || _screen.Finished.Count > 0)
             {
-                <section class="card" aria-labelledby="record-history-title">
-                    <h2 id="record-history-title">@L["Crm_History"]</h2>
-                    <ul class="task-list" id="record-history">
-                        @foreach (DealSnapshot closed in _screen.Closed)
-                        {
-                            <li @key="closed.DealId" class="task-row">
-                                <div class="task-row__text">
-                                    <span class="task-row__name">@L[closed.Outcome == DealOutcome.Won ? "Crm_Won" : "Crm_Lost"] · @CrmText.Date(closed.ClosedAtUnixMs, Time)</span>
-                                    @if (Detail(closed) is { Length: > 0 } detail)
-                                    {
-                                        <span class="muted">@detail</span>
-                                    }
-                                    @* The value of a deal is shown only when asked for. *@
-                                    @if (closed.Amount is { } amount)
-                                    {
-                                        <div>
-                                            <button type="button" class="btn btn--link act-amount" aria-expanded="@(_opened.Contains(closed.DealId) ? "true" : "false")" @onclick="() => Toggle(closed.DealId)">@L["Crm_Amount"]</button>
-                                            @if (_opened.Contains(closed.DealId))
-                                            {
-                                                <span class="history-amount">@CrmText.Money(amount)</span>
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                                @if (_screen.CanReopen(closed))
-                                {
-                                    <button type="button" class="btn btn--secondary btn--sm act-reopen" disabled="@_screen.IsBusy" @onclick="() => _screen.ReopenAsync(closed)">@L["Crm_Reopen"]</button>
-                                }
-                            </li>
-                        }
-                        @foreach (FollowUpSnapshot finished in _screen.Finished)
-                        {
-                            <li @key="finished.FollowUpId" class="task-row">
-                                <div class="task-row__text">
-                                    <span class="task-row__name">@L[CrmText.KindKey(finished.Kind)] · @CrmText.Date(finished.DoneAtUnixMs, Time)</span>
-                                    @if (finished.Note.Length > 0)
-                                    {
-                                        <span class="muted">@finished.Note</span>
-                                    }
-                                </div>
-                            </li>
-                        }
-                    </ul>
-                </section>
+                <Fold Kind="customer.history" Title="@L["Crm_History"]" TitleId="record-history-title" Class="stack stack--sm"
+                      Count="_screen.Closed.Count + _screen.Finished.Count" Rows="_screen.Closed.Count + _screen.Finished.Count" Newest="History" />
             }
             </div>
         </div>
+        </FoldGroup>
     </div>
 }
 
@@ -383,6 +341,57 @@
 
     protected override Task OnParametersSetAsync()
         => ContactId == _screen.ContactId ? Task.CompletedTask : _screen.LoadAsync(ContactId);
+
+    // Closed deals and finished follow-ups together, the newest first.
+    private RenderFragment<int> History => shown => @<ul class="task-list" id="record-history">
+        @foreach ((long _, DealSnapshot? closed, FollowUpSnapshot? finished) in Past().Take(shown))
+        {
+            if (closed is not null)
+            {
+                <li @key="closed.DealId" class="task-row">
+                    <div class="task-row__text">
+                        <span class="task-row__name">@L[closed.Outcome == DealOutcome.Won ? "Crm_Won" : "Crm_Lost"] · @CrmText.Date(closed.ClosedAtUnixMs, Time)</span>
+                        @if (Detail(closed) is { Length: > 0 } detail)
+                        {
+                            <span class="muted">@detail</span>
+                        }
+                        @* The value of a deal is shown only when asked for. *@
+                        @if (closed.Amount is { } amount)
+                        {
+                            <div>
+                                <button type="button" class="btn btn--link act-amount" aria-expanded="@(_opened.Contains(closed.DealId) ? "true" : "false")" @onclick="() => Toggle(closed.DealId)">@L["Crm_Amount"]</button>
+                                @if (_opened.Contains(closed.DealId))
+                                {
+                                    <span class="history-amount">@CrmText.Money(amount)</span>
+                                }
+                            </div>
+                        }
+                    </div>
+                    @if (_screen.CanReopen(closed))
+                    {
+                        <button type="button" class="btn btn--secondary btn--sm act-reopen" disabled="@_screen.IsBusy" @onclick="() => _screen.ReopenAsync(closed)">@L["Crm_Reopen"]</button>
+                    }
+                </li>
+            }
+            else if (finished is not null)
+            {
+                <li @key="finished.FollowUpId" class="task-row">
+                    <div class="task-row__text">
+                        <span class="task-row__name">@L[CrmText.KindKey(finished.Kind)] · @CrmText.Date(finished.DoneAtUnixMs, Time)</span>
+                        @if (finished.Note.Length > 0)
+                        {
+                            <span class="muted">@finished.Note</span>
+                        }
+                    </div>
+                </li>
+            }
+        }
+    </ul>;
+
+    private IEnumerable<(long At, DealSnapshot? Closed, FollowUpSnapshot? Finished)> Past()
+        => _screen.Closed.Select(static d => (At: d.ClosedAtUnixMs, Closed: (DealSnapshot?)d, Finished: (FollowUpSnapshot?)null))
+            .Concat(_screen.Finished.Select(static f => (At: f.DoneAtUnixMs, Closed: (DealSnapshot?)null, Finished: (FollowUpSnapshot?)f)))
+            .OrderByDescending(static e => e.At);
 
     private string Detail(DealSnapshot deal)
         => string.Join(" · ", new[]

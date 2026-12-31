@@ -42,16 +42,18 @@
     }
     else
     {
-        <section id="staff-papers" class="card stack">
-            <div class="card__head">
-                <h2>@L["Staff_Papers"]</h2>
+        bool empty = record.Papers.Kind == StaffPaperKind.NotGiven && !record.Papers.HasIdNumber && record.Papers.IssueDate == 0 && record.Papers.IssuePlace.Length == 0 && record.Papers.Expiry == 0;
+        <Fold Kind="staff.papers" Id="staff-papers" Title="@L["Staff_Papers"]" Empty="empty" OnFold="Screen.Hide"
+              Needs="Screen.RevealRefused == StaffProtectedField.IdNumber && Screen.RevealErrorKey is not null">
+            <Actions>
                 @if (Screen.CanManage)
                 {
                     <button id="staff-papers-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditPapers">@L["Common_Edit"]</button>
                 }
-            </div>
+            </Actions>
+            <ChildContent>
             <StaffProtectionNote State="record.Protection" />
-            @if (record.Papers.Kind == StaffPaperKind.NotGiven && !record.Papers.HasIdNumber && record.Papers.IssueDate == 0 && record.Papers.IssuePlace.Length == 0 && record.Papers.Expiry == 0)
+            @if (empty)
             {
                 <p class="section-none">@L["Staff_SectionEmpty"]</p>
             }
@@ -69,7 +71,8 @@
             {
                 <p class="field__help">@L["Staff_RevealNote"]</p>
             }
-        </section>
+            </ChildContent>
+        </Fold>
     }
 }
 

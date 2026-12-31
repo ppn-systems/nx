@@ -42,6 +42,14 @@
 .content > * { max-width: var(--content-max); margin-left: auto; margin-right: auto; }
 /* A long form reads better as a column than stretched across the screen. */
 .content > .form-column { width: 100%; max-width: 720px; margin-left: max(0px, (100% - var(--content-max)) / 2); }
+
+/* The way back stands on the left edge of the title below it, and is only as wide as its words. */
+.content > .back-link { display: flex; width: fit-content; margin-inline: max(0px, (100% - var(--content-max)) / 2) auto; }
+
+/* One rhythm: --space-4 between blocks that belong together. A block in a wrapper with a gap adds no margin of its own;
+   the gap of .stack--sm is half a step, so the second of two blocks in it adds the other half. */
+:is(.stack, .person-sections, .record, .fold__body) > :is(.card, .fold, .table-wrap, .notice, .toolbar, .filter-panel, .chips) { margin-block: 0; }
+.stack--sm > :is(.card, .table-wrap, .notice, .toolbar, .filter-panel) + :is(.card, .table-wrap, .notice, .toolbar, .filter-panel) { margin-top: var(--space-2); }
 /* A dialog backdrop is fixed to the viewport: it must not inherit the content column width. */
 .content > .backdrop { max-width: none; margin: 0; }
 
@@ -110,7 +118,7 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
 .auth__name { display: none; }
 .auth__panel { display: flex; flex-direction: column; align-items: center; gap: var(--space-5); min-width: 0; padding: var(--space-5); }
 /* The form stands in the middle of what is left under the preferences. */
-.auth__panel > .card { width: min(420px, 100%); margin-top: auto; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.auth__panel > .card { width: min(420px, 100%); margin-block: auto 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 /* The server this browser talks to stands at the very bottom. */
 .auth__panel > :last-child { margin-bottom: auto; }
 .auth__panel > .auth__server { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: var(--space-2); margin: auto 0 0; color: var(--text-secondary); overflow-wrap: anywhere; }

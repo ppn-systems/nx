@@ -7,6 +7,7 @@
 @inject IStringLocalizer<Strings> L
 @inject PortraitLoader Portraits
 @inject IFileTransfer Transfer
+@inject PageFolds Folds
 @inject StorageOptions Storage
 @using Nx.Web.ViewModels.Abstractions
 @using Nx.Web.ViewModels.Configuration
@@ -32,7 +33,7 @@
     }
     else
     {
-        <a class="back-link staff-back" href="@("members" + ListQuery)">@L["Staff_Back"]</a>
+        <a class="back-link" href="@("members" + ListQuery)">@L["Staff_Back"]</a>
         <div class="page-header">
             <div class="page-header__who">
                 @if (_screen.Record is { } person)
@@ -111,9 +112,16 @@
             {
                 <div id="staff-missing-data" class="notice notice--warning" role="status">
                     <span>@L["Staff_MissingData"]</span>
-                    @foreach (StaffMissing.Item item in StaffMissing.Items(record.Missing))
+                    @{
+                        List<StaffMissing.Item> missing = StaffMissing.Items(record.Missing);
+                    }
+                    @foreach (StaffMissing.Item item in missing.Take(_allMissing ? missing.Count : MissingShown))
                     {
-                        <a href="@TabAddress(item.Tab)">@L[item.LabelKey]</a>
+                        <a href="@TabAddress(item.Tab)" @onclick="() => Lead(item)">@L[item.LabelKey]</a>
+                    }
+                    @if (!_allMissing && missing.Count > MissingShown)
+                    {
+                        <button id="staff-missing-more" type="button" class="btn btn--link btn--sm" @onclick="() => _allMissing = true">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Staff_MissingMore"].Value, missing.Count - MissingShown)</button>
                     }
                 </div>
             }
@@ -126,11 +134,13 @@
             </div>
 
             <div class="person-sections">
-                <DynamicComponent @key="Current.Id" Type="Current.Component" Parameters="TabParameters" />
-                @if (Current.Key == StaffAddresses.PersonalTab)
-                {
-                    <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
-                }
+                <FoldGroup @key="Current.Id">
+                    <DynamicComponent Type="Current.Component" Parameters="TabParameters" />
+                    @if (Current.Key == StaffAddresses.PersonalTab)
+                    {
+                        <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
+                    }
+                </FoldGroup>
             </div>
 
             @if (_screen.IsConfirmingUnlink)
@@ -160,6 +170,14 @@
     private string? _tab;
     private DotNetObjectReference<PersonPage>? _visibility;
     private string? _inView;
+
+    // "Còn thiếu" names so many; the rest open in place.
+    private const int MissingShown = 4;
+
+    private bool _allMissing;
+
+    // The tab of the part a link of "Còn thiếu" leads to.
+    private string? _ledTab;
 
     private bool Reads => Session.Can(AdminPermissions.StaffRecordRead);
 
@@ -252,6 +270,10 @@
             _tab = TabKey;
             _screen!.Hide();
             _screen.Files!.Leave();
+            if (Current.Key != _ledTab)
+            {
+                Folds.Unlead();
+            }
         }
 
         if (_shown == (RecordId, AccountId))
@@ -260,6 +282,8 @@
         }
 
         _shown = (RecordId, AccountId);
+        _allMissing = false;
+        Folds.Unlead();
         _screen!.Forget();
         _merge!.Close();
         await ReloadAsync();
@@ -311,6 +335,21 @@
             Nav.NavigateTo(StaffAddresses.Record(record.RecordId, TabKey ?? StaffAddresses.PersonalTab, ListQuery), replace: true);
         }
     }
+
+    private void Lead(StaffMissing.Item item)
+    {
+        _ledTab = item.Tab;
+        Folds.Lead(PartOf(item));
+    }
+
+    // The kind of part that shows the missing item on its tab.
+    private static string PartOf(StaffMissing.Item item) => item.Tab switch
+    {
+        StaffAddresses.PersonalTab => item.LabelKey == "Staff_Missing_IdNumber" ? "staff.papers" : "staff.personal",
+        StaffAddresses.WorkTab => "staff.work",
+        StaffAddresses.ContractsTab => "staff.contracts",
+        _ => item.LabelKey == "Staff_Missing_SocialInsurance" ? "staff.insurance" : "staff.pay",
+    };
 
     private Task MergeAsync()
     {
@@ -396,6 +435,7 @@
         if (disposing)
         {
             _gone = true;
+            Folds.Unlead();
             Session.Changed -= OnAccessChanged;
             _merge?.Close();
             if (_visibility is not null)
