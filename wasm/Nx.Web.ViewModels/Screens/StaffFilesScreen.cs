@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Storage;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Abstractions;
@@ -47,6 +48,9 @@ public sealed partial class StaffFilesScreen
         ArgumentNullException.ThrowIfNull(transfer);
         ArgumentNullException.ThrowIfNull(storage);
         ArgumentNullException.ThrowIfNull(offline);
+        // The upload reply carries StorageLinkHeaderWire, whose serializer its assembly registers only once some code of
+        // it has run. Nothing else on this page runs any, and without it the portal cannot read the reply.
+        _ = StorageLinkHeaderWire.Create();
         _record = record;
         _client = client;
         _can = can;
