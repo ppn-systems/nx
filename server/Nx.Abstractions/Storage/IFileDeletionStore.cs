@@ -29,7 +29,7 @@ public enum FileDeletionState
 }
 
 /// <summary>
-/// A message that shows a file. <paramref name="SenderId"/> is empty when no member sent it: a customer, a member of a
+/// A message that holds a file. <paramref name="SenderId"/> is empty when no member sent it: a customer, a member of a
 /// customer group, or somebody who wrote from the platform's own app.
 /// </summary>
 public sealed record FileHolder(Guid SenderId, bool SenderIsErased);
@@ -85,7 +85,7 @@ public sealed record FileRemovalResult(
 
 /// <summary>What the removal of one file of customer conversations is allowed by.</summary>
 /// <param name="ObjectId">The file.</param>
-/// <param name="AllowedSenders">Member senders the caller may act on; a visible holder of another one refuses the removal.</param>
+/// <param name="AllowedSenders">Member senders the caller may act on; a holder of another one, recalled too, refuses the removal.</param>
 /// <param name="ActorId">Who removes it.</param>
 /// <param name="NowUtc">Current time.</param>
 public sealed record CustomerFileRemoval(Guid ObjectId, IReadOnlySet<Guid> AllowedSenders, MemberId ActorId, DateTimeOffset NowUtc);

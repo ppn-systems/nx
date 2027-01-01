@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
@@ -20,6 +21,7 @@ using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
+using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -128,6 +130,33 @@ public sealed partial class FileDeletionIntegrationTests
 
         Assert.Equal(expected, Assert.Single(outcome.Items).Status);
         Assert.Equal(OpStatus.Ok, Assert.Single(low.Items).Status);
+    }
+
+    [Fact]
+    public async Task ARecalledHolderOfAHigherRank_RefusesTheDeletion()
+    {
+        Organization organization = await this.SeedAsync().ConfigureAwait(true);
+        await this.GiveRoleAsync(organization, organization.Members[1], "owner").ConfigureAwait(true);
+        await this.GiveRoleAsync(organization, organization.Members[2], "member").ConfigureAwait(true);
+        Conversation place = await this.ConversationAsync(organization).ConfigureAwait(true);
+        Guid file = await this.ObjectAsync(organization, null, StorageObjectPurpose.ChatAttachment).ConfigureAwait(true);
+        Guid recalled = await this.CustomerMessageAsync(organization, place, file, direction: Out, sender: organization.Members[1]).ConfigureAwait(true);
+        await _db.ExecAdminAsync($"UPDATE omni_message SET recalled_at = now() WHERE id = '{recalled}'").ConfigureAwait(true);
+        _ = await this.CustomerMessageAsync(organization, place, file, direction: Out, sender: organization.Members[2]).ConfigureAwait(true);
+        RequestContext caller = Caller(organization);
+
+        FileDeletionOutcome outcome = await this.Service().DeleteAsync(caller, [file], withCopies: false).ConfigureAwait(true);
+        // The store checks for itself, under its locks.
+        CustomerFileRemovalResult stored = await new PostgresFileDeletionStore(_db.Runtime).RemoveFromConversationsAsync(
+            organization.Id,
+            new CustomerFileRemoval(file, new HashSet<Guid> { organization.Members[2].Value }, caller.MemberId, _db.Now),
+            static (_, _) => throw new InvalidOperationException()).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, Assert.Single(outcome.Items).Status);
+        Assert.Equal(FileRemovalStatus.NotAllowed, stored.Status);
+        Assert.Equal((int)StorageObjectStatus.Committed, await this.StatusAsync(file).ConfigureAwait(true));
+        Assert.Equal(0L, await _db.AdminScalarAsync<long>("SELECT count(*) FROM omni_message WHERE attachment_removed_at IS NOT NULL").ConfigureAwait(true));
+        Assert.Empty(await this.AuditAsync(organization).ConfigureAwait(true));
     }
 
     [Theory]

@@ -221,7 +221,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
             }
 
             List<CustomerFileHolder> holders = [];
-            List<Guid> shown = [];
+            bool visible = false;
             bool pending = false;
             using (NpgsqlCommand list = Command(db, FileDeletionSql.LockCustomerHolders, organizationId.Value, removal.ObjectId))
             {
@@ -232,22 +232,19 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
                     {
                         Guid sender = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) ? Guid.Empty : reader.GetGuid(2);
                         holders.Add(new CustomerFileHolder(reader.GetGuid(0), reader.GetGuid(1), sender));
-                        if (reader.GetBoolean(3))
-                        {
-                            shown.Add(sender);
-                        }
-
+                        visible |= reader.GetBoolean(3);
                         pending |= (DeliveryState)reader.GetInt16(4) == DeliveryState.Pending;
                     }
                 }
             }
 
-            if (shown.Count == 0)
+            if (!visible)
             {
                 return CustomerFileRemovalResult.Refused(FileRemovalStatus.NotFound);
             }
 
-            if (shown.Any(s => s != Guid.Empty && !removal.AllowedSenders.Contains(s)))
+            // A recalled holder counts too: its sender's file goes with the object.
+            if (holders.Any(h => h.SenderMemberId != Guid.Empty && !removal.AllowedSenders.Contains(h.SenderMemberId)))
             {
                 return CustomerFileRemovalResult.Refused(FileRemovalStatus.NotAllowed);
             }
@@ -370,7 +367,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
         }
     }
 
-    // A quick reply keeps its file; a recalled message shows none.
+    // A quick reply keeps its file; a recalled message shows none, but its sender still has to be one the caller may act on.
     private static async Task<FileDeletionCandidate> InspectCustomerFileAsync(
         OrganizationDbSession db,
         OrganizationId organizationId,
@@ -386,6 +383,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
         }
 
         List<FileHolder> holders = [];
+        bool visible = false;
         using (NpgsqlCommand list = Command(db, FileDeletionSql.ListCustomerHolders, organizationId.Value, objectId))
         {
             NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -393,16 +391,14 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
             {
                 while (await reader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    if (reader.GetBoolean(4))
-                    {
-                        Guid sender = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) ? Guid.Empty : reader.GetGuid(2);
-                        holders.Add(new FileHolder(sender, reader.GetBoolean(3)));
-                    }
+                    Guid sender = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) ? Guid.Empty : reader.GetGuid(2);
+                    holders.Add(new FileHolder(sender, reader.GetBoolean(3)));
+                    visible |= reader.GetBoolean(4);
                 }
             }
         }
 
-        return holders.Count > 0
+        return visible
             ? new FileDeletionCandidate(FileDeletionState.Deletable, default, holders)
             : Candidate(FileDeletionState.NotFound);
     }
