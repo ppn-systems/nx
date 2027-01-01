@@ -270,7 +270,7 @@ def accept_notice():
 def close_update_banner():
     """A newer version in the release channel puts a banner over the top row of the list."""
     seen = nodes()
-    if any("Mở trang tải xuống" in (n[1], n[2]) for n in seen):
+    if any(text.startswith("Đã có phiên bản ") for n in seen for text in (n[1], n[2])):
         tap("Đóng")
 
 
