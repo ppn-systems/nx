@@ -1,3 +1,42 @@
+// The line of pages of the frame (.strip) scrolls by itself where it is narrow. The page one is on is brought into view
+// by moving the line alone, never the document.
+(function () {
+    'use strict';
+
+    // A document that cannot be watched (the script tests run one) has no line to scroll either.
+    if (typeof MutationObserver === 'undefined') { return; }
+
+    // The link last brought into view, so that a person who scrolls the line is left alone.
+    var shownLink = null;
+    var queued = false;
+
+    function reveal() {
+        queued = false;
+        var strip = document.querySelector('.strip');
+        var link = strip && strip.querySelector('a[aria-current]');
+        if (!link || link === shownLink || strip.clientWidth === 0) { return; }
+        shownLink = link;
+        var line = strip.getBoundingClientRect();
+        var box = link.getBoundingClientRect();
+        var gutter = parseFloat(window.getComputedStyle(strip).paddingLeft) || 0;
+        if (box.left < line.left + gutter) {
+            strip.scrollLeft += box.left - line.left - gutter;
+        } else if (box.right > line.right - gutter) {
+            strip.scrollLeft += box.right - line.right + gutter;
+        }
+    }
+
+    function queue() {
+        if (!queued) {
+            queued = true;
+            window.requestAnimationFrame(reveal);
+        }
+    }
+
+    new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+    window.addEventListener('resize', function () { shownLink = null; queue(); });
+})();
+
 // Action menus (.menu popovers). The popover API gives the top layer (nothing clips it), Escape and click-outside;
 // this file places the menu under its button, adds arrow keys and closes it once an item is chosen.
 // A .menu with role="dialog" is a panel of fields (the filters of a list), not a menu of acts: focus goes into it, a press

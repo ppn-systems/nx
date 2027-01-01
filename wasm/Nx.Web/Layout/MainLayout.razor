@@ -48,6 +48,8 @@
         NavArea? shown = current ?? (areas.Length == 1 ? areas[0] : null);
         // Whether the strip names the page on screen, so that a narrow screen can leave its title to the screen reader.
         bool named = shown is { Pages.Count: > 1 } && shown.Pages.Any(item => item.Href == path);
+        // What is late or broken, once for the menu and once for the button, from one place.
+        NavAlerts alerts = new(Channels.CanManage ? Channels.AttentionCount : 0, Reminders.Over);
         <div class="@(areas.Length > 1 ? "shell shell--tabbed" : "shell")">
             @if (Session.IsOffline)
             {
@@ -64,48 +66,59 @@
             <header class="nav">
                 <a class="brand" href="@NavItem.For(Session.Can)[0].Href">
                     <BrandMark />
-                    <span id="organization-name" class="brand__name">@(Session.OrganizationName.Length > 0 ? Session.OrganizationName : L["App_Title"])</span>
+                    <span id="organization-name" class="brand__name" title="@Organization">@Organization</span>
                 </a>
                 @if (areas.Length > 1)
                 {
                     <nav class="areas" aria-label="@L["Nav_Label"]">
                         @foreach (NavArea area in areas)
                         {
-                            <a class="@("area area--" + area.Key)" href="@area.Href" aria-current="@(area.Key == current?.Key ? "true" : null)">
-                                <span class="area__glyph" aria-hidden="true"><span class="area__icon"></span></span>
-                                <span>@L[area.LabelKey]</span>
-                                @if (area.Key == "channels" && Channels.AttentionCount > 0)
+                            bool isCurrent = area.Key == current?.Key;
+                            // From 1280 px the open area shows its pages, and its number stands beside the page it is about.
+                            bool open = isCurrent && area.Pages.Count > 1;
+                            <div @key="area.Key" class="area-group">
+                                <a class="@("area area--" + area.Key)" href="@area.Href" aria-current="@(!isCurrent ? null : path == area.Href && !open ? "page" : "true")">
+                                    <span class="area__glyph" aria-hidden="true"><span class="area__icon"></span></span>
+                                    <span>@L[area.LabelKey]</span>
+                                    @if (alerts.Of(area) is > 0 and int waiting)
+                                    {
+                                        <span class="@(open ? "nav__badge nav__badge--folded" : "nav__badge")" aria-label="@L[BadgeKey(area.Pages, alerts)]">@NavAlerts.Text(waiting)</span>
+                                    }
+                                </a>
+                                @if (open)
                                 {
-                                    <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.AttentionCount</span>
+                                    <div class="area-pages">@PageLinks(area, path, alerts)</div>
                                 }
-                                @if (area.Key == "people" && Reminders.Count > 0)
-                                {
-                                    <span class="nav__badge" aria-label="@L["Nav_StaffReminders_Badge"]">@Reminders.Count</span>
-                                }
-                            </a>
+                            </div>
                         }
                     </nav>
                 }
-                @* The markup is in the order of the wide frame: brand, rail, strip, account. *@
+                @* The markup is in the order of the wide frame: brand, menu, strip, button, account. Of the strip and the
+                   pages in the menu one is shown; the other is display: none, so Tab passes it. *@
                 @if (shown is { Pages.Count: > 1 })
                 {
-                    <nav class="strip" aria-label="@L[shown.LabelKey]">
-                        @foreach (NavItem item in shown.Pages)
-                        {
-                            <a href="@item.Href" aria-current="@(path == item.Href || path.StartsWith(item.Href + "/", StringComparison.Ordinal) ? "page" : null)">
-                                @L[item.LabelKey]
-                                @* Without a rail the count of accounts that need a sign-in sits on their page. *@
-                                @if (areas.Length == 1 && item.Href == "channels" && Channels.AttentionCount > 0)
-                                {
-                                    <span class="nav__badge" aria-label="@L["Nav_Channels_Badge"]">@Channels.AttentionCount</span>
-                                }
-                                @if (item.Href == "staff-reminders" && Reminders.Count > 0)
-                                {
-                                    <span class="nav__badge" aria-label="@L["Nav_StaffReminders_Badge"]">@Reminders.Count</span>
-                                }
-                            </a>
-                        }
-                    </nav>
+                    <nav class="strip" aria-label="@L[shown.LabelKey]">@PageLinks(shown, path, alerts)</nav>
+                }
+                @* The overview says the same in its first block. *@
+                @if (alerts.Total > 0 && path != "overview")
+                {
+                    <div class="alerts">
+                        <button id="alerts-button" type="button" class="btn btn--secondary btn--sm alerts__button menu__trigger" popovertarget="alerts-menu">
+                            <span class="btn__glyph btn__glyph--bell" aria-hidden="true"></span>
+                            <span id="alerts-count" role="status">@NavAlerts.Text(alerts.Total)</span>
+                            <span class="alerts__words">@L["Nav_Alerts_Words"]</span>
+                        </button>
+                        <div id="alerts-menu" class="menu" popover>
+                            @if (alerts.Channels > 0)
+                            {
+                                <a id="relogin-notice" class="menu__item" href="channels">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ChannelNotice"].Value, alerts.Channels)</a>
+                            }
+                            @if (alerts.Reminders > 0)
+                            {
+                                <a id="reminder-notice" class="menu__item" href="staff-reminders">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ReminderNotice"].Value, alerts.Reminders)</a>
+                            }
+                        </div>
+                    </div>
                 }
                 <div class="account">
                     <button id="account-menu" type="button" class="account__trigger" popovertarget="account-popover" title="@L["Account_Menu"]">
@@ -125,21 +138,6 @@
                 </div>
             </header>
             <main class="@(named ? "content content--named" : "content")">
-                @* The overview says the same in its first block. *@
-                @if (Channels.CanManage && Channels.AttentionCount > 0 && path != "overview")
-                {
-                    <div id="relogin-notice" class="notice notice--warning" role="alert">
-                        <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ChannelNotice"].Value, Channels.AttentionCount)</span>
-                        <a href="channels">@L["Layout_ChannelNotice_Action"]</a>
-                    </div>
-                }
-                @if (Reminders.Over > 0 && path != "overview" && path != "staff-reminders")
-                {
-                    <div id="reminder-notice" class="notice notice--warning" role="alert">
-                        <span>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ReminderNotice"].Value, Reminders.Over)</span>
-                        <a href="staff-reminders">@L["Layout_ReminderNotice_Action"]</a>
-                    </div>
-                }
                 @Body
             </main>
             <ToastHost />
@@ -150,6 +148,25 @@
 @code {
     private bool _started;
     private readonly ReturnAddress _returnAddress = new();
+
+    private string Organization => Session.OrganizationName.Length > 0 ? Session.OrganizationName : L["App_Title"];
+
+    private static string BadgeKey(IReadOnlyList<NavItem> pages, NavAlerts alerts)
+        => pages.Any(page => page.Href == "channels" && alerts.Channels > 0) ? "Nav_Channels_Badge" : "Nav_StaffReminders_Badge";
+
+    // The pages of an area, drawn in the menu and in the strip.
+    private RenderFragment PageLinks(NavArea area, string path, NavAlerts alerts) => @<text>
+        @foreach (NavItem item in area.Pages)
+        {
+            <a @key="item.Href" href="@item.Href" aria-current="@(path == item.Href || path.StartsWith(item.Href + "/", StringComparison.Ordinal) ? "page" : null)">
+                @L[item.LabelKey]
+                @if (alerts.Of(item.Href) is > 0 and int waiting)
+                {
+                    <span class="nav__badge" aria-label="@L[item.Href == "channels" ? "Nav_Channels_Badge" : "Nav_StaffReminders_Badge"]">@NavAlerts.Text(waiting)</span>
+                }
+            </a>
+        }
+    </text>;
 
     protected override async Task OnInitializedAsync()
     {

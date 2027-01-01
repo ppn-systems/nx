@@ -600,8 +600,8 @@
   <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Who can receive customers could not be read.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Channel accounts</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Channel accounts that need attention</value></data>
-  <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} channel account(s) need attention. Messages with customers through them may not be sent or received.</value></data>
-  <data name="Layout_ChannelNotice_Action" xml:space="preserve"><value>View channel accounts</value></data>
+  <data name="Nav_Alerts_Words" xml:space="preserve"><value>to see to</value></data>
+  <data name="Layout_ChannelNotice" xml:space="preserve"><value>Channel accounts that need attention: {0}</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Add a Zalo account</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Account</value></data>
   <data name="Channels_Col_State" xml:space="preserve"><value>Status</value></data>
@@ -1146,6 +1146,7 @@
   <data name="Role_System_guest" xml:space="preserve"><value>Guest</value></data>
   <data name="Sessions_Revoke_Body" xml:space="preserve"><value>Sign out {0}? Using it again on that device needs a new sign-in.</value></data>
   <data name="Sessions_Revoke_Current" xml:space="preserve"><value>This is the device you are using. Sign out now?</value></data>
+  <data name="Sessions_Total" xml:space="preserve"><value>Devices: {0}</value></data>
   <data name="Toast_SessionRevoked" xml:space="preserve"><value>Device signed out.</value></data>
   <data name="Toast_SessionsEnded" xml:space="preserve"><value>Signed out of every device.</value></data>
   <data name="Toast_MemberRolesSaved" xml:space="preserve"><value>Roles saved.</value></data>
@@ -2118,9 +2119,8 @@
   <data name="Staff_Retention_Error" xml:space="preserve"><value>Enter a number of months from 0 to 1200.</value></data>
   <data name="Staff_Filter_RetentionOver" xml:space="preserve"><value>Term of keeping is over</value></data>
   <data name="Nav_StaffReminders" xml:space="preserve"><value>Reminders</value></data>
-  <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Items to see to</value></data>
-  <data name="Layout_ReminderNotice" xml:space="preserve"><value>Overdue items waiting for you: {0}.</value></data>
-  <data name="Layout_ReminderNotice_Action" xml:space="preserve"><value>See the reminders</value></data>
+  <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Overdue items</value></data>
+  <data name="Layout_ReminderNotice" xml:space="preserve"><value>Overdue staff matters: {0}</value></data>
   <data name="Overview_Item_Contracts" xml:space="preserve"><value>Contracts ending soon or ended: {0}</value></data>
   <data name="Overview_Item_Papers" xml:space="preserve"><value>Papers expiring soon or expired: {0}</value></data>
   <data name="Overview_Item_Retention" xml:space="preserve"><value>Staff details kept past their period: {0}</value></data>
@@ -2443,13 +2443,19 @@
   <data name="Announcements_EndTitle" xml:space="preserve"><value>End the announcement</value></data>
   <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Withdraw the announcement</value></data>
   <data name="Units_DeleteTitle" xml:space="preserve"><value>Delete the group</value></data>
+  <data name="Units_Total" xml:space="preserve"><value>Groups: {0}</value></data>
   <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Archive the step</value></data>
   <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Archive the pipeline</value></data>
   <data name="Roles_DeleteTitle" xml:space="preserve"><value>Delete the role</value></data>
+  <data name="Roles_Total" xml:space="preserve"><value>Roles: {0}</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Delete the quick reply</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Disconnect the channel</value></data>
+  <data name="Channels_Total" xml:space="preserve"><value>Accounts: {0}</value></data>
+  <data name="Channels_TotalAttention" xml:space="preserve"><value>Accounts: {0}, needing attention: {1}</value></data>
   <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Archive the tag</value></data>
+  <data name="Tags_Total" xml:space="preserve"><value>Tags: {0}</value></data>
   <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Delete the proxy</value></data>
+  <data name="Proxy_Total" xml:space="preserve"><value>Proxies: {0}</value></data>
   <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Delete the entry</value></data>
   <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Delete the file</value></data>
 </root>

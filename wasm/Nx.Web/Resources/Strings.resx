@@ -600,8 +600,8 @@
   <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Chưa biết được ai đang nhận khách.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Tài khoản kênh cần xử lý</value></data>
-  <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} tài khoản kênh cần được xử lý. Tin nhắn với khách qua các tài khoản này có thể không gửi hoặc không nhận được.</value></data>
-  <data name="Layout_ChannelNotice_Action" xml:space="preserve"><value>Xem tài khoản kênh</value></data>
+  <data name="Nav_Alerts_Words" xml:space="preserve"><value>mục cần xem</value></data>
+  <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} tài khoản kênh cần được xử lý</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Channels_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
@@ -1146,6 +1146,7 @@
   <data name="Role_System_guest" xml:space="preserve"><value>Khách</value></data>
   <data name="Sessions_Revoke_Body" xml:space="preserve"><value>Đăng xuất {0}? Muốn dùng lại trên thiết bị đó phải đăng nhập lại.</value></data>
   <data name="Sessions_Revoke_Current" xml:space="preserve"><value>Đây là thiết bị bạn đang dùng. Đăng xuất ngay bây giờ?</value></data>
+  <data name="Sessions_Total" xml:space="preserve"><value>{0} thiết bị</value></data>
   <data name="Toast_SessionRevoked" xml:space="preserve"><value>Đã đăng xuất thiết bị.</value></data>
   <data name="Toast_SessionsEnded" xml:space="preserve"><value>Đã đăng xuất mọi thiết bị.</value></data>
   <data name="Toast_MemberRolesSaved" xml:space="preserve"><value>Đã lưu vai trò.</value></data>
@@ -2118,9 +2119,8 @@
   <data name="Staff_Retention_Error" xml:space="preserve"><value>Nhập số tháng từ 0 đến 1200.</value></data>
   <data name="Staff_Filter_RetentionOver" xml:space="preserve"><value>Đã hết thời hạn lưu</value></data>
   <data name="Nav_StaffReminders" xml:space="preserve"><value>Việc cần nhắc</value></data>
-  <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Số việc cần nhắc</value></data>
-  <data name="Layout_ReminderNotice" xml:space="preserve"><value>{0} việc đã quá hạn cần xử lý.</value></data>
-  <data name="Layout_ReminderNotice_Action" xml:space="preserve"><value>Xem việc cần nhắc</value></data>
+  <data name="Nav_StaffReminders_Badge" xml:space="preserve"><value>Số việc đã quá hạn</value></data>
+  <data name="Layout_ReminderNotice" xml:space="preserve"><value>{0} việc nhân sự đã quá hạn</value></data>
   <data name="Overview_Item_Contracts" xml:space="preserve"><value>Hợp đồng sắp hết hạn hoặc đã hết hạn: {0}</value></data>
   <data name="Overview_Item_Papers" xml:space="preserve"><value>Giấy tờ sắp hết hạn hoặc đã hết hạn: {0}</value></data>
   <data name="Overview_Item_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên: {0}</value></data>
@@ -2443,13 +2443,19 @@
   <data name="Announcements_EndTitle" xml:space="preserve"><value>Kết thúc thông báo</value></data>
   <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Rút thông báo</value></data>
   <data name="Units_DeleteTitle" xml:space="preserve"><value>Xóa nhóm</value></data>
+  <data name="Units_Total" xml:space="preserve"><value>{0} nhóm</value></data>
   <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Lưu trữ bước</value></data>
   <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Lưu trữ quy trình</value></data>
   <data name="Roles_DeleteTitle" xml:space="preserve"><value>Xóa vai trò</value></data>
+  <data name="Roles_Total" xml:space="preserve"><value>{0} vai trò</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Xóa câu trả lời nhanh</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Ngắt kết nối kênh</value></data>
+  <data name="Channels_Total" xml:space="preserve"><value>{0} tài khoản</value></data>
+  <data name="Channels_TotalAttention" xml:space="preserve"><value>{0} tài khoản, {1} cần xử lý</value></data>
   <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Lưu trữ thẻ</value></data>
+  <data name="Tags_Total" xml:space="preserve"><value>{0} thẻ</value></data>
   <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Xóa proxy</value></data>
+  <data name="Proxy_Total" xml:space="preserve"><value>{0} proxy</value></data>
   <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Xóa mục</value></data>
   <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Xóa tệp</value></data>
 </root>

@@ -43,10 +43,10 @@ public sealed class StaffReminderPortalTests : CrmHarness
     private FakeStaffRecords _staff = default!;
 
     [Theory]
-    [InlineData(new[] { Read }, false, false)]
-    [InlineData(new[] { Read, Manage }, false, true)]
-    [InlineData(new[] { Read, Manage }, true, true)]
-    public async Task TheMenuCountsWhatIsDue_AndTheNoticeSpeaksOnlyToWhoCanAct(string[] nodes, bool admin, bool noticed)
+    [InlineData(new[] { Read }, false, null)]
+    [InlineData(new[] { Read, Manage }, false, "1")]
+    [InlineData(new[] { Read, Manage }, true, "1")]
+    public async Task TheMenuAndTheButtonCountWhatIsOver_ForWhoCanAct(string[] nodes, bool admin, string? number)
     {
         this.SignsInAsAdmin = admin;
         DomRenderer page = await this.OpenAsync<MainLayout>(nodes, "members", staff =>
@@ -58,9 +58,9 @@ public sealed class StaffReminderPortalTests : CrmHarness
 
         List<DomNode> badges = [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("nav__badge"))];
 
-        Assert.NotEmpty(badges);
-        Assert.All(badges, static b => Assert.Equal("2", b.Text.Trim()));
-        Assert.Equal(noticed, await page.FindAsync(static n => n.Attribute("id") == "reminder-notice").ConfigureAwait(true) is not null);
+        Assert.Equal(number is null, badges.Count == 0);
+        Assert.All(badges, b => Assert.Equal(number, b.Text.Trim()));
+        Assert.Equal(number is not null, await page.FindAsync(static n => n.Attribute("id") == "reminder-notice").ConfigureAwait(true) is not null);
     }
 
     [Theory]
@@ -154,9 +154,9 @@ public sealed class StaffReminderPortalTests : CrmHarness
 
     [Theory]
     [InlineData("members", true)]
-    [InlineData("staff-reminders", false)]
+    [InlineData("staff-reminders", true)]
     [InlineData("overview", false)]
-    public async Task TheNotice_IsNotShownWhereItWouldSayTheSameAgain(string path, bool noticed)
+    public async Task TheNotice_IsInTheListOnEveryPageButTheOverview(string path, bool noticed)
     {
         DomRenderer page = await this.OpenAsync<MainLayout>(
             [Read, Manage], path, static staff => staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Contract, 20261201)).ConfigureAwait(true);
