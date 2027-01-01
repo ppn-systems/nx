@@ -4952,7 +4952,6 @@ function seedCustomerFiles(pg, store, picture, paper) {
 
 async function customerFilesFlow(page, base, store, pg, shots) {
     const { contact, conversation, name } = CUSTOMER_FILES;
-    seedCustomerFiles(pg, store, await drawnScene(page, 31), Buffer.from('%PDF-1.4\n%%EOF\n'));
     await page.goto(`${base}/files`);
     await page.waitForSelector('#files-top', { timeout: 60000 });
     const press = async row => {
@@ -5112,6 +5111,8 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
         !['canh-thu', PICTURE_OWNERS.png, PICTURE_OWNERS.turned, 'hoạt động thử', 'signature='].some(t => kept.includes(t)), kept);
     check('the browser console shows no link', !consoleLines.slice(linesBefore).some(line => line.includes('smoke-801')));
 
+    // Before the deletion: it makes the server read the figures afresh, which it otherwise keeps for a while.
+    seedCustomerFiles(pg, store, await drawnScene(page, 31), Buffer.from('%PDF-1.4\n%%EOF\n'));
     await deleteTwoLibraryFiles(page, shots, pg);
     await customerFilesFlow(page, base, store, pg, shots);
     await context.close();
