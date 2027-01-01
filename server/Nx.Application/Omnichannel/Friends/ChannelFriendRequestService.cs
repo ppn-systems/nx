@@ -200,29 +200,22 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             ChannelFriendRequestPolicy.ExpiryGrace,
             ct);
 
-    private static string ReadDisplayName(string? resultJson)
+    private static string ReadDisplayName(string? payloadJson)
     {
-        if (string.IsNullOrEmpty(resultJson))
+        if (string.IsNullOrEmpty(payloadJson))
         {
             return string.Empty;
         }
 
         try
         {
-            using JsonDocument document = JsonDocument.Parse(resultJson);
-            if (document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("displayName", out JsonElement name)
-                && name.ValueKind == JsonValueKind.String)
-            {
-                return name.GetString() ?? string.Empty;
-            }
+            return JsonSerializer.Deserialize(payloadJson, ConnectorCommandJsonContext.Default.FriendCommandResultPayload)?.DisplayName ?? string.Empty;
         }
         catch (JsonException)
         {
             // An unreadable result simply has no display name.
+            return string.Empty;
         }
-
-        return string.Empty;
     }
 
     private ChannelFriendRequestStarted Refuse(RequestContext context, OpStatus status, ChannelFriendRequestRefusal refusal)
