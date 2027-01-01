@@ -111,6 +111,7 @@ internal static class DeadMemberAllowList
         ["AuthenticationJournal.Count"] = "Tests watch the journal staying bounded through it.",
         ["MemberKey.MemberId"] = "Part of a key: record equality compares it, no code reads it by name.",
         ["MemberKey.OrganizationId"] = "Part of a key: record equality compares it, no code reads it by name.",
+        ["PermissionCheckedByServiceAttribute.Permissions"] = "Documents on a handler what its service checks; the parity test of the handlers reads it.",
         ["ResumeAdmissionGate.Admitted"] = "Tests wait for or watch the resume gate admitting through it.",
         ["ResumeAdmissionGate.Available"] = "Tests wait for or watch the free places of the resume gate through it.",
         ["ResumeAdmissionGate.Denied"] = "Tests wait for or watch the resume gate refusing through it.",

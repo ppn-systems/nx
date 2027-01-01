@@ -124,7 +124,7 @@ public sealed class WireHandlerParityTests
         Assert.True(missing.Length == 0, $"S2C replies never referenced under server/Nx.Handlers: {string.Join(", ", missing)}.");
     }
 
-    // Handlers that deliberately declare no RBAC node, with what protects them instead.
+    // Handlers that deliberately declare no RBAC node on the method, with what protects them instead.
     private static readonly Dictionary<string, string> s_handlersWithoutRbacNode = new(StringComparer.Ordinal)
     {
         ["WireHelloHandlers.HandleWireHelloAsync"] = "Version check before any session exists.",
@@ -132,61 +132,17 @@ public sealed class WireHandlerParityTests
         ["IdentityHandlers.HandleAuthenticateSessionAsync"] = "Pre-authentication: the session token is the credential.",
         ["AnnouncementHandlers.HandleListMyAnnouncementsAsync"] = "Every signed-in member reads what is announced to the whole organization.",
         ["AnnouncementHandlers.HandleDismissAnnouncementAsync"] = "Every signed-in member closes an announcement for their own account only.",
-        ["AnnouncementHandlers.HandleListAnnouncementsAsync"] = "Typed Forbidden reply; AnnouncementService requires organization.announcement.manage.",
-        ["AuditLogHandlers.HandleListAuditLogAsync"] = "Typed Forbidden reply; AuditLogService requires compliance.audit.read.",
-        ["StorageUsageHandlers.HandleRequestStorageUsageAsync"] = "Typed Forbidden reply; StorageUsageService requires organization.settings.manage.",
-        ["StorageUsageHandlers.HandleRequestStorageLevelAsync"] = "Typed Forbidden reply; StorageUsageService requires organization.settings.manage.",
-        ["ChatOverseeHandlers.HandleListOverseeRoomsAsync"] = "Typed Forbidden reply; RoomOverseeService requires compliance.oversee.read.",
-        ["ChatOverseeHandlers.HandleReadOverseeRoomHistoryAsync"] = "Typed Forbidden reply; RoomOverseeService requires compliance.oversee.read.",
-        ["DataSubjectHandlers.HandleCreateDataSubjectRequestAsync"] = "Typed Forbidden reply; DataSubjectService requires the compliance export node, or the erase node and an administrator's rank.",
-        ["MemberAdminHandlers.HandleListMembersForAdminAsync"] = "Typed Forbidden reply; MemberAdminService requires the member administration nodes.",
-        ["MemberAdminHandlers.HandleListMemberDeviceSessionsAsync"] = "Typed Forbidden reply; MemberAdminService requires the session nodes.",
-        ["OrganizationSettingsHandlers.HandleGetOrganizationChatSettingsAsync"] = "Typed Forbidden reply; the service requires organization.settings.manage.",
         ["LocalDataKeyShareHandlers.HandleGetLocalDataKeyShareAsync"] = "Every signed-in member reads their own value; the database is asked whether they may.",
         ["PrivacyNoticeHandlers.HandleGetPrivacyNoticeStatusAsync"] = "Every signed-in member reads their own acknowledgement.",
         ["PrivacyNoticeHandlers.HandleAcknowledgePrivacyNoticeAsync"] = "Every signed-in member records their own acknowledgement.",
-        ["DataSubjectHandlers.HandleListDataSubjectRequestsAsync"] = "Typed Forbidden reply; DataSubjectService requires a compliance export or erase node.",
-        ["DataSubjectHandlers.HandleGetDataSubjectExportDownloadAsync"] = "Typed Forbidden reply; DataSubjectService requires the compliance export node.",
         ["ChatMessageActionHandlers.HandleRecallMessageAsync"] = "RoomMessageActionService chooses between own-message and room moderation rights.",
         ["ChatReactionHandlers.HandleRemoveReactionAsync"] = "Removes only the caller's own reaction, after a room membership check.",
         ["OmnichannelContactHandlers.HandleGetContactAsync"] = "ContactService requires the conversation read node and contact visibility.",
         ["OmnichannelContactHandlers.HandleListPhoneDuplicatesAsync"] = "ContactService requires the conversation read node and contact visibility.",
-        ["OmnichannelFollowUpHandlers.HandleGetAsync"] = "Typed Forbidden reply; FollowUpService requires the conversation read node and contact visibility.",
-        ["OmnichannelFollowUpHandlers.HandleSetForContactAsync"] = "Typed Forbidden reply; FollowUpService requires the conversation handle node and contact visibility.",
-        ["OmnichannelFollowUpHandlers.HandleSetAsync"] = "Typed Forbidden reply; FollowUpService requires the conversation handle node and contact visibility.",
-        ["OmnichannelFollowUpHandlers.HandleFinishAsync"] = "Typed Forbidden reply; FollowUpService requires the conversation handle node and contact visibility.",
-        ["OmnichannelInboxFilterHandlers.HandleListAsync"] = "Typed Forbidden reply; InboxFilterService requires the conversation read node; the statement applies conversation visibility.",
-        ["OmnichannelInboxFilterHandlers.HandleCountsAsync"] = "Typed Forbidden reply; InboxFilterService requires the conversation read node; the statement applies conversation visibility.",
-        ["OmnichannelCustomerHandlers.HandleListAsync"] = "Typed Forbidden reply; CustomerListService requires the conversation read node; the statement applies contact visibility.",
-        ["OmnichannelCustomerHandlers.HandleListClosedAsync"] = "Typed Forbidden reply; CustomerListService requires the conversation read node; the statement applies contact visibility.",
-        ["OmnichannelCustomerHandlers.HandleTotalsAsync"] = "Typed Forbidden reply; CustomerListService requires the conversation read node; the statement applies contact visibility.",
-        ["OmnichannelCustomerBookHandlers.HandleListAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation read node; the statement applies contact visibility.",
-        ["OmnichannelCustomerBookHandlers.HandleCreateAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation handle node.",
-        ["OmnichannelCustomerBookHandlers.HandleGetDetailsAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation read node and contact visibility.",
-        ["OmnichannelCustomerBookHandlers.HandleSetDetailsAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation handle node and contact visibility.",
-        ["OmnichannelCustomerBookHandlers.HandleImportAsync"] = "Typed Forbidden reply; CustomerBookService requires the conversation assign node.",
-        ["OmnichannelCustomerBookHandlers.HandleExportAsync"] = "Typed Forbidden reply; CustomerBookService requires the compliance export and conversation assign nodes.",
         ["OmnichannelFriendRequestHandlers.HandleFindChannelFriendByPhoneAsync"] = "ChannelFriendRequestService requires the friend request node.",
         ["OmnichannelFriendRequestHandlers.HandleSendChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
         ["OmnichannelFriendRequestHandlers.HandleUndoChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
         ["OmnichannelFriendRequestHandlers.HandleGetChannelFriendRequestAsync"] = "ChannelFriendRequestService requires the friend request node.",
-        ["FileLibraryHandlers.HandleListLibraryFilesAsync"] = "Typed Forbidden reply; FileLibraryService requires compliance.file.read.",
-        ["FileLibraryHandlers.HandleRequestLibraryFiguresAsync"] = "Typed Forbidden reply; FileLibraryService requires compliance.file.read.",
-        ["FileLibraryHandlers.HandleRequestLibraryLinksAsync"] = "Typed Forbidden reply; FileLibraryService requires compliance.file.read.",
-        ["FileDeletionHandlers.HandleDeleteLibraryFilesAsync"] = "Typed Forbidden reply; FileDeletionService requires compliance.file.read and compliance.file.delete.",
-        ["StaffFileHandlers.HandleListStaffFilesAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read.",
-        ["StaffFileHandlers.HandleRequestStaffFileUploadAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and manage.",
-        ["StaffFileHandlers.HandleCompleteStaffFileUploadAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and manage.",
-        ["StaffFileHandlers.HandleOpenStaffFileAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and reveal.",
-        ["StaffFileHandlers.HandleDownloadStaffFileAsync"] = "Typed Forbidden reply; StaffFileService requires staff.record.read and reveal.",
-        ["StaffRecordHandlers.HandleCountStaffRemindersAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
-        ["StaffRecordHandlers.HandleListStaffRemindersAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
-        ["StaffRecordHandlers.HandleGetStaffRecordAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
-        ["StaffRecordHandlers.HandleRevealStaffValueAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read and staff.record.reveal.",
-        ["StaffRecordHandlers.HandleGetStaffRetentionAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read.",
-        ["StaffRecordHandlers.HandleListPeopleAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read or organization.member.read and decides per caller what is shown of records and accounts.",
-        ["StaffRecordHandlers.HandleEnsureStaffRecordAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read, manage and organization.member.read.",
-        ["StaffRecordHandlers.HandleMergeStaffRecordsAsync"] = "Typed Forbidden reply; StaffRecordService requires staff.record.read, manage and an administrator's rank.",
     };
 
     [Fact]
@@ -205,12 +161,27 @@ public sealed class WireHandlerParityTests
                 problems.Add($"{name}: missing [PacketPermission].");
             }
 
-            if (method.GetCustomAttribute<RequirePermissionAttribute>() is null)
+            bool enforced = method.GetCustomAttribute<RequirePermissionAttribute>() is not null;
+            PermissionCheckedByServiceAttribute? checkedByService = method.GetCustomAttribute<PermissionCheckedByServiceAttribute>();
+            if (checkedByService is not null)
+            {
+                if (enforced)
+                {
+                    problems.Add($"{name}: both [RequirePermission] and [PermissionCheckedByService]; keep one.");
+                }
+
+                if (checkedByService.Permissions.Length == 0)
+                {
+                    problems.Add($"{name}: [PermissionCheckedByService] names no node.");
+                }
+            }
+
+            if (!enforced && checkedByService is null)
             {
                 _ = withoutNode.Add(name);
                 if (!s_handlersWithoutRbacNode.ContainsKey(name))
                 {
-                    problems.Add($"{name}: missing [RequirePermission] and not on the allow-list.");
+                    problems.Add($"{name}: missing [RequirePermission] or [PermissionCheckedByService], and not on the allow-list.");
                 }
             }
         }

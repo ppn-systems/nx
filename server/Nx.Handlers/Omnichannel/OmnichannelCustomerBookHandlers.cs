@@ -10,7 +10,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Contracts.Omnichannel.Customers.S2C;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Omnichannel;
@@ -40,6 +42,7 @@ public sealed class OmnichannelCustomerBookHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleListAsync(IPacketContext<ListCustomerBook> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -69,6 +72,7 @@ public sealed class OmnichannelCustomerBookHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(10, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationHandle)]
     public ValueTask HandleCreateAsync(IPacketContext<CreateCustomer> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -96,6 +100,7 @@ public sealed class OmnichannelCustomerBookHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(15_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationAssign)]
     public ValueTask HandleImportAsync(IPacketContext<ImportCustomers> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -120,6 +125,7 @@ public sealed class OmnichannelCustomerBookHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(15_000)]
+    [PermissionCheckedByService(Permissions.ComplianceExport, Permissions.OmnichannelConversationAssign)]
     public ValueTask HandleExportAsync(IPacketContext<ExportCustomers> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -147,6 +153,7 @@ public sealed class OmnichannelCustomerBookHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleGetDetailsAsync(IPacketContext<GetCustomerDetails> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -170,6 +177,7 @@ public sealed class OmnichannelCustomerBookHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationHandle)]
     public ValueTask HandleSetDetailsAsync(IPacketContext<SetCustomerDetails> context)
     {
         ArgumentNullException.ThrowIfNull(context);

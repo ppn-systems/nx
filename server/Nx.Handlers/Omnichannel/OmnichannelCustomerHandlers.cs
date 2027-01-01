@@ -12,7 +12,9 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Contracts.Omnichannel.Customers.S2C;
 using Nx.Contracts.Omnichannel.Deals;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Omnichannel;
@@ -42,6 +44,7 @@ public sealed class OmnichannelCustomerHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleListAsync(IPacketContext<ListCustomers> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -68,6 +71,7 @@ public sealed class OmnichannelCustomerHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleTotalsAsync(IPacketContext<GetCustomerTotals> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -100,6 +104,7 @@ public sealed class OmnichannelCustomerHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleListClosedAsync(IPacketContext<ListClosedDeals> context)
     {
         ArgumentNullException.ThrowIfNull(context);
