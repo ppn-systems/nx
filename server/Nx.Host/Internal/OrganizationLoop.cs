@@ -15,11 +15,11 @@ internal static class OrganizationLoop
 {
     internal static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
 
-    public static async Task RunAsync(TimeProvider time, Func<CancellationToken, Task> pass, CancellationToken ct)
+    public static async Task RunAsync(TimeProvider time, TimeSpan interval, Func<CancellationToken, Task> pass, CancellationToken ct)
     {
         try
         {
-            using PeriodicTimer timer = new(Interval, time);
+            using PeriodicTimer timer = new(interval, time);
             do
             {
                 await pass(ct).ConfigureAwait(false);
