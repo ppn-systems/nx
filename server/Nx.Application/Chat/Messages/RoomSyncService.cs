@@ -33,7 +33,7 @@ public sealed class RoomSyncService : IRoomSyncService
     private readonly IRoomTimelineStore _timelineStore;
     private readonly IRoomStore _roomStore;
     private readonly IMemberDirectoryReader _memberDirectory;
-    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IConnectionGroupMembership _realtimeGroups;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="RoomSyncService"/>.</summary>
@@ -41,7 +41,7 @@ public sealed class RoomSyncService : IRoomSyncService
         IRoomAccessStore roomAccessStore,
         IRoomTimelineStore timelineStore,
         IMemberDirectoryReader memberDirectory,
-        IRealtimeGroupManager realtimeGroups,
+        IConnectionGroupMembership realtimeGroups,
         TimeProvider time,
         IRoomStore roomStore)
     {

@@ -13,7 +13,7 @@ namespace Nx.Abstractions.Chat.Contacts;
 /// Segregated application service managing intra-organization contacts, friend requests,
 /// group invitations, and stranger direct-messaging privacy.
 /// </summary>
-public interface IContactRelationshipService
+public interface IFriendshipService
 {
     /// <summary>Synchronizes the caller's contacts, friend requests, group invitations, and privacy flag.</summary>
     Task<SyncContactsResult> SyncContactsAsync(RequestContext context, CancellationToken ct = default);

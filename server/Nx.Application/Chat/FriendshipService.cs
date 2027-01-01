@@ -25,7 +25,7 @@ namespace Nx.Application.Chat;
 /// Application service managing intra-organization contacts, friend requests,
 /// room-invitation delegation, and stranger direct-messaging privacy.
 /// </summary>
-public sealed class ContactRelationshipService : IContactRelationshipService
+public sealed class FriendshipService : IFriendshipService
 {
     private readonly IFriendshipStore _friendshipStore;
     private readonly IDirectMessagePolicyStore _directMessagePolicyStore;
@@ -35,8 +35,8 @@ public sealed class ContactRelationshipService : IContactRelationshipService
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly TimeProvider _time;
 
-    /// <summary>Initializes a new <see cref="ContactRelationshipService"/>.</summary>
-    public ContactRelationshipService(
+    /// <summary>Initializes a new <see cref="FriendshipService"/>.</summary>
+    public FriendshipService(
         IFriendshipStore friendshipStore,
         IDirectMessagePolicyStore directMessagePolicyStore,
         IRoomInvitationStore invitationStore,
@@ -105,12 +105,12 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         string source,
         CancellationToken ct = default)
     {
-        if (!ContactDomainPolicy.IsValidPeer(context.MemberId, targetMemberId))
+        if (!FriendshipPolicy.IsValidPeer(context.MemberId, targetMemberId))
         {
             return new SendFriendRequestResult { Status = OpStatus.Invalid };
         }
 
-        if (!ContactDomainPolicy.TryNormalizeRequestMetadata(
+        if (!FriendshipPolicy.TryNormalizeRequestMetadata(
             greeting,
             source,
             out string normalizedGreeting,
@@ -260,7 +260,7 @@ public sealed class ContactRelationshipService : IContactRelationshipService
         MemberId peerMemberId,
         CancellationToken ct = default)
     {
-        if (!ContactDomainPolicy.IsValidPeer(context.MemberId, peerMemberId))
+        if (!FriendshipPolicy.IsValidPeer(context.MemberId, peerMemberId))
         {
             return OpStatus.Invalid;
         }

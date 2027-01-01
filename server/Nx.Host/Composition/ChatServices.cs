@@ -41,8 +41,8 @@ internal sealed record ChatServices
     /// <summary>Gets the room board service.</summary>
     public required IRoomBoardService Board { get; init; }
 
-    /// <summary>Gets the contact relationship service.</summary>
-    public required IContactRelationshipService Contacts { get; init; }
+    /// <summary>Gets the friendship service.</summary>
+    public required IFriendshipService Contacts { get; init; }
 
     /// <summary>Gets the room oversee service.</summary>
     public required IRoomOverseeService Oversee { get; init; }

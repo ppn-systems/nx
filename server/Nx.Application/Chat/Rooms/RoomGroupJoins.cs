@@ -17,7 +17,7 @@ namespace Nx.Application.Chat.Rooms;
 internal static class RoomGroupJoins
 {
     public static async Task JoinRoomsAndSettleAsync(
-        this IRealtimeGroupManager groups,
+        this IConnectionGroupMembership groups,
         IRoomGroupWatch watch,
         IRoomStore rooms,
         ulong connectionKey,
@@ -37,7 +37,7 @@ internal static class RoomGroupJoins
     }
 
     public static async Task AddMemberAndSettleAsync(
-        this IRealtimeGroupManager groups,
+        this IConnectionGroupMembership groups,
         IRoomGroupWatch watch,
         IRoomStore rooms,
         OrganizationId organizationId,

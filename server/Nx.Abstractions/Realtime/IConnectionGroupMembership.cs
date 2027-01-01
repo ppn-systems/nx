@@ -12,7 +12,7 @@ namespace Nx.Abstractions.Realtime;
 /// <summary>
 /// Segregated realtime port managing connection-to-organization, member, and room group memberships.
 /// </summary>
-public interface IRealtimeGroupManager
+public interface IConnectionGroupMembership
 {
     /// <summary>
     /// Starts recording the room group removals of one member, in memory. A caller that joins the member to rooms it read
@@ -59,7 +59,7 @@ public interface IRealtimeGroupManager
         CancellationToken ct = default);
 }
 
-/// <summary>The room group removals of one member since <see cref="IRealtimeGroupManager.WatchMemberRooms"/>.</summary>
+/// <summary>The room group removals of one member since <see cref="IConnectionGroupMembership.WatchMemberRooms"/>.</summary>
 public interface IRoomGroupWatch : IDisposable
 {
     /// <summary>

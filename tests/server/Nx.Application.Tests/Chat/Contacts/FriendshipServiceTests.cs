@@ -34,7 +34,7 @@ using Xunit;
 
 namespace Nx.Application.Tests.Chat.Contacts;
 
-public sealed class ContactRelationshipServiceTests
+public sealed class FriendshipServiceTests
 {
     [Fact]
     public async Task Contacts_FriendLifecycle_MutualAutoAccept_AndStrangerPrivacyEnforcement()

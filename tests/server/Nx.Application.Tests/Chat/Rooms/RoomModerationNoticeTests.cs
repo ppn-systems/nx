@@ -42,7 +42,7 @@ public sealed class RoomModerationNoticeTests : IDisposable
     private readonly CancellationTokenSource _request = new();
     private readonly IRoomStore _rooms = Substitute.For<IRoomStore>();
     private readonly IRoomModerationStore _moderation = Substitute.For<IRoomModerationStore>();
-    private readonly IRealtimeGroupManager _groups = Substitute.For<IRealtimeGroupManager>();
+    private readonly IConnectionGroupMembership _groups = Substitute.For<IConnectionGroupMembership>();
     private readonly IChatRealtimeNotifier _notifier = Substitute.For<IChatRealtimeNotifier>();
 
     public RoomModerationNoticeTests() => _chat = new InMemoryChatStore(_time, _identity);

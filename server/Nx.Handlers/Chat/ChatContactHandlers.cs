@@ -24,10 +24,10 @@ namespace Nx.Handlers.Chat;
 [PacketHandler("Nx.Chat.Contacts")]
 public sealed class ChatContactHandlers
 {
-    private readonly IContactRelationshipService _contacts;
+    private readonly IFriendshipService _contacts;
     private readonly ConnectionRegistry _registry;
 
-    internal ChatContactHandlers(IContactRelationshipService contacts, ConnectionRegistry registry)
+    internal ChatContactHandlers(IFriendshipService contacts, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(contacts);
         ArgumentNullException.ThrowIfNull(registry);
@@ -46,7 +46,7 @@ public sealed class ChatContactHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<SyncContacts, SyncContactsReply, IContactRelationshipService, SyncContactsResult>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SyncContacts, SyncContactsReply, IFriendshipService, SyncContactsResult>(
             context,
             _registry,
             _contacts,
@@ -85,7 +85,7 @@ public sealed class ChatContactHandlers
         MemberId targetMemberId = new(context.Packet.TargetMemberId);
         string greeting = context.Packet.Greeting;
         string source = FriendRequestSourceNames.ToName(context.Packet.Source);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<SendFriendRequest, SendFriendRequestReply, (IContactRelationshipService Contacts, MemberId TargetMemberId, string Greeting, string Source), SendFriendRequestResult>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<SendFriendRequest, SendFriendRequestReply, (IFriendshipService Contacts, MemberId TargetMemberId, string Greeting, string Source), SendFriendRequestResult>(
             context,
             _registry,
             (_contacts, targetMemberId, greeting, source),

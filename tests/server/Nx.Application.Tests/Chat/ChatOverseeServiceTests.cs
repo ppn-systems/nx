@@ -325,7 +325,7 @@ public sealed class ChatOverseeServiceTests
         Assert.Equal(baseline, _realtime.Calls);
         Assert.DoesNotContain(
             typeof(RoomOverseeService).GetConstructors().Single().GetParameters(),
-            static p => p.ParameterType == typeof(IRealtimePublisher) || p.ParameterType == typeof(IRealtimeGroupManager));
+            static p => p.ParameterType == typeof(IRealtimePublisher) || p.ParameterType == typeof(IConnectionGroupMembership));
     }
 
     [Fact]

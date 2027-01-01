@@ -8,7 +8,7 @@ namespace Nx.Domain.Chat.Contacts;
 /// <summary>
 /// Pure validation and normalization rules for intra-organization contacts and friend requests.
 /// </summary>
-public static class ContactDomainPolicy
+public static class FriendshipPolicy
 {
     /// <summary>Maximum allowed friend request greeting length in UTF-16 characters.</summary>
     public const int MaxGreetingLength = 300;

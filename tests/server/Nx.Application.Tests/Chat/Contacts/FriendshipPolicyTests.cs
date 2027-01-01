@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Nx.Application.Tests.Chat.Contacts;
 
-public sealed class ContactDomainPolicyTests
+public sealed class FriendshipPolicyTests
 {
     private static readonly MemberId s_caller = MemberId.NewVersion7();
 
@@ -27,7 +27,7 @@ public sealed class ContactDomainPolicyTests
     [MemberData(nameof(RequestMetadata))]
     public void TryNormalizeRequestMetadata_TrimsAndBoundsBothFields(string? greeting, string? source, string? expectedGreeting, string expectedSource)
     {
-        bool ok = ContactDomainPolicy.TryNormalizeRequestMetadata(greeting, source, out string normalized, out string normalizedSource);
+        bool ok = FriendshipPolicy.TryNormalizeRequestMetadata(greeting, source, out string normalized, out string normalizedSource);
 
         Assert.Equal(expectedGreeting is not null, ok);
         if (ok)
@@ -49,6 +49,6 @@ public sealed class ContactDomainPolicyTests
             _ => default,
         };
 
-        Assert.Equal(expected, ContactDomainPolicy.IsValidPeer(s_caller, peer));
+        Assert.Equal(expected, FriendshipPolicy.IsValidPeer(s_caller, peer));
     }
 }

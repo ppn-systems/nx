@@ -36,7 +36,7 @@ public sealed class IdentityHandlers
 {
     private readonly IIdentitySessionService _identityService;
     private readonly ConnectionRegistry _registry;
-    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IConnectionGroupMembership _realtimeGroups;
     private readonly IConnectionRoomBinder? _roomBinder;
 
     // Shared immutable outcomes for the "connection already bound / no connection state" rejections,
@@ -57,7 +57,7 @@ public sealed class IdentityHandlers
     internal IdentityHandlers(
         IIdentitySessionService identityService,
         ConnectionRegistry registry,
-        IRealtimeGroupManager realtimeGroups,
+        IConnectionGroupMembership realtimeGroups,
         IConnectionRoomBinder? roomBinder = null)
     {
         ArgumentNullException.ThrowIfNull(identityService);

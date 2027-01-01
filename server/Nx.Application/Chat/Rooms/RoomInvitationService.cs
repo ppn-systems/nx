@@ -28,7 +28,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IMemberDirectoryReader _memberDirectory;
-    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IConnectionGroupMembership _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly TimeProvider _time;
 
@@ -38,7 +38,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         IRoomStore roomStore,
         IRoomAccessStore roomAccessStore,
         IMemberDirectoryReader memberDirectory,
-        IRealtimeGroupManager realtimeGroups,
+        IConnectionGroupMembership realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time)
     {
@@ -65,7 +65,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         MemberId inviteeMemberId,
         CancellationToken ct = default)
     {
-        if (roomId.IsEmpty || !ContactDomainPolicy.IsValidPeer(context.MemberId, inviteeMemberId))
+        if (roomId.IsEmpty || !FriendshipPolicy.IsValidPeer(context.MemberId, inviteeMemberId))
         {
             return OpStatus.Invalid;
         }

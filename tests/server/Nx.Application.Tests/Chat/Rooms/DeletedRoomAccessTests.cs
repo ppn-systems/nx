@@ -108,7 +108,7 @@ public sealed class DeletedRoomAccessTests
         RequestContext owner = this.Context(_owner);
         return new(StringComparer.Ordinal)
         {
-            ["IContactRelationshipService.SendRoomInvitationAsync"] = s => _services.SendRoomInvitationAsync(owner, s.Room, _newcomer),
+            ["IFriendshipService.SendRoomInvitationAsync"] = s => _services.SendRoomInvitationAsync(owner, s.Room, _newcomer),
             ["IRoomInvitationService.SendRoomInvitationAsync"] = s => _services.SendRoomInvitationAsync(owner, s.Room, _newcomer),
             ["IConversationLabelService.SetRoomLabelsAsync"] = s => _services.SetRoomLabelsAsync(owner, s.Room, []),
             ["IRoomAdministrationService.ListMembersAsync"] = async s => (await _administration.ListMembersAsync(owner, s.Room, string.Empty, default, default, 50).ConfigureAwait(false)).Status,

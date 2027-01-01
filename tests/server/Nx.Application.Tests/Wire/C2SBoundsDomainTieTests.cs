@@ -108,7 +108,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("CreateChannel.Name", CreateChannel.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
         rows.Add("CreateChannel.Topic", CreateChannel.MaxTopic, ChatDomainPolicy.MaxRoomTopicLength, true);
         rows.Add("SearchRoomMessages.Query", SearchRoomMessages.MaxQuery, ChatDomainPolicy.MaxSearchQueryLength, true);
-        rows.Add("SendFriendRequest.Greeting", SendFriendRequest.MaxGreeting, ContactDomainPolicy.MaxGreetingLength, true);
+        rows.Add("SendFriendRequest.Greeting", SendFriendRequest.MaxGreeting, FriendshipPolicy.MaxGreetingLength, true);
         rows.Add("UpdateRoomProfile.Name", UpdateRoomProfile.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
         rows.Add("UpdateRoomProfile.Topic", UpdateRoomProfile.MaxTopic, ChatDomainPolicy.MaxRoomTopicLength, true);
         rows.Add("UpsertConversationLabel.Name", UpsertConversationLabel.MaxName, ChatDomainPolicy.MaxLabelNameLength, true);
