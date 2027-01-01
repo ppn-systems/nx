@@ -46,19 +46,19 @@ public static class ReleaseDecision
     }
 
     /// <summary>
-    /// Offers the manifest's release when it has an artifact for this device and is newer than <paramref name="currentVersion"/>.
+    /// Offers the manifest's release when it is for this device and newer than <paramref name="currentVersion"/>.
     /// The offer is mandatory below the minimum supported version or after the server refused this wire version.
     /// </summary>
     public static AppUpdateSnapshot Evaluate(
         ReleaseChannelManifest manifest,
-        ReleaseArtifactEntry? artifact,
+        bool isForThisDevice,
         string currentVersion,
         bool protocolMismatch,
         bool canAutoInstall)
     {
         ArgumentNullException.ThrowIfNull(manifest);
         bool currentParsed = ReleaseVersion.TryParse(currentVersion, out ReleaseVersion current);
-        bool isNewer = artifact is not null
+        bool isNewer = isForThisDevice
             && currentParsed
             && ReleaseVersion.TryParse(manifest.Version, out ReleaseVersion remote)
             && remote > current;

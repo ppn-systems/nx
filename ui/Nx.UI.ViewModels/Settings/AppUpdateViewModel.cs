@@ -35,10 +35,10 @@ public sealed partial class AppUpdateViewModel : ObservableObject, IDisposable
     [NotifyPropertyChangedFor(nameof(BannerMessage))]
     [NotifyPropertyChangedFor(nameof(IsCheckVisible))]
     [NotifyPropertyChangedFor(nameof(IsDownloadVisible))]
-    [NotifyPropertyChangedFor(nameof(IsOpenDownloadVisible))]
     [NotifyPropertyChangedFor(nameof(IsDownloading))]
     [NotifyPropertyChangedFor(nameof(IsRestartVisible))]
     [NotifyPropertyChangedFor(nameof(IsBannerVisible))]
+    [NotifyPropertyChangedFor(nameof(IsBannerActionVisible))]
     [NotifyPropertyChangedFor(nameof(BannerActionLabel))]
     [NotifyPropertyChangedFor(nameof(HasReleaseNotes))]
     public partial AppUpdateSnapshot Snapshot { get; set; }
@@ -92,10 +92,11 @@ public sealed partial class AppUpdateViewModel : ObservableObject, IDisposable
             _loc.SettingsUpdateDownloadingFormat,
             (int)Math.Round(this.Snapshot.DownloadProgress * 100d)),
         AppUpdateStatus.ReadyToInstall => _loc.UpdateBannerReady,
+        AppUpdateStatus.Failed when this.Snapshot.ErrorMessage is null => _loc.SettingsUpdateCheckFailed,
         AppUpdateStatus.Failed => string.Format(
             CultureInfo.CurrentCulture,
             _loc.SettingsUpdateFailedFormat,
-            this.Snapshot.ErrorMessage ?? string.Empty),
+            this.Snapshot.ErrorMessage),
         AppUpdateStatus.Idle => string.Empty,
         _ => string.Empty,
     };
@@ -104,47 +105,46 @@ public sealed partial class AppUpdateViewModel : ObservableObject, IDisposable
     public string BannerMessage => this.Snapshot.Status switch
     {
         AppUpdateStatus.ReadyToInstall => _loc.UpdateBannerReady,
-        AppUpdateStatus.Available when this.Snapshot.IsMandatory => _loc.UpdateBannerMandatory,
+        AppUpdateStatus.Available when this.Snapshot.IsMandatory && this.Snapshot.CanAutoInstall => _loc.UpdateBannerMandatory,
         AppUpdateStatus.Available => string.Format(
             CultureInfo.CurrentCulture,
-            _loc.UpdateBannerAvailableFormat,
+            this.Snapshot.CanAutoInstall ? _loc.UpdateBannerAvailableFormat
+                : this.Snapshot.IsMandatory ? _loc.UpdateBannerPhoneMandatoryFormat
+                : _loc.UpdateBannerPhoneAvailableFormat,
             this.Snapshot.AvailableVersion ?? string.Empty),
         AppUpdateStatus.Idle or AppUpdateStatus.Checking or AppUpdateStatus.UpToDate or AppUpdateStatus.Downloading or AppUpdateStatus.Failed => string.Empty,
         _ => string.Empty,
     };
 
-    /// <summary>Primary action button text on the shell banner.</summary>
-    public string BannerActionLabel => this.Snapshot.Status switch
-    {
-        AppUpdateStatus.ReadyToInstall => _loc.SettingsUpdateRestartButton,
-        AppUpdateStatus.Available when this.Snapshot.CanAutoInstall => _loc.SettingsUpdateDownloadButton,
-        AppUpdateStatus.Available => _loc.SettingsUpdateOpenDownloadButton,
-        AppUpdateStatus.Idle or AppUpdateStatus.Checking or AppUpdateStatus.UpToDate or AppUpdateStatus.Downloading or AppUpdateStatus.Failed => _loc.SettingsUpdateCheckButton,
-        _ => _loc.SettingsUpdateCheckButton,
-    };
+    /// <summary>Text of the action button on the shell banner: restart into a downloaded release, else download it.</summary>
+    public string BannerActionLabel => this.Snapshot.Status == AppUpdateStatus.ReadyToInstall
+        ? _loc.SettingsUpdateRestartButton
+        : _loc.SettingsUpdateDownloadButton;
 
     /// <summary>Where the notes of the offered version can be read, or <see langword="null"/>.</summary>
-    public string? ReleaseNotesUrl => this.Snapshot.Status is AppUpdateStatus.Available or AppUpdateStatus.ReadyToInstall
+    public string? ReleaseNotesUrl => this.Snapshot.CanAutoInstall
+        && this.Snapshot.Status is AppUpdateStatus.Available or AppUpdateStatus.ReadyToInstall
         ? this.Snapshot.ReleaseNotesUrl
         : null;
 
     /// <summary>Whether there are notes to open.</summary>
     public bool HasReleaseNotes => !string.IsNullOrWhiteSpace(this.ReleaseNotesUrl);
 
-    /// <summary>Whether the "Check for updates" button is visible.</summary>
-    public bool IsCheckVisible => this.Snapshot.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
+    /// <summary>Whether the "Check for updates" button is visible: also beside a version the app cannot install itself.</summary>
+    public bool IsCheckVisible => this.Snapshot.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed
+        || (this.Snapshot.Status == AppUpdateStatus.Available && !this.Snapshot.CanAutoInstall);
 
     /// <summary>Whether the in-app download button is visible (Windows desktop).</summary>
     public bool IsDownloadVisible => this.Snapshot.Status == AppUpdateStatus.Available && this.Snapshot.CanAutoInstall;
-
-    /// <summary>Whether the browser download button is visible (Android).</summary>
-    public bool IsOpenDownloadVisible => this.Snapshot.Status == AppUpdateStatus.Available && !this.Snapshot.CanAutoInstall;
 
     /// <summary>Whether a download is in progress.</summary>
     public bool IsDownloading => this.Snapshot.Status == AppUpdateStatus.Downloading;
 
     /// <summary>Whether the staged update is verified and ready to install on restart.</summary>
     public bool IsRestartVisible => this.Snapshot.Status == AppUpdateStatus.ReadyToInstall && this.Snapshot.CanAutoInstall;
+
+    /// <summary>Whether the banner has a button that does something with the release.</summary>
+    public bool IsBannerActionVisible => this.IsDownloadVisible || this.IsRestartVisible;
 
     /// <summary>Whether the shell update banner should be displayed.</summary>
     public bool IsBannerVisible =>
@@ -155,7 +155,7 @@ public sealed partial class AppUpdateViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public Task CheckForUpdatesAsync() => _updateService.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None);
 
-    /// <summary>Downloads the update package (or opens the verified browser link on Android).</summary>
+    /// <summary>Downloads the update package.</summary>
     [RelayCommand]
     public Task DownloadUpdateAsync() => _updateService.DownloadUpdateAsync(CancellationToken.None);
 
