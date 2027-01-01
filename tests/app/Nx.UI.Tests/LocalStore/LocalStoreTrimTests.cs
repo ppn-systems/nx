@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -209,18 +210,22 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ATrimThatFails_DoesNotKeepTheStoreOpen()
+    public async Task ATrimThatFails_StillClosesTheEngineAndZeroesTheKey()
     {
-        Guid room = await this.SeedRoomAsync(1500).ConfigureAwait(true);
-        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        byte[] key = [.. Enumerable.Range(1, 32).Select(static n => (byte)n)];
+        Guid room = await this.SeedRoomAsync(1500, key).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenAsync(key).ConfigureAwait(true);
+        byte[] held = (byte[])typeof(DiskLocalWorkspaceStore).GetField("_key", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(store)!;
         store.TrimBatchDone = static _ => throw new NotSupportedException("Invented failure.");
 
         _time.Advance(DiskLocalWorkspaceStore.TrimDelay);
         _ = await Assert.ThrowsAsync<NotSupportedException>(() => store.Trimming.WaitAsync(s_patience)).ConfigureAwait(true);
         await store.DisposeAsync().AsTask().WaitAsync(s_patience).ConfigureAwait(true);
 
+        Assert.All(held, static b => Assert.Equal(0, b));
+
         // The folder opens again: the engine let go of it.
-        DiskLocalWorkspaceStore next = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore next = await this.OpenAsync(key).ConfigureAwait(true);
         await using (next.ConfigureAwait(true))
         {
             Assert.NotEmpty(await next.GetRoomSeqsAsync(room).ConfigureAwait(true));
@@ -295,19 +300,19 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
         Assert.Equal(Keep + 10, (await StoreProbe.RowsAsync<MessageRow>(next).ConfigureAwait(true)).Count);
     }
 
-    private async Task<Guid> SeedRoomAsync(int count)
+    private async Task<Guid> SeedRoomAsync(int count, byte[]? key = null)
     {
         ConversationRoomItem room = Room(WorkspaceSection.InternalChat, lastSeq: count);
-        DiskLocalWorkspaceStore seed = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore seed = await this.OpenAsync(key).ConfigureAwait(true);
         await seed.UpsertRoomAsync(room).ConfigureAwait(true);
         await seed.UpsertMessagesAsync(room.RoomId, Messages(room.RoomId, 1, count)).ConfigureAwait(true);
         await seed.DisposeAsync().ConfigureAwait(true);
         return room.RoomId;
     }
 
-    private async Task<DiskLocalWorkspaceStore> OpenAsync()
+    private async Task<DiskLocalWorkspaceStore> OpenAsync(byte[]? key = null)
     {
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, _time).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, _time, key).ConfigureAwait(true);
         _stores.Add(store);
         return store;
     }

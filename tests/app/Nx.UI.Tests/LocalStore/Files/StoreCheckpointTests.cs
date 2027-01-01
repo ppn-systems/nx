@@ -31,6 +31,9 @@ public sealed class StoreCheckpointTests : IDisposable
     [InlineData("cleared")]
     [InlineData("expired")]
     [InlineData("room removed")]
+    [InlineData("edited")]
+    [InlineData("edited in a replaced page")]
+    [InlineData("quote of a message not stored")]
     public async Task RemovedText_IsInNoFileAfterTheCheckpoint(string how)
     {
         DiskLocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
@@ -42,6 +45,14 @@ public sealed class StoreCheckpointTests : IDisposable
                 message = message with { Message = message.Message with { ExpiresAtUtc = s_t0.AddMinutes(1) } };
             }
 
+            if (how == "quote of a message not stored")
+            {
+                QuoteReplyPreview quote = new(StoreFolder.Id(99), "Invented name", Secret);
+                message = StoreFolder.Message(1, "invented reply");
+                message = message with { Message = message.Message with { QuoteReply = quote } };
+            }
+
+            StoredMessage edited = new(message.Message with { IsEdited = true, Body = "invented new text" }, 2);
             await store.UpsertMessagesAsync(StoreFolder.Room, [message]).ConfigureAwait(true);
             Assert.True(await StoreFolder.AnyFileHoldsAsync(_folder.Path_, Secret).ConfigureAwait(true));
 
@@ -62,6 +73,15 @@ public sealed class StoreCheckpointTests : IDisposable
                     // The purge runs with the first write past its interval.
                     _time.Advance(TimeSpan.FromMinutes(16));
                     await store.UpsertMessagesAsync(StoreFolder.Room, []).ConfigureAwait(true);
+                    break;
+                case "edited":
+                    _ = await store.UpsertPushedMessageAsync(StoreFolder.Room, edited).ConfigureAwait(true);
+                    break;
+                case "edited in a replaced page":
+                    await store.ApplyConversationSyncAsync(StoreFolder.Room, [edited], 2, replaceRoomMessages: true).ConfigureAwait(true);
+                    break;
+                case "quote of a message not stored":
+                    await store.DeleteMessageAsync(StoreFolder.Room, StoreFolder.Id(99)).ConfigureAwait(true);
                     break;
                 default:
                     await store.RemoveRoomAsync(StoreFolder.Room).ConfigureAwait(true);

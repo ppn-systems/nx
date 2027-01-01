@@ -129,7 +129,6 @@
   "Nx.UI.Tests.LocalStore.LocalStoreRoomPreviewTests": {"seconds": 0.33, "serial": true},
   "Nx.UI.Tests.LocalStore.LocalStoreRoomRemovalTests": {"seconds": 0.11, "serial": true},
   "Nx.UI.Tests.LocalStore.LocalStoreRoomSyncTransactionTests": {"seconds": 0.38, "serial": true},
-  "Nx.UI.Tests.LocalStore.LocalStoreSingleReadTests": 0.13,
   "Nx.UI.Tests.LocalStore.LocalStoreSkipUnchangedMembersLabelsTests": {"seconds": 0.73, "serial": true},
   "Nx.UI.Tests.LocalStore.LocalStoreSkipUnchangedWriteTests": {"seconds": 0.17, "serial": true},
   "Nx.UI.Tests.LocalStore.LocalStoreWorkerTests": {"seconds": 0.43, "serial": true},

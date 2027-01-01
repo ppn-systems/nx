@@ -345,12 +345,19 @@ public sealed partial class DiskLocalWorkspaceStore
                 ModSeq = stored.ModSeq,
                 Payload = Payload(StoredMessageBytes.Strip(item)),
             };
-            if (w.Table<MessageRow>().TryFindByKey(row.Id, out MessageRow held)
-                && (row.ModSeq < held.ModSeq
-                    || (row.ModSeq == held.ModSeq && row.RoomId == held.RoomId && row.Order == held.Order
-                        && row.Expiry == held.Expiry && row.Payload.AsSpan().SequenceEqual(held.Payload))))
+            if (w.Table<MessageRow>().TryFindByKey(row.Id, out MessageRow held))
             {
-                continue;
+                if (row.ModSeq < held.ModSeq
+                    || (row.ModSeq == held.ModSeq && row.RoomId == held.RoomId && row.Order == held.Order
+                        && row.Expiry == held.Expiry && row.Payload.AsSpan().SequenceEqual(held.Payload)))
+                {
+                    continue;
+                }
+
+                if (ReplacesText(in held, item))
+                {
+                    w.NoteRemoval();
+                }
             }
 
             w.Put(in row);
@@ -359,17 +366,31 @@ public sealed partial class DiskLocalWorkspaceStore
         this.ScrubRoom(w, roomId);
     }
 
+    // An edit takes the text it replaces off the disk like any removal. Only an edited message is worth reading for it.
+    private static bool ReplacesText(in MessageRow held, ChatMessageItem incoming)
+        => incoming.IsEdited && Parse(held) is { } stored && !string.Equals(stored.Body, incoming.Body, StringComparison.Ordinal);
+
     // The rows of the room a newer answer replaces. One that the answer brings again is not a removal.
     private static void DropMessages(
         StoreWrite w, Guid roomId, Func<MessageRow, bool> drops, IReadOnlyList<StoredMessage> incoming, FileRelease files)
     {
-        HashSet<Guid> back = [.. incoming.Select(static m => m.Message.MessageId)];
+        Dictionary<Guid, ChatMessageItem> back = [];
+        foreach (StoredMessage stored in incoming)
+        {
+            back[stored.Message.MessageId] = stored.Message;
+        }
+
         List<Guid> gone = [];
         foreach (MessageRow row in RoomMessages(w.Table<MessageRow>(), roomId))
         {
             if (drops(row))
             {
                 gone.Add(row.Id);
+                if (back.TryGetValue(row.Id, out ChatMessageItem? again) && ReplacesText(in row, again))
+                {
+                    w.NoteRemoval();
+                }
+
                 if (row.ObjectId != row.Id)
                 {
                     _ = files.Dropped.Add(row.ObjectId);
@@ -380,7 +401,7 @@ public sealed partial class DiskLocalWorkspaceStore
         foreach (Guid messageId in gone)
         {
             _ = w.Delete<MessageRow>(messageId);
-            if (!back.Contains(messageId))
+            if (!back.ContainsKey(messageId))
             {
                 w.NoteRemoval();
             }
@@ -456,6 +477,7 @@ public sealed partial class DiskLocalWorkspaceStore
         foreach (MessageRow row in changed)
         {
             w.Put(in row);
+            w.NoteRemoval();
         }
     }
 
