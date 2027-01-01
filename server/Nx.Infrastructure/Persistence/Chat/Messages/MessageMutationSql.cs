@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using static Nx.Infrastructure.Persistence.Chat.ChatSqlColumns;
+using static Nx.Infrastructure.Persistence.Chat.Messages.MessageBlankingSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Chat.Messages;
@@ -56,18 +57,11 @@ internal static class MessageMutationSql
 
     internal const string ApplyMessageRecall = $"""
         UPDATE message
-        SET body = NULL,
+        SET {BlankedContent},
             recalled_at = $4,
             recalled_by = $5,
             pinned_at = NULL,
             pinned_by = NULL,
-            attachment_object_id = NULL,
-            attachment_file_name = '',
-            attachment_content_type = '',
-            attachment_size_bytes = 0,
-            attachment_width = 0,
-            attachment_height = 0,
-            attachment_count = 0,
             mod_seq = $6
         WHERE organization_id = $1 AND room_id = $2 AND id = $3
         RETURNING {MessageColumns};

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using static Nx.Infrastructure.Persistence.Chat.Messages.MessageBlankingSqlColumns;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Retention;
@@ -18,29 +19,11 @@ internal static class RetentionSql
         SELECT id, legal_hold FROM organization ORDER BY id;
         """;
 
-    internal const string TombstoneExpiredMessages = """
-        WITH victims AS (
-            SELECT m.id, m.room_id, m.seq, m.attachment_object_id
-            FROM message m
-            JOIN room r ON r.organization_id = m.organization_id AND r.id = m.room_id
-            WHERE m.organization_id = $1::uuid
-              AND m.expires_at <= $2::timestamptz
-              AND r.legal_hold = false
-              AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL OR m.attachment_removed_at IS NOT NULL)
-              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = m.organization_id AND o.legal_hold)
-            ORDER BY m.expires_at, m.id
-            LIMIT $3::integer
-            FOR UPDATE OF m SKIP LOCKED
+    // What both tombstone statements do with the rows their own "victims" picked.
+    private const string TombstoneVictims = $"""
         ), tomb AS (
             UPDATE message t
-            SET body = NULL,
-                attachment_object_id = NULL,
-                attachment_file_name = '',
-                attachment_content_type = '',
-                attachment_size_bytes = 0,
-                attachment_width = 0,
-                attachment_height = 0,
-                attachment_count = 0,
+            SET {BlankedContent},
                 attachment_removed_at = NULL,
                 attachment_removed_by = NULL
             FROM victims v
@@ -67,7 +50,23 @@ internal static class RetentionSql
         SELECT NULL::uuid, x.room_id, x.member_id FROM mentions x;
         """;
 
-    internal const string TombstoneClearedMessages = """
+    internal const string TombstoneExpiredMessages = $"""
+        WITH victims AS (
+            SELECT m.id, m.room_id, m.seq, m.attachment_object_id
+            FROM message m
+            JOIN room r ON r.organization_id = m.organization_id AND r.id = m.room_id
+            WHERE m.organization_id = $1::uuid
+              AND m.expires_at <= $2::timestamptz
+              AND r.legal_hold = false
+              AND (m.body IS NOT NULL OR m.attachment_object_id IS NOT NULL OR m.attachment_removed_at IS NOT NULL)
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = m.organization_id AND o.legal_hold)
+            ORDER BY m.expires_at, m.id
+            LIMIT $3::integer
+            FOR UPDATE OF m SKIP LOCKED
+        {TombstoneVictims}
+        """;
+
+    internal const string TombstoneClearedMessages = $"""
         WITH victims AS (
             SELECT m.id, m.room_id, m.seq, m.attachment_object_id
             FROM message m
@@ -88,40 +87,7 @@ internal static class RetentionSql
             ORDER BY m.seq
             LIMIT $5::integer
             FOR UPDATE OF m SKIP LOCKED
-        ), tomb AS (
-            UPDATE message t
-            SET body = NULL,
-                attachment_object_id = NULL,
-                attachment_file_name = '',
-                attachment_content_type = '',
-                attachment_size_bytes = 0,
-                attachment_width = 0,
-                attachment_height = 0,
-                attachment_count = 0,
-                attachment_removed_at = NULL,
-                attachment_removed_by = NULL
-            FROM victims v
-            WHERE t.organization_id = $1::uuid AND t.id = v.id
-            RETURNING v.attachment_object_id AS attachment_object_id
-        ), mentions AS (
-            DELETE FROM message_mention mm
-            USING victims v
-            WHERE mm.organization_id = $1::uuid AND mm.room_id = v.room_id AND mm.seq = v.seq
-            RETURNING mm.room_id, mm.member_id
-        ), reactions AS (
-            DELETE FROM message_reaction mr
-            USING victims v
-            WHERE mr.organization_id = $1::uuid AND mr.room_id = v.room_id AND mr.message_id = v.id
-            RETURNING 1
-        ), polls AS (
-            DELETE FROM poll p
-            USING victims v
-            WHERE p.organization_id = $1::uuid AND p.room_id = v.room_id AND p.message_id = v.id
-            RETURNING 1
-        )
-        SELECT t.attachment_object_id, NULL::uuid AS mention_room_id, NULL::uuid AS mention_member_id FROM tomb t
-        UNION ALL
-        SELECT NULL::uuid, x.room_id, x.member_id FROM mentions x;
+        {TombstoneVictims}
         """;
 
     // Runs as a second statement in the tombstone transaction so the NOT EXISTS checks already see the cleared message rows.

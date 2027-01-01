@@ -206,6 +206,25 @@ public sealed class OmnichannelRealtimeNotifierTests
         Assert.Empty(reader.Received);
     }
 
+    // A customer added by hand has no conversation: the member who added them sees them, and another member who may not
+    // assign conversations does not.
+    [Fact]
+    public async Task PublishChannelContactChanged_NoConversations_AlsoReachesWhoAddedTheContact()
+    {
+        OrganizationId organization = RealtimeIds.NewOrganization();
+        MemberId addedBy = RealtimeIds.NewMember();
+        ContactProfile contact = new() { Id = Guid.NewGuid(), DisplayName = "Contact", CreatedByMemberId = addedBy.Value };
+        TestConnection creator = _kit.Connect(organization, addedBy, Permissions.OmnichannelConversationRead);
+        TestConnection other = _kit.Connect(organization, RealtimeIds.NewMember(), Permissions.OmnichannelConversationRead);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), creator.Connection, CancellationToken.None);
+        await _kit.Groups.AddToGroupAsync(RealtimeIds.Omnichannel(organization), other.Connection, CancellationToken.None);
+
+        await this.Create().Contacts.PublishChannelContactChangedAsync(organization, contact, [], CancellationToken.None);
+
+        Assert.Equal([ContactChangedEvent.StaticOpCode], creator.OpCodes);
+        Assert.Empty(other.Received);
+    }
+
     [Fact]
     public async Task PublishRoutingSettingsChanged_AnotherOrganizationGroup_ReceivesNothing()
     {
