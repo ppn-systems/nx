@@ -273,7 +273,7 @@ public sealed class TemporaryPasswordWebSocketIntegrationTests : IAsyncLifetime
         int roomPushes = 0;
         int permissionPushes = 0;
         using IDisposable timeline = member.Messages.SubscribeRoomTimeline(_ => Interlocked.Increment(ref roomPushes));
-        using IDisposable rooms = member.Rooms.SubscribeRoomListChanges(_ => Interlocked.Increment(ref roomPushes));
+        using IDisposable rooms = member.Rooms.SubscribeRoomListChanged(_ => Interlocked.Increment(ref roomPushes));
         using IDisposable permissions = member.Roles.SubscribeMemberPermissionsChanged(_ => Interlocked.Increment(ref permissionPushes));
         TaskCompletionSource<SessionRevokeReason> revoked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         using IDisposable revocation = member.DeviceSessions.SubscribeSessionRevoked(reason => _ = revoked.TrySetResult(reason));

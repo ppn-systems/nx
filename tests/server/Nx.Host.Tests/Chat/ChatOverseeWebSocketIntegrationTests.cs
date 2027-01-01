@@ -222,9 +222,9 @@ public sealed class ChatOverseeWebSocketIntegrationTests : IAsyncLifetime
             ConcurrentQueue<ChatTimelinePush> auditorTimeline = new();
             ConcurrentQueue<ChatRoomListPush> auditorRoomList = new();
             using IDisposable bobT = bob.Messages.SubscribeRoomTimeline(bobTimeline.Enqueue);
-            using IDisposable bobL = bob.Rooms.SubscribeRoomListChanges(bobRoomList.Enqueue);
+            using IDisposable bobL = bob.Rooms.SubscribeRoomListChanged(bobRoomList.Enqueue);
             using IDisposable audT = auditor.Messages.SubscribeRoomTimeline(auditorTimeline.Enqueue);
-            using IDisposable audL = auditor.Rooms.SubscribeRoomListChanges(auditorRoomList.Enqueue);
+            using IDisposable audL = auditor.Rooms.SubscribeRoomListChanged(auditorRoomList.Enqueue);
 
             OpenRoomOutcome room = await alice.Rooms.CreateChannelAsync(RoomKind.PrivateChannel, "secret-ops", "topic", RoomPostPolicy.AllMembers, [_bobId.Value]).ConfigureAwait(true);
             Assert.True(room.IsOk);

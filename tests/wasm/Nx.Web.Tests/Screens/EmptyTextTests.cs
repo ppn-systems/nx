@@ -19,7 +19,7 @@ public sealed class EmptyTextTests
     [Fact]
     public async Task Members_SearchAndStatus_SayNothingMatches()
     {
-        MembersScreen screen = await new MembersFake().ScreenAsync().ConfigureAwait(true);
+        MembersScreen screen = await new FakeMembers().ScreenAsync().ConfigureAwait(true);
 
         Assert.Equal("Members_Empty", screen.EmptyKey);
         screen.Query = "  ";

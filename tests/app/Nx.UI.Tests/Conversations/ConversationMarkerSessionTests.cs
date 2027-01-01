@@ -243,12 +243,12 @@ public sealed class ConversationMarkerSessionTests
             Action<ConversationMarkerSnapshot>? markerCb = null;
             Action<ConversationSnapshot>? conversationCb = null;
             _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
+            _ = socket.Rooms.SubscribeRoomListChanged(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
             _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
             _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
             _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-            _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => conversationCb = cb)).Returns(Substitute.For<IDisposable>());
-            _ = socket.Conversations.SubscribeConversationMarkerChanges(Arg.Do<Action<ConversationMarkerSnapshot>>(cb => markerCb = cb)).Returns(Substitute.For<IDisposable>());
+            _ = socket.Conversations.SubscribeConversationChanged(Arg.Do<Action<ConversationSnapshot>>(cb => conversationCb = cb)).Returns(Substitute.For<IDisposable>());
+            _ = socket.Conversations.SubscribeConversationMarkerChanged(Arg.Do<Action<ConversationMarkerSnapshot>>(cb => markerCb = cb)).Returns(Substitute.For<IDisposable>());
             _ = socket.Members.DirectoryPageAsync()
                 .Returns(NameDirectory.Page((OpStatus.Ok, [])));
             _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>())

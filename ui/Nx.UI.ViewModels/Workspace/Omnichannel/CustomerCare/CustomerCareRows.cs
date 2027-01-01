@@ -7,13 +7,13 @@ using Nx.UI.Core.Omnichannel;
 
 namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
-/// <summary>One step of the open deal as a button.</summary>
-/// <param name="StageId">Step identifier.</param>
-/// <param name="Name">Step name.</param>
-/// <param name="ColorArgb">Step colour.</param>
+/// <summary>One stage of the open deal as a button.</summary>
+/// <param name="StageId">Stage identifier.</param>
+/// <param name="Name">Stage name.</param>
+/// <param name="ColorArgb">Stage colour.</param>
 /// <param name="IsCurrent">The deal stands on it.</param>
 /// <param name="AccessibleName">What a screen reader says.</param>
-public sealed record CustomerStepRow(Guid StageId, string Name, uint ColorArgb, bool IsCurrent, string AccessibleName);
+public sealed record CustomerStageRow(Guid StageId, string Name, uint ColorArgb, bool IsCurrent, string AccessibleName);
 
 /// <summary>One closed deal or finished task.</summary>
 /// <param name="Title">What happened and when.</param>

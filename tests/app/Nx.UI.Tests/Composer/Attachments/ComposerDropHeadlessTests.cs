@@ -292,10 +292,10 @@ public sealed class ComposerDropHeadlessTests : IDisposable
     public Task EmptyFiles_AndTheThirtyFirst_AreRefused_AndTheRestAttached(bool paste)
         => RunAsync(async h =>
         {
-            List<IStorageItem> items = [StorageFake.File("rỗng.txt", told: 0, actual: 0), StorageFake.File("rỗng-2.txt", told: null, actual: 0)];
+            List<IStorageItem> items = [FakeStorageFile.File("rỗng.txt", told: 0, actual: 0), FakeStorageFile.File("rỗng-2.txt", told: null, actual: 0)];
             // A provider that does not know the size tells 0: the file is read and attached.
-            items.Add(StorageFake.File("1.txt", told: 0, actual: 3));
-            items.AddRange(Enumerable.Range(2, 30).Select(static i => StorageFake.File($"{i}.txt", told: 3, actual: 3)));
+            items.Add(FakeStorageFile.File("1.txt", told: 0, actual: 3));
+            items.AddRange(Enumerable.Range(2, 30).Select(static i => FakeStorageFile.File($"{i}.txt", told: 3, actual: 3)));
             using DataTransfer data = new();
             foreach (IStorageItem item in items)
             {
@@ -319,7 +319,7 @@ public sealed class ComposerDropHeadlessTests : IDisposable
             using DataTransfer data = new();
             foreach (int number in Enumerable.Range(1, 5))
             {
-                data.Add(DataTransferItem.Create(DataFormat.File, StorageFake.File($"{number}.bin", told: 50 * Megabyte, actual: 3)));
+                data.Add(DataTransferItem.Create(DataFormat.File, FakeStorageFile.File($"{number}.bin", told: 50 * Megabyte, actual: 3)));
             }
 
             await h.GiveAsync(data, paste).ConfigureAwait(true);

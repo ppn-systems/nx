@@ -28,25 +28,25 @@ public sealed class LocalStorageUsageService : IStorageUsageService
     }
 
     /// <inheritdoc />
-    public Task<StorageUsageSnapshot> MeasureAsync(CancellationToken ct = default)
+    public Task<LocalStorageUsageSnapshot> MeasureAsync(CancellationToken ct = default)
         => Task.Run(() => this.MeasureCore(ct), ct);
 
     /// <inheritdoc />
-    public Task<StorageUsageSnapshot> ClearCacheAsync(CancellationToken ct = default)
+    public Task<LocalStorageUsageSnapshot> ClearCacheAsync(CancellationToken ct = default)
         => Task.Run(() =>
         {
             MediaDiskCache.ClearAll(Path.Combine(_rootDir, "media"), _time, ct);
             return this.MeasureCore(ct);
         }, ct);
 
-    private StorageUsageSnapshot MeasureCore(CancellationToken ct)
+    private LocalStorageUsageSnapshot MeasureCore(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         long mediaBytes = SumDirectoryBytes(Path.Combine(_rootDir, "media"));
         long appTotal = SumDirectoryBytes(_rootDir);
         (string driveLabel, long capacity, long free) = ReadDriveMetrics(_rootDir);
 
-        return new StorageUsageSnapshot
+        return new LocalStorageUsageSnapshot
         {
             DriveLabel = driveLabel,
             AppTotalBytes = appTotal,

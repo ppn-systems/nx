@@ -32,7 +32,7 @@ public sealed class SocketSessionCustomerBookTests
         Guid account = Guid.CreateVersion7();
         Guid contact = Guid.CreateVersion7();
         using ListCustomerBook req = new();
-        CustomerBookClient.PopulateList(
+        CustomerBookSocketClient.PopulateList(
             req,
             new CustomerBookFilter("an", stage, [tag], member, true, InboxPhoneFilter.WithoutPhone, [account], CustomerBoughtFilter.NotBought, 5, 9, CustomerBookOrder.Name, true, 20),
             new CustomerBookPageKey(contact, 77, "an"));
@@ -46,7 +46,7 @@ public sealed class SocketSessionCustomerBookTests
         Assert.Equal([account], copy.ChannelAccountIds);
         Assert.Equal("an", copy.AfterName);
 
-        CustomerBookClient.PopulateList(req, new CustomerBookFilter(), null);
+        CustomerBookSocketClient.PopulateList(req, new CustomerBookFilter(), null);
 
         Assert.Equal(
             (string.Empty, Guid.Empty, Guid.Empty, false, InboxPhoneFilter.Any, CustomerBoughtFilter.Any, 0L, 0L, CustomerBookOrder.LastMessage, false, Guid.Empty, 0L, 0),
@@ -60,7 +60,7 @@ public sealed class SocketSessionCustomerBookTests
     public void Create_AndDetails_Populate_RoundTrip()
     {
         using CreateCustomer create = new();
-        CustomerBookClient.PopulateCreate(create, new NewCustomerDraft("Khách", "0901234567", 3, 4, 2000, "a@b.vn", MemberGender.Male));
+        CustomerBookSocketClient.PopulateCreate(create, new NewCustomerDraft("Khách", "0901234567", 3, 4, 2000, "a@b.vn", MemberGender.Male));
         using CreateCustomer created = CreateCustomer.Deserialize(create.Serialize());
 
         Assert.Equal(
@@ -69,7 +69,7 @@ public sealed class SocketSessionCustomerBookTests
 
         Guid contact = Guid.CreateVersion7();
         using SetCustomerDetails set = new();
-        CustomerBookClient.PopulateDetails(set, contact, new CustomerDetailsSnapshot(6, 5, 7, 1990, "c@d.vn", MemberGender.Female));
+        CustomerBookSocketClient.PopulateDetails(set, contact, new CustomerDetailsSnapshot(6, 5, 7, 1990, "c@d.vn", MemberGender.Female));
         using SetCustomerDetails written = SetCustomerDetails.Deserialize(set.Serialize());
 
         Assert.Equal(
@@ -98,7 +98,7 @@ public sealed class SocketSessionCustomerBookTests
         using ListCustomerBookReply reply = new() { Status = OpStatus.Ok, Customers = [full], HasMore = true, NextPosition = 42, Total = 7, TotalIsMore = true, NextName = "phu huynh" };
         using ListCustomerBookReply roundTripped = ListCustomerBookReply.Deserialize(reply.Serialize());
 
-        CustomerBookOutcome outcome = CustomerBookClient.CopyList(roundTripped);
+        CustomerBookOutcome outcome = CustomerBookSocketClient.CopyList(roundTripped);
 
         Assert.Equal((OpStatus.Ok, 7, true, new CustomerBookPageKey(full.ContactId, 42, "phu huynh")), (outcome.Status, outcome.Total, outcome.TotalIsMore, outcome.Next));
         CustomerBookEntry row = Assert.Single(outcome.Customers);
@@ -110,9 +110,9 @@ public sealed class SocketSessionCustomerBookTests
         Assert.Equal(full.AssigneeMemberIds, row.AssigneeMemberIds);
 
         using ListCustomerBookReply last = new() { Status = OpStatus.Ok, Customers = [full], NextPosition = 42 };
-        Assert.Null(CustomerBookClient.CopyList(last).Next);
+        Assert.Null(CustomerBookSocketClient.CopyList(last).Next);
         using ListCustomerBookReply empty = new() { Status = OpStatus.Ok, HasMore = true };
-        Assert.Null(CustomerBookClient.CopyList(empty).Next);
+        Assert.Null(CustomerBookSocketClient.CopyList(empty).Next);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class SocketSessionCustomerBookTests
         Guid id = Guid.CreateVersion7();
         using ImportCustomers req = new();
 
-        CustomerBookClient.PopulateImport(
+        CustomerBookSocketClient.PopulateImport(
             req,
             [new CustomerImportDraft(id, new NewCustomerDraft("Khách", "0901234567", 3, 4, 2000, "a@b.vn", MemberGender.Male))]);
         using ImportCustomers copy = ImportCustomers.Deserialize(req.Serialize());
@@ -142,7 +142,7 @@ public sealed class SocketSessionCustomerBookTests
         Guid account = Guid.CreateVersion7();
         using ExportCustomers req = new();
 
-        CustomerBookClient.PopulateExport(
+        CustomerBookSocketClient.PopulateExport(
             req,
             export,
             new CustomerBookFilter("an", stage, [tag], member, true, InboxPhoneFilter.WithoutPhone, [account], CustomerBoughtFilter.NotBought, 5, 9, CustomerBookOrder.Name, true, 20));
@@ -154,7 +154,7 @@ public sealed class SocketSessionCustomerBookTests
         Assert.Equal([tag], copy.TagIds);
         Assert.Equal([account], copy.ChannelAccountIds);
 
-        CustomerBookClient.PopulateExport(req, Guid.Empty, new CustomerBookFilter());
+        CustomerBookSocketClient.PopulateExport(req, Guid.Empty, new CustomerBookFilter());
         Assert.Equal((Guid.Empty, string.Empty, Guid.Empty, false, 0L), (req.ExportId, req.Text, req.StageId, req.Unassigned, req.AddedFromUnixMs));
         Assert.Empty(req.TagIds);
         Assert.Empty(req.ChannelAccountIds);
@@ -180,7 +180,7 @@ public sealed class SocketSessionCustomerBookTests
         using ExportCustomersReply reply = new() { Status = OpStatus.Ok, ExportId = Guid.CreateVersion7(), Customers = [row], HasMore = true, Total = 7, TooMany = true };
         using ExportCustomersReply roundTripped = ExportCustomersReply.Deserialize(reply.Serialize());
 
-        CustomerExportPage page = CustomerBookClient.CopyExport(roundTripped);
+        CustomerExportPage page = CustomerBookSocketClient.CopyExport(roundTripped);
 
         Assert.Equal((OpStatus.Ok, reply.ExportId, true, 7, true), (page.Status, page.ExportId, page.HasMore, page.Total, page.TooMany));
         CustomerExportEntry entry = Assert.Single(page.Customers);
@@ -201,10 +201,10 @@ public sealed class SocketSessionCustomerBookTests
         RetryChannel importing = new(imported);
         RetryChannel exporting = new(exported);
 
-        CustomerImportResponse response = await new CustomerBookClient(importing)
+        CustomerImportResponse response = await new CustomerBookSocketClient(importing)
             .ImportAsync([new CustomerImportDraft(Guid.CreateVersion7(), new NewCustomerDraft("Khách"))])
             .ConfigureAwait(true);
-        _ = await new CustomerBookClient(exporting).ExportAsync(Guid.Empty, new CustomerBookFilter()).ConfigureAwait(true);
+        _ = await new CustomerBookSocketClient(exporting).ExportAsync(Guid.Empty, new CustomerBookFilter()).ConfigureAwait(true);
 
         Assert.Equal([CustomerImportOutcome.NumberInUse], response.Lines);
         Assert.Equal((RequestRetryMode.Idempotent, RequestRetryMode.None), (importing.Retry, exporting.Retry));

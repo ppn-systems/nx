@@ -7,7 +7,7 @@ namespace Nx.Shell.Platform.Vault;
 
 /// <summary>
 /// A platform head sets this before the shell starts to supply an OS keychain/keystore vault;
-/// <see langword="null"/> uses <see cref="DesktopSessionTokenVault.Create"/>.
+/// <see langword="null"/> uses <see cref="DesktopSessionTokenVaultFactory.Create"/>.
 /// </summary>
 public static class SessionVaultHost
 {

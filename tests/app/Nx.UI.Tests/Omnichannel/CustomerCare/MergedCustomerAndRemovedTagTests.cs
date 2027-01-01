@@ -86,7 +86,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         Inbox h = await Inbox.OpenAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            Assert.Equal(OldPhone, h.Info.DetailsCustomerHandle);
+            Assert.Equal(OldPhone, h.Info.CustomerPhone);
             h.Info.BeginEditCustomerInfoCommand.Execute(null);
             h.Info.EditCustomerNameInput = "Lan Anh";
             h.Hold = true;
@@ -95,15 +95,15 @@ public sealed class MergedCustomerAndRemovedTagTests
             h.PushContact(s_new, stays);
             h.PushConversation(s_new);
 
-            Assert.Equal(string.Empty, h.Info.DetailsCustomerHandle);
-            Assert.Equal(string.Empty, h.Info.EditCustomerHandleInput);
+            Assert.Equal(string.Empty, h.Info.CustomerPhone);
+            Assert.Equal(string.Empty, h.Info.EditCustomerPhoneInput);
             Assert.Equal(string.Empty, (await h.StoredAsync().ConfigureAwait(true)).CustomerHandle);
             Assert.False(h.Info.SaveCustomerInfoCommand.CanExecute(null));
             Assert.False(h.Info.HasCustomerDetailsLoadFailed);
 
             h.Answer(s_new, stays);
             await LoadedAsync(h, stays).ConfigureAwait(true);
-            Assert.Equal(stays, h.Info.DetailsCustomerHandle);
+            Assert.Equal(stays, h.Info.CustomerPhone);
             Assert.Equal("Lan Anh", h.Info.EditCustomerNameInput);
 
             await h.Info.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -131,8 +131,8 @@ public sealed class MergedCustomerAndRemovedTagTests
             }
 
             await Until(() => h.Asked(s_new)).ConfigureAwait(true);
-            Assert.Equal(string.Empty, h.Info.DetailsCustomerHandle);
-            Assert.Equal(string.Empty, h.Info.EditCustomerHandleInput);
+            Assert.Equal(string.Empty, h.Info.CustomerPhone);
+            Assert.Equal(string.Empty, h.Info.EditCustomerPhoneInput);
             Assert.False(h.Info.SaveCustomerInfoCommand.CanExecute(null));
 
             h.Hold = false;
@@ -161,12 +161,12 @@ public sealed class MergedCustomerAndRemovedTagTests
             Task open = h.Vm.SelectRoomAsync(s_room);
             await Until(() => h.Asked(s_new)).ConfigureAwait(true);
             h.Info.BeginEditCustomerInfoCommand.Execute(null);
-            Assert.Equal(string.Empty, h.Info.EditCustomerHandleInput);
+            Assert.Equal(string.Empty, h.Info.EditCustomerPhoneInput);
             Assert.False(h.Info.SaveCustomerInfoCommand.CanExecute(null));
 
             h.Answer(s_new, NewPhone);
             await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            Assert.Equal(NewPhone, h.Info.EditCustomerHandleInput);
+            Assert.Equal(NewPhone, h.Info.EditCustomerPhoneInput);
         }
     }
 
@@ -194,10 +194,10 @@ public sealed class MergedCustomerAndRemovedTagTests
             await Until(() => h.Asked(s_new)).ConfigureAwait(true);
 
             Assert.Equal(s_room, h.Vm.Room.ActiveRoomId);
-            Assert.Equal(string.Empty, h.Info.DetailsCustomerHandle);
+            Assert.Equal(string.Empty, h.Info.CustomerPhone);
             h.Answer(s_new, NewPhone);
             await start.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            Assert.Equal(NewPhone, h.Info.DetailsCustomerHandle);
+            Assert.Equal(NewPhone, h.Info.CustomerPhone);
         }
     }
 
@@ -217,7 +217,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             h.Answer(s_old, OldPhone);
             await retry.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
             await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-            Assert.Equal(string.Empty, h.Info.DetailsCustomerHandle);
+            Assert.Equal(string.Empty, h.Info.CustomerPhone);
             Assert.False(h.Info.SaveCustomerInfoCommand.CanExecute(null));
             Assert.False(h.Info.HasCustomerDetailsLoadFailed);
 
@@ -237,7 +237,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         {
             h.Info.BeginEditCustomerInfoCommand.Execute(null);
             h.Info.EditCustomerNameInput = "Typed name";
-            h.Info.EditCustomerHandleInput = "0900000009";
+            h.Info.EditCustomerPhoneInput = "0900000009";
             h.UpdateAnswer = Task.FromResult(OpStatus.Conflict);
             h.MergedInto[s_old] = s_new;
             h.Names[s_new] = "Lan Stays";
@@ -250,14 +250,14 @@ public sealed class MergedCustomerAndRemovedTagTests
             if (readFails)
             {
                 // The read after the refusal brought nothing; the push that comes later does what it would have done.
-                Assert.Equal(("Khách", OldPhone), (h.Info.EditCustomerNameInput, h.Info.EditCustomerHandleInput));
+                Assert.Equal(("Khách", OldPhone), (h.Info.EditCustomerNameInput, h.Info.EditCustomerPhoneInput));
                 h.ReadsFail = false;
                 h.PushContact(s_new, NewPhone);
                 h.PushConversation(s_new, "Lan Stays");
             }
 
-            Assert.Equal(("Lan Stays", NewPhone), (h.Info.EditCustomerNameInput, h.Info.EditCustomerHandleInput));
-            Assert.Equal(("Lan Stays", NewPhone), (h.Vm.Room.ActiveRoomTitle, h.Info.DetailsCustomerHandle));
+            Assert.Equal(("Lan Stays", NewPhone), (h.Info.EditCustomerNameInput, h.Info.EditCustomerPhoneInput));
+            Assert.Equal(("Lan Stays", NewPhone), (h.Vm.Room.ActiveRoomTitle, h.Info.CustomerPhone));
             ConversationRoomItem stored = await h.StoredAsync().ConfigureAwait(true);
             Assert.Equal((s_new, "Lan Stays"), (stored.ChannelContactId, stored.Title));
             // What was typed was sent once, for the contact it was typed for.
@@ -291,13 +291,13 @@ public sealed class MergedCustomerAndRemovedTagTests
         Inbox h = await Inbox.OpenAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            await h.Info.CopyCustomerHandleCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(h.Info.IsCustomerHandleCopied);
+            await h.Info.CopyCustomerPhoneCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(h.Info.IsCustomerPhoneCopied);
             Assert.Equal(OldPhone, h.Copied);
 
             h.PushConversation(s_new);
 
-            Assert.False(h.Info.IsCustomerHandleCopied);
+            Assert.False(h.Info.IsCustomerPhoneCopied);
         }
     }
 
@@ -333,7 +333,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             h.PushContactsChanged();
 
             Assert.Equal(reads, h.Reads);
-            Assert.Equal(OldPhone, h.Info.DetailsCustomerHandle);
+            Assert.Equal(OldPhone, h.Info.CustomerPhone);
             h.Info.BeginEditCustomerInfoCommand.Execute(null);
             Assert.True(h.Info.SaveCustomerInfoCommand.CanExecute(null));
         }
@@ -347,7 +347,7 @@ public sealed class MergedCustomerAndRemovedTagTests
         {
             h.PushConversation(s_old);
             h.Hold = true;
-            Task<(OpStatus Status, string Phone)> load = h.Session.LoadOmnichannelContactAsync(s_room);
+            Task<(OpStatus Status, string Phone)> load = h.Session.LoadCustomerPhoneAsync(s_room);
             TaskCompletionSource<OpStatus> saved = new();
             h.UpdateAnswer = saved.Task;
             Task<OpStatus> save = h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan Anh", OldPhone);
@@ -367,7 +367,7 @@ public sealed class MergedCustomerAndRemovedTagTests
     // The editor can be saved a few statements before the loaded phone is in place. In the client those run on the one UI
     // thread with no await between them; here they run beside the test, so the input, filled last, is waited for too.
     private static Task LoadedAsync(Inbox h, string phone)
-        => Until(() => h.Info.SaveCustomerInfoCommand.CanExecute(null) && h.Info.EditCustomerHandleInput == phone);
+        => Until(() => h.Info.SaveCustomerInfoCommand.CanExecute(null) && h.Info.EditCustomerPhoneInput == phone);
 
     private static async Task Until(Func<bool> done)
     {
@@ -430,7 +430,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             Inbox h = new() { _tags = tags };
             ISocketSession socket = Substitute.For<ISocketSession>();
             _ = socket.Contacts.SubscribeContactsChanged(Arg.Do<Action>(cb => h._contacts = cb));
-            _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => h._conversation = cb));
+            _ = socket.Conversations.SubscribeConversationChanged(Arg.Do<Action<ConversationSnapshot>>(cb => h._conversation = cb));
             _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => h._contact = cb));
             _ = socket.Rooms.ListRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[]));

@@ -41,13 +41,13 @@ public sealed class SettingsPageTests
     [InlineData(false)]
     public async Task FailedSave_RecreatesTheCheckboxWithTheServerValue(bool serverValue)
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["*"])));
         _ = session.Settings.GetOrganizationChatSettingsAsync(Arg.Any<CancellationToken>()).Returns((OpStatus.Ok, serverValue));
         _ = session.Settings.SetChatReceiptsEnabledAsync(!serverValue, Arg.Any<CancellationToken>()).Returns(OpStatus.Forbidden);
-        SessionFactoryFake factory = new();
+        FakeSocketSessionFactory factory = new();
         factory.Enqueue(session);
         InMemoryVault vault = new() { Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner") };
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };

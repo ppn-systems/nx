@@ -55,7 +55,7 @@ public sealed class ChatRoomServiceTests
     public ChatRoomServiceTests()
     {
         _chatStore = new InMemoryChatStore(_time, _identityStore);
-        _service = ChatRoomServiceComposer.Create(
+        _service = ChatTestServicesFactory.Create(
             _chatStore,
             _identityStore,
             _realtime,

@@ -85,7 +85,7 @@ public sealed partial class ActionNotice : ObservableObject
 
             failure = refusalText?.Invoke(status) ?? this.RefusalText(status);
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
             failure = this.ThrownText(ex);
         }
@@ -110,7 +110,7 @@ public sealed partial class ActionNotice : ObservableObject
     /// <summary>Records a thrown call and returns what to say about it: "not known" when no answer came.</summary>
     internal string ThrownText(Exception exception)
     {
-        SaveCall.Record(exception);
+        SessionCallGuard.Record(exception);
         return IsNoAnswer(exception) ? _loc.ActionUnconfirmedNotice : _loc.ActionFailedNotice;
     }
 

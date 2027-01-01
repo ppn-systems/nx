@@ -355,7 +355,7 @@ public sealed class MediaRehosterTests
     [Fact]
     public async Task UnreachableBucket_IsATransientResult_AndTheFailedRemovalIsLoggedWithItsIds()
     {
-        using S3MediaBlobStore store = S3FailureServer.Store(S3FailureServer.ClosedPort());
+        using S3MediaBlobStore store = LoopbackS3Store.Store(LoopbackS3Store.ClosedPort());
         MediaRehoster rehoster = new(
             new GuardedMediaDownloader(["provider.example"], 1024 * 1024, TimeSpan.FromSeconds(5), MediaSniffer.SniffContentType, Serving(MediaBytes.Png), (_, _) => Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") })),
             store,

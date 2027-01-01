@@ -17,8 +17,8 @@ internal sealed record CustomerRecordPreview(
     int ColorIndex,
     byte[]? AvatarBytes,
     string ChannelBadgeText,
-    string StepName,
-    uint StepColorArgb,
+    string StageCaption,
+    uint StageColorArgb,
     bool HasDeal);
 
 /// <summary>
@@ -106,15 +106,15 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
 
     /// <summary>Step of the row; the care card says it once it is read.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasStep))]
-    public partial string StepName { get; private set; } = string.Empty;
+    [NotifyPropertyChangedFor(nameof(HasStage))]
+    public partial string StageCaption { get; private set; } = string.Empty;
 
     /// <summary>Colour of that step.</summary>
     [ObservableProperty]
-    public partial uint StepColorArgb { get; private set; }
+    public partial uint StageColorArgb { get; private set; }
 
-    /// <summary>True when there is a step to show.</summary>
-    public bool HasStep => this.StepName.Length > 0;
+    /// <summary>True when there is a stage to show.</summary>
+    public bool HasStage => this.StageCaption.Length > 0;
 
     /// <summary>True unless the row said there is no open deal: the shape the care card waits in.</summary>
     [ObservableProperty]
@@ -126,8 +126,8 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
         this.ColorIndex = preview?.ColorIndex ?? AvatarPalette.FromId(conversationId == Guid.Empty ? contactId : conversationId);
         this.AvatarBytes = preview?.AvatarBytes;
         this.ChannelBadgeText = preview?.ChannelBadgeText ?? string.Empty;
-        this.StepName = preview?.StepName ?? string.Empty;
-        this.StepColorArgb = preview?.StepColorArgb ?? 0;
+        this.StageCaption = preview?.StageCaption ?? string.Empty;
+        this.StageColorArgb = preview?.StageColorArgb ?? 0;
         this.ExpectsDeal = preview?.HasDeal ?? true;
         this.ConversationId = conversationId;
         this.HasConversation = conversationId != Guid.Empty;
@@ -154,7 +154,7 @@ public sealed partial class CustomerRecordViewModel : ObservableObject
         this.Initials = string.Empty;
         this.AvatarBytes = null;
         this.ChannelBadgeText = string.Empty;
-        this.StepName = string.Empty;
+        this.StageCaption = string.Empty;
         this.ExpectsDeal = true;
         this.ShowReady();
         _navigation.IsCustomerRecordOpen = false;

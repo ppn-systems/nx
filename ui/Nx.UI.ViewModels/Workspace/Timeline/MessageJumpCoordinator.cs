@@ -127,9 +127,9 @@ public sealed class MessageJumpCoordinator
 
                         return status;
                     }
-                    catch (Exception ex) when (SaveCall.IsFailure(ex) && Overtaken())
+                    catch (Exception ex) when (SessionCallGuard.IsFailure(ex) && Overtaken())
                     {
-                        SaveCall.Record(ex);
+                        SessionCallGuard.Record(ex);
                         return OpStatus.Ok;
                     }
                 },

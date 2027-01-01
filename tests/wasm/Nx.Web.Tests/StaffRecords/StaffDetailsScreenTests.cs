@@ -24,7 +24,7 @@ public sealed class StaffDetailsScreenTests
     private const string Number = "079000000001";
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero));
-    private readonly StaffFake _staff = new(Substitute.For<IStaffRecordSocketClient>());
+    private readonly FakeStaffRecords _staff = new(Substitute.For<IStaffRecordSocketClient>());
     private readonly System.Collections.Generic.HashSet<string> _rights = new(StringComparer.Ordinal)
     {
         AdminPermissions.StaffRecordRead, AdminPermissions.StaffRecordManage, AdminPermissions.StaffRecordReveal,

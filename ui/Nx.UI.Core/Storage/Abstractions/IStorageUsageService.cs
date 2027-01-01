@@ -12,8 +12,8 @@ namespace Nx.UI.Core.Storage.Abstractions;
 public interface IStorageUsageService
 {
     /// <summary>Measures current local storage usage.</summary>
-    Task<StorageUsageSnapshot> MeasureAsync(CancellationToken ct = default);
+    Task<LocalStorageUsageSnapshot> MeasureAsync(CancellationToken ct = default);
 
     /// <summary>Clears the downloaded media of every account and returns the refreshed usage snapshot.</summary>
-    Task<StorageUsageSnapshot> ClearCacheAsync(CancellationToken ct = default);
+    Task<LocalStorageUsageSnapshot> ClearCacheAsync(CancellationToken ct = default);
 }

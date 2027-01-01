@@ -136,7 +136,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             () => _refresher!.GetRoomsForSection(WorkspaceSection.InternalChat),
             () => _refresher!.OnPersonalLabelsOrFiltersChanged());
         _omnichannelLabels = new(
-            new OmnichannelOrganizationLabelSessionAdapter(_session),
+            new OmnichannelTagSessionAdapter(_session),
             _loc,
             () => _refresher!.GetRoomsForSection(WorkspaceSection.Omnichannel),
             () =>
@@ -527,7 +527,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public FilterSheetViewModel FilterSheet => field ??= new(this);
 
     /// <summary>Agent receive status of the signed-in member and the supervisor team view.</summary>
-    public AgentAvailabilityViewModel AgentStatus => field ??= new(_session, _dispatcher);
+    public AgentAvailabilityViewModel AgentAvailability => field ??= new(_session, _dispatcher);
 
     /// <summary>Create Group modal: invite-only group with selected colleagues and optional avatar.</summary>
     public CreateGroupModalViewModel CreateGroupModal { get; }
@@ -612,7 +612,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         => _opener.SelectAsync(roomId, false, ct);
 
     /// <summary>Keeps what the composer holds; ends when the drafts written so far are stored.</summary>
-    internal Task StoreDraftAsync() => this.MessageComposer.Drafts.StoreActive();
+    internal Task StoreDraftAsync() => this.MessageComposer.Drafts.StoreActiveAsync();
 
     /// <summary>Changes the signed-in member's own password on the active session.</summary>
     public Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(

@@ -215,11 +215,11 @@ public sealed class SocketWorkspaceReactionTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         _ = socket.Messages.SubscribeRoomTimeline(Arg.Any<Action<ChatTimelinePush>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Rooms.SubscribeRoomListChanged(Arg.Any<Action<ChatRoomListPush>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Contacts.SubscribeContactsChanged(Arg.Any<Action>()).Returns(Substitute.For<IDisposable>());
         _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Any<Action<Nx.Socket.Omnichannel.Messages.ChannelMessageSnapshot>>()).Returns(Substitute.For<IDisposable>());
-        _ = socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<Nx.Socket.Omnichannel.Conversations.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
+        _ = socket.Conversations.SubscribeConversationChanged(Arg.Any<Action<Nx.Socket.Omnichannel.Conversations.ConversationSnapshot>>()).Returns(Substitute.For<IDisposable>());
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Nx.Socket.Omnichannel.Conversations.SyncConversationsOutcome(OpStatus.Forbidden, []));
         ChatMessageSnapshot original = Snap(1, 1, []);

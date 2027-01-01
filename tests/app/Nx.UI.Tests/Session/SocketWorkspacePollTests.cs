@@ -219,7 +219,7 @@ public sealed class SocketWorkspacePollTests
         Action<ChatTimelinePush>? message = null;
         Action<ChatPollPush>? poll = null;
         _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => message = cb));
-        _ = socket.Polls.SubscribePollChanges(Arg.Do<Action<ChatPollPush>>(cb => poll = cb));
+        _ = socket.Polls.SubscribePollChanged(Arg.Do<Action<ChatPollPush>>(cb => poll = cb));
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new Nx.Socket.Omnichannel.Conversations.SyncConversationsOutcome(OpStatus.Forbidden, []));
         timeline = p => message!(p);

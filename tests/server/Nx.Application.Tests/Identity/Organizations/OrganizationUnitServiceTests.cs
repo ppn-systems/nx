@@ -53,7 +53,7 @@ internal sealed class OrganizationUnitHarness
         this.Realtime = new RecordingOrganizationUnitRealtime();
         this.Units = new InMemoryOrganizationUnitStore(this.Chat, this.Identity);
         this.Service = new OrganizationUnitService(this.Units, this.Realtime, this.Realtime, this.Time, NullLogger.Instance, this.Chat);
-        this.ChatService = ChatRoomServiceComposer.Create(this.Chat, this.Identity, this.Realtime, this.Time);
+        this.ChatService = ChatTestServicesFactory.Create(this.Chat, this.Identity, this.Realtime, this.Time);
     }
 
     internal FakeTimeProvider Time { get; }

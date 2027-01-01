@@ -81,7 +81,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _isApplyingSnapshot = false;
         _time = time;
         _onSyncNowRequested = onSyncNowRequested;
-        this.Storage = new SettingsStorageViewModel(localization, storageService);
+        this.Storage = new StorageSettingsViewModel(localization, storageService);
         this.Password = new PasswordChangeViewModel(localization, onChangePasswordRequested);
         this.Updates = new AppUpdateViewModel(localization, appUpdateService, dispatcher, time);
         _onLockNowRequested = onLockNowRequested;
@@ -147,7 +147,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public LocalizationService L => _loc;
 
     /// <summary>Storage Management section state and commands.</summary>
-    public SettingsStorageViewModel Storage { get; }
+    public StorageSettingsViewModel Storage { get; }
 
     /// <summary>Change Password card state and command.</summary>
     public PasswordChangeViewModel Password { get; }

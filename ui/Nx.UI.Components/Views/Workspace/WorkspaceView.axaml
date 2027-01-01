@@ -240,9 +240,9 @@
             </controls:KeptPart>
 
             <!-- Receive status, opened by its row of the customer list -->
-            <controls:KeptPart IsShown="{Binding AgentStatus.IsDialogOpen, FallbackValue=False}">
+            <controls:KeptPart IsShown="{Binding AgentAvailability.IsDialogOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <conversationsParts:AgentStatusDialogView />
+                    <conversationsParts:AgentAvailabilityDialogView />
                 </DataTemplate>
             </controls:KeptPart>
         </Grid>

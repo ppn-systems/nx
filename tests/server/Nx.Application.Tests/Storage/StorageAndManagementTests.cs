@@ -209,7 +209,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task RoomManagementService_ProfilePermissionsPreferencesBoardAndSearch_WorkEndToEnd()
     {
-        ChatTestServices chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
+        ChatTestServices chat = ChatTestServicesFactory.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
         ChatTestServices mgmt = chat;
 
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
@@ -333,7 +333,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task RoomMessagingService_RejectsOmniMediaAsAttachment()
     {
-        ChatTestServices chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
+        ChatTestServices chat = ChatTestServicesFactory.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         OpenRoomResult room = await chat.CreateChannelAsync(aliceCtx, new CreateChannelCommand { Name = "Media", Topic = "t", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
@@ -348,7 +348,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task RoomModerationService_RejectsOmniMediaAsRoomAvatar()
     {
-        ChatTestServices chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
+        ChatTestServices chat = ChatTestServicesFactory.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
         OpenRoomResult room = await chat.CreateChannelAsync(aliceCtx, new CreateChannelCommand { Name = "Media", Topic = "t", Kind = RoomKind.PublicChannel }).ConfigureAwait(true);
         StorageObjectId media = await this.SeedCommittedOmniMediaAsync().ConfigureAwait(true);
@@ -652,7 +652,7 @@ public sealed class StorageAndManagementTests
     [Fact]
     public async Task DisappearingMessage_SearchVisibility_FollowsInjectedClockAtExpiryBoundary()
     {
-        ChatTestServices chat = ChatRoomServiceComposer.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
+        ChatTestServices chat = ChatTestServicesFactory.Create(_chatStore, _identityStore, _realtime, _time, _storageStore);
         RequestContext aliceCtx = CreateContext(_organizationA, _alice, OrganizationRole.Owner, 101);
 
         OpenRoomResult created = await chat.CreateChannelAsync(

@@ -290,9 +290,9 @@ internal sealed class AttachmentActions(
         {
             return await write().ConfigureAwait(true);
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
-            SaveCall.Record(ex);
+            SessionCallGuard.Record(ex);
             notice.Show(loc.AttachmentSaveFailedNotice);
             return default;
         }
@@ -304,9 +304,9 @@ internal sealed class AttachmentActions(
         {
             return await launch().ConfigureAwait(true);
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
-            SaveCall.Record(ex);
+            SessionCallGuard.Record(ex);
             return false;
         }
     }

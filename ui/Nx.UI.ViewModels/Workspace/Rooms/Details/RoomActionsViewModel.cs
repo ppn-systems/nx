@@ -145,7 +145,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             return false;
         }
 
-        OpStatus status = await SaveCall.RunAsync(
+        OpStatus status = await SessionCallGuard.RunAsync(
             () => _session.UpdateRoomManagementAsync(
                 room.RoomId,
                 room.MemberPermissions,
@@ -233,7 +233,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     private async Task<bool> SavePreferenceAsync(ConversationRoomItem room, bool isPinned, bool isHidden)
     {
         long mutedUntilMs = RoomMuteState.ToWireUnixMs(room, _time.GetUtcNow());
-        OpStatus status = await SaveCall
+        OpStatus status = await SessionCallGuard
             .RunAsync(() => _session.SetRoomPreferenceAsync(room.RoomId, isPinned, mutedUntilMs, isHidden), OpStatus.Unavailable)
             .ConfigureAwait(true);
         return status == OpStatus.Ok;

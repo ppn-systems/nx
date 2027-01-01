@@ -532,7 +532,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(agent2, "route-a", "agent2@route-a.vn").ConfigureAwait(true);
             await this.RouteRoundRobinAsync(owner, _agent1).ConfigureAwait(true);
             int removals = 0;
-            using IDisposable subscription = agent2.Conversations.SubscribeConversationRemovals(_ => Interlocked.Increment(ref removals));
+            using IDisposable subscription = agent2.Conversations.SubscribeConversationRemoved(_ => Interlocked.Increment(ref removals));
 
             _ = await this.IngestInboundAsync("thread-new", "n1", "Xin chào").ConfigureAwait(true);
             await SocketFence.PassAsync(agent2).ConfigureAwait(true);
@@ -789,7 +789,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
                     _ = Interlocked.Increment(ref _changed);
                 }
             });
-            _removals = session.Conversations.SubscribeConversationRemovals(id =>
+            _removals = session.Conversations.SubscribeConversationRemoved(id =>
             {
                 if (id == conversationId)
                 {

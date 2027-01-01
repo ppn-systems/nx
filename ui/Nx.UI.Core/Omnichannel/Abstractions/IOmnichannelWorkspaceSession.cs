@@ -17,8 +17,8 @@ namespace Nx.UI.Core.Omnichannel.Abstractions;
 /// </summary>
 public interface IOmnichannelWorkspaceSession
 {
-    /// <summary>Raised when organization-shared omnichannel labels are updated.</summary>
-    event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
+    /// <summary>Raised when the organization's tags are updated.</summary>
+    event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelTagsChanged;
 
     /// <summary>Raised when the quick-reply catalog changed on the server and was re-listed.</summary>
     event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
@@ -142,7 +142,7 @@ public interface IOmnichannelWorkspaceSession
     Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default);
 
     /// <summary>Loads the agent-visible phone number of the contact of an omnichannel conversation.</summary>
-    Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default);
+    Task<(OpStatus Status, string Phone)> LoadCustomerPhoneAsync(Guid roomId, CancellationToken ct = default);
 
     /// <summary>
     /// Creates (<see cref="Guid.Empty"/> id) or updates a canned omnichannel quick reply. Returns the re-fetched
@@ -161,11 +161,11 @@ public interface IOmnichannelWorkspaceSession
         Guid id,
         CancellationToken ct = default);
 
-    /// <summary>Loads organization-shared omnichannel labels.</summary>
-    Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default);
+    /// <summary>Loads the organization's tags.</summary>
+    Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelTagsAsync(CancellationToken ct = default);
 
-    /// <summary>Creates or updates an organization-shared omnichannel label and its assigned conversation IDs.</summary>
-    Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelLabelAsync(
+    /// <summary>Creates or updates a tag of the organization and the conversations that carry it.</summary>
+    Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelTagAsync(
         Guid labelId,
         string name,
         byte colorIndex,
@@ -173,11 +173,11 @@ public interface IOmnichannelWorkspaceSession
         IReadOnlyList<Guid> roomIds,
         CancellationToken ct = default);
 
-    /// <summary>Deletes an organization-shared omnichannel label.</summary>
-    Task<OpStatus> DeleteOmnichannelLabelAsync(Guid labelId, CancellationToken ct = default);
+    /// <summary>Deletes a tag of the organization.</summary>
+    Task<OpStatus> DeleteOmnichannelTagAsync(Guid labelId, CancellationToken ct = default);
 
-    /// <summary>Replaces the organization-shared omnichannel labels assigned to <paramref name="roomId"/>.</summary>
-    Task<OpStatus> SetOmnichannelRoomLabelsAsync(
+    /// <summary>Replaces the organization's tags on <paramref name="roomId"/>.</summary>
+    Task<OpStatus> SetOmnichannelRoomTagsAsync(
         Guid roomId,
         IReadOnlyList<Guid> labelIds,
         CancellationToken ct = default);

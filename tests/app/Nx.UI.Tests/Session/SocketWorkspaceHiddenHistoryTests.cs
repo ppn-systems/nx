@@ -572,7 +572,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChatRoomListPush>? captured = null;
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Do<Action<ChatRoomListPush>>(cb => captured = cb));
+        _ = socket.Rooms.SubscribeRoomListChanged(Arg.Do<Action<ChatRoomListPush>>(cb => captured = cb));
         pushHandler = p => captured!(p);
         return socket;
     }

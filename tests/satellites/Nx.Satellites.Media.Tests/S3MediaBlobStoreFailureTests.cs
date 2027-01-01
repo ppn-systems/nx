@@ -20,7 +20,7 @@ public sealed class S3MediaBlobStoreFailureTests
     [InlineData("delete")]
     public async Task RefusedConnection_IsAStorageFailure(string call)
     {
-        using S3MediaBlobStore store = S3FailureServer.Store(S3FailureServer.ClosedPort());
+        using S3MediaBlobStore store = LoopbackS3Store.Store(LoopbackS3Store.ClosedPort());
 
         _ = await Assert.ThrowsAsync<MediaStorageException>(() => Call(store, call, default)).ConfigureAwait(true);
     }
@@ -35,7 +35,7 @@ public sealed class S3MediaBlobStoreFailureTests
         listener.Start();
         using CancellationTokenSource stop = new();
         Task server = CloseEveryConnectionAsync(listener, stop.Token);
-        using S3MediaBlobStore store = S3FailureServer.Store(((IPEndPoint)listener.LocalEndpoint).Port);
+        using S3MediaBlobStore store = LoopbackS3Store.Store(((IPEndPoint)listener.LocalEndpoint).Port);
 
         _ = await Assert.ThrowsAsync<MediaStorageException>(() => Call(store, call, default)).ConfigureAwait(true);
 
@@ -49,7 +49,7 @@ public sealed class S3MediaBlobStoreFailureTests
     [InlineData("delete")]
     public async Task CancelledCaller_KeepsItsCancellation(string call)
     {
-        using S3MediaBlobStore store = S3FailureServer.Store(S3FailureServer.ClosedPort());
+        using S3MediaBlobStore store = LoopbackS3Store.Store(LoopbackS3Store.ClosedPort());
         using CancellationTokenSource caller = new();
         await caller.CancelAsync().ConfigureAwait(true);
 
@@ -65,7 +65,7 @@ public sealed class S3MediaBlobStoreFailureTests
         listener.Start();
         using CancellationTokenSource stop = new();
         Task server = AnswerShortAsync(listener, declared, stop.Token);
-        using S3MediaBlobStore store = S3FailureServer.Store(((IPEndPoint)listener.LocalEndpoint).Port);
+        using S3MediaBlobStore store = LoopbackS3Store.Store(((IPEndPoint)listener.LocalEndpoint).Port);
 
         MediaStorageException failure = await Assert.ThrowsAsync<MediaStorageException>(() => store.GetAsync("a/b", 1024, default)).ConfigureAwait(true);
 

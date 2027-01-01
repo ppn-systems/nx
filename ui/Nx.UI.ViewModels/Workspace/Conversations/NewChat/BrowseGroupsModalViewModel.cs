@@ -114,7 +114,7 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
         _query = query;
         // Not Clear: typing keeps the dialog the same place, so a join on its way is still answered here.
         this.Notice.Text = string.Empty;
-        _ = this.Start(Guid.Empty, delayed: true);
+        _ = this.StartAsync(Guid.Empty, delayed: true);
     }
 
     [RelayCommand]
@@ -127,7 +127,7 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
         this.Groups.Clear();
         _ids.Clear();
         this.IsOpen = true;
-        return this.Start(Guid.Empty, delayed: false);
+        return this.StartAsync(Guid.Empty, delayed: false);
     }
 
     [RelayCommand]
@@ -144,12 +144,12 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
     private Task LoadMoreAsync()
         => !this.IsOpen || this.IsLoading || this.HasFailed || !_hasMore || this.Groups.Count == 0
             ? Task.CompletedTask
-            : this.Start(this.Groups[^1].RoomId, delayed: false);
+            : this.StartAsync(this.Groups[^1].RoomId, delayed: false);
 
     /// <summary>Asks again for the page that failed.</summary>
     [RelayCommand]
     private Task RetryAsync()
-        => !this.IsOpen || !this.HasFailed ? Task.CompletedTask : this.Start(_asked, delayed: false);
+        => !this.IsOpen || !this.HasFailed ? Task.CompletedTask : this.StartAsync(_asked, delayed: false);
 
     // One join at a time: the command of every row is this one, so the others wait too.
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -182,7 +182,7 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
             // Refused: the list was out of date, so it is read again.
             if (refused && turn == this.Notice.Turn)
             {
-                _ = this.Start(Guid.Empty, delayed: false);
+                _ = this.StartAsync(Guid.Empty, delayed: false);
             }
 
             return;
@@ -198,7 +198,7 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
     private async Task EnterAsync(Guid roomId)
     {
         this.Close();
-        _ = await SaveCall
+        _ = await SessionCallGuard
             .RunAsync(
                 async () =>
                 {
@@ -210,7 +210,7 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
     }
 
     private async Task ReloadRoomsAsync()
-        => _ = await SaveCall
+        => _ = await SessionCallGuard
             .RunAsync(
                 async () =>
                 {
@@ -226,7 +226,7 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
         _inFlight = null;
     }
 
-    private Task Start(Guid after, bool delayed)
+    private Task StartAsync(Guid after, bool delayed)
     {
         this.Abandon();
         CancellationTokenSource current = new();
@@ -269,9 +269,9 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
         {
             // A newer text or the closing of the dialog replaced this search.
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
-            SaveCall.Record(ex);
+            SessionCallGuard.Record(ex);
             if (ReferenceEquals(_inFlight, current))
             {
                 this.Fail(after);

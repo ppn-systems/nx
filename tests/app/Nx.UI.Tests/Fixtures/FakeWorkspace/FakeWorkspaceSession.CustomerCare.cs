@@ -168,12 +168,12 @@ public sealed partial class FakeWorkspaceSession
                 this.Closed(DealOutcome.Lost, pipelineId, mine).Count()));
         }
 
-        public Task<CustomerClosedPage> LoadClosedDealsAsync(CustomerClosedRequest request, CustomerClosedKey? after, CancellationToken ct = default)
+        public Task<ClosedDealPage> LoadClosedDealsAsync(ClosedDealRequest request, ClosedDealKey? after, CancellationToken ct = default)
         {
             List<CustomerListEntry> rows = [.. this.Closed(request.Outcome, request.PipelineId, request.Mine)
                 .OrderByDescending(static d => d.ClosedAtUtc)
                 .Select(d => this.Entry(d.ContactId, d, null))];
-            return Task.FromResult(new CustomerClosedPage(OpStatus.Ok, after is null ? rows : [], null));
+            return Task.FromResult(new ClosedDealPage(OpStatus.Ok, after is null ? rows : [], null));
         }
 
         // The deals closed in the last 30 days.
@@ -251,23 +251,23 @@ public sealed partial class FakeWorkspaceSession
                 OpStatus.Ok,
                 [.. _deals.Where(d => d.ContactId == contactId).OrderBy(static d => d.Outcome != DealOutcome.Open).ThenByDescending(static d => d.ClosedAtUtc)]));
 
-        public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
+        public Task<CustomerDealWriteOutcome> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
+        public Task<CustomerDealWriteOutcome> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<CustomerDealWrite> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default)
+        public Task<CustomerDealWriteOutcome> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<CustomerDealWrite> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default)
+        public Task<CustomerDealWriteOutcome> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<CustomerDealWrite> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
+        public Task<CustomerDealWriteOutcome> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         // Reopening puts the deal on the first step of its pipeline.
-        public Task<CustomerDealWrite> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
+        public Task<CustomerDealWriteOutcome> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         public Task<CustomerTasks> LoadTasksAsync(Guid contactId, CancellationToken ct = default)
@@ -276,27 +276,27 @@ public sealed partial class FakeWorkspaceSession
                 _tasks.Find(t => t.ContactId == contactId && t.DoneAtUtc is null),
                 [.. _tasks.Where(t => t.ContactId == contactId && t.DoneAtUtc is not null).OrderByDescending(static t => t.DoneAtUtc)]));
 
-        public Task<CustomerTaskWrite> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default)
+        public Task<CustomerTaskWriteOutcome> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
+        public Task<CustomerTaskWriteOutcome> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         public Task<(OpStatus Status, string Name)> LoadCustomerNameAsync(Guid contactId, CancellationToken ct = default)
             => throw new NotSupportedException();
 
-        public Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
+        public Task<CustomerTaskWriteOutcome> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
         {
             int index = _tasks.FindIndex(t => t.TaskId == task.TaskId && t.DoneAtUtc is null);
             if (index < 0 || _tasks[index].Version != task.Version)
             {
-                return Task.FromResult(new CustomerTaskWrite(OpStatus.Stale, index < 0 ? null : _tasks[index]));
+                return Task.FromResult(new CustomerTaskWriteOutcome(OpStatus.Stale, index < 0 ? null : _tasks[index]));
             }
 
             _tasks[index] = _tasks[index] with { DoneAtUtc = time.GetUtcNow(), Version = task.Version + 1 };
             this.Mirror(task.ContactId);
             this.TaskChanged?.Invoke(task.ContactId, null);
-            return Task.FromResult(new CustomerTaskWrite(OpStatus.Ok, null));
+            return Task.FromResult(new CustomerTaskWriteOutcome(OpStatus.Ok, null));
         }
 
         public IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged) => new Subscription(static () => { });

@@ -394,7 +394,7 @@ public sealed class MemberTargetValidationCharacterizationTests
                 },
                 "Khách");
 
-            _chat = ChatRoomServiceComposer.Create(_chatStore, _counting.Reader, this.Chat, _time);
+            _chat = ChatTestServicesFactory.Create(_chatStore, _counting.Reader, this.Chat, _time);
             _routing = RoutingServiceComposer.Create(_omniStore, this.Routing, _counting.Reader, this.Omni, new NobodyOnline(), _time);
             _omnichannel = OmnichannelServiceComposer.Create(_omniStore, _counting.Reader, this.Omni, _time, this.Routing);
 

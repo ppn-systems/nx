@@ -293,7 +293,7 @@ public sealed class SectionSwitchViewTests
             AssigneeMemberIds = [Guid.CreateVersion7()],
             AssigneeName = "Người phụ trách",
         };
-        _ = scene.Session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, Handle)));
     }
 

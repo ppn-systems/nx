@@ -19,7 +19,7 @@ namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 
 /// <summary>The clients the table of all customers reads with; null while not connected.</summary>
 public sealed record CustomerBookClients(
-    ICustomerBookClient Book,
+    ICustomerBookSocketClient Book,
     IDealSocketClient Deals,
     ITagSocketClient Tags,
     IChannelAccountSocketClient Accounts,
@@ -86,8 +86,8 @@ public sealed class CustomerBookScreen : IDisposable
         _stagePush = new(client => client.SubscribeDealStagesChanged(this.OnStagesChanged));
         _tagPush = new(client => client.SubscribeTagsChanged(this.OnTagsChanged));
         _contactPush = new(client => client.SubscribeChannelContactChanged(this.OnContactChanged));
-        _conversationPush = new(client => client.SubscribeConversationChanges(this.OnConversationChanged));
-        _removalPush = new(client => client.SubscribeConversationRemovals(this.OnConversationRemoved));
+        _conversationPush = new(client => client.SubscribeConversationChanged(this.OnConversationChanged));
+        _removalPush = new(client => client.SubscribeConversationRemoved(this.OnConversationRemoved));
         _typing = time.CreateTimer(_ => _ = this.SearchAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _gather = time.CreateTimer(_ => _ = this.RefreshAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
     }

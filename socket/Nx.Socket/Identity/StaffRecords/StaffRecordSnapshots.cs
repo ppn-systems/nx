@@ -191,4 +191,4 @@ public sealed record SignInGrant(
 }
 
 /// <summary>The answer to giving a person an account.</summary>
-public sealed record SignInGranted(OpStatus Status, Guid MemberId, int MinPasswordLength);
+public sealed record GiveSignInOutcome(OpStatus Status, Guid MemberId, int MinPasswordLength);

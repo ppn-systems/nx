@@ -118,7 +118,7 @@ public sealed class RoomQuickLabelsViewModelTests
 
         Assert.Equal(1, refusals);
         Assert.False(Find(quickLabels, tag).IsAssigned);
-        _ = session.DidNotReceive().SetOmnichannelRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = session.DidNotReceive().SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     private static ConversationRoomItem Room(WorkspaceSection section)

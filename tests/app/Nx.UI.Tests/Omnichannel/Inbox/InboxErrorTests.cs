@@ -180,7 +180,7 @@ public sealed class InboxErrorTests
     {
         Task failing = h.FailLate(Writer.TagSave);
         await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
-        _ = h.Session.SetOmnichannelRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         await h.Vm.Room.QuickLabels.Items[0].ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -474,7 +474,7 @@ public sealed class InboxErrorTests
             switch (writer)
             {
                 case Writer.TagSave:
-                    _ = this.Session.SetOmnichannelRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(_late.Task);
                     return this.Vm.Room.QuickLabels.Items[0].ToggleCommand.ExecuteAsync(null);
                 case Writer.Contact:
@@ -562,7 +562,7 @@ public sealed class InboxErrorTests
                     await this.Vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;
                 case Writer.TagSave:
-                    _ = this.Session.SetOmnichannelRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromResult(status));
                     await this.Vm.Room.QuickLabels.Items[0].ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;

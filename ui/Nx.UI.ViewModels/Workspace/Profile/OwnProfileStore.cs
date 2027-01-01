@@ -100,7 +100,7 @@ internal sealed class OwnProfile
             }
 
             // A read that throws stored nothing: it is a plain failure, not a change with no known outcome.
-            (OpStatus readStatus, MemberProfileModel? fresh) = await SaveCall
+            (OpStatus readStatus, MemberProfileModel? fresh) = await SessionCallGuard
                 .RunAsync(read, (OpStatus.Fault, null))
                 .ConfigureAwait(true);
             if (this.IsDropped || !isShown())

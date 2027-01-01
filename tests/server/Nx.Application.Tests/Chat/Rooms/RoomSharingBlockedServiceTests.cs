@@ -47,7 +47,7 @@ public sealed class RoomSharingBlockedServiceTests
         this.Seed(_alice, "Alice", OrganizationRole.Owner);
         this.Seed(_bob, "Bob", OrganizationRole.Member);
         this.Seed(_carol, "Carol", OrganizationRole.Member);
-        _chat = ChatRoomServiceComposer.Create(_store, _identity, _realtime, _time);
+        _chat = ChatTestServicesFactory.Create(_store, _identity, _realtime, _time);
     }
 
     [Fact]

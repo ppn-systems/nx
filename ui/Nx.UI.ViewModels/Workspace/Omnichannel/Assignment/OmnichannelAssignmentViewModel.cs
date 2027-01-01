@@ -237,7 +237,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
 
     private async Task ResolveNamesAsync(List<Guid> memberIds)
     {
-        IReadOnlyDictionary<Guid, string> names = await SaveCall
+        IReadOnlyDictionary<Guid, string> names = await SessionCallGuard
             .RunAsync(
                 () => _session.ResolveMemberNamesAsync(memberIds),
                 new Dictionary<Guid, string>())
@@ -427,7 +427,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 .SetOmnichannelAssigneesAsync(room.RoomId, nextIds)
                 .ConfigureAwait(true);
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
             _reportThrown?.Invoke(room.RoomId, new ActionNotice(_loc).ThrownText(ex));
             return;

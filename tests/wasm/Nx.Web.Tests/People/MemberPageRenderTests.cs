@@ -35,7 +35,7 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
     private static readonly Guid s_self = Guid.CreateVersion7();
     private static readonly Guid s_other = Guid.CreateVersion7();
 
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly InMemoryVault _vault = new();
     private readonly FakeTimeProvider _time = new();
     private readonly List<AdminSession> _created = [];
@@ -187,7 +187,7 @@ public sealed class MemberPageRenderTests : IAsyncLifetime
 
     private ISocketSession Enqueue(string[] permissions)
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Owner", permissions)));

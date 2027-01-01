@@ -33,14 +33,14 @@ public sealed class MemberDialogsToastTests
     [InlineData("lock", OpStatus.Forbidden, null)]
     public async Task Submit_SaysWhatWasDone_AndNothingWhenRefused(string action, OpStatus answer, string? expected)
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         Guid memberId = fake.Add("An", "an@acme.vn", action == "unlock" ? Nx.Contracts.Identity.Members.MemberStatus.Disabled : Nx.Contracts.Identity.Members.MemberStatus.Active);
         _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<Nx.Contracts.Identity.Roles.RoleGrantWire[]>(), Arg.Any<Nx.Contracts.Identity.Roles.RoleGrantWire[]>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
         _ = fake.Client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
         _ = fake.Client.Members.UpdateMemberByAdminAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(answer));
         _ = fake.Client.Members.ResetMemberPasswordAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new PasswordWriteSnapshot(answer)));
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
-        MemberRow row = MembersFake.Row(screen, "An");
+        MemberRow row = FakeMembers.Row(screen, "An");
         switch (action)
         {
             case "roles":

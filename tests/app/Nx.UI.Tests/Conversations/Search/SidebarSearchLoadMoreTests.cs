@@ -154,12 +154,12 @@ public sealed class SidebarSearchLoadMoreTests
         TaskCompletionSource<MessageSearchPage> page = new();
         scene.Answers(page.Task);
         ChatMessageItem[] first = scene.Page(100, Size);
-        RoomInChatSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
         inRoom.Query = "older";
         Task searching = inRoom.ExecuteCommand.ExecuteAsync(null);
 
         ((IRoomHistoryWorkspaceSession)scene.Server.Session).HistoryRemoved +=
-            Raise.Event<Action<RoomHistoryRemoval>>(new RoomHistoryRemoval(HistoryServerDouble.Room, first[0].RoomSeq, []));
+            Raise.Event<Action<RoomHistoryRemoval>>(new RoomHistoryRemoval(FakeHistoryServer.Room, first[0].RoomSeq, []));
         page.SetResult(new MessageSearchPage(OpStatus.Ok, first));
         await searching.ConfigureAwait(true);
 
@@ -175,12 +175,12 @@ public sealed class SidebarSearchLoadMoreTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Answers(new MessageSearchPage(OpStatus.Ok, scene.Page(100, Size)));
-        RoomInChatSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
         inRoom.Query = "older";
         await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         inRoom.Query = "a";
         bool told = false;
-        inRoom.PropertyChanged += (_, e) => told = e.PropertyName == nameof(RoomInChatSearchViewModel.ShowHint) ? inRoom.ShowHint : told;
+        inRoom.PropertyChanged += (_, e) => told = e.PropertyName == nameof(RoomMessageSearchViewModel.ShowHint) ? inRoom.ShowHint : told;
 
         await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -195,12 +195,12 @@ public sealed class SidebarSearchLoadMoreTests
         ChatMessageItem[] first = scene.Page(100, Size);
         scene.Answers(new MessageSearchPage(OpStatus.Ok, first));
         await scene.SearchAsync("older").ConfigureAwait(true);
-        RoomInChatSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
         inRoom.Query = "older";
         await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         ((IRoomHistoryWorkspaceSession)scene.Server.Session).HistoryRemoved +=
-            Raise.Event<Action<RoomHistoryRemoval>>(new RoomHistoryRemoval(HistoryServerDouble.Room, first[^1].RoomSeq + 1000, []));
+            Raise.Event<Action<RoomHistoryRemoval>>(new RoomHistoryRemoval(FakeHistoryServer.Room, first[^1].RoomSeq + 1000, []));
 
         Assert.Empty(scene.Search.Results);
         Assert.False(scene.Search.HasNoResults);
@@ -217,13 +217,13 @@ public sealed class SidebarSearchLoadMoreTests
 
     private sealed class Scene : IAsyncDisposable
     {
-        private Scene(HistoryServerDouble server, WorkspaceViewModel vm)
+        private Scene(FakeHistoryServer server, WorkspaceViewModel vm)
         {
             this.Server = server;
             this.Vm = vm;
         }
 
-        public HistoryServerDouble Server { get; }
+        public FakeHistoryServer Server { get; }
 
         public WorkspaceViewModel Vm { get; }
 
@@ -236,7 +236,7 @@ public sealed class SidebarSearchLoadMoreTests
         [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The scene disposes it.")]
         public static async Task<Scene> OpenAsync()
         {
-            HistoryServerDouble server = new(ConversationKind.PublicChannel);
+            FakeHistoryServer server = new(ConversationKind.PublicChannel);
             return new Scene(server, await server.OpenAsync().ConfigureAwait(true));
         }
 

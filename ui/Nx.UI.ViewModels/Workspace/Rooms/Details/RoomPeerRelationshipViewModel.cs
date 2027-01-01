@@ -209,7 +209,7 @@ public sealed partial class RoomPeerRelationshipViewModel : ObservableObject
     {
         if (done)
         {
-            _ = await SaveCall
+            _ = await SessionCallGuard
                 .RunAsync(
                     async () =>
                     {

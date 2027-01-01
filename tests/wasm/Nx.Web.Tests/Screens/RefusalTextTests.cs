@@ -169,7 +169,7 @@ public sealed class RefusalTextTests
         ISocketSession client = Substitute.For<ISocketSession>();
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.FORBIDDEN));
         IReadOnlyList<OrganizationMemberSnapshot> directory = [new(Guid.CreateVersion7(), "An", "an@example.test")];
-        FakeDirectory.Serve(client.Members, directory);
+        FakeMemberDirectory.Serve(client.Members, directory);
         _ = client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Refusal(ProtocolReason.FORBIDDEN));
         MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
 

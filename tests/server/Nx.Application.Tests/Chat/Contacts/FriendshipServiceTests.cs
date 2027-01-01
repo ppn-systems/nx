@@ -53,7 +53,7 @@ public sealed class FriendshipServiceTests
         await SeedActiveMemberAsync(identityStore, organizationA, bobA, "Bob A", "bob@organizationA.vn", time).ConfigureAwait(true);
         await SeedActiveMemberAsync(identityStore, organizationA, daveA, "Dave A", "dave@organizationA.vn", time).ConfigureAwait(true);
 
-        ChatTestServices service = ChatRoomServiceComposer.Create(
+        ChatTestServices service = ChatTestServicesFactory.Create(
             chatStore,
             identityStore,
             realtime,
@@ -171,7 +171,7 @@ public sealed class FriendshipServiceTests
                 JoinedAt = time.GetUtcNow(),
             });
 
-        ChatTestServices service = ChatRoomServiceComposer.Create(
+        ChatTestServices service = ChatTestServicesFactory.Create(
             chatStore,
             identityStore,
             realtime,

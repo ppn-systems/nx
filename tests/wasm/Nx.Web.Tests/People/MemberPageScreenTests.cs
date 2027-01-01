@@ -45,7 +45,7 @@ public sealed class MemberPageScreenTests
         ];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
         IReadOnlyList<OrganizationMemberSnapshot> basic = [new(s_other, "An", "an@acme.test")];
-        FakeDirectory.Serve(client.Members, basic);
+        FakeMemberDirectory.Serve(client.Members, basic);
         _ = client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok,
             new[] { new OrganizationRoleDefinitionWire { Slug = "support", DisplayName = "Hỗ trợ" } })));
         IReadOnlyList<DeviceSessionSnapshot> sessions = devices;

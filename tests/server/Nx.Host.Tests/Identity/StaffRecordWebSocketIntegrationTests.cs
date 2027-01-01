@@ -167,19 +167,19 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
                 {
                     Assert.Equal(OpStatus.Ok, (await SignInAsync(clerk, "member@sr.vn", Password).ConfigureAwait(true)).Status);
                     Assert.Equal(OpStatus.Ok, await clerk.StaffRecords.CreateAsync(Guid.CreateVersion7(), "Người Mới", string.Empty, stop.Token).ConfigureAwait(true));
-                    SignInGranted refused = await clerk.StaffRecords
+                    GiveSignInOutcome refused = await clerk.StaffRecords
                         .GiveSignInAsync(record, 1, new SignInGrant("chua.co@sr.vn", "Thử", Password, false, []), stop.Token)
                         .ConfigureAwait(true);
                     Assert.Equal(OpStatus.Forbidden, refused.Status);
                     Assert.Equal(members, await this.CountMembersAsync().ConfigureAwait(true));
                 }
 
-                SignInGranted tooShort = await owner.StaffRecords
+                GiveSignInOutcome tooShort = await owner.StaffRecords
                     .GiveSignInAsync(record, 1, new SignInGrant("chua.co@sr.vn", "Thử", "a1", false, []), stop.Token)
                     .ConfigureAwait(true);
                 Assert.Equal(OpStatus.Invalid, tooShort.Status);
                 Assert.True(tooShort.MinPasswordLength > 2);
-                SignInGranted granted = await owner.StaffRecords
+                GiveSignInOutcome granted = await owner.StaffRecords
                     .GiveSignInAsync(record, 1, new SignInGrant("chua.co@sr.vn", "Thử", Password, false, []), stop.Token)
                     .ConfigureAwait(true);
                 Assert.Equal(OpStatus.Ok, granted.Status);

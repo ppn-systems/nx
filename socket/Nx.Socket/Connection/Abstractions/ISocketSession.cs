@@ -87,7 +87,7 @@ public interface ISocketSession : ISocketConnection
     ICustomerSocketClient Customers { get; }
 
     /// <summary>Gets the client of the book of all customers.</summary>
-    ICustomerBookClient CustomerBook { get; }
+    ICustomerBookSocketClient CustomerBook { get; }
 
     /// <summary>Quick replies.</summary>
     IQuickReplySocketClient QuickReplies { get; }

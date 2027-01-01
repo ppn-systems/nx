@@ -120,23 +120,23 @@ public sealed class ChannelContactSessionServiceTests
     public async Task LoadContact_NotFoundOkAndFault()
     {
         Fixture f = new(OmnichannelPermissionSet.Empty);
-        Assert.Equal(OpStatus.NotFound, (await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.NotFound, (await f.Service.LoadCustomerPhoneAsync(s_a).ConfigureAwait(true)).Status);
 
         _ = f.Rooms.Restore(ChannelRoomStoreTests.Room(s_a));
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(ChannelSnapshots.Contact, Arg.Any<CancellationToken>()).Returns(
             new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(ChannelSnapshots.Contact, "Lan", "0901")));
-        (OpStatus ok, string phone) = await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true);
+        (OpStatus ok, string phone) = await f.Service.LoadCustomerPhoneAsync(s_a).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ok);
         Assert.Equal("0901", phone);
         Assert.Equal("0901", f.Rooms[s_a].CustomerHandle);
 
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<GetChannelContactOutcome>(_ => throw new InvalidOperationException("down"));
-        Assert.Equal(OpStatus.Fault, (await f.Service.LoadOmnichannelContactAsync(s_a).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Fault, (await f.Service.LoadCustomerPhoneAsync(s_a).ConfigureAwait(true)).Status);
 
         _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<GetChannelContactOutcome>(_ => throw new OperationCanceledException());
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.Service.LoadOmnichannelContactAsync(s_a)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => f.Service.LoadCustomerPhoneAsync(s_a)).ConfigureAwait(true);
     }
 
     [Fact]

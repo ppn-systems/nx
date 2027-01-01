@@ -100,7 +100,7 @@ public sealed partial class RoomSharingBlockedViewModel : ObservableObject
 
         // The switch already shows the new value; holding it here lets a failure put it back.
         this.IsBlocked = next;
-        OpStatus status = await SaveCall
+        OpStatus status = await SessionCallGuard
             .RunAsync(() => _session.SetRoomSharingBlockedAsync(room.RoomId, next), OpStatus.Unavailable)
             .ConfigureAwait(true);
 

@@ -215,13 +215,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     public CustomerColumnViewModel? SelectedStepColumn => this.SelectedColumn as CustomerColumnViewModel;
 
     /// <summary>The closing column a phone shows; null while it shows a step.</summary>
-    public CustomerClosedColumnViewModel? SelectedClosedColumn => this.SelectedColumn as CustomerClosedColumnViewModel;
+    public ClosedDealsColumnViewModel? SelectedClosedColumn => this.SelectedColumn as ClosedDealsColumnViewModel;
 
     /// <summary>The four filters.</summary>
-    public IReadOnlyList<CustomerChipViewModel> Chips { get; }
+    public IReadOnlyList<CustomerFilterChipViewModel> Chips { get; }
 
     /// <summary>All steps, then one choice for each step.</summary>
-    public ObservableRangeList<CustomerStepOptionViewModel> Steps { get; } = [];
+    public ObservableRangeList<CustomerStageOptionViewModel> Steps { get; } = [];
 
     /// <summary>True when the member may read customer conversations, so that the section is there.</summary>
     public bool IsAvailable => _client is not null && _permissions().CanRead;
@@ -476,7 +476,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (locked)
         {
             // A read under way does not put rows behind the lock; it is asked again afterwards.
-            if (_open && this.Buckets.Any(static b => b.Reading))
+            if (_open && this.Buckets.Any(static b => b.IsReading))
             {
                 _generation++;
                 _readAfterLock = true;
@@ -612,7 +612,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand]
-    private void ChooseChip(CustomerChipViewModel? chip)
+    private void ChooseChip(CustomerFilterChipViewModel? chip)
     {
         if (chip is not null && chip.Filter != _filter)
         {
@@ -643,7 +643,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand]
-    private void ChooseStep(CustomerStepOptionViewModel? step)
+    private void ChooseStep(CustomerStageOptionViewModel? step)
     {
         if (step is not null && step.StageId != _stageId)
         {
@@ -729,20 +729,20 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task LoadMoreAsync(CustomerBoardColumnViewModel? column = null)
-        => column is CustomerClosedColumnViewModel closed
+        => column is ClosedDealsColumnViewModel closed
             ? this.Closed.LoadMoreAsync(closed)
             : this.LoadMoreOfAsync(column as CustomerColumnViewModel ?? _list);
 
     private async Task LoadMoreOfAsync(CustomerColumnViewModel bucket)
     {
         // After a failure only a retry asks again, or every layout pass would.
-        if (!_open || bucket.Reading || bucket.LoadingMore || bucket.Next is null || bucket.Failure is not null
+        if (!_open || bucket.IsReading || bucket.IsLoadingMore || bucket.Next is null || bucket.Failure is not null
             || !this.Buckets.Contains(bucket))
         {
             return;
         }
 
-        bucket.LoadingMore = true;
+        bucket.IsLoadingMore = true;
         int generation = _generation;
         long since = _pushSequence;
         CustomerListPage page = await this.ReadPageAsync(bucket.StageId, bucket.Next).ConfigureAwait(true);
@@ -751,7 +751,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        bucket.LoadingMore = false;
+        bucket.IsLoadingMore = false;
         if (page.Status != OpStatus.Ok)
         {
             bucket.Failure = page.Status;
@@ -797,7 +797,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             row.ContactId,
             row.ConversationId,
             row.Name,
-            new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StageName, row.StepColorArgb, row.Deal?.Outcome == DealOutcome.Open));
+            new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StageName, row.StageColorArgb, row.Deal?.Outcome == DealOutcome.Open));
     }
 
     [RelayCommand]
@@ -836,8 +836,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         row.Deal = moved;
         this.Refit(row);
         this.AfterRowsChanged();
-        CustomerDealWrite answer = await SaveCall
-            .RunAsync(() => _client!.MoveDealAsync(deal.DealId, deal.Version, stageId), new CustomerDealWrite(OpStatus.Unavailable, null))
+        CustomerDealWriteOutcome answer = await SessionCallGuard
+            .RunAsync(() => _client!.MoveDealAsync(deal.DealId, deal.Version, stageId), new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(row.ContactId);
         _ = _moving.Remove(row.ContactId);
@@ -900,7 +900,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     /// <summary>Asks the amount or the reason: the card stays where it is until that is answered.</summary>
     [RelayCommand]
-    private void CloseCard(CustomerClose? close)
+    private void CloseCard(DealCloseRequest? close)
     {
         if (close is not { Row: { IsOld: false, Deal: { } deal } row } || !this.CanMove)
         {
@@ -912,7 +912,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task ReopenCardAsync(CustomerReopen? reopen)
+    private async Task ReopenCardAsync(DealReopenRequest? reopen)
     {
         if (reopen is not { Card: { IsOld: false } card } || !this.CanMove || !this.TryBegin(card.ContactId, card.Name))
         {
@@ -921,8 +921,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         CustomerDeal closed = card.Deal;
         Guid pipeline = _stages.PipelineOf(closed.StageId);
-        CustomerDealWrite answer = await SaveCall
-            .RunAsync(() => _client!.ReopenDealAsync(closed.DealId, closed.Version), new CustomerDealWrite(OpStatus.Unavailable, null))
+        CustomerDealWriteOutcome answer = await SessionCallGuard
+            .RunAsync(() => _client!.ReopenDealAsync(closed.DealId, closed.Version), new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         if (_disposed)
         {
@@ -939,10 +939,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             }
             else if (reopen.StageId != Guid.Empty && reopen.StageId != open.StageId)
             {
-                CustomerDealWrite moved = await SaveCall
+                CustomerDealWriteOutcome moved = await SessionCallGuard
                     .RunAsync(
                         () => _client!.MoveDealAsync(open.DealId, open.Version, reopen.StageId),
-                        new CustomerDealWrite(OpStatus.Unavailable, null))
+                        new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
                     .ConfigureAwait(true);
                 if (_disposed)
                 {
@@ -1001,7 +1001,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task MoveToAsync(CustomerMove? move) => move is null ? Task.CompletedTask : this.MoveAsync(move.Row, move.StageId);
+    private Task MoveToAsync(DealMoveRequest? move) => move is null ? Task.CompletedTask : this.MoveAsync(move.Row, move.StageId);
 
     private static string RefusalKey(OpStatus status) => status switch
     {
@@ -1020,8 +1020,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         long since = _pushSequence;
-        CustomerTaskWrite answer = await SaveCall
-            .RunAsync(() => _client!.FinishTaskAsync(task), new CustomerTaskWrite(OpStatus.Unavailable, null))
+        CustomerTaskWriteOutcome answer = await SessionCallGuard
+            .RunAsync(() => _client!.FinishTaskAsync(task), new CustomerTaskWriteOutcome(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(row.ContactId);
         this.Settle(row.ContactId, row.Name, answer, since);
@@ -1058,12 +1058,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         long since = _pushSequence;
-        CustomerTaskWrite answer = await SaveCall
+        CustomerTaskWriteOutcome answer = await SessionCallGuard
             .RunAsync(
                 () => held.Task.ConversationId == Guid.Empty
                     ? _client!.SetContactTaskAsync(held.ContactId, draft)
                     : _client!.SetTaskAsync(held.Task.ConversationId, draft),
-                new CustomerTaskWrite(OpStatus.Unavailable, null))
+                new CustomerTaskWriteOutcome(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(held.ContactId);
 
@@ -1090,7 +1090,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     }
 
     // What became of a write: the row takes the server's task, or the refusal is said and the task is read again.
-    private void Settle(Guid contactId, string name, CustomerTaskWrite answer, long since)
+    private void Settle(Guid contactId, string name, CustomerTaskWriteOutcome answer, long since)
     {
         if (_disposed)
         {
@@ -1120,7 +1120,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         int generation = _generation;
         long since = _pushSequence;
-        CustomerTasks tasks = await SaveCall
+        CustomerTasks tasks = await SessionCallGuard
             .RunAsync(() => _client!.LoadTasksAsync(contactId), new CustomerTasks(OpStatus.Unavailable, null, []))
             .ConfigureAwait(true);
         if (generation == _generation && tasks.Status == OpStatus.Ok
@@ -1218,7 +1218,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerColumnViewModel? home = this.IsBoard
             ? this.Columns.FirstOrDefault(c => c.StageId == deal.StageId)
             : _scope == Guid.Empty || pipeline == _scope ? _list : null;
-        if (home is { Loaded: true })
+        if (home is { IsLoaded: true })
         {
             _ = _stale.Add(home);
         }
@@ -1228,9 +1228,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         CustomerColumnViewModel[] stale = [.. _stale.Where(this.Buckets.Contains)];
         _stale.Clear();
-        foreach (CustomerColumnViewModel bucket in stale.Where(static b => !b.Reading))
+        foreach (CustomerColumnViewModel bucket in stale.Where(static b => !b.IsReading))
         {
-            bucket.Reading = true;
+            bucket.IsReading = true;
             _ = this.ReadBucketAsync(bucket, _generation, _pushSequence, keepTail: true, atLeast: 0);
         }
 
@@ -1438,7 +1438,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private Task<CustomerListPage> ReadPageAsync(Guid stageId, CustomerListKey? after)
     {
         CustomerListRequest request = this.Request(stageId);
-        return SaveCall.RunAsync(
+        return SessionCallGuard.RunAsync(
             () => _client!.LoadCustomersAsync(request, after),
             new CustomerListPage(OpStatus.Unavailable, [], null));
     }
@@ -1546,7 +1546,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                 : _totals.Stages.FirstOrDefault(s => s.StageId == column.StageId)?.OpenDeals ?? 0;
             column.CountText = total is { } n
                 ? n.ToString(CultureInfo.CurrentCulture)
-                : column.Loaded
+                : column.IsLoaded
                     ? column.Rows.Count.ToString(CultureInfo.CurrentCulture) + (column.Next is null ? string.Empty : "+")
                     : string.Empty;
             column.AccessibleName = column.CountText.Length == 0
@@ -1554,7 +1554,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                 : _loc.Format("CustomerChipNameFormat", column.Name, column.CountText);
         }
 
-        foreach (CustomerClosedColumnViewModel column in this.Closed.Columns)
+        foreach (ClosedDealsColumnViewModel column in this.Closed.Columns)
         {
             int? total = _totals is null ? null : column.Outcome == DealOutcome.Won ? _totals.Won : _totals.Lost;
             column.CountText = total?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
@@ -1590,7 +1590,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                 count = _totals.All - _totals.Stages.Sum(static s => s.OpenDeals);
             }
             else if (this.IsBoard && _filter != CustomerListFilter.WithoutFollowUp
-                && this.Columns.Count > 0 && this.Columns.All(static c => c.Loaded && c.Next is null))
+                && this.Columns.Count > 0 && this.Columns.All(static c => c.IsLoaded && c.Next is null))
             {
                 count = (_filter == CustomerListFilter.Overdue ? _totals.Overdue : _totals.Today)
                     - this.Columns.Sum(static c => c.Rows.Count);
@@ -1612,9 +1612,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerColumnViewModel[] buckets = [.. this.Buckets];
         foreach (CustomerColumnViewModel bucket in buckets)
         {
-            bucket.Reading = true;
-            bucket.LoadingMore = false;
-            if (!bucket.Loaded)
+            bucket.IsReading = true;
+            bucket.IsLoadingMore = false;
+            if (!bucket.IsLoaded)
             {
                 bucket.Screen.Begin();
             }
@@ -1646,7 +1646,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        bucket.Reading = false;
+        bucket.IsReading = false;
         if (page.Status != OpStatus.Ok)
         {
             bucket.Failure = page.Status;
@@ -1656,7 +1656,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         bucket.Failure = null;
-        bucket.Loaded = true;
+        bucket.IsLoaded = true;
         this.Land(bucket, page with { Customers = read }, since, keepTail);
         bucket.Screen.End();
     }
@@ -1853,14 +1853,14 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         CustomerDeal? deal = row.Deal;
         CustomerDealStage? stage = deal is null ? null : _stages.Find(deal.StageId);
-        row.HasStep = stage is not null;
+        row.HasStage = stage is not null;
         // Two pipelines may name a step alike.
         row.StageName = stage?.Name ?? string.Empty;
         row.PipelineName = stage is not null && this.IsList && _scope == Guid.Empty && this.Chooser.IsMulti
             ? _stages.Pipeline(_stages.PipelineOf(stage.StageId))?.Name ?? string.Empty
             : string.Empty;
-        row.StepName = row.PipelineName.Length > 0 ? row.PipelineName + " · " + row.StageName : row.StageName;
-        row.StepColorArgb = stage?.ColorArgb ?? 0;
+        row.StageCaption = row.PipelineName.Length > 0 ? row.PipelineName + " · " + row.StageName : row.StageName;
+        row.StageColorArgb = stage?.ColorArgb ?? 0;
 
         CustomerTask? task = row.NextTask;
         row.IsOverdue = task is not null && task.DueAtUtc <= _time.GetUtcNow();
@@ -1880,7 +1880,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             row.Name,
             channelKey.Length == 0 ? string.Empty : _loc.Get(channelKey),
-            row.StepName,
+            row.StageCaption,
             row.TaskText,
             row.HasAssignee ? _loc.Format("CustomerAssignedFormat", name) : string.Empty,
         }.Where(static t => t.Length > 0));
@@ -1916,7 +1916,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private async Task ReadNamesAsync(IReadOnlyList<Guid> memberIds)
     {
         int generation = _namesGeneration;
-        IReadOnlyDictionary<Guid, string>? names = await SaveCall
+        IReadOnlyDictionary<Guid, string>? names = await SessionCallGuard
             .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await _client!.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
             .ConfigureAwait(true);
 
@@ -1954,10 +1954,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         DateTimeOffset endOfDay = this.Request(Guid.Empty).EndOfDayUtc;
         Guid scope = _scope;
         CustomerTotals none = new(OpStatus.Unavailable, 0, 0, 0, 0, []);
-        Task<CustomerTotals> everyRead = SaveCall.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none);
+        Task<CustomerTotals> everyRead = SessionCallGuard.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none);
         Task<CustomerTotals> scopeRead = scope == Guid.Empty
             ? everyRead
-            : SaveCall.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
+            : SessionCallGuard.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
         CustomerTotals every = await everyRead.ConfigureAwait(true);
         CustomerTotals totals = await scopeRead.ConfigureAwait(true);
         // The newest read got no totals: what was heard is not counted yet, so the next push asks again.
@@ -2087,7 +2087,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _dueAskedAt = _time.GetUtcNow();
         int generation = ++_dueGeneration;
         CustomerListRequest request = this.Request(Guid.Empty) with { Filter = CustomerListFilter.Today };
-        CustomerListPage page = await SaveCall
+        CustomerListPage page = await SessionCallGuard
             .RunAsync(() => _client!.LoadCustomersAsync(request, null), new CustomerListPage(OpStatus.Unavailable, [], null))
             .ConfigureAwait(true);
         if (generation == _dueGeneration && page.Status == OpStatus.Ok)
@@ -2183,12 +2183,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         else
         {
             bool retired = _byContact.Values.Any(r => r.Deal is { } deal && _stages.Retired.Contains(deal.StageId));
-            int columns = this.Columns.Count(static c => c.Loaded);
+            int columns = this.Columns.Count(static c => c.IsLoaded);
             this.BuildColumns();
 
             // Archiving a step or a pipeline moves its open deals, and no push says so for each of them. A new step is
             // read too.
-            if (_open && (retired || this.Columns.Count(static c => c.Loaded) < this.Columns.Count))
+            if (_open && (retired || this.Columns.Count(static c => c.IsLoaded) < this.Columns.Count))
             {
                 _ = this.RefreshAsync(keepTail: true);
             }
@@ -2279,7 +2279,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     private void ShowChips()
     {
-        foreach (CustomerChipViewModel chip in this.Chips)
+        foreach (CustomerFilterChipViewModel chip in this.Chips)
         {
             (string key, int? count) = chip.Filter switch
             {
@@ -2299,7 +2299,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     // The steps of the shown pipeline, or with all of them shown those of each under its name.
     private void ShowSteps()
     {
-        List<CustomerStepOptionViewModel> steps = [new(Guid.Empty, _loc.Get("CustomerAllSteps"), 0, _stageId == Guid.Empty)];
+        List<CustomerStageOptionViewModel> steps = [new(Guid.Empty, _loc.Get("CustomerAllSteps"), 0, _stageId == Guid.Empty)];
         bool grouped = _scope == Guid.Empty && this.Chooser.IsMulti;
         IReadOnlyList<CustomerPipeline> pipelines = grouped
             ? _stages.Active
@@ -2347,8 +2347,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         bool none = buckets.All(static b => b.Rows.Count == 0);
         // Without any pipeline the board has no column to load, and no row its step: that is said, with the retry.
         OpStatus? failure = buckets.Select(static b => b.Failure).FirstOrDefault(static f => f is not null) ?? _stages.Failure;
-        bool reading = buckets.Any(static b => b.Reading || b.LoadingMore);
-        bool loaded = buckets.Length > 0 && buckets.All(static b => b.Loaded);
+        bool reading = buckets.Any(static b => b.IsReading || b.IsLoadingMore);
+        bool loaded = buckets.Length > 0 && buckets.All(static b => b.IsLoaded);
         this.IsRefused = failure == OpStatus.Forbidden;
         this.IsOffline = failure is not null && !this.IsRefused;
         // The board has no column until the pipelines are read.

@@ -198,7 +198,7 @@ public sealed partial class QuickBoardModalViewModel : ObservableObject
             this.IsOpen = false;
         }
 
-        _ = await SaveCall
+        _ = await SessionCallGuard
             .RunAsync(
                 async () =>
                 {

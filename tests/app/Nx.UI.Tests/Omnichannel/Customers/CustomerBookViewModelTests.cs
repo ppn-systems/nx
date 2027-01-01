@@ -135,7 +135,7 @@ public sealed partial class CustomerBookViewModelTests
 
         CustomerBookRowViewModel lan = vm.CustomerBook.Rows[0];
         Assert.Equal("•••567", lan.Phone);
-        Assert.Equal("Báo giá", lan.StepName);
+        Assert.Equal("Báo giá", lan.StageCaption);
         Assert.Equal("VIP", lan.TagsText);
         Assert.Equal("Tôi", lan.PersonText);
         Assert.Equal("2 lần", lan.BoughtText);
@@ -148,7 +148,7 @@ public sealed partial class CustomerBookViewModelTests
         // A colleague is named as the directory names them; a year back keeps its year.
         CustomerBookRowViewModel minh = vm.CustomerBook.Rows[1];
         Assert.Equal("Anh Tuấn", minh.PersonText);
-        Assert.False(minh.HasStep);
+        Assert.False(minh.HasStage);
         Assert.Equal("Anh Tuấn", minh.SecondLine);
         Assert.EndsWith("/2025", minh.LastMessageText, StringComparison.Ordinal);
         return Task.CompletedTask;
@@ -295,7 +295,7 @@ public sealed partial class CustomerBookViewModelTests
     [Fact]
     public Task AtMostTenTagsAreChosen() => this.RunAsync(vm =>
     {
-        _ = this._session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+        _ = this._session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [.. Enumerable.Range(0, 11).Select(i => new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = $"T{i}", SortOrder = i })]));
         this.Show(vm);
         foreach (int i in Enumerable.Range(0, 11))
@@ -404,7 +404,7 @@ public sealed partial class CustomerBookViewModelTests
         Assert.Equal([s_vip], this.Asked.TagIds);
 
         IReadOnlyList<ConversationLabelItem> left = [];
-        this._session.OmnichannelLabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(left);
+        this._session.OmnichannelTagsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(left);
 
         Assert.Empty(this.Asked.TagIds);
         Assert.False(vm.CustomerBook.HasChoices);
@@ -446,7 +446,7 @@ public sealed partial class CustomerBookViewModelTests
         this._book.PushContact(ChannelVmFixture.Contact, "Lan Phạm", "0900000999");
         Assert.Equal(("Lan Phạm", "•••999"), (lan.Name, lan.Phone));
         this._care.PushDeal(new(Guid.CreateVersion7(), ChannelVmFixture.Contact, FakeCustomerCareClient.New, string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 2));
-        Assert.Equal("Mới", lan.StepName);
+        Assert.Equal("Mới", lan.StageCaption);
         this._session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Pushed(s_now));
 
         Assert.Equal("10:00", this.Local(lan.LastMessageText, s_now));
@@ -470,7 +470,7 @@ public sealed partial class CustomerBookViewModelTests
         await Task.Yield();
 
         CustomerBookRowViewModel lan = vm.CustomerBook.Rows[0];
-        Assert.Equal(("Lan Phạm", "•••999", "Mới"), (lan.Name, lan.Phone, lan.StepName));
+        Assert.Equal(("Lan Phạm", "•••999", "Mới"), (lan.Name, lan.Phone, lan.StageCaption));
     });
 
     [Fact]
@@ -499,7 +499,7 @@ public sealed partial class CustomerBookViewModelTests
         _ = Assert.Single(this._book.Requests);
         Assert.Equal("3 lần", vm.CustomerBook.Rows[0].BoughtText);
         // A closed deal stands on no step, and the customers the answer leaves out stay.
-        Assert.False(vm.CustomerBook.Rows[0].HasStep);
+        Assert.False(vm.CustomerBook.Rows[0].HasStage);
         Assert.Equal(2, vm.CustomerBook.Rows.Count);
         this._time.Advance(TimeSpan.FromSeconds(2));
         await UntilAsync(() => this._book.Requests.Count == 2).ConfigureAwait(true);
@@ -781,7 +781,7 @@ public sealed partial class CustomerBookViewModelTests
         this.Show(vm);
 
         IReadOnlyList<ConversationLabelItem> renamed = [new ConversationLabelItem { LabelId = s_vip, Name = "Khách quen" }];
-        this._session.OmnichannelLabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(renamed);
+        this._session.OmnichannelTagsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(renamed);
 
         Assert.Equal("Khách quen", vm.CustomerBook.Rows[0].TagsText);
         Assert.Contains(vm.CustomerBook.TagChoices, c => c.Text == "Khách quen");
@@ -1215,7 +1215,7 @@ public sealed partial class CustomerBookViewModelTests
             OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true, withAccess: true);
         _ = this._session.CustomerBook.Returns(this._book);
         _ = this._session.CustomerCareClient.Returns(this._care);
-        _ = this._session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+        _ = this._session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [new ConversationLabelItem { LabelId = s_vip, Name = "VIP" }]));
         this._care.Names[s_colleague] = "Anh Tuấn";
         DirectoryStub.Answers(this._session, [new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Anh Tuấn" }], ChannelSessionFixture.Me);

@@ -167,7 +167,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.Deals = new DealSocketClient(this);
         this.FollowUps = new FollowUpSocketClient(this);
         this.Customers = new CustomerSocketClient(this);
-        this.CustomerBook = new CustomerBookClient(this);
+        this.CustomerBook = new CustomerBookSocketClient(this);
         this.QuickReplies = new QuickReplySocketClient(this);
         this.Routing = new RoutingSocketClient(this);
         this.CareReports = new CareReportSocketClient(this);
@@ -252,7 +252,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     public ICustomerSocketClient Customers { get; }
 
     /// <inheritdoc />
-    public ICustomerBookClient CustomerBook { get; }
+    public ICustomerBookSocketClient CustomerBook { get; }
 
     /// <inheritdoc />
     public IQuickReplySocketClient QuickReplies { get; }

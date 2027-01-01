@@ -15,7 +15,7 @@ public interface ICustomerBook
     Task<CustomerBookPage> LoadPageAsync(CustomerBookRequest request, CustomerBookKey? after, CancellationToken ct = default);
 
     /// <summary>Adds a customer by hand.</summary>
-    Task<CustomerAdded> AddAsync(NewCustomer customer, CancellationToken ct = default);
+    Task<CustomerAddOutcome> AddAsync(NewCustomer customer, CancellationToken ct = default);
 
     /// <summary>Reads birthday, e-mail and gender.</summary>
     Task<CustomerDetailsAnswer> LoadDetailsAsync(Guid contactId, CancellationToken ct = default);

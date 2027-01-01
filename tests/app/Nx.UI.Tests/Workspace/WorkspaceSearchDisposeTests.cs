@@ -21,7 +21,7 @@ public sealed class WorkspaceSearchDisposeTests
     [SingleThreadFact]
     public async Task SignOut_StopsAPendingAndARunningSearch()
     {
-        HistoryServerDouble server = new(ConversationKind.PublicChannel);
+        FakeHistoryServer server = new(ConversationKind.PublicChannel);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         CancellationToken running = default;
         int asked = 0;
@@ -33,7 +33,7 @@ public sealed class WorkspaceSearchDisposeTests
                 running = (CancellationToken)call[7];
                 return never.Task;
             });
-        RoomInChatSearchViewModel inRoom = vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel inRoom = vm.MessageTimeline.InChatSearch;
         inRoom.Query = "older";
         Task searching = inRoom.ExecuteCommand.ExecuteAsync(null);
         SidebarMessageSearchViewModel sidebar = vm.ConversationList.MessageSearch;

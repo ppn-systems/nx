@@ -295,7 +295,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        CustomerDetailsAnswer answer = await SaveCall
+        CustomerDetailsAnswer answer = await SessionCallGuard
             .RunAsync(() => _book.LoadDetailsAsync(contact), new CustomerDetailsAnswer(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
 
@@ -402,7 +402,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
                 row.ContactId,
                 row.Data.ConversationId,
                 row.Name,
-                new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StepName, row.StepColorArgb, row.HasStep));
+                new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StageCaption, row.StageColorArgb, row.HasStage));
         }
     }
 
@@ -467,7 +467,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         {
             int rights = _rights;
             string searched = CustomerInputRules.SearchedPhone(phone);
-            CustomerBookPage found = await SaveCall
+            CustomerBookPage found = await SessionCallGuard
                 .RunAsync(
                     () => _book.LoadPageAsync(new CustomerBookRequest { Text = searched }, null),
                     new CustomerBookPage(OpStatus.Unavailable, [], null))
@@ -519,7 +519,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
         _subscriptions.Add(_book!.SubscribeContactChanged((id, name, phone) => _dispatcher.Post(() => this.OnContactPush(id, name, phone))));
         _session.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
-        _session.OmnichannelLabelsChanged += this.OnLabelsOffThread;
+        _session.OmnichannelTagsChanged += this.OnLabelsOffThread;
         _stages.EnsureLoaded();
         this.ShowFilterChoices();
         _ = this.LoadTagsAsync();
@@ -541,7 +541,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
         _subscriptions.Clear();
         _session.OmnichannelConversationChanged -= this.OnConversationPushedOffThread;
-        _session.OmnichannelLabelsChanged -= this.OnLabelsOffThread;
+        _session.OmnichannelTagsChanged -= this.OnLabelsOffThread;
         this.StopTyping();
         this.StopRereadTimer();
         _pushed.Clear();
@@ -661,7 +661,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private Task<CustomerBookPage> ReadAsync(CustomerBookKey? after)
     {
         CustomerBookRequest request = this.BuildRequest();
-        return SaveCall.RunAsync(
+        return SessionCallGuard.RunAsync(
             () => _book!.LoadPageAsync(request, after),
             new CustomerBookPage(OpStatus.Unavailable, [], null));
     }
@@ -779,27 +779,27 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         ChannelKind? channel = data.Channels.Count > 0 ? data.Channels[0] : null;
         row.ChannelBadgeText = ChannelPresentationTable.For(channel).BadgeText;
         CustomerDealStage? stage = data.StageId == Guid.Empty ? null : _stages.Find(data.StageId);
-        row.HasStep = stage is not null;
+        row.HasStage = stage is not null;
         // Two pipelines may name a step alike.
-        row.StepName = stage is null
+        row.StageCaption = stage is null
             ? string.Empty
             : _stages.Active.Count > 1 && _stages.Pipeline(_stages.PipelineOf(stage.StageId)) is { } pipeline
                 ? pipeline.Name + " · " + stage.Name
                 : stage.Name;
-        row.StepColorArgb = stage?.ColorArgb ?? 0;
+        row.StageColorArgb = stage?.ColorArgb ?? 0;
         row.TagsText = string.Join(", ", data.TagIds.Select(id => _tagNames.GetValueOrDefault(id, string.Empty)).Where(static n => n.Length > 0));
         row.PersonText = this.PersonOf(data.AssigneeIds);
         row.BoughtText = data.TimesBought > 0 ? _loc.Format("BookBoughtFormat", data.TimesBought) : string.Empty;
         row.LastPurchaseText = data.LastPurchaseAtUtc is { } bought ? this.Day(bought) : string.Empty;
         row.LastMessageText = data.LastMessageAtUtc is { } said ? this.Moment(said) : string.Empty;
-        row.SecondLine = string.Join(" · ", new[] { row.StepName, row.PersonText }.Where(static t => t.Length > 0));
+        row.SecondLine = string.Join(" · ", new[] { row.StageCaption, row.PersonText }.Where(static t => t.Length > 0));
 
         // No phone number: a screen reader would say it aloud.
         row.AccessibleName = string.Join(", ", new[]
         {
             row.Name,
             channel is null ? string.Empty : _loc.Get(ChannelPresentationTable.For(channel).NameKey),
-            row.StepName,
+            row.StageCaption,
             row.PersonText.Length == 0 ? string.Empty : _loc.Format("CustomerAssignedFormat", row.PersonText),
             row.LastMessageText,
         }.Where(static t => t.Length > 0));
@@ -891,7 +891,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private async Task ReadNamesAsync(ICustomerCareClient care, IReadOnlyList<Guid> memberIds)
     {
         int generation = _namesGeneration;
-        IReadOnlyDictionary<Guid, string>? names = await SaveCall
+        IReadOnlyDictionary<Guid, string>? names = await SessionCallGuard
             .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await care.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
             .ConfigureAwait(true);
 
@@ -922,8 +922,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
     private async Task LoadTagsAsync()
     {
-        IReadOnlyList<ConversationLabelItem>? tags = await SaveCall
-            .RunAsync<IReadOnlyList<ConversationLabelItem>?>(async () => await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true), null)
+        IReadOnlyList<ConversationLabelItem>? tags = await SessionCallGuard
+            .RunAsync<IReadOnlyList<ConversationLabelItem>?>(async () => await _session.LoadOmnichannelTagsAsync().ConfigureAwait(true), null)
             .ConfigureAwait(true);
         if (_open && tags is not null)
         {

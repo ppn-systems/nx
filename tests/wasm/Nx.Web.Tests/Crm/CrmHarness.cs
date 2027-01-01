@@ -38,7 +38,7 @@ using Nx.Web.ViewModels.Screens.Omnichannel;
 using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
-using static Nx.Web.Tests.Crm.DealStagesFake;
+using static Nx.Web.Tests.Crm.FakeDealStages;
 
 namespace Nx.Web.Tests.Crm;
 
@@ -57,7 +57,7 @@ public abstract class CrmHarness : IAsyncLifetime
     internal static readonly Guid Me = CrmData.Me;
     internal static readonly Guid Colleague = CrmData.Colleague;
 
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly InMemoryVault _vault = new();
     private readonly List<AdminSession> _created = [];
     private readonly List<IAsyncDisposable> _scopes = [];
@@ -168,7 +168,7 @@ public abstract class CrmHarness : IAsyncLifetime
 
     private ISocketSession NewSession(string[] permissions)
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Me, Guid.CreateVersion7(), "Owner", permissions, IsOrganizationAdmin: this.SignsInAsAdmin)));
@@ -271,7 +271,7 @@ internal sealed class CrmData
         this.Conversations = session.Conversations;
         this.Tags = session.Tags;
         this.Members = session.Members;
-        this.Stages = new DealStagesFake(this.Deals, New, Advise, Quote, Old) { Time = (FakeTimeProvider)time };
+        this.Stages = new FakeDealStages(this.Deals, New, Advise, Quote, Old) { Time = (FakeTimeProvider)time };
         _ = session.Roles.SubscribeMemberPermissionsChanged(Arg.Do<Action<string[]>>(cb => this.PushPermissions = cb))
             .Returns(Substitute.For<IDisposable>());
 
@@ -342,7 +342,7 @@ internal sealed class CrmData
 
     public IMemberSocketClient Members { get; }
 
-    public DealStagesFake Stages { get; }
+    public FakeDealStages Stages { get; }
 
     public CustomerSnapshot An { get; }
 
@@ -412,7 +412,7 @@ internal sealed class CrmData
         DealPipelineSnapshot support = new(
             id, "Chăm sóc lại", 1, false, Guid.Empty, true, [], false, canUse, true,
             [New with { StageId = Guid.CreateVersion7(), PipelineId = id }, Advise with { StageId = Guid.CreateVersion7(), PipelineId = id }]);
-        this.Use(DealStagesFake.Sales([New, Advise, Quote, Old]), support);
+        this.Use(FakeDealStages.Sales([New, Advise, Quote, Old]), support);
         return support;
     }
 

@@ -620,7 +620,7 @@ public sealed class PushTargetShellTests
             new FakeUserPreferencesStore(),
             new FakeStorageUsageService(_time),
             new FakeStartupRegistrationService(),
-            new FakeNotificationService(),
+            new FakeNotificationSoundPlayer(),
             new FakeScreenCaptureService(),
             new FakeClipboardService(),
             new FakeFilePickerService(),

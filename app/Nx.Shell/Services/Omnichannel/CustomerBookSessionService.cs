@@ -19,7 +19,7 @@ namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>Adapts the book of customers on the socket to <see cref="ICustomerBook"/>. Nothing is stored.</summary>
 internal sealed class CustomerBookSessionService(
-    ICustomerBookClient book,
+    ICustomerBookSocketClient book,
     IChannelContactSocketClient contacts,
     IWorkspaceSessionState state,
     ChannelAccountRegistry accounts) : ICustomerBook
@@ -62,12 +62,12 @@ internal sealed class CustomerBookSessionService(
     }
 
     /// <inheritdoc />
-    public async Task<CustomerAdded> AddAsync(NewCustomer customer, CancellationToken ct = default)
+    public async Task<CustomerAddOutcome> AddAsync(NewCustomer customer, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(customer);
         if (!state.OmnichannelPermissions.CanHandle)
         {
-            return new CustomerAdded(OpStatus.Forbidden, Guid.Empty);
+            return new CustomerAddOutcome(OpStatus.Forbidden, Guid.Empty);
         }
 
         NewCustomerDraft draft = new(
@@ -76,7 +76,7 @@ internal sealed class CustomerBookSessionService(
             () => book.CreateAsync(draft, ct),
             static status => new CustomerCreateOutcome(status, Guid.Empty),
             ct).ConfigureAwait(false);
-        return new CustomerAdded(outcome.Status, outcome.ContactId);
+        return new CustomerAddOutcome(outcome.Status, outcome.ContactId);
     }
 
     /// <inheritdoc />

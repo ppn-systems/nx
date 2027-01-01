@@ -59,5 +59,5 @@ public interface IChannelAccountSocketClient
     Task<ListChannelAccountsOutcome> ListChannelAccountsAsync(CancellationToken ct = default);
 
     /// <summary>Subscribes to live channel account state pushes.</summary>
-    IDisposable SubscribeChannelAccountStatusChanges(Action<ChannelAccountSnapshot> callback);
+    IDisposable SubscribeChannelAccountStatusChanged(Action<ChannelAccountSnapshot> callback);
 }

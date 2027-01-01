@@ -25,8 +25,8 @@ public sealed class ReferencedMessageJumpHeadlessTests
     public async Task TappingAQuote_BringsTheOlderMessageIntoView_AndThePillLeadsBack()
     {
         const int count = 700;
-        Guid target = HistoryServerDouble.Message(HistoryServerDouble.Room, 100).MessageId;
-        HistoryServerDouble server = new(count: count);
+        Guid target = FakeHistoryServer.Message(FakeHistoryServer.Room, 100).MessageId;
+        FakeHistoryServer server = new(count: count);
         server.All[count - 1] = server.All[count - 1] with { QuoteReply = new QuoteReplyPreview(target, "Anna", "quoted") };
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
 
@@ -45,7 +45,7 @@ public sealed class ReferencedMessageJumpHeadlessTests
             Button pill = Pill(host, vm);
             Assert.True(pill.IsEffectivelyVisible);
 
-            server.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(HistoryServerDouble.Message(HistoryServerDouble.Room, count));
+            server.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(FakeHistoryServer.Message(FakeHistoryServer.Room, count));
             host.Pump();
 
             Assert.True(InView(list, scroll, target));
@@ -54,7 +54,7 @@ public sealed class ReferencedMessageJumpHeadlessTests
             pill.Command!.Execute(pill.CommandParameter);
             host.Pump();
 
-            Assert.True(InView(list, scroll, HistoryServerDouble.Message(HistoryServerDouble.Room, count).MessageId));
+            Assert.True(InView(list, scroll, FakeHistoryServer.Message(FakeHistoryServer.Room, count).MessageId));
             Assert.True(vm.MessageTimeline.IsAtBottom);
             Assert.False(pill.IsEffectivelyVisible);
             return Task.CompletedTask;
@@ -64,7 +64,7 @@ public sealed class ReferencedMessageJumpHeadlessTests
     [Fact]
     public async Task AJumpThatStaysAtTheEnd_LeavesNoPillForALaterScroll()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         server.All[^1] = server.All[^1] with { QuoteReply = new QuoteReplyPreview(server.All[^2].MessageId, "Anna", "quoted") };
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
 

@@ -682,7 +682,7 @@ public sealed partial class CustomerPipelinesViewModel : ObservableObject, IDisp
         _writing = true;
         int generation = _generation;
         this.SetNotice(string.Empty);
-        OpStatus status = await SaveCall.RunAsync(write, OpStatus.Unavailable).ConfigureAwait(true);
+        OpStatus status = await SessionCallGuard.RunAsync(write, OpStatus.Unavailable).ConfigureAwait(true);
         await _stages.ReadAsync().ConfigureAwait(true);
         if (generation != _generation)
         {

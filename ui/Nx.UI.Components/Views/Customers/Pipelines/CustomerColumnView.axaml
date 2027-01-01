@@ -99,9 +99,9 @@
                                     <!-- The task keeps its width; the step has the rest of the line. -->
                                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                         <Panel Classes="step">
-                                        <pipelines:StepNamePanel Background="Transparent" IsVisible="{Binding HasStep}" ToolTip.Tip="{Binding StepName}">
+                                        <pipelines:StageNamePanel Background="Transparent" IsVisible="{Binding HasStage}" ToolTip.Tip="{Binding StageCaption}">
                                             <Ellipse Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center"
-                                                     Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                                     Fill="{Binding StageColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
                                             <TextBlock x:Name="CustomerStepPipeline" Text="{Binding PipelineName}" AutomationProperties.AccessibilityView="Raw"
                                                        FontSize="12" TextTrimming="CharacterEllipsis" ClipToBounds="True"
                                                        IsVisible="{Binding PipelineName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -113,7 +113,7 @@
                                             <TextBlock x:Name="CustomerStep" Text="{Binding StageName}" AutomationProperties.AccessibilityView="Raw"
                                                        FontSize="12" TextTrimming="CharacterEllipsis"
                                                        Foreground="{DynamicResource Nx.TextSecondary}" />
-                                        </pipelines:StepNamePanel>
+                                        </pipelines:StageNamePanel>
                                         </Panel>
                                         <TextBlock x:Name="CustomerTask" Grid.Column="1" Classes="task" Classes.overdue="{Binding IsOverdue}"
                                                    Text="{Binding TaskText}" AutomationProperties.AccessibilityView="Raw"

@@ -61,7 +61,7 @@ public sealed class SearchJumpOutcomeTests
     [InlineData(false, Failure.Disconnected)]
     public async Task Jump_ThatDoesNotOpen_SaysWhy_KeepsTheResults_AndTheNextClickTriesAgain(bool sidebar, Failure failure)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Search search = await Search.RunAsync(server, vm, sidebar).ConfigureAwait(true);
@@ -93,7 +93,7 @@ public sealed class SearchJumpOutcomeTests
     [InlineData(false)]
     public async Task Jump_Overtaken_SaysNothing_AlsoWhenItFails_AndLeavesTheNewerNotice(bool sidebar)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Search search = await Search.RunAsync(server, vm, sidebar).ConfigureAwait(true);
@@ -123,7 +123,7 @@ public sealed class SearchJumpOutcomeTests
     [InlineData(false)]
     public async Task Jump_InAnOverseenRoom_AsksNothing_AndDoesNotSayTheMessageIsGone(bool sidebar)
     {
-        HistoryServerDouble server = new(ConversationKind.PublicChannel, oversee: true);
+        FakeHistoryServer server = new(ConversationKind.PublicChannel, oversee: true);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Search search = await Search.RunAsync(server, vm, sidebar).ConfigureAwait(true);
@@ -140,7 +140,7 @@ public sealed class SearchJumpOutcomeTests
     [InlineData(7, 8)]
     public async Task Jump_WhileTheRoomOfAnEarlierClickStillLoads_ArrivesAtTheLastOne(int first, int second)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<IReadOnlyList<ChatMessageItem>> opening = SlowOtherRoom(server);
@@ -174,7 +174,7 @@ public sealed class SearchJumpOutcomeTests
     [InlineData(2)]
     public async Task Jump_WhoseRoomWasLeftWhileItOpened_SaysNothing(int clicks)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<IReadOnlyList<ChatMessageItem>> opening = SlowOtherRoom(server);
@@ -186,7 +186,7 @@ public sealed class SearchJumpOutcomeTests
             Click(search, 7);
         }
 
-        await vm.SelectRoomAsync(HistoryServerDouble.Room).ConfigureAwait(true);
+        await vm.SelectRoomAsync(FakeHistoryServer.Room).ConfigureAwait(true);
         opening.SetResult([Elsewhere(7)]);
         // The clicks resume through the test's own queue: let it run dry before looking.
         for (int i = 0; i < 100; i++)
@@ -203,7 +203,7 @@ public sealed class SearchJumpOutcomeTests
     [InlineData(false)]
     public async Task Jump_WhoseRoomIsLeftBeforeTheAnswer_SaysNothing(bool sidebar)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Search search = await Search.RunAsync(server, vm, sidebar).ConfigureAwait(true);
@@ -211,7 +211,7 @@ public sealed class SearchJumpOutcomeTests
         server.Next.Enqueue(page.Task);
 
         search.Jump(Old);
-        await vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
+        await vm.SelectRoomAsync(FakeHistoryServer.OtherRoom).ConfigureAwait(true);
         page.SetResult(new RoomHistoryPage(OpStatus.Fault, false, []));
 
         Assert.Equal(string.Empty, sidebar ? vm.ConversationList.MessageSearch.Notice : vm.MessageTimeline.InChatSearch.Notice);
@@ -222,7 +222,7 @@ public sealed class SearchJumpOutcomeTests
     [InlineData(false)]
     public async Task Jump_ToAMessageTakenAwayWhileItWasAskedFor_SaysItIsGone(bool sidebar)
     {
-        HistoryServerDouble server = new(ConversationKind.PublicChannel);
+        FakeHistoryServer server = new(ConversationKind.PublicChannel);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Search search = await Search.RunAsync(server, vm, sidebar).ConfigureAwait(true);
@@ -231,22 +231,22 @@ public sealed class SearchJumpOutcomeTests
 
         search.Jump(Old);
         ((IRoomHistoryWorkspaceSession)server.Session).HistoryRemoved += Raise.Event<Action<RoomHistoryRemoval>>(
-            new RoomHistoryRemoval(HistoryServerDouble.Room, 0, [server.All[Old].MessageId]));
+            new RoomHistoryRemoval(FakeHistoryServer.Room, 0, [server.All[Old].MessageId]));
         page.SetResult(new RoomHistoryPage(OpStatus.Ok, false, [server.All[Old]]));
 
         Assert.Equal(s_loc.SearchMessageUnavailable, search.Notice);
     }
 
-    private static ChatMessageItem Elsewhere(int index) => HistoryServerDouble.Message(HistoryServerDouble.OtherRoom, index);
+    private static ChatMessageItem Elsewhere(int index) => FakeHistoryServer.Message(FakeHistoryServer.OtherRoom, index);
 
-    private static TaskCompletionSource<IReadOnlyList<ChatMessageItem>> SlowOtherRoom(HistoryServerDouble server)
+    private static TaskCompletionSource<IReadOnlyList<ChatMessageItem>> SlowOtherRoom(FakeHistoryServer server)
     {
         TaskCompletionSource<IReadOnlyList<ChatMessageItem>> opening = new();
-        _ = server.Session.LoadMessagesAsync(HistoryServerDouble.OtherRoom, Arg.Any<CancellationToken>()).Returns(opening.Task);
+        _ = server.Session.LoadMessagesAsync(FakeHistoryServer.OtherRoom, Arg.Any<CancellationToken>()).Returns(opening.Task);
         return opening;
     }
 
-    private static async Task<SidebarMessageSearchViewModel> SearchElsewhereAsync(HistoryServerDouble server, WorkspaceViewModel vm)
+    private static async Task<SidebarMessageSearchViewModel> SearchElsewhereAsync(FakeHistoryServer server, WorkspaceViewModel vm)
     {
         _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [Elsewhere(7), Elsewhere(8)])));
@@ -273,11 +273,11 @@ public sealed class SearchJumpOutcomeTests
 
     private sealed class Search
     {
-        private readonly HistoryServerDouble _server;
+        private readonly FakeHistoryServer _server;
         private readonly SidebarMessageSearchViewModel? _sidebar;
-        private readonly RoomInChatSearchViewModel? _inRoom;
+        private readonly RoomMessageSearchViewModel? _inRoom;
 
-        private Search(HistoryServerDouble server, SidebarMessageSearchViewModel? sidebar, RoomInChatSearchViewModel? inRoom)
+        private Search(FakeHistoryServer server, SidebarMessageSearchViewModel? sidebar, RoomMessageSearchViewModel? inRoom)
         {
             _server = server;
             _sidebar = sidebar;
@@ -288,7 +288,7 @@ public sealed class SearchJumpOutcomeTests
 
         public int Count => _sidebar?.Results.Count ?? _inRoom!.Results.Count;
 
-        public static async Task<Search> RunAsync(HistoryServerDouble server, WorkspaceViewModel vm, bool sidebar)
+        public static async Task<Search> RunAsync(FakeHistoryServer server, WorkspaceViewModel vm, bool sidebar)
         {
             _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [server.All[Old], server.All[Older]])));
@@ -301,7 +301,7 @@ public sealed class SearchJumpOutcomeTests
                 return new Search(server, search, null);
             }
 
-            RoomInChatSearchViewModel inRoom = vm.MessageTimeline.InChatSearch;
+            RoomMessageSearchViewModel inRoom = vm.MessageTimeline.InChatSearch;
             inRoom.Query = "older";
             await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             return new Search(server, null, inRoom);

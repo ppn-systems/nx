@@ -35,7 +35,7 @@ public sealed class CustomerTaskDueShellTests
     private readonly DesktopAccount _account = new("scope-care", Guid.Parse("01930000-0000-7000-8000-000000000001"));
     private readonly FakeDesktopNotifier _notifier = new();
     private readonly FakeCustomerCareClient _care = new();
-    private readonly INotificationService _sound = Substitute.For<INotificationService>();
+    private readonly INotificationSoundPlayer _sound = Substitute.For<INotificationSoundPlayer>();
 
     [Theory]
     [InlineData(false, true, false, 1, false)]

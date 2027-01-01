@@ -190,7 +190,7 @@ public sealed class MembersAdminScreenTests
     {
         ISocketSession client = Substitute.For<ISocketSession>();
         IReadOnlyList<OrganizationMemberSnapshot> basic = [new(Other, "An", "an@acme.vn")];
-        FakeDirectory.Serve(client.Members, basic);
+        FakeMemberDirectory.Serve(client.Members, basic);
         MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static node => node != AdminPermissions.MemberRead, static () => Self);
 
         await screen.LoadAsync();

@@ -201,7 +201,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
             && _room.ActiveRoomId == roomId)
         {
             // The change is stored: a list that cannot be read again is not a refused change.
-            _ = await SaveCall.RunAsync(() => this.ReloadAsync(), null).ConfigureAwait(true);
+            _ = await SessionCallGuard.RunAsync(() => this.ReloadAsync(), null).ConfigureAwait(true);
         }
     }
 
@@ -215,7 +215,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         if (await this.Notice.RunAsync(() => _session.RemoveRoomMemberAsync(roomId, targetMemberId)).ConfigureAwait(true)
             && _room.ActiveRoomId == roomId)
         {
-            _ = await SaveCall
+            _ = await SessionCallGuard
                 .RunAsync(
                     async () =>
                     {

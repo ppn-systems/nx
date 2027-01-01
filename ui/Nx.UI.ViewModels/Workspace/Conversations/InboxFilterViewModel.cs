@@ -687,7 +687,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         do
         {
             InboxKey? from = key;
-            page = await SaveCall
+            page = await SessionCallGuard
                 .RunAsync(() => client.LoadAsync(filter, from), new InboxPage(OpStatus.Unavailable, [], null))
                 .ConfigureAwait(true);
             if (generation != _generation)
@@ -881,7 +881,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         int generation = ++_totalsGeneration;
         _totalsAt = _time.GetUtcNow();
         _totalsStale = false;
-        InboxTotals totals = await SaveCall
+        InboxTotals totals = await SessionCallGuard
             .RunAsync(() => client.LoadTotalsAsync(), new InboxTotals(OpStatus.Unavailable, 0, 0, 0))
             .ConfigureAwait(true);
 

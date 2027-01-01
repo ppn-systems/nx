@@ -21,7 +21,7 @@ public sealed class AccountImportTests
 {
     private const string File = "name,email,roles\nAn,an@acme.vn,teacher\nBad,bad,\nBinh,binh@acme.vn,\nTaken,admin@acme.vn,";
 
-    private readonly MembersFake _fake = new();
+    private readonly FakeMembers _fake = new();
     private readonly List<(string Email, string Password, bool MustChange, string[] Roles)> _sent = [];
     private Func<string, OpStatus> _answer = static _ => OpStatus.Ok;
 

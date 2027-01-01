@@ -16,21 +16,21 @@ using Nx.Web.ViewModels.Screens.Crm;
 using Nx.Web.ViewModels.Screens.Omnichannel;
 using Nx.Web.ViewModels.Session;
 using Xunit;
-using static Nx.Web.Tests.Crm.DealStagesFake;
+using static Nx.Web.Tests.Crm.FakeDealStages;
 
 namespace Nx.Web.Tests.Crm;
 
 public sealed class DealStagesScreenTests
 {
-    private static async Task<(DealStagesScreen Screen, DealStagesFake Fake)> LoadAsync(params DealStageSnapshot[] stages)
+    private static async Task<(DealStagesScreen Screen, FakeDealStages Fake)> LoadAsync(params DealStageSnapshot[] stages)
     {
-        DealStagesFake fake = new(stages.Length == 0 ? [New, Advise, Quote, Old] : stages);
+        FakeDealStages fake = new(stages.Length == 0 ? [New, Advise, Quote, Old] : stages);
         DealStagesScreen screen = Screen(fake, () => fake.Client);
         await screen.LoadAsync().ConfigureAwait(true);
         return (screen, fake);
     }
 
-    private static DealStagesScreen Screen(DealStagesFake fake, Func<IDealSocketClient?> client, Func<string, bool>? can = null)
+    private static DealStagesScreen Screen(FakeDealStages fake, Func<IDealSocketClient?> client, Func<string, bool>? can = null)
         => new(
             client, can ?? (static _ => true), static () => null, new MemberNames(static () => null, static _ => true),
             static () => Guid.Empty, fake.Time);
@@ -41,7 +41,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Load_AsksOnceWithArchived_AndKeepsTheServersOrder()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync(Quote, New, Old, Advise);
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync(Quote, New, Old, Advise);
 
         _ = await fake.Client.Received(1).ListDealPipelinesAsync(true, Arg.Any<CancellationToken>());
         Assert.Equal([Quote, New, Advise], screen.Active);
@@ -53,7 +53,7 @@ public sealed class DealStagesScreenTests
     [InlineData(AdminPermissions.ConversationAssign, true)]
     public void CanManage_FollowsTheAssignRight(string permission, bool expected)
     {
-        using DealStagesScreen screen = Screen(new DealStagesFake(), static () => null, new PermissionSet([permission]).Has);
+        using DealStagesScreen screen = Screen(new FakeDealStages(), static () => null, new PermissionSet([permission]).Has);
 
         Assert.Equal(expected, screen.CanManage);
     }
@@ -69,7 +69,7 @@ public sealed class DealStagesScreenTests
     [InlineData(OpStatus.Fault, "Error_Generic")]
     public async Task Load_Refused_IsExplained(OpStatus status, string key)
     {
-        DealStagesFake fake = new();
+        FakeDealStages fake = new();
         fake.Returns(status);
         using DealStagesScreen screen = Screen(fake, () => fake.Client);
 
@@ -85,7 +85,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task ASignalDuringALoad_IsReadOnceMore_AndTheOlderReplyDoesNotWin()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         TaskCompletionSource<ListDealPipelinesOutcome> pending = new();
         _ = fake.Client.ListDealPipelinesAsync(true, Arg.Any<CancellationToken>()).Returns(pending.Task);
         int changed = 0;
@@ -103,9 +103,9 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Reconnect_ListsOnTheNewClient_DropsTheOldSubscription_AndKeepsTheText()
     {
-        DealStagesFake first = new(New);
-        DealStagesFake second = new(New with { Name = "Sau khi nối lại" });
-        DealStagesFake current = first;
+        FakeDealStages first = new(New);
+        FakeDealStages second = new(New with { Name = "Sau khi nối lại" });
+        FakeDealStages current = first;
         DealStagesScreen screen = Screen(first, () => current.Client);
         second.Time = first.Time;
         await screen.LoadAsync();
@@ -126,7 +126,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task WithoutAConnection_EveryActionSaysSo_AndSendsNothing()
     {
-        DealStagesFake fake = new(New, Advise, Old);
+        FakeDealStages fake = new(New, Advise, Old);
         IDealSocketClient? live = fake.Client;
         using DealStagesScreen screen = Screen(fake, () => live);
         await screen.LoadAsync();
@@ -155,7 +155,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task ADroppedRequest_IsANetworkError_AndTheTextStays()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.UpsertDealStageAsync(default, default!, default, default)
             .ReturnsForAnyArgs<Task<UpsertDealStageOutcome>>(static _ => throw new IOException("gone"));
         screen.OpenCreate();
@@ -170,7 +170,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Save_SendsTheTrimmedNameAndColour_ThenReloads()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.OpenEdit(Advise);
         screen.Draft!.Name = "  Gọi lại ";
         screen.Draft.ColorArgb = 0xFF123456;
@@ -188,7 +188,7 @@ public sealed class DealStagesScreenTests
     [InlineData(" tu VAN ", "DealStages_Error_Duplicate")]
     public async Task Save_ANameTheServerWouldRefuse_IsExplainedWithoutARequest(string name, string key)
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.OpenCreate();
         screen.Draft!.Name = name;
 
@@ -204,7 +204,7 @@ public sealed class DealStagesScreenTests
     [InlineData("Hẹn thử")] // An archived step does not hold its name.
     public async Task Save_ANameWithinTheRules_IsSent(string name)
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.OpenCreate();
         screen.Draft!.Name = name;
 
@@ -244,7 +244,7 @@ public sealed class DealStagesScreenTests
     [InlineData(OpStatus.Forbidden, "Error_Forbidden")]
     public async Task Save_Refused_ExplainsAndKeepsTheText(OpStatus status, string key)
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.UpsertDealStageAsync(default, default!, default, default).ReturnsForAnyArgs(Task.FromResult(new UpsertDealStageOutcome(status, Guid.Empty)));
         screen.OpenCreate();
         screen.Draft!.Name = "Chốt";
@@ -258,7 +258,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task RemoteChange_ToTheEditedStep_BlocksSaveUntilAVersionIsChosen()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.OpenEdit(Advise);
         screen.Draft!.Name = "Của tôi";
 
@@ -282,7 +282,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task ArchivedMeanwhile_AndKept_TheSaveSaysTheStepStaysArchived()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.OpenEdit(Advise);
         screen.Draft!.Name = "Của tôi";
         DealStageSnapshot archived = Advise with { IsArchived = true };
@@ -303,7 +303,7 @@ public sealed class DealStagesScreenTests
     [InlineData(0xFF43A047u, true, "DealStages_ArchivedElsewhere")]
     public async Task RemoteRecolourOrArchive_IsAnnounced(uint colour, bool archived, string key)
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.OpenEdit(Advise);
         screen.RequestArchive(Advise);
         Assert.False(screen.PendingArchiveChanged);
@@ -318,7 +318,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task RemoteReorder_IsNotAChangeOfTheEditedStep()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.OpenEdit(Advise);
 
         fake.Change([Advise with { SortOrder = 0 }, New with { SortOrder = 1 }]);
@@ -332,7 +332,7 @@ public sealed class DealStagesScreenTests
     public async Task Move_SendsEveryStepInUseInTheNewOrder_ThenReloads(int index, int offset, string order)
     {
         ArgumentNullException.ThrowIfNull(order);
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         DealStageSnapshot[] active = [New, Advise, Quote];
         IReadOnlyList<Guid>? sent = null;
         _ = fake.Client.ReorderDealStagesAsync(Arg.Do<IReadOnlyList<Guid>>(ids => sent = ids), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
@@ -346,7 +346,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Move_PastAnEndOrOfAStepNotInUse_SendsNothing()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
 
         Assert.False(await screen.MoveAsync(New, -1));
         Assert.False(await screen.MoveAsync(Quote, 1));
@@ -361,7 +361,7 @@ public sealed class DealStagesScreenTests
     [InlineData(OpStatus.Forbidden, "Error_Forbidden")]
     public async Task Move_Refused_IsExplained_AndTheStepsAreReadAgain(OpStatus status, string key)
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ReorderDealStagesAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(status));
 
         Assert.False(await screen.MoveAsync(New, 1));
@@ -373,7 +373,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task WhileARequestIsInFlight_NoOtherActionStarts()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         TaskCompletionSource<OpStatus> pending = new();
         _ = fake.Client.ReorderDealStagesAsync(default!, default).ReturnsForAnyArgs(pending.Task);
         screen.OpenEdit(New);
@@ -399,7 +399,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Archive_WithoutOpenDeals_NamesNoTarget()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         screen.RequestArchive(Advise);
         _ = await fake.Client.DidNotReceiveWithAnyArgs().ArchiveDealStageAsync(default, default, default, default);
 
@@ -414,7 +414,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Archive_WithOpenDeals_AsksWhereTheyGo_ThenNamesIt()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict), Task.FromResult(OpStatus.Ok));
         screen.RequestArchive(Advise);
 
@@ -436,7 +436,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Archive_TheChosenTargetArchivedMeanwhile_AsksAgain()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
         screen.RequestArchive(Advise);
         _ = await screen.ConfirmArchiveAsync();
@@ -452,7 +452,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Archive_RefusedWithATargetNamed_IsExplained()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
         screen.RequestArchive(Advise);
         _ = await screen.ConfirmArchiveAsync();
@@ -467,7 +467,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Archive_AskedAboutAnotherStep_ForgetsTheTarget()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
         screen.RequestArchive(Advise);
         _ = await screen.ConfirmArchiveAsync();
@@ -485,7 +485,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task TheLastStepInUse_CannotBeArchived()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync(New, Old);
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync(New, Old);
         Assert.False(screen.CanArchive(New));
         screen.RequestArchive(New);
 
@@ -498,7 +498,7 @@ public sealed class DealStagesScreenTests
     [Fact]
     public async Task Restore_SendsTheFlag_ThenReloads()
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
 
         Assert.True(await screen.RestoreAsync(Old));
 
@@ -512,7 +512,7 @@ public sealed class DealStagesScreenTests
     public async Task Restore_AgainstTheRules_IsExplainedWithoutARequest(int inUse, string name, string key)
     {
         DealStageSnapshot archived = Old with { Name = name };
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync([.. Many(inUse), archived]);
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync([.. Many(inUse), archived]);
 
         Assert.False(await screen.RestoreAsync(archived));
 
@@ -526,7 +526,7 @@ public sealed class DealStagesScreenTests
     [InlineData(OpStatus.Forbidden, "Error_Forbidden")]
     public async Task Restore_Refused_IsExplained(OpStatus status, string key)
     {
-        (DealStagesScreen screen, DealStagesFake fake) = await LoadAsync();
+        (DealStagesScreen screen, FakeDealStages fake) = await LoadAsync();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(status));
 
         Assert.False(await screen.RestoreAsync(Old));

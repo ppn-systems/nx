@@ -297,7 +297,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     _ = bobMsg1Tcs.TrySetResult(p);
                 }
             });
-            using IDisposable subA2L = alice2.Rooms.SubscribeRoomListChanges(p =>
+            using IDisposable subA2L = alice2.Rooms.SubscribeRoomListChanged(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.Joined)
                 {
@@ -308,7 +308,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
                     _ = alice2ReadTcs.TrySetResult(p);
                 }
             });
-            using IDisposable subBobL = bob.Rooms.SubscribeRoomListChanges(p =>
+            using IDisposable subBobL = bob.Rooms.SubscribeRoomListChanged(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.Joined)
                 {
@@ -596,14 +596,14 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
 
             TaskCompletionSource<ChatRoomListPush> alice2Tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
             ConcurrentQueue<ChatRoomListPush> bobMetadata = new();
-            using IDisposable subAlice2 = alice2.Rooms.SubscribeRoomListChanges(p =>
+            using IDisposable subAlice2 = alice2.Rooms.SubscribeRoomListChanged(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.MetadataUpdated)
                 {
                     _ = alice2Tcs.TrySetResult(p);
                 }
             });
-            using IDisposable subBob = bob.Rooms.SubscribeRoomListChanges(p =>
+            using IDisposable subBob = bob.Rooms.SubscribeRoomListChanged(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.MetadataUpdated)
                 {
@@ -986,7 +986,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             {
                 ConcurrentQueue<Guid> queue = new();
                 received.Add(queue);
-                subscriptions.Add(session.Rooms.SubscribeRoomMembersChanges(queue.Enqueue));
+                subscriptions.Add(session.Rooms.SubscribeRoomMembersChanged(queue.Enqueue));
             }
 
             async Task ExpectAsync(string step, params string[] receivers)

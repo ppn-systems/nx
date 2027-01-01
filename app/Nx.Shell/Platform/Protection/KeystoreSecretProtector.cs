@@ -138,7 +138,7 @@ public sealed class KeystoreSecretProtector<TKey>(IKeystoreAccess<TKey> access, 
         }
 
         // Before Android 12 a Keystore that does not answer says the same as one without the key.
-        return access.ApiLevel < KeystoreSorting.FirstApiThatSaysNotFound && hasProtectedData() && ++_unanswered <= UnclearTries
+        return access.ApiLevel < KeystoreFailureClassifier.FirstApiThatSaysNotFound && hasProtectedData() && ++_unanswered <= UnclearTries
             ? throw KeystoreFailureMapper.Map(KeystoreFailureKind.Transient, "no key answered", null)
             : null;
     }
@@ -161,12 +161,12 @@ public sealed class KeystoreSecretProtector<TKey>(IKeystoreAccess<TKey> access, 
     }
 
     private bool IsGone(Exception ex)
-        => access.Read(ex) is KeystoreFault fault && KeystoreSorting.Sort(fault, access.ApiLevel) == KeystoreFailureKind.KeyLost;
+        => access.Read(ex) is KeystoreFault fault && KeystoreFailureClassifier.Sort(fault, access.ApiLevel) == KeystoreFailureKind.KeyLost;
 
     private Exception Failure(KeystoreFault fault, Exception ex)
     {
         string name = fault.Code is int code ? ex.GetType().Name + ", code " + code.ToString(System.Globalization.CultureInfo.InvariantCulture) : ex.GetType().Name;
-        KeystoreFailureKind kind = KeystoreSorting.Sort(fault, access.ApiLevel);
+        KeystoreFailureKind kind = KeystoreFailureClassifier.Sort(fault, access.ApiLevel);
         return kind == KeystoreFailureKind.Unclear && ++_unanswered > UnclearTries
             ? KeystoreFailureMapper.Map(KeystoreFailureKind.KeyLost, name, new KeystoreEntryKeptException(ex))
             : KeystoreFailureMapper.Map(kind, name, ex);

@@ -35,9 +35,9 @@ public sealed partial class StaffFilesPageTests : CrmHarness
     private const string Manage = AdminPermissions.StaffRecordManage;
     private const string Reveal = AdminPermissions.StaffRecordReveal;
 
-    private readonly TransferFake _transfer = new();
-    private StaffFake _staff = default!;
-    private StaffFilesFake _server = default!;
+    private readonly FakeFileTransfer _transfer = new();
+    private FakeStaffRecords _staff = default!;
+    private FakeStaffFiles _server = default!;
     private Guid _person;
 
     public static TheoryData<string[]> Callers => new()
@@ -217,8 +217,8 @@ public sealed partial class StaffFilesPageTests : CrmHarness
         this.Transfer = _transfer;
         Guid account = Guid.CreateVersion7();
         await this.SignInAsync([Read, Manage, Reveal], "members/" + account + "/files").ConfigureAwait(true);
-        _staff = new StaffFake(this.Session.StaffRecords);
-        _server = new StaffFilesFake(this.Session.StaffRecords);
+        _staff = new FakeStaffRecords(this.Session.StaffRecords);
+        _server = new FakeStaffFiles(this.Session.StaffRecords);
         _staff.Accounts.Add(new AdminMemberSnapshot(account, "Người Thử", "thu@acme.test", MemberStatus.Active, false, [], 0, 1, 0));
         DomRenderer page = await this.RenderAsync<PersonPage>(Parameters("files", account, default)).ConfigureAwait(true);
         Assert.Equal(0, _server.Listed);
@@ -288,8 +288,8 @@ public sealed partial class StaffFilesPageTests : CrmHarness
 
         this.Transfer = _transfer;
         await this.SignInAsync(nodes, "members/records").ConfigureAwait(true);
-        _staff = new StaffFake(this.Session.StaffRecords);
-        _server = new StaffFilesFake(this.Session.StaffRecords) { StoreEncrypts = encrypts };
+        _staff = new FakeStaffRecords(this.Session.StaffRecords);
+        _server = new FakeStaffFiles(this.Session.StaffRecords) { StoreEncrypts = encrypts };
         _person = _staff.Add("Người Thử").RecordId;
         for (int i = 0; i < kinds.Count; i++)
         {

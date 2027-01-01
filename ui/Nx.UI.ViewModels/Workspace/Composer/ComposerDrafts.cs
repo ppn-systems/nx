@@ -56,14 +56,14 @@ internal sealed class ComposerDrafts : IDisposable
     }
 
     /// <summary>Keeps what the composer holds as the draft of the open room.</summary>
-    public void SaveActive() => _ = this.StoreActive();
+    public void SaveActive() => _ = this.StoreActiveAsync();
 
     /// <summary>As <see cref="SaveActive"/>.</summary>
     /// <returns>Ends when every draft written so far is stored.</returns>
-    public Task StoreActive()
+    public Task StoreActiveAsync()
     {
         bool isShown = !_closed && _room.ActiveRoomId != Guid.Empty && _preferences.Current.AutoRestoreDrafts;
-        Task written = this.Store();
+        Task written = this.StoreAsync();
         if (isShown)
         {
             _listInvalidated();
@@ -90,7 +90,7 @@ internal sealed class ComposerDrafts : IDisposable
     /// <summary>The workspace closes: the draft of the open room is stored, and nothing is written after it.</summary>
     public void Dispose()
     {
-        _ = this.Store();
+        _ = this.StoreAsync();
         _closed = true;
     }
 
@@ -206,7 +206,7 @@ internal sealed class ComposerDrafts : IDisposable
     /// <summary>How often the room was forgotten, so that work started before that is dropped.</summary>
     public int ForgetCount(Guid roomId) => _store.ForgetCount(roomId);
 
-    private Task Store()
+    private Task StoreAsync()
     {
         this.CancelWaiting();
         Guid roomId = _room.ActiveRoomId;
@@ -251,7 +251,7 @@ internal sealed class ComposerDrafts : IDisposable
         // Cancelled after the delay ended, before this continued.
         if (!token.IsCancellationRequested)
         {
-            _ = this.Store();
+            _ = this.StoreAsync();
         }
     }
 }

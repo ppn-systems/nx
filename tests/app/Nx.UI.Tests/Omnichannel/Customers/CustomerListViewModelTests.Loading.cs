@@ -79,7 +79,7 @@ public sealed partial class CustomerListViewModelTests
 
         vm.Customers.OpenCommand.Execute(old);
         await vm.Customers.FinishCommand.ExecuteAsync(old).ConfigureAwait(true);
-        await vm.Customers.MoveToCommand.ExecuteAsync(new CustomerMove(old, FakeCustomerCareClient.Quoting)).ConfigureAwait(true);
+        await vm.Customers.MoveToCommand.ExecuteAsync(new DealMoveRequest(old, FakeCustomerCareClient.Quoting)).ConfigureAwait(true);
         vm.Customers.RescheduleCommand.Execute(old);
         this._care.PushDeal(Deal(ChannelVmFixture.Contact, version: 2));
 

@@ -207,7 +207,7 @@ public sealed class MemberNameErasureTests
         Fixture f = new(remembered: 0);
         TaskCompletionSource<MemberSearchSnapshot> old = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = f.Socket.Members.DirectoryPageAsync().Returns(old.Task);
-        f.Service.Want(s_lan);
+        f.Service.RequestName(s_lan);
         f.Service.Refresh();
         await Until(() => f.Listings() == 1).ConfigureAwait(true);
 

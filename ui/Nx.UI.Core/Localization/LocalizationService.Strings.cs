@@ -1436,13 +1436,13 @@ public sealed partial class LocalizationService
     /// <summary>Localized search placeholder in the agent assignee picker.</summary>
     public string OmnichannelAssigneeSearchPlaceholder => this.Get(nameof(this.OmnichannelAssigneeSearchPlaceholder));
 
-    /// <summary>Localized tooltip for copying customer handle.</summary>
+    /// <summary>Localized tooltip for copying the phone number of the customer.</summary>
     public string OmnichannelCopyHandleTooltip => this.Get(nameof(this.OmnichannelCopyHandleTooltip));
 
     /// <summary>Localized placeholder for editing customer display name.</summary>
     public string OmnichannelCustomerNamePlaceholder => this.Get(nameof(this.OmnichannelCustomerNamePlaceholder));
 
-    /// <summary>Localized placeholder for editing customer handle.</summary>
+    /// <summary>Localized placeholder for editing the phone number of the customer.</summary>
     public string OmnichannelCustomerHandlePlaceholder => this.Get(nameof(this.OmnichannelCustomerHandlePlaceholder));
 
     /// <summary>Localized line shown when the customer details could not be loaded.</summary>

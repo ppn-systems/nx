@@ -8,9 +8,9 @@ using Nx.Contracts.Omnichannel.Customers;
 namespace Nx.UI.ViewModels.Workspace.Customers;
 
 /// <summary>One filter chip of the customer list.</summary>
-public sealed partial class CustomerChipViewModel : ObservableObject
+public sealed partial class CustomerFilterChipViewModel : ObservableObject
 {
-    internal CustomerChipViewModel(CustomerListFilter filter) => this.Filter = filter;
+    internal CustomerFilterChipViewModel(CustomerListFilter filter) => this.Filter = filter;
 
     /// <summary>The filter it chooses.</summary>
     public CustomerListFilter Filter { get; }
@@ -32,10 +32,10 @@ public sealed partial class CustomerChipViewModel : ObservableObject
     public partial bool IsSelected { get; set; }
 }
 
-/// <summary>One choice of the step filter.</summary>
-public sealed partial class CustomerStepOptionViewModel : ObservableObject
+/// <summary>One choice of the stage filter.</summary>
+public sealed partial class CustomerStageOptionViewModel : ObservableObject
 {
-    internal CustomerStepOptionViewModel(Guid stageId, string text, uint colorArgb, bool isSelected)
+    internal CustomerStageOptionViewModel(Guid stageId, string text, uint colorArgb, bool isSelected)
     {
         this.StageId = stageId;
         this.Text = text;

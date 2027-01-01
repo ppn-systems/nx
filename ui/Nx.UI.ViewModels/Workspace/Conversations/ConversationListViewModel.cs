@@ -233,7 +233,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
     {
         if (room.LastSeq > room.LastReadSeq)
         {
-            OpStatus? status = await SaveCall
+            OpStatus? status = await SessionCallGuard
                 .RunAsync<OpStatus?>(
                     async () => await _session.MarkReadAsync(room.RoomId, room.LastSeq, ct).ConfigureAwait(true),
                     null)
@@ -334,7 +334,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
         if (room.IsMarkedUnread && ThreadMarkerPolicy.Allows(room, _omnichannel.Permissions, _session.IsChannelAccountManager(room.ChannelAccountId)))
         {
             // Nobody asked for this: a failure is recorded and the marker stays until the room is opened again.
-            _ = await SaveCall
+            _ = await SessionCallGuard
                 .RunAsync(() => _session.SetOmnichannelManualUnreadAsync(room.RoomId, false, ct), OpStatus.Unavailable)
                 .ConfigureAwait(true);
         }

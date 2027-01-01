@@ -163,7 +163,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
     /// Subscribes to unsolicited room-list and read-state pushes, copying pooled wire payloads into immutable
     /// <see cref="ChatRoomListPush"/> snapshots inside the callback.
     /// </summary>
-    public IDisposable SubscribeRoomListChanges(Action<ChatRoomListPush> callback)
+    public IDisposable SubscribeRoomListChanged(Action<ChatRoomListPush> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
 
@@ -176,7 +176,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
     }
 
     /// <inheritdoc />
-    public IDisposable SubscribeRoomMembersChanges(Action<Guid> callback)
+    public IDisposable SubscribeRoomMembersChanged(Action<Guid> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
 

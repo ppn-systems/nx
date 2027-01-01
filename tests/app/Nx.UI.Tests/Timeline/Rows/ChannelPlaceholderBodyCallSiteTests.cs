@@ -198,7 +198,7 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
         };
         MessageJumpCoordinator jump = new(context, _ => Task.CompletedTask, _ => true, (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
         LocalizationService loc = new();
-        RoomInChatSearchViewModel vm = new(session, loc, new FakeTimeProvider(s_now), context, jump, () => []);
+        RoomMessageSearchViewModel vm = new(session, loc, new FakeTimeProvider(s_now), context, jump, () => []);
         _ = session.SearchRoomMessagesAsync(s_room, "call", null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [Incoming(s_message, Token)])));
         vm.Query = "call";

@@ -43,31 +43,31 @@ public interface ICustomerCareClient
     /// Opens a deal on the channel account of the conversation, in <paramref name="pipelineId"/>, or the default pipeline
     /// when that is empty.
     /// </summary>
-    Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default);
+    Task<CustomerDealWriteOutcome> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default);
 
     /// <summary>Changes the need and the amount of an open deal.</summary>
-    Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default);
+    Task<CustomerDealWriteOutcome> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default);
 
     /// <summary>Moves an open deal to another step.</summary>
-    Task<CustomerDealWrite> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default);
+    Task<CustomerDealWriteOutcome> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default);
 
     /// <summary>Closes a deal as won.</summary>
-    Task<CustomerDealWrite> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default);
+    Task<CustomerDealWriteOutcome> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default);
 
     /// <summary>Closes a deal as lost.</summary>
-    Task<CustomerDealWrite> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default);
+    Task<CustomerDealWriteOutcome> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default);
 
     /// <summary>Reopens a closed deal while the customer has no open one.</summary>
-    Task<CustomerDealWrite> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default);
+    Task<CustomerDealWriteOutcome> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default);
 
     /// <summary>Reads the open task of a customer and the latest finished ones.</summary>
     Task<CustomerTasks> LoadTasksAsync(Guid contactId, CancellationToken ct = default);
 
     /// <summary>Sets the task of the customer of a conversation, replacing the open one.</summary>
-    Task<CustomerTaskWrite> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default);
+    Task<CustomerTaskWriteOutcome> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default);
 
     /// <summary>Sets the task of a customer named alone, as one without a conversation is, replacing the open one.</summary>
-    Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default);
+    Task<CustomerTaskWriteOutcome> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default);
 
     /// <summary>
     /// Reads the name of a customer the member may see; <see cref="OpStatus.Ok"/> says that they may.
@@ -75,7 +75,7 @@ public interface ICustomerCareClient
     Task<(OpStatus Status, string Name)> LoadCustomerNameAsync(Guid contactId, CancellationToken ct = default);
 
     /// <summary>Finishes a task.</summary>
-    Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default);
+    Task<CustomerTaskWriteOutcome> FinishTaskAsync(CustomerTask task, CancellationToken ct = default);
 
     /// <summary>Reads one page of the customers in care, the most urgent first.</summary>
     Task<CustomerListPage> LoadCustomersAsync(CustomerListRequest request, CustomerListKey? after, CancellationToken ct = default);
@@ -86,7 +86,7 @@ public interface ICustomerCareClient
     Task<CustomerTotals> LoadCustomerTotalsAsync(bool mine, DateTimeOffset endOfDayUtc, Guid pipelineId, CancellationToken ct = default);
 
     /// <summary>Reads one page of the deals closed in the last 30 days, newest first.</summary>
-    Task<CustomerClosedPage> LoadClosedDealsAsync(CustomerClosedRequest request, CustomerClosedKey? after, CancellationToken ct = default);
+    Task<ClosedDealPage> LoadClosedDealsAsync(ClosedDealRequest request, ClosedDealKey? after, CancellationToken ct = default);
 
     /// <summary>Names members of the organization; a member without a name maps to an empty text or is left out.</summary>
     Task<IReadOnlyDictionary<Guid, string>> LoadMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default);

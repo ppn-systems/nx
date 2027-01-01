@@ -7,7 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Nx.Socket.Omnichannel.Customers;
 using Xunit;
-using static Nx.Web.Tests.Crm.DealStagesFake;
+using static Nx.Web.Tests.Crm.FakeDealStages;
 
 namespace Nx.Web.Tests.Crm.CustomerBook;
 

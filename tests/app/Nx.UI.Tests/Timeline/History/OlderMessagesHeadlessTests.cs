@@ -27,7 +27,7 @@ public sealed class OlderMessagesHeadlessTests
     [Fact]
     public async Task ComingNearTheTop_AsksForOnePage_AndTheFirstVisibleMessageStaysWhereItWas()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         // Held back, so that the place can be read before the page arrives.
         TaskCompletionSource<RoomHistoryPage> answer = new();
@@ -53,7 +53,7 @@ public sealed class OlderMessagesHeadlessTests
             answer.SetResult(new RoomHistoryPage(OpStatus.Ok, true, [.. server.All.GetRange(200, 50)]));
             host.Pump();
 
-            Assert.Equal(250, HistoryServerDouble.Rows(vm).Length);
+            Assert.Equal(250, FakeHistoryServer.Rows(vm).Length);
             (Guid idAfter, double topAfter) = FirstVisible(list, scroll);
             Assert.Equal(id, idAfter);
             Assert.InRange(topAfter - top, -1, 1);
@@ -65,10 +65,10 @@ public sealed class OlderMessagesHeadlessTests
     [Fact]
     public async Task AReloadThatDropsWhatTheReaderSaw_PutsThemAtTheOldestRowLeft()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await vm.MessageTimeline.History.LoadNearTopAsync().ConfigureAwait(true);
-        _ = server.Session.SyncedChanges(HistoryServerDouble.Room).Returns((IReadOnlyList<ChatMessageItem>?)null);
+        _ = server.Session.SyncedChanges(FakeHistoryServer.Room).Returns((IReadOnlyList<ChatMessageItem>?)null);
 
         await ConversationViewHost.RunAsync(vm, async host =>
         {
@@ -88,7 +88,7 @@ public sealed class OlderMessagesHeadlessTests
             await vm.SyncWorkspaceAsync().ConfigureAwait(true);
             host.Pump();
 
-            Assert.Equal(server.Ids(250, 450), HistoryServerDouble.Rows(vm));
+            Assert.Equal(server.Ids(250, 450), FakeHistoryServer.Rows(vm));
             Assert.Equal(server.All[250].MessageId, FirstVisible(list, scroll).Id);
             Assert.False(vm.MessageTimeline.IsAtBottom);
         }).ConfigureAwait(true);
@@ -97,10 +97,10 @@ public sealed class OlderMessagesHeadlessTests
     [Fact]
     public async Task AReloadThatDropsOnlyRowsAbove_KeepsTheReadersPlace()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await vm.MessageTimeline.History.LoadNearTopAsync().ConfigureAwait(true);
-        _ = server.Session.SyncedChanges(HistoryServerDouble.Room).Returns((IReadOnlyList<ChatMessageItem>?)null);
+        _ = server.Session.SyncedChanges(FakeHistoryServer.Room).Returns((IReadOnlyList<ChatMessageItem>?)null);
 
         await ConversationViewHost.RunAsync(vm, async host =>
         {
@@ -120,7 +120,7 @@ public sealed class OlderMessagesHeadlessTests
             await vm.SyncWorkspaceAsync().ConfigureAwait(true);
             host.Pump();
 
-            Assert.Equal(server.Ids(250, 450), HistoryServerDouble.Rows(vm));
+            Assert.Equal(server.Ids(250, 450), FakeHistoryServer.Rows(vm));
             (Guid idAfter, double topAfter) = FirstVisible(list, scroll);
             Assert.Equal(id, idAfter);
             Assert.InRange(topAfter - top, -1, 1);

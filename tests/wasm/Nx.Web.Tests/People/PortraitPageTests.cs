@@ -38,7 +38,7 @@ public sealed class PortraitPageTests : CrmHarness
     private static readonly Guid s_minh = Guid.CreateVersion7();
     private static readonly Guid s_second = Guid.CreateVersion7();
 
-    private StaffFake _staff = default!;
+    private FakeStaffRecords _staff = default!;
     private Guid _record;
 
     [Fact]
@@ -206,7 +206,7 @@ public sealed class PortraitPageTests : CrmHarness
             },
             arrange: () =>
             {
-                this._staff[this._record] = StaffFake.Snapshot(this._record, "Lan Nguyen", linked ? s_lan : default, linked ? "Lan" : string.Empty);
+                this._staff[this._record] = FakeStaffRecords.Snapshot(this._record, "Lan Nguyen", linked ? s_lan : default, linked ? "Lan" : string.Empty);
                 arrange?.Invoke();
             });
     }
@@ -221,7 +221,7 @@ public sealed class PortraitPageTests : CrmHarness
     {
         this.Storage = new StorageOptions { Origin = "https://store.example.com" };
         await this.SignInAsync(nodes, address).ConfigureAwait(true);
-        this._staff = new StaffFake(this.Session.StaffRecords) { Administers = nodes.Contains(Directory) && nodes.Contains(Administer) };
+        this._staff = new FakeStaffRecords(this.Session.StaffRecords) { Administers = nodes.Contains(Directory) && nodes.Contains(Administer) };
         this._staff.Pictures[s_lan] = s_picture;
         IReadOnlyList<AdminMemberSnapshot> members =
             accounts ?? [new AdminMemberSnapshot(s_lan, "Lan", "account@acme.test", MemberStatus.Active, false, [], 0, 1, 0)];

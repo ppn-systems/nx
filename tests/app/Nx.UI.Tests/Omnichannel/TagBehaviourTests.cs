@@ -57,7 +57,7 @@ public sealed class TagBehaviourTests
                 });
 
             (OpStatus status, _) = await h.Session
-                .UpsertOmnichannelLabelAsync(Guid.Empty, "Tag", 1, 0, ids).ConfigureAwait(true);
+                .UpsertOmnichannelTagAsync(Guid.Empty, "Tag", 1, 0, ids).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal([100, 100, 50], chunks.Select(c => c.Rooms));
@@ -81,10 +81,10 @@ public sealed class TagBehaviourTests
             ArrangeUpsert(h, s_tag);
             ArrangeBulk(h, _ => OpStatus.Forbidden, null);
             List<IReadOnlyList<ConversationLabelItem>> raised = [];
-            h.Session.OmnichannelLabelsChanged += raised.Add;
+            h.Session.OmnichannelTagsChanged += raised.Add;
 
             (OpStatus status, ConversationLabelItem? label) = await h.Session
-                .UpsertOmnichannelLabelAsync(s_tag, "VIP", 1, 0, [s_roomB]).ConfigureAwait(true);
+                .UpsertOmnichannelTagAsync(s_tag, "VIP", 1, 0, [s_roomB]).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
             Assert.NotNull(label);
@@ -105,10 +105,10 @@ public sealed class TagBehaviourTests
             ArrangeUpsert(h, s_tag);
             ArrangeBulk(h, _ => OpStatus.Ok, null);
             List<IReadOnlyList<ConversationLabelItem>> raised = [];
-            h.Session.OmnichannelLabelsChanged += raised.Add;
+            h.Session.OmnichannelTagsChanged += raised.Add;
 
             (OpStatus status, _) = await h.Session
-                .UpsertOmnichannelLabelAsync(Guid.Empty, "VIP", 1, 0, [s_roomA, s_roomB]).ConfigureAwait(true);
+                .UpsertOmnichannelTagAsync(Guid.Empty, "VIP", 1, 0, [s_roomA, s_roomB]).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             IReadOnlyList<ConversationLabelItem> payload = Assert.Single(raised);
@@ -128,9 +128,9 @@ public sealed class TagBehaviourTests
                 ChannelSnapshots.Conv(s_roomB, tags: [s_tag])).ConfigureAwait(true);
             _ = h.Socket.Tags.ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             List<IReadOnlyList<ConversationLabelItem>> raised = [];
-            h.Session.OmnichannelLabelsChanged += raised.Add;
+            h.Session.OmnichannelTagsChanged += raised.Add;
 
-            OpStatus status = await h.Session.DeleteOmnichannelLabelAsync(s_tag).ConfigureAwait(true);
+            OpStatus status = await h.Session.DeleteOmnichannelTagAsync(s_tag).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             _ = await h.Socket.Tags.Received(1).ArchiveTagAsync(s_tag, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -152,7 +152,7 @@ public sealed class TagBehaviourTests
         SessionHarness h = new(s_readHandle);
         await using (h.ConfigureAwait(true))
         {
-            OpStatus status = await h.Session.DeleteOmnichannelLabelAsync(s_tag).ConfigureAwait(true);
+            OpStatus status = await h.Session.DeleteOmnichannelTagAsync(s_tag).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
             _ = await h.Socket.Tags.DidNotReceive().ArchiveTagAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -172,7 +172,7 @@ public sealed class TagBehaviourTests
             {
                 int? handlerThread = null;
                 int raised = 0;
-                h.Session.OmnichannelLabelsChanged += _ =>
+                h.Session.OmnichannelTagsChanged += _ =>
                 {
                     handlerThread = Environment.CurrentManagedThreadId;
                     raised++;

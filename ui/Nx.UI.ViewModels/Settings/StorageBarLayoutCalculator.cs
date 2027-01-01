@@ -11,7 +11,7 @@ internal static class StorageBarLayoutCalculator
     public const double DefaultTrackTotalWidth = 460.0;
 
     public static (double AppWidth, double OtherWidth, double FreeWidth) Compute(
-        StorageUsageSnapshot snapshot,
+        LocalStorageUsageSnapshot snapshot,
         double trackTotalWidth = DefaultTrackTotalWidth)
     {
         double total = Math.Max(1.0, snapshot.DriveCapacityBytes);

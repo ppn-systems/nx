@@ -161,8 +161,8 @@ public sealed partial class SidebarMessageSearchViewModel : ObservableObject
     {
         _run.Cancel();
         string trimmed = (raw ?? string.Empty).Trim();
-        string query = trimmed.Length > RoomInChatSearchViewModel.MaxQueryLength ? trimmed[..RoomInChatSearchViewModel.MaxQueryLength] : trimmed;
-        if (query.Length < RoomInChatSearchViewModel.MinQueryLength)
+        string query = trimmed.Length > RoomMessageSearchViewModel.MaxQueryLength ? trimmed[..RoomMessageSearchViewModel.MaxQueryLength] : trimmed;
+        if (query.Length < RoomMessageSearchViewModel.MinQueryLength)
         {
             this.ClearState();
             return;

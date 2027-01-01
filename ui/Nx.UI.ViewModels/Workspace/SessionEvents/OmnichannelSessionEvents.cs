@@ -105,7 +105,7 @@ internal sealed class OmnichannelSessionEvents : IDisposable
                 if (!_customerInfo.IsEditingCustomerInfo)
                 {
                     _room.ShowTitle(room);
-                    _customerInfo.DetailsCustomerHandle = room.CustomerHandle;
+                    _customerInfo.CustomerPhone = room.CustomerHandle;
                 }
 
                 _customerInfo.OmnichannelAssignment.Apply(room);

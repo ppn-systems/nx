@@ -22,7 +22,7 @@ namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 /// </summary>
 public sealed class CustomerImport
 {
-    private readonly Func<ICustomerBookClient?> _client;
+    private readonly Func<ICustomerBookSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private CancellationTokenSource? _abort;
@@ -32,7 +32,7 @@ public sealed class CustomerImport
 
     /// <summary>Initializes a closed dialog.</summary>
     public CustomerImport(
-        Func<ICustomerBookClient?> client,
+        Func<ICustomerBookSocketClient?> client,
         Func<string, bool> can,
         Func<TimeSpan, CancellationToken, Task> delay)
     {
@@ -199,7 +199,7 @@ public sealed class CustomerImport
                     return;
                 }
 
-                ICustomerBookClient? client = _client();
+                ICustomerBookSocketClient? client = _client();
                 if (client is null)
                 {
                     this.ErrorKey = ScreenErrors.Network;

@@ -40,7 +40,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
 
     private static readonly Guid s_lan = Guid.CreateVersion7();
 
-    private StaffFake _staff = default!;
+    private FakeStaffRecords _staff = default!;
 
     [Theory]
     [InlineData(new[] { Read }, false, false)]
@@ -286,10 +286,10 @@ public sealed class StaffReminderPortalTests : CrmHarness
     public async Task ATemporaryPassword_AsksNothing_AndTheNumberComesOnceItIsChanged()
     {
         await this.SignInAsync([Read], "members").ConfigureAwait(true);
-        SessionFactoryFake factory = new();
+        FakeSocketSessionFactory factory = new();
         Microsoft.Extensions.Time.Testing.FakeTimeProvider time = new();
-        ISocketSession session = SessionFactoryFake.NewSession();
-        StaffFake staff = new(session.StaffRecords);
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
+        FakeStaffRecords staff = new(session.StaffRecords);
         staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Contract, 20261201);
         _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
@@ -326,7 +326,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
     public async Task EveryWriteThatCanChangeWhatIsDue_SaysSoOnce()
     {
         await this.SignInAsync([Read, Manage], "members").ConfigureAwait(true);
-        StaffFake staff = new(this.Session.StaffRecords);
+        FakeStaffRecords staff = new(this.Session.StaffRecords);
         Guid id = staff.Add("Lan Nguyen").RecordId;
         int written = 0;
         StaffRecordScreen screen = new(() => this.Session.StaffRecords, static _ => true, static () => true, this.Time, () => written++);
@@ -381,11 +381,11 @@ public sealed class StaffReminderPortalTests : CrmHarness
     private static StaffReminderSummary Summary()
         => new(StaffReminderSilence.None, [new StaffReminderTally(StaffReminderKind.Retention, 1, 1, 0)]);
 
-    private async Task<DomRenderer> OpenAsync<TPage>(string[] nodes, string address, Action<StaffFake>? arrange = null)
+    private async Task<DomRenderer> OpenAsync<TPage>(string[] nodes, string address, Action<FakeStaffRecords>? arrange = null)
         where TPage : Microsoft.AspNetCore.Components.IComponent
     {
         await this.SignInAsync(nodes, address).ConfigureAwait(true);
-        this._staff = new StaffFake(this.Session.StaffRecords);
+        this._staff = new FakeStaffRecords(this.Session.StaffRecords);
         arrange?.Invoke(this._staff);
         return await this.RenderAsync<TPage>().ConfigureAwait(true);
     }

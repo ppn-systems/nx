@@ -46,7 +46,7 @@ public sealed class ReminderServiceTests
     public ReminderServiceTests()
     {
         _chat = new InMemoryChatStore(_time, _identity);
-        _service = ChatRoomServiceComposer.Create(_chat, _identity, Substitute.For<IRealtimePublisher>(), _time);
+        _service = ChatTestServicesFactory.Create(_chat, _identity, Substitute.For<IRealtimePublisher>(), _time);
         this.SeedMember(_alice);
         this.SeedMember(_bob);
     }

@@ -194,7 +194,7 @@ public sealed partial class ProfileModalViewModel : ObservableObject
                 return;
             }
 
-            (OpStatus status, MemberProfileModel? profile) = await SaveCall
+            (OpStatus status, MemberProfileModel? profile) = await SessionCallGuard
                 .RunAsync(() => session.GetMemberProfileAsync(memberId, ct), (OpStatus.Fault, null))
                 .ConfigureAwait(true);
 

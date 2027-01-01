@@ -116,9 +116,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     internal void ShowRoom(ConversationRoomItem room)
     {
         _shownContact = room.ChannelContactId;
-        this.DetailsCustomerHandle = room.CustomerHandle;
+        this.CustomerPhone = room.CustomerHandle;
         this.IsEditingCustomerInfo = false;
-        this.IsCustomerHandleCopied = false;
+        this.IsCustomerPhoneCopied = false;
         this.PhoneDuplicates.Clear();
         this.FollowCardOnScreen();
         this.OnPropertyChanged(nameof(this.CanMergeCustomer));
@@ -131,11 +131,11 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// </summary>
     internal void Clear()
     {
-        this.DetailsCustomerHandle = string.Empty;
+        this.CustomerPhone = string.Empty;
         this.IsEditingCustomerInfo = false;
-        this.IsCustomerHandleCopied = false;
+        this.IsCustomerPhoneCopied = false;
         this.EditCustomerNameInput = _filledName = string.Empty;
-        this.EditCustomerHandleInput = _filledHandle = string.Empty;
+        this.EditCustomerPhoneInput = _filledHandle = string.Empty;
         this.PhoneDuplicates.Clear();
         this.Export.Refresh();
     }
@@ -237,7 +237,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     /// <summary>True immediately after copying the customer contact handle.</summary>
     [ObservableProperty]
-    public partial bool IsCustomerHandleCopied { get; set; }
+    public partial bool IsCustomerPhoneCopied { get; set; }
 
     /// <summary>True while inline editing the omnichannel customer display name and handle.</summary>
     [ObservableProperty]
@@ -250,7 +250,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     /// <summary>Inline customer contact handle input.</summary>
     [ObservableProperty]
-    public partial string EditCustomerHandleInput { get; set; } = string.Empty;
+    public partial string EditCustomerPhoneInput { get; set; } = string.Empty;
 
     private (OmnichannelAction Action, Guid RoomId, string Message)? _error;
 
@@ -386,15 +386,15 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
-    private async Task CopyCustomerHandleAsync()
+    private async Task CopyCustomerPhoneAsync()
     {
-        if (string.IsNullOrWhiteSpace(this.DetailsCustomerHandle) || _clipboardTextWriter is null)
+        if (string.IsNullOrWhiteSpace(this.CustomerPhone) || _clipboardTextWriter is null)
         {
             return;
         }
 
-        await _clipboardTextWriter(this.DetailsCustomerHandle).ConfigureAwait(true);
-        this.IsCustomerHandleCopied = true;
+        await _clipboardTextWriter(this.CustomerPhone).ConfigureAwait(true);
+        this.IsCustomerPhoneCopied = true;
     }
 
     [RelayCommand]
@@ -410,7 +410,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _room.DetailsDrawer.SubPane = DetailsSubPane.Overview;
         // Not the title: without a name the title is a generated one, which must not be saved as the name.
         this.EditCustomerNameInput = _filledName = room.ContactName;
-        this.EditCustomerHandleInput = _filledHandle = room.CustomerHandle;
+        this.EditCustomerPhoneInput = _filledHandle = room.CustomerHandle;
         this.ClearError(OmnichannelAction.Contact, room.RoomId);
         this.IsEditingCustomerInfo = true;
         if (!this.AreDetailsLoaded(room.RoomId))
@@ -462,7 +462,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         try
         {
             (OpStatus status, string? phone) = await _session
-                .LoadOmnichannelContactAsync(room.RoomId)
+                .LoadCustomerPhoneAsync(room.RoomId)
                 .ConfigureAwait(true);
 
             // An answer about the contact the conversation had before a merge changes nothing.
@@ -471,7 +471,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
                 this.ApplyLoadedPhone(room, phone);
             }
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
             // The details stay not loaded; the editor says so and offers to try again.
         }
@@ -501,7 +501,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             return;
         }
 
-        this.DetailsCustomerHandle = phone;
+        this.CustomerPhone = phone;
         this.PhoneDuplicates.Follow(room.ChannelContactId, phone);
         this.FollowHandle(phone);
     }
@@ -533,8 +533,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         _shownContact = room.ChannelContactId;
         _ = _detailsLoaded.Remove(room.RoomId);
-        this.DetailsCustomerHandle = room.CustomerHandle;
-        this.IsCustomerHandleCopied = false;
+        this.CustomerPhone = room.CustomerHandle;
+        this.IsCustomerPhoneCopied = false;
         this.FollowInputs(room);
         this.NotifyDetailsLoad();
         return true;
@@ -552,9 +552,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
     private void FollowHandle(string phone)
     {
-        if (string.Equals(this.EditCustomerHandleInput, _filledHandle, StringComparison.Ordinal))
+        if (string.Equals(this.EditCustomerPhoneInput, _filledHandle, StringComparison.Ordinal))
         {
-            this.EditCustomerHandleInput = _filledHandle = phone;
+            this.EditCustomerPhoneInput = _filledHandle = phone;
         }
     }
 
@@ -587,7 +587,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
 
         string nextName = this.EditCustomerNameInput.Trim();
         string nextTitle = nextName.Length > 0 ? nextName : room.Title;
-        string nextPhone = this.EditCustomerHandleInput.Trim();
+        string nextPhone = this.EditCustomerPhoneInput.Trim();
         Guid roomId = room.RoomId;
         int pushesBefore = _conversationPushes.GetValueOrDefault(roomId);
         _ = _loadedPhones.Remove(roomId);
@@ -597,7 +597,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         ConversationRoomItem saving = room with { Title = nextTitle, ContactName = nextName, CustomerHandle = nextPhone };
         _cache.UpdateRoom(saving);
         _room.ShowTitle(saving);
-        this.DetailsCustomerHandle = nextPhone;
+        this.CustomerPhone = nextPhone;
         this.ListInvalidated?.Invoke();
 
         OpStatus? status = null;
@@ -608,7 +608,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
                 .UpdateOmnichannelCustomerInfoAsync(roomId, nextName, nextPhone)
                 .ConfigureAwait(true);
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
             thrown = _actionBanner.ThrownText(ex);
         }
@@ -619,7 +619,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             if (open)
             {
                 this.IsEditingCustomerInfo = false;
-                this.IsCustomerHandleCopied = false;
+                this.IsCustomerPhoneCopied = false;
                 if (!string.Equals(nextPhone, room.CustomerHandle, StringComparison.Ordinal))
                 {
                     // A push during the save may have asked before the server held the new number, so ask again.
@@ -649,13 +649,13 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         if (open && _cache.FindRoom(roomId) is { } held)
         {
             _room.ShowTitle(held);
-            this.DetailsCustomerHandle = held.CustomerHandle;
+            this.CustomerPhone = held.CustomerHandle;
             if (status == OpStatus.Conflict)
             {
                 // What was typed was meant for a customer that was merged away: the editor takes what the conversation
                 // holds now, and follows the customer that stays when it arrives later.
                 _filledName = this.EditCustomerNameInput;
-                _filledHandle = this.EditCustomerHandleInput;
+                _filledHandle = this.EditCustomerPhoneInput;
                 this.FollowInputs(held);
             }
         }
@@ -783,13 +783,13 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>"Customer channels" card of the omnichannel details.</summary>
     public CustomerChannelsViewModel CustomerChannels { get; }
 
-    /// <summary>Customer handle for the omnichannel details drawer.</summary>
+    /// <summary>Phone number of the customer for the omnichannel details drawer.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasCustomerHandle))]
-    public partial string DetailsCustomerHandle { get; set; } = string.Empty;
+    [NotifyPropertyChangedFor(nameof(HasCustomerPhone))]
+    public partial string CustomerPhone { get; set; } = string.Empty;
 
     /// <summary>True when the customer has a phone or handle to copy.</summary>
-    public bool HasCustomerHandle => !string.IsNullOrWhiteSpace(this.DetailsCustomerHandle);
+    public bool HasCustomerPhone => !string.IsNullOrWhiteSpace(this.CustomerPhone);
 
     /// <summary>Reply window of the open conversation; the panel shows the time left.</summary>
     public ReplyWindowViewModel ReplyWindow => _room.ReplyWindow;

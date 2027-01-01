@@ -111,7 +111,7 @@ internal sealed class CardDrag
     // The column of the board under the pointer, of either kind.
     private Control? ColumnAt(Point point)
         => (TopLevel.GetTopLevel(_owner)?.InputHitTest(point) as Visual)?.GetSelfAndVisualAncestors().OfType<Control>()
-            .FirstOrDefault(static c => c is CustomerColumnView or CustomerClosedColumnView);
+            .FirstOrDefault(static c => c is CustomerColumnView or ClosedDealsColumnView);
 
     private static void Mark(Control? column, bool drop)
         => column?.FindControl<Border>("ColumnFrame")?.Classes.Set("drop", drop);

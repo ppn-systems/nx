@@ -53,7 +53,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
     private static readonly Guid s_failed = Guid.CreateVersion7();
     private static readonly Guid s_slow = Guid.CreateVersion7();
 
-    private readonly ISocketSession _client = SessionFactoryFake.NewSession();
+    private readonly ISocketSession _client = FakeSocketSessionFactory.NewSession();
     private readonly RecordingJs _js = new();
     private readonly FakeTimeProvider _time = new();
     private readonly List<AdminSession> _created = [];
@@ -84,7 +84,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
         using PageRenderer again = new(provider);
         await again.RenderAsync<DataRequests>().ConfigureAwait(true);
 
-        Assert.Equal(4, FakeDirectory.Lookups(this._client.Members));
+        Assert.Equal(4, FakeMemberDirectory.Lookups(this._client.Members));
     }
 
     [Fact]
@@ -251,7 +251,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
         _ = this._client.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", permissions)));
-        SessionFactoryFake factory = new();
+        FakeSocketSessionFactory factory = new();
         factory.Enqueue(this._client);
         AdminSession admin = await PortalPageHarness.SignInAsync(factory, Guid.CreateVersion7(), new FakeTimeProvider()).ConfigureAwait(true);
         this._created.Add(admin);

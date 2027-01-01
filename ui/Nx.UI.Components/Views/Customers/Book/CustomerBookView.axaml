@@ -219,10 +219,10 @@
                                                        Foreground="{DynamicResource Nx.TextPrimary}" AutomationProperties.AccessibilityView="Raw" />
                                         </Grid>
                                         <TextBlock Grid.Column="1" Classes="cell phone" Text="{Binding Phone}" AutomationProperties.AccessibilityView="Raw" />
-                                        <StackPanel Grid.Column="2" Classes="step" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding StepName}">
-                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" IsVisible="{Binding HasStep}"
-                                                     Fill="{Binding StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
-                                            <TextBlock Classes="cell" MaxWidth="96" Text="{Binding StepName}" AutomationProperties.AccessibilityView="Raw" />
+                                        <StackPanel Grid.Column="2" Classes="step" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" ToolTip.Tip="{Binding StageCaption}">
+                                            <Ellipse Width="8" Height="8" VerticalAlignment="Center" IsVisible="{Binding HasStage}"
+                                                     Fill="{Binding StageColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                            <TextBlock Classes="cell" MaxWidth="96" Text="{Binding StageCaption}" AutomationProperties.AccessibilityView="Raw" />
                                         </StackPanel>
                                         <TextBlock Grid.Column="3" Classes="cell tags" Text="{Binding TagsText}" AutomationProperties.AccessibilityView="Raw" />
                                         <TextBlock Grid.Column="4" Classes="cell person" Text="{Binding PersonText}" AutomationProperties.AccessibilityView="Raw" />

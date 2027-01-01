@@ -29,11 +29,11 @@ public sealed class ChangePasswordFormTests
     {
         Guid member = Guid.CreateVersion7();
         Guid deviceSession = Guid.CreateVersion7();
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), member, deviceSession, "Owner", ["*"], true, string.Empty)));
-        SessionFactoryFake factory = new();
+        FakeSocketSessionFactory factory = new();
         factory.Enqueue(session);
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };
         AdminSession admin = new(

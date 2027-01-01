@@ -341,7 +341,7 @@ internal sealed class RoomReadMarker : IDisposable
         OpStatus status;
         try
         {
-            status = await SaveCall
+            status = await SessionCallGuard
                 .RunAsync(() => _session.MarkReadAsync(roomId, upToSeq, ct), OpStatus.Unavailable)
                 .ConfigureAwait(true);
         }

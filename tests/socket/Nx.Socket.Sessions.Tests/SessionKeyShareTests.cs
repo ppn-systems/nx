@@ -14,7 +14,7 @@ public sealed class SessionKeyShareTests
     [Fact]
     public async Task BeforeASignIn_NothingIsAsked()
     {
-        using Harness harness = new();
+        using SessionLifecycleHarness harness = new();
 
         KeyShareReply reply = await harness.Lifecycle.RequestKeyShareAsync().ConfigureAwait(true);
 
@@ -26,7 +26,7 @@ public sealed class SessionKeyShareTests
     [Fact]
     public async Task SignedIn_TheAnswerIsPassedOn_AndALostConnectionIsNoRefusal()
     {
-        using Harness harness = new();
+        using SessionLifecycleHarness harness = new();
         await harness.SignInAsync().ConfigureAwait(true);
         Assert.True(harness.Lifecycle.HasAuthenticatedConnection);
         harness.Transport.EnqueueKeyShare(new KeyShareReply(KeyShareStatus.Received, s_value));
@@ -46,7 +46,7 @@ public sealed class SessionKeyShareTests
     [Fact]
     public async Task ARefusalOfAConnectionThatDroppedMeanwhile_IsNoRefusal()
     {
-        using Harness harness = new();
+        using SessionLifecycleHarness harness = new();
         await harness.SignInAsync().ConfigureAwait(true);
         harness.Transport.EnqueueKeyShare(new KeyShareReply(KeyShareStatus.Refused, []));
         harness.Transport.OnKeyShare = () => harness.Transport.IsConnectedValue = false;

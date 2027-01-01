@@ -184,7 +184,7 @@ public sealed class PhoneDuplicateLineTests
     public async Task ACustomerWithoutANumber_IsNotAskedAbout()
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa);
-        _ = session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, string.Empty)));
+        _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, string.Empty)));
         IReadOnlyList<ConversationRoomItem> rooms = [Card(string.Empty)];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
@@ -229,7 +229,7 @@ public sealed class PhoneDuplicateLineTests
 
             session.ClearReceivedCalls();
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
-            vm.CustomerInfo.EditCustomerHandleInput = "0900000888";
+            vm.CustomerInfo.EditCustomerPhoneInput = "0900000888";
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(Questions(session) > 0);
 
@@ -253,7 +253,7 @@ public sealed class PhoneDuplicateLineTests
         await using (vm.ConfigureAwait(true))
         {
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
-            vm.CustomerInfo.EditCustomerHandleInput = "0900000888";
+            vm.CustomerInfo.EditCustomerPhoneInput = "0900000888";
             Task saving = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
             session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Card("0900000888"));
             session.ClearReceivedCalls();
@@ -310,7 +310,7 @@ public sealed class PhoneDuplicateLineTests
         {
             session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Other(s_an));
             TaskCompletionSource<(OpStatus, string)> read = new();
-            _ = session.LoadOmnichannelContactAsync(s_an.RoomId, Arg.Any<CancellationToken>()).Returns(read.Task);
+            _ = session.LoadCustomerPhoneAsync(s_an.RoomId, Arg.Any<CancellationToken>()).Returns(read.Task);
 
             Task opening = vm.SelectRoomAsync(s_an.RoomId);
             Assert.False(vm.CustomerInfo.PhoneDuplicates.HasLine);
@@ -337,7 +337,7 @@ public sealed class PhoneDuplicateLineTests
     public async Task AFirstNumberSaved_IsAskedAbout()
     {
         IWorkspaceSession session = Session(FakeWorkspaceData.AllPermissions, s_hoa);
-        _ = session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, string.Empty)));
+        _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, string.Empty)));
         IReadOnlyList<ConversationRoomItem> rooms = [Card(string.Empty)];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
@@ -347,7 +347,7 @@ public sealed class PhoneDuplicateLineTests
         await using (vm.ConfigureAwait(true))
         {
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
-            vm.CustomerInfo.EditCustomerHandleInput = "0900000888";
+            vm.CustomerInfo.EditCustomerPhoneInput = "0900000888";
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.True(vm.CustomerInfo.PhoneDuplicates.HasLine);

@@ -84,7 +84,7 @@ internal sealed class RoomMembersRefresh : IDisposable
                 if (roomId == _room.ActiveRoomId)
                 {
                     // A list that cannot be read again stays as it is; the next change or opening reads it.
-                    _ = await SaveCall
+                    _ = await SessionCallGuard
                         .RunAsync(
                             async () =>
                             {

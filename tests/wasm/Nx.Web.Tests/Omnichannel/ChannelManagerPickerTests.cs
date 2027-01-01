@@ -34,7 +34,7 @@ public sealed class ChannelManagerPickerTests
             new(s_binh, "Trần Bình", "binh@example.test"),
             new(s_an, "Nguyễn Văn An", "an.nv@example.test"),
         ];
-        FakeDirectory.Serve(identity, members, status);
+        FakeMemberDirectory.Serve(identity, members, status);
         return identity;
     }
 
@@ -221,7 +221,7 @@ public sealed class ChannelManagerPickerTests
         await picker.OpenAsync(Account());
         Assert.Equal(ScreenErrors.ForStatus(OpStatus.Unavailable), picker.Search.ErrorKey);
 
-        FakeDirectory.Serve(identity, [new(s_an, "Nguyễn Văn An", "an.nv@example.test"), new(s_binh, "Trần Bình", "binh@example.test")]);
+        FakeMemberDirectory.Serve(identity, [new(s_an, "Nguyễn Văn An", "an.nv@example.test"), new(s_binh, "Trần Bình", "binh@example.test")]);
         await picker.Search.RetryAsync();
         picker.Select(s_an);
 
@@ -281,7 +281,7 @@ public sealed class ChannelManagerPickerTests
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);
         IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
         Action<ChannelAccountSnapshot>? callback = null;
-        _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
+        _ = client.SubscribeChannelAccountStatusChanged(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());
         using ChannelAccountsScreen screen = new(() => client, node => node == AdminPermissions.ChannelAccountManage, new FakeTimeProvider());
         await screen.SyncAsync();

@@ -35,7 +35,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
 
     private readonly List<AdminSession> _created = [];
     private readonly InMemoryVault _vault = new();
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly RecordingLock _lock = new();
     private readonly CountingTimeProvider _time = new();
 
@@ -152,7 +152,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
 
         CancellationToken pendingToken = default;
         TaskCompletionSource<SessionAuthOutcome> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        ISocketSession second = SessionFactoryFake.NewSession();
+        ISocketSession second = FakeSocketSessionFactory.NewSession();
         _ = second.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -208,11 +208,11 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
     [Fact]
     public async Task DropDuringAFormRequest_IsAnUnansweredRequest()
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromCanceled<SignInWithPasswordOutcome>(new CancellationToken(canceled: true)));
         this._factory.Enqueue(session);
-        ISocketSession next = SessionFactoryFake.NewSession();
+        ISocketSession next = FakeSocketSessionFactory.NewSession();
         _ = next.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), s_member, s_deviceSession, "Owner", ["*"], true, string.Empty)));
@@ -275,7 +275,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         this.Store();
         CancellationToken pendingToken = default;
         TaskCompletionSource<SessionAuthOutcome> pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -310,7 +310,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
     {
         this.Store();
         AdminSession admin = this.Create();
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(async _ =>
             {
@@ -462,7 +462,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         int changesAfterSignOut = 0;
         bool signedOut = false;
         admin.Changed += () => changesAfterSignOut += signedOut ? 1 : 0;
-        ISocketSession second = SessionFactoryFake.NewSession();
+        ISocketSession second = FakeSocketSessionFactory.NewSession();
         _ = second.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(async _ =>
             {
@@ -543,7 +543,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
         TaskCompletionSource<OpStatus> revoke = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = first.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(revoke.Task);
         Task? signOut = null;
-        ISocketSession second = SessionFactoryFake.NewSession();
+        ISocketSession second = FakeSocketSessionFactory.NewSession();
         _ = second.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
@@ -590,7 +590,7 @@ public sealed class AdminSessionDropTests : IAsyncLifetime
 
     private static ISocketSession Resuming()
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk()));
         return session;

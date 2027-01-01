@@ -103,7 +103,7 @@ public sealed class CustomerCareSessionTests
                 .Returns(Task.FromResult(new FollowUpOutcome(OpStatus.Ok, null)));
             ICustomerCareClient care = f.Session.CustomerCareClient;
 
-            CustomerTaskWrite set = await care.SetTaskAsync(
+            CustomerTaskWriteOutcome set = await care.SetTaskAsync(
                 ChannelSessionFixture.RoomA,
                 new CustomerTaskDraft(FollowUpKind.Meet, "Mang báo giá", DateTimeOffset.FromUnixTimeMilliseconds(Due), member)).ConfigureAwait(true);
 
@@ -131,7 +131,7 @@ public sealed class CustomerCareSessionTests
                 .Returns(Task.FromResult(new GetChannelContactOutcome(OpStatus.Ok, new ChannelContactSnapshot(contact, "Chị Mai", string.Empty))));
             ICustomerCareClient care = f.Session.CustomerCareClient;
 
-            CustomerTaskWrite set = await care.SetContactTaskAsync(
+            CustomerTaskWriteOutcome set = await care.SetContactTaskAsync(
                 contact, new CustomerTaskDraft(FollowUpKind.Meet, "Mang báo giá", DateTimeOffset.FromUnixTimeMilliseconds(Due), Guid.Empty)).ConfigureAwait(true);
 
             _ = await f.Socket.FollowUps.Received(1).SetContactFollowUpAsync(
@@ -152,7 +152,7 @@ public sealed class CustomerCareSessionTests
             _ = f.Socket.Deals.MoveDealStageAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(new DealWriteOutcome(OpStatus.Stale, Deal(DealOutcome.Open, DealLostReason.None))));
 
-            CustomerDealWrite write = await f.Session.CustomerCareClient.MoveDealAsync(s_deal, 4, Guid.Empty).ConfigureAwait(true);
+            CustomerDealWriteOutcome write = await f.Session.CustomerCareClient.MoveDealAsync(s_deal, 4, Guid.Empty).ConfigureAwait(true);
 
             _ = await f.Socket.Deals.Received(1).MoveDealStageAsync(s_deal, 4, Guid.Empty, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal(OpStatus.Stale, write.Status);

@@ -186,7 +186,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(alice, "alice@unit.vn", "Temp-Password-123!").ConfigureAwait(true);
 
             ConcurrentQueue<ChatRoomListPush> pushes = new();
-            using System.IDisposable sub = alice.Rooms.SubscribeRoomListChanges(pushes.Enqueue);
+            using System.IDisposable sub = alice.Rooms.SubscribeRoomListChanged(pushes.Enqueue);
 
             (OpStatus createStatus, Guid unitId, Guid roomId) = await owner
                 .Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Lớp 10A").ConfigureAwait(true);
@@ -263,11 +263,11 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
             Assert.True((await mallory.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "foreign-room").ConfigureAwait(true)).IsOk);
             ConcurrentQueue<Guid> carols = new();
             ConcurrentQueue<Guid> others = new();
-            using IDisposable carolSubscription = carol.Rooms.SubscribeRoomMembersChanges(carols.Enqueue);
-            using IDisposable daveSubscription = dave.Rooms.SubscribeRoomMembersChanges(others.Enqueue);
-            using IDisposable mallorySubscription = mallory.Rooms.SubscribeRoomMembersChanges(others.Enqueue);
+            using IDisposable carolSubscription = carol.Rooms.SubscribeRoomMembersChanged(carols.Enqueue);
+            using IDisposable daveSubscription = dave.Rooms.SubscribeRoomMembersChanged(others.Enqueue);
+            using IDisposable mallorySubscription = mallory.Rooms.SubscribeRoomMembersChanged(others.Enqueue);
             ConcurrentQueue<Guid> events = new();
-            using IDisposable subscription = alice.Rooms.SubscribeRoomMembersChanges(events.Enqueue);
+            using IDisposable subscription = alice.Rooms.SubscribeRoomMembersChanged(events.Enqueue);
             (_, Guid unitId, Guid roomId) = await owner.Units.UpsertOrganizationUnitAsync(Guid.Empty, OrganizationUnitKind.Class, "Events").ConfigureAwait(true);
             Assert.Equal((OpStatus.Ok, 1, 0), await owner.Units.ChangeOrganizationUnitMembersAsync(unitId, [members[0]], []).ConfigureAwait(true));
             await SocketFence.PassAsync(alice).ConfigureAwait(true);

@@ -139,7 +139,7 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="omnichannel:CustomerStepRow">
+                    <DataTemplate x:DataType="omnichannel:CustomerStageRow">
                         <Button Classes="care step" Classes.current="{Binding IsCurrent}"
                                 AutomationProperties.Name="{Binding AccessibleName}"
                                 IsEnabled="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).CustomerCare.CanEdit}"

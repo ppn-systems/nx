@@ -224,7 +224,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanCancel))]
     private void Cancel() => this.Close();
 
-    private async Task WriteAsync(Func<ICustomerCareClient, Task<CustomerDealWrite>> write, DealLostReason? reason)
+    private async Task WriteAsync(Func<ICustomerCareClient, Task<CustomerDealWriteOutcome>> write, DealLostReason? reason)
     {
         if (_asked is not { } asked)
         {
@@ -241,8 +241,8 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         this.CancelCommand.NotifyCanExecuteChanged();
         int generation = _generation;
         this.SetNotice(string.Empty);
-        CustomerDealWrite answer = await SaveCall
-            .RunAsync(() => write(_client!), new CustomerDealWrite(OpStatus.Unavailable, null))
+        CustomerDealWriteOutcome answer = await SessionCallGuard
+            .RunAsync(() => write(_client!), new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(asked.ContactId);
 
@@ -295,12 +295,12 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         }
 
         int generation = _generation;
-        CustomerTaskWrite answer = await SaveCall
+        CustomerTaskWriteOutcome answer = await SessionCallGuard
             .RunAsync(
                 () => held.ConversationId == Guid.Empty
                     ? _client!.SetContactTaskAsync(held.ContactId, draft)
                     : _client!.SetTaskAsync(held.ConversationId, draft),
-                new CustomerTaskWrite(OpStatus.Unavailable, null))
+                new CustomerTaskWriteOutcome(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(held.ContactId);
         if (generation != _generation)

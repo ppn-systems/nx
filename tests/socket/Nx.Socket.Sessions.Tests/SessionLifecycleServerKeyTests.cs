@@ -12,7 +12,7 @@ public sealed class SessionLifecycleServerKeyTests
     [Fact]
     public async Task AtRestore_AMismatchIsItsOwnState_AndNoTokenIsSent()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
 
@@ -30,7 +30,7 @@ public sealed class SessionLifecycleServerKeyTests
     [Fact]
     public async Task ANetworkFailureAfterAMismatch_KeepsTheState_AndTheRightServerEndsIt()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
         h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
@@ -56,7 +56,7 @@ public sealed class SessionLifecycleServerKeyTests
     [InlineData(TransportConnectStatus.ProvedUnanswered)]
     public async Task AProofAfterAMismatch_ReturnsToReconnecting_EvenWhenTheAttemptThenFails(TransportConnectStatus proof)
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
         h.Transport.EnqueueConnect(proof);
@@ -71,7 +71,7 @@ public sealed class SessionLifecycleServerKeyTests
     [Fact]
     public async Task ARefusedHelloAfterAMismatch_ReturnsToReconnecting()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
         h.Transport.EnqueueConnectRefusal();
@@ -86,7 +86,7 @@ public sealed class SessionLifecycleServerKeyTests
     [Fact]
     public async Task AtReconnect_AMismatchIsItsOwnState_AndNoTokenIsSent()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
 
@@ -104,7 +104,7 @@ public sealed class SessionLifecycleServerKeyTests
     [Fact]
     public async Task APlainNetworkFailure_StaysReconnecting()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
         h.Transport.EnqueueConnectFailure();
@@ -118,7 +118,7 @@ public sealed class SessionLifecycleServerKeyTests
     [Fact]
     public async Task APasswordSignIn_OnAMismatch_SaysSo_AndSendsNoPassword()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
 
         SessionSignInResult result = await h.Lifecycle.SignInAsync("acme", "member@example.test", "pw", "device").ConfigureAwait(true);
@@ -131,7 +131,7 @@ public sealed class SessionLifecycleServerKeyTests
     [Fact]
     public async Task ASignInAfterAMismatch_StartsClean()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
         h.Lifecycle.Resume(TestData.Entry("stored"));
@@ -152,7 +152,7 @@ public sealed class SessionLifecycleServerKeyTests
     }
 
     // Each attempt ends by registering its backoff timer; the last one is left waiting.
-    private static async Task NextAttemptsAsync(Harness h, int attempts)
+    private static async Task NextAttemptsAsync(SessionLifecycleHarness h, int attempts)
     {
         for (int attempt = 1; attempt <= attempts; attempt++)
         {

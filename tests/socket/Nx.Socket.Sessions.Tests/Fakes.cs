@@ -397,12 +397,12 @@ internal static class TestData
         => new(status, failure, token, OrganizationId, MemberId, Guid.Parse("33333333-3333-3333-3333-333333333333"), "Test Member", ["chat.read"], false);
 }
 
-internal sealed class Harness : IDisposable
+internal sealed class SessionLifecycleHarness : IDisposable
 {
     private int _authenticated;
     private int _endedCount;
 
-    public Harness(Func<double>? jitter = null)
+    public SessionLifecycleHarness(Func<double>? jitter = null)
     {
         this.Transport = new FakeSessionTransport();
         this.Vault = new RecordingVault(this.Transport);

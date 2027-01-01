@@ -100,7 +100,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         [typeof(Units)] = static (page, _) => Field<OrganizationUnitsScreen>(page, "_screen").OpenCreate(),
     };
 
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly InMemoryVault _vault = new();
     private readonly List<AdminSession> _created = [];
 
@@ -290,7 +290,7 @@ public sealed class PageBusyTests : IAsyncLifetime
 
     private async Task<Fixture> OpenAsync(Action<ISocketSession>? arrange = null)
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         arrange?.Invoke(session);
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(

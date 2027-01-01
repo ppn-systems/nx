@@ -18,7 +18,7 @@ namespace Nx.Contracts.Omnichannel.Conversations.C2S;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class SetConversationAssignees : PacketBase<SetConversationAssignees>, IPacketStaticOpcode, IPacketValidatable
 {
-    /// <summary>Wire-level bound for <see cref="AssigneeMemberIds"/>; must equal <c>ConversationWorkflowService.MaxAssignees</c>.</summary>
+    /// <summary>Wire-level bound for <see cref="AssigneeMemberIds"/>; must equal <c>ConversationAssignmentService.MaxAssignees</c>.</summary>
     public const int MaxAssigneeMemberIds = 20;
 
     /// <inheritdoc />

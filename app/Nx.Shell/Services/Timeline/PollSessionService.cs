@@ -53,7 +53,7 @@ internal sealed class PollSessionService : IDisposable
         _state = state;
         _messageReceived = messageReceived;
         _pollChanged = pollChanged;
-        _subscription = socket.SubscribePollChanges(push => _ = this.ApplyAsync(push.RoomId, push.MessageId, push.Poll));
+        _subscription = socket.SubscribePollChanged(push => _ = this.ApplyAsync(push.RoomId, push.MessageId, push.Poll));
     }
 
     public void Dispose() => _subscription.Dispose();

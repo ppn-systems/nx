@@ -58,7 +58,7 @@ public sealed class WireInputValidationTests
     public WireInputValidationTests()
     {
         _chat = new InMemoryChatStore(_time, _identity);
-        _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time, _storage);
+        _service = ChatTestServicesFactory.Create(_chat, _identity, _realtime, _time, _storage);
         this.SeedMember(_organization, _alice);
     }
 

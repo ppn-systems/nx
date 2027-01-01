@@ -188,7 +188,7 @@ public sealed partial class CustomerListViewModelTests
 
         CustomerRowViewModel lan = vm.Customers.Rows[0];
         Assert.Equal("LA", lan.Initials);
-        Assert.Equal("Mới", lan.StepName);
+        Assert.Equal("Mới", lan.StageCaption);
         Assert.Equal("Gọi · Quá hẹn 2 ngày", lan.TaskText);
         Assert.True(lan.IsOverdue);
         Assert.True(lan.HasAssignee);
@@ -333,7 +333,7 @@ public sealed partial class CustomerListViewModelTests
 
         Assert.Same(lan, vm.Customers.Rows[0]);
         Assert.True(lan.IsRecordOpen);
-        Assert.Equal("Báo giá", lan.StepName);
+        Assert.Equal("Báo giá", lan.StageCaption);
         Assert.DoesNotContain("9.000.000", lan.AccessibleName, StringComparison.Ordinal);
         Assert.Contains("21/12", lan.TaskText, StringComparison.Ordinal);
     });

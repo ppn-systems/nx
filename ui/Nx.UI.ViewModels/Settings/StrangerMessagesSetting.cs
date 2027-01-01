@@ -30,7 +30,7 @@ internal sealed class StrangerMessagesSetting(IContactWorkspaceSession session)
     internal async Task LoadAsync()
     {
         int choices = _choices;
-        ContactsSnapshot snapshot = await SaveCall
+        ContactsSnapshot snapshot = await SessionCallGuard
             .RunAsync(() => session.LoadContactsAsync(), ContactsSnapshot.Empty)
             .ConfigureAwait(true);
 
@@ -65,7 +65,7 @@ internal sealed class StrangerMessagesSetting(IContactWorkspaceSession session)
         {
             while (_wanted is { } sent && sent != _saved)
             {
-                OpStatus status = await SaveCall
+                OpStatus status = await SessionCallGuard
                     .RunAsync(() => session.SetStrangerMessagingPrivacyAsync(sent), OpStatus.Unavailable)
                     .ConfigureAwait(true);
                 if (status == OpStatus.Ok)

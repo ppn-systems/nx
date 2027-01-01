@@ -141,20 +141,20 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
         _store.RoomRowWritten = roomId => _roomSync.KeepRoomRow(roomId, null);
         _hiddenHistory = new HiddenHistoryPushService(socket.Rooms, _roomSync, _store, _loc, _time, () => this.Account.MemberId);
-        _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanges(new RoomCacheEviction(_store, push =>
+        _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanged(new RoomCacheEviction(_store, push =>
         {
             _roomSync.OnRoomListPush(push);
             _hiddenHistory.OnPush(push);
             _roomList.OnPush(push);
         }).OnPush));
-        _subscriptions.Add(_socket.Rooms.SubscribeRoomMembersChanges(roomId => this.RoomMembersChanged?.Invoke(roomId)));
+        _subscriptions.Add(_socket.Rooms.SubscribeRoomMembersChanged(roomId => this.RoomMembersChanged?.Invoke(roomId)));
         _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
         _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnContactsChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
-        _subscriptions.Add(_socket.Conversations.SubscribeConversationChanges(this.OnConversationPush));
-        _subscriptions.Add(_socket.Conversations.SubscribeConversationRemovals(this.OnConversationRemovedPush));
-        _subscriptions.Add(_socket.Conversations.SubscribeConversationMarkerChanges(_markers.OnPush));
-        _subscriptions.Add(_socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(_channelAccounts.OnPush));
+        _subscriptions.Add(_socket.Conversations.SubscribeConversationChanged(this.OnConversationPush));
+        _subscriptions.Add(_socket.Conversations.SubscribeConversationRemoved(this.OnConversationRemovedPush));
+        _subscriptions.Add(_socket.Conversations.SubscribeConversationMarkerChanged(_markers.OnPush));
+        _subscriptions.Add(_socket.ChannelAccounts.SubscribeChannelAccountStatusChanged(_channelAccounts.OnPush));
         _subscriptions.Add(_socket.Tags.SubscribeTagsChanged(_tags.OnPush));
         _subscriptions.Add(_socket.QuickReplies.SubscribeQuickRepliesChanged(_quickReplies.OnChangedHint));
         CustomerBookSessionService book = new(socket.CustomerBook, socket.ChannelContacts, this, _channelAccounts);
@@ -465,7 +465,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
         if (name is null)
         {
-            _memberDirectory.Want(memberId);
+            _memberDirectory.RequestName(memberId);
         }
 
         return name;
@@ -650,7 +650,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         this.MessageReceived?.Invoke(this.WithMemberName(message));
         if (!message.IsSystem || message.IsHistoryCleared)
         {
-            _memberDirectory.Want(message.SenderId);
+            _memberDirectory.RequestName(message.SenderId);
         }
     }
 }

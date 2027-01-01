@@ -86,15 +86,15 @@
 
                         <Grid ColumnDefinitions="*,Auto" Margin="8,2" MinHeight="24" VerticalAlignment="Center">
                             <TextBlock Grid.Column="0"
-                                       Text="{Binding CustomerInfo.DetailsCustomerHandle}"
+                                       Text="{Binding CustomerInfo.CustomerPhone}"
                                        FontSize="12"
                                        TextTrimming="CharacterEllipsis"
                                        VerticalAlignment="Center"
                                        Foreground="{DynamicResource Nx.TextMuted}" />
                             <Button x:Name="CustomerHandleCopyButton"
                                     Grid.Column="1"
-                                    Command="{Binding CustomerInfo.CopyCustomerHandleCommand}"
-                                    IsVisible="{Binding CustomerInfo.HasCustomerHandle}"
+                                    Command="{Binding CustomerInfo.CopyCustomerPhoneCommand}"
+                                    IsVisible="{Binding CustomerInfo.HasCustomerPhone}"
                                     ToolTip.Tip="{Binding L.OmnichannelCopyHandleTooltip}"
                                     AutomationProperties.Name="{Binding L.OmnichannelCopyHandleTooltip}"
                                     Width="24"
@@ -103,8 +103,8 @@
                                     CornerRadius="{DynamicResource Nx.RadiusSmall}"
                                     Background="Transparent">
                                 <Grid>
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !CustomerInfo.IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
-                                    <PathIcon Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding CustomerInfo.IsCustomerHandleCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.Success}" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Copy}" IsVisible="{Binding !CustomerInfo.IsCustomerPhoneCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.TextMuted}" />
+                                    <PathIcon Data="{DynamicResource Nx.Icon.Check}" IsVisible="{Binding CustomerInfo.IsCustomerPhoneCopied}" Width="12" Height="12" Foreground="{DynamicResource Nx.Success}" />
                                 </Grid>
                             </Button>
                         </Grid>

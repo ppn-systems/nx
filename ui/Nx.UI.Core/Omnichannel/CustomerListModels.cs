@@ -22,18 +22,18 @@ public sealed record CustomerListRequest(DateTimeOffset EndOfDayUtc, CustomerLis
 /// <param name="Outcome">Won or lost.</param>
 /// <param name="PipelineId">Only deals of this pipeline; empty = any.</param>
 /// <param name="Mine">Only the signed-in member's own customers.</param>
-public sealed record CustomerClosedRequest(DealOutcome Outcome, Guid PipelineId, bool Mine);
+public sealed record ClosedDealRequest(DealOutcome Outcome, Guid PipelineId, bool Mine);
 
 /// <summary>Where a page of closed deals ended.</summary>
 /// <param name="DealId">Deal of the last row.</param>
 /// <param name="ClosedAtUnixMs">When it was closed.</param>
-public sealed record CustomerClosedKey(Guid DealId, long ClosedAtUnixMs);
+public sealed record ClosedDealKey(Guid DealId, long ClosedAtUnixMs);
 
 /// <summary>One page of closed deals, newest first.</summary>
 /// <param name="Status">Outcome.</param>
 /// <param name="Customers">The page; the deal of each is the closed one.</param>
 /// <param name="Next">What to ask the next page after; <see langword="null"/> at the end.</param>
-public sealed record CustomerClosedPage(OpStatus Status, IReadOnlyList<CustomerListEntry> Customers, CustomerClosedKey? Next);
+public sealed record ClosedDealPage(OpStatus Status, IReadOnlyList<CustomerListEntry> Customers, ClosedDealKey? Next);
 
 /// <summary>The place of a customer in the order of the list.</summary>
 /// <param name="ContactId">Customer.</param>

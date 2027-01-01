@@ -77,7 +77,7 @@ public abstract partial class RoomDialogViewModel : ObservableObject
     private protected Task<T> SaveAsync<T>(Func<Task<T>> call, T onFailure)
     {
         this.SaveFailed = false;
-        return SaveCall.RunAsync(call, onFailure);
+        return SessionCallGuard.RunAsync(call, onFailure);
     }
 
     [RelayCommand]

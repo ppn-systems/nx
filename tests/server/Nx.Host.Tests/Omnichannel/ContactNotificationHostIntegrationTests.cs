@@ -98,7 +98,7 @@ public sealed class ContactNotificationHostIntegrationTests : IAsyncLifetime
                 TaskCompletionSource<ChannelContactSnapshot> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 using IDisposable subscription = session.ChannelContacts.SubscribeChannelContactChanged(contact => received.TrySetResult(contact));
                 TaskCompletionSource<Guid> pictured = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                using IDisposable rows = session.Conversations.SubscribeConversationChanges(row =>
+                using IDisposable rows = session.Conversations.SubscribeConversationChanged(row =>
                 {
                     if (row.ContactAvatarObjectId != Guid.Empty)
                     {

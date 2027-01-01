@@ -286,9 +286,9 @@ public sealed class ChatMessageActionWebSocketIntegrationTests : IAsyncLifetime
             ConcurrentQueue<ChatRoomListPush> atA = new();
             ConcurrentQueue<ChatRoomListPush> atBob = new();
             TaskCompletionSource bobSawLast = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subB = deviceB.Rooms.SubscribeRoomListChanges(p => { if (p.ChangeKind == RoomListChangeKind.HistoryHidden) { _ = atB.Writer.TryWrite(p); } });
-            using IDisposable subA = deviceA.Rooms.SubscribeRoomListChanges(atA.Enqueue);
-            using IDisposable subBob = bob.Rooms.SubscribeRoomListChanges(atBob.Enqueue);
+            using IDisposable subB = deviceB.Rooms.SubscribeRoomListChanged(p => { if (p.ChangeKind == RoomListChangeKind.HistoryHidden) { _ = atB.Writer.TryWrite(p); } });
+            using IDisposable subA = deviceA.Rooms.SubscribeRoomListChanged(atA.Enqueue);
+            using IDisposable subBob = bob.Rooms.SubscribeRoomListChanged(atBob.Enqueue);
             using IDisposable bobTimeline = bob.Messages.SubscribeRoomTimeline(p => { if (p.Message.Body == "cuối") { _ = bobSawLast.TrySetResult(); } });
 
             Assert.Equal(OpStatus.Ok, await deviceA.Messages.HideMessageForMeAsync(dm.RoomId, second.MessageId).ConfigureAwait(true));

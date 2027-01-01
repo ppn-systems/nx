@@ -46,11 +46,11 @@ public interface IConversationSocketClient
     Task<OpStatus> SetConversationMarkerAsync(Guid conversationId, ConversationMarkerKind kind, bool enabled, long muteUntilUnixMs, CancellationToken ct = default);
 
     /// <summary>Subscribes to live omnichannel conversation change pushes.</summary>
-    IDisposable SubscribeConversationChanges(Action<ConversationSnapshot> callback);
+    IDisposable SubscribeConversationChanged(Action<ConversationSnapshot> callback);
 
     /// <summary>Subscribes to the ids of conversations the member could see and no longer can.</summary>
-    IDisposable SubscribeConversationRemovals(Action<Guid> callback);
+    IDisposable SubscribeConversationRemoved(Action<Guid> callback);
 
     /// <summary>Subscribes to live conversation marker (pin, mute, manual-unread) pushes.</summary>
-    IDisposable SubscribeConversationMarkerChanges(Action<ConversationMarkerSnapshot> callback);
+    IDisposable SubscribeConversationMarkerChanged(Action<ConversationMarkerSnapshot> callback);
 }

@@ -148,7 +148,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         this.ActionSheet = new MessageActionSheetViewModel(this.TimelineEntries);
         this.PollVoters = new PollVotersViewModel(_loc, this.MemberPicture);
         this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
-        this.InChatSearch = new RoomInChatSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq, messageId) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq, messageId))
+        this.InChatSearch = new RoomMessageSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq, messageId) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq, messageId))
         {
             BeginJump = this.BeginJump,
             WatchJump = this.WatchJump,
@@ -1170,7 +1170,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     public MessageActionSheetViewModel ActionSheet { get; }
 
     /// <summary>In-chat search of the details drawer.</summary>
-    public RoomInChatSearchViewModel InChatSearch { get; }
+    public RoomMessageSearchViewModel InChatSearch { get; }
 
     /// <summary>Dark Zalo-style Photo Viewer controller for inspecting conversation images.</summary>
     public PhotoViewerViewModel PhotoViewer { get; }

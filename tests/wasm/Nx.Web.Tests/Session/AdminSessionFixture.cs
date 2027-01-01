@@ -30,7 +30,7 @@ public abstract class AdminSessionFixture : IAsyncLifetime
 
     private protected RecordingLock Lock { get; } = new();
 
-    private protected SessionFactoryFake Factory { get; } = new();
+    private protected FakeSocketSessionFactory Factory { get; } = new();
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -54,7 +54,7 @@ public abstract class AdminSessionFixture : IAsyncLifetime
     protected ISocketSession QueueSignIn(bool mustChange, params string[] permissions)
     {
         ArgumentNullException.ThrowIfNull(permissions);
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
                 OpStatus.Ok,

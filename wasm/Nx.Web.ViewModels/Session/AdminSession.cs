@@ -258,7 +258,7 @@ public sealed class AdminSession : IAsyncDisposable
     public ICustomerSocketClient? Customers => _session?.Customers;
 
     /// <summary>Gets the client of the book of all customers on the live connection, or null.</summary>
-    public ICustomerBookClient? CustomerBook => _session?.CustomerBook;
+    public ICustomerBookSocketClient? CustomerBook => _session?.CustomerBook;
 
     /// <summary>Gets the clients of the table of all customers, or null while not connected.</summary>
     public CustomerBookClients? Book

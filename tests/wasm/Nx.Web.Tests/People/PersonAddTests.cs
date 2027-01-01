@@ -21,7 +21,7 @@ namespace Nx.Web.Tests.People;
 /// <summary>Adding a person: an empty password makes a person without an account, a typed one an account.</summary>
 public sealed class PersonAddTests
 {
-    private readonly StaffFake _staff = new(Substitute.For<IStaffRecordSocketClient>());
+    private readonly FakeStaffRecords _staff = new(Substitute.For<IStaffRecordSocketClient>());
     private readonly IMemberSocketClient _members = Substitute.For<IMemberSocketClient>();
     private Func<string, bool> _can = static _ => true;
     private bool _admin = true;
@@ -114,7 +114,7 @@ public sealed class PersonAddTests
             if (++sends == 1 && call.ArgAt<string?>(1) is { } name)
             {
                 Guid id = call.ArgAt<Guid>(0);
-                this._staff[id] = StaffFake.Snapshot(id, name);
+                this._staff[id] = FakeStaffRecords.Snapshot(id, name);
                 return Task.FromResult(OpStatus.Fault);
             }
 
@@ -142,7 +142,7 @@ public sealed class PersonAddTests
             if (++sends == 1 && call.ArgAt<string?>(1) is { } name)
             {
                 Guid id = call.ArgAt<Guid>(0);
-                StaffRecordSnapshot record = StaffFake.Snapshot(id, name);
+                StaffRecordSnapshot record = FakeStaffRecords.Snapshot(id, name);
                 this._staff[id] = record with { Personal = record.Personal with { Email = call.ArgAt<string>(2) } };
             }
 

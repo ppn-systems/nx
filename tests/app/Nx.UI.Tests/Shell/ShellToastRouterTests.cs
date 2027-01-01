@@ -148,7 +148,7 @@ public sealed class ShellToastRouterTests
     }
 
     private static NotificationToastViewModel CreateToast()
-        => new(new FakeNotificationService(), static _ => false, static _ => Task.CompletedTask, static () => { });
+        => new(new FakeNotificationSoundPlayer(), static _ => false, static _ => Task.CompletedTask, static () => { });
 
     private static ArrivedMessage Arrived(Guid roomId) => new(roomId, Guid.CreateVersion7(), 6, "Phòng A", "Lan", IsDirect: false, "xin chào");
 

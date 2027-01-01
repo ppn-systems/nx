@@ -65,7 +65,7 @@ public sealed class SearchFailureTests
         SessionHarness h = new([]);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         Fails(h, failure);
-        RoomInChatSearchViewModel vm = Room(h.Session);
+        RoomMessageSearchViewModel vm = Room(h.Session);
         vm.Query = "xin";
 
         await vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -86,7 +86,7 @@ public sealed class SearchFailureTests
             .ReturnsForAnyArgs((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[]));
         FakeTimeProvider time = new(s_now);
         SidebarMessageSearchViewModel sidebar = Sidebar(h.Session, time);
-        RoomInChatSearchViewModel room = Room(h.Session);
+        RoomMessageSearchViewModel room = Room(h.Session);
         room.Query = "xin";
 
         await SearchAsync(sidebar, time, "xin").ConfigureAwait(true);
@@ -251,7 +251,7 @@ public sealed class SearchFailureTests
         TaskCompletionSource<MessageSearchPage> newer = new();
         d.Answers("an", older.Task);
         d.Answers("anh", newer.Task);
-        RoomInChatSearchViewModel vm = Room(d.Session);
+        RoomMessageSearchViewModel vm = Room(d.Session);
         vm.Query = "an";
         Task first = vm.ExecuteCommand.ExecuteAsync(null);
         vm.Query = "anh";
@@ -284,7 +284,7 @@ public sealed class SearchFailureTests
         d.Answers("an", Ok(Page()));
         d.Answers("anh", Failed());
         d.Answers("xy", Ok());
-        RoomInChatSearchViewModel vm = Room(d.Session);
+        RoomMessageSearchViewModel vm = Room(d.Session);
         vm.Query = "an";
         await vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.True(vm.CanLoadMore);
@@ -312,13 +312,13 @@ public sealed class SearchFailureTests
         Double d = new();
         TaskCompletionSource<MessageSearchPage> retry = new();
         d.Answers("an", Ok(Page()), Failed(), retry.Task);
-        RoomInChatSearchViewModel vm = Room(d.Session);
+        RoomMessageSearchViewModel vm = Room(d.Session);
         vm.Query = "an";
         await vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         await vm.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        Assert.Equal(RoomInChatSearchViewModel.PageSize, vm.Results.Count);
+        Assert.Equal(RoomMessageSearchViewModel.PageSize, vm.Results.Count);
         Assert.True(vm.HasFailed);
         Assert.True(vm.CanLoadMore);
         Assert.False(vm.HasNoResults);
@@ -327,7 +327,7 @@ public sealed class SearchFailureTests
         Assert.False(vm.HasFailed);
         retry.SetResult(new MessageSearchPage(OpStatus.Ok, [Hit("tail")]));
         await next.ConfigureAwait(true);
-        Assert.Equal(RoomInChatSearchViewModel.PageSize + 1, vm.Results.Count);
+        Assert.Equal(RoomMessageSearchViewModel.PageSize + 1, vm.Results.Count);
         Assert.False(vm.HasFailed);
     }
 
@@ -336,7 +336,7 @@ public sealed class SearchFailureTests
     {
         Double d = new();
         d.Answers("an", Failed());
-        RoomInChatSearchViewModel vm = Room(d.Session);
+        RoomMessageSearchViewModel vm = Room(d.Session);
         vm.Query = "an";
         await vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         List<string?> changed = [];
@@ -355,7 +355,7 @@ public sealed class SearchFailureTests
 
     private static Task<MessageSearchPage> Failed() => Task.FromResult(new MessageSearchPage(OpStatus.Fault, []));
 
-    private static ChatMessageItem[] Page() => [.. Enumerable.Range(0, RoomInChatSearchViewModel.PageSize).Select(i => Hit($"an {i}"))];
+    private static ChatMessageItem[] Page() => [.. Enumerable.Range(0, RoomMessageSearchViewModel.PageSize).Select(i => Hit($"an {i}"))];
 
     private static ChatMessageItem Hit(string body)
         => new()
@@ -411,10 +411,10 @@ public sealed class SearchFailureTests
             static _ => RoomItem(),
             section ?? (static () => WorkspaceSection.InternalChat));
 
-    private static RoomInChatSearchViewModel Room(IWorkspaceSession session)
+    private static RoomMessageSearchViewModel Room(IWorkspaceSession session)
     {
         FakeActiveRoomContext context = new() { ActiveRoomId = SessionHarness.Room, ActiveRoom = RoomItem() };
-        return new RoomInChatSearchViewModel(session, new LocalizationService(), new FakeTimeProvider(s_now), context, Jump(context), () => []);
+        return new RoomMessageSearchViewModel(session, new LocalizationService(), new FakeTimeProvider(s_now), context, Jump(context), () => []);
     }
 
     // A session that answers each query in turn, the last answer again after that, and counts the calls.

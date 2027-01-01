@@ -51,7 +51,6 @@ public sealed partial class NamingTests
         ("wasm/Nx.Web/wwwroot/brands/", "w3.org"),
         ("brands/", "w3.org"),
         ("installer/msi/Package.wxs", "wixtoolset.org"),
-        ("tests/app/Nx.UI.Tests/Updates/InstallUseCaseTests.cs", "wixtoolset.org"),
         // The public registry service the deploy asks for the server's country (a domain name, not an abbreviation).
         ("deploy/resolve-server-country.sh", "rdap.org"),
         ("tests/deploy/server-country.test.sh", "rdap.org"),

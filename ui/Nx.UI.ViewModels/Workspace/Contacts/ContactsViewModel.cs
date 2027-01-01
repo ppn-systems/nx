@@ -280,9 +280,9 @@ public sealed partial class ContactsViewModel : ObservableObject
         {
             await this.RefreshAsync().ConfigureAwait(true);
         }
-        catch (Exception exception) when (!this.IsKnown && SaveCall.IsFailure(exception))
+        catch (Exception exception) when (!this.IsKnown && SessionCallGuard.IsFailure(exception))
         {
-            SaveCall.Record(exception);
+            SessionCallGuard.Record(exception);
         }
     }
 
@@ -409,7 +409,7 @@ public sealed partial class ContactsViewModel : ObservableObject
         if (await _notice.RunAsync(change).ConfigureAwait(true))
         {
             // The change is stored: a list that cannot be read again is not a refused change.
-            _ = await SaveCall
+            _ = await SessionCallGuard
                 .RunAsync(
                     async () =>
                     {

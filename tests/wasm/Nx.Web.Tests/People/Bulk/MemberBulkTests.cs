@@ -21,7 +21,7 @@ public sealed class MemberBulkTests
     [Fact]
     public async Task Select_OwnErasedAndHigherAccounts_AreBlockedWithTheReason()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Owner", "owner@acme.vn", roles: ["owner"]);
         _ = fake.Add("Peer", "peer@acme.vn", roles: ["admin"]);
         _ = fake.Add("Auditor", "auditor@acme.vn", roles: ["auditor"]);
@@ -29,12 +29,12 @@ public sealed class MemberBulkTests
         _ = fake.Add("Lan", "lan@acme.vn");
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
 
-        Assert.Equal("Bulk_Block_Self", screen.Bulk.BlockReason(MembersFake.Row(screen, "Admin")));
-        Assert.Equal("Bulk_Block_Authority", screen.Bulk.BlockReason(MembersFake.Row(screen, "Owner")));
-        Assert.Equal("Bulk_Block_Authority", screen.Bulk.BlockReason(MembersFake.Row(screen, "Peer")));
+        Assert.Equal("Bulk_Block_Self", screen.Bulk.BlockReason(FakeMembers.Row(screen, "Admin")));
+        Assert.Equal("Bulk_Block_Authority", screen.Bulk.BlockReason(FakeMembers.Row(screen, "Owner")));
+        Assert.Equal("Bulk_Block_Authority", screen.Bulk.BlockReason(FakeMembers.Row(screen, "Peer")));
         // Ranks lower, but holds a node the caller does not.
-        Assert.Equal("Bulk_Block_Authority", screen.Bulk.BlockReason(MembersFake.Row(screen, "Auditor")));
-        Assert.Equal("Bulk_Block_Erased", screen.Bulk.BlockReason(MembersFake.Row(screen, string.Empty)));
+        Assert.Equal("Bulk_Block_Authority", screen.Bulk.BlockReason(FakeMembers.Row(screen, "Auditor")));
+        Assert.Equal("Bulk_Block_Erased", screen.Bulk.BlockReason(FakeMembers.Row(screen, string.Empty)));
 
         screen.Bulk.SetAllVisible(true);
 
@@ -46,7 +46,7 @@ public sealed class MemberBulkTests
     [Fact]
     public async Task SelectAll_TakesTheFilterOnly_AndCountsWhatItHides()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Lan", "lan@acme.vn");
         _ = fake.Add("Minh", "minh@acme.vn");
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
@@ -66,7 +66,7 @@ public sealed class MemberBulkTests
     [InlineData(AdminPermissions.RoleRead, true, false)]
     public async Task Rights_MissingOne_HidesItsActionsOnly(string denied, bool canLock, bool canChangeRoles)
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Denied.Add(denied);
 
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
@@ -78,8 +78,8 @@ public sealed class MemberBulkTests
     [Fact]
     public async Task Rights_NoAdminList_NothingIsSelectable()
     {
-        MembersFake fake = new() { ListStatus = OpStatus.Forbidden };
-        FakeDirectory.Serve(fake.Client.Members, []);
+        FakeMembers fake = new() { ListStatus = OpStatus.Forbidden };
+        FakeMemberDirectory.Serve(fake.Client.Members, []);
 
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
 
@@ -91,7 +91,7 @@ public sealed class MemberBulkTests
     [InlineData(BulkAction.Unlock, false)]
     public async Task LockAndUnlock_SkipWhoIsAlreadyThere(BulkAction action, bool disable)
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         Guid active = fake.Add("Lan", "lan@acme.vn");
         Guid locked = fake.Add("Minh", "minh@acme.vn", MemberStatus.Disabled);
         _ = fake.Client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
@@ -112,7 +112,7 @@ public sealed class MemberBulkTests
     [Fact]
     public async Task AddRole_KeepsTheRolesOfTheReloadedList()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         Guid lan = fake.Add("Lan", "lan@acme.vn", roles: ["member"]);
         _ = fake.Add("Minh", "minh@acme.vn", roles: ["member", "teacher"]);
         RoleGrantWire[]? sent = null;
@@ -135,7 +135,7 @@ public sealed class MemberBulkTests
     [Fact]
     public async Task RemoveRole_NeverLeavesAnAccountWithoutOne()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Only", "only@acme.vn", roles: ["teacher"]);
         _ = fake.Add("None", "none@acme.vn", roles: ["member"]);
         Guid both = fake.Add("Both", "both@acme.vn", roles: ["member", "teacher"]);
@@ -159,7 +159,7 @@ public sealed class MemberBulkTests
     [InlineData(MemberStatus.Disabled, MemberStatus.Active, 1)] // one fewer
     public async Task Confirm_TargetsChangedSinceTheDialog_SendsNothingAndAsksAgain(MemberStatus after, MemberStatus before, int shown)
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Lan", "lan@acme.vn");
         Guid minh = fake.Add("Minh", "minh@acme.vn", before);
         _ = fake.Client.Members.SetMemberDisabledAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
@@ -187,7 +187,7 @@ public sealed class MemberBulkTests
     [Fact]
     public async Task Confirm_RoleNoLongerGivable_SendsNothing()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Lan", "lan@acme.vn");
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
         screen.Bulk.SetAllVisible(true);
@@ -206,7 +206,7 @@ public sealed class MemberBulkTests
     [InlineData(false)]
     public async Task AddRole_LongRunOrReconnect_BuildsTheRestFromAFreshList(bool reconnect)
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         int count = reconnect ? 3 : BulkRunner.RefreshEvery + 2;
         System.Collections.Generic.List<Guid> ids = [.. Enumerable.Range(0, count).Select(i => fake.Add($"M{i:00}", $"m{i}@acme.vn"))];
         Guid changed = ids[^2];
@@ -244,7 +244,7 @@ public sealed class MemberBulkTests
     [Fact]
     public async Task Confirm_ListCannotBeRead_SendsNothing()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Lan", "lan@acme.vn");
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
         screen.Bulk.SetAllVisible(true);

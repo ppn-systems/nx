@@ -32,12 +32,12 @@ public sealed class AccountCheckScreenTests
 
     private static RoleGrantWire Grant(string slug, long endsAt = 0) => new() { Slug = slug, ExpiresAtUnixMs = endsAt };
 
-    private static MembersFake Fake() => new() { Time = new FakeTimeProvider(s_now) };
+    private static FakeMembers Fake() => new() { Time = new FakeTimeProvider(s_now) };
 
     private static string[] Names(MembersScreen screen) => [.. screen.Visible.Select(static m => m.DisplayName)];
 
     // The administrator of the fake has never signed in, so it is "not yet in" too.
-    private static async Task<string[]> ShownAsync(MembersFake fake, AccountCheck check)
+    private static async Task<string[]> ShownAsync(FakeMembers fake, AccountCheck check)
     {
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
         screen.Check = check;
@@ -47,7 +47,7 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task All_IsTheDefault_AndLeavesNoneOut()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("Binh", MemberStatus.Disabled);
         _ = fake.Account(string.Empty, MemberStatus.Disabled);
 
@@ -60,7 +60,7 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task NotYetIn_IsNeverSignedInOrTemporaryPassword_OfEnabledAccounts()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("Never", MemberStatus.Invited);
         _ = fake.Account("Temporary", lastSeen: Ago(1), mustChange: true);
         _ = fake.Account("In", lastSeen: 1);
@@ -75,7 +75,7 @@ public sealed class AccountCheckScreenTests
     [InlineData(AccountCheck.Unseen90Days, 90)]
     public async Task Unseen_StartsPastTheLimit_AndListsTheLongestUnseenFirst(AccountCheck check, int days)
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("Within", lastSeen: Ago(days, -1));
         _ = fake.Account("Limit", lastSeen: Ago(days));
         _ = fake.Account("Past", lastSeen: Ago(days, 1));
@@ -92,7 +92,7 @@ public sealed class AccountCheckScreenTests
     [InlineData(AccountCheck.Unseen90Days)]
     public async Task Unseen_LeavesOutAnAccountWithALiveSession(AccountCheck check)
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("Connected", lastSeen: Ago(400), sessions: 1);
         _ = fake.Account("Gone", lastSeen: Ago(400));
 
@@ -102,7 +102,7 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task Unseen_LeavingTheChoice_RestoresTheOrderOfTheList()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("Later", lastSeen: Ago(100));
         _ = fake.Account("Earlier", lastSeen: Ago(200));
         MembersScreen screen = await fake.ScreenAsync();
@@ -118,7 +118,7 @@ public sealed class AccountCheckScreenTests
     public async Task RoleEnding_IsAGrantThatEndsWithinSevenDays()
     {
         long week = At(TimeSpan.FromDays(7));
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("Soon", grants: [Grant("member"), Grant("teacher", At(TimeSpan.FromMilliseconds(1)))]);
         _ = fake.Account("Limit", grants: [Grant("teacher", week)]);
         _ = fake.Account("Later", grants: [Grant("teacher", week + 1)]);
@@ -133,7 +133,7 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task Elevated_IsARoleOfTheAdministratorTierOrAbove()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         OrganizationRoleDefinitionWire[] roles =
         [
             new() { Slug = "owner", Priority = 255 },
@@ -153,7 +153,7 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task Elevated_WithoutTheRightToReadRoles_IsNotOfferedAndLeavesNoneOut()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Denied.Add(AdminPermissions.RoleRead);
         _ = fake.Account("Binh");
         MembersScreen screen = await fake.ScreenAsync();
@@ -168,10 +168,10 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task Elevated_ChosenBeforeTheRolesArrive_IsAppliedWhenTheyDo()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("Binh");
         MembersScreen screen = new(
-            () => fake.Client.Members, () => fake.Client.Roles, () => fake.Client.Compliance, static _ => true, static () => MembersFake.Self)
+            () => fake.Client.Members, () => fake.Client.Roles, () => fake.Client.Compliance, static _ => true, static () => FakeMembers.Self)
         {
             Check = AccountCheck.Elevated,
         };
@@ -184,7 +184,7 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task Check_CombinesWithTheTextAndTheStatus()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("An Nguyen", lastSeen: Ago(100));
         _ = fake.Account("An Tran", MemberStatus.Invited, lastSeen: Ago(100));
         _ = fake.Account("Binh", MemberStatus.Invited, lastSeen: Ago(100));
@@ -212,9 +212,9 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task Check_OnTheBasicList_IsIgnored()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Denied.Add(AdminPermissions.MemberRead);
-        FakeDirectory.Serve(fake.Client.Members, [new OrganizationMemberSnapshot(Guid.CreateVersion7(), "An", "an@acme.vn")]);
+        FakeMemberDirectory.Serve(fake.Client.Members, [new OrganizationMemberSnapshot(Guid.CreateVersion7(), "An", "an@acme.vn")]);
         MembersScreen screen = await fake.ScreenAsync();
 
         screen.Check = AccountCheck.NotYetIn;
@@ -227,7 +227,7 @@ public sealed class AccountCheckScreenTests
     [Fact]
     public async Task Overview_FigureAndTheListBehindIt_NameTheSameAccounts()
     {
-        MembersFake fake = Fake();
+        FakeMembers fake = Fake();
         _ = fake.Account("Never", MemberStatus.Invited);
         _ = fake.Account("Temporary", lastSeen: Ago(1), mustChange: true);
         _ = fake.Account("In", lastSeen: Ago(1));

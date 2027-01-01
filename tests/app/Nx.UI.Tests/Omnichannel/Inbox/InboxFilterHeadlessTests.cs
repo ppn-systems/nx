@@ -169,7 +169,7 @@ public sealed class InboxFilterHeadlessTests
             Assert.True(stage.Scene.Workspace.ConversationList.OmnichannelLabels.IsModalOpen);
             Assert.False(stage.Named<Button>("InboxFilterButton").Flyout!.IsOpen);
             await Task.CompletedTask.ConfigureAwait(true);
-        }, scene => _ = scene.Session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>())
+        }, scene => _ = scene.Session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(tags)),
             permissions: [OmnichannelPermissions.Read, OmnichannelPermissions.Assign]);
     }

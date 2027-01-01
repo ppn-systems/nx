@@ -162,7 +162,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
     public async Task UnacknowledgedOnRestore_ReturnsToNoticeGate()
     {
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok,
@@ -217,7 +217,7 @@ public sealed class PrivacyNoticeGateTests : AdminSessionFixture
     public async Task ServerWithAnotherVersion_Restore_RecordsNothing()
     {
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok,
