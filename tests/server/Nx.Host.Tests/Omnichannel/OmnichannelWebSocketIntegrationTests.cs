@@ -702,7 +702,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     private OmnichannelStores AllStores(InMemoryOmnichannelStore x)
         => new()
         {
-            Registry = x,
             Accounts = x,
             Commands = x,
             InboundEvents = x,

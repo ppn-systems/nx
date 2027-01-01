@@ -50,7 +50,6 @@ internal static class OmnichannelComposition
     {
         return new OmnichannelStores
         {
-            Registry = new PostgresChannelRegistryStore(dataSource),
             Accounts = new PostgresChannelAccountStore(dataSource),
             Proxies = new PostgresEgressProxyStore(dataSource),
             Commands = new PostgresConnectorCommandStore(dataSource),

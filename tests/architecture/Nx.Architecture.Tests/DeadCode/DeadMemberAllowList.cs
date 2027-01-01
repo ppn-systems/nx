@@ -39,7 +39,6 @@ internal static class DeadMemberAllowList
         ["Nx.Abstractions.Persistence.Identity.OrganizationUnitMutationOutcome.MetadataVersion"] = "Version the store wrote; its tests read it. Follow-up.",
         ["Nx.Application.Chat.RoomCaller.Id"] = "Part of the caller of a room use case; no rule reads it by name today. Follow-up.",
         ["Nx.Application.Identity.Sessions.ConnectionAuthThrottle.TrackedAccountCount"] = "Tests wait for or watch the throttle keeps its table bounded through it.",
-        ["Nx.Host.Composition.OmnichannelStores.Registry"] = "No worker reads it since the organization list has its own port; the property is outside prompt 855. Follow-up.",
         ["Nx.Connector.Messenger.Runtime.MessengerConnectorSupervisor.OutboundPump"] = "Tests wait for or watch the supervisor's outbound pump and its work through it.",
         ["Nx.Connector.Zalo.Inbound.ZaloRecallMarker.HistoryWaiting"] = "Tests wait for or watch a history recall marker is still waiting through it.",
         ["Nx.Connector.Zalo.Inbound.ZaloRecallMarker.LiveWaiting"] = "Tests wait for or watch a live recall marker is still waiting through it.",
