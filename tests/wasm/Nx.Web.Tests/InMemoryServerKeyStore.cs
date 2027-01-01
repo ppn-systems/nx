@@ -27,13 +27,13 @@ internal sealed class InMemoryServerKeyStore : IServerKeyStore
     public static ServerTrust ConfiguredTrust(ServerOptions options)
         => new(options, ServerSelectionFixture.Create(options), new InMemoryServerKeyStore(), Substitute.For<IServerKeyProbe>(), new FakeTimeProvider());
 
-    public ValueTask<string?> GetAsync(string serverKey)
+    public ValueTask<string?> GetAsync(string hostKey)
     {
         this.GetCount++;
-        return ValueTask.FromResult(_keys.TryGetValue(serverKey, out string? key) ? key : null);
+        return ValueTask.FromResult(_keys.TryGetValue(hostKey, out string? key) ? key : null);
     }
 
-    public ValueTask<bool> SaveAsync(string serverKey, string publicKeyHex)
+    public ValueTask<bool> SaveAsync(string hostKey, string publicKeyHex)
     {
         this.SaveCount++;
         if (this.RefuseWrites)
@@ -41,13 +41,13 @@ internal sealed class InMemoryServerKeyStore : IServerKeyStore
             return ValueTask.FromResult(false);
         }
 
-        _keys[serverKey] = publicKeyHex;
+        _keys[hostKey] = publicKeyHex;
         return ValueTask.FromResult(true);
     }
 
-    public ValueTask ForgetAsync(string serverKey)
+    public ValueTask ForgetAsync(string hostKey)
     {
-        _ = _keys.Remove(serverKey);
+        _ = _keys.Remove(hostKey);
         return ValueTask.CompletedTask;
     }
 }

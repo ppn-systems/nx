@@ -70,7 +70,7 @@ public sealed class PersonMerge
     public Task OpenAsync(MergeSide current, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(current);
-        if (!AdminRights.ManagesStaff(_can))
+        if (!AdminRights.CanManageStaffRecords(_can))
         {
             return Task.CompletedTask;
         }
@@ -178,7 +178,7 @@ public sealed class PersonMerge
     public async Task<Guid> ConfirmAsync(CancellationToken ct = default)
     {
         IStaffRecordSocketClient? client = _client();
-        if (client is null || this.IsBusy || this.Current is not { } mine || this.Other is not { } theirs || !AdminRights.ManagesStaff(_can))
+        if (client is null || this.IsBusy || this.Current is not { } mine || this.Other is not { } theirs || !AdminRights.CanManageStaffRecords(_can))
         {
             return Guid.Empty;
         }

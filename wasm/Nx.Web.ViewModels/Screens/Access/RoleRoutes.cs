@@ -6,7 +6,7 @@ using System;
 namespace Nx.Web.ViewModels.Screens.Access;
 
 /// <summary>The addresses of the page of one role. They hold the role's code, never a name.</summary>
-public static class RoleAddresses
+public static class RoleRoutes
 {
     /// <summary>Making a role.</summary>
     public const string New = "roles/new";

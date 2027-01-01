@@ -32,7 +32,7 @@ internal sealed class FakePortraitScript : IPortraitScript
     public int Clears { get; private set; }
 
     /// <summary>Gets or sets how a transfer ends.</summary>
-    public Func<Guid, (PortraitLoad, long)> Answer { get; set; } = static _ => (PortraitLoad.Drawn, 1000);
+    public Func<Guid, (PortraitLoadResult, long)> Answer { get; set; } = static _ => (PortraitLoadResult.Drawn, 1000);
 
     /// <summary>Gets or sets what a transfer waits for.</summary>
     public TaskCompletionSource? Held { get; set; }
@@ -60,7 +60,7 @@ internal sealed class FakePortraitScript : IPortraitScript
         return Task.FromResult(kept);
     }
 
-    public async Task<(PortraitLoad Result, long Bytes)> LoadAsync(int key, Guid member, Guid picture, string url)
+    public async Task<(PortraitLoadResult Result, long Bytes)> LoadAsync(int key, Guid member, Guid picture, string url)
     {
         this.Loads.Add((key, member, picture, url));
         if (this.Held is { } held)
@@ -68,8 +68,8 @@ internal sealed class FakePortraitScript : IPortraitScript
             await held.Task.ConfigureAwait(true);
         }
 
-        (PortraitLoad result, long bytes) = this.Answer(picture);
-        if (result == PortraitLoad.Drawn)
+        (PortraitLoadResult result, long bytes) = this.Answer(picture);
+        if (result == PortraitLoadResult.Drawn)
         {
             _ = _copies.Add(picture);
             this.Drawn[key] = (member, picture);

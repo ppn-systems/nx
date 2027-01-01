@@ -52,7 +52,7 @@ public sealed class CrmViewState
     public bool ShowsBook { get; set; }
 
     /// <summary>Gets or sets the filters and order of that table.</summary>
-    public CustomerBookAddress Book { get; set; } = new();
+    public CustomerBookQuery Book { get; set; } = new();
 
     /// <summary>
     /// Gets or sets the conversation of the row opened from the table: a record finds no conversation on its own for a
@@ -78,7 +78,7 @@ public sealed class CrmViewState
         this.ShownOutcome = DealOutcome.Open;
         this.BoardPipelineId = Guid.Empty;
         this.ShowsBook = false;
-        this.Book = new CustomerBookAddress();
+        this.Book = new CustomerBookQuery();
         this.Opened = default;
     }
 }

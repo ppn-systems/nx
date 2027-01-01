@@ -67,7 +67,7 @@ public sealed class CustomerBookScreen : IDisposable
 
     /// <summary>Initializes the screen.</summary>
     public CustomerBookScreen(
-        Func<CustomerBookClients?> clients, CrmNames names, CrmPipelines pipelines, Func<string, bool> can, TimeProvider time)
+        Func<CustomerBookClients?> clients, MemberNames names, DealPipelineCatalog pipelines, Func<string, bool> can, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(pipelines);
         ArgumentNullException.ThrowIfNull(clients);
@@ -93,10 +93,10 @@ public sealed class CustomerBookScreen : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the names of the members in charge.</summary>
-    public CrmNames Names { get; }
+    public MemberNames Names { get; }
 
     /// <summary>Gets the filters and the order asked for.</summary>
-    public CustomerBookAddress Address { get; private set; } = new();
+    public CustomerBookQuery Address { get; private set; } = new();
 
     /// <summary>Gets the search text. Kept here only.</summary>
     public string Text { get; private set; } = string.Empty;
@@ -111,7 +111,7 @@ public sealed class CustomerBookScreen : IDisposable
     public bool TotalIsMore { get; private set; }
 
     /// <summary>Gets the pipelines and their steps.</summary>
-    public CrmPipelines Pipelines { get; }
+    public DealPipelineCatalog Pipelines { get; }
 
     /// <summary>Gets the tags in use.</summary>
     public IReadOnlyList<TagSnapshot> Tags => [.. _tags.Where(static t => !t.IsArchived).OrderBy(static t => t.SortOrder)];
@@ -145,7 +145,7 @@ public sealed class CustomerBookScreen : IDisposable
     }
 
     /// <summary>Reads the first page of <paramref name="address"/>.</summary>
-    public async Task LoadAsync(CustomerBookAddress address, CancellationToken ct = default)
+    public async Task LoadAsync(CustomerBookQuery address, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(address);
         CustomerBookClients? clients = _clients();
@@ -186,7 +186,7 @@ public sealed class CustomerBookScreen : IDisposable
                 CustomerBookOutcome read = await bookRead.ConfigureAwait(false);
 
                 IEnumerable<Guid> inCharge = read.Status == OpStatus.Ok
-                    ? read.Customers.SelectMany(static r => r.AssigneeMemberIds).Append(address.PersonId)
+                    ? read.Customers.SelectMany(static r => r.AssigneeMemberIds).Append(address.AssigneeMemberId)
                     : [];
                 IEnumerable<Guid> owners = pipelines.Status == OpStatus.Ok
                     ? pipelines.Pipelines.Select(static p => p.OwnerMemberId).Where(id => id != this.Pipelines.Me)

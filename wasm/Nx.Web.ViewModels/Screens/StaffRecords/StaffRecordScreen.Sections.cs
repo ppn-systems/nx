@@ -152,7 +152,7 @@ public sealed partial class StaffRecordScreen
         }
 
         StaffPapers draft = form.Draft;
-        if (!StaffFigures.IsDate(draft.IssueDate) || !StaffFigures.IsDate(draft.Expiry))
+        if (!StaffFigures.IsAllowedDate(draft.IssueDate) || !StaffFigures.IsAllowedDate(draft.Expiry))
         {
             this.ActionErrorKey = "Staff_Error_Date";
             return;
@@ -166,7 +166,7 @@ public sealed partial class StaffRecordScreen
 
         StaffSecretEdit edit = number.Edit();
         StaffPapersEdit papers = new(draft.Kind, edit, draft.IssueDate, draft.IssuePlace.Trim(), draft.Expiry);
-        StaffPapers typed = Clean(draft) with { HasIdNumber = number.EnteredAfter };
+        StaffPapers typed = Clean(draft) with { HasIdNumber = number.IsStoredAfterSave };
         bool removes = edit.Action != StaffValueAction.Keep;
         _ = await this.SaveSectionAsync(
             form,
@@ -204,7 +204,7 @@ public sealed partial class StaffRecordScreen
             return Task.CompletedTask;
         }
 
-        if (!StaffFigures.IsDate(since))
+        if (!StaffFigures.IsAllowedDate(since))
         {
             this.ActionErrorKey = "Staff_Error_Date";
             return Task.CompletedTask;
@@ -222,8 +222,8 @@ public sealed partial class StaffRecordScreen
         StaffPayInsurance typed = Clean(draft) with
         {
             SocialInsuranceSince = since,
-            HasTaxCode = tax.EnteredAfter,
-            HasAccountNumber = account.EnteredAfter,
+            HasTaxCode = tax.IsStoredAfterSave,
+            HasAccountNumber = account.IsStoredAfterSave,
         };
         bool removes = taxEdit.Action != StaffValueAction.Keep || accountEdit.Action != StaffValueAction.Keep;
         return this.SaveSectionAsync(
@@ -258,7 +258,7 @@ public sealed partial class StaffRecordScreen
             return;
         }
 
-        if (!StaffFigures.IsDate(typed.Date))
+        if (!StaffFigures.IsAllowedDate(typed.Date))
         {
             this.ActionErrorKey = "Staff_Error_Date";
             return;

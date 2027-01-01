@@ -44,16 +44,16 @@ internal sealed class BrowserPortraits : IPortraitScript, IDisposable
     public async Task<bool> PaintAsync(int key, Guid member, Guid picture)
         => await _js.InvokeAsync<bool>("nxPortraits.paint", key, member, picture).ConfigureAwait(false);
 
-    public async Task<(PortraitLoad Result, long Bytes)> LoadAsync(int key, Guid member, Guid picture, string url)
+    public async Task<(PortraitLoadResult Result, long Bytes)> LoadAsync(int key, Guid member, Guid picture, string url)
     {
         string[] answer = await _js.InvokeAsync<string[]>("nxPortraits.load", key, member, picture, url, _options.Origin).ConfigureAwait(false);
-        PortraitLoad result = answer[0] switch
+        PortraitLoadResult result = answer[0] switch
         {
-            "ok" => PortraitLoad.Drawn,
-            "unreadable" or "too-large" => PortraitLoad.Unreadable,
-            "foreign" => PortraitLoad.ForeignOrigin,
-            "stopped" => PortraitLoad.Stopped,
-            _ => PortraitLoad.Failed,
+            "ok" => PortraitLoadResult.Drawn,
+            "unreadable" or "too-large" => PortraitLoadResult.Unreadable,
+            "foreign" => PortraitLoadResult.ForeignOrigin,
+            "stopped" => PortraitLoadResult.Stopped,
+            _ => PortraitLoadResult.Failed,
         };
         return (result, long.Parse(answer[1], CultureInfo.InvariantCulture));
     }

@@ -13,7 +13,7 @@ using Nx.Socket.Omnichannel;
 namespace Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 
 /// <summary>Phase of the access-token connect dialog.</summary>
-public enum ConnectPhase
+public enum AccessTokenConnectPhase
 {
     /// <summary>No dialog.</summary>
     Closed,
@@ -29,7 +29,7 @@ public enum ConnectPhase
 }
 
 /// <summary>The form field a local validation failure points at.</summary>
-public enum ConnectField
+public enum AccessTokenConnectField
 {
     /// <summary>No field.</summary>
     None,
@@ -77,10 +77,10 @@ public sealed class AccessTokenConnectFlow : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the current phase.</summary>
-    public ConnectPhase Phase { get; private set; }
+    public AccessTokenConnectPhase Phase { get; private set; }
 
     /// <summary>Gets a value indicating whether the dialog is open.</summary>
-    public bool IsOpen => this.Phase != ConnectPhase.Closed;
+    public bool IsOpen => this.Phase != AccessTokenConnectPhase.Closed;
 
     /// <summary>Gets the platform of the open dialog.</summary>
     public ChannelKind Kind { get; private set; }
@@ -101,7 +101,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
     public string? FieldErrorKey { get; private set; }
 
     /// <summary>Gets the first invalid field.</summary>
-    public ConnectField FieldInError { get; private set; }
+    public AccessTokenConnectField FieldInError { get; private set; }
 
     /// <summary>Opens the dialog to connect a new account; a platform not linked by access token is ignored.</summary>
     /// <param name="kind">The platform.</param>
@@ -141,7 +141,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
     /// <returns>True when the Host accepted the request.</returns>
     public async Task<bool> SubmitAsync(string externalAccountId, string displayName, string accessToken)
     {
-        if (this.Phase != ConnectPhase.Editing)
+        if (this.Phase != AccessTokenConnectPhase.Editing)
         {
             return false;
         }
@@ -154,25 +154,25 @@ public sealed class AccessTokenConnectFlow : IDisposable
 
         this.ErrorKey = null;
         this.FieldErrorKey = null;
-        this.FieldInError = ConnectField.None;
+        this.FieldInError = AccessTokenConnectField.None;
 
         // Mirrors server/Nx.Domain/Omnichannel/Accounts/AccessTokenCredentials.cs (wasm/ may not reference server/*).
         if (update ? id.Length != 0 : !IsValidExternalId(id, this.IdFormat))
         {
-            return this.Invalid(ConnectField.ExternalId, texts.ExternalIdError);
+            return this.Invalid(AccessTokenConnectField.ExternalId, texts.ExternalIdError);
         }
 
         if (!IsValidName(name, required: !update))
         {
-            return this.Invalid(ConnectField.DisplayName, texts.NameError);
+            return this.Invalid(AccessTokenConnectField.DisplayName, texts.NameError);
         }
 
         if (!IsValidToken(token))
         {
-            return this.Invalid(ConnectField.Token, texts.TokenError);
+            return this.Invalid(AccessTokenConnectField.Token, texts.TokenError);
         }
 
-        this.Phase = ConnectPhase.Sending;
+        this.Phase = AccessTokenConnectPhase.Sending;
         this.Raise();
 
         IChannelAccountSocketClient? client = _client();
@@ -194,9 +194,9 @@ public sealed class AccessTokenConnectFlow : IDisposable
         if (status == OpStatus.Ok)
         {
             // The list must reload whatever happened to the dialog while the request ran.
-            if (this.Phase == ConnectPhase.Sending)
+            if (this.Phase == AccessTokenConnectPhase.Sending)
             {
-                this.Phase = ConnectPhase.Done;
+                this.Phase = AccessTokenConnectPhase.Done;
                 this.Raise();
             }
 
@@ -212,7 +212,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
             return true;
         }
 
-        if (this.Phase != ConnectPhase.Sending)
+        if (this.Phase != AccessTokenConnectPhase.Sending)
         {
             // The dialog was closed or the connection replaced while the request ran.
             return false;
@@ -224,20 +224,20 @@ public sealed class AccessTokenConnectFlow : IDisposable
     /// <summary>Closes the dialog and clears its errors.</summary>
     public void Close()
     {
-        this.Phase = ConnectPhase.Closed;
+        this.Phase = AccessTokenConnectPhase.Closed;
         this.ErrorKey = null;
         this.FieldErrorKey = null;
-        this.FieldInError = ConnectField.None;
+        this.FieldInError = AccessTokenConnectField.None;
         this.Raise();
     }
 
     /// <summary>Called when the socket connection was replaced: a request in flight can never be answered.</summary>
     public void OnConnectionReplaced()
     {
-        if (this.Phase == ConnectPhase.Sending)
+        if (this.Phase == AccessTokenConnectPhase.Sending)
         {
             this.ErrorKey = ScreenErrors.Network;
-            this.Phase = ConnectPhase.Editing;
+            this.Phase = AccessTokenConnectPhase.Editing;
             this.Raise();
         }
     }
@@ -334,12 +334,12 @@ public sealed class AccessTokenConnectFlow : IDisposable
     {
         this.ErrorKey = null;
         this.FieldErrorKey = null;
-        this.FieldInError = ConnectField.None;
-        this.Phase = ConnectPhase.Editing;
+        this.FieldInError = AccessTokenConnectField.None;
+        this.Phase = AccessTokenConnectPhase.Editing;
         this.Raise();
     }
 
-    private bool Invalid(ConnectField field, string key)
+    private bool Invalid(AccessTokenConnectField field, string key)
     {
         this.FieldInError = field;
         this.FieldErrorKey = key;
@@ -350,7 +350,7 @@ public sealed class AccessTokenConnectFlow : IDisposable
     private bool Fail(string key)
     {
         this.ErrorKey = key;
-        this.Phase = ConnectPhase.Editing;
+        this.Phase = AccessTokenConnectPhase.Editing;
         this.Raise();
         return false;
     }

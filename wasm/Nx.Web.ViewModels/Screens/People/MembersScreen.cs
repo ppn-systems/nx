@@ -136,7 +136,7 @@ public sealed class MembersScreen
     /// Takes the text of the filter box. The rows loaded here are filtered once typing pauses; a list the server searches
     /// has its own pause.
     /// </summary>
-    public async Task TypeAsync(string text)
+    public async Task SetFilterAsync(string text)
     {
         if (!this.IsAdminList)
         {
@@ -640,7 +640,7 @@ public sealed class MembersScreen
                 continue;
             }
 
-            if (!AccountChecks.Matches(member, check, now, elevated))
+            if (!AccountCheckRules.Matches(member, check, now, elevated))
             {
                 continue;
             }

@@ -259,7 +259,7 @@ public sealed class LibraryTileLoader : IDisposable
             }
         }
 
-        if (context.Offline || _options.Unknown || _options.Origin.Length == 0 || this.IsStoreFailing)
+        if (context.Offline || _options.IsUnavailable || _options.Origin.Length == 0 || this.IsStoreFailing)
         {
             return;
         }
@@ -419,7 +419,7 @@ public sealed class LibraryTileLoader : IDisposable
                 return;
             }
 
-            if (RateLimitPause.Refused(ex))
+            if (RateLimitPause.IsRateLimited(ex))
             {
                 this.Rest(due);
             }

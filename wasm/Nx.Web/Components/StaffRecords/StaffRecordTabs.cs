@@ -29,13 +29,13 @@ public static class StaffRecordTabs
     /// <summary>Gets the tabs in the order shown.</summary>
     public static IReadOnlyList<Tab> All { get; } =
     [
-        new(StaffAddresses.PersonalTab, "personal", "Staff_Tab_Personal", typeof(StaffPersonalTab)),
-        new(StaffAddresses.WorkTab, "work", "Staff_Tab_Work", typeof(StaffWorkTab)),
-        new(StaffAddresses.ContractsTab, "contracts", "Staff_Tab_Contracts", typeof(StaffContractsTab)),
-        new(StaffAddresses.PayTab, "pay", "Staff_Tab_Pay", typeof(StaffPayTab)),
-        new(StaffAddresses.HistoryTab, "history", "Staff_Tab_History", typeof(StaffHistoryTab)),
-        new(StaffAddresses.FilesTab, "files", "Staff_Tab_Files", typeof(StaffFilesTab)),
-        new(StaffAddresses.SignInTab, "sign-in", "Staff_Tab_SignIn", typeof(StaffSignInTab)),
+        new(StaffRoutes.PersonalTab, "personal", "Staff_Tab_Personal", typeof(StaffPersonalTab)),
+        new(StaffRoutes.WorkTab, "work", "Staff_Tab_Work", typeof(StaffWorkTab)),
+        new(StaffRoutes.ContractsTab, "contracts", "Staff_Tab_Contracts", typeof(StaffContractsTab)),
+        new(StaffRoutes.PayTab, "pay", "Staff_Tab_Pay", typeof(StaffPayTab)),
+        new(StaffRoutes.HistoryTab, "history", "Staff_Tab_History", typeof(StaffHistoryTab)),
+        new(StaffRoutes.FilesTab, "files", "Staff_Tab_Files", typeof(StaffFilesTab)),
+        new(StaffRoutes.SignInTab, "sign-in", "Staff_Tab_SignIn", typeof(StaffSignInTab)),
     ];
 
     /// <summary>Returns the tab of <paramref name="key"/>, or the first one.</summary>

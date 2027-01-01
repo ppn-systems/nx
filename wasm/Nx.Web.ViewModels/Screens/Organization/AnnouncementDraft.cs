@@ -23,7 +23,7 @@ public enum AnnouncementEnd
 }
 
 /// <summary>What is typed into the announcement editor. It is kept in memory only.</summary>
-public sealed class AnnouncementDraftForm
+public sealed class AnnouncementDraft
 {
     /// <summary>Gets the announcement being corrected, or null for a new one.</summary>
     public ManagedAnnouncementSnapshot? Original { get; set; }

@@ -28,12 +28,12 @@ public sealed record StaffListFilter(
     private static readonly (PeopleSignInFilter SignIn, string Value)[] s_signIn =
     [
         (PeopleSignInFilter.NoSignIn, "no-sign-in"),
-        (PeopleSignInFilter.NotYetIn, AccountChecks.Value(AccountCheck.NotYetIn)),
+        (PeopleSignInFilter.NotYetIn, AccountCheckRules.Value(AccountCheck.NotYetIn)),
         (PeopleSignInFilter.Locked, "locked"),
-        (PeopleSignInFilter.Unseen30Days, AccountChecks.Value(AccountCheck.Unseen30Days)),
-        (PeopleSignInFilter.Unseen90Days, AccountChecks.Value(AccountCheck.Unseen90Days)),
-        (PeopleSignInFilter.RoleEnding, AccountChecks.Value(AccountCheck.RoleEnding)),
-        (PeopleSignInFilter.Elevated, AccountChecks.Value(AccountCheck.Elevated)),
+        (PeopleSignInFilter.Unseen30Days, AccountCheckRules.Value(AccountCheck.Unseen30Days)),
+        (PeopleSignInFilter.Unseen90Days, AccountCheckRules.Value(AccountCheck.Unseen90Days)),
+        (PeopleSignInFilter.RoleEnding, AccountCheckRules.Value(AccountCheck.RoleEnding)),
+        (PeopleSignInFilter.Elevated, AccountCheckRules.Value(AccountCheck.Elevated)),
     ];
 
     /// <summary>Returns the query string that names the filters, with its <c>?</c>; empty for the defaults.</summary>

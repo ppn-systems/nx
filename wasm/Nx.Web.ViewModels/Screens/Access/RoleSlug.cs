@@ -12,7 +12,7 @@ namespace Nx.Web.ViewModels.Screens.Access;
 /// <summary>
 /// The code of a new role, made from its name: lowercase letters, digits and single hyphens, as the server accepts it.
 /// </summary>
-public static class RoleCode
+public static class RoleSlug
 {
     // Room for "-99" within the server's limit.
     private const int MaxBase = RoleDraft.MaxSlugLength - 3;

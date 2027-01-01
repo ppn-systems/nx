@@ -108,7 +108,7 @@ public sealed class StaffContractForm : StaffRowForm
     internal override string? Refusal(StaffRecordSnapshot record)
         => !this.IsAnnex && this.Type is null ? "Staff_Error_ContractType"
             : this.SigningDate == 0 ? "Staff_Error_SigningDate"
-            : !StaffFigures.IsDate(this.SigningDate) || !StaffFigures.IsDate(this.Expiry) ? "Staff_Error_Date"
+            : !StaffFigures.IsAllowedDate(this.SigningDate) || !StaffFigures.IsAllowedDate(this.Expiry) ? "Staff_Error_Date"
             : this.IsNew && record.Contracts.Count >= StaffLimits.MaxContracts ? "Staff_Limit_Contracts"
             : null;
 
@@ -171,7 +171,7 @@ public sealed class StaffPayForm : StaffRowForm
             return "Staff_Error_EffectiveDate";
         }
 
-        if (!StaffFigures.IsDate(this.EffectiveDate))
+        if (!StaffFigures.IsAllowedDate(this.EffectiveDate))
         {
             return "Staff_Error_Date";
         }
@@ -181,7 +181,7 @@ public sealed class StaffPayForm : StaffRowForm
             return "Staff_Error_Salary";
         }
 
-        return !this.Salary.EnteredAfter && this.PayGrade.Trim().Length == 0 ? "Staff_Error_PayNeeds"
+        return !this.Salary.IsStoredAfterSave && this.PayGrade.Trim().Length == 0 ? "Staff_Error_PayNeeds"
             : this.IsNew && record.Pay.Count >= StaffLimits.MaxPayRows ? "Staff_Limit_Pay"
             : null;
     }
@@ -201,7 +201,7 @@ public sealed class StaffPayForm : StaffRowForm
     // The page sees only that a salary is entered, never which.
     internal override bool IsSavedIn(StaffRecordSnapshot record)
         => !this.WritesProtected && this.Find(record) is { } row
-            && row.EffectiveDate == this.EffectiveDate && row.PayGrade == this.PayGrade.Trim() && row.HasSalary == this.Salary.Entered;
+            && row.EffectiveDate == this.EffectiveDate && row.PayGrade == this.PayGrade.Trim() && row.HasSalary == this.Salary.IsStored;
 
     internal override bool IsStoredIn(StaffRecordSnapshot record) => this.Find(record) is not null;
 
@@ -213,7 +213,7 @@ public sealed class StaffPayForm : StaffRowForm
         this.Opened = this.Present;
         if (this.Present is { } row)
         {
-            this.Salary.Entered = row.HasSalary;
+            this.Salary.IsStored = row.HasSalary;
         }
     }
 
@@ -258,7 +258,7 @@ public sealed class StaffEventForm : StaffRowForm
     internal override string? Refusal(StaffRecordSnapshot record)
         => this.Kind is null ? "Staff_Error_EventKind"
             : this.Date == 0 ? "Staff_Error_EventDate"
-            : !StaffFigures.IsDate(this.Date) ? "Staff_Error_Date"
+            : !StaffFigures.IsAllowedDate(this.Date) ? "Staff_Error_Date"
             : this.Text.Trim().Length == 0 ? "Staff_Error_EventText"
             : this.IsNew && record.Events.Count >= StaffLimits.MaxEvents ? "Staff_Limit_Events"
             : null;

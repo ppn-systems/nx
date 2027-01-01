@@ -32,7 +32,7 @@ public sealed class DealStagesScreenTests
 
     private static DealStagesScreen Screen(DealStagesFake fake, Func<IDealSocketClient?> client, Func<string, bool>? can = null)
         => new(
-            client, can ?? (static _ => true), static () => null, new CrmNames(static () => null, static _ => true),
+            client, can ?? (static _ => true), static () => null, new MemberNames(static () => null, static _ => true),
             static () => Guid.Empty, fake.Time);
 
     private static DealStageSnapshot[] Many(int count)

@@ -62,7 +62,7 @@ public static class AgentReadiness
 
         AgentBlocker first = AgentBlocker.None;
         // Only a list that shares by itself can block; a manual list never makes up for one that does.
-        foreach (RoutingSettingsSnapshot list in lists.Where(SharesByItself))
+        foreach (RoutingSettingsSnapshot list in lists.Where(AssignsAutomatically))
         {
             AgentBlocker here = In(agent, list);
             if (here == AgentBlocker.None)
@@ -77,7 +77,7 @@ public static class AgentReadiness
     }
 
     /// <summary>Returns whether the server assigns new conversations of this list without anybody acting.</summary>
-    public static bool SharesByItself(RoutingSettingsSnapshot list)
+    public static bool AssignsAutomatically(RoutingSettingsSnapshot list)
     {
         ArgumentNullException.ThrowIfNull(list);
         return list.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;

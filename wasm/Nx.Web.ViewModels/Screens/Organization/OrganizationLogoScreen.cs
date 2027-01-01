@@ -56,10 +56,10 @@ public sealed class OrganizationLogoScreen
     }
 
     /// <summary>Gets a value indicating whether this portal moves files.</summary>
-    public bool IsSetUp => !_options.Unknown && _options.Origin.Length > 0;
+    public bool IsSetUp => !_options.IsUnavailable && _options.Origin.Length > 0;
 
     /// <summary>Gets a value indicating whether it is known that this portal was deployed without a storage address.</summary>
-    public bool IsNotSetUp => !_options.Unknown && _options.Origin.Length == 0;
+    public bool IsNotSetUp => !_options.IsUnavailable && _options.Origin.Length == 0;
 
     /// <summary>Gets the logo asked to be shown; empty for none.</summary>
     public Guid LogoId { get; private set; }

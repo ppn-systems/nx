@@ -8,32 +8,32 @@
         <div class="field">
             <label class="field__label" for="sw-code">@L["Staff_Code"]</label>
             <input id="sw-code" type="text" maxlength="32" value="@form.Draft.EmployeeCode" @oninput="e => Set(d => d with { EmployeeCode = Text(e) })" />
-            <StaffPresent Present="@form.Present?.EmployeeCode" Typed="@form.Draft.EmployeeCode" />
+            <StaffStoredValue Present="@form.Present?.EmployeeCode" Typed="@form.Draft.EmployeeCode" />
         </div>
         <div class="field">
             <label class="field__label" for="sw-position">@L["Staff_Position"]</label>
             <input id="sw-position" type="text" maxlength="200" value="@form.Draft.Position" @oninput="e => Set(d => d with { Position = Text(e) })" />
-            <StaffPresent Present="@form.Present?.Position" Typed="@form.Draft.Position" />
+            <StaffStoredValue Present="@form.Present?.Position" Typed="@form.Draft.Position" />
         </div>
         <div class="field">
             <label class="field__label" for="sw-department">@L["Staff_Department"]</label>
             <input id="sw-department" type="text" maxlength="200" value="@form.Draft.Department" @oninput="e => Set(d => d with { Department = Text(e) })" />
-            <StaffPresent Present="@form.Present?.Department" Typed="@form.Draft.Department" />
+            <StaffStoredValue Present="@form.Present?.Department" Typed="@form.Draft.Department" />
         </div>
         <div class="field">
             <label class="field__label" for="sw-start">@L["Staff_StartDate"]</label>
             <input id="sw-start" type="date" value="@StaffDates.ToInput(form.Draft.StartDate)" @onchange="e => Set(d => d with { StartDate = StaffDates.FromInput(Text(e)) })" />
-            <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.StartDate))" Typed="@StaffDates.Show(form.Draft.StartDate)" />
+            <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.StartDate))" Typed="@StaffDates.Show(form.Draft.StartDate)" />
         </div>
         <div class="field">
             <label class="field__label" for="sw-qualification">@L["Staff_Qualification"]</label>
             <input id="sw-qualification" type="text" maxlength="200" value="@form.Draft.Qualification" @oninput="e => Set(d => d with { Qualification = Text(e) })" />
-            <StaffPresent Present="@form.Present?.Qualification" Typed="@form.Draft.Qualification" />
+            <StaffStoredValue Present="@form.Present?.Qualification" Typed="@form.Draft.Qualification" />
         </div>
         <div class="field">
             <label class="field__label" for="sw-grade">@L["Staff_SkillGrade"]</label>
             <input id="sw-grade" type="text" maxlength="200" value="@form.Draft.SkillGrade" @oninput="e => Set(d => d with { SkillGrade = Text(e) })" />
-            <StaffPresent Present="@form.Present?.SkillGrade" Typed="@form.Draft.SkillGrade" />
+            <StaffStoredValue Present="@form.Present?.SkillGrade" Typed="@form.Draft.SkillGrade" />
         </div>
         <div class="field">
             <span class="field__label">@L["Staff_Manager"]</span>

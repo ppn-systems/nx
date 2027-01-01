@@ -281,7 +281,7 @@ public sealed class MemberPageScreenTests
         Assert.True(page.Devices.IsBusy);
         Assert.False(await page.Devices.RevokeAsync(s_tablet).ConfigureAwait(true));
         Assert.Equal([0, 1], progress);
-        time.Advance(SessionsScreen.RevokeSpacing - TimeSpan.FromMilliseconds(1));
+        time.Advance(DeviceSessionsScreen.RevokeSpacing - TimeSpan.FromMilliseconds(1));
         Assert.Equal([0, 1], progress);
         time.Advance(TimeSpan.FromMilliseconds(1));
         for (int i = 0; i < 3; i++)
@@ -289,14 +289,14 @@ public sealed class MemberPageScreenTests
             Assert.True(await step.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true));
         }
 
-        time.Advance(SessionsScreen.RevokeSpacing);
+        time.Advance(DeviceSessionsScreen.RevokeSpacing);
         await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.Equal([0, 1, 2, 3], progress);
         Assert.Equal(3, page.Devices.RevokeTotal);
         Assert.False(page.Devices.IsBusy);
         Assert.Equal([s_laptop], page.Devices.Rows);
-        Assert.Equal([new SessionRevokeFailure("Laptop", "Error_Forbidden")], page.Devices.Failures);
+        Assert.Equal([new DeviceSessionRevokeFailure("Laptop", "Error_Forbidden")], page.Devices.Failures);
     }
 
     [Fact]
@@ -306,7 +306,7 @@ public sealed class MemberPageScreenTests
         _ = client.DeviceSessions.RevokeDeviceSessionAsync(s_other, s_phone.DeviceSessionId, Arg.Any<CancellationToken>())
             .Returns(Task.FromException<OpStatus>(new OperationCanceledException()));
         IDeviceSessionSocketClient? live = client.DeviceSessions;
-        SessionsScreen screen = new(() => live, s_other, static () => Task.CompletedTask);
+        DeviceSessionsScreen screen = new(() => live, s_other, static () => Task.CompletedTask);
         await screen.LoadAsync().ConfigureAwait(true);
         FakeTimeProvider time = new();
 
@@ -318,13 +318,13 @@ public sealed class MemberPageScreenTests
                 live = null;
             }
         });
-        time.Advance(SessionsScreen.RevokeSpacing);
+        time.Advance(DeviceSessionsScreen.RevokeSpacing);
         await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.False(screen.IsBusy);
         Assert.Equal([s_phone, s_laptop], screen.Rows);
         Assert.Equal(
-            [new SessionRevokeFailure("Phone", ScreenErrors.Network), new SessionRevokeFailure("Laptop", ScreenErrors.Network)],
+            [new DeviceSessionRevokeFailure("Phone", ScreenErrors.Network), new DeviceSessionRevokeFailure("Laptop", ScreenErrors.Network)],
             screen.Failures);
     }
 
@@ -357,7 +357,7 @@ public sealed class MemberPageScreenTests
         page.OpenEndAll();
 
         Assert.Equal((true, false), await page.EndAllAsync(new FakeTimeProvider(), static () => { }).ConfigureAwait(true));
-        Assert.Equal([new SessionRevokeFailure("Phone", "Error_Forbidden")], page.Devices.Failures);
+        Assert.Equal([new DeviceSessionRevokeFailure("Phone", "Error_Forbidden")], page.Devices.Failures);
     }
 
     [Theory]
@@ -404,7 +404,7 @@ public sealed class MemberPageScreenTests
         int before = reported;
         page.Leave();
         Assert.False(page.IsBusy);
-        time.Advance(SessionsScreen.RevokeSpacing);
+        time.Advance(DeviceSessionsScreen.RevokeSpacing);
 
         Assert.Equal((false, false), await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true));
         Assert.Equal(before, reported);

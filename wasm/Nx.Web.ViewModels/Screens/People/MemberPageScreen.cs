@@ -42,7 +42,7 @@ public sealed class MemberPageScreen
         _signOutEverywhere = signOutEverywhere;
         _memberId = memberId;
         this.Directory = directory;
-        this.Devices = new SessionsScreen(devices, memberId, signOut);
+        this.Devices = new DeviceSessionsScreen(devices, memberId, signOut);
         this.Activity = new MemberActivityScreen(compliance, can, memberId);
     }
 
@@ -50,7 +50,7 @@ public sealed class MemberPageScreen
     public MembersScreen Directory { get; }
 
     /// <summary>Gets the member's device sessions.</summary>
-    public SessionsScreen Devices { get; }
+    public DeviceSessionsScreen Devices { get; }
 
     /// <summary>Gets the member's latest audit entries.</summary>
     public MemberActivityScreen Activity { get; }

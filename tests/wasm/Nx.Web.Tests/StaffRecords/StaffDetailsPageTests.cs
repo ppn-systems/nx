@@ -193,7 +193,7 @@ public sealed partial class StaffDetailsPageTests : CrmHarness
         Action<bool>? rank = null;
         string[] all = [Read, Manage, AdminPermissions.MemberRead, AdminPermissions.MemberCreate];
         DomRenderer page = await this.OpenAsync(
-            all, StaffAddresses.SignInTab, linked: false,
+            all, StaffRoutes.SignInTab, linked: false,
             signingIn: () => _ = this.Session.Roles.SubscribeOrganizationAdminChanged(Arg.Do<Action<bool>>(callback => rank = callback)))
             .ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("staff-give-sign-in").ConfigureAwait(true)).ConfigureAwait(true);

@@ -21,9 +21,9 @@
         <form class="toolbar audit-pickers" role="search" @onsubmit:preventDefault @onsubmit="Ignore" autocomplete="off">
             @if (_screen.CanPickPeople)
             {
-                <PersonFilter @key="_screen.PickTarget" Id="au-person" Label="@L[_screen.PickTarget ? "Audit_Person_Target" : "Audit_Person_Actor"]"
-                              Picker="(_screen.PickTarget ? _screen.TargetPicker : _screen.ActorPicker)"
-                              Search="(_screen.SearchesServer ? (_screen.PickTarget ? _screen.TargetSearch : _screen.ActorSearch) : null)"
+                <PersonFilter @key="_screen.IsPickingTarget" Id="au-person" Label="@L[_screen.IsPickingTarget ? "Audit_Person_Target" : "Audit_Person_Actor"]"
+                              Picker="(_screen.IsPickingTarget ? _screen.TargetPicker : _screen.ActorPicker)"
+                              Search="(_screen.SearchesServer ? (_screen.IsPickingTarget ? _screen.TargetSearch : _screen.ActorSearch) : null)"
                               OnPick="id => Go(_screen.WithPerson(id))" />
             }
             <button id="audit-filter" class="btn btn--secondary" type="button" aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="audit-filter-panel" @onclick="() => _filtersOpen = !_filtersOpen">
@@ -46,8 +46,8 @@
             @if (_screen.CanPickPeople)
             {
                 <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_Side"]">
-                    <button type="button" id="audit-side-actor" aria-pressed="@(_screen.PickTarget ? "false" : "true")" @onclick="() => PickSide(false)">@L["Audit_Actor"]</button>
-                    <button type="button" id="audit-side-target" aria-pressed="@(_screen.PickTarget ? "true" : "false")" @onclick="() => PickSide(true)">@L["Audit_Target"]</button>
+                    <button type="button" id="audit-side-actor" aria-pressed="@(_screen.IsPickingTarget ? "false" : "true")" @onclick="() => PickSide(false)">@L["Audit_Actor"]</button>
+                    <button type="button" id="audit-side-target" aria-pressed="@(_screen.IsPickingTarget ? "true" : "false")" @onclick="() => PickSide(true)">@L["Audit_Target"]</button>
                 </div>
             }
             <div class="cluster" role="group" aria-label="@L["Audit_Questions"]">

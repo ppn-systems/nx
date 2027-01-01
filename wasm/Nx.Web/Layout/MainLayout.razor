@@ -197,9 +197,9 @@
         }
         else if (Session.State == AdminState.SignedIn && relative is "" or "login")
         {
-            Nav.NavigateTo(_returnAddress.SignedIn() ?? NavItem.For(Session.Can)[0].Href, replace: true);
+            Nav.NavigateTo(_returnAddress.TakeAfterSignIn() ?? NavItem.For(Session.Can)[0].Href, replace: true);
         }
-        else if (Session.State == AdminState.SignedIn && _returnAddress.SignedIn() is { } pending)
+        else if (Session.State == AdminState.SignedIn && _returnAddress.TakeAfterSignIn() is { } pending)
         {
             Nav.NavigateTo(pending, replace: true);
         }
@@ -241,7 +241,7 @@
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }
-        else if (Session.State == AdminState.SignedIn && StaffAddresses.IsRecord(relative) && !Session.Can(AdminPermissions.StaffRecordRead))
+        else if (Session.State == AdminState.SignedIn && StaffRoutes.IsRecord(relative) && !Session.Can(AdminPermissions.StaffRecordRead))
         {
             Nav.NavigateTo(NavItem.For(Session.Can)[0].Href, replace: true);
         }

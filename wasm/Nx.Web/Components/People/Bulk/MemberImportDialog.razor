@@ -53,7 +53,7 @@
                         }
                         break;
                     default:
-                        <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Import_Help"].Value, AccountFile.MaxLines)</p>
+                        <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Import_Help"].Value, AccountFileReader.MaxLines)</p>
                         <div class="field">
                             <label class="field__label" for="import-file">@L["Import_File"]</label>
                             <InputFile id="import-file" accept=".csv,text/csv" OnChange="ReadAsync" />
@@ -61,7 +61,7 @@
                         <button id="import-sample" type="button" class="btn btn--link btn--sm" @onclick="SaveSampleAsync">@L["Import_Sample"]</button>
                         @if (Import.ErrorKey is not null)
                         {
-                            <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Import.ErrorKey].Value, AccountFile.MaxLines)</p>
+                            <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Import.ErrorKey].Value, AccountFileReader.MaxLines)</p>
                         }
                         @if (Import.Phase == ImportPhase.Preview)
                         {
@@ -147,7 +147,7 @@
         _reading++;
         try
         {
-            if (e.File.Size > AccountFile.MaxBytes)
+            if (e.File.Size > AccountFileReader.MaxBytes)
             {
                 Import.Reject("Import_File_TooBig");
                 return;
@@ -157,7 +157,7 @@
             await Import.LoadFileAsync(async ct =>
             {
                 using System.IO.MemoryStream buffer = new();
-                await using System.IO.Stream stream = e.File.OpenReadStream(AccountFile.MaxBytes, ct);
+                await using System.IO.Stream stream = e.File.OpenReadStream(AccountFileReader.MaxBytes, ct);
                 await stream.CopyToAsync(buffer, ct);
                 return buffer.ToArray();
             });

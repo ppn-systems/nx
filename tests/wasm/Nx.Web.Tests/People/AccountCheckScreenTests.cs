@@ -256,17 +256,17 @@ public sealed class AccountCheckScreenTests
     [InlineData("members?check=Elevated", AccountCheck.All)]
     [InlineData("members?check=3", AccountCheck.All)]
     public void Address_NamesTheChoice_AndAnUnknownValueIsIgnored(string address, AccountCheck check)
-        => Assert.Equal(check, AccountChecks.FromAddress(address));
+        => Assert.Equal(check, AccountCheckRules.FromAddress(address));
 
     [Fact]
     public void Address_OfEveryChoice_ReadsBack()
     {
         foreach (AccountCheck check in Enum.GetValues<AccountCheck>())
         {
-            Assert.Equal(check, AccountChecks.FromAddress(AccountChecks.Address(check)));
+            Assert.Equal(check, AccountCheckRules.FromAddress(AccountCheckRules.Address(check)));
         }
 
-        Assert.Equal("members", AccountChecks.Address(AccountCheck.All));
+        Assert.Equal("members", AccountCheckRules.Address(AccountCheck.All));
     }
 
     [Fact]
@@ -275,6 +275,6 @@ public sealed class AccountCheckScreenTests
         ReturnAddress link = new();
         link.Remember("members?check=unseen-90");
 
-        Assert.Equal("members?check=unseen-90", link.SignedIn());
+        Assert.Equal("members?check=unseen-90", link.TakeAfterSignIn());
     }
 }

@@ -33,9 +33,9 @@
     <p class="crm-card__line muted">@L[ChannelPresentationTable.For(Row.ChannelKind).KindLabelKey]</p>
     @if (Row.FollowUp is { } task)
     {
-        CrmDay day = CrmText.DayOf(task.DueAtUnixMs, Time);
+        CrmDueState day = CrmText.DayOf(task.DueAtUnixMs, Time);
         <p class="crm-card__line">
-            @if (day == CrmDay.Overdue)
+            @if (day == CrmDueState.Overdue)
             {
                 <span class="badge badge--danger">@L["Crm_Overdue"]</span>
             }
@@ -44,7 +44,7 @@
     }
     @if (Row.AssigneeMemberIds.Count > 0)
     {
-        <p class="crm-card__line muted">@Names.Of(Row.AssigneeMemberIds)</p>
+        <p class="crm-card__line muted">@Names.NamesOrDashes(Row.AssigneeMemberIds)</p>
     }
 </li>
 
@@ -53,7 +53,7 @@
 
     [Parameter, EditorRequired] public IReadOnlyList<DealStageSnapshot> Stages { get; set; } = [];
 
-    [Parameter, EditorRequired] public CrmNames Names { get; set; } = default!;
+    [Parameter, EditorRequired] public MemberNames Names { get; set; } = default!;
 
     [Parameter] public bool CanMove { get; set; }
 

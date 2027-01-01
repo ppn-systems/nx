@@ -113,12 +113,12 @@
         _screen.Changed += OnDataChanged;
         Watch.Changed += OnDataChanged;
         Session.Changed += OnAccessChanged;
-        await Task.WhenAll(_screen.LoadAsync(), Watch.OpenedAsync());
+        await Task.WhenAll(_screen.LoadAsync(), Watch.EnsureFreshAsync());
     }
 
-    protected override Task ReloadAsync() => Task.WhenAll(_screen.LoadAsync(), Watch.OpenedAsync());
+    protected override Task ReloadAsync() => Task.WhenAll(_screen.LoadAsync(), Watch.EnsureFreshAsync());
 
-    private (bool Manages, bool Admin) Rights => (AdminRights.ManagesStaff(Session.Can), Session.IsOrganizationAdmin);
+    private (bool Manages, bool Admin) Rights => (AdminRights.CanManageStaffRecords(Session.Can), Session.IsOrganizationAdmin);
 
     // Without a connection or the right no name stays; another rank changes what the rows offer.
     private void OnAccessChanged() => _ = InvokeAsync(async () =>
@@ -139,11 +139,11 @@
     private void OnDataChanged() => _ = InvokeAsync(StateHasChanged);
 
     private bool MayShow(StaffReminder row)
-        => AdminRights.ManagesStaff(Session.Can) && (row.Kind != StaffReminderKind.Retention || Session.IsOrganizationAdmin);
+        => AdminRights.CanManageStaffRecords(Session.Can) && (row.Kind != StaffReminderKind.Retention || Session.IsOrganizationAdmin);
 
-    private static string Address(StaffReminder row) => StaffAddresses.Record(
+    private static string Address(StaffReminder row) => StaffRoutes.Record(
         row.RecordId,
-        row.Kind == StaffReminderKind.Contract ? StaffAddresses.ContractsTab : StaffAddresses.PersonalTab);
+        row.Kind == StaffReminderKind.Contract ? StaffRoutes.ContractsTab : StaffRoutes.PersonalTab);
 
     private string What(StaffReminder row)
     {

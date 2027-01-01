@@ -69,7 +69,7 @@ public sealed class AccessTokenConnectFlowTests
 
         flow.OpenUpdate(ChannelTestSupport.Account("Z", ChannelAccountState.Active));
 
-        Assert.Equal(ConnectPhase.Closed, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Closed, flow.Phase);
     }
 
     [Theory]
@@ -81,7 +81,7 @@ public sealed class AccessTokenConnectFlowTests
 
         flow.OpenNew(kind);
 
-        Assert.Equal(ConnectPhase.Closed, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Closed, flow.Phase);
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class AccessTokenConnectFlowTests
 
         _ = await flow.SubmitAsync("1", "A", Token);
 
-        Assert.Equal(ConnectPhase.Done, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Done, flow.Phase);
         Assert.Equal(1, reloads[0]);
     }
 
@@ -114,7 +114,7 @@ public sealed class AccessTokenConnectFlowTests
 
         Assert.False(ok);
         Assert.Equal(key, flow.ErrorKey);
-        Assert.Equal(ConnectPhase.Editing, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Editing, flow.Phase);
         Assert.Equal(0, reloads[0]);
     }
 
@@ -130,7 +130,7 @@ public sealed class AccessTokenConnectFlowTests
 
         Assert.False(ok);
         Assert.Equal("Error_Network", flow.ErrorKey);
-        Assert.Equal(ConnectPhase.Editing, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Editing, flow.Phase);
         AssertNoToken(flow);
     }
 
@@ -162,7 +162,7 @@ public sealed class AccessTokenConnectFlowTests
 
         Assert.True(ok);
         Assert.Equal(1, reloads[0]);
-        Assert.Equal(ConnectPhase.Closed, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Closed, flow.Phase);
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class AccessTokenConnectFlowTests
 
         Assert.True(ok);
         Assert.Equal(1, reloads[0]);
-        Assert.Equal(ConnectPhase.Editing, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Editing, flow.Phase);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class AccessTokenConnectFlowTests
 
         Assert.False(ok);
         Assert.Equal(0, reloads[0]);
-        Assert.Equal(ConnectPhase.Closed, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Closed, flow.Phase);
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class AccessTokenConnectFlowTests
         bool ok = await flow.SubmitAsync("1", "A", Token);
 
         Assert.True(ok);
-        Assert.Equal(ConnectPhase.Done, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Done, flow.Phase);
     }
 
     [Theory]
@@ -229,7 +229,7 @@ public sealed class AccessTokenConnectFlowTests
         bool ok = await flow.SubmitAsync(externalId, name, token);
 
         Assert.False(ok);
-        Assert.NotEqual(ConnectField.None, flow.FieldInError);
+        Assert.NotEqual(AccessTokenConnectField.None, flow.FieldInError);
         Assert.NotNull(flow.FieldErrorKey);
         _ = await client.DidNotReceive().ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -240,11 +240,11 @@ public sealed class AccessTokenConnectFlowTests
         (AccessTokenConnectFlow flow, IChannelAccountSocketClient client, _) = New();
         flow.OpenNew(ChannelKind.FacebookPage);
         Assert.False(await flow.SubmitAsync(new string('1', 33), "A", Token));
-        Assert.Equal(ConnectField.ExternalId, flow.FieldInError);
+        Assert.Equal(AccessTokenConnectField.ExternalId, flow.FieldInError);
         Assert.False(await flow.SubmitAsync("1", new string('n', 101), Token));
-        Assert.Equal(ConnectField.DisplayName, flow.FieldInError);
+        Assert.Equal(AccessTokenConnectField.DisplayName, flow.FieldInError);
         Assert.False(await flow.SubmitAsync("1", "A", new string('t', 513)));
-        Assert.Equal(ConnectField.Token, flow.FieldInError);
+        Assert.Equal(AccessTokenConnectField.Token, flow.FieldInError);
         _ = await client.DidNotReceive().ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
 
         Assert.True(await flow.SubmitAsync(new string('1', 32), new string('n', 100), new string('t', 512)));
@@ -259,7 +259,7 @@ public sealed class AccessTokenConnectFlowTests
         bool ok = await flow.SubmitAsync("123", string.Empty, Token);
 
         Assert.False(ok);
-        Assert.Equal(ConnectField.ExternalId, flow.FieldInError);
+        Assert.Equal(AccessTokenConnectField.ExternalId, flow.FieldInError);
         _ = await client.DidNotReceive().ConnectAccessTokenAccountAsync(Arg.Any<ChannelKind>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -291,7 +291,7 @@ public sealed class AccessTokenConnectFlowTests
 
         Assert.False(ok);
         Assert.Equal("Error_Network", flow.ErrorKey);
-        Assert.Equal(ConnectPhase.Editing, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Editing, flow.Phase);
     }
 
     [Fact]
@@ -327,7 +327,7 @@ public sealed class AccessTokenConnectFlowTests
 
         flow.OnConnectionReplaced();
 
-        Assert.Equal(ConnectPhase.Editing, flow.Phase);
+        Assert.Equal(AccessTokenConnectPhase.Editing, flow.Phase);
         Assert.Equal("Error_Network", flow.ErrorKey);
         gate.SetResult(OpStatus.Ok);
         _ = await pending.ConfigureAwait(true);

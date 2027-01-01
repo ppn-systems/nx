@@ -8,12 +8,12 @@
 {
     <span class="badge badge--danger">@L["Members_Status_Disabled"]</span>
 }
-else if (AccountChecks.IsNotYetIn(Member.Status, Member.LastSeenAtUnixMs, Member.MustChangePassword))
+else if (AccountCheckRules.IsNotYetIn(Member.Status, Member.LastSeenAtUnixMs, Member.MustChangePassword))
 {
     @* The short word on screen, the whole sentence for a pointer and a screen reader. *@
     <span class="badge badge--info" title="@L["Overview_NotYetIn"]"><span aria-hidden="true">@L["Members_NotYetInShort"]</span><span class="visually-hidden">@L["Overview_NotYetIn"]</span></span>
 }
-else if (AccountChecks.Matches(Member, AccountCheck.Unseen30Days, Time.GetUtcNow().ToUnixTimeMilliseconds(), []))
+else if (AccountCheckRules.Matches(Member, AccountCheck.Unseen30Days, Time.GetUtcNow().ToUnixTimeMilliseconds(), []))
 {
     <span class="badge badge--warning" title="@L["Members_Check_Unseen30"]">@L["Members_Unseen"]</span>
 }

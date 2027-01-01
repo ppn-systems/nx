@@ -11,7 +11,7 @@ using Nx.Socket.Identity;
 namespace Nx.Web.ViewModels.Screens.People;
 
 // Makes the account of a person who has a record, and says what a refusal means.
-internal static class SignInGiving
+internal static class GiveSignInRequest
 {
     internal static async Task<Outcome> GiveAsync(
         IStaffRecordSocketClient client,

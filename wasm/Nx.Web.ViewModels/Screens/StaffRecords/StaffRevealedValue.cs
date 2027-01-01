@@ -8,9 +8,9 @@ using Nx.Socket.Identity;
 namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>A protected value that is on the page for a short while; in memory only.</summary>
-public sealed class StaffRevealed
+public sealed class StaffRevealedValue
 {
-    internal StaffRevealed(StaffProtectedField field, string value, IReadOnlyList<StaffSalary> salaries, long version, long answeredAt)
+    internal StaffRevealedValue(StaffProtectedField field, string value, IReadOnlyList<StaffSalary> salaries, long version, long answeredAt)
     {
         this.Field = field;
         this.Value = value;

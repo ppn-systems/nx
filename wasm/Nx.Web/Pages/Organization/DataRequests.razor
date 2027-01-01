@@ -18,7 +18,7 @@
 </div>
 @if (_screen is not null)
 {
-    <GroupSenderRequestDialog Dialog="_screen.GroupSender" OnSubmit="() => _screen.SubmitGroupSenderAsync()" />
+    <GroupSenderRequestDialogView Dialog="_screen.GroupSender" OnSubmit="() => _screen.SubmitGroupSenderAsync()" />
 }
 
 @if (_screen is not null && _screen.CanView)

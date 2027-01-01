@@ -26,7 +26,7 @@ public sealed class ReturnAddress
     }
 
     /// <summary>Records a signed-in state and returns the remembered link once, or null.</summary>
-    public string? SignedIn()
+    public string? TakeAfterSignIn()
     {
         _wasSignedIn = true;
         string? pending = _pending;

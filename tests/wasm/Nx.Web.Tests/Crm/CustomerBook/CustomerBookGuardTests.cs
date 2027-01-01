@@ -22,7 +22,7 @@ public sealed class CustomerBookGuardTests : CustomerBookHarness
         using CustomerBookScreen screen = await this.ScreenAsync().ConfigureAwait(true);
         TaskCompletionSource<CustomerBookOutcome> held = new();
         _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(held.Task);
-        Task read = screen.LoadAsync(new CustomerBookAddress());
+        Task read = screen.LoadAsync(new CustomerBookQuery());
 
         screen.Clear();
         held.SetResult(Outcome(this.Entries));
@@ -36,25 +36,25 @@ public sealed class CustomerBookGuardTests : CustomerBookHarness
     public async Task Forgetting_DropsTheNamesToo()
     {
         using CustomerBookScreen screen = await this.ScreenAsync().ConfigureAwait(true);
-        await screen.LoadAsync(new CustomerBookAddress()).ConfigureAwait(true);
-        Assert.Equal("Đồng Nghiệp", screen.Names.Of(Colleague));
+        await screen.LoadAsync(new CustomerBookQuery()).ConfigureAwait(true);
+        Assert.Equal("Đồng Nghiệp", screen.Names.NameOrDash(Colleague));
 
         screen.Clear();
 
-        Assert.Equal("—", screen.Names.Of(Colleague));
+        Assert.Equal("—", screen.Names.NameOrDash(Colleague));
     }
 
     [Fact]
     public async Task AnOldRefresh_DoesNotOverwriteTheRowsOfANewQuestion()
     {
         using CustomerBookScreen screen = await this.ScreenAsync().ConfigureAwait(true);
-        await screen.LoadAsync(new CustomerBookAddress()).ConfigureAwait(true);
+        await screen.LoadAsync(new CustomerBookQuery()).ConfigureAwait(true);
         TaskCompletionSource<CustomerBookOutcome> held = new();
         _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(held.Task);
         this.PushConversation!(Conversation(this.Data.An.ConversationId, this.Lan.ContactId));
         this.Time.Advance(CustomerBookScreen.Gather);
         _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(Task.FromResult(Outcome(this.Entries)));
-        await screen.LoadAsync(new CustomerBookAddress { Order = Contracts.Omnichannel.Customers.CustomerBookOrder.Name })
+        await screen.LoadAsync(new CustomerBookQuery { Order = Contracts.Omnichannel.Customers.CustomerBookOrder.Name })
             .ConfigureAwait(true);
 
         held.SetResult(Outcome([this.Lan with { DisplayName = "Tên cũ" }]));
@@ -69,7 +69,7 @@ public sealed class CustomerBookGuardTests : CustomerBookHarness
         using CustomerBookScreen screen = await this.ScreenAsync().ConfigureAwait(true);
         _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(
             Task.FromResult(Outcome(this.Entries, new CustomerBookPageKey(this.Minh.ContactId, 1, string.Empty))));
-        await screen.LoadAsync(new CustomerBookAddress()).ConfigureAwait(true);
+        await screen.LoadAsync(new CustomerBookQuery()).ConfigureAwait(true);
         TaskCompletionSource<CustomerBookOutcome> held = new();
         _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(held.Task);
         this.Book.ClearReceivedCalls();
@@ -138,6 +138,6 @@ public sealed class CustomerBookGuardTests : CustomerBookHarness
         await this.ArrangeBookAsync(Lead).ConfigureAwait(true);
         CustomerBookClients clients = new(
             this.Book, this.Session.Deals, this.Session.Tags, this.Session.ChannelAccounts, this.Session.ChannelContacts, this.Session.Conversations);
-        return new CustomerBookScreen(() => clients, new CrmNames(() => this.Session.Members, this.Admin.Can), new CrmPipelines(static () => Me), this.Admin.Can, this.Time);
+        return new CustomerBookScreen(() => clients, new MemberNames(() => this.Session.Members, this.Admin.Can), new DealPipelineCatalog(static () => Me), this.Admin.Can, this.Time);
     }
 }

@@ -18,7 +18,7 @@
 @{
     List<CustomerSnapshot> mine = [.. Mine];
 }
-@foreach ((CrmDay day, string key) in Days)
+@foreach ((CrmDueState day, string key) in Days)
 {
     List<CustomerSnapshot> rows = [.. mine.Where(r => CrmText.DayOf(r.FollowUp!.DueAtUnixMs, Time) == day)];
     if (rows.Count > 0)
@@ -82,7 +82,7 @@
 }
 
 @code {
-    private static readonly (CrmDay, string)[] Days = [(CrmDay.Overdue, "Crm_Overdue"), (CrmDay.Today, "Crm_Today"), (CrmDay.Later, "Crm_Later")];
+    private static readonly (CrmDueState, string)[] Days = [(CrmDueState.Overdue, "Crm_Overdue"), (CrmDueState.Today, "Crm_Today"), (CrmDueState.Later, "Crm_Later")];
 
     private CustomerListScreen _screen = default!;
     private Guid _moving;
@@ -106,7 +106,7 @@
     {
         _screen = new CustomerListScreen(
             () => Session.Customers, () => Session.Deals, () => Session.FollowUps,
-            new CrmNames(() => Session.Members, Session.Can), new CrmPipelines(() => Session.MemberId), Session.Can, Time);
+            new MemberNames(() => Session.Members, Session.Can), new DealPipelineCatalog(() => Session.MemberId), Session.Can, Time);
         _screen.Changed += OnScreenChanged;
         await _screen.LoadAsync(new CrmQuery(Mine: true));
     }

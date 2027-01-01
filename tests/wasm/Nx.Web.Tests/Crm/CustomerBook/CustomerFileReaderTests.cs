@@ -13,7 +13,7 @@ using Xunit;
 
 namespace Nx.Web.Tests.Crm.CustomerBook;
 
-public sealed class CustomerFileTests
+public sealed class CustomerFileReaderTests
 {
     [Fact]
     public void Read_FindsTheColumnsByTheirHeads_InAnyOrderAndEitherLanguage()
@@ -30,7 +30,7 @@ public sealed class CustomerFileTests
     public void Read_NeedsOnlyTheName()
     {
         Assert.Equal(new NewCustomerDraft("An", "", 0, 0, 0, "", MemberGender.Unspecified), Assert.Single(Lines("Tên\nAn")).Customer);
-        Assert.Equal("Book_Import_Header", CustomerFile.Read("Số điện thoại\n0900000001", out _));
+        Assert.Equal("Book_Import_Header", CustomerFileReader.Read("Số điện thoại\n0900000001", out _));
     }
 
     [Theory]
@@ -116,15 +116,15 @@ public sealed class CustomerFileTests
     [Fact]
     public void Read_HoldsAFileToTwoThousandLines()
     {
-        Assert.Null(CustomerFile.Read("name\n" + string.Join('\n', Enumerable.Repeat("An", 2000)), out _));
-        Assert.Equal("Book_Import_TooManyLines", CustomerFile.Read("name\n" + string.Join('\n', Enumerable.Repeat("An", 2001)), out _));
+        Assert.Null(CustomerFileReader.Read("name\n" + string.Join('\n', Enumerable.Repeat("An", 2000)), out _));
+        Assert.Equal("Book_Import_TooManyLines", CustomerFileReader.Read("name\n" + string.Join('\n', Enumerable.Repeat("An", 2001)), out _));
     }
 
     [Fact]
     public void PhoneCell_KeepsTheFirstZeroInASpreadsheet_AndReadsBack()
     {
-        Assert.Equal("0900 000 001", CustomerFile.PhoneCell("0900000001"));
-        Assert.Equal("+12025550100", CustomerFile.PhoneCell("+12025550100"));
+        Assert.Equal("0900 000 001", CustomerFileReader.PhoneCell("0900000001"));
+        Assert.Equal("+12025550100", CustomerFileReader.PhoneCell("+12025550100"));
 
         // The writer puts an apostrophe before a + and the reader takes it off.
         Assert.NotNull(Assert.Single(Lines("name,phone\nAn,'+12025550100")).Customer);
@@ -132,7 +132,7 @@ public sealed class CustomerFileTests
 
     private static IReadOnlyList<CustomerFileLine> Lines(string file)
     {
-        Assert.Null(CustomerFile.Read(file, out IReadOnlyList<CustomerFileLine> lines));
+        Assert.Null(CustomerFileReader.Read(file, out IReadOnlyList<CustomerFileLine> lines));
         return lines;
     }
 }

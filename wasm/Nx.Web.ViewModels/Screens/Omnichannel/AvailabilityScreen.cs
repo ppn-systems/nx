@@ -420,7 +420,7 @@ public sealed class AvailabilityScreen : IDisposable
         Dictionary<Guid, RoutingSettingsSnapshot> settings = _shownSettings ?? _settings;
         List<RoutingSettingsSnapshot> on = [.. settings.Values.Where(s => s.Agents.Any(a => a.MemberId == agent.MemberId))];
         // An empty list that shares by itself gives nobody anything; an empty manual one leaves everybody free to take it.
-        bool openList = settings.Values.Any(static s => s.Agents.Count == 0 && !AgentReadiness.SharesByItself(s));
+        bool openList = settings.Values.Any(static s => s.Agents.Count == 0 && !AgentReadiness.AssignsAutomatically(s));
         return new AvailabilityRow(
             agent.MemberId,
             name,
@@ -468,7 +468,7 @@ public sealed class AvailabilityScreen : IDisposable
     private bool Receives(AvailabilityRow row, RoutingSettingsSnapshot list)
     {
         bool named = list.Agents.Count == 0
-            ? !AgentReadiness.SharesByItself(list)
+            ? !AgentReadiness.AssignsAutomatically(list)
             : list.Agents.Any(a => a.MemberId == row.MemberId);
         return named
             && AgentReadiness.Of(_agents[row.MemberId], _directory?.IsInactive(row.MemberId) != true, [list]) == AgentBlocker.None;

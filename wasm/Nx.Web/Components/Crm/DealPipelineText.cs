@@ -11,13 +11,13 @@ using Nx.Web.ViewModels.Text;
 namespace Nx.Web.Components.Crm;
 
 /// <summary>The one way the portal names a pipeline, and a step beside it.</summary>
-public static class CrmPipelineText
+public static class DealPipelineText
 {
     /// <summary>
     /// A shared pipeline by its name; somebody else's with its owner; the member's own marked as such when another
     /// listed one has the same name; an archived one marked as such.
     /// </summary>
-    public static string Name(IStringLocalizer<Strings> text, DealPipelineSnapshot pipeline, CrmPipelines listed, CrmNames names)
+    public static string Name(IStringLocalizer<Strings> text, DealPipelineSnapshot pipeline, DealPipelineCatalog listed, MemberNames names)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(pipeline);
@@ -28,7 +28,7 @@ public static class CrmPipelineText
         {
             if (pipeline.OwnerMemberId != listed.Me)
             {
-                name = $"{name} ({names.Known(pipeline.OwnerMemberId) ?? text["Pipeline_AMember"].Value})";
+                name = $"{name} ({names.NameOf(pipeline.OwnerMemberId) ?? text["Pipeline_AMember"].Value})";
             }
             else
             {
@@ -46,15 +46,15 @@ public static class CrmPipelineText
     /// <summary>
     /// The name of a step, with its pipeline when several are in use; null for a step that is not listed.
     /// </summary>
-    public static string? Step(IStringLocalizer<Strings> text, Guid stageId, CrmPipelines listed, CrmNames names)
+    public static string? Stage(IStringLocalizer<Strings> text, Guid stageId, DealPipelineCatalog listed, MemberNames names)
     {
         ArgumentNullException.ThrowIfNull(listed);
-        if (listed.OfStage(stageId) is not { } pipeline)
+        if (listed.FindByStage(stageId) is not { } pipeline)
         {
             return null;
         }
 
         string step = pipeline.Stages.First(s => s.StageId == stageId).Name;
-        return listed.Several ? $"{Name(text, pipeline, listed, names)} · {step}" : step;
+        return listed.HasSeveral ? $"{Name(text, pipeline, listed, names)} · {step}" : step;
     }
 }

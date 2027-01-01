@@ -35,7 +35,7 @@
 @code {
     [Parameter, EditorRequired] public string Prefix { get; set; } = string.Empty;
 
-    [Parameter, EditorRequired] public CustomerForm Form { get; set; } = default!;
+    [Parameter, EditorRequired] public CustomerDetailsForm Form { get; set; } = default!;
 
     internal static string GenderKey(MemberGender gender)
         => gender switch

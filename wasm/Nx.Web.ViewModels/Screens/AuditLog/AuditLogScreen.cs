@@ -61,11 +61,11 @@ public sealed class AuditLogScreen
     /// Gets a value indicating whether the one search for a person looks for whom something was done to, not for who
     /// did it. An address that names one side sets it.
     /// </summary>
-    public bool PickTarget { get; private set; }
+    public bool IsPickingTarget { get; private set; }
 
     /// <summary>The shown filters with the person picked on the chosen side.</summary>
     public AuditQuery WithPerson(Guid memberId)
-        => this.PickTarget ? this.Query with { TargetMemberId = memberId } : this.Query with { ActorMemberId = memberId };
+        => this.IsPickingTarget ? this.Query with { TargetMemberId = memberId } : this.Query with { ActorMemberId = memberId };
 
     /// <summary>
     /// Chooses the side of the person and returns the filters of that choice: a person picked on the other side alone
@@ -73,7 +73,7 @@ public sealed class AuditLogScreen
     /// </summary>
     public AuditQuery WithPersonSide(bool target)
     {
-        this.PickTarget = target;
+        this.IsPickingTarget = target;
         AuditQuery query = this.Query;
         Guid actor = query.ActorMemberId;
         Guid affected = query.TargetMemberId;
@@ -225,7 +225,7 @@ public sealed class AuditLogScreen
         this.ToDate = query.To;
         if (query.ActorMemberId == Guid.Empty != (query.TargetMemberId == Guid.Empty))
         {
-            this.PickTarget = query.TargetMemberId != Guid.Empty;
+            this.IsPickingTarget = query.TargetMemberId != Guid.Empty;
         }
 
         this.IsRangeInvalid = false;

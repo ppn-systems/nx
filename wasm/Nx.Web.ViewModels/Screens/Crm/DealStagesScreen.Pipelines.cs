@@ -167,7 +167,7 @@ public sealed partial class DealStagesScreen
     /// <summary>Takes a member out; one whose name is not read stays.</summary>
     public void RemoveMember(Guid memberId)
     {
-        if (this.Names.Known(memberId) is not null)
+        if (this.Names.NameOf(memberId) is not null)
         {
             _ = this.PipelineForm?.MemberIds.Remove(memberId);
         }
@@ -408,7 +408,7 @@ public sealed partial class DealStagesScreen
                 {
                     this.PipelineArchiveErrorKey = this.Pipelines.Find(pipeline.PipelineId) is { IsDefault: true }
                         ? "Pipelines_Error_DefaultArchive"
-                        : this.PipelineTargets.All(p => p.PipelineId != chosen) || this.Pipelines.Stage(target) is not { IsArchived: false }
+                        : this.PipelineTargets.All(p => p.PipelineId != chosen) || this.Pipelines.FindStage(target) is not { IsArchived: false }
                             ? "Pipelines_Error_TargetGone"
                             : "Pipelines_Error_Archive";
                 }
@@ -474,13 +474,13 @@ public sealed partial class DealStagesScreen
                 // and whoever stayed unnamed there goes to the back.
                 List<Guid> missing =
                 [
-                    .. form.MemberIds.Where(id => this.Names.Known(id) is null && tried.GetValueOrDefault(id) < NameTries)
+                    .. form.MemberIds.Where(id => this.Names.NameOf(id) is null && tried.GetValueOrDefault(id) < NameTries)
                         .OrderBy(id => tried.GetValueOrDefault(id)),
                 ];
                 if (missing.Count > 0)
                 {
                     await this.Names.ReadAsync(missing, ct).ConfigureAwait(false);
-                    foreach (Guid id in missing.Take(MemberReading.LookupBudget).Where(id => this.Names.Known(id) is null))
+                    foreach (Guid id in missing.Take(MemberReading.LookupBudget).Where(id => this.Names.NameOf(id) is null))
                     {
                         tried[id] = tried.GetValueOrDefault(id) + 1;
                     }

@@ -96,7 +96,7 @@ public sealed partial class StaffRecordScreen
     public bool IsPickingManager { get; private set; }
 
     /// <summary>Gets the form that gives a sign-in, or null.</summary>
-    public SignInForm? SignIn { get; private set; }
+    public GiveSignInForm? SignIn { get; private set; }
 
     /// <summary>Gets a value indicating whether the account just shown was made by an earlier send of this page.</summary>
     public bool FirstPasswordCounts { get; private set; }
@@ -317,7 +317,7 @@ public sealed partial class StaffRecordScreen
         {
             this.Open();
             this.FirstPasswordCounts = false;
-            this.SignIn = new SignInForm { Name = record.Personal.Name, Email = record.Personal.Email };
+            this.SignIn = new GiveSignInForm { Name = record.Personal.Name, Email = record.Personal.Email };
             this.Changed?.Invoke();
         }
     }
@@ -368,7 +368,7 @@ public sealed partial class StaffRecordScreen
                 password,
                 form.MustChangePassword,
                 _can(AdminPermissions.RoleRead) ? [.. form.RoleSlugs.Select(RoleGrantWire.Permanent)] : []);
-            SignInGiving.Outcome given = await SignInGiving
+            GiveSignInRequest.Outcome given = await GiveSignInRequest
                 .GiveAsync(client, record.RecordId, record.Version, grant, ct).ConfigureAwait(false);
             if (generation != _generation)
             {

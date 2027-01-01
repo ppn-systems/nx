@@ -10,5 +10,5 @@ public sealed record StorageOptions
     public string Origin { get; init; } = string.Empty;
 
     /// <summary>Gets a value indicating whether the configuration could not be read, so that the address is not known.</summary>
-    public bool Unknown { get; init; }
+    public bool IsUnavailable { get; init; }
 }

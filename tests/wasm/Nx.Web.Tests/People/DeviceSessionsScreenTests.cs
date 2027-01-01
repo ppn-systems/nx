@@ -15,7 +15,7 @@ using Xunit;
 
 namespace Nx.Web.Tests.People;
 
-public sealed class SessionsScreenTests
+public sealed class DeviceSessionsScreenTests
 {
     private static readonly Guid s_member = Guid.CreateVersion7();
 
@@ -35,7 +35,7 @@ public sealed class SessionsScreenTests
         DeviceSessionSnapshot laptop = new(Guid.CreateVersion7(), "Laptop", 1, 2, false);
         IDeviceSessionSocketClient client = NewClient([phone, laptop]);
         int signedOut = 0;
-        SessionsScreen screen = new(() => client, s_member, () => { signedOut++; return Task.CompletedTask; });
+        DeviceSessionsScreen screen = new(() => client, s_member, () => { signedOut++; return Task.CompletedTask; });
         await screen.LoadAsync();
 
         bool ok = await screen.RevokeAsync(phone);
@@ -51,7 +51,7 @@ public sealed class SessionsScreenTests
     {
         DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
         IDeviceSessionSocketClient client = NewClient([phone]);
-        SessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
+        DeviceSessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
         await screen.LoadAsync();
 
         Assert.False(await screen.ConfirmRevokeAsync());
@@ -73,7 +73,7 @@ public sealed class SessionsScreenTests
         DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
         IDeviceSessionSocketClient client = NewClient([phone]);
         _ = client.RevokeDeviceSessionAsync(s_member, phone.DeviceSessionId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
-        SessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
+        DeviceSessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
         await screen.LoadAsync();
         screen.RequestRevoke(phone);
 
@@ -94,7 +94,7 @@ public sealed class SessionsScreenTests
         IDeviceSessionSocketClient client = NewClient([phone]);
         TaskCompletionSource<OpStatus> answer = new();
         _ = client.RevokeDeviceSessionAsync(s_member, phone.DeviceSessionId, Arg.Any<CancellationToken>()).Returns(answer.Task);
-        SessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
+        DeviceSessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
         await screen.LoadAsync();
         screen.RequestRevoke(phone);
         Task<bool> confirmed = screen.ConfirmRevokeAsync();
@@ -113,7 +113,7 @@ public sealed class SessionsScreenTests
         DeviceSessionSnapshot current = new(Guid.CreateVersion7(), "This browser", 1, 2, true);
         IDeviceSessionSocketClient client = NewClient([current]);
         int signedOut = 0;
-        SessionsScreen screen = new(() => client, s_member, () => { signedOut++; return Task.CompletedTask; });
+        DeviceSessionsScreen screen = new(() => client, s_member, () => { signedOut++; return Task.CompletedTask; });
         await screen.LoadAsync();
 
         bool ok = await screen.RevokeAsync(current);
@@ -129,7 +129,7 @@ public sealed class SessionsScreenTests
         IDeviceSessionSocketClient client = NewClient([phone]);
         _ = client.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<OpStatus>(new OperationCanceledException()));
-        SessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
+        DeviceSessionsScreen screen = new(() => client, s_member, static () => Task.CompletedTask);
         await screen.LoadAsync();
 
         bool ok = await screen.RevokeAsync(phone);
@@ -159,7 +159,7 @@ public sealed class SessionsScreenTests
         DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
         DeviceSessionSnapshot laptop = new(Guid.CreateVersion7(), "Laptop", 1, 2, false);
         (IDeviceSessionSocketClient client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first, _) = NewOverlapping(false, laptop);
-        SessionsScreen screen = new(() => client, s_member, () => Task.CompletedTask);
+        DeviceSessionsScreen screen = new(() => client, s_member, () => Task.CompletedTask);
 
         Task load1 = screen.LoadAsync();
         await screen.LoadAsync().ConfigureAwait(true);
@@ -181,7 +181,7 @@ public sealed class SessionsScreenTests
         DeviceSessionSnapshot phone = new(Guid.CreateVersion7(), "Phone", 1, 2, false);
         DeviceSessionSnapshot laptop = new(Guid.CreateVersion7(), "Laptop", 1, 2, false);
         (IDeviceSessionSocketClient client, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)> first, TaskCompletionSource<(OpStatus, IReadOnlyList<DeviceSessionSnapshot>)>? second) = NewOverlapping(true, laptop);
-        SessionsScreen screen = new(() => client, s_member, () => Task.CompletedTask);
+        DeviceSessionsScreen screen = new(() => client, s_member, () => Task.CompletedTask);
 
         Task load1 = screen.LoadAsync();
         Task load2 = screen.LoadAsync();

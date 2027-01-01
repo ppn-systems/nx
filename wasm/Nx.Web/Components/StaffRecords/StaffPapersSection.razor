@@ -16,7 +16,7 @@
                     <option value="@StaffPaperKind.IdCard">@L["Staff_PaperKind_IdCard"]</option>
                     <option value="@StaffPaperKind.Passport">@L["Staff_PaperKind_Passport"]</option>
                 </select>
-                <StaffPresent Present="@(form.Present is null ? null : Kind(form.Present.Kind))" Typed="@Kind(form.Draft.Kind)" />
+                <StaffStoredValue Present="@(form.Present is null ? null : Kind(form.Present.Kind))" Typed="@Kind(form.Draft.Kind)" />
             </div>
             @if (record.Protection == StaffProtectionState.Available && Screen.IdNumber is { } number)
             {
@@ -25,17 +25,17 @@
             <div class="field">
                 <label class="field__label" for="sd-issued">@L["Staff_IssueDate"]</label>
                 <input id="sd-issued" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.IssueDate)" @onchange="e => Set(d => d with { IssueDate = StaffDates.FromInput(e.Value?.ToString()) })" />
-                <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.IssueDate))" Typed="@StaffDates.Show(form.Draft.IssueDate)" />
+                <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.IssueDate))" Typed="@StaffDates.Show(form.Draft.IssueDate)" />
             </div>
             <div class="field">
                 <label class="field__label" for="sd-place">@L["Staff_IssuePlace"]</label>
                 <input id="sd-place" type="text" maxlength="@StaffLimits.MaxText" value="@form.Draft.IssuePlace" @oninput="e => Set(d => d with { IssuePlace = e.Value?.ToString() ?? string.Empty })" />
-                <StaffPresent Present="@form.Present?.IssuePlace" Typed="@form.Draft.IssuePlace" />
+                <StaffStoredValue Present="@form.Present?.IssuePlace" Typed="@form.Draft.IssuePlace" />
             </div>
             <div class="field">
                 <label class="field__label" for="sd-expiry">@L["Staff_PaperExpiry"]</label>
                 <input id="sd-expiry" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.Expiry)" @onchange="e => Set(d => d with { Expiry = StaffDates.FromInput(e.Value?.ToString()) })" />
-                <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.Expiry))" Typed="@StaffDates.Show(form.Draft.Expiry)" />
+                <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.Expiry))" Typed="@StaffDates.Show(form.Draft.Expiry)" />
             </div>
             <StaffFormButtons Screen="Screen" />
         </form>
