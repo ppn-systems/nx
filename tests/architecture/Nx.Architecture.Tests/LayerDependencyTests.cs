@@ -313,7 +313,7 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void StorageImplementations_AreNotNamedByCoreViewModelsOrComponents()
     {
-        string[] roots = ["ui/Nx.UI.Core", "ui/Nx.UI.ViewModels", "ui/Nx.UI.Components"];
+        string[] roots = ["ui/Nx.Releases", "ui/Nx.UI.Core", "ui/Nx.UI.ViewModels", "ui/Nx.UI.Components"];
         string[] forbidden = ["Nx.UI.Storage", "Nalix.Database"];
         List<string> violations = [];
 

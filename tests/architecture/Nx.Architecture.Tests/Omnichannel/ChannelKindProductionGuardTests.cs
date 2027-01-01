@@ -15,6 +15,7 @@ public sealed class ChannelKindProductionGuardTests
     private static readonly string[] s_comparisonRoots =
     [
         "server/Nx.Infrastructure",
+        "ui/Nx.Releases",
         "ui/Nx.UI.Core",
         "ui/Nx.UI.ViewModels",
         "socket/Nx.Socket",
