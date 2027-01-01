@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Retention;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Application.Tests.Retention;

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
@@ -176,8 +176,8 @@ public sealed class StoragePendingObjectSweeperTests
         Assert.NotNull(await _store.GetObjectAsync(organizationB, b.Id).ConfigureAwait(true));
     }
 
-    private sealed class ThrowingStore(Nx.Abstractions.Storage.IStorageObjectStore inner, OrganizationId failing, Exception? staffFailure = null)
-        : Nx.Abstractions.Storage.IStorageObjectStore
+    private sealed class ThrowingStore(Nx.Abstractions.Persistence.Storage.IStorageObjectStore inner, OrganizationId failing, Exception? staffFailure = null)
+        : Nx.Abstractions.Persistence.Storage.IStorageObjectStore
     {
         public Task CreatePendingObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
             => inner.CreatePendingObjectAsync(organizationId, record, ct);
@@ -220,8 +220,8 @@ public sealed class StoragePendingObjectSweeperTests
             => inner.RecordObjectDeletionFailuresAsync(organizationId, retries, ct);
     }
 
-    private sealed class CommitBeforeDeleteStore(Nx.Abstractions.Storage.IStorageObjectStore inner, StorageObjectRecord item)
-        : Nx.Abstractions.Storage.IStorageObjectStore
+    private sealed class CommitBeforeDeleteStore(Nx.Abstractions.Persistence.Storage.IStorageObjectStore inner, StorageObjectRecord item)
+        : Nx.Abstractions.Persistence.Storage.IStorageObjectStore
     {
         public Task CreatePendingObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
             => inner.CreatePendingObjectAsync(organizationId, record, ct);

@@ -13,7 +13,6 @@ using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.Identity;
-using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
@@ -29,8 +28,8 @@ using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
 using Nx.Infrastructure.Security;
 
 namespace Nx.Host.Composition;

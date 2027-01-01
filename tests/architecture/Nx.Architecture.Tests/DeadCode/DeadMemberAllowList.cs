@@ -36,7 +36,7 @@ internal static class DeadMemberAllowList
     {
         ["Nx.Abstractions.Chat.Rooms.OpenRoomResult.Created"] = "Result of the use case: the tests of the service tell creating a room from opening it by this.",
         ["Nx.Abstractions.Omnichannel.BulkTagOutcome.Updated"] = "Number of conversations the bulk tag changed; the service tests read it. Follow-up.",
-        ["Nx.Abstractions.Persistence.OrganizationUnits.OrganizationUnitMutationOutcome.MetadataVersion"] = "Version the store wrote; its tests read it. Follow-up.",
+        ["Nx.Abstractions.Persistence.Identity.OrganizationUnitMutationOutcome.MetadataVersion"] = "Version the store wrote; its tests read it. Follow-up.",
         ["Nx.Application.Chat.RoomCaller.Id"] = "Part of the caller of a room use case; no rule reads it by name today. Follow-up.",
         ["Nx.Application.Identity.Sessions.ConnectionAuthThrottle.TrackedAccountCount"] = "Tests wait for or watch the throttle keeps its table bounded through it.",
         ["Nx.Host.Composition.OmnichannelStores.Registry"] = "No worker reads it since the organization list has its own port; the property is outside prompt 855. Follow-up.",

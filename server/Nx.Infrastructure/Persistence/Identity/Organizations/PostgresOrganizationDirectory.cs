@@ -9,7 +9,7 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Infrastructure.Persistence.Identity;
+namespace Nx.Infrastructure.Persistence.Identity.Organizations;
 
 /// <summary>PostgreSQL implementation of <see cref="IOrganizationDirectory"/>.</summary>
 public sealed class PostgresOrganizationDirectory : IOrganizationDirectory

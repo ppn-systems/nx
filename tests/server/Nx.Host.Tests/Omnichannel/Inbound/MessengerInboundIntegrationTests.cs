@@ -27,7 +27,7 @@ using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;

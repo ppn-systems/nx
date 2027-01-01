@@ -16,6 +16,7 @@ using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat.Messages;

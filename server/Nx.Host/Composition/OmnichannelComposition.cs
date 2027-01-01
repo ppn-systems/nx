@@ -16,7 +16,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Deals;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Omnichannel.Polls;
 using Nx.Application.Omnichannel.FollowUps;
 using Nx.Application.Omnichannel;

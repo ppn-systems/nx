@@ -10,7 +10,7 @@ using Npgsql;
 using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Identity.Organizations;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -26,7 +26,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Server.TestDoubles;
 using Xunit;
 

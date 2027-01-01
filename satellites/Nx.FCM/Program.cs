@@ -18,7 +18,7 @@ using Nx.FCM.Providers.Apns;
 using Nx.FCM.Providers.Fcm;
 using Nx.FCM.Providers.Wns;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Push;
 
 namespace Nx.FCM;

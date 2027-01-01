@@ -12,6 +12,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Retention;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
 using Nx.Application.Storage;

@@ -14,6 +14,7 @@ using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Identity;

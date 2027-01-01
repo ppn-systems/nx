@@ -24,7 +24,7 @@ using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Omnichannel.Routing;
 using Nx.Server.TestDoubles;
 using Xunit;

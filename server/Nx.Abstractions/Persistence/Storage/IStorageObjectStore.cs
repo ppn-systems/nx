@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 
-namespace Nx.Abstractions.Storage;
+namespace Nx.Abstractions.Persistence.Storage;
 
 /// <summary>An object queued for deletion with the number of failed deletion attempts so far (drives the retry backoff).</summary>
 /// <param name="Id">Storage object id.</param>

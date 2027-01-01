@@ -9,7 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Abstractions.Storage;
+namespace Nx.Abstractions.Persistence.Storage;
 
 /// <summary>Stored bytes of one purpose.</summary>
 /// <param name="Purpose">Purpose of the files.</param>
