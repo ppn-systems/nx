@@ -657,7 +657,7 @@ public sealed class LostKeySignInTests : IDisposable
             sessionVault: this.Vault(fileKeys));
     }
 
-    // As DesktopScopeKeyStoreFactory reads a key file.
+    // As ScopeKeyStoreFactory reads a key file.
     private static byte[] UnprotectKey(EnvelopeSecretProtector protector, byte[] stored)
     {
         try

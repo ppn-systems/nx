@@ -24,7 +24,6 @@ using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Storage;
 using Nx.Shell.Theme;
 using Nx.Shell.Updates;
-using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Components.Windows;
@@ -95,13 +94,11 @@ public sealed class ShellApplication : Application
         Justification = "The desktop shell lives as long as the app and is disposed when the lifetime ends.")]
     public override void OnFrameworkInitializationCompleted()
     {
-        // Platform heads install a real token source before the shell starts; desktop keeps the no-op default.
-        PushRegistrationHost.TokenSource ??= new Nx.UI.Core.Platform.Abstractions.NullPushTokenSource();
         UIDispatcher dispatcher = new();
         LocalizationService localization = new();
         JsonFileKnownHostStore knownHosts = new();
-        ISessionTokenVault vault = SessionVaultHost.Vault ?? DesktopSessionTokenVaultFactory.Create();
-        ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStoreFactory.Create(), sessionVault: vault);
+        FileSessionTokenVault vault = SessionTokenVaultFactory.Create();
+        ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: ScopeKeyStoreFactory.Create(), sessionVault: vault);
         _gateway = gateway;
 
         // What an earlier version left of its local data goes; nothing of it is read again.
