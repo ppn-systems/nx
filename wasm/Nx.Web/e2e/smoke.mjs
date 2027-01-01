@@ -1485,7 +1485,7 @@ async function foldFlow(browser, base, watch) {
     await page.locator('.fold__toggle').nth(2).waitFor({ timeout: 30000 });
     await settled(page);
     const states = () => page.locator('.fold__toggle').evaluateAll(all => all.map(b => b.getAttribute('aria-expanded')).join(' '));
-    await page.locator('.fold-all button').focus();
+    await page.locator('.act-fold-all').focus();
     await page.keyboard.press('Enter');
     check('all parts fold by the keyboard', (await states()) === 'false false false', await states());
     await page.keyboard.press('Space');
