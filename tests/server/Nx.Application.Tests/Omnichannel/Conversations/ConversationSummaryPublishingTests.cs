@@ -58,26 +58,26 @@ public sealed class ConversationSummaryPublishingTests
     }
 
     [Fact]
-    public async Task ConversationEventPublisher_ReadThrows_LogsEvent2201_AndDoesNotThrow()
+    public async Task ConversationEventPublisher_ReadThrows_LogsEvent2213_AndDoesNotThrow()
     {
         _ = this.ArrangeThrowing(new InvalidOperationException("boom"));
 
         await new ConversationEventPublisher(_conversations, _realtime, _logger)
             .PublishConversationChangedAsync(_organization, _conversationId).ConfigureAwait(true);
 
-        this.AssertLoggedOnce2201();
+        this.AssertLoggedOnce2213();
         Assert.Empty(_realtime.Conversations);
     }
 
     [Fact]
-    public async Task RoutingEventPublisher_ReadThrows_LogsEvent2201_AndDoesNotThrow()
+    public async Task RoutingEventPublisher_ReadThrows_LogsEvent2213_AndDoesNotThrow()
     {
         _ = this.ArrangeThrowing(new InvalidOperationException("boom"));
 
         await this.Routing()
             .PublishConversationChangedAsync(_organization, _conversationId).ConfigureAwait(true);
 
-        this.AssertLoggedOnce2201();
+        this.AssertLoggedOnce2213();
         Assert.Empty(_realtime.Conversations);
     }
 
@@ -89,7 +89,7 @@ public sealed class ConversationSummaryPublishingTests
         await new ConversationEventPublisher(_conversations, _realtime, _logger)
             .PublishConversationChangedAsync(_organization, _conversationId).ConfigureAwait(true);
 
-        this.AssertLoggedOnce2201();
+        this.AssertLoggedOnce2213();
         Assert.Empty(_realtime.Conversations);
     }
 
@@ -155,10 +155,10 @@ public sealed class ConversationSummaryPublishingTests
         return true;
     }
 
-    private void AssertLoggedOnce2201()
+    private void AssertLoggedOnce2213()
     {
         LogRecord entry = Assert.Single(_logger.Entries);
-        Assert.Equal(2201, entry.EventId.Id);
+        Assert.Equal(2213, entry.EventId.Id);
         Assert.Contains(_organization.Value.ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(_conversationId.ToString(), entry.Message, StringComparison.OrdinalIgnoreCase);
     }

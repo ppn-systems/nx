@@ -43,6 +43,7 @@ public sealed class OmnichannelFollowUpHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleGetAsync(IPacketContext<GetFollowUps> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -67,6 +68,7 @@ public sealed class OmnichannelFollowUpHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationHandle)]
     public ValueTask HandleSetAsync(IPacketContext<SetFollowUp> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -93,6 +95,7 @@ public sealed class OmnichannelFollowUpHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationHandle)]
     public ValueTask HandleFinishAsync(IPacketContext<FinishFollowUp> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -144,6 +147,7 @@ public sealed class OmnichannelFollowUpHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationHandle)]
     public ValueTask HandleSetForContactAsync(IPacketContext<SetContactFollowUp> context)
     {
         ArgumentNullException.ThrowIfNull(context);

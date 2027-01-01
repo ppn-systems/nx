@@ -7,30 +7,29 @@ using Microsoft.Extensions.Logging;
 namespace Nx.Application.Omnichannel;
 
 /// <summary>
-/// Log definitions for the omnichannel application service (ids and counts only). They use
-/// <see cref="LoggerMessage.Define{T1,T2}(LogLevel, EventId, string)"/> delegates (AOT-safe, no reflection) because
-/// the central <c>Internal/Logging.cs</c> is outside this change's declared paths.
+/// Log definitions for the omnichannel application service (ids and counts only). Feature logs sit beside their
+/// feature as <see cref="LoggerMessage.Define{T1,T2}(LogLevel, EventId, string)"/> delegates (AOT-safe, no reflection).
 /// </summary>
 internal static class OmnichannelLogging
 {
     private static readonly Action<ILogger, Guid, Guid, Exception?> s_realtimePublishFailed = LoggerMessage.Define<Guid, Guid>(
         LogLevel.Warning,
-        new EventId(2201, nameof(RealtimePublishFailed)),
+        new EventId(2213, nameof(RealtimePublishFailed)),
         "Omnichannel realtime publish failed OrganizationId={OrganizationId}, ConversationId={ConversationId}.");
 
     private static readonly Action<ILogger, Guid, Guid, Guid, int, Exception?> s_qrLoginRequested = LoggerMessage.Define<Guid, Guid, Guid, int>(
         LogLevel.Information,
-        new EventId(2202, nameof(QrLoginRequested)),
+        new EventId(2214, nameof(QrLoginRequested)),
         "QR login requested OrganizationId={OrganizationId}, MemberId={MemberId}, LoginId={LoginId}, WarningVersion={WarningVersion}.");
 
     private static readonly Action<ILogger, Guid, Guid, long, bool, Exception?> s_replyQueued = LoggerMessage.Define<Guid, Guid, long, bool>(
         LogLevel.Information,
-        new EventId(2203, nameof(ReplyQueued)),
+        new EventId(2215, nameof(ReplyQueued)),
         "Omnichannel reply queued OrganizationId={OrganizationId}, ConversationId={ConversationId}, Seq={Seq}, Created={Created}.");
 
     private static readonly Action<ILogger, Guid, Guid, Guid, Exception?> s_conversationRouted = LoggerMessage.Define<Guid, Guid, Guid>(
         LogLevel.Information,
-        new EventId(2204, nameof(ConversationRouted)),
+        new EventId(2216, nameof(ConversationRouted)),
         "Omnichannel conversation routed OrganizationId={OrganizationId}, ConversationId={ConversationId}, MemberId={MemberId}.");
 
     private static readonly Action<ILogger, Guid, Guid, Guid, Guid, Exception?> s_channelAccountManagerChanged = LoggerMessage.Define<Guid, Guid, Guid, Guid>(
