@@ -99,13 +99,12 @@ internal sealed class CatalogSessionEvents : IDisposable
             }
         });
 
-    // The rights are read from the session where they are used, so what the event carries is not kept.
     private void OnSessionOmnichannelPermissionsChanged(OmnichannelPermissionSet permissions)
         => _dispatcher.Post(() =>
         {
             if (!_disposed)
             {
-                _omnichannel.NotifyRightsChanged();
+                _omnichannel.ApplyPermissions(permissions);
             }
         });
 

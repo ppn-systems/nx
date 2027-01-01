@@ -192,7 +192,7 @@ internal sealed class WorkspaceLoader
     // needs to show is not held up by a list that is slow or fails.
     private async Task ShowServerWorkspaceAsync(bool renderedFromCache, ConversationRoomItem? openBefore, CancellationToken ct)
     {
-        _omnichannel.NotifyRightsChanged();
+        _omnichannel.ReadPermissions();
         _room.NotifySharingBlockedChanged();
         if (renderedFromCache)
         {

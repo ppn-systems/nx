@@ -548,7 +548,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
         _actionBanner.Show(status is { } late ? _omnichannel.OmnichannelErrorFor(late, OmnichannelErrorKind.Contact) : thrown!);
         if (status == OpStatus.Forbidden)
         {
-            _omnichannel.NotifyRightsChanged();
+            _omnichannel.ReadPermissions();
         }
     }
 

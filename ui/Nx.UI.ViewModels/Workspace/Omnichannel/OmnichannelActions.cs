@@ -25,6 +25,8 @@ internal sealed partial class OmnichannelActions : ObservableObject, IOmnichanne
     private readonly WorkspaceNavigationViewModel _navigation;
     private readonly ActiveRoomViewModel _room;
 
+    private OmnichannelPermissionSet _permissions;
+
     private (OmnichannelAction Action, Guid RoomId, string Message)? _error;
 
     private Guid _lastOpenRoomId;
@@ -39,6 +41,7 @@ internal sealed partial class OmnichannelActions : ObservableObject, IOmnichanne
         ActiveRoomViewModel room)
     {
         _session = session;
+        _permissions = this.SessionPermissions();
         _loc = loc;
         _navigation = navigation;
         _room = room;
@@ -46,14 +49,14 @@ internal sealed partial class OmnichannelActions : ObservableObject, IOmnichanne
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
     }
 
-    /// <summary>Raised when the omnichannel rights are to be read again.</summary>
+    /// <summary>Raised after the omnichannel rights were taken again, also when they are the same as before.</summary>
     public event Action? RightsChanged;
 
     /// <inheritdoc />
     public event Action? ErrorShown;
 
     /// <inheritdoc />
-    public OmnichannelPermissionSet Permissions => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
+    public OmnichannelPermissionSet Permissions => _permissions;
 
     /// <summary>Neutral localized error of the last failed omnichannel action; empty when there is none.</summary>
     [ObservableProperty]
@@ -86,8 +89,15 @@ internal sealed partial class OmnichannelActions : ObservableObject, IOmnichanne
     /// <summary>True when <see cref="CompactAssignmentErrorText"/> is non-empty.</summary>
     public bool HasCompactAssignmentError => this.CompactAssignmentErrorText.Length > 0;
 
-    /// <summary>Tells everyone who shows or offers something by a right to read the rights again.</summary>
-    public void NotifyRightsChanged() => this.RightsChanged?.Invoke();
+    /// <summary>Takes these rights and tells everyone who shows or offers something by a right.</summary>
+    public void ApplyPermissions(OmnichannelPermissionSet permissions)
+    {
+        _permissions = permissions;
+        this.RightsChanged?.Invoke();
+    }
+
+    /// <summary>Takes the rights the session holds now.</summary>
+    public void ReadPermissions() => this.ApplyPermissions(this.SessionPermissions());
 
     /// <inheritdoc />
     public void ClearError(OmnichannelAction action, Guid roomId)
@@ -126,7 +136,7 @@ internal sealed partial class OmnichannelActions : ObservableObject, IOmnichanne
         });
         if (status == OpStatus.Forbidden)
         {
-            this.NotifyRightsChanged();
+            this.ReadPermissions();
         }
     }
 
@@ -155,6 +165,8 @@ internal sealed partial class OmnichannelActions : ObservableObject, IOmnichanne
             _ => _loc.OmnichannelErrorGeneric,
         };
     }
+
+    private OmnichannelPermissionSet SessionPermissions() => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
 
     [RelayCommand]
     private void DismissOmnichannelError()
