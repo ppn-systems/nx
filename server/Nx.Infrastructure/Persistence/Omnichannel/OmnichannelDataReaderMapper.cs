@@ -5,6 +5,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -102,6 +104,9 @@ internal static class OmnichannelDataReaderMapper
 
     public static async Task<ChannelMessageRecord> ReadMessageAsync(NpgsqlDataReader reader, CancellationToken ct)
     {
+        // A removed file keeps its object id only, and says its kind unless the message is recalled.
+        bool removed = !await reader.IsDBNullAsync(47, ct).ConfigureAwait(false);
+        DateTimeOffset? recalledAt = await reader.ReadNullableDateTimeOffsetAsync(17, ct).ConfigureAwait(false);
         return new ChannelMessageRecord
         {
             OrganizationId = new OrganizationId(reader.GetGuid(0)),
@@ -114,14 +119,15 @@ internal static class OmnichannelDataReaderMapper
             SenderMemberId = await reader.ReadNullableGuidAsync(7, ct).ConfigureAwait(false),
             Body = reader.GetString(8),
             AttachmentObjectId = await reader.ReadNullableGuidAsync(9, ct).ConfigureAwait(false),
-            AttachmentFileName = reader.GetString(10),
-            AttachmentContentType = reader.GetString(11),
-            AttachmentSizeBytes = reader.GetInt64(12),
+            AttachmentFileName = removed ? string.Empty : reader.GetString(10),
+            AttachmentContentType = removed ? string.Empty : reader.GetString(11),
+            AttachmentSizeBytes = removed ? 0L : reader.GetInt64(12),
+            RemovedFile = removed && recalledAt is null ? RoomPreviewRules.KindOfRemoved(reader.GetString(11)) : RemovedFileKind.None,
             DeliveryState = (DeliveryState)(byte)reader.GetInt16(13),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(14, ct).ConfigureAwait(false),
             ProviderCliMessageId = await reader.ReadNullableStringAsync(15, ct).ConfigureAwait(false),
             QuotedMessageId = await reader.ReadNullableGuidAsync(16, ct).ConfigureAwait(false),
-            RecalledAt = await reader.ReadNullableDateTimeOffsetAsync(17, ct).ConfigureAwait(false),
+            RecalledAt = recalledAt,
             CustomerReaction = (Reaction)(byte)reader.GetInt16(18),
             AgentReaction = (Reaction)(byte)reader.GetInt16(19),
             SenderProviderUserId = await reader.ReadNullableStringAsync(20, ct).ConfigureAwait(false) ?? string.Empty,

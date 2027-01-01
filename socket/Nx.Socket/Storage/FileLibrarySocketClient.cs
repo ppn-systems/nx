@@ -28,22 +28,26 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
     {
         ArgumentNullException.ThrowIfNull(query);
         return _channel.RequestPooledAsync<ListLibraryFiles, ListLibraryFilesReply, LibraryPageSnapshot>(
-            packet =>
-            {
-                packet.Sort = query.Sort;
-                packet.Place = query.Place;
-                packet.Kind = query.Kind;
-                packet.SenderMemberId = query.SenderMemberId;
-                packet.RoomId = query.RoomId;
-                packet.FromUnixMs = query.FromUnixMs;
-                packet.ToUnixMs = query.ToUnixMs;
-                packet.MinSizeBytes = query.MinSizeBytes;
-                packet.AfterObjectId = query.After?.ObjectId ?? Guid.Empty;
-                packet.AfterSizeBytes = query.After?.SizeBytes ?? 0;
-                packet.Limit = query.Limit;
-            },
+            packet => PopulateList(packet, query),
             static reply => ToPage(reply),
             ct);
+    }
+
+    internal static void PopulateList(ListLibraryFiles packet, LibraryQuery query)
+    {
+        packet.Sort = query.Sort;
+        packet.Place = query.Place;
+        packet.Kind = query.Kind;
+        packet.SenderMemberId = query.SenderMemberId;
+        packet.RoomId = query.RoomId;
+        packet.ConversationId = query.ConversationId;
+        packet.SenderContactId = query.SenderContactId;
+        packet.FromUnixMs = query.FromUnixMs;
+        packet.ToUnixMs = query.ToUnixMs;
+        packet.MinSizeBytes = query.MinSizeBytes;
+        packet.AfterObjectId = query.After?.ObjectId ?? Guid.Empty;
+        packet.AfterSizeBytes = query.After?.SizeBytes ?? 0;
+        packet.Limit = query.Limit;
     }
 
     /// <inheritdoc />

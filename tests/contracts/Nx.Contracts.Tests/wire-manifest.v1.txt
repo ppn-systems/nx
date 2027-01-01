@@ -378,7 +378,7 @@
 0x600D Nx.Contracts.Storage.S2C.RequestObjectUploadLinkReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:Url:String | 3:ContentType:String | 4:Headers:StorageLinkHeaderWire[]
 0x600E Nx.Contracts.Storage.C2S.RequestObjectDownloadLink | 0:ObjectId:Guid
 0x600F Nx.Contracts.Storage.S2C.RequestObjectDownloadLinkReply | 0:Status:OpStatus | 1:Url:String
-0x6010 Nx.Contracts.Storage.C2S.ListLibraryFiles | 0:Sort:LibrarySort | 1:Place:LibraryPlace | 2:Kind:LibraryFileKind | 3:SenderMemberId:Guid | 4:RoomId:Guid | 5:FromUnixMs:Int64 | 6:ToUnixMs:Int64 | 7:MinSizeBytes:Int64 | 8:AfterObjectId:Guid | 9:AfterSizeBytes:Int64 | 10:Limit:Int32
+0x6010 Nx.Contracts.Storage.C2S.ListLibraryFiles | 0:Sort:LibrarySort | 1:Place:LibraryPlace | 2:Kind:LibraryFileKind | 3:SenderMemberId:Guid | 4:RoomId:Guid | 5:FromUnixMs:Int64 | 6:ToUnixMs:Int64 | 7:MinSizeBytes:Int64 | 8:AfterObjectId:Guid | 9:AfterSizeBytes:Int64 | 10:Limit:Int32 | 11:ConversationId:Guid | 12:SenderContactId:Guid
 0x6011 Nx.Contracts.Storage.S2C.ListLibraryFilesReply | 0:Status:OpStatus | 1:Items:LibraryFileWire[] | 2:HasMore:Boolean
 0x6012 Nx.Contracts.Storage.C2S.RequestLibraryFigures | 
 0x6013 Nx.Contracts.Storage.S2C.RequestLibraryFiguresReply | 0:Status:OpStatus | 1:Totals:LibraryTotalWire[] | 2:Senders:LibrarySenderWire[] | 3:Places:LibraryPlaceWire[] | 4:AsOfUnixMs:Int64

@@ -20,6 +20,8 @@ internal static class LibraryWireMapper
         Kind = packet.Kind,
         SenderId = packet.SenderMemberId,
         RoomId = packet.RoomId,
+        ConversationId = packet.ConversationId,
+        SenderContactId = packet.SenderContactId,
         FromUtc = ToTime(packet.FromUnixMs),
         ToUtc = ToTime(packet.ToUnixMs),
         MinSizeBytes = packet.MinSizeBytes,

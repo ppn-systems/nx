@@ -159,6 +159,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         await this.ExecAsync("UPDATE omni_message SET recalled_at = now() WHERE conversation_id = @c AND seq = 2", ("c", group)).ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, group, 3, "another", "Other", "not mine").ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, direct, 1, ProviderId, "Name", "direct").ConfigureAwait(true);
+        await this.ExecAsync("UPDATE omni_message SET attachment_removed_at = now() WHERE conversation_id = @c AND seq = 1", ("c", group)).ConfigureAwait(true);
         Guid otherAccount = await this.AddAccountAsync(seed.Organization, seed.Member).ConfigureAwait(true);
         Guid elsewhere = await this.AddConversationAsync(seed.Organization, otherAccount, seed.Contact, isGroup: true, "group-2").ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, elsewhere, 4, ProviderId, "Name", "other account").ConfigureAwait(true);
@@ -170,6 +171,8 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
 
         Assert.Equal(["one", "two (recalled)"], [.. all.Select(static m => m.Body)]);
         Assert.Null(all[0].RecalledAt);
+        _ = Assert.NotNull(all[0].AttachmentRemovedAt);
+        Assert.Null(all[1].AttachmentRemovedAt);
         Assert.True(all[1].RecalledAt is not null);
         Assert.Equal("Name", all[0].SenderDisplayName);
         Assert.Equal("two (recalled)", Assert.Single(page).Body);

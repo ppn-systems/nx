@@ -7,6 +7,7 @@ using System.Linq;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Abstractions.Omnichannel.Routing;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
@@ -144,6 +145,7 @@ internal static class OmnichannelWireMapper
             FailureReason = message.FailureReason,
             Poll = ToPollWire(message.RecalledAt is null ? message.Poll : null),
             FriendInvite = ToInviteWire(message.FriendInvite),
+            RemovedFile = message.RecalledAt is null ? message.RemovedFile : RemovedFileKind.None,
         };
     }
 

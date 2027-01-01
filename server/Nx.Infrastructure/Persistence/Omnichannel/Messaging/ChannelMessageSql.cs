@@ -21,7 +21,8 @@ internal static class ChannelMessageSql
                poll_options_cut, poll_is_multiple, poll_is_anonymous, poll_is_result_hidden, poll_is_own, poll_is_closed,
                poll_is_outdated, poll_closes_at, poll_refreshed_at, poll_version,
                poll_option_ids, poll_created_by, poll_last_vote_by, poll_last_vote_at,
-               invite_state, invite_note, invite_requested_at, invite_closed_at, invite_answer_request_id
+               invite_state, invite_note, invite_requested_at, invite_closed_at, invite_answer_request_id,
+               attachment_removed_at
         """;
 
     // Every column of the poll carries a prefix, so MessageColumns stay unambiguous without qualifying them.

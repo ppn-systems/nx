@@ -462,7 +462,7 @@ internal sealed class RoomTimelines(KeptMessages kept)
 
         for (int i = 0; i < changes.Count; i++)
         {
-            if (at.TryGetValue(changes[i].MessageId, out int index) && changes[i].ModSeq > rows[index].ModSeq)
+            if (at.TryGetValue(changes[i].MessageId, out int index) && RoomLoad.IsNewer(changes[i], rows[index]))
             {
                 rows[index] = changes[i].KeepingPoll(rows[index]).KeepingPicture(rows[index]);
             }
@@ -740,9 +740,10 @@ internal sealed class RoomTimelines(KeptMessages kept)
             m.MessageId == message.MessageId
             || (message.ClientMessageId != Guid.Empty && m.ClientMessageId == message.ClientMessageId));
 
-        // Edit/recall snapshots carry the message's ModSeq; an older snapshot (late push, old delta page) must never overwrite a newer one,
-        // so a recall can never be resurrected by a late "edited" snapshot.
-        bool isStale = existingIdx >= 0 && message.ModSeq > 0 && list[existingIdx].ModSeq > message.ModSeq;
+        // Edit/recall snapshots carry the message's change number; an older snapshot (late push, old delta page) must never overwrite a
+        // newer one, so neither a recall nor a removed file is undone by a late push. A row without a number is this device's own
+        // and may always take its place.
+        bool isStale = existingIdx >= 0 && (message.ModSeq > 0 || message.ChangeSeq > 0) && RoomLoad.IsNewer(list[existingIdx], message);
 
         if (existingIdx >= 0)
         {

@@ -173,7 +173,8 @@ public sealed record DataSubjectExportGroupMessage(
     string AttachmentFileName,
     string AttachmentContentType,
     long AttachmentSizeBytes,
-    IReadOnlyList<string> PollOptions);
+    IReadOnlyList<string> PollOptions,
+    DateTimeOffset? AttachmentRemovedAt = null);
 
 /// <summary>One outbound @mention addressing a group sender: where it sits in a message. Never carries text or other people's ids.</summary>
 public sealed record DataSubjectExportGroupMention(

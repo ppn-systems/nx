@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Contacts;
@@ -31,7 +32,9 @@ internal sealed class OmnichannelPushMapper(
     public bool TryMapMessage(ChannelMessageSnapshot push, [NotNullWhen(true)] out ChatMessageItem? item)
     {
         // The conversation event that follows adds the room, counts what is noted here and releases the message.
-        if (!channelRooms.TryGetOrHold(push, OmnichannelModelMapper.IsFromCustomer(push), out ConversationRoomItem? room))
+        // A message whose file an administrator removed is an old one that changed: never counted as new.
+        bool counts = OmnichannelModelMapper.IsFromCustomer(push) && push.RemovedFile == RemovedFileKind.None;
+        if (!channelRooms.TryGetOrHold(push, counts, out ConversationRoomItem? room))
         {
             item = null;
             return false;
@@ -39,7 +42,7 @@ internal sealed class OmnichannelPushMapper(
 
         IReadOnlyDictionary<Guid, string> names = memberDirectory.CachedNames();
         item = OmnichannelModelMapper.MapMessage(push, room, state.Account.MemberId, state.Account.DisplayName, names, loc);
-        if (item.RaisesUnread(room.Section) && channelRooms.NoteCustomerMessage(room.RoomId, item.RoomSeq) is { } counted)
+        if (counts && item.RaisesUnread(room.Section) && channelRooms.NoteCustomerMessage(room.RoomId, item.RoomSeq) is { } counted)
         {
             _ = channelRooms.PersistAsync(counted);
         }

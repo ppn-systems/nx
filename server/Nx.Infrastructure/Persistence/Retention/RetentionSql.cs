@@ -154,14 +154,14 @@ internal static class RetentionSql
     // One predicate for recall and purge.
     internal const string RecomputeMentionCounts = Chat.Messages.MessageMutationSql.RecomputeMentionCounts;
 
-    // Promotes Recalled chat attachments whose grace has passed to the PendingDelete queue; the existing delete step then removes the blob and the
+    // Promotes Recalled chat attachments and customer media whose grace has passed to the PendingDelete queue; the existing delete step then removes the blob and the
     // row only after IStoredObjectClient confirms. $2 = recalled-before cutoff, $3 = now, $4 = limit.
     internal const string QueueRecalledChatAttachments = $"""
         WITH due AS (
             SELECT s.id
             FROM storage_object s
             WHERE s.organization_id = $1::uuid
-              AND s.purpose = {StorageObjectPurposeChatAttachment}
+              AND s.purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
               AND s.status = {StorageObjectStatusRecalled}
               AND COALESCE(s.purge_requested_at, '-infinity'::timestamptz) <= $2::timestamptz
               AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = s.organization_id AND o.legal_hold)
@@ -169,7 +169,8 @@ internal static class RetentionSql
                       SELECT 1 FROM room r WHERE r.organization_id = s.organization_id AND r.id = s.room_id AND r.legal_hold))
               AND NOT EXISTS (SELECT 1 FROM message x WHERE x.organization_id = $1::uuid AND x.attachment_object_id = s.id
                                 AND x.attachment_removed_at IS NULL)
-              AND NOT EXISTS (SELECT 1 FROM omni_message o2 WHERE o2.organization_id = $1::uuid AND o2.attachment_object_id = s.id)
+              AND NOT EXISTS (SELECT 1 FROM omni_message o2 WHERE o2.organization_id = $1::uuid AND o2.attachment_object_id = s.id
+                                AND o2.attachment_removed_at IS NULL)
             ORDER BY s.purge_requested_at NULLS FIRST, s.id
             LIMIT $4::integer
             FOR UPDATE OF s SKIP LOCKED

@@ -2299,6 +2299,7 @@
   <data name="Audit_Detail_mediaKind" xml:space="preserve"><value>Kind of file filtered</value></data>
   <data name="Audit_Detail_senderId" xml:space="preserve"><value>Sender ID</value></data>
   <data name="Audit_Detail_roomId" xml:space="preserve"><value>Room or conversation ID</value></data>
+  <data name="Audit_Detail_contactId" xml:space="preserve"><value>Customer ID</value></data>
   <data name="Audit_Detail_fromUnixMs" xml:space="preserve"><value>From</value></data>
   <data name="Audit_Detail_toUnixMs" xml:space="preserve"><value>Before</value></data>
   <data name="Audit_Detail_minSizeBytes" xml:space="preserve"><value>Smallest size</value></data>
