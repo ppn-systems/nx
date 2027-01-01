@@ -6,10 +6,12 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence;
 using Nx.Satellites.Runtime.Hosting;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 
 namespace Nx.Satellites.Runtime.Tests;
@@ -45,7 +47,7 @@ public sealed class ConnectorRunLoopTests
             },
             s_interval,
             time,
-            _ => { },
+            NullLogger.Instance,
             () => Task.CompletedTask);
 
         Task run = loop.RunAsync(cts.Token);
@@ -86,7 +88,7 @@ public sealed class ConnectorRunLoopTests
             },
             s_interval,
             time,
-            _ => { },
+            NullLogger.Instance,
             () => Task.CompletedTask);
 
         Task run = loop.RunAsync(cts.Token);
@@ -161,12 +163,48 @@ public sealed class ConnectorRunLoopTests
     [Fact]
     public void ListenerErrorObserver_ReportsOnlyTheExceptionTypeName()
     {
-        List<string> reported = [];
-        Action<Exception> observer = ConnectorRunLoop.ListenerErrorObserver(reported.Add);
+        CapturingLogger logger = new();
+        Action<Exception> observer = ConnectorRunLoop.ListenerErrorObserver(logger);
 
         observer(new InvalidOperationException("secret-detail"));
 
-        Assert.Equal(["InvalidOperationException"], reported);
+        Assert.Equal("Notification listener failed (InvalidOperationException); it reconnects with backoff.", Assert.Single(logger.Lines));
+    }
+
+    [Fact]
+    public void SweepStepFailed_NamesTheStepAndTheExceptionTypeOnly()
+    {
+        CapturingLogger logger = new();
+
+        ConnectorRunLoop.SweepStepFailed(logger, "restore", new InvalidOperationException("secret-detail"));
+
+        Assert.Equal("Sweep step restore failed (InvalidOperationException); the rest of the sweep continues.", Assert.Single(logger.Lines));
+    }
+
+    [Fact]
+    public async Task PeriodicSweepThatThrows_IsLoggedByTheLoop_WithItsTypeOnly()
+    {
+        FakeTimeProvider time = new();
+        using CancellationTokenSource cts = new();
+        CapturingLogger logger = new();
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
+        ConnectorRunLoop loop = new(
+            listener, ["c"], (_, _, _) => Task.CompletedTask, _ => throw new InvalidOperationException("secret-detail"), s_interval, time, logger, () => Task.CompletedTask);
+
+        Task run = loop.RunAsync(cts.Token);
+        time.Advance(s_interval);
+        long started = Stopwatch.GetTimestamp();
+        while (logger.Lines.Count == 0)
+        {
+            Assert.True(Stopwatch.GetElapsedTime(started) < s_wait, "Nothing was logged.");
+            await Task.Yield();
+        }
+
+        await cts.CancelAsync().ConfigureAwait(true);
+        await run.WaitAsync(s_wait).ConfigureAwait(true);
+        Assert.Equal("Sweep failed (InvalidOperationException).", logger.Lines[0]);
     }
 
     private ConnectorRunLoop Loop(FakeTimeProvider time, Func<Task> whenIdle)
@@ -174,6 +212,6 @@ public sealed class ConnectorRunLoopTests
         IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
         _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()));
-        return new ConnectorRunLoop(listener, ["c"], (_, _, _) => Task.CompletedTask, _ => Task.CompletedTask, s_interval, time, _ => { }, whenIdle);
+        return new ConnectorRunLoop(listener, ["c"], (_, _, _) => Task.CompletedTask, _ => Task.CompletedTask, s_interval, time, NullLogger.Instance, whenIdle);
     }
 }

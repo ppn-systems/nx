@@ -47,4 +47,16 @@ internal static partial class RuntimeLog
 
     [LoggerMessage(EventId = 5612, Level = LogLevel.Information, Message = "Connector command {CommandId} ({Kind}) finished as {State}.")]
     public static partial void CommandFailed(this ILogger logger, Guid commandId, ConnectorCommandKind kind, ConnectorCommandState state);
+
+    [LoggerMessage(EventId = 5613, Level = LogLevel.Warning, Message = "Sweep failed ({ErrorType}).")]
+    public static partial void SweepFailed(this ILogger logger, string errorType);
+
+    [LoggerMessage(EventId = 5614, Level = LogLevel.Warning, Message = "Sweep step {Stage} failed ({ErrorType}); the rest of the sweep continues.")]
+    public static partial void SweepItemFailed(this ILogger logger, string stage, string errorType);
+
+    [LoggerMessage(EventId = 5615, Level = LogLevel.Warning, Message = "Notification listener failed ({ErrorType}); it reconnects with backoff.")]
+    public static partial void ListenerFailed(this ILogger logger, string errorType);
+
+    [LoggerMessage(EventId = 5616, Level = LogLevel.Warning, Message = "Outbound delivery pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
+    public static partial void OutboundPumpFailed(this ILogger logger, Guid channelAccountId, string errorType);
 }

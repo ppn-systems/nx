@@ -8,7 +8,9 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Nx.Domain.Identifiers;
+using Nx.Satellites.Runtime.Internal;
 
 namespace Nx.Satellites.Runtime;
 
@@ -32,6 +34,15 @@ public sealed class AccountPassPump
         ArgumentNullException.ThrowIfNull(onFault);
         _pass = pass;
         _onFault = onFault;
+    }
+
+    /// <summary>A pump of the outbound passes of a connector: a failed pass is logged and later signals still run.</summary>
+    /// <param name="pass">One delivery pass for an account.</param>
+    /// <param name="logger">The connector's logger.</param>
+    public static AccountPassPump Outbound(Func<OrganizationId, Guid, CancellationToken, Task> pass, ILogger logger)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        return new AccountPassPump(pass, (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
     }
 
     /// <summary>Asks the account's pump to run a pass. Never awaits and never throws.</summary>

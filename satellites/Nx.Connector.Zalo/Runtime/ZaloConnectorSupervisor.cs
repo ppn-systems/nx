@@ -77,9 +77,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _sweepInterval = sweepInterval;
         _time = time;
         _logger = logger;
-        _dispatcher = new AccountPassPump(
-            sender.ProcessAccountAsync,
-            (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
+        _dispatcher = AccountPassPump.Outbound(sender.ProcessAccountAsync, logger);
 
         // Null when the marker kill switch is off: the marker channel is then not even listened to.
         // Push first, so a just-delivered local intent is not re-read as provider-newer by the pull of the same pass.
@@ -93,13 +91,6 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
                 },
                 (accountId, ex) => logger.MarkerPassFailed(accountId, ex.GetType().Name));
         registry.BecameSendable += this.OnBecameSendable;
-    }
-
-    /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
-    internal static Action<Exception> CreateListenerErrorObserver(ILogger logger)
-    {
-        ArgumentNullException.ThrowIfNull(logger);
-        return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
     internal AccountPassPump OutboundPump => _dispatcher;
@@ -118,7 +109,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             this.SweepAsync,
             _sweepInterval,
             _time,
-            ex => _logger.SweepFailed(ErrorDescription.Of(ex)),
+            _logger,
             this.WhenIdleAsync);
         try
         {
@@ -164,7 +155,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("commands", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "commands", ex);
             }
         }
 
@@ -192,7 +183,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         => ServedAccountStamp.RunAsync(
             served,
             _accounts.MarkChannelAccountsServedAsync,
-            ex => _logger.SweepItemFailed("served", ex.GetType().Name),
+            ex => ConnectorRunLoop.SweepStepFailed(_logger, "served", ex),
             ct);
 
     private async Task RestoreRuntimesAsync(CancellationToken ct)
@@ -250,7 +241,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("restore", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "restore", ex);
             }
         }
     }
@@ -278,7 +269,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("proxies", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "proxies", ex);
             }
         }
 
@@ -310,7 +301,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
             {
-                _logger.SweepItemFailed("proxies", ex.GetType().Name);
+                ConnectorRunLoop.SweepStepFailed(_logger, "proxies", ex);
             }
         }
     }
@@ -329,14 +320,14 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
         }
         else if (string.Equals(channel, NotificationChannels.Outbound, StringComparison.Ordinal)
-            && NotificationPayload.TryReadOutbound(payload, out _, out Guid accountId)
+            && NotificationPayload.TryReadAccount(payload, out _, out Guid accountId)
             && _registry.CanSend(accountId))
         {
             _dispatcher.Signal(organizationId, accountId, ct);
         }
         else if (_markerPump is not null
             && string.Equals(channel, NotificationChannels.Marker, StringComparison.Ordinal)
-            && NotificationPayload.TryReadOutbound(payload, out _, out Guid markerAccountId)
+            && NotificationPayload.TryReadAccount(payload, out _, out Guid markerAccountId)
             && _registry.IsManaged(markerAccountId))
         {
             _markerPump.Signal(organizationId, markerAccountId, ct);

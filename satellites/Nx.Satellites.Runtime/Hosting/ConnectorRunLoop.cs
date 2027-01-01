@@ -5,7 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
+using Nx.Satellites.Runtime.Internal;
 
 namespace Nx.Satellites.Runtime.Hosting;
 
@@ -21,7 +23,7 @@ public sealed class ConnectorRunLoop
     private readonly Func<CancellationToken, Task> _sweep;
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
-    private readonly Action<Exception> _onSweepFailure;
+    private readonly ILogger _logger;
     private readonly Func<Task> _whenIdle;
 
     /// <summary>Creates the loop.</summary>
@@ -32,7 +34,7 @@ public sealed class ConnectorRunLoop
         Func<CancellationToken, Task> sweep,
         TimeSpan sweepInterval,
         TimeProvider time,
-        Action<Exception> onSweepFailure,
+        ILogger logger,
         Func<Task> whenIdle)
     {
         ArgumentNullException.ThrowIfNull(listener);
@@ -40,7 +42,7 @@ public sealed class ConnectorRunLoop
         ArgumentNullException.ThrowIfNull(onNotification);
         ArgumentNullException.ThrowIfNull(sweep);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(onSweepFailure);
+        ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(whenIdle);
         _listener = listener;
         _channels = channels;
@@ -48,15 +50,26 @@ public sealed class ConnectorRunLoop
         _sweep = sweep;
         _sweepInterval = sweepInterval;
         _time = time;
-        _onSweepFailure = onSweepFailure;
+        _logger = logger;
         _whenIdle = whenIdle;
     }
 
-    /// <summary>Observer for listener failures: reports the exception type name only.</summary>
-    public static Action<Exception> ListenerErrorObserver(Action<string> report)
+    /// <summary>Observer for the notification listener's failures: logs the exception type name only.</summary>
+    public static Action<Exception> ListenerErrorObserver(ILogger logger)
     {
-        ArgumentNullException.ThrowIfNull(report);
-        return ex => report(ex.GetType().Name);
+        ArgumentNullException.ThrowIfNull(logger);
+        return ex => logger.ListenerFailed(ex.GetType().Name);
+    }
+
+    /// <summary>Logs that one step of a connector's sweep failed while the rest goes on: the exception type name only.</summary>
+    /// <param name="logger">The connector's logger.</param>
+    /// <param name="step">A fixed word naming the step.</param>
+    /// <param name="failure">What the step threw.</param>
+    public static void SweepStepFailed(ILogger logger, string step, Exception failure)
+    {
+        ArgumentNullException.ThrowIfNull(logger);
+        ArgumentNullException.ThrowIfNull(failure);
+        logger.SweepItemFailed(step, failure.GetType().Name);
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits up to <see cref="ShutdownTiming.RunBudget"/> for running work.</summary>
@@ -77,7 +90,7 @@ public sealed class ConnectorRunLoop
         }
 
         Task listen = _listener.RunAsync(_channels, _onNotification, SweepAloneAsync, ct);
-        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, SweepAloneAsync, _onSweepFailure, ct);
+        Task periodic = PeriodicSweep.RunAsync(_sweepInterval, _time, SweepAloneAsync, ex => _logger.SweepFailed(ErrorDescription.Of(ex)), ct);
         try
         {
             await Task.WhenAll(listen, periodic).ConfigureAwait(false);

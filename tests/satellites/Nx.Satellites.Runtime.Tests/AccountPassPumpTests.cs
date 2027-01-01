@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 
 namespace Nx.Satellites.Runtime.Tests;
@@ -94,6 +95,19 @@ public sealed class AccountPassPumpTests
         await pump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         Assert.Equal(0, faults);
+    }
+
+    [Fact]
+    public async Task Outbound_PassThrows_LogsTheAccountAndTheErrorTypeOnly()
+    {
+        CapturingLogger logger = new();
+        AccountPassPump pump = AccountPassPump.Outbound(static (_, _, _) => throw new InvalidOperationException("provider text"), logger);
+        Guid account = Guid.CreateVersion7();
+
+        pump.Signal(s_organization, account, CancellationToken.None);
+        await pump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+
+        Assert.Equal($"Outbound delivery pass for account {account} failed (InvalidOperationException); later signals still run.", Assert.Single(logger.Lines));
     }
 
     [Fact]

@@ -81,7 +81,7 @@ public static class Program
             PostgresMediaObjectStore mediaObjects = new(dataSource);
             PostgresContactAvatarStore contactAvatars = new(dataSource);
             using SessionMaterialProtector protector = new(options.SecretKey);
-            PostgresNotificationListener listener = new(options.ConnectionString, errorObserver: ZaloConnectorSupervisor.CreateListenerErrorObserver(logger));
+            PostgresNotificationListener listener = new(options.ConnectionString, errorObserver: ConnectorRunLoop.ListenerErrorObserver(logger));
             ZaloUidLeases leases = new(dataSource);
             await using (leases.ConfigureAwait(false))
             {

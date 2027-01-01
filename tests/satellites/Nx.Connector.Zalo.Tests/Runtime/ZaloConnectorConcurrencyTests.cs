@@ -397,7 +397,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
     {
         RecordingLogger logger = new();
 
-        ZaloConnectorSupervisor.CreateListenerErrorObserver(logger)(new InvalidOperationException("CANARY-text-+84-912-345-678"));
+        ConnectorRunLoop.ListenerErrorObserver(logger)(new InvalidOperationException("CANARY-text-+84-912-345-678"));
 
         RecordingLogger.Entry entry = Assert.Single(logger.Entries);
         Assert.Contains("InvalidOperationException", entry.Message, StringComparison.Ordinal);
