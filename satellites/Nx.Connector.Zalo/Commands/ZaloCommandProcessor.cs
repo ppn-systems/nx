@@ -8,6 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
@@ -17,7 +18,6 @@ using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime;
 
@@ -171,7 +171,7 @@ internal sealed class ZaloCommandProcessor
         catch (Exception ex)
         {
             _logger.CommandCrashed(ErrorDescription.Of(ex), command.Id);
-            await _results.TryFinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "internal_error")).ConfigureAwait(false);
+            await _results.TryFinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.InternalError)).ConfigureAwait(false);
         }
         finally
         {
@@ -225,5 +225,5 @@ internal sealed class ZaloCommandProcessor
         };
 
     private Task UnsupportedAsync(ConnectorCommandRecord command)
-        => _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "unsupported_command"));
+        => _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.UnsupportedCommand));
 }

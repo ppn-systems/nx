@@ -30,7 +30,8 @@ A feature that talks to the server passes through these, and the build breaks if
 ## Strings
 
 - Add every key to both `ui/Nx.UI.Core/Resources/Strings.resx` (Vietnamese, the default) and `Strings.en.resx`, with the same placeholders. `LocalizationResxTests` checks parity.
-- For use from AXAML add the property to `ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs`, in the form of its neighbours, and bind to it. A missing key does not fail anything; the key text is shown. Check the screen or a test.
+- The build writes a property of `LocalizationService` for every key (`ui/Nx.UI.Core/LocalizationStrings.targets`): bind to it from AXAML and write no property by hand. Only a property that formats is hand-written in `LocalizationService.cs` and removed in the targets file.
+- `Get` and `Format` take the key as a string, and a missing key shows the key. `LocalizationKeyGuardTests` checks literal keys; a key made at run time needs its own check, and its family a rule in `DeadMemberAllowList.AllowsByRule`, or the dead-member guard reports the properties.
 - No Vietnamese or English literal in `.axaml` or view-model code.
 - User-facing text contains no technical words (Nalix, WebSocket, TOFU, key algorithm names and the like). A test enforces the word list.
 

@@ -3,12 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Polls;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -103,7 +102,17 @@ public sealed class ChannelPollActionService : IChannelPollActionService
             return new VoteChannelPollResult(OpStatus.Invalid);
         }
 
-        string request = BuildRequest(conversationId, poll.ProviderPollId, message.Seq, poll.OptionIds, poll.OptionChosen, wish);
+        string request = JsonSerializer.Serialize(
+            new PollChoiceRequest
+            {
+                ConversationId = conversationId,
+                ProviderPollId = poll.ProviderPollId,
+                Seq = message.Seq,
+                OptionIds = poll.OptionIds,
+                Chosen = poll.OptionChosen,
+                Wish = wish,
+            },
+            ConnectorCommandJsonContext.Default.PollChoiceRequest);
         status = await this
             .ReserveAsync(context, caller, clientRequestId, ChannelPollActionKind.Vote, message, request, version, ct)
             .ConfigureAwait(false);
@@ -142,7 +151,9 @@ public sealed class ChannelPollActionService : IChannelPollActionService
             return OpStatus.Forbidden;
         }
 
-        string request = BuildRequest(conversationId, poll.ProviderPollId, message.Seq, [], [], []);
+        string request = JsonSerializer.Serialize(
+            new PollChoiceRequest { ConversationId = conversationId, ProviderPollId = poll.ProviderPollId, Seq = message.Seq },
+            ConnectorCommandJsonContext.Default.PollChoiceRequest);
         return await this
             .ReserveAsync(context, caller, clientRequestId, ChannelPollActionKind.End, message, request, expectedVersion: null, ct)
             .ConfigureAwait(false);
@@ -170,7 +181,17 @@ public sealed class ChannelPollActionService : IChannelPollActionService
             return OpStatus.Invalid;
         }
 
-        string request = BuildCreateRequest(conversationId, caller.Conversation.ProviderThreadId, draft, multiple, anonymous);
+        string request = JsonSerializer.Serialize(
+            new PollCreateRequest
+            {
+                ConversationId = conversationId,
+                ThreadId = caller.Conversation.ProviderThreadId,
+                Question = draft.Question,
+                Options = draft.Options,
+                Multiple = multiple,
+                Anonymous = anonymous,
+            },
+            ConnectorCommandJsonContext.Default.PollCreateRequest);
         return await this
             .ReserveAsync(context, caller, clientRequestId, ChannelPollActionKind.Create, message: null, request, expectedVersion: null, ct)
             .ConfigureAwait(false);
@@ -340,7 +361,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
                 },
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = request,
+                PayloadJson = request,
                 ExpiresAt = now + ChannelPollActionPolicy.CommandLifetime,
             },
             Audit(context, ActionOf(kind), caller, kind, id, message?.Id, now),
@@ -394,72 +415,6 @@ public sealed class ChannelPollActionService : IChannelPollActionService
             detailJson: AuditDetail.ChannelPollAction((byte)kind, caller.Conversation.Id, requestId, messageId, refusal),
             targetKind: AuditTargetKind.ChannelAccount,
             targetId: caller.Account.Id);
-
-    // The connector reads these as PollActionRequest. Written by hand: no reflection serializer.
-    private static string BuildRequest(
-        Guid conversationId,
-        long providerPollId,
-        long seq,
-        IReadOnlyList<long> optionIds,
-        IReadOnlyList<bool> chosen,
-        IReadOnlyList<long> wish)
-        => Write(writer =>
-        {
-            writer.WriteString("conversationId", conversationId);
-            writer.WriteNumber("providerPollId", providerPollId);
-            writer.WriteNumber("seq", seq);
-            writer.WriteStartArray("optionIds");
-            foreach (long id in optionIds)
-            {
-                writer.WriteNumberValue(id);
-            }
-
-            writer.WriteEndArray();
-            writer.WriteStartArray("chosen");
-            foreach (bool mine in chosen)
-            {
-                writer.WriteBooleanValue(mine);
-            }
-
-            writer.WriteEndArray();
-            writer.WriteStartArray("wish");
-            foreach (long id in wish)
-            {
-                writer.WriteNumberValue(id);
-            }
-
-            writer.WriteEndArray();
-        });
-
-    private static string BuildCreateRequest(Guid conversationId, string threadId, ChannelPollDraft draft, bool multiple, bool anonymous)
-        => Write(writer =>
-        {
-            writer.WriteString("conversationId", conversationId);
-            writer.WriteString("threadId", threadId);
-            writer.WriteString("question", draft.Question);
-            writer.WriteStartArray("options");
-            foreach (string option in draft.Options)
-            {
-                writer.WriteStringValue(option);
-            }
-
-            writer.WriteEndArray();
-            writer.WriteBoolean("multiple", multiple);
-            writer.WriteBoolean("anonymous", anonymous);
-        });
-
-    private static string Write(Action<Utf8JsonWriter> body)
-    {
-        using MemoryStream buffer = new();
-        using (Utf8JsonWriter writer = new(buffer))
-        {
-            writer.WriteStartObject();
-            body(writer);
-            writer.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-    }
 
     private sealed record Caller(ConversationRecord Conversation, ChannelAccountRecord Account);
 }

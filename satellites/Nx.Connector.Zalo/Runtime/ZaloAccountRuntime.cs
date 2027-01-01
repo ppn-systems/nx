@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Internal;
@@ -284,7 +285,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
 
                 // It returns normally on a terminal status (already recorded by OnStatus), when that event was lost, or
                 // when the silence limit cancelled it.
-                fault = lost.IsCancellationRequested || _proxyRefused.IsCancellationRequested ? ZaloProxyUnavailableException.Reason
+                fault = lost.IsCancellationRequested || _proxyRefused.IsCancellationRequested ? ConnectorCommandReasons.ProxyUnavailable
                     : _silence.IsCancellationRequested ? this.SilentListenerFault()
                     : "listener_stopped";
             }
@@ -299,7 +300,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
         catch (OperationCanceledException) when (_proxy is { Lost.IsCancellationRequested: true } || _proxyRefused.IsCancellationRequested)
         {
-            fault = ZaloProxyUnavailableException.Reason;
+            fault = ConnectorCommandReasons.ProxyUnavailable;
         }
         catch (OperationCanceledException) when (_silence.IsCancellationRequested)
         {
@@ -307,7 +308,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
         catch (ZaloProxyUnavailableException)
         {
-            fault = ZaloProxyUnavailableException.Reason;
+            fault = ConnectorCommandReasons.ProxyUnavailable;
         }
         catch (Exception ex)
         {
@@ -321,7 +322,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 {
                     _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
                     fault = _proxy is not null && ZaloProxyUnavailableException.IsTransportFailure(ex)
-                        ? ZaloProxyUnavailableException.Reason
+                        ? ConnectorCommandReasons.ProxyUnavailable
                         : faultReason;
                 }
             }
@@ -646,7 +647,7 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         return proxy.Address is { } address
             && await ZaloProxyProbe.RunAsync(proxy.Kind, address, proxy.Credential, ct).ConfigureAwait(false) == EgressProxyCheckOutcome.Works
                 ? "reconnecting"
-                : ZaloProxyUnavailableException.Reason;
+                : ConnectorCommandReasons.ProxyUnavailable;
     }
 
     // False when the failed write must not be tried again: a newer status supersedes it, or the run is ending.

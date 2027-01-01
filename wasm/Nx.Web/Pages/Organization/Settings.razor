@@ -7,14 +7,21 @@
 @inject IJSRuntime Js
 @inject IStringLocalizer<Strings> L
 
-<div class="page-header">
-    <h1>@L["Nav_Settings"]</h1>
-</div>
+<FoldGroup>
+<Head Context="foldAll">
+    <div class="page-header">
+        <h1>@L["Nav_Settings"]</h1>
+        @if (foldAll is not null)
+        {
+            <div class="page-header__actions">@foldAll</div>
+        }
+    </div>
+</Head>
+<ChildContent>
 
 <NavigationLock ConfirmExternalNavigation="LeavingLosesInput" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
 
 <form id="settings-form" class="stack form-column" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate autocomplete="off">
-    <FoldGroup>
     @if (_screen.CanManage)
     {
         <Fold Kind="settings.identity" Title="@L["Settings_Section_Identity"]" TitleId="settings-identity-title" Class="stack stack--sm"
@@ -128,7 +135,6 @@
             <ListState IsLoading="_rules.LoadErrorKey is null" SkeletonRows="3" ErrorKey="@_rules.LoadErrorKey" OnRetry="() => _rules.LoadAsync()" />
         }
     </Fold>
-    </FoldGroup>
 
     @if (ShowsSaveBar)
     {
@@ -166,6 +172,8 @@
     <ConfirmDialog Title="@L["SignInRules_Confirm_Title"]" Message="@WarningText()" ConfirmId="sr-confirm"
                    ConfirmText="@L["Common_Save"]" IsBusy="Saving" OnConfirm="SendAsync" OnCancel="_rules.Cancel" />
 }
+</ChildContent>
+</FoldGroup>
 
 @code {
     private OrganizationSettingsScreen _screen = default!;

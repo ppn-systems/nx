@@ -240,7 +240,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _stageCatalog.Changed += this.ReadRowsOnArchivedStep;
         _customerMarks = new CustomerListMarks(_stageCatalog, _loc, _time, _dispatcher.Post, () => this.ConversationList.Conversations, _cache.FindRoom);
         this.ConversationList.CustomerMarks = _customerMarks;
-        HashSet<Guid> customerWrites = [];
+        CustomerWrites customerWrites = new();
         this.CustomerCare = new CustomerCareViewModel(
             _session,
             _dispatcher,

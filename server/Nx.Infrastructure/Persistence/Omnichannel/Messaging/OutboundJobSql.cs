@@ -259,7 +259,7 @@ internal static class OutboundJobSql
 
     // Ids only, the same shape as nx_omni_notify_outbound, so the connector claims the text part now instead of at the next sweep.
     internal const string NotifyPendingTextPart = $"""
-        SELECT pg_notify('nx_omni_outbound', organization_id::text || ':' || id::text || ':' || channel_account_id::text)
+        SELECT pg_notify('{NotificationChannels.Outbound}', organization_id::text || ':' || id::text || ':' || channel_account_id::text)
         FROM omni_outbound_job
         WHERE organization_id = $1 AND message_id = $2 AND kind = {OutboundJobKindSend} AND part = 2
           AND state = {OutboundJobStatePending};
