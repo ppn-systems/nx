@@ -70,7 +70,7 @@ public sealed class CustomerColumnViewModel : CustomerBoardColumnViewModel
     /// <inheritdoc />
     public override CustomerRowsScreen Waiting => this.Screen;
 
-    /// <summary>The step; empty for the list without a step filter.</summary>
+    /// <summary>The stage; empty for the list without a step filter.</summary>
     public Guid StageId { get; internal set; }
 
     /// <summary>The cards, in the server's order.</summary>
@@ -88,17 +88,17 @@ public sealed class CustomerColumnViewModel : CustomerBoardColumnViewModel
     }
 }
 
-/// <summary>A card and the step it is to stand on.</summary>
+/// <summary>A card and the stage it is to stand on.</summary>
 /// <param name="Row">The card.</param>
-/// <param name="StageId">The step.</param>
-public sealed record CustomerMove(CustomerRowViewModel Row, Guid StageId);
+/// <param name="StageId">The stage.</param>
+public sealed record DealMoveRequest(CustomerRowViewModel Row, Guid StageId);
 
 /// <summary>A card and the way its deal is to end.</summary>
 /// <param name="Row">The card.</param>
 /// <param name="Outcome">Won or lost.</param>
-public sealed record CustomerClose(CustomerRowViewModel Row, DealOutcome Outcome);
+public sealed record DealCloseRequest(CustomerRowViewModel Row, DealOutcome Outcome);
 
-/// <summary>A closed deal to open again, and the step it was put on.</summary>
+/// <summary>A closed deal to open again, and the stage it was put on.</summary>
 /// <param name="Card">The card of the closed deal.</param>
-/// <param name="StageId">The step; empty = wherever reopening puts it.</param>
-public sealed record CustomerReopen(CustomerDealCardViewModel Card, Guid StageId);
+/// <param name="StageId">The stage; empty = wherever reopening puts it.</param>
+public sealed record DealReopenRequest(CustomerDealCardViewModel Card, Guid StageId);

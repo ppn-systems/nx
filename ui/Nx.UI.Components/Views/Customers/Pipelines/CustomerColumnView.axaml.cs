@@ -140,7 +140,7 @@ public partial class CustomerColumnView : UserControl
             return;
         }
 
-        workspace.Customers.MoveToCommand.Execute(new CustomerMove(row, step.StageId));
+        workspace.Customers.MoveToCommand.Execute(new DealMoveRequest(row, step.StageId));
         Dispatcher.UIThread.Post(
             () =>
             {
@@ -153,14 +153,14 @@ public partial class CustomerColumnView : UserControl
 
     private void Close(CustomerRowViewModel row, CustomerBoardColumnViewModel column)
     {
-        if (column is CustomerClosedColumnViewModel closed)
+        if (column is ClosedDealsColumnViewModel closed)
         {
-            this.Workspace?.Customers.CloseCardCommand.Execute(new CustomerClose(row, closed.Outcome));
+            this.Workspace?.Customers.CloseCardCommand.Execute(new DealCloseRequest(row, closed.Outcome));
         }
     }
 
     private bool CanDrag(object item)
-        => this.ShowsStep && item is CustomerRowViewModel { HasStep: true } && this.Workspace is { Customers.CanMove: true };
+        => this.ShowsStep && item is CustomerRowViewModel { HasStage: true } && this.Workspace is { Customers.CanMove: true };
 
     private void Drop(object item, CustomerBoardColumnViewModel column)
     {
@@ -171,7 +171,7 @@ public partial class CustomerColumnView : UserControl
 
         if (column is CustomerColumnViewModel step)
         {
-            this.Workspace?.Customers.MoveToCommand.Execute(new CustomerMove(row, step.StageId));
+            this.Workspace?.Customers.MoveToCommand.Execute(new DealMoveRequest(row, step.StageId));
         }
         else
         {
@@ -213,7 +213,7 @@ public partial class CustomerColumnView : UserControl
             entries.Add(new MenuItem { Header = workspace.Customers.RescheduleText, Command = workspace.Customers.RescheduleCommand, CommandParameter = row });
         }
 
-        if (this.ShowsStep && row.HasStep && workspace.Customers.CanMove)
+        if (this.ShowsStep && row.HasStage && workspace.Customers.CanMove)
         {
             entries.AddRange(workspace.Customers.BoardColumns.Where(c => !ReferenceEquals(c, this.DataContext)).Select(c => new MenuItem
             {
@@ -229,7 +229,7 @@ public partial class CustomerColumnView : UserControl
                     {
                         Header = PipelineMenus.Text(t.Name),
                         Command = workspace.Customers.MoveToCommand,
-                        CommandParameter = new CustomerMove(row, t.StageId),
+                        CommandParameter = new DealMoveRequest(row, t.StageId),
                     }).ToList(),
                 });
             }

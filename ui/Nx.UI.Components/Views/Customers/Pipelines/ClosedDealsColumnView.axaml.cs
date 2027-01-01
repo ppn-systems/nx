@@ -19,14 +19,14 @@ namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>
 /// The deals won, or lost, in the last days. A tap or Enter opens the record. A card opens again by dragging it onto a
-/// step, from its menu, or by Ctrl with the left arrow.
+/// stage, from its menu, or by Ctrl with the left arrow.
 /// </summary>
-public partial class CustomerClosedColumnView : UserControl
+public partial class ClosedDealsColumnView : UserControl
 {
     private readonly CardDrag _drag;
 
     /// <summary>Creates the view.</summary>
-    public CustomerClosedColumnView()
+    public ClosedDealsColumnView()
     {
         this.InitializeComponent();
         CardList.TemplateApplied += this.OnListTemplateApplied;
@@ -39,7 +39,7 @@ public partial class CustomerClosedColumnView : UserControl
 
     /// <summary>True where a line above already names the column and its count; the period is still said.</summary>
     public static readonly StyledProperty<bool> HidesHeaderProperty =
-        AvaloniaProperty.Register<CustomerClosedColumnView, bool>(nameof(HidesHeader));
+        AvaloniaProperty.Register<ClosedDealsColumnView, bool>(nameof(HidesHeader));
 
     /// <summary>True where a line above already names the column and its count; the period is still said.</summary>
     public bool HidesHeader
@@ -72,7 +72,7 @@ public partial class CustomerClosedColumnView : UserControl
         // The next page of this column is asked for at its end.
         _ = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer")?.SetValue(
             ScrollEndBehavior.CommandProperty,
-            new RelayCommand(() => this.Workspace?.Customers.LoadMoreCommand.Execute(this.DataContext as CustomerClosedColumnViewModel)));
+            new RelayCommand(() => this.Workspace?.Customers.LoadMoreCommand.Execute(this.DataContext as ClosedDealsColumnViewModel)));
     }
 
     private void OnTapped(object? sender, TappedEventArgs e)
@@ -96,7 +96,7 @@ public partial class CustomerClosedColumnView : UserControl
             workspace.Customers.OpenCardCommand.Execute(card);
         }
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.Left
-            && this.DataContext is CustomerClosedColumnViewModel column)
+            && this.DataContext is ClosedDealsColumnViewModel column)
         {
             // Onto the column before: from one outcome to the other there is nothing to do.
             int at = workspace.Customers.BoardColumns.IndexOf(column);
@@ -112,7 +112,7 @@ public partial class CustomerClosedColumnView : UserControl
     {
         if (item is CustomerDealCardViewModel card && column is CustomerColumnViewModel step)
         {
-            this.Workspace?.Customers.ReopenCardCommand.Execute(new CustomerReopen(card, step.StageId));
+            this.Workspace?.Customers.ReopenCardCommand.Execute(new DealReopenRequest(card, step.StageId));
         }
     }
 
@@ -141,14 +141,14 @@ public partial class CustomerClosedColumnView : UserControl
             {
                 Header = workspace.Customers.ReopenText,
                 Command = workspace.Customers.ReopenCardCommand,
-                CommandParameter = new CustomerReopen(card, Guid.Empty),
+                CommandParameter = new DealReopenRequest(card, Guid.Empty),
             },
         ];
         entries.AddRange(workspace.Customers.Columns.Select(c => new MenuItem
         {
             Header = workspace.Customers.MoveToText(c),
             Command = workspace.Customers.ReopenCardCommand,
-            CommandParameter = new CustomerReopen(card, c.StageId),
+            CommandParameter = new DealReopenRequest(card, c.StageId),
         }));
 
         this.CardMenu?.Close();

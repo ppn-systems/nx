@@ -129,7 +129,7 @@ public sealed record NewCustomer(string Name, string Phone, byte BirthDay, byte 
 /// <summary>What became of an add.</summary>
 /// <param name="Status">Outcome.</param>
 /// <param name="ContactId">The new customer, or with <see cref="OpStatus.Conflict"/> the holder of the number the member may see.</param>
-public sealed record CustomerAdded(OpStatus Status, Guid ContactId);
+public sealed record CustomerAddOutcome(OpStatus Status, Guid ContactId);
 
 /// <summary>The name and the full phone of a customer.</summary>
 /// <param name="Status">Outcome.</param>

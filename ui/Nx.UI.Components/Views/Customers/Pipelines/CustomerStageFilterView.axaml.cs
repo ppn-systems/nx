@@ -6,8 +6,8 @@ using Avalonia.Controls;
 namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>The filters of the CRM's board and list.</summary>
-public sealed partial class CustomerStepFilterView : UserControl
+public sealed partial class CustomerStageFilterView : UserControl
 {
-    /// <summary>Initializes a new <see cref="CustomerStepFilterView"/>.</summary>
-    public CustomerStepFilterView() => this.InitializeComponent();
+    /// <summary>Initializes a new <see cref="CustomerStageFilterView"/>.</summary>
+    public CustomerStageFilterView() => this.InitializeComponent();
 }

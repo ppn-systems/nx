@@ -79,9 +79,9 @@ public sealed partial class CustomerDealCardViewModel : ObservableObject
 }
 
 /// <summary>A closing column: the deals won, or lost, in the last 30 days.</summary>
-public sealed class CustomerClosedColumnViewModel : CustomerBoardColumnViewModel
+public sealed class ClosedDealsColumnViewModel : CustomerBoardColumnViewModel
 {
-    internal CustomerClosedColumnViewModel(DealOutcome outcome, TimeProvider time, Action<Action> post)
+    internal ClosedDealsColumnViewModel(DealOutcome outcome, TimeProvider time, Action<Action> post)
     {
         this.Outcome = outcome;
         this.Screen = new(time, post);
@@ -102,7 +102,7 @@ public sealed class CustomerClosedColumnViewModel : CustomerBoardColumnViewModel
     /// <summary>The words that say which days are shown.</summary>
     public string PeriodText { get; internal set; } = string.Empty;
 
-    internal CustomerClosedKey? Next { get; set; }
+    internal ClosedDealKey? Next { get; set; }
 
     internal void Forget()
     {
@@ -127,7 +127,7 @@ internal sealed class CustomerClosedDealsViewModel
     private readonly Func<Guid, ConversationRoomItem?> _room;
     private readonly Action<Guid, Action<byte[]>> _requestAvatar;
     private readonly Action _changed;
-    private readonly HashSet<CustomerClosedColumnViewModel> _stale = [];
+    private readonly HashSet<ClosedDealsColumnViewModel> _stale = [];
 
     // What was pushed about a deal, numbered, so that an older read cannot put it back.
     private readonly Dictionary<Guid, (CustomerDeal Deal, long Sequence)> _pushed = [];
@@ -158,11 +158,11 @@ internal sealed class CustomerClosedDealsViewModel
         this.Lost.Screen.Changed += changed;
     }
 
-    public CustomerClosedColumnViewModel Won { get; }
+    public ClosedDealsColumnViewModel Won { get; }
 
-    public CustomerClosedColumnViewModel Lost { get; }
+    public ClosedDealsColumnViewModel Lost { get; }
 
-    public IReadOnlyList<CustomerClosedColumnViewModel> Columns => [this.Won, this.Lost];
+    public IReadOnlyList<ClosedDealsColumnViewModel> Columns => [this.Won, this.Lost];
 
     public CustomerDealCardViewModel? Find(Guid dealId)
         => this.Columns.SelectMany(static c => c.Cards).FirstOrDefault(c => c.DealId == dealId);
@@ -173,7 +173,7 @@ internal sealed class CustomerClosedDealsViewModel
         _open = true;
         _generation++;
         _stale.Clear();
-        foreach (CustomerClosedColumnViewModel column in this.Columns)
+        foreach (ClosedDealsColumnViewModel column in this.Columns)
         {
             column.LoadingMore = false;
         }
@@ -184,9 +184,9 @@ internal sealed class CustomerClosedDealsViewModel
     /// <summary>Reads again the columns a push may have put a deal into.</summary>
     public void ReadStale()
     {
-        CustomerClosedColumnViewModel[] stale = [.. _stale];
+        ClosedDealsColumnViewModel[] stale = [.. _stale];
         _stale.Clear();
-        foreach (CustomerClosedColumnViewModel column in stale)
+        foreach (ClosedDealsColumnViewModel column in stale)
         {
             _ = this.ReadAsync(column, keepTail: true);
         }
@@ -199,7 +199,7 @@ internal sealed class CustomerClosedDealsViewModel
         _generation++;
         _stale.Clear();
         _pushed.Clear();
-        foreach (CustomerClosedColumnViewModel column in this.Columns)
+        foreach (ClosedDealsColumnViewModel column in this.Columns)
         {
             column.StopReading();
             column.Screen.Stop();
@@ -209,7 +209,7 @@ internal sealed class CustomerClosedDealsViewModel
     /// <summary>A failure, a lock: the cards of an older question go, and nothing waits.</summary>
     public void StopWaiting()
     {
-        foreach (CustomerClosedColumnViewModel column in this.Columns)
+        foreach (ClosedDealsColumnViewModel column in this.Columns)
         {
             column.Screen.Stop();
         }
@@ -221,7 +221,7 @@ internal sealed class CustomerClosedDealsViewModel
         _generation++;
         _stale.Clear();
         _pushed.Clear();
-        foreach (CustomerClosedColumnViewModel column in this.Columns)
+        foreach (ClosedDealsColumnViewModel column in this.Columns)
         {
             if (keep)
             {
@@ -244,7 +244,7 @@ internal sealed class CustomerClosedDealsViewModel
     public void OnConversationGone(Guid conversationId)
     {
         // An answer under way may still hold the conversation.
-        foreach (CustomerClosedColumnViewModel column in this.Columns)
+        foreach (ClosedDealsColumnViewModel column in this.Columns)
         {
             column.Screen.RemoveOld(c => c.ConversationId == conversationId);
             foreach (CustomerDealCardViewModel card in column.Cards.Where(c => c.ConversationId == conversationId).ToArray())
@@ -266,7 +266,7 @@ internal sealed class CustomerClosedDealsViewModel
             _pushed[deal.DealId] = (deal, ++_sequence);
         }
 
-        CustomerClosedColumnViewModel? home = deal.Outcome == DealOutcome.Open || deal.LostReason == DealLostReason.Merged
+        ClosedDealsColumnViewModel? home = deal.Outcome == DealOutcome.Open || deal.LostReason == DealLostReason.Merged
             ? null
             : deal.Outcome == DealOutcome.Won ? this.Won : this.Lost;
         if (this.Find(deal.DealId) is { } card)
@@ -276,7 +276,7 @@ internal sealed class CustomerClosedDealsViewModel
                 return false;
             }
 
-            CustomerClosedColumnViewModel held = this.Columns.First(c => c.Cards.Contains(card));
+            ClosedDealsColumnViewModel held = this.Columns.First(c => c.Cards.Contains(card));
             if (ReferenceEquals(held, home))
             {
                 card.Deal = deal;
@@ -296,7 +296,7 @@ internal sealed class CustomerClosedDealsViewModel
         return true;
     }
 
-    public async Task LoadMoreAsync(CustomerClosedColumnViewModel column)
+    public async Task LoadMoreAsync(ClosedDealsColumnViewModel column)
     {
         if (!_open || column.Reading || column.LoadingMore || column.Next is null || column.Failure is not null)
         {
@@ -306,7 +306,7 @@ internal sealed class CustomerClosedDealsViewModel
         column.LoadingMore = true;
         int generation = _generation;
         long since = _sequence;
-        CustomerClosedPage page = await this.ReadPageAsync(column.Outcome, column.Next).ConfigureAwait(true);
+        ClosedDealPage page = await this.ReadPageAsync(column.Outcome, column.Next).ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
@@ -336,7 +336,7 @@ internal sealed class CustomerClosedDealsViewModel
     {
         this.Won.Name = _loc.Get("CareWon");
         this.Lost.Name = _loc.Get("CareLost");
-        foreach (CustomerClosedColumnViewModel column in this.Columns)
+        foreach (ClosedDealsColumnViewModel column in this.Columns)
         {
             column.PeriodText = _loc.Get("CustomerClosedPeriod");
             foreach (CustomerDealCardViewModel card in column.Cards)
@@ -346,7 +346,7 @@ internal sealed class CustomerClosedDealsViewModel
         }
     }
 
-    private async Task ReadAsync(CustomerClosedColumnViewModel column, bool keepTail)
+    private async Task ReadAsync(ClosedDealsColumnViewModel column, bool keepTail)
     {
         column.Reading = true;
         if (!column.Loaded)
@@ -356,7 +356,7 @@ internal sealed class CustomerClosedDealsViewModel
 
         int generation = _generation;
         long since = _sequence;
-        CustomerClosedPage page = await this.ReadPageAsync(column.Outcome, after: null).ConfigureAwait(true);
+        ClosedDealPage page = await this.ReadPageAsync(column.Outcome, after: null).ConfigureAwait(true);
         if (generation != _generation)
         {
             return;
@@ -390,7 +390,7 @@ internal sealed class CustomerClosedDealsViewModel
     }
 
     // The cards of a page, the same objects as before, without those a later push took away.
-    private List<CustomerDealCardViewModel> Take(CustomerClosedColumnViewModel column, IReadOnlyList<CustomerListEntry> entries, long since)
+    private List<CustomerDealCardViewModel> Take(ClosedDealsColumnViewModel column, IReadOnlyList<CustomerListEntry> entries, long since)
     {
         List<CustomerDealCardViewModel> cards = [];
         foreach (CustomerListEntry entry in entries.Where(static e => e.Deal is not null))
@@ -441,11 +441,11 @@ internal sealed class CustomerClosedDealsViewModel
         card.AccessibleName = string.Join(", ", card.Name, _loc.Get(deal.Outcome == DealOutcome.Won ? "CareWon" : "CareLost"), card.DetailText);
     }
 
-    private Task<CustomerClosedPage> ReadPageAsync(DealOutcome outcome, CustomerClosedKey? after)
+    private Task<ClosedDealPage> ReadPageAsync(DealOutcome outcome, ClosedDealKey? after)
     {
         (Guid pipelineId, bool mine) = _scope();
         return SessionCallGuard.RunAsync(
-            () => _client!.LoadClosedDealsAsync(new CustomerClosedRequest(outcome, pipelineId, mine), after),
-            new CustomerClosedPage(OpStatus.Unavailable, [], null));
+            () => _client!.LoadClosedDealsAsync(new ClosedDealRequest(outcome, pipelineId, mine), after),
+            new ClosedDealPage(OpStatus.Unavailable, [], null));
     }
 }

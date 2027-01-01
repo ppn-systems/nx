@@ -57,9 +57,9 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
     public List<CustomerListEntry> Lost { get; } = [];
 
-    public Func<CustomerClosedRequest, CustomerClosedKey?, CustomerClosedPage>? ClosedPage { get; set; }
+    public Func<ClosedDealRequest, ClosedDealKey?, ClosedDealPage>? ClosedPage { get; set; }
 
-    public List<(CustomerClosedRequest Request, CustomerClosedKey? After)> ClosedRequests { get; } = [];
+    public List<(ClosedDealRequest Request, ClosedDealKey? After)> ClosedRequests { get; } = [];
 
     /// <summary>The totals of one pipeline, where they differ from <see cref="Totals"/>.</summary>
     public Dictionary<Guid, CustomerTotals> PipelineTotals { get; } = [];
@@ -225,7 +225,7 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     public Task<OpStatus> ReorderStagesAsync(IReadOnlyList<Guid> stageIds, CancellationToken ct = default)
         => Task.FromResult(this.Shape($"order stages {string.Join(' ', stageIds)}"));
 
-    public Task<CustomerClosedPage> LoadClosedDealsAsync(CustomerClosedRequest request, CustomerClosedKey? after, CancellationToken ct = default)
+    public Task<ClosedDealPage> LoadClosedDealsAsync(ClosedDealRequest request, ClosedDealKey? after, CancellationToken ct = default)
     {
         this.ClosedRequests.Add((request, after));
         return Task.FromResult(this.ClosedPage?.Invoke(request, after)
@@ -269,29 +269,29 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         return answer;
     }
 
-    public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
         => this.WriteAsync(
             pipelineId == Guid.Empty ? $"open {contactId} {conversationId}" : $"open {contactId} {conversationId} in {pipelineId}",
             () => new(
                 Guid.CreateVersion7(), contactId, this.Others.Find(p => p.PipelineId == pipelineId)?.Stages[0].StageId ?? New,
                 string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 1));
 
-    public Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
         => this.WriteAsync($"update {version} {need} {amount}", () => this.Find(dealId) with { Need = need, Amount = amount, Version = version + 1 });
 
-    public Task<CustomerDealWrite> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default)
         => this.WriteAsync($"move {version} {stageId}", () => this.Find(dealId) with { StageId = stageId, Version = version + 1 });
 
-    public Task<CustomerDealWrite> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default)
         => this.WriteAsync($"win {version} {amount}", () => this.Find(dealId) with { Outcome = DealOutcome.Won, Amount = amount, ClosedAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero), Version = version + 1 });
 
-    public Task<CustomerDealWrite> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
         => this.WriteAsync($"lose {version} {reason}", () => this.Find(dealId) with { Outcome = DealOutcome.Lost, LostReason = reason, ClosedAtUtc = new DateTimeOffset(2026, 12, 18, 13, 0, 0, TimeSpan.Zero), Version = version + 1 });
 
-    public Task<CustomerDealWrite> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
         => this.WriteAsync($"reopen {version}", () => this.Find(dealId) with { Outcome = DealOutcome.Open, LostReason = DealLostReason.None, ClosedAtUtc = null, Version = version + 1 });
 
-    public async Task<CustomerTaskWrite> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default)
+    public async Task<CustomerTaskWriteOutcome> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default)
     {
         this.Calls.Add($"set {conversationId}");
         this.Draft = draft;
@@ -303,38 +303,38 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
         if (this.Refusal != OpStatus.Ok)
         {
-            return new CustomerTaskWrite(this.Refusal, null);
+            return new CustomerTaskWriteOutcome(this.Refusal, null);
         }
 
         CustomerTask task = new(Guid.CreateVersion7(), ChannelVmContact, conversationId, draft.Kind, draft.Note, draft.DueAtUtc, 1, null);
         this.Tasks.Add(task);
-        return new CustomerTaskWrite(OpStatus.Ok, task);
+        return new CustomerTaskWriteOutcome(OpStatus.Ok, task);
     }
 
-    public Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
+    public Task<CustomerTaskWriteOutcome> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
     {
         this.Calls.Add($"set contact {contactId}");
         this.Draft = draft;
         if (this.Refusal != OpStatus.Ok)
         {
-            return Task.FromResult(new CustomerTaskWrite(this.Refusal, null));
+            return Task.FromResult(new CustomerTaskWriteOutcome(this.Refusal, null));
         }
 
         CustomerTask task = new(Guid.CreateVersion7(), contactId, Guid.Empty, draft.Kind, draft.Note, draft.DueAtUtc, 1, null);
         _ = this.Tasks.RemoveAll(t => t.ContactId == contactId && t.DoneAtUtc is null);
         this.Tasks.Add(task);
-        return Task.FromResult(new CustomerTaskWrite(OpStatus.Ok, task));
+        return Task.FromResult(new CustomerTaskWriteOutcome(OpStatus.Ok, task));
     }
 
     public Task<(OpStatus Status, string Name)> LoadCustomerNameAsync(Guid contactId, CancellationToken ct = default)
         => Task.FromResult((this.LoadStatus, this.LoadStatus == OpStatus.Ok ? this.Names.GetValueOrDefault(contactId, string.Empty) : string.Empty));
 
-    public async Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
+    public async Task<CustomerTaskWriteOutcome> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
     {
         this.Calls.Add($"finish {task.Version}");
         if (this.Refusal != OpStatus.Ok)
         {
-            return new CustomerTaskWrite(this.Refusal, null);
+            return new CustomerTaskWriteOutcome(this.Refusal, null);
         }
 
         _ = this.Tasks.RemoveAll(t => t.TaskId == task.TaskId);
@@ -345,7 +345,7 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
             await hold.Task.ConfigureAwait(true);
         }
 
-        return new CustomerTaskWrite(OpStatus.Ok, null);
+        return new CustomerTaskWriteOutcome(OpStatus.Ok, null);
     }
 
     public IDisposable SubscribeDealChanged(Action<CustomerDeal> onChanged)
@@ -381,7 +381,7 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
     private CustomerDeal Find(Guid dealId) => this.Deals.First(d => d.DealId == dealId);
 
-    private async Task<CustomerDealWrite> WriteAsync(string call, Func<CustomerDeal> apply)
+    private async Task<CustomerDealWriteOutcome> WriteAsync(string call, Func<CustomerDeal> apply)
     {
         this.Calls.Add(call);
         if (this.Hold is { } hold)
@@ -393,12 +393,12 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
         OpStatus refusal = this.Refusals.Count > 0 ? this.Refusals.Dequeue() : this.Refusal;
         if (refusal != OpStatus.Ok)
         {
-            return new CustomerDealWrite(refusal, this.Current);
+            return new CustomerDealWriteOutcome(refusal, this.Current);
         }
 
         CustomerDeal deal = apply();
         _ = this.Deals.RemoveAll(d => d.DealId == deal.DealId);
         this.Deals.Insert(0, deal);
-        return new CustomerDealWrite(OpStatus.Ok, deal);
+        return new CustomerDealWriteOutcome(OpStatus.Ok, deal);
     }
 }

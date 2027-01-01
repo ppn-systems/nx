@@ -402,7 +402,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
                 row.ContactId,
                 row.Data.ConversationId,
                 row.Name,
-                new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StepName, row.StepColorArgb, row.HasStep));
+                new(row.Initials, row.ColorIndex, row.AvatarBytes, row.ChannelBadgeText, row.StageCaption, row.StageColorArgb, row.HasStage));
         }
     }
 
@@ -779,27 +779,27 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         ChannelKind? channel = data.Channels.Count > 0 ? data.Channels[0] : null;
         row.ChannelBadgeText = ChannelPresentationTable.For(channel).BadgeText;
         CustomerDealStage? stage = data.StageId == Guid.Empty ? null : _stages.Find(data.StageId);
-        row.HasStep = stage is not null;
+        row.HasStage = stage is not null;
         // Two pipelines may name a step alike.
-        row.StepName = stage is null
+        row.StageCaption = stage is null
             ? string.Empty
             : _stages.Active.Count > 1 && _stages.Pipeline(_stages.PipelineOf(stage.StageId)) is { } pipeline
                 ? pipeline.Name + " · " + stage.Name
                 : stage.Name;
-        row.StepColorArgb = stage?.ColorArgb ?? 0;
+        row.StageColorArgb = stage?.ColorArgb ?? 0;
         row.TagsText = string.Join(", ", data.TagIds.Select(id => _tagNames.GetValueOrDefault(id, string.Empty)).Where(static n => n.Length > 0));
         row.PersonText = this.PersonOf(data.AssigneeIds);
         row.BoughtText = data.TimesBought > 0 ? _loc.Format("BookBoughtFormat", data.TimesBought) : string.Empty;
         row.LastPurchaseText = data.LastPurchaseAtUtc is { } bought ? this.Day(bought) : string.Empty;
         row.LastMessageText = data.LastMessageAtUtc is { } said ? this.Moment(said) : string.Empty;
-        row.SecondLine = string.Join(" · ", new[] { row.StepName, row.PersonText }.Where(static t => t.Length > 0));
+        row.SecondLine = string.Join(" · ", new[] { row.StageCaption, row.PersonText }.Where(static t => t.Length > 0));
 
         // No phone number: a screen reader would say it aloud.
         row.AccessibleName = string.Join(", ", new[]
         {
             row.Name,
             channel is null ? string.Empty : _loc.Get(ChannelPresentationTable.For(channel).NameKey),
-            row.StepName,
+            row.StageCaption,
             row.PersonText.Length == 0 ? string.Empty : _loc.Format("CustomerAssignedFormat", row.PersonText),
             row.LastMessageText,
         }.Where(static t => t.Length > 0));

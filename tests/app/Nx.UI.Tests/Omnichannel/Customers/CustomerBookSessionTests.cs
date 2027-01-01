@@ -86,10 +86,10 @@ public sealed class CustomerBookSessionTests
             _ = f.Socket.CustomerBook.CreateAsync(Arg.Any<NewCustomerDraft>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(new CustomerCreateOutcome(OpStatus.Conflict, s_contact)));
 
-            CustomerAdded added = await Book(f).AddAsync(new NewCustomer("Mai", "0900000321", 2, 3, 1990, "m@example.com", MemberGender.Female))
+            CustomerAddOutcome added = await Book(f).AddAsync(new NewCustomer("Mai", "0900000321", 2, 3, 1990, "m@example.com", MemberGender.Female))
                 .ConfigureAwait(true);
 
-            Assert.Equal(new CustomerAdded(OpStatus.Conflict, s_contact), added);
+            Assert.Equal(new CustomerAddOutcome(OpStatus.Conflict, s_contact), added);
             _ = await f.Socket.CustomerBook.Received(1).CreateAsync(
                 new NewCustomerDraft("Mai", "0900000321", 2, 3, 1990, "m@example.com", MemberGender.Female), Arg.Any<CancellationToken>())
                 .ConfigureAwait(true);

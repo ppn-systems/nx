@@ -57,7 +57,7 @@
                     </controls:KeptPart>
                     <controls:KeptPart IsShown="{Binding FilterSheet.IsCustomerSteps}">
                         <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                            <customerViews:CustomerStepFilterView Classes="sheet" />
+                            <customerViews:CustomerStageFilterView Classes="sheet" />
                         </DataTemplate>
                     </controls:KeptPart>
                     <controls:KeptPart IsShown="{Binding FilterSheet.IsCustomerBook}">

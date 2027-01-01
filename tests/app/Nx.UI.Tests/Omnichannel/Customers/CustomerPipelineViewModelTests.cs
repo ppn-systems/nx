@@ -58,16 +58,16 @@ public sealed partial class CustomerListViewModelTests
         this._care.PushPipelines();
     }
 
-    private static CustomerClosedColumnViewModel Won(WorkspaceViewModel vm)
-        => vm.Customers.BoardColumns.OfType<CustomerClosedColumnViewModel>().Single(static c => c.Outcome == DealOutcome.Won);
+    private static ClosedDealsColumnViewModel Won(WorkspaceViewModel vm)
+        => vm.Customers.BoardColumns.OfType<ClosedDealsColumnViewModel>().Single(static c => c.Outcome == DealOutcome.Won);
 
-    private static CustomerClosedColumnViewModel Lost(WorkspaceViewModel vm)
-        => vm.Customers.BoardColumns.OfType<CustomerClosedColumnViewModel>().Single(static c => c.Outcome == DealOutcome.Lost);
+    private static ClosedDealsColumnViewModel Lost(WorkspaceViewModel vm)
+        => vm.Customers.BoardColumns.OfType<ClosedDealsColumnViewModel>().Single(static c => c.Outcome == DealOutcome.Lost);
 
     private static CustomerPipelineChoice Choice(WorkspaceViewModel vm, Guid pipelineId)
         => vm.Customers.Chooser.Choices.Single(c => c.PipelineId == pipelineId);
 
-    private static CustomerClose Close(WorkspaceViewModel vm, DealOutcome outcome)
+    private static DealCloseRequest Close(WorkspaceViewModel vm, DealOutcome outcome)
         => new(vm.Customers.Columns.SelectMany(static c => c.Rows).First(), outcome);
 
     [Fact]
@@ -238,8 +238,8 @@ public sealed partial class CustomerListViewModelTests
         this._care.Refusal = OpStatus.Forbidden;
 
         Task write = reopening
-            ? vm.Customers.ReopenCardCommand.ExecuteAsync(new CustomerReopen(Won(vm).Cards[0], Guid.Empty))
-            : vm.Customers.MoveToCommand.ExecuteAsync(new CustomerMove(vm.Customers.Columns[0].Rows[0], FakeCustomerCareClient.Quoting));
+            ? vm.Customers.ReopenCardCommand.ExecuteAsync(new DealReopenRequest(Won(vm).Cards[0], Guid.Empty))
+            : vm.Customers.MoveToCommand.ExecuteAsync(new DealMoveRequest(vm.Customers.Columns[0].Rows[0], FakeCustomerCareClient.Quoting));
         ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
         hold.SetResult();
         await write.ConfigureAwait(true);
@@ -433,7 +433,7 @@ public sealed partial class CustomerListViewModelTests
         this._care.Refusals.Enqueue(OpStatus.Unavailable);
 
         await vm.Customers.ReopenCardCommand
-            .ExecuteAsync(new CustomerReopen(Won(vm).Cards[0], FakeCustomerCareClient.Quoting))
+            .ExecuteAsync(new DealReopenRequest(Won(vm).Cards[0], FakeCustomerCareClient.Quoting))
             .ConfigureAwait(true);
 
         Assert.Equal(["reopen 1", $"move 2 {FakeCustomerCareClient.Quoting}"], this._care.Calls.Where(static c => c.StartsWith("reopen", StringComparison.Ordinal) || c.StartsWith("move", StringComparison.Ordinal)));
@@ -452,7 +452,7 @@ public sealed partial class CustomerListViewModelTests
         this._care.Current = won.Deal! with { DealId = Guid.CreateVersion7(), Outcome = DealOutcome.Open, ClosedAtUtc = null };
         CustomerDealCardViewModel card = Won(vm).Cards[0];
 
-        await vm.Customers.ReopenCardCommand.ExecuteAsync(new CustomerReopen(card, Guid.Empty)).ConfigureAwait(true);
+        await vm.Customers.ReopenCardCommand.ExecuteAsync(new DealReopenRequest(card, Guid.Empty)).ConfigureAwait(true);
 
         Assert.Same(card, Assert.Single(Won(vm).Cards));
         Assert.Equal("Hà: " + this._loc.Get("CustomerAlreadyInCare"), vm.Customers.Notice);
@@ -467,7 +467,7 @@ public sealed partial class CustomerListViewModelTests
         CustomerRowViewModel lan = vm.Customers.Columns[0].Rows[0];
         CustomerPipelineTarget target = Assert.Single(vm.Customers.PipelineTargets(lan));
 
-        await vm.Customers.MoveToCommand.ExecuteAsync(new CustomerMove(lan, target.StageId)).ConfigureAwait(true);
+        await vm.Customers.MoveToCommand.ExecuteAsync(new DealMoveRequest(lan, target.StageId)).ConfigureAwait(true);
 
         Assert.Contains($"move 1 {s_received}", this._care.Calls);
         Assert.Contains("Bảo hành", vm.Customers.Notice, StringComparison.Ordinal);
@@ -627,7 +627,7 @@ public sealed partial class CustomerListViewModelTests
         await UntilAsync(() => Won(vm).Cards.Count == 1).ConfigureAwait(true);
         vm.Customers.CloseCardCommand.Execute(Close(vm, DealOutcome.Won));
         this._care.Won.Clear();
-        CustomerClosedColumnViewModel column = Won(vm);
+        ClosedDealsColumnViewModel column = Won(vm);
 
         if (gone)
         {
@@ -882,7 +882,7 @@ public sealed partial class CustomerListViewModelTests
         this.Board(("Lan", ChannelVmFixture.Contact, FakeCustomerCareClient.New));
         CustomerListEntry first = Closed("Lan", ChannelVmFixture.Contact, DealOutcome.Won, day: 1);
         CustomerListEntry second = Closed("Lan", ChannelVmFixture.Contact, DealOutcome.Won, day: 2);
-        CustomerClosedKey key = new(first.Deal!.DealId, 1);
+        ClosedDealKey key = new(first.Deal!.DealId, 1);
         this._care.ClosedPage = (request, after) => request.Outcome != DealOutcome.Won
             ? new(OpStatus.Ok, [], null)
             : after is null ? new(OpStatus.Ok, [first], key) : new(OpStatus.Ok, [second], null);
@@ -928,7 +928,7 @@ public sealed partial class CustomerListViewModelTests
         Enter(vm);
         await UntilAsync(() => Won(vm).Cards.Count == 1).ConfigureAwait(true);
         vm.Customers.CloseCardCommand.Execute(Close(vm, DealOutcome.Won));
-        CustomerClosedColumnViewModel column = Won(vm);
+        ClosedDealsColumnViewModel column = Won(vm);
         this._care.Won.Clear();
 
         ((ICustomerAccessWorkspaceSession)this._session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
@@ -975,7 +975,7 @@ public sealed partial class CustomerListViewModelTests
         CustomerDealCardViewModel card = Won(vm).Cards[0];
 
         await vm.Customers.ReopenCardCommand
-            .ExecuteAsync(new CustomerReopen(card, archived ? FakeCustomerCareClient.Quoting : Guid.Empty))
+            .ExecuteAsync(new DealReopenRequest(card, archived ? FakeCustomerCareClient.Quoting : Guid.Empty))
             .ConfigureAwait(true);
 
         Assert.Contains($"reopen {won.Deal!.Version}", this._care.Calls);

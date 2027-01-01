@@ -90,12 +90,12 @@ public sealed record CustomerTaskDraft(FollowUpKind Kind, string Note, DateTimeO
 /// <summary>The answer to one write of a deal.</summary>
 /// <param name="Status">Outcome.</param>
 /// <param name="Deal">The deal the server holds, also with a refusal that names it.</param>
-public sealed record CustomerDealWrite(OpStatus Status, CustomerDeal? Deal);
+public sealed record CustomerDealWriteOutcome(OpStatus Status, CustomerDeal? Deal);
 
 /// <summary>The answer to a set or a finish of a task.</summary>
 /// <param name="Status">Outcome.</param>
 /// <param name="Open">The open task of the customer now.</param>
-public sealed record CustomerTaskWrite(OpStatus Status, CustomerTask? Open);
+public sealed record CustomerTaskWriteOutcome(OpStatus Status, CustomerTask? Open);
 
 /// <summary>The deals of a customer: the open one, if any, then closed ones newest first.</summary>
 /// <param name="Status">Outcome.</param>

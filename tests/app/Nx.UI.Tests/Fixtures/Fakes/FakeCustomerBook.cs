@@ -31,7 +31,7 @@ internal sealed class FakeCustomerBook : ICustomerBook
 
     public List<NewCustomer> Added { get; } = [];
 
-    public CustomerAdded AddAnswer { get; set; } = new(OpStatus.Ok, Guid.Parse("01930000-0000-7000-8000-00000000b001"));
+    public CustomerAddOutcome AddAnswer { get; set; } = new(OpStatus.Ok, Guid.Parse("01930000-0000-7000-8000-00000000b001"));
 
     public TaskCompletionSource? HoldAdd { get; set; }
 
@@ -71,10 +71,10 @@ internal sealed class FakeCustomerBook : ICustomerBook
         return answer;
     }
 
-    public async Task<CustomerAdded> AddAsync(NewCustomer customer, CancellationToken ct = default)
+    public async Task<CustomerAddOutcome> AddAsync(NewCustomer customer, CancellationToken ct = default)
     {
         this.Added.Add(customer);
-        CustomerAdded answer = this.AddAnswer;
+        CustomerAddOutcome answer = this.AddAnswer;
         if (this.HoldAdd is { } hold)
         {
             this.HoldAdd = null;

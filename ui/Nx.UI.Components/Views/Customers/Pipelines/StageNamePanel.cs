@@ -8,10 +8,10 @@ using Avalonia.Controls;
 namespace Nx.UI.Components.Views.Customers.Pipelines;
 
 /// <summary>
-/// The step of a row: its dot, the name of its pipeline, a separator and the name of the step. In a row that is too
-/// narrow the pipeline name is trimmed first, then left out with the separator, and only then is the step name trimmed.
+/// The stage of a row: its dot, the name of its pipeline, a separator and the name of the stage. In a row that is too
+/// narrow the pipeline name is trimmed first, then left out with the separator, and only then is the stage name trimmed.
 /// </summary>
-public sealed class StepNamePanel : Panel
+public sealed class StageNamePanel : Panel
 {
     // Less than this shows no more than an ellipsis.
     private const double LeastPipeline = 28;

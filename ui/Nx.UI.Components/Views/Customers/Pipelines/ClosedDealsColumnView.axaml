@@ -4,8 +4,8 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers"
-             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerClosedColumnView"
-             x:DataType="customers:CustomerClosedColumnViewModel">
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.ClosedDealsColumnView"
+             x:DataType="customers:ClosedDealsColumnViewModel">
     <!-- A closing column: a card is a closed deal, not a customer on a step. -->
     <UserControl.Styles>
         <Style Selector="ListBoxItem">

@@ -92,9 +92,9 @@
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
                         <Panel>
                             <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding !CustomerCare.IsLoaded}">
-                                <Ellipse Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center" IsVisible="{Binding Customers.Record.HasStep}"
-                                         Fill="{Binding Customers.Record.StepColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
-                                <TextBlock x:Name="CustomerRecordRowStep" Grid.Column="1" Text="{Binding Customers.Record.StepName}" FontSize="12"
+                                <Ellipse Width="8" Height="8" Margin="0,0,4,0" VerticalAlignment="Center" IsVisible="{Binding Customers.Record.HasStage}"
+                                         Fill="{Binding Customers.Record.StageColorArgb, Converter={x:Static converters:ArgbBrushConverter.Instance}}" />
+                                <TextBlock x:Name="CustomerRecordRowStep" Grid.Column="1" Text="{Binding Customers.Record.StageCaption}" FontSize="12"
                                            TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Nx.TextSecondary}" />
                             </Grid>
                             <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding CustomerCare.IsLoaded}">

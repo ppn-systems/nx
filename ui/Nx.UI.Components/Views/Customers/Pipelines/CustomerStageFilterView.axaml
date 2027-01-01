@@ -5,7 +5,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Pipelines"
-             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerStepFilterView"
+             x:Class="Nx.UI.Components.Views.Customers.Pipelines.CustomerStageFilterView"
              x:DataType="vm:WorkspaceViewModel">
     <!-- The filters of the CRM's board and list: in a flyout on a computer, in the sheet on a phone. -->
     <UserControl.Styles>
@@ -18,7 +18,7 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="{DynamicResource Nx.Radius}" />
         </Style>
-        <Style Selector="customerViews|CustomerStepFilterView:not(.sheet) Border#CustomerFilterPanel">
+        <Style Selector="customerViews|CustomerStageFilterView:not(.sheet) Border#CustomerFilterPanel">
             <Setter Property="BoxShadow" Value="{DynamicResource Nx.ShadowFloat}" />
         </Style>
         <Style Selector="ScrollViewer#CustomerStepScroll">
@@ -44,13 +44,13 @@
             <Setter Property="MinHeight" Value="44" />
         </Style>
         <!-- In the sheet the sheet is the box and the whole panel scrolls in it. -->
-        <Style Selector="customerViews|CustomerStepFilterView.sheet Border#CustomerFilterPanel">
+        <Style Selector="customerViews|CustomerStageFilterView.sheet Border#CustomerFilterPanel">
             <Setter Property="Width" Value="NaN" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
-        <Style Selector="customerViews|CustomerStepFilterView.sheet ScrollViewer#CustomerStepScroll">
+        <Style Selector="customerViews|CustomerStageFilterView.sheet ScrollViewer#CustomerStepScroll">
             <Setter Property="MaxHeight" Value="Infinity" />
         </Style>
     </UserControl.Styles>
@@ -67,7 +67,7 @@
             <ScrollViewer x:Name="CustomerStepScroll">
                 <ItemsControl x:Name="CustomerSteps" ItemsSource="{Binding Customers.Steps}">
                     <ItemsControl.ItemTemplate>
-                        <DataTemplate x:DataType="customers:CustomerStepOptionViewModel">
+                        <DataTemplate x:DataType="customers:CustomerStageOptionViewModel">
                             <StackPanel>
                             <TextBlock Classes="group" Text="{Binding GroupText}" Margin="10,6,10,2" FontSize="11.5"
                                        TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextMuted}"

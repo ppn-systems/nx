@@ -184,7 +184,7 @@
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="customers:CustomerChipViewModel">
+                                    <DataTemplate x:DataType="customers:CustomerFilterChipViewModel">
                                         <Button Classes="chip" Classes.selected="{Binding IsSelected}"
                                                 Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.ChooseChipCommand}"
                                                 CommandParameter="{Binding}">
@@ -218,7 +218,7 @@
                             </StackPanel>
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedRight" VerticalOffset="4" FlyoutPresenterTheme="{DynamicResource Nx.FlyoutPresenter.Flush}">
-                                    <customerViews:CustomerStepFilterView />
+                                    <customerViews:CustomerStageFilterView />
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
@@ -264,9 +264,9 @@
                                     </Border>
                                 </DataTemplate>
                                 <!-- The closing columns do not look like steps: what is in them is over. -->
-                                <DataTemplate DataType="customers:CustomerClosedColumnViewModel">
+                                <DataTemplate DataType="customers:ClosedDealsColumnViewModel">
                                     <Border Classes="closing" Background="{DynamicResource Nx.SurfacePill}" CornerRadius="{DynamicResource Nx.Radius}">
-                                        <customerViews:CustomerClosedColumnView />
+                                        <customerViews:ClosedDealsColumnView />
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.DataTemplates>
@@ -311,7 +311,7 @@
                         <customerViews:CustomerColumnView x:Name="CustomerStepColumn" Grid.Row="1" Classes="board" ShowsStep="True" HidesHeader="True"
                                                           DataContext="{Binding Customers.SelectedStepColumn}"
                                                           IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.SelectedStepColumn, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                        <customerViews:CustomerClosedColumnView x:Name="CustomerStepClosedColumn" Grid.Row="1" HidesHeader="True"
+                        <customerViews:ClosedDealsColumnView x:Name="CustomerStepClosedColumn" Grid.Row="1" HidesHeader="True"
                                                                 DataContext="{Binding Customers.SelectedClosedColumn}"
                                                                 IsVisible="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Customers.SelectedClosedColumn, Converter={x:Static ObjectConverters.IsNotNull}}" />
                     </Grid>

@@ -832,7 +832,7 @@ public sealed class CustomerSectionHeadlessTests
             double[] widths =
             [
                 .. Columns(view).Select(static c => c.Bounds.Width),
-                .. board.GetVisualDescendants().OfType<CustomerClosedColumnView>().Select(static c => c.Bounds.Width),
+                .. board.GetVisualDescendants().OfType<ClosedDealsColumnView>().Select(static c => c.Bounds.Width),
             ];
             Assert.Equal(4, widths.Length);
             double shared = (board.Viewport.Width - 12 - ((widths.Length - 1) * 6)) / widths.Length;
@@ -1128,9 +1128,9 @@ public sealed class CustomerSectionHeadlessTests
                 new(Guid.Parse("01930000-0000-7000-8000-00000000d202"), "Đang sửa", 0xFF22C55E, 1, false),
             ]);
 
-    private static CustomerClosedColumnView Won(Control view)
-        => view.GetVisualDescendants().OfType<CustomerClosedColumnView>()
-            .First(static c => c.IsEffectivelyVisible && c.DataContext is CustomerClosedColumnViewModel { Outcome: DealOutcome.Won });
+    private static ClosedDealsColumnView Won(Control view)
+        => view.GetVisualDescendants().OfType<ClosedDealsColumnView>()
+            .First(static c => c.IsEffectivelyVisible && c.DataContext is ClosedDealsColumnViewModel { Outcome: DealOutcome.Won });
 
     private void WithClosedDeal()
     {
@@ -1262,8 +1262,8 @@ public sealed class CustomerSectionHeadlessTests
         window.MouseDown(from, MouseButton.Left);
         window.MouseMove(edge, RawInputModifiers.LeftMouseButton);
         await UntilShown(() => board.Offset.X >= board.Extent.Width - board.Viewport.Width - 1).ConfigureAwait(true);
-        CustomerClosedColumnView lost = view.GetVisualDescendants().OfType<CustomerClosedColumnView>()
-            .First(static c => c.DataContext is CustomerClosedColumnViewModel { Outcome: DealOutcome.Lost });
+        ClosedDealsColumnView lost = view.GetVisualDescendants().OfType<ClosedDealsColumnView>()
+            .First(static c => c.DataContext is ClosedDealsColumnViewModel { Outcome: DealOutcome.Lost });
         Avalonia.Point over = Centre(lost, window);
         window.MouseMove(over, RawInputModifiers.LeftMouseButton);
         window.MouseUp(over, MouseButton.Left);
@@ -1280,8 +1280,8 @@ public sealed class CustomerSectionHeadlessTests
         this.WithClosedDeal();
         this._care.Deals.Add(this._care.Won[0].Deal!);
         Open(vm, list: false);
-        await UntilShown(() => Won(view).DataContext is CustomerClosedColumnViewModel { Cards.Count: 1 }).ConfigureAwait(true);
-        CustomerClosedColumnView won = Won(view);
+        await UntilShown(() => Won(view).DataContext is ClosedDealsColumnViewModel { Cards.Count: 1 }).ConfigureAwait(true);
+        ClosedDealsColumnView won = Won(view);
         Border card = won.GetVisualDescendants().OfType<Border>().First(static b => b.Classes.Contains("card"));
         Assert.StartsWith("Hà, ", AutomationProperties.GetName(card), StringComparison.Ordinal);
 

@@ -112,27 +112,27 @@ internal sealed class CustomerCareSessionService(
     }
 
     /// <inheritdoc />
-    public Task<CustomerDealWrite> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId, CancellationToken ct = default)
         => this.WriteAsync(() => deals.OpenDealAsync(contactId, conversationId, pipelineId, ct), ct);
 
     /// <inheritdoc />
-    public Task<CustomerDealWrite> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> UpdateDealAsync(Guid dealId, long version, string need, long? amount, CancellationToken ct = default)
         => this.WriteAsync(() => deals.UpdateDealAsync(dealId, version, need, amount, ct), ct);
 
     /// <inheritdoc />
-    public Task<CustomerDealWrite> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> MoveDealAsync(Guid dealId, long version, Guid stageId, CancellationToken ct = default)
         => this.WriteAsync(() => deals.MoveDealStageAsync(dealId, version, stageId, ct), ct);
 
     /// <inheritdoc />
-    public Task<CustomerDealWrite> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> WinDealAsync(Guid dealId, long version, long amount, CancellationToken ct = default)
         => this.WriteAsync(() => deals.CloseDealAsWonAsync(dealId, version, amount, ct), ct);
 
     /// <inheritdoc />
-    public Task<CustomerDealWrite> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> LoseDealAsync(Guid dealId, long version, DealLostReason reason, CancellationToken ct = default)
         => this.WriteAsync(() => deals.CloseDealAsLostAsync(dealId, version, reason, ct), ct);
 
     /// <inheritdoc />
-    public Task<CustomerDealWrite> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
+    public Task<CustomerDealWriteOutcome> ReopenDealAsync(Guid dealId, long version, CancellationToken ct = default)
         => this.WriteAsync(() => deals.ReopenDealAsync(dealId, version, ct), ct);
 
     /// <inheritdoc />
@@ -151,7 +151,7 @@ internal sealed class CustomerCareSessionService(
     }
 
     /// <inheritdoc />
-    public Task<CustomerTaskWrite> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default)
+    public Task<CustomerTaskWriteOutcome> SetTaskAsync(Guid conversationId, CustomerTaskDraft draft, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
         Guid contactId = rooms.TryGet(conversationId, out ConversationRoomItem? room) ? room.ChannelContactId : Guid.Empty;
@@ -160,7 +160,7 @@ internal sealed class CustomerCareSessionService(
     }
 
     /// <inheritdoc />
-    public Task<CustomerTaskWrite> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
+    public Task<CustomerTaskWriteOutcome> SetContactTaskAsync(Guid contactId, CustomerTaskDraft draft, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(draft);
         FollowUpDraft wire = new(draft.Kind, draft.Note, draft.DueAtUtc.ToUnixTimeMilliseconds(), draft.MemberId);
@@ -183,7 +183,7 @@ internal sealed class CustomerCareSessionService(
     }
 
     /// <inheritdoc />
-    public Task<CustomerTaskWrite> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
+    public Task<CustomerTaskWriteOutcome> FinishTaskAsync(CustomerTask task, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(task);
         return this.TaskWriteAsync(task.ContactId, () => followUps.FinishFollowUpAsync(task.TaskId, task.Version, null, ct), ct);
@@ -233,12 +233,12 @@ internal sealed class CustomerCareSessionService(
     }
 
     /// <inheritdoc />
-    public async Task<CustomerClosedPage> LoadClosedDealsAsync(CustomerClosedRequest request, CustomerClosedKey? after, CancellationToken ct = default)
+    public async Task<ClosedDealPage> LoadClosedDealsAsync(ClosedDealRequest request, ClosedDealKey? after, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         if (!state.OmnichannelPermissions.CanRead)
         {
-            return new CustomerClosedPage(OpStatus.Forbidden, [], null);
+            return new ClosedDealPage(OpStatus.Forbidden, [], null);
         }
 
         ClosedDealQuery query = new(request.Outcome, request.PipelineId, request.Mine);
@@ -247,8 +247,8 @@ internal sealed class CustomerCareSessionService(
             () => customers.ListClosedDealsAsync(query, from, ct),
             static status => new ClosedDealListOutcome(status, [], null),
             ct).ConfigureAwait(false);
-        CustomerClosedKey? next = outcome.Next is { } key ? new(key.DealId, key.ClosedAtUnixMs) : null;
-        return new CustomerClosedPage(outcome.Status, [.. outcome.Customers.Select(Map)], next);
+        ClosedDealKey? next = outcome.Next is { } key ? new(key.DealId, key.ClosedAtUnixMs) : null;
+        return new ClosedDealPage(outcome.Status, [.. outcome.Customers.Select(Map)], next);
     }
 
     /// <inheritdoc />
@@ -329,11 +329,11 @@ internal sealed class CustomerCareSessionService(
             ? await SocketCallGuard.AnsweredAsync(call, static status => status, ct).ConfigureAwait(false)
             : OpStatus.Forbidden;
 
-    private async Task<CustomerDealWrite> WriteAsync(Func<Task<DealWriteOutcome>> call, CancellationToken ct)
+    private async Task<CustomerDealWriteOutcome> WriteAsync(Func<Task<DealWriteOutcome>> call, CancellationToken ct)
     {
         if (!state.OmnichannelPermissions.CanHandle)
         {
-            return new CustomerDealWrite(OpStatus.Forbidden, null);
+            return new CustomerDealWriteOutcome(OpStatus.Forbidden, null);
         }
 
         DealWriteOutcome outcome = await SocketCallGuard.AnsweredAsync(
@@ -343,14 +343,14 @@ internal sealed class CustomerCareSessionService(
             this.OnDealPush(deal);
         }
 
-        return new CustomerDealWrite(outcome.Status, outcome.Deal is null ? null : Map(outcome.Deal));
+        return new CustomerDealWriteOutcome(outcome.Status, outcome.Deal is null ? null : Map(outcome.Deal));
     }
 
-    private async Task<CustomerTaskWrite> TaskWriteAsync(Guid contactId, Func<Task<FollowUpOutcome>> call, CancellationToken ct)
+    private async Task<CustomerTaskWriteOutcome> TaskWriteAsync(Guid contactId, Func<Task<FollowUpOutcome>> call, CancellationToken ct)
     {
         if (!state.OmnichannelPermissions.CanHandle)
         {
-            return new CustomerTaskWrite(OpStatus.Forbidden, null);
+            return new CustomerTaskWriteOutcome(OpStatus.Forbidden, null);
         }
 
         FollowUpOutcome outcome = await SocketCallGuard.AnsweredAsync(
@@ -361,7 +361,7 @@ internal sealed class CustomerCareSessionService(
             this.ApplyDue(contactId, open?.DueAtUtc);
         }
 
-        return new CustomerTaskWrite(outcome.Status, open);
+        return new CustomerTaskWriteOutcome(outcome.Status, open);
     }
 
     private static IReadOnlyList<CustomerDealStage> Map(IReadOnlyList<DealStageSnapshot> stages)

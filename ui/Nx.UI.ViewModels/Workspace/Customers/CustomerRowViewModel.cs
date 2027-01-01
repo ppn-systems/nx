@@ -70,11 +70,11 @@ public sealed partial class CustomerRowViewModel : ObservableObject
     [ObservableProperty]
     public partial string ChannelBadgeText { get; set; }
 
-    /// <summary>Name of the step; empty without an open deal.</summary>
+    /// <summary>Name of the stage; empty without an open deal.</summary>
     [ObservableProperty]
-    public partial string StepName { get; set; } = string.Empty;
+    public partial string StageCaption { get; set; } = string.Empty;
 
-    /// <summary>The pipeline, when <see cref="StepName"/> says it too; empty otherwise.</summary>
+    /// <summary>The pipeline, when <see cref="StageCaption"/> says it too; empty otherwise.</summary>
     [ObservableProperty]
     public partial string PipelineName { get; set; } = string.Empty;
 
@@ -82,13 +82,13 @@ public sealed partial class CustomerRowViewModel : ObservableObject
     [ObservableProperty]
     public partial string StageName { get; set; } = string.Empty;
 
-    /// <summary>Colour of the step.</summary>
+    /// <summary>Colour of the stage.</summary>
     [ObservableProperty]
-    public partial uint StepColorArgb { get; set; }
+    public partial uint StageColorArgb { get; set; }
 
-    /// <summary>True when there is a step to show.</summary>
+    /// <summary>True when there is a stage to show.</summary>
     [ObservableProperty]
-    public partial bool HasStep { get; set; }
+    public partial bool HasStage { get; set; }
 
     /// <summary>The next task and its time, or that there is none.</summary>
     [ObservableProperty]

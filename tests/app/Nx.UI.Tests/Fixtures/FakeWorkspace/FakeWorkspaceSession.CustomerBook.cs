@@ -129,7 +129,7 @@ public sealed partial class FakeWorkspaceSession
                 OpStatus.Ok, page, next < all.Count ? new CustomerBookKey(page[^1].ContactId, next) : null, after is null ? all.Count : 0));
         }
 
-        public Task<CustomerAdded> AddAsync(NewCustomer customer, CancellationToken ct = default)
+        public Task<CustomerAddOutcome> AddAsync(NewCustomer customer, CancellationToken ct = default)
             => throw new NotSupportedException();
 
         public Task<CustomerDetailsAnswer> LoadDetailsAsync(Guid contactId, CancellationToken ct = default)

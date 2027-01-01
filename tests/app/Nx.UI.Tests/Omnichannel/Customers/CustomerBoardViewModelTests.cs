@@ -97,7 +97,7 @@ public sealed partial class CustomerListViewModelTests
         this._care.Hold = hold;
         CustomerRowViewModel lan = vm.Customers.Columns[0].Rows[0];
 
-        Task move = vm.Customers.MoveToCommand.ExecuteAsync(new CustomerMove(lan, FakeCustomerCareClient.Quoting));
+        Task move = vm.Customers.MoveToCommand.ExecuteAsync(new DealMoveRequest(lan, FakeCustomerCareClient.Quoting));
 
         Assert.False(move.IsCompleted);
         Assert.Same(lan, Assert.Single(vm.Customers.Columns[1].Rows));
@@ -122,7 +122,7 @@ public sealed partial class CustomerListViewModelTests
         this._care.Refusal = OpStatus.Forbidden;
         CustomerRowViewModel lan = vm.Customers.Columns[0].Rows[0];
 
-        await vm.Customers.MoveToCommand.ExecuteAsync(new CustomerMove(lan, FakeCustomerCareClient.Quoting)).ConfigureAwait(true);
+        await vm.Customers.MoveToCommand.ExecuteAsync(new DealMoveRequest(lan, FakeCustomerCareClient.Quoting)).ConfigureAwait(true);
 
         Assert.Same(lan, Assert.Single(vm.Customers.Columns[0].Rows));
         Assert.Empty(vm.Customers.Columns[1].Rows);
@@ -138,7 +138,7 @@ public sealed partial class CustomerListViewModelTests
         this._care.Hold = hold;
         this._care.Refusal = OpStatus.Stale;
         CustomerRowViewModel lan = vm.Customers.Columns[0].Rows[0];
-        Task move = vm.Customers.MoveToCommand.ExecuteAsync(new CustomerMove(lan, FakeCustomerCareClient.Quoting));
+        Task move = vm.Customers.MoveToCommand.ExecuteAsync(new DealMoveRequest(lan, FakeCustomerCareClient.Quoting));
 
         // A colleague closed the deal meanwhile: the card does not come back to the step it left.
         this._care.Customers.Clear();
@@ -157,7 +157,7 @@ public sealed partial class CustomerListViewModelTests
             Enter(vm);
 
             Assert.False(vm.Customers.CanMove);
-            await vm.Customers.MoveToCommand.ExecuteAsync(new CustomerMove(vm.Customers.Columns[0].Rows[0], FakeCustomerCareClient.Quoting)).ConfigureAwait(true);
+            await vm.Customers.MoveToCommand.ExecuteAsync(new DealMoveRequest(vm.Customers.Columns[0].Rows[0], FakeCustomerCareClient.Quoting)).ConfigureAwait(true);
 
             _ = Assert.Single(vm.Customers.Columns[0].Rows);
             Assert.DoesNotContain(this._care.Calls, c => c.StartsWith("move", StringComparison.Ordinal));

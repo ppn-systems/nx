@@ -197,7 +197,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     internal Func<Guid> PreferredPipeline { get; set; } = static () => Guid.Empty;
 
     /// <summary>The steps of the open deal.</summary>
-    public ObservableRangeList<CustomerStepRow> Steps { get; } = [];
+    public ObservableRangeList<CustomerStageRow> Steps { get; } = [];
 
     /// <summary>True when the customer has an open deal.</summary>
     [ObservableProperty]
@@ -587,7 +587,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         this.ShowPipelines(deal, pipeline);
 
-        List<CustomerStepRow> rows = [.. stages.Select(s => new CustomerStepRow(
+        List<CustomerStageRow> rows = [.. stages.Select(s => new CustomerStageRow(
             s.StageId,
             s.Name,
             s.ColorArgb,
@@ -699,7 +699,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.SetNotice(this.CanEdit ? "CareStale" : "CareForbidden");
     }
 
-    private void ShowFoldedLine(CustomerStepRow? step)
+    private void ShowFoldedLine(CustomerStageRow? step)
     {
         string name = step?.Name ?? string.Empty;
         string separator = name.Length > 0 && this.HasTask ? " · " : string.Empty;
@@ -819,7 +819,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
     // One write at a time for a customer. A refusal keeps what was typed and takes the deal the server answered with.
     private async Task<bool> WriteDealAsync(
-        Func<ICustomerCareClient, Task<CustomerDealWrite>> write, long sent = 0, Action? saved = null, string? conflict = null)
+        Func<ICustomerCareClient, Task<CustomerDealWriteOutcome>> write, long sent = 0, Action? saved = null, string? conflict = null)
     {
         int generation = _generation;
         Guid contact = _contactId;
@@ -830,8 +830,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         _ = _busy.Add(contact);
         this.SetNotice(string.Empty);
-        CustomerDealWrite answer = await SessionCallGuard
-            .RunAsync(() => write(_client!), new CustomerDealWrite(OpStatus.Unavailable, null))
+        CustomerDealWriteOutcome answer = await SessionCallGuard
+            .RunAsync(() => write(_client!), new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(contact);
         if (generation != _generation || _disposed)
@@ -871,7 +871,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         return ok;
     }
 
-    private async Task<bool> WriteTaskAsync(Func<ICustomerCareClient, Task<CustomerTaskWrite>> write)
+    private async Task<bool> WriteTaskAsync(Func<ICustomerCareClient, Task<CustomerTaskWriteOutcome>> write)
     {
         int generation = _generation;
         Guid contact = _contactId;
@@ -882,8 +882,8 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         _ = _busy.Add(contact);
         this.SetNotice(string.Empty);
-        CustomerTaskWrite answer = await SessionCallGuard
-            .RunAsync(() => write(_client!), new CustomerTaskWrite(OpStatus.Unavailable, null))
+        CustomerTaskWriteOutcome answer = await SessionCallGuard
+            .RunAsync(() => write(_client!), new CustomerTaskWriteOutcome(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(contact);
         if (generation != _generation || _disposed)
@@ -960,7 +960,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         OpStatus status = OpStatus.Ok;
         _ = await this.WriteDealAsync(async client =>
         {
-            CustomerDealWrite answer = await client.OpenDealAsync(contact, conversation, pipeline).ConfigureAwait(true);
+            CustomerDealWriteOutcome answer = await client.OpenDealAsync(contact, conversation, pipeline).ConfigureAwait(true);
             status = answer.Status;
             return answer;
         }).ConfigureAwait(true);
@@ -980,7 +980,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     }
 
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task MoveAsync(CustomerStepRow? step)
+    private Task MoveAsync(CustomerStageRow? step)
     {
         if (step is null || step.IsCurrent || this.OpenDeal is not { } deal || !this.MayWrite())
         {
