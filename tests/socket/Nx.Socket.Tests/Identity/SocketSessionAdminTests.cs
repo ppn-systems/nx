@@ -177,7 +177,7 @@ public sealed class SocketSessionAdminTests
         ComplianceSocketClient.PopulateListAuditLog(request, filter);
         using ListAuditLog requestCopy = ListAuditLog.Deserialize(request.Serialize());
         Assert.Equal(actor, requestCopy.ActorMemberId);
-        Assert.Equal(AuditAction.MemberDisabled, requestCopy.Action);
+        Assert.Equal(AuditAction.MemberDisabled, Assert.Single(requestCopy.Actions));
         Assert.Equal(target, requestCopy.TargetMemberId);
         Assert.Equal(100, requestCopy.FromUnixMs);
         Assert.Equal(200, requestCopy.ToUnixMs);

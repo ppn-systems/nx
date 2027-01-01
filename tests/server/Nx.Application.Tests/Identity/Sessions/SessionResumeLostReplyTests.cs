@@ -204,7 +204,7 @@ public sealed class SessionResumeLostReplyTests
             new InMemoryIdentityStore());
 
     private static async Task<AuditLogEntry[]> ReissuesAsync(ResumeHarness h, Scenario s)
-        => [.. (await h.Store.ListAuditLogAsync(
+        => [.. (await h.Store.ListAuditEntriesAsync(
             s.OrganizationId,
-            new AuditLogQuery { Action = AuditAction.SessionTokenReissued, Limit = 100 }).ConfigureAwait(false)).Select(static a => a.Entry)];
+            new AuditLogQuery { Actions = [AuditAction.SessionTokenReissued], Limit = 100 }).ConfigureAwait(false)).Select(static a => a.Entry)];
 }

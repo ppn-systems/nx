@@ -15,6 +15,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Infrastructure.Persistence.Chat.Messages;
@@ -35,7 +36,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AdministeredRoomRecord>> ListRoomsAsync(
+    public async Task<AdministeredRoomPage> ListRoomsAsync(
         OrganizationId organizationId,
         AdministeredRoomQuery query,
         CancellationToken ct = default)
@@ -47,31 +48,28 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(RoomAdministrationSql.ListRooms);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            // NULL asks for both channel kinds.
-            _ = first.Parameters.Add(new NpgsqlParameter
+            NpgsqlBatchCommand first = session.CreateFirstCommand(query.Numbered ? RoomAdministrationSql.ListRoomsNumbered : RoomAdministrationSql.ListRooms);
+            AddRoomFilters(first.Parameters, organizationId, query);
+            if (query.Numbered)
             {
-                NpgsqlDbType = NpgsqlDbType.Smallint,
-                Value = query.Kind switch
+                _ = first.Parameters.AddWithValue((long)query.Offset + query.Limit + 1);
+                _ = first.Parameters.AddWithValue(query.Offset);
+                _ = first.Parameters.AddWithValue(query.Sort == AdministeredRoomSort.Members);
+                _ = first.Parameters.AddWithValue(query.Sort == AdministeredRoomSort.LastActivity);
+                _ = first.Parameters.AddWithValue(query.Descending);
+                NpgsqlBatchCommand count = session.AddToFirstBatch(RoomAdministrationSql.CountRooms);
+                AddRoomFilters(count.Parameters, organizationId, query);
+                _ = count.Parameters.AddWithValue((long)query.CountCap + 1);
+            }
+            else
+            {
+                _ = first.Parameters.Add(new NpgsqlParameter
                 {
-                    AdministeredRoomKindFilter.Public => (short)RoomKind.PublicChannel,
-                    AdministeredRoomKindFilter.Private => (short)RoomKind.PrivateChannel,
-                    AdministeredRoomKindFilter.Any => DBNull.Value,
-                    _ => DBNull.Value,
-                },
-            });
-            _ = first.Parameters.AddWithValue(query.NameQuery);
-            _ = first.Parameters.AddWithValue(query.Filter.HasFlag(AdministeredRoomFilter.WithoutOwner));
-            _ = first.Parameters.AddWithValue(query.Filter.HasFlag(AdministeredRoomFilter.Inactive));
-            _ = first.Parameters.AddWithValue(query.InactiveBefore);
-            _ = first.Parameters.AddWithValue(query.Filter.HasFlag(AdministeredRoomFilter.Closed));
-            _ = first.Parameters.Add(new NpgsqlParameter
-            {
-                NpgsqlDbType = NpgsqlDbType.Uuid,
-                Value = query.AfterRoomId.IsEmpty ? DBNull.Value : query.AfterRoomId.Value,
-            });
-            _ = first.Parameters.AddWithValue((long)query.Limit + 1);
+                    NpgsqlDbType = NpgsqlDbType.Uuid,
+                    Value = query.AfterRoomId.IsEmpty ? DBNull.Value : query.AfterRoomId.Value,
+                });
+                _ = first.Parameters.AddWithValue((long)query.Limit + 1);
+            }
 
             List<AdministeredRoomRecord> rooms = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -96,14 +94,19 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                         HasLegalHold = reader.GetBoolean(10),
                     });
                 }
+
+                if (query.Numbered && await reader.NextResultAsync(ct).ConfigureAwait(false) && await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    return new AdministeredRoomPage(rooms, PageTotal.Of(reader.GetInt64(0), query.CountCap));
+                }
             }
 
-            return rooms;
+            return new AdministeredRoomPage(rooms, default);
         }
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members)> ListMembersAsync(
+    public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, PageTotal Total)> ListMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId actorId,
@@ -112,6 +115,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
         RoomMemberRole afterRole,
         int limit,
         DateTimeOffset nowUtc,
+        int? offset = null,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(nameQuery);
@@ -125,7 +129,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             OpStatus access = RoomAdministrationPolicy.ResolveRoom(room);
             if (access != OpStatus.Ok)
             {
-                return (access, []);
+                return (access, [], default);
             }
 
             List<RoomMemberSummaryRecord> members = [];
@@ -141,6 +145,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 });
                 _ = cmd.Parameters.AddWithValue((short)afterRole);
                 _ = cmd.Parameters.AddWithValue((long)limit + 1);
+                _ = cmd.Parameters.AddWithValue(offset ?? 0);
 
                 NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -160,6 +165,17 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 }
             }
 
+            PageTotal total = default;
+            if (offset is not null)
+            {
+                using NpgsqlCommand count = new(RoomAdministrationSql.CountMembers, session.Connection, session.Transaction);
+                _ = count.Parameters.AddWithValue(organizationId.Value);
+                _ = count.Parameters.AddWithValue(roomId.Value);
+                _ = count.Parameters.AddWithValue(nameQuery);
+                _ = count.Parameters.AddWithValue((long)PageTotal.Cap + 1);
+                total = PageTotal.Of(await count.ExecuteScalarAsync(ct).ConfigureAwait(false) is long counted ? counted : 0);
+            }
+
             // Every page, not only the first: a cursor the caller makes up would otherwise read the list unrecorded.
             if (room!.Kind == RoomKind.PrivateChannel)
             {
@@ -167,7 +183,7 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
             }
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return (OpStatus.Ok, members);
+            return (OpStatus.Ok, members, total);
         }
     }
 
@@ -441,6 +457,29 @@ public sealed class PostgresRoomAdministrationStore : IRoomAdministrationStore
                 targetKind: AuditTargetKind.Room,
                 targetId: roomId.Value),
             ct);
+
+    // $1 to $7 of the three statements of the list of rooms.
+    private static void AddRoomFilters(NpgsqlParameterCollection parameters, OrganizationId organizationId, AdministeredRoomQuery query)
+    {
+        _ = parameters.AddWithValue(organizationId.Value);
+        // NULL asks for both channel kinds.
+        _ = parameters.Add(new NpgsqlParameter
+        {
+            NpgsqlDbType = NpgsqlDbType.Smallint,
+            Value = query.Kind switch
+            {
+                AdministeredRoomKindFilter.Public => (short)RoomKind.PublicChannel,
+                AdministeredRoomKindFilter.Private => (short)RoomKind.PrivateChannel,
+                AdministeredRoomKindFilter.Any => DBNull.Value,
+                _ => DBNull.Value,
+            },
+        });
+        _ = parameters.AddWithValue(query.NameQuery);
+        _ = parameters.AddWithValue(query.Filter.HasFlag(AdministeredRoomFilter.WithoutOwner));
+        _ = parameters.AddWithValue(query.Filter.HasFlag(AdministeredRoomFilter.Inactive));
+        _ = parameters.AddWithValue(query.InactiveBefore);
+        _ = parameters.AddWithValue(query.Filter.HasFlag(AdministeredRoomFilter.Closed));
+    }
 
     private static async Task<RoomRecord?> ReadRoomAsync(
         OrganizationDbSession session,

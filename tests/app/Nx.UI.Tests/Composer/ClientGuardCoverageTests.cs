@@ -77,6 +77,8 @@ public sealed class ClientGuardCoverageTests
         ["ImportCustomers.MaxLines"] = "only the Blazor portal sends it, in packets of that many; not guarded by ComposerLimits",
         ["ExportCustomers.MaxTagIds"] = "only the Blazor portal sends it, with the filters of its table; not guarded by ComposerLimits",
         ["ExportCustomers.MaxChannelAccountIds"] = "only the Blazor portal sends it, with the filters of its table; not guarded by ComposerLimits",
+        ["ListAuditLog.MaxActions"] = "only the Blazor portal sends it, with a question it builds of a handful of actions; not guarded by ComposerLimits",
+        ["ListPeople.MaxAccountIds"] = "only the Blazor portal sends it, in packets of at most that many; not guarded by ComposerLimits",
         ["AddAdministeredRoomMembers.MaxMemberIds"] = "the Blazor portal adds one person at a time",
         ["GetMemberPictures.MaxMemberIds"] = "only the Blazor portal sends it, for the circles on its screen, and keeps within it; not guarded by ComposerLimits",
         [$"{nameof(SetOrganizationUnitMembers)}.{nameof(SetOrganizationUnitMembers.MaxAddMemberIds)}"] = "guarded in the Blazor portal, not by ComposerLimits",

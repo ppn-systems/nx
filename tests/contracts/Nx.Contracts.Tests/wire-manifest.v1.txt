@@ -23,8 +23,8 @@
 0x1020 Nx.Contracts.Identity.Push.C2S.RegisterPushDevice | 0:Provider:PushDeviceProvider | 1:Platform:PushDevicePlatform | 2:Token:String | 3:AppId:String | 4:Locale:String
 0x1021 Nx.Contracts.Identity.Push.S2C.RegisterPushDeviceReply | 0:Status:OpStatus | 1:PushDeviceId:Guid
 0x1022 Nx.Contracts.Identity.Push.C2S.UnregisterPushDevice | 0:PushDeviceId:Guid
-0x1030 Nx.Contracts.Identity.Audit.C2S.ListAuditLog | 0:ActorMemberId:Guid | 1:Action:AuditAction | 2:TargetMemberId:Guid | 3:FromUnixMs:Int64 | 4:ToUnixMs:Int64 | 5:BeforeId:Guid | 6:Limit:Int32
-0x1031 Nx.Contracts.Identity.Audit.S2C.ListAuditLogReply | 0:Status:OpStatus | 1:Entries:AuditEntryWire[] | 2:HasMore:Boolean
+0x1030 Nx.Contracts.Identity.Audit.C2S.ListAuditLog | 0:ActorMemberId:Guid | 1:Actions:AuditAction[] | 2:TargetMemberId:Guid | 3:FromUnixMs:Int64 | 4:ToUnixMs:Int64 | 5:BeforeId:Guid | 6:Limit:Int32 | 7:AfterId:Guid
+0x1031 Nx.Contracts.Identity.Audit.S2C.ListAuditLogReply | 0:Status:OpStatus | 1:Entries:AuditEntryWire[] | 2:HasMore:Boolean | 3:Total:Int32 | 4:TotalIsMore:Boolean
 0x1032 Nx.Contracts.Identity.Members.C2S.ListMembersForAdmin | 
 0x1033 Nx.Contracts.Identity.Members.S2C.ListMembersForAdminReply | 0:Status:OpStatus | 1:Members:AdminMemberWire[]
 0x1034 Nx.Contracts.Identity.Members.C2S.SetMemberDisabled | 0:TargetMemberId:Guid | 1:Disabled:Boolean
@@ -92,8 +92,8 @@
 0x10A0 Nx.Contracts.Identity.StaffRecords.C2S.GetStaffRetention | 
 0x10A1 Nx.Contracts.Identity.StaffRecords.S2C.GetStaffRetentionReply | 0:Status:OpStatus | 1:Months:Int32
 0x10A2 Nx.Contracts.Identity.StaffRecords.C2S.SetStaffRetention | 0:Months:Int32
-0x10A6 Nx.Contracts.Identity.StaffRecords.C2S.ListPeople | 0:Search:String | 1:Employment:StaffEmploymentFilter | 2:MissingOnly:Boolean | 3:ContractExpiringDays:Int32 | 4:RetentionOverOnly:Boolean | 5:SignIn:PeopleSignInFilter | 6:RecordId:Guid | 7:AccountMemberId:Guid | 8:AfterName:String | 9:AfterRecordId:Guid | 10:AfterAccountId:Guid
-0x10A7 Nx.Contracts.Identity.StaffRecords.S2C.ListPeopleReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:People:PersonRowWire[] | 3:Accounts:AdminMemberWire[] | 4:HasMore:Boolean | 5:NextName:String | 6:NextRecordId:Guid | 7:NextAccountId:Guid
+0x10A6 Nx.Contracts.Identity.StaffRecords.C2S.ListPeople | 0:Search:String | 1:Employment:StaffEmploymentFilter | 2:MissingOnly:Boolean | 3:ContractExpiringDays:Int32 | 4:RetentionOverOnly:Boolean | 5:SignIn:PeopleSignInFilter | 6:RecordId:Guid | 7:AccountMemberId:Guid | 8:AfterName:String | 9:AfterRecordId:Guid | 10:AfterAccountId:Guid | 11:Page:Int32 | 12:Limit:Int32 | 13:Sort:PeopleSort | 14:Descending:Boolean | 15:Department:String | 16:RoleId:Guid | 17:AccountIds:Guid[]
+0x10A7 Nx.Contracts.Identity.StaffRecords.S2C.ListPeopleReply | 0:Status:OpStatus | 1:Protection:StaffProtectionState | 2:People:PersonRowWire[] | 3:Accounts:AdminMemberWire[] | 4:HasMore:Boolean | 5:NextName:String | 6:NextRecordId:Guid | 7:NextAccountId:Guid | 8:Total:Int32 | 9:TotalIsMore:Boolean | 10:Departments:String[]
 0x10A8 Nx.Contracts.Identity.StaffRecords.C2S.EnsureStaffRecord | 0:AccountMemberId:Guid | 1:RecordId:Guid
 0x10A9 Nx.Contracts.Identity.StaffRecords.S2C.EnsureStaffRecordReply | 0:Status:OpStatus | 1:RecordId:Guid
 0x10AA Nx.Contracts.Identity.StaffRecords.C2S.GiveSignIn | 0:RecordId:Guid | 1:Version:Int64 | 2:Email:String | 3:DisplayName:String | 4:Password:String | 5:MustChangePassword:Boolean | 6:RoleGrants:RoleGrantWire[]
@@ -185,10 +185,10 @@
 0x2083 Nx.Contracts.Chat.Messages.S2C.GetRoomReadStatesReply | 0:Status:OpStatus | 1:RoomId:Guid | 2:ReceiptsEnabled:Boolean | 3:IsAggregate:Boolean | 4:MemberIds:Guid[] | 5:ReadSeqs:Int64[]
 0x2090 Nx.Contracts.Chat.Rooms.C2S.SetRoomNotifyLevel | 0:RoomId:Guid | 1:Level:NotifyLevel
 0x2092 Nx.Contracts.Chat.Rooms.C2S.SetRoomBlockSharing | 0:RoomId:Guid | 1:IsBlocked:Boolean
-0x20A0 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRooms | 0:Query:String | 1:Kind:AdministeredRoomKindFilter | 2:Filter:AdministeredRoomFilter | 3:AfterRoomId:Guid | 4:Limit:Int32
-0x20A1 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomsReply | 0:Status:OpStatus | 1:Rooms:AdministeredRoomWire[] | 2:HasMore:Boolean
-0x20A2 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers | 0:RoomId:Guid | 1:AfterMemberId:Guid | 2:Limit:Int32 | 3:Query:String | 4:AfterRole:RoomMemberRole
-0x20A3 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomMembersReply | 0:Status:OpStatus | 1:Members:RoomMemberWire[] | 2:HasMore:Boolean
+0x20A0 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRooms | 0:Query:String | 1:Kind:AdministeredRoomKindFilter | 2:Filter:AdministeredRoomFilter | 3:AfterRoomId:Guid | 4:Limit:Int32 | 5:Page:Int32 | 6:Sort:AdministeredRoomSort | 7:Descending:Boolean
+0x20A1 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomsReply | 0:Status:OpStatus | 1:Rooms:AdministeredRoomWire[] | 2:HasMore:Boolean | 3:Total:Int32 | 4:TotalIsMore:Boolean
+0x20A2 Nx.Contracts.Chat.Administration.C2S.ListAdministeredRoomMembers | 0:RoomId:Guid | 1:AfterMemberId:Guid | 2:Limit:Int32 | 3:Query:String | 4:AfterRole:RoomMemberRole | 5:Page:Int32
+0x20A3 Nx.Contracts.Chat.Administration.S2C.ListAdministeredRoomMembersReply | 0:Status:OpStatus | 1:Members:RoomMemberWire[] | 2:HasMore:Boolean | 3:Total:Int32 | 4:TotalIsMore:Boolean
 0x20A4 Nx.Contracts.Chat.Administration.C2S.SetAdministeredRoomRole | 0:RoomId:Guid | 1:MemberId:Guid | 2:Role:RoomMemberRole
 0x20A6 Nx.Contracts.Chat.Administration.C2S.AddAdministeredRoomMembers | 0:RoomId:Guid | 1:MemberIds:Guid[]
 0x20A8 Nx.Contracts.Chat.Administration.C2S.RemoveAdministeredRoomMember | 0:RoomId:Guid | 1:MemberId:Guid
@@ -314,7 +314,7 @@
 0x40E3 Nx.Contracts.Omnichannel.Conversations.S2C.GetInboxCountsReply | 0:Status:OpStatus | 1:NotAnswered:Int32 | 2:Unread:Int32 | 3:Unassigned:Int32
 0x40F0 Nx.Contracts.Omnichannel.Contacts.C2S.ListPhoneDuplicates | 0:ContactId:Guid
 0x40F1 Nx.Contracts.Omnichannel.Contacts.S2C.ListPhoneDuplicatesReply | 0:Status:OpStatus | 1:Duplicates:PhoneDuplicateWire[]
-0x40F2 Nx.Contracts.Omnichannel.Customers.C2S.ListCustomerBook | 0:Text:String | 1:StageId:Guid | 2:TagIds:Guid[] | 3:AssigneeMemberId:Guid | 4:Unassigned:Boolean | 5:Phone:InboxPhoneFilter | 6:ChannelAccountIds:Guid[] | 7:Bought:CustomerBoughtFilter | 8:AddedFromUnixMs:Int64 | 9:AddedToUnixMs:Int64 | 10:Order:CustomerBookOrder | 11:Ascending:Boolean | 12:AfterContactId:Guid | 13:AfterPosition:Int64 | 14:Limit:Int32 | 15:AfterName:String
+0x40F2 Nx.Contracts.Omnichannel.Customers.C2S.ListCustomerBook | 0:Text:String | 1:StageId:Guid | 2:TagIds:Guid[] | 3:AssigneeMemberId:Guid | 4:Unassigned:Boolean | 5:Phone:InboxPhoneFilter | 6:ChannelAccountIds:Guid[] | 7:Bought:CustomerBoughtFilter | 8:AddedFromUnixMs:Int64 | 9:AddedToUnixMs:Int64 | 10:Order:CustomerBookOrder | 11:Ascending:Boolean | 12:AfterContactId:Guid | 13:AfterPosition:Int64 | 14:Limit:Int32 | 15:AfterName:String | 16:Page:Int32
 0x40F3 Nx.Contracts.Omnichannel.Customers.S2C.ListCustomerBookReply | 0:Status:OpStatus | 1:Customers:CustomerBookRowWire[] | 2:HasMore:Boolean | 3:NextPosition:Int64 | 4:Total:Int32 | 5:TotalIsMore:Boolean | 6:NextName:String
 0x40F4 Nx.Contracts.Omnichannel.Customers.C2S.CreateCustomer | 0:DisplayName:String | 1:PhoneNumber:String | 2:BirthDay:Byte | 3:BirthMonth:Byte | 4:BirthYear:Int16 | 5:Email:String | 6:Gender:MemberGender
 0x40F5 Nx.Contracts.Omnichannel.Customers.S2C.CreateCustomerReply | 0:Status:OpStatus | 1:ContactId:Guid

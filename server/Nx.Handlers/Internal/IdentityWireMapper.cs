@@ -147,11 +147,12 @@ internal static class IdentityWireMapper
         query = new AuditLogQuery
         {
             ActorMemberId = packet.ActorMemberId == Guid.Empty ? null : new MemberId(packet.ActorMemberId),
-            Action = packet.Action,
+            Actions = packet.Actions,
             TargetMemberId = packet.TargetMemberId == Guid.Empty ? null : new MemberId(packet.TargetMemberId),
             FromUtc = packet.FromUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(packet.FromUnixMs) : null,
             ToUtc = packet.ToUnixMs > 0 ? DateTimeOffset.FromUnixTimeMilliseconds(packet.ToUnixMs) : null,
             BeforeId = packet.BeforeId == Guid.Empty ? null : packet.BeforeId,
+            AfterId = packet.AfterId == Guid.Empty ? null : packet.AfterId,
             Limit = packet.Limit,
         };
         return true;

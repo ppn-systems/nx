@@ -169,7 +169,7 @@ public sealed partial class CustomerBookService
         // The count may have grown since the start; no export reads more than the most one holds.
         int limit = Math.Min(CustomerBookRules.ExportPageSize, CustomerBookRules.ExportCap - export.Served);
         CustomerBookPage page = await _book
-            .ListAsync(context.OrganizationId, scope, export.Query, export.After, limit, ct)
+            .ListAsync(context.OrganizationId, scope, export.Query, export.After, limit, ct: ct)
             .ConfigureAwait(false);
         IReadOnlyDictionary<Guid, string> phones = await _book
             .ReadPhonesAsync(context.OrganizationId, [.. page.Customers.Select(static c => c.ContactId)], ct)

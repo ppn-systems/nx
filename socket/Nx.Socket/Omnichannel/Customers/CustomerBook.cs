@@ -38,7 +38,11 @@ public sealed record CustomerBookFilter(
     long AddedToUnixMs = 0,
     CustomerBookOrder Order = CustomerBookOrder.LastMessage,
     bool Ascending = false,
-    int Limit = 0);
+    int Limit = 0)
+{
+    /// <summary>The page by number, from 1; 0 reads by cursor. A numbered page takes no cursor.</summary>
+    public int Page { get; init; }
+}
 
 /// <summary>Where a page ended, to ask for the next one.</summary>
 /// <param name="ContactId">Contact of the last row.</param>
@@ -77,7 +81,7 @@ public sealed record CustomerBookEntry(
 /// <param name="Status">Operation outcome.</param>
 /// <param name="Customers">The page, in order.</param>
 /// <param name="Next">What to ask the next page after; <see langword="null"/> at the end.</param>
-/// <param name="Total">With the first page, how many match; 0 afterwards.</param>
+/// <param name="Total">With the first page by cursor and with every numbered page, how many match; 0 otherwise.</param>
 /// <param name="TotalIsMore">Whether more than <paramref name="Total"/> match.</param>
 public sealed record CustomerBookOutcome(
     OpStatus Status,

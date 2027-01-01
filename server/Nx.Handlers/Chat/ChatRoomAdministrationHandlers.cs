@@ -14,11 +14,12 @@ using Nx.Contracts.Chat.Administration.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat.Rooms;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
-using Nx.Handlers.Session;
 using Nx.Handlers.Security;
+using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Chat;
 
@@ -56,22 +57,29 @@ public sealed class ChatRoomAdministrationHandlers
         AdministeredRoomFilter filter = context.Packet.Filter;
         RoomId afterRoomId = new(context.Packet.AfterRoomId);
         int limit = context.Packet.Limit;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAdministeredRooms, ListAdministeredRoomsReply, (IRoomAdministrationService Administration, string Query, AdministeredRoomKindFilter Kind, AdministeredRoomFilter Filter, RoomId AfterRoomId, int Limit), (OpStatus Status, IReadOnlyList<AdministeredRoomRecord> Rooms, bool HasMore)>(
+        int page = context.Packet.Page;
+        AdministeredRoomSort sort = context.Packet.Sort;
+        bool descending = context.Packet.Descending;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAdministeredRooms, ListAdministeredRoomsReply, (IRoomAdministrationService Administration, string Query, AdministeredRoomKindFilter Kind, AdministeredRoomFilter Filter, RoomId AfterRoomId, int Limit, int Page, AdministeredRoomSort Sort, bool Descending), (OpStatus Status, IReadOnlyList<AdministeredRoomRecord> Rooms, bool HasMore, PageTotal Total)>(
             context,
             _registry,
-            (_administration, query, kind, filter, afterRoomId, limit),
-            static (rc, state, ct) => state.Administration.ListRoomsAsync(rc, state.Query, state.Kind, state.Filter, state.AfterRoomId, state.Limit, ct),
+            (_administration, query, kind, filter, afterRoomId, limit, page, sort, descending),
+            static (rc, state, ct) => state.Administration.ListRoomsAsync(rc, state.Query, state.Kind, state.Filter, state.AfterRoomId, state.Limit, state.Page, state.Sort, state.Descending, ct),
             static (reply, res) =>
             {
                 reply.Status = res.Status;
                 reply.Rooms = ChatWireMapper.ToWireAdministeredRooms(res.Rooms);
                 reply.HasMore = res.HasMore;
+                reply.Total = res.Total.Total;
+                reply.TotalIsMore = res.Total.IsMore;
             },
             static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
                 reply.Rooms = [];
                 reply.HasMore = false;
+                reply.Total = 0;
+                reply.TotalIsMore = false;
             });
     }
 
@@ -91,23 +99,28 @@ public sealed class ChatRoomAdministrationHandlers
         MemberId afterMemberId = new(context.Packet.AfterMemberId);
         RoomMemberRole afterRole = context.Packet.AfterRole;
         int limit = context.Packet.Limit;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAdministeredRoomMembers, ListAdministeredRoomMembersReply, (IRoomAdministrationService Administration, RoomId RoomId, string Query, MemberId AfterMemberId, RoomMemberRole AfterRole, int Limit), (OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore)>(
+        int page = context.Packet.Page;
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAdministeredRoomMembers, ListAdministeredRoomMembersReply, (IRoomAdministrationService Administration, RoomId RoomId, string Query, MemberId AfterMemberId, RoomMemberRole AfterRole, int Limit, int Page), (OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore, PageTotal Total)>(
             context,
             _registry,
-            (_administration, roomId, query, afterMemberId, afterRole, limit),
+            (_administration, roomId, query, afterMemberId, afterRole, limit, page),
             static (rc, state, ct) => state.Administration
-                .ListMembersAsync(rc, state.RoomId, state.Query, state.AfterMemberId, state.AfterRole, state.Limit, ct),
+                .ListMembersAsync(rc, state.RoomId, state.Query, state.AfterMemberId, state.AfterRole, state.Limit, state.Page, ct),
             static (reply, res) =>
             {
                 reply.Status = res.Status;
                 reply.Members = ChatWireMapper.ToWireRoomMembers(res.Members);
                 reply.HasMore = res.HasMore;
+                reply.Total = res.Total.Total;
+                reply.TotalIsMore = res.Total.IsMore;
             },
             static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
                 reply.Members = [];
                 reply.HasMore = false;
+                reply.Total = 0;
+                reply.TotalIsMore = false;
             });
     }
 

@@ -6,6 +6,7 @@ using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Paging;
 
 namespace Nx.Contracts.Chat.Administration.S2C;
 
@@ -15,7 +16,7 @@ namespace Nx.Contracts.Chat.Administration.S2C;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListAdministeredRoomMembersReply : PacketBase<ListAdministeredRoomMembersReply>, IPacketStaticOpcode
+public sealed partial class ListAdministeredRoomMembersReply : PacketBase<ListAdministeredRoomMembersReply>, IPacketStaticOpcode, IPagedReply
 {
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.ListAdministeredRoomMembersReply;
@@ -31,4 +32,12 @@ public sealed partial class ListAdministeredRoomMembersReply : PacketBase<ListAd
     /// <summary>Whether more members follow.</summary>
     [SerializeOrder(2)]
     public bool HasMore { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(3)]
+    public int Total { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(4)]
+    public bool TotalIsMore { get; set; }
 }

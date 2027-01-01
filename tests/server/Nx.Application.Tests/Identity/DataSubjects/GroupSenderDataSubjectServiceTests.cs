@@ -229,7 +229,7 @@ public sealed class GroupSenderDataSubjectServiceTests
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.NotEmpty(url);
-        AuditLogListItem audit = Assert.Single(await f.Identity.ListAuditLogAsync(organization, new AuditLogQuery { Action = AuditAction.DataSubjectExportDownloaded, Limit = 10 }).ConfigureAwait(true));
+        AuditLogListItem audit = Assert.Single(await f.Identity.ListAuditEntriesAsync(organization, new AuditLogQuery { Actions = [AuditAction.DataSubjectExportDownloaded], Limit = 10 }).ConfigureAwait(true));
         Assert.Equal(AuditAction.DataSubjectExportDownloaded, audit.Entry.Action);
         Assert.Null(audit.Entry.TargetMemberId);
     }

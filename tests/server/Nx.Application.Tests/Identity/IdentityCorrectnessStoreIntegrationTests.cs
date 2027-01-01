@@ -161,7 +161,7 @@ public sealed class IdentityCorrectnessStoreIntegrationTests : IAsyncLifetime
 
         Assert.Equal(MemberMutationStatus.Conflict, outcome.Status);
         Assert.Equal([s.Owner], await s.Store.Roles.ListMembersByRolesAsync(s.Organization, [s.OwnerRoleId], s_now).ConfigureAwait(true));
-        Assert.Empty(await s.Store.Audit.ListAuditLogAsync(s.Organization, new AuditLogQuery { Action = AuditAction.MemberRolesUpdated, Limit = 10 }).ConfigureAwait(true));
+        Assert.Empty(await s.Store.Audit.ListAuditEntriesAsync(s.Organization, new AuditLogQuery { Actions = [AuditAction.MemberRolesUpdated], Limit = 10 }).ConfigureAwait(true));
         Assert.Equal(epochBefore, (await s.Store.Members.GetMemberAsync(s.Organization, s.Owner).ConfigureAwait(true))!.PermissionEpoch);
     }
 

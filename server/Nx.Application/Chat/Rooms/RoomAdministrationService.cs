@@ -16,6 +16,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Chat.Rooms;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Application.Chat.Rooms;
@@ -61,13 +62,16 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, IReadOnlyList<AdministeredRoomRecord> Rooms, bool HasMore)> ListRoomsAsync(
+    public async Task<(OpStatus Status, IReadOnlyList<AdministeredRoomRecord> Rooms, bool HasMore, PageTotal Total)> ListRoomsAsync(
         RequestContext context,
         string query,
         AdministeredRoomKindFilter kind,
         AdministeredRoomFilter filter,
         RoomId afterRoomId,
         int limit,
+        int page = 0,
+        AdministeredRoomSort sort = AdministeredRoomSort.Name,
+        bool descending = false,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -75,37 +79,47 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
         OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return (gate, [], false);
+            return (gate, [], false, default);
         }
 
-        if (kind is not (AdministeredRoomKindFilter.Any or AdministeredRoomKindFilter.Public or AdministeredRoomKindFilter.Private))
+        if (kind is not (AdministeredRoomKindFilter.Any or AdministeredRoomKindFilter.Public or AdministeredRoomKindFilter.Private)
+            || !PageWindow.TryCreate(page, limit, !afterRoomId.IsEmpty, out PageWindow window)
+            || !Enum.IsDefined(sort)
+            || (!window.IsNumbered && (sort != AdministeredRoomSort.Name || descending)))
         {
-            return (OpStatus.Invalid, [], false);
+            return (OpStatus.Invalid, [], false, default);
         }
 
-        int size = ChatDomainPolicy.ClampPageLimit(limit, DefaultPageSize, MaxPageSize);
-        AdministeredRoomQuery page = new(
+        int size = window.IsNumbered ? window.Limit : ChatDomainPolicy.ClampPageLimit(limit, DefaultPageSize, MaxPageSize);
+        AdministeredRoomQuery asked = new(
             query.Trim(),
             kind,
             filter,
             afterRoomId,
             size,
-            _time.GetUtcNow().AddDays(-RoomAdministrationPolicy.InactiveAfterDays));
-        IReadOnlyList<AdministeredRoomRecord> rooms = await _store
-            .ListRoomsAsync(context.OrganizationId, page, ct)
+            _time.GetUtcNow().AddDays(-RoomAdministrationPolicy.InactiveAfterDays))
+        {
+            Numbered = window.IsNumbered,
+            Offset = window.Offset,
+            Sort = sort,
+            Descending = descending,
+        };
+        (IReadOnlyList<AdministeredRoomRecord> rooms, PageTotal total) = await _store
+            .ListRoomsAsync(context.OrganizationId, asked, ct)
             .ConfigureAwait(false);
 
-        return rooms.Count > size ? (OpStatus.Ok, [.. rooms.Take(size)], true) : (OpStatus.Ok, rooms, false);
+        return rooms.Count > size ? (OpStatus.Ok, [.. rooms.Take(size)], true, total) : (OpStatus.Ok, rooms, false, total);
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore)> ListMembersAsync(
+    public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore, PageTotal Total)> ListMembersAsync(
         RequestContext context,
         RoomId roomId,
         string query,
         MemberId afterMemberId,
         RoomMemberRole afterRole,
         int limit,
+        int page = 0,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -113,21 +127,22 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
         OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
-            return (gate, [], false);
+            return (gate, [], false, default);
         }
 
         if (roomId.IsEmpty
+            || !PageWindow.TryCreate(page, limit, !afterMemberId.IsEmpty || afterRole != default, out PageWindow window)
             || (!afterMemberId.IsEmpty && afterRole is not (RoomMemberRole.Member or RoomMemberRole.Moderator or RoomMemberRole.Owner)))
         {
-            return (OpStatus.Invalid, [], false);
+            return (OpStatus.Invalid, [], false, default);
         }
 
-        int size = ChatDomainPolicy.ClampPageLimit(limit, MaxPageSize, MaxPageSize);
-        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members) = await _store
-            .ListMembersAsync(context.OrganizationId, roomId, context.MemberId, query.Trim(), afterMemberId, afterRole, size, _time.GetUtcNow(), ct)
+        int size = window.IsNumbered ? window.Limit : ChatDomainPolicy.ClampPageLimit(limit, MaxPageSize, MaxPageSize);
+        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members, PageTotal total) = await _store
+            .ListMembersAsync(context.OrganizationId, roomId, context.MemberId, query.Trim(), afterMemberId, afterRole, size, _time.GetUtcNow(), window.IsNumbered ? window.Offset : null, ct)
             .ConfigureAwait(false);
 
-        return members.Count > size ? (status, [.. members.Take(size)], true) : (status, members, false);
+        return members.Count > size ? (status, [.. members.Take(size)], true, total) : (status, members, false, total);
     }
 
     /// <inheritdoc />

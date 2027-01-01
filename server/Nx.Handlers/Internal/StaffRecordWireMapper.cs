@@ -36,11 +36,17 @@ internal static class StaffRecordWireMapper
                 ContractExpiry = StaffRecordPolicy.ToWireDate(row.ContractExpiry),
                 Missing = row.Missing,
                 AccountAvatarObjectId = row.AccountAvatarObjectId,
+                StartDate = StaffRecordPolicy.ToWireDate(row.StartDate),
             }),
         ];
         reply.Accounts = IdentityWireMapper.ToWireAdminMembers(outcome.Accounts);
         reply.HasMore = outcome.HasMore;
-        PeopleRow? last = outcome.HasMore && outcome.Rows.Count > 0 ? outcome.Rows[^1] : null;
+        reply.Total = outcome.Total.Total;
+        reply.TotalIsMore = outcome.Total.IsMore;
+        reply.Departments = [.. outcome.Departments];
+
+        // A numbered page is not continued by a cursor: its order need not be the cursor's.
+        PeopleRow? last = outcome.HasMore && outcome.Total == default && outcome.Rows.Count > 0 ? outcome.Rows[^1] : null;
         reply.NextName = last?.SortName ?? string.Empty;
 
         // The record's id where there is one, else the account's: what orders the row.
@@ -49,7 +55,16 @@ internal static class StaffRecordWireMapper
     }
 
     public static PeopleQuery ToQuery(ListPeople p)
-        => new(p.Search, p.Employment, p.MissingOnly, p.ContractExpiringDays, p.RetentionOverOnly, p.SignIn, p.RecordId, p.AccountMemberId, p.AfterName, p.AfterRecordId, p.AfterAccountId);
+        => new(p.Search, p.Employment, p.MissingOnly, p.ContractExpiringDays, p.RetentionOverOnly, p.SignIn, p.RecordId, p.AccountMemberId, p.AfterName, p.AfterRecordId, p.AfterAccountId)
+        {
+            Page = p.Page,
+            Limit = p.Limit,
+            Sort = p.Sort,
+            Descending = p.Descending,
+            Department = p.Department,
+            RoleId = p.RoleId,
+            AccountIds = [.. p.AccountIds],
+        };
 
     public static void Fill(GetStaffRecordReply reply, StaffRecordOutcome outcome)
     {
