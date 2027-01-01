@@ -52,7 +52,7 @@ public sealed class AndroidAppUpdateService : ManifestUpdateService
     }
 
     /// <inheritdoc />
-    protected override Task TakeOfferAsync(CancellationToken cancellationToken)
+    public override Task DownloadUpdateAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         string? url;

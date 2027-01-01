@@ -171,46 +171,7 @@ public abstract class ManifestUpdateService : IAppUpdateService
     }
 
     /// <inheritdoc />
-    /// <remarks>
-    /// The offer can be hours old, so the channel is asked once more and a newer release is taken instead. A press while
-    /// one is running does nothing.
-    /// </remarks>
-    public async Task DownloadUpdateAsync(CancellationToken cancellationToken)
-    {
-        bool started = false;
-        this.Publish(current =>
-        {
-            if (current.AvailableVersion is null || current.Status == AppUpdateStatus.Downloading)
-            {
-                return current;
-            }
-
-            started = true;
-            _presses++;
-            return current with { Status = AppUpdateStatus.Downloading, DownloadProgress = 0d, ErrorMessage = null };
-        });
-        if (!started)
-        {
-            return;
-        }
-
-        try
-        {
-            await this.AskForANewerOfferAsync(cancellationToken).ConfigureAwait(false);
-            await this.TakeOfferAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            this.OfferAgain();
-            throw;
-        }
-
-        // A platform that only opens an address has downloaded nothing: the offer stays.
-        if (!this.CanAutoInstall)
-        {
-            this.OfferAgain();
-        }
-    }
+    public abstract Task DownloadUpdateAsync(CancellationToken cancellationToken);
 
     /// <inheritdoc />
     public abstract Task<bool> ApplyUpdateAndRestartAsync(CancellationToken cancellationToken);
@@ -236,10 +197,47 @@ public abstract class ManifestUpdateService : IAppUpdateService
     }
 
     /// <summary>
-    /// Downloads the adopted release, or opens its address. The snapshot is <see cref="AppUpdateStatus.Downloading"/>
-    /// when this is called.
+    /// Downloads with <paramref name="download"/> after asking the channel once more: the offer can be hours old, so a
+    /// newer release is adopted first. Nothing happens without an offer, or while a download is running.
     /// </summary>
-    protected abstract Task TakeOfferAsync(CancellationToken cancellationToken);
+    /// <param name="download">
+    /// Takes the adopted release. The snapshot is <see cref="AppUpdateStatus.Downloading"/> when it is called, and it
+    /// publishes how it ended.
+    /// </param>
+    /// <param name="cancellationToken">Ends the press; the release is offered again.</param>
+    protected async Task DownloadNewestAsync(Func<CancellationToken, Task> download, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(download);
+        bool started = false;
+        this.Publish(current =>
+        {
+            if (current.AvailableVersion is null || current.Status == AppUpdateStatus.Downloading)
+            {
+                return current;
+            }
+
+            started = true;
+            _presses++;
+            return current with { Status = AppUpdateStatus.Downloading, DownloadProgress = 0d, ErrorMessage = null };
+        });
+        if (!started)
+        {
+            return;
+        }
+
+        try
+        {
+            await this.AskForANewerOfferAsync(cancellationToken).ConfigureAwait(false);
+            await download(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            this.Publish(current => current.Status == AppUpdateStatus.Downloading
+                ? current with { Status = AppUpdateStatus.Available, DownloadProgress = 0d }
+                : current);
+            throw;
+        }
+    }
 
     /// <summary>The manifest's artifact for this device, or <see langword="null"/> when it has none.</summary>
     protected abstract ReleaseArtifactEntry? SelectArtifact(ReleaseChannelManifest manifest);
@@ -286,11 +284,6 @@ public abstract class ManifestUpdateService : IAppUpdateService
 
         this.RaiseInOrder();
     }
-
-    private void OfferAgain() =>
-        this.Publish(current => current.Status == AppUpdateStatus.Downloading
-            ? current with { Status = AppUpdateStatus.Available, DownloadProgress = 0d }
-            : current);
 
     private Task<(ReleaseChannelManifest? Manifest, string? Error)> FetchManifestAsync(CancellationToken cancellationToken) =>
         ReleaseManifestClient.FetchVerifiedManifestAsync(

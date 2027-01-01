@@ -577,30 +577,27 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         Assert.True(_service.Current.IsMandatory);
     }
 
-    // The platform of the phone: it hands an address over and downloads nothing itself.
+    // The check was sent before the press and answers after it, with what the channel held then.
     [Fact]
-    public async Task PlatformThatOpensAnAddress_OpensTheNewestOne_AndACheckThatEndsLaterDoesNotUndoIt()
+    public async Task CheckThatEndsAfterAFailedPress_DoesNotBringBackTheOlderRelease()
     {
-        AddressService service = new(_client);
         _channel.Publish("99.0.0");
-        await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
         TaskCompletionSource answer = new();
         _channel.BeforeManifest = async () =>
         {
             await answer.Task.ConfigureAwait(false);
             _channel.Publish("99.0.0");
         };
-        Task check = service.CheckForUpdatesAsync(userInitiated: false, CancellationToken.None);
-        _channel.Publish("100.0.0");
-        string newest = _channel.Address;
+        Task check = this.CheckAsync(userInitiated: false);
+        _channel.Publish("100.0.0", sha256: new string('a', 64));
 
-        await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
         answer.SetResult();
         await check.ConfigureAwait(true);
 
-        Assert.Equal([newest], service.Opened);
-        Assert.Equal("100.0.0", service.Current.AvailableVersion);
-        Assert.Equal(AppUpdateStatus.Available, service.Current.Status);
+        Assert.Equal("100.0.0", _service.Current.AvailableVersion);
+        Assert.Equal(AppUpdateStatus.Failed, _service.Current.Status);
     }
 
     [Theory]
@@ -781,7 +778,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     {
         public void Change(Func<AppUpdateSnapshot, AppUpdateSnapshot> change) => this.Publish(change);
 
-        protected override Task TakeOfferAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+        public override Task DownloadUpdateAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
         public override Task<bool> ApplyUpdateAndRestartAsync(CancellationToken cancellationToken) => Task.FromResult(false);
 
@@ -792,33 +789,6 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
             ReleaseArtifactEntry artifact,
             AppUpdateSnapshot previous,
             AppUpdateSnapshot available) => available;
-    }
-
-    private sealed class AddressService(HttpClient client) : ManifestUpdateService(client)
-    {
-        private string? _address;
-
-        public List<string> Opened { get; } = [];
-
-        protected override Task TakeOfferAsync(CancellationToken cancellationToken)
-        {
-            this.Opened.Add(_address!);
-            return Task.CompletedTask;
-        }
-
-        public override Task<bool> ApplyUpdateAndRestartAsync(CancellationToken cancellationToken) => Task.FromResult(false);
-
-        protected override ReleaseArtifactEntry? SelectArtifact(ReleaseChannelManifest manifest) => manifest.Artifacts["win-x64"];
-
-        protected override AppUpdateSnapshot Adopt(
-            ReleaseChannelManifest manifest,
-            ReleaseArtifactEntry artifact,
-            AppUpdateSnapshot previous,
-            AppUpdateSnapshot available)
-        {
-            _address = artifact.Url;
-            return available;
-        }
     }
 
     private sealed class ReleaseChannel : HttpMessageHandler

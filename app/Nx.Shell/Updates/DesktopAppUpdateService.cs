@@ -103,8 +103,11 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
     }
 
     /// <inheritdoc />
+    public override Task DownloadUpdateAsync(CancellationToken cancellationToken) =>
+        this.DownloadNewestAsync(this.DownloadOfferedAsync, cancellationToken);
+
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Download failures must transition the update snapshot cleanly.")]
-    protected override async Task TakeOfferAsync(CancellationToken cancellationToken)
+    private async Task DownloadOfferedAsync(CancellationToken cancellationToken)
     {
         ReleaseChannelManifest? manifest;
         ReleaseArtifactEntry? artifact;
