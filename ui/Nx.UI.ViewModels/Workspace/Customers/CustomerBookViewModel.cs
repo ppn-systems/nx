@@ -56,12 +56,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
     // What was pushed about a customer, numbered, so that an older read cannot put it back.
     private readonly Dictionary<Guid, Pushed> _pushed = [];
-    private readonly Dictionary<Guid, string> _names = [];
+    private readonly MemberNameLookup _names;
     private Dictionary<Guid, string> _tagNames = [];
-
-    // Members whose name is asked and not yet answered.
-    private readonly HashSet<Guid> _asking = [];
-    private int _namesGeneration;
 
     // The pages that hold a customer something was pushed about, to be read again.
     private readonly HashSet<Guid> _dirty = [];
@@ -107,6 +103,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     {
         _session = session;
         _book = session.CustomerBook;
+        _names = new MemberNameLookup(session.CustomerCareClient);
+        _names.Changed += this.OnNamesRead;
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
@@ -535,7 +533,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _reading = false;
         _loadingMore = false;
         this.Screen.Stop();
-        this.DropPendingNames();
+        _names.DropPending();
         foreach (IDisposable subscription in _subscriptions)
         {
             subscription.Dispose();
@@ -563,9 +561,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _generation++;
         this.Clear();
         this.ResetQuestion();
-        _namesGeneration++;
-        _asking.Clear();
-        _names.Clear();
+        _names.Forget();
         _tagNames = [];
         this.ShowState();
     }
@@ -605,7 +601,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     {
         _typingCall.Cancel();
         _generation++;
-        this.DropPendingNames();
+        _names.DropPending();
         this.Clear(keep && _open);
         this.ShowState();
         if (_open)
@@ -785,7 +781,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
         Guid me = _session.Account.MemberId;
         Guid first = ids.Contains(me) ? me : ids[0];
-        string name = first == me ? _loc.Get("BookMe") : _names.GetValueOrDefault(first, string.Empty);
+        string name = first == me ? _loc.Get("BookMe") : _names.NameOf(first);
         return name.Length == 0 || ids.Count == 1 ? name : name + " +" + (ids.Count - 1).ToString(CultureInfo.InvariantCulture);
     }
 
@@ -829,62 +825,14 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private void AskNames()
     {
         Guid me = _session.Account.MemberId;
-        List<Guid> unknown = [.. this.Rows.SelectMany(static r => r.Data.AssigneeIds)
-            .Where(id => id != me && !_names.ContainsKey(id))
-            .Distinct()];
-        if (unknown.Count == 0 || !_open || _session.CustomerCareClient is not { } care)
+        if (_open)
         {
-            return;
+            _names.Ask(this.Rows.SelectMany(static r => r.Data.AssigneeIds).Where(id => id != me));
         }
-
-        // Asked once: a member the directory does not know stays without a name.
-        foreach (Guid id in unknown)
-        {
-            _names[id] = string.Empty;
-            _ = _asking.Add(id);
-        }
-
-        _ = this.ReadNamesAsync(care, unknown);
     }
 
-    // Names under way belong to the question they were asked for: they are asked again with the next one.
-    private void DropPendingNames()
+    private void OnNamesRead()
     {
-        _namesGeneration++;
-        foreach (Guid id in _asking)
-        {
-            _ = _names.Remove(id);
-        }
-
-        _asking.Clear();
-    }
-
-    private async Task ReadNamesAsync(ICustomerCareClient care, IReadOnlyList<Guid> memberIds)
-    {
-        int generation = _namesGeneration;
-        IReadOnlyDictionary<Guid, string>? names = await SessionCallGuard
-            .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await care.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
-            .ConfigureAwait(true);
-
-        // The book was closed or asked again meanwhile.
-        if (generation != _namesGeneration)
-        {
-            return;
-        }
-
-        foreach (Guid id in memberIds)
-        {
-            _ = _asking.Remove(id);
-            if (names is null)
-            {
-                _ = _names.Remove(id);
-            }
-            else
-            {
-                _names[id] = names.GetValueOrDefault(id, string.Empty);
-            }
-        }
-
         if (!_disposed)
         {
             this.ShowAll();

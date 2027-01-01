@@ -63,7 +63,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     // What was pushed about a customer while the list is open, numbered, so that an older read cannot put it back.
     private readonly Dictionary<Guid, Pushed> _pushed = [];
-    private readonly Dictionary<Guid, string> _names = [];
+    private readonly MemberNameLookup _names;
 
     // By conversation, what of a pushed one the totals can depend on: a contact may have two with different assignees.
     private readonly Dictionary<Guid, (Guid ContactId, IReadOnlyList<Guid> Assignees, Guid StageId)> _heard = [];
@@ -102,7 +102,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private DateTimeOffset _dueAskedAt = DateTimeOffset.MinValue;
     private readonly DelayedCall _dueCall;
     private int _dueGeneration;
-    private int _namesGeneration;
     private bool _readAfterLock;
     private bool _withheld;
     private (string Name, string Key, string Argument)? _notice;
@@ -124,6 +123,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _writes = writes;
         _session = session;
         _client = session.CustomerCareClient;
+        _names = new MemberNameLookup(_client);
+        _names.Changed += this.OnNamesRead;
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
@@ -1069,7 +1070,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.TaskForm.ChooseMemberCommand.Execute(
             task.MemberId == Guid.Empty || task.MemberId == this.Me
                 ? null
-                : new ConversationMemberItem { MemberId = task.MemberId, DisplayName = _names.GetValueOrDefault(task.MemberId, string.Empty) });
+                : new ConversationMemberItem { MemberId = task.MemberId, DisplayName = _names.NameOf(task.MemberId) });
     }
 
     private async Task RescheduleToAsync(CustomerTaskDraft draft)
@@ -1393,8 +1394,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _rescheduled = null;
         this.TaskForm.Close();
         this.DismissNotice();
-        _namesGeneration++;
-        _names.Clear();
+        _names.Forget();
         this.Chooser.Forget();
         this.ShowChips();
         this.ShowState();
@@ -1886,7 +1886,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         row.HasActions = task is not null && _permissions().CanHandle;
 
         Guid other = row.IsAssignedTo(this.Me) || row.AssigneeIds.Count == 0 ? Guid.Empty : row.AssigneeIds[0];
-        string name = _names.GetValueOrDefault(other, string.Empty);
+        string name = _names.NameOf(other);
         row.HasAssignee = name.Length > 0;
         row.AssigneeInitials = row.HasAssignee ? VietnameseTextFolder.ExtractInitials(name) : string.Empty;
         row.AssigneeColorIndex = AvatarPalette.FromId(other);
@@ -1912,49 +1912,14 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
     private void AskNames()
     {
-        List<Guid> unknown = [.. _byContact.Values.SelectMany(static r => r.AssigneeIds)
-            .Where(id => id != this.Me && !_names.ContainsKey(id))
-            .Distinct()];
-        if (unknown.Count == 0 || !_open)
+        if (_open)
         {
-            return;
+            _names.Ask(_byContact.Values.SelectMany(static r => r.AssigneeIds).Where(id => id != this.Me));
         }
-
-        // Asked once: a member the directory does not know stays without a badge.
-        foreach (Guid id in unknown)
-        {
-            _names[id] = string.Empty;
-        }
-
-        _ = this.ReadNamesAsync(unknown);
     }
 
-    private async Task ReadNamesAsync(IReadOnlyList<Guid> memberIds)
+    private void OnNamesRead()
     {
-        int generation = _namesGeneration;
-        IReadOnlyDictionary<Guid, string>? names = await SessionCallGuard
-            .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await _client!.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
-            .ConfigureAwait(true);
-
-        // Forgotten meanwhile: a late answer brings no name back.
-        if (generation != _namesGeneration)
-        {
-            return;
-        }
-
-        foreach (Guid id in memberIds)
-        {
-            if (names is null)
-            {
-                // No answer: the next change of the rows asks again.
-                _ = _names.Remove(id);
-            }
-            else
-            {
-                _names[id] = names.GetValueOrDefault(id, string.Empty);
-            }
-        }
-
         if (!_disposed)
         {
             this.ShowAll();
@@ -2199,15 +2164,14 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             permissions.CanOwnPipelines,
             _everyPipeline,
             this.Me,
-            id => _names.GetValueOrDefault(id, string.Empty));
+            _names.NameOf);
     }
 
     private void AskName(Guid memberId)
     {
-        if (_open && !_names.ContainsKey(memberId))
+        if (_open)
         {
-            _names[memberId] = string.Empty;
-            _ = this.ReadNamesAsync([memberId]);
+            _names.Ask([memberId]);
         }
     }
 
