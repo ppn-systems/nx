@@ -64,6 +64,9 @@ description: >-
 - The portal loads all globalization data; do not switch that off.
 - A settings page shows only what the current choice uses, and a save sends every hidden value as it was loaded.
 - No page text names a server variable or shows a raw placeholder; the words are a shop's words ("mã truy cập Trang", not "token").
+- The frame has three widths: from 1280 px a side menu with the open area's pages, 900 to 1279 px a rail with the pages on their own line, below 900 px a bar at the bottom with that line on top (README, "Navigation"). Check a change of the frame at 1440, 1000 and 390.
+- A red number counts only what is late or broken and what this member can act on; what only comes due gets none. The one button in the bar (`.alerts`) names the same things, and its number is their sum: a new kind of red number goes into `NavAlerts` and into that list, never a strip over the pages. A change of the number is said once, by the hidden `#alerts-live` region. The red number of an open area stands on its page link only.
+- A page's head is title, count, at most one secondary and one main action, and "…". A count is written only when the page holds the whole list.
 - A page of the menu has its menu word as title. The words are a shop's words, not the product's: the areas are Overview, Customers, People, Channels, Company and Log.
 - The overview shows no contact, message or phone number, its green line claims only what was checked, and its customer figures are no part of that verdict.
 - A line of controls over a list is `ListToolbar`, nothing else: no page lays out its own. A question before an act is `ConfirmDialog`, red (`Danger`) only where the act cannot be taken back.

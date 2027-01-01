@@ -26,6 +26,7 @@ using Nx.UI.Components.Views.Customers.Book;
 using Nx.UI.Components.Views.Customers.Pipelines;
 using Nx.UI.Components.Views.Customers.Record;
 using Nx.UI.Components.Views.Filters;
+using Nx.UI.Components.Views.Rooms;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
@@ -36,6 +37,7 @@ using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
+using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Nx.UI.ViewModels.Workspace.Customers;
 using Xunit;
 
@@ -531,6 +533,95 @@ public sealed class CustomerBookHeadlessTests
         await Task.CompletedTask.ConfigureAwait(true);
     }, compact: true);
 
+    [Theory]
+    [InlineData(1280, false)]
+    [InlineData(390, true)]
+    public Task TheColleaguePicker_ReadsItsSecondPageAtItsEnd_WithoutTyping(int width, bool compact)
+    {
+        PagedDirectory directory = null!;
+        return this.ShowAsync(width, async (vm, window, view) =>
+        {
+            Control panel = OpenColleaguePicker(vm, window, view, width);
+            ItemsControl colleagues = Find<ItemsControl>(panel, "BookColleagues");
+            Assert.Equal(PagedDirectory.PageSize, colleagues.ItemCount);
+
+            ScrollViewer scroll = Find<ScrollViewer>(panel, "BookColleagueScroll");
+            scroll.ScrollToEnd();
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.Equal(PagedDirectory.PageSize * 2, colleagues.ItemCount);
+            Assert.Equal([string.Empty, string.Empty], directory.Requests);
+            await Task.CompletedTask.ConfigureAwait(true);
+        }, compact, session => directory = new PagedDirectory(session));
+    }
+
+    [Theory]
+    [InlineData("desktop", 1280, false)]
+    [InlineData("phone390", 390, true)]
+    public Task TheColleaguePicker_SaysLoadingFailureAndNoMatch(string device, int width, bool compact)
+    {
+        PagedDirectory directory = null!;
+        TaskCompletionSource answer = null!;
+        return this.ShowAsync(width, async (vm, window, view) =>
+        {
+            Control panel = OpenColleaguePicker(vm, window, view, width);
+            Window shown = (Window)TopLevel.GetTopLevel(compact ? panel : view)!;
+            shown.SetRenderScaling(2);
+            MemberSearchStatusView status = Find<MemberSearchStatusView>(panel, null);
+            bool Says(string text) => status.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
+            void Draw(string state)
+            {
+                status.BringIntoView();
+                Dispatcher.UIThread.RunJobs();
+                ViewPictures.Save(shown, $"book-{device}-colleagues-{state}");
+            }
+
+            Assert.True(Says(this._loc.MemberSearchLoading));
+            Draw("loading");
+
+            directory.Failing = true;
+            Task first = vm.CustomerBook.Search.Settled;
+            answer.SetResult();
+            await first.ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(Says(this._loc.MemberSearchFailed));
+            Assert.False(Says(this._loc.MemberSearchLoading));
+            Assert.False(Says(this._loc.MemberSearchNoMatches));
+            Draw("failed");
+
+            directory.Failing = false;
+            Press(shown, status.GetVisualDescendants().OfType<Button>().Single(static b => b.IsEffectivelyVisible));
+            Assert.Equal(PagedDirectory.PageSize, Find<ItemsControl>(panel, "BookColleagues").ItemCount);
+            Assert.False(Says(this._loc.MemberSearchFailed));
+
+            Find<TextBox>(panel, "BookColleagueSearch").Text = "khong co ai";
+            Dispatcher.UIThread.RunJobs();
+            this._time.Advance(MemberSearch.Debounce);
+            await vm.CustomerBook.Search.Settled.ConfigureAwait(true);
+            Dispatcher.UIThread.RunJobs();
+
+            Assert.True(Says(this._loc.MemberSearchNoMatches));
+            Assert.Equal(0, Find<ItemsControl>(panel, "BookColleagues").ItemCount);
+            Draw("empty");
+        }, compact, session =>
+        {
+            directory = new PagedDirectory(session);
+            answer = directory.Hold(string.Empty);
+        });
+    }
+
+    // The filter, in its flyout or in the sheet of a phone, with "a colleague" chosen.
+    private static Control OpenColleaguePicker(WorkspaceViewModel vm, Window window, Control view, int width)
+    {
+        Button filter = Find<Button>(view, "BookFilterButton");
+        Press(window, filter);
+        Control panel = filter.Flyout is Flyout flyout ? (Control)flyout.Content! : PhoneSheet.Show(vm, width, 720);
+        Button colleague = Find<ItemsControl>(panel, "BookChargeChoices").GetVisualDescendants().OfType<Button>().Last();
+        Press((Window)TopLevel.GetTopLevel(colleague)!, colleague);
+        return panel;
+    }
+
     // A book of thirty customers, and the pictures of the screen for a pull request.
     [Theory]
     [InlineData("desktop", 1280, false)]
@@ -669,20 +760,32 @@ public sealed class CustomerBookHeadlessTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private Task ShowAsync(int width, Func<WorkspaceViewModel, Window, Control, Task> test, bool compact = false)
+    private Task ShowAsync(
+        int width,
+        Func<WorkspaceViewModel, Window, Control, Task> test,
+        bool compact = false,
+        Action<IWorkspaceSession>? arrange = null)
         => this.RunAsync(width, async (vm, window, view) =>
         {
             Open(vm);
             await test(vm, window, view).ConfigureAwait(true);
-        }, compact);
+        }, compact, arrange);
 
-    private Task RunAsync(int width, Func<WorkspaceViewModel, Window, Control, Task> test, bool compact = false)
+    // With arrange the member may also hand customers out, and so chooses a colleague.
+    private Task RunAsync(
+        int width,
+        Func<WorkspaceViewModel, Window, Control, Task> test,
+        bool compact = false,
+        Action<IWorkspaceSession>? arrange = null)
         => SharedHeadlessSession.Instance.Dispatch(async () =>
         {
             this._book.Customers.Add(Row(ChannelVmFixture.Contact, "Lan") with { ConversationId = ChannelVmFixture.Room });
             this._book.Customers.Add(Row(s_minh, "Minh") with { LastMessageAtUtc = null });
-            IWorkspaceSession session = ChannelVmFixture.CreateSession(
-                OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true);
+            string[] rights = arrange is null
+                ? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]
+                : [OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign];
+            IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(rights), withConnection: true);
+            arrange?.Invoke(session);
             _ = session.CustomerBook.Returns(this._book);
             _ = session.CustomerCareClient.Returns(this._care);
             _ = session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
