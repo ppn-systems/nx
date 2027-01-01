@@ -38,7 +38,8 @@ internal sealed class ZaloCommandProcessor
     private readonly ZaloLoginCommandHandler _login;
     private readonly ZaloAccountCommandHandler _account;
     private readonly ZaloThreadCommandHandler _thread;
-    private readonly ZaloFriendCommandHandler? _friend;
+    private readonly ZaloFriendRequestCommandHandler? _friendRequests;
+    private readonly ZaloFriendAnswerCommandHandler? _friendAnswers;
     private readonly ZaloHistoryCommandHandler _history;
     private readonly ZaloPollReadCommandHandler? _poll;
     private readonly ZaloPollActionCommandHandler? _pollActions;
@@ -88,7 +89,9 @@ internal sealed class ZaloCommandProcessor
         _poll = polls;
         _pollActions = pollActions;
         _proxyCheck = new ZaloProxyCheckCommandHandler(proxies, _results);
-        _friend = friends is null ? null : new ZaloFriendCommandHandler(friends, commands, api, sessions, time, logger, callTimeout, invites);
+        ZaloFriendTurns friendTurns = new();
+        _friendRequests = friends is null ? null : new ZaloFriendRequestCommandHandler(friends, api, sessions, friendTurns, _results, time, logger, callTimeout);
+        _friendAnswers = friends is null || invites is null ? null : new ZaloFriendAnswerCommandHandler(friends, invites, api, sessions, friendTurns, _results, time, logger, callTimeout);
         _time = time;
         _logger = logger;
     }
@@ -216,11 +219,11 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.ReadConversationPoll => _poll is null ? this.UnsupportedAsync(command) : _poll.RunAsync(command, ct),
             ConnectorCommandKind.CreateConversationPoll or ConnectorCommandKind.VoteConversationPoll or ConnectorCommandKind.EndConversationPoll
                 => _pollActions is null ? this.UnsupportedAsync(command) : _pollActions.RunAsync(command, ct),
-            ConnectorCommandKind.FindUserByPhone => _friend is null ? this.UnsupportedAsync(command) : _friend.FindAsync(command, ct),
-            ConnectorCommandKind.SendFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.SendAsync(command, ct),
-            ConnectorCommandKind.UndoFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.UndoAsync(command, ct),
-            ConnectorCommandKind.AcceptFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.AcceptAsync(command, ct),
-            ConnectorCommandKind.DeclineFriendRequest => _friend is null ? this.UnsupportedAsync(command) : _friend.DeclineAsync(command, ct),
+            ConnectorCommandKind.FindUserByPhone => _friendRequests is null ? this.UnsupportedAsync(command) : _friendRequests.FindAsync(command, ct),
+            ConnectorCommandKind.SendFriendRequest => _friendRequests is null ? this.UnsupportedAsync(command) : _friendRequests.SendAsync(command, ct),
+            ConnectorCommandKind.UndoFriendRequest => _friendRequests is null ? this.UnsupportedAsync(command) : _friendRequests.UndoAsync(command, ct),
+            ConnectorCommandKind.AcceptFriendRequest => _friendAnswers is null ? this.UnsupportedAsync(command) : _friendAnswers.AcceptAsync(command, ct),
+            ConnectorCommandKind.DeclineFriendRequest => _friendAnswers is null ? this.UnsupportedAsync(command) : _friendAnswers.DeclineAsync(command, ct),
             _ => this.UnsupportedAsync(command),
         };
 

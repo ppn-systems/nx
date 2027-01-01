@@ -18,7 +18,7 @@ Marker sync is implemented as pin, mute and manual unread behind a process-wide 
 
 - The card is a message of the conversation (`omni_friend_invite` beside `omni_message`, without provider ids). It is neither the first stored message nor something the customer wrote.
 - An answer leaves at most once: the ledger notes that it is about to leave, one account answers one at a time and at least 3 s apart, at most 300 in 24 hours, and a card waits 10 minutes after an unknown or refused answer and takes 3 attempts in 24 hours (`ChannelFriendInvitePolicy`). A throttle pauses the account like the other friend calls; so do three refusals in a row for an unknown reason.
-- Only the two friend code paths name the accept and reject calls: the session seam and `ZaloFriendCommandHandler`. No inbound, runtime or timer code starts an answer.
+- Only the two friend code paths name the accept and reject calls: the session seam and `ZaloFriendAnswerCommandHandler`. No inbound, runtime or timer code starts an answer.
 - Permission: `omnichannel.conversation.handle`, and the caller is the assignee, may assign, or nobody is assigned.
 - Switch: `NX_CHANNEL_FRIEND_ANSWER_ENABLED` on the Host, on unless set to `0` or `false`. Showing requests has no switch. This one is on by default because the owner asked for the feature (2026-12-31); it is the exception to the rule above.
 - Not verified on a real account: the shape and order of the friend events, whether a request carries a control id or a time, whether Zalo sends an event again, the notice sent after an acceptance (assumed: a `chat.ecard` from sender `0`), whether a stranger's profile can be read, and what the accept and reject calls answer on refusal.

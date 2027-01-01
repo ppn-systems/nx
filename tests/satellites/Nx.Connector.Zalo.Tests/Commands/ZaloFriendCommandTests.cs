@@ -47,11 +47,11 @@ public sealed class ZaloFriendCommandTests : IDisposable
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
     private readonly CapturingLogger _logger = new();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
-    private readonly ZaloFriendCommandHandler _handler;
+    private readonly ZaloFriendRequestCommandHandler _handler;
 
     public ZaloFriendCommandTests()
     {
-        _handler = new ZaloFriendCommandHandler(_friends, _commands, _api, _sessions, _time, _logger);
+        _handler = new ZaloFriendRequestCommandHandler(_friends, _api, _sessions, new ZaloFriendTurns(), new ZaloCommandResultWriter(_commands, _logger), _time, _logger);
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
     }
 

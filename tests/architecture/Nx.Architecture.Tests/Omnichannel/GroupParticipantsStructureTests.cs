@@ -18,7 +18,6 @@ public sealed class GroupParticipantsStructureTests
         [
             "satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs",
             "satellites/Nx.Connector.Zalo/Media/ZaloAvatarRefresher.cs",
-            "satellites/Nx.Connector.Zalo/Commands/ZaloFriendCommandHandler.cs",
         ];
         string[] forbidden =
         [

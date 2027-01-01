@@ -191,6 +191,17 @@ public sealed class ZaloSignInReasonTests : IDisposable
         _ = await Assert.ThrowsAsync<HttpRequestException>(() => this.SignInAsync()).ConfigureAwait(true);
     }
 
+    // A request that cannot be read is not known to name no proxy, so nothing goes out without one.
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    public async Task RequestThatCannotBeRead_SaysProxyUnavailable_AndAsksForNoQr(string payload)
+    {
+        Assert.Equal("proxy_unavailable", await this.SignInAsync(payload: payload).ConfigureAwait(true));
+
+        _ = await _client.DidNotReceiveWithAnyArgs().StartQrLoginAsync(default).ConfigureAwait(true);
+    }
+
     private static Exception Thrown(string kind)
         => kind switch
         {
@@ -218,7 +229,7 @@ public sealed class ZaloSignInReasonTests : IDisposable
         _ = _api.LoginWithSessionAsync(material, Arg.Any<IWebProxy?>(), Arg.Any<CancellationToken>()).Returns(TestData.Session(material));
     }
 
-    private async Task<string?> SignInAsync(Guid? targetId = null, CancellationToken stop = default)
+    private async Task<string?> SignInAsync(Guid? targetId = null, CancellationToken stop = default, string payload = "{}")
     {
         IZaloClientFactory clients = Substitute.For<IZaloClientFactory>();
         _ = clients.Create(Arg.Any<IWebProxy?>()).Returns(_client);
@@ -243,7 +254,7 @@ public sealed class ZaloSignInReasonTests : IDisposable
                 Kind = ConnectorCommandKind.BeginLogin,
                 State = ConnectorCommandState.Running,
                 RequestedByMemberId = MemberId.NewVersion7(),
-                PayloadJson = "{}",
+                PayloadJson = payload,
             },
             stop).ConfigureAwait(false);
 

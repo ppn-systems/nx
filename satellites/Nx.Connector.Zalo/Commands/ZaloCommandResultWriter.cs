@@ -40,6 +40,18 @@ internal sealed class ZaloCommandResultWriter
             JsonSerializer.Serialize(result, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload),
             ct);
 
+    // The friend commands have a result of their own. Their writes are of outcomes already known, which a stop must not lose.
+    public Task WriteFriendAsync(ConnectorCommandRecord command, ConnectorCommandState state, FriendCommandResultPayload result, TimeProvider time, CancellationToken stop)
+        => StopBoundedWrite.RunAsync(
+            write => _commands.UpdateConnectorCommandAsync(
+                command.OrganizationId,
+                command.Id,
+                state,
+                JsonSerializer.Serialize(result, ConnectorCommandJsonContext.Default.FriendCommandResultPayload),
+                write),
+            time,
+            stop);
+
     // Terminal results never carry the QR image.
     public Task FinishAsync(ConnectorCommandRecord command, ConnectorCommandState state, ConnectorCommandResultPayload result)
         => this.FinishWithinAsync(command, state, result, CancellationToken.None);

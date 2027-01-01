@@ -20,11 +20,11 @@ public sealed partial class ZaloFriendRequestStructureTests
         "GetAllFriendsAsync", "GetSentFriendRequestsAsync", "GetFriendRecommendationsAsync", "GetFriendRequestStatusAsync",
     ];
 
-    // Answering a received request (D16): the calls live in the session seam and the friend command handler only, and only
+    // Answering a received request (D16): the calls live in the session seam and the friend answer handler only, and only
     // an agent's command reaches that handler.
     private static readonly string[] s_answerCalls = ["AcceptFriendRequestAsync", "RejectFriendRequestAsync"];
 
-    private static readonly string[] s_answerCallSites = ["Runtime/ZaloClientFactory.cs", "Commands/ZaloFriendCommandHandler.cs"];
+    private static readonly string[] s_answerCallSites = ["Runtime/ZaloClientFactory.cs", "Commands/ZaloFriendAnswerCommandHandler.cs"];
 
     [Fact]
     public void ConnectorSources_NeverCallSweepOrInboxApis()
