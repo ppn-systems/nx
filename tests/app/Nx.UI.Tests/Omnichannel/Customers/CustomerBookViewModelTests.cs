@@ -295,7 +295,7 @@ public sealed partial class CustomerBookViewModelTests
     [Fact]
     public Task AtMostTenTagsAreChosen() => this.RunAsync(vm =>
     {
-        _ = this._session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+        _ = this._session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [.. Enumerable.Range(0, 11).Select(i => new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = $"T{i}", SortOrder = i })]));
         this.Show(vm);
         foreach (int i in Enumerable.Range(0, 11))
@@ -404,7 +404,7 @@ public sealed partial class CustomerBookViewModelTests
         Assert.Equal([s_vip], this.Asked.TagIds);
 
         IReadOnlyList<ConversationLabelItem> left = [];
-        this._session.OmnichannelLabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(left);
+        this._session.OmnichannelTagsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(left);
 
         Assert.Empty(this.Asked.TagIds);
         Assert.False(vm.CustomerBook.HasChoices);
@@ -781,7 +781,7 @@ public sealed partial class CustomerBookViewModelTests
         this.Show(vm);
 
         IReadOnlyList<ConversationLabelItem> renamed = [new ConversationLabelItem { LabelId = s_vip, Name = "Khách quen" }];
-        this._session.OmnichannelLabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(renamed);
+        this._session.OmnichannelTagsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(renamed);
 
         Assert.Equal("Khách quen", vm.CustomerBook.Rows[0].TagsText);
         Assert.Contains(vm.CustomerBook.TagChoices, c => c.Text == "Khách quen");
@@ -1215,7 +1215,7 @@ public sealed partial class CustomerBookViewModelTests
             OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true, withAccess: true);
         _ = this._session.CustomerBook.Returns(this._book);
         _ = this._session.CustomerCareClient.Returns(this._care);
-        _ = this._session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+        _ = this._session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [new ConversationLabelItem { LabelId = s_vip, Name = "VIP" }]));
         this._care.Names[s_colleague] = "Anh Tuấn";
         DirectoryStub.Answers(this._session, [new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Anh Tuấn" }], ChannelSessionFixture.Me);

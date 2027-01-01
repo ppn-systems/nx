@@ -362,7 +362,7 @@ public sealed class RoomOpenAfterPushTests
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
         _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
-        _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>())
+        _ = session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         return session;
     }

@@ -19,10 +19,10 @@ namespace Nx.Shell.Services.Session;
 public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged
+    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelTagsChanged
     {
-        add => _tags.OmnichannelLabelsChanged += value;
-        remove => _tags.OmnichannelLabelsChanged -= value;
+        add => _tags.OmnichannelTagsChanged += value;
+        remove => _tags.OmnichannelTagsChanged -= value;
     }
 
     /// <inheritdoc />

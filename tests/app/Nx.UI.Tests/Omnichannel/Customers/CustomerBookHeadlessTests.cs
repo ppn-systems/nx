@@ -685,7 +685,7 @@ public sealed class CustomerBookHeadlessTests
                 OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true);
             _ = session.CustomerBook.Returns(this._book);
             _ = session.CustomerCareClient.Returns(this._care);
-            _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+            _ = session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
                 [.. Enumerable.Range(1, CustomerBookViewModel.MaxTags + 1)
                     .Select(static i => new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = $"T{i:00}", SortOrder = i })]));
             WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), this._loc, new FakeFilePickerService(), this._time);

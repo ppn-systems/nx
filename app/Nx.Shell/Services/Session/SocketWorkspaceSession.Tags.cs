@@ -13,27 +13,27 @@ namespace Nx.Shell.Services.Session;
 public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default)
-        => _tags.LoadOmnichannelLabelsAsync(ct);
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelTagsAsync(CancellationToken ct = default)
+        => _tags.LoadOmnichannelTagsAsync(ct);
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelLabelAsync(
+    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelTagAsync(
         Guid labelId,
         string name,
         byte colorIndex,
         int sortOrder,
         IReadOnlyList<Guid> roomIds,
         CancellationToken ct = default)
-        => _tags.UpsertOmnichannelLabelAsync(labelId, name, colorIndex, sortOrder, roomIds, ct);
+        => _tags.UpsertOmnichannelTagAsync(labelId, name, colorIndex, sortOrder, roomIds, ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> DeleteOmnichannelLabelAsync(Guid labelId, CancellationToken ct = default)
-        => _tags.DeleteOmnichannelLabelAsync(labelId, ct);
+    public Task<OpStatus> DeleteOmnichannelTagAsync(Guid labelId, CancellationToken ct = default)
+        => _tags.DeleteOmnichannelTagAsync(labelId, ct);
 
     /// <inheritdoc />
-    public Task<OpStatus> SetOmnichannelRoomLabelsAsync(
+    public Task<OpStatus> SetOmnichannelRoomTagsAsync(
         Guid roomId,
         IReadOnlyList<Guid> labelIds,
         CancellationToken ct = default)
-        => _tags.SetOmnichannelRoomLabelsAsync(roomId, labelIds, ct);
+        => _tags.SetOmnichannelRoomTagsAsync(roomId, labelIds, ct);
 }

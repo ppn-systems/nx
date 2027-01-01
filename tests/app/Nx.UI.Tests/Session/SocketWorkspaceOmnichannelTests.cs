@@ -1007,7 +1007,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             pushConversation(Conv(s_omni, lastSeq: 3) with { TagIds = [tag] });
 
-            ConversationLabelItem label = Assert.Single(await session.LoadOmnichannelLabelsAsync().ConfigureAwait(true));
+            ConversationLabelItem label = Assert.Single(await session.LoadOmnichannelTagsAsync().ConfigureAwait(true));
 
             Assert.Equal(tag, label.LabelId);
             Assert.Equal(s_omni, Assert.Single(label.RoomIds));

@@ -21,7 +21,7 @@ public sealed partial class FakeWorkspaceSession
     private FakeWorkspaceInboxClient? _inbox;
 
     /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelLabelsChanged;
+    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelTagsChanged;
 
     /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
@@ -202,14 +202,14 @@ public sealed partial class FakeWorkspaceSession
         => throw new NotSupportedException();
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelLabelsAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelTagsAsync(CancellationToken ct = default)
     {
         _ = ct;
         return Task.FromResult<IReadOnlyList<ConversationLabelItem>>([.. _omnichannelLabels]);
     }
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelLabelAsync(
+    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelTagAsync(
         Guid labelId,
         string name,
         byte colorIndex,
@@ -253,16 +253,16 @@ public sealed partial class FakeWorkspaceSession
             _omnichannelLabels.Add(item);
         }
 
-        this.OmnichannelLabelsChanged?.Invoke([.. _omnichannelLabels]);
+        this.OmnichannelTagsChanged?.Invoke([.. _omnichannelLabels]);
         return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Ok, item));
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> DeleteOmnichannelLabelAsync(Guid labelId, CancellationToken ct = default)
+    public Task<OpStatus> DeleteOmnichannelTagAsync(Guid labelId, CancellationToken ct = default)
         => throw new NotSupportedException();
 
     /// <inheritdoc />
-    public Task<OpStatus> SetOmnichannelRoomLabelsAsync(
+    public Task<OpStatus> SetOmnichannelRoomTagsAsync(
         Guid roomId,
         IReadOnlyList<Guid> labelIds,
         CancellationToken ct = default)
@@ -287,7 +287,7 @@ public sealed partial class FakeWorkspaceSession
             }
         }
 
-        this.OmnichannelLabelsChanged?.Invoke([.. _omnichannelLabels]);
+        this.OmnichannelTagsChanged?.Invoke([.. _omnichannelLabels]);
         return Task.FromResult(OpStatus.Ok);
     }
 

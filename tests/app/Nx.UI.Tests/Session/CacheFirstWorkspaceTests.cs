@@ -265,7 +265,7 @@ public sealed class CacheFirstWorkspaceTests
             .Returns(Task.FromResult(new LoadQuickRepliesResult(Contracts.Common.OpStatus.Ok, [])));
         _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-        _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>())
+        _ = session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
         return session;
     }

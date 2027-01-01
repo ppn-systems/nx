@@ -452,10 +452,10 @@ public sealed class RefusedElsewhereTests
     public async Task CustomerTags_RefusedOrUnanswered_ArePutBackAndSayWhich(bool timesOut, bool movedOn)
     {
         IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"), Customer(s_otherRoom, Guid.CreateVersion7(), "Hoa"));
-        _ = session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+        _ = session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [new ConversationLabelItem { LabelId = s_item, Name = "VIP", ColorIndex = 1, RoomIds = [] }]));
         TaskCompletionSource<OpStatus> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = session.SetOmnichannelRoomLabelsAsync(default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        _ = session.SetOmnichannelRoomTagsAsync(default, default!).ReturnsForAnyArgs(_ => answer.Task);
         WorkspaceViewModel vm = await OpenInboxAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         LocalizationService loc = new();

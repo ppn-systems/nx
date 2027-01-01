@@ -164,13 +164,13 @@ public sealed partial class RoomQuickLabelsViewModel : ObservableObject
             _ = await this.Notice
                 .RunAsync(async () =>
                 {
-                    status = await _session.SetOmnichannelRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
+                    status = await _session.SetOmnichannelRoomTagsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
                     return OpStatus.Ok;
                 })
                 .ConfigureAwait(true);
             if (status == OpStatus.Ok)
             {
-                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true);
+                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadOmnichannelTagsAsync().ConfigureAwait(true);
                 _omnichannelLabels.ApplyLabels(refreshed);
             }
             else
