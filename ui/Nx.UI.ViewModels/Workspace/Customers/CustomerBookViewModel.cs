@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -75,7 +74,6 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private bool _loaded;
     private bool _reading;
     private bool _loadingMore;
-    private bool _typing;
     private bool _open;
     private bool _locked;
     private bool _withheld;
@@ -88,8 +86,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private bool _stale;
     private bool _disposed;
     private OpStatus? _failure;
-    private CancellationTokenSource? _typingTimer;
-    private CancellationTokenSource? _rereadTimer;
+    private readonly DelayedCall _typingCall;
+    private readonly DelayedCall _rereadCall;
     private DateTimeOffset _rereadAt = DateTimeOffset.MinValue;
 
     // Longer after a read of more pages, so that the requests of a time stay as few.
@@ -112,6 +110,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
+        _typingCall = new DelayedCall(time, dispatcher.Post);
+        _rereadCall = new DelayedCall(time, dispatcher.Post);
         _navigation = navigation;
         _stages = stages;
         _permissions = permissions;
@@ -377,6 +377,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _stages.Changed -= this.OnCatalogChanged;
         _loc.LocaleChanged -= this.OnLocaleChanged;
         this.Forget();
+        _typingCall.Dispose();
+        _rereadCall.Dispose();
         _disposed = true;
         this.DisposeFilters();
     }
@@ -410,7 +412,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private async Task LoadMoreAsync()
     {
         // After a failure only a retry asks again, or every layout pass would.
-        if (!_open || _typing || _reading || _loadingMore || _next is null || _failure is not null)
+        if (!_open || _typingCall.IsWaiting || _reading || _loadingMore || _next is null || _failure is not null)
         {
             return;
         }
@@ -542,8 +544,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _subscriptions.Clear();
         _session.OmnichannelConversationChanged -= this.OnConversationPushedOffThread;
         _session.OmnichannelTagsChanged -= this.OnLabelsOffThread;
-        this.StopTyping();
-        this.StopRereadTimer();
+        _typingCall.Cancel();
+        _rereadCall.Cancel();
         _pushed.Clear();
         _dirty.Clear();
         this.CloseFilterPickers();
@@ -601,7 +603,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     // stay on screen, only to be looked at, until the answer or the placeholder takes their place.
     private void StartOver(bool keep)
     {
-        this.StopTyping();
+        _typingCall.Cancel();
         _generation++;
         this.DropPendingNames();
         this.Clear(keep && _open);
@@ -623,39 +625,8 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         _generation++;
         _reading = false;
         _loadingMore = false;
-        this.StopTyping();
-        _typing = true;
-        _typingTimer = new CancellationTokenSource();
-        _ = this.AskAfterPauseAsync(_typingTimer.Token);
+        _typingCall.Start(s_typingPause, () => this.StartOver(keep: true));
         this.ShowState();
-    }
-
-    private async Task AskAfterPauseAsync(CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(s_typingPause, _time, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            if (!token.IsCancellationRequested)
-            {
-                this.StartOver(keep: true);
-            }
-        });
-    }
-
-    private void StopTyping()
-    {
-        _typing = false;
-        _typingTimer?.Cancel();
-        _typingTimer?.Dispose();
-        _typingTimer = null;
     }
 
     private Task<CustomerBookPage> ReadAsync(CustomerBookKey? after)
@@ -846,7 +817,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         this.IsOffline = _failure is not null && !this.IsRefused;
         bool held = this.Screen.IsSkeleton;
         this.IsLoading = held;
-        bool empty = none && _failure is null && !_reading && !_typing && _loaded && !held;
+        bool empty = none && _failure is null && !_reading && !_typingCall.IsWaiting && _loaded && !held;
         bool narrowed = this.SearchText.Trim().Length > 0 || this.HasChoices;
         this.IsNothingFound = empty && narrowed;
         this.IsEmpty = empty && !narrowed;
@@ -1056,7 +1027,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private void AskReread(Guid contactId)
     {
         _ = _dirty.Add(contactId);
-        if (_rereadTimer is not null)
+        if (_rereadCall.IsWaiting)
         {
             return;
         }
@@ -1068,42 +1039,13 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        _rereadTimer = new CancellationTokenSource();
-        _ = this.RereadAfterAsync(wait, _rereadTimer.Token);
-    }
-
-    private async Task RereadAfterAsync(TimeSpan wait, CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(wait, _time, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            if (!token.IsCancellationRequested)
-            {
-                this.StopRereadTimer();
-                _ = this.RereadAsync();
-            }
-        });
-    }
-
-    private void StopRereadTimer()
-    {
-        _rereadTimer?.Cancel();
-        _rereadTimer?.Dispose();
-        _rereadTimer = null;
+        _rereadCall.Start(wait, () => _ = this.RereadAsync());
     }
 
     private async Task RereadAsync()
     {
         // A read under way brings them anyway.
-        if (!_open || _reading || _typing)
+        if (!_open || _reading || _typingCall.IsWaiting)
         {
             _dirty.Clear();
             return;

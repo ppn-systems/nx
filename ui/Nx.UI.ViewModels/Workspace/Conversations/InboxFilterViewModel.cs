@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -70,8 +69,8 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     private int _pages;
     private DateTimeOffset _readAt = DateTimeOffset.MinValue;
     private DateTimeOffset _totalsAt = DateTimeOffset.MinValue;
-    private CancellationTokenSource? _rereadTimer;
-    private CancellationTokenSource? _totalsTimer;
+    private readonly DelayedCall _rereadCall;
+    private readonly DelayedCall _totalsCall;
 
     private InboxPhoneFilter _phone;
     private Charge _charge;
@@ -96,6 +95,8 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
+        _rereadCall = new DelayedCall(time, dispatcher.Post);
+        _totalsCall = new DelayedCall(time, dispatcher.Post);
         _navigation = navigation;
         _room = room;
         _cache = cache;
@@ -387,7 +388,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         _totals = null;
         _totalsGeneration++;
         _totalsStale = true;
-        this.StopTotalsTimer();
+        _totalsCall.Cancel();
         this.Closed?.Invoke();
         this.StartOver();
         this.TotalsChanged?.Invoke();
@@ -432,8 +433,8 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     {
         _generation++;
         _totalsGeneration++;
-        this.StopRereadTimer();
-        this.StopTotalsTimer();
+        _rereadCall.Dispose();
+        _totalsCall.Dispose();
         this.Search.Close();
         _client?.RowChanged -= this.OnRowChanged;
 
@@ -653,7 +654,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         _rereadWanted = false;
         _failedAfter = null;
         this.HasFailed = false;
-        this.StopRereadTimer();
+        _rereadCall.Cancel();
         if (this.IsActive)
         {
             _ = this.ReadAsync(after: null, wanted: 0);
@@ -815,7 +816,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
 
     private void AskReread()
     {
-        if (!this.IsActive || _rereadTimer is not null)
+        if (!this.IsActive || _rereadCall.IsWaiting)
         {
             return;
         }
@@ -834,12 +835,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _rereadTimer = new CancellationTokenSource();
-        _ = this.AfterAsync(wait, _rereadTimer.Token, () =>
-        {
-            this.StopRereadTimer();
-            this.AskReread();
-        });
+        _rereadCall.Start(wait, this.AskReread);
     }
 
     private void AskTotals()
@@ -855,7 +851,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (_totalsTimer is not null)
+        if (_totalsCall.IsWaiting)
         {
             return;
         }
@@ -867,12 +863,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _totalsTimer = new CancellationTokenSource();
-        _ = this.AfterAsync(wait, _totalsTimer.Token, () =>
-        {
-            this.StopTotalsTimer();
-            this.AskTotals();
-        });
+        _totalsCall.Start(wait, this.AskTotals);
     }
 
     private async Task ReadTotalsAsync()
@@ -892,40 +883,6 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             this.ShowChoices();
             this.TotalsChanged?.Invoke();
         }
-    }
-
-    private async Task AfterAsync(TimeSpan wait, CancellationToken token, Action then)
-    {
-        try
-        {
-            await Task.Delay(wait, _time, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            if (!token.IsCancellationRequested)
-            {
-                then();
-            }
-        });
-    }
-
-    private void StopRereadTimer()
-    {
-        _rereadTimer?.Cancel();
-        _rereadTimer?.Dispose();
-        _rereadTimer = null;
-    }
-
-    private void StopTotalsTimer()
-    {
-        _totalsTimer?.Cancel();
-        _totalsTimer?.Dispose();
-        _totalsTimer = null;
     }
 
     private void ShowStrip(bool shown)
@@ -955,7 +912,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
                 // Leaving the section clears the filters and what was read for them.
                 this.ResetChoices();
                 _totalsStale = true;
-                this.StopTotalsTimer();
+                _totalsCall.Cancel();
                 this.StartOver();
             }
 

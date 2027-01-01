@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -76,7 +75,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private int _generation;
     private int _totalsGeneration;
     private DateTimeOffset _totalsAskedAt = DateTimeOffset.MinValue;
-    private CancellationTokenSource? _totalsTimer;
+    private readonly DelayedCall _totalsCall;
     private CustomerTotals? _totals;
 
     // The totals of every pipeline; the same as _totals while the view shows them all.
@@ -101,7 +100,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     // The next task of today that the rows may not hold, and what reads it.
     private DateTimeOffset? _dueElsewhere;
     private DateTimeOffset _dueAskedAt = DateTimeOffset.MinValue;
-    private CancellationTokenSource? _dueTimer;
+    private readonly DelayedCall _dueCall;
     private int _dueGeneration;
     private int _namesGeneration;
     private bool _readAfterLock;
@@ -128,6 +127,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
+        _totalsCall = new DelayedCall(time, dispatcher.Post);
+        _dueCall = new DelayedCall(time, dispatcher.Post);
         _navigation = navigation;
         _stages = stages;
         _permissions = permissions;
@@ -536,6 +537,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Forget();
         this.Pipelines.Dispose();
         _clock.Dispose();
+        _totalsCall.Dispose();
+        _dueCall.Dispose();
     }
 
     [RelayCommand]
@@ -1352,7 +1355,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Closing.Close();
         this.Chooser.Release();
         _pushed.Clear();
-        this.StopTotalsTimer();
+        _totalsCall.Cancel();
         this.ForgetNextDue();
         _boundary = DateTimeOffset.MaxValue;
         _clock.Rearm();
@@ -1621,7 +1624,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         this.ShowState();
-        this.StopTotalsTimer();
+        _totalsCall.Cancel();
         _stale.Clear();
         _ = this.ReadTotalsAsync();
         if (this.IsBoard)
@@ -1989,7 +1992,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     // New totals at most once in two seconds: what is pushed within that time is answered by one read after it.
     private void AskTotals()
     {
-        if (!_open || _totalsTimer is not null)
+        if (!_open || _totalsCall.IsWaiting)
         {
             return;
         }
@@ -2002,38 +2005,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        _totalsTimer = new CancellationTokenSource();
-        _ = this.ReadTotalsAfterAsync(wait, _totalsTimer.Token);
-    }
-
-    private async Task ReadTotalsAfterAsync(TimeSpan wait, CancellationToken token)
-    {
-        try
+        _totalsCall.Start(wait, () =>
         {
-            await Task.Delay(wait, _time, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            if (!token.IsCancellationRequested)
-            {
-                this.StopTotalsTimer();
-                _ = this.ReadTotalsAsync();
-                this.ReadStale();
-                this.AskNextDue();
-            }
+            _ = this.ReadTotalsAsync();
+            this.ReadStale();
+            this.AskNextDue();
         });
-    }
-
-    private void StopTotalsTimer()
-    {
-        _totalsTimer?.Cancel();
-        _totalsTimer?.Dispose();
-        _totalsTimer = null;
     }
 
     // The rows say when the next task of today passes only when they are ordered by time and hold one, or hold everybody.
@@ -2044,7 +2021,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     // Otherwise the first customer of today is read, at most once in two seconds like the totals.
     private void AskNextDue()
     {
-        if (!_open || _dueTimer is not null || this.RowsGiveNextDue())
+        if (!_open || _dueCall.IsWaiting || this.RowsGiveNextDue())
         {
             return;
         }
@@ -2056,30 +2033,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        _dueTimer = new CancellationTokenSource();
-        _ = this.ReadNextDueAfterAsync(wait, _dueTimer.Token);
-    }
-
-    private async Task ReadNextDueAfterAsync(TimeSpan wait, CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(wait, _time, token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            if (!token.IsCancellationRequested)
-            {
-                _dueTimer?.Dispose();
-                _dueTimer = null;
-                _ = this.ReadNextDueAsync();
-            }
-        });
+        _dueCall.Start(wait, () => _ = this.ReadNextDueAsync());
     }
 
     private async Task ReadNextDueAsync()
@@ -2101,9 +2055,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         _dueGeneration++;
         _dueElsewhere = null;
-        _dueTimer?.Cancel();
-        _dueTimer?.Dispose();
-        _dueTimer = null;
+        _dueCall.Cancel();
     }
 
     private DateTimeOffset? ArmedBoundary() => _open && _boundary != DateTimeOffset.MaxValue ? _boundary : null;
