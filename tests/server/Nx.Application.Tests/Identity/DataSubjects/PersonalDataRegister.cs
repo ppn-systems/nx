@@ -172,7 +172,7 @@ internal static class PersonalDataRegister
             By(Sql(DataSubjectSql.ListExportContactIdentities)),
             Because(NoTerm)),
         new("omni_connector_command",
-            Open(Gaps, "Neither erasure empties a command: phone digits, a greeting or a found name stay until it is purged"),
+            Open(Gaps, "Neither erasure touches a command: a lookup's phone digits or found name stay until it is removed a day after it expired"),
             Open(Gaps, "No export reads the commands a member asked for, or what they hold about a customer"),
             By(Sql(RetentionSql.PurgeConnectorCommands))),
         new("omni_contact",

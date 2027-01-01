@@ -60,12 +60,15 @@ public sealed partial class PersonalDataCoverageTests
         Assert.Equal($"probe_table ({name}) has no row. {Remedy}", problem);
     }
 
-    [Fact]
-    public void A_new_table_that_refers_to_a_member_under_another_name_fails()
+    [Theory]
+    [InlineData("member")]
+    [InlineData("omni_contact")]
+    [InlineData("staff_record")]
+    public void A_new_table_that_refers_to_a_person_under_another_name_fails(string referenced)
     {
         string catalog = Catalog()
             + "\ncolumn | probe_table.owner uuid notnull=true gen= ident= default= collation=-"
-            + "\nconstraint | probe_table probe_fkey FOREIGN KEY (organization_id, owner) REFERENCES member(organization_id, id)";
+            + $"\nconstraint | probe_table probe_fkey FOREIGN KEY (organization_id, owner) REFERENCES {referenced}(organization_id, id)";
 
         Assert.Equal($"probe_table (owner) has no row. {Remedy}", Assert.Single(Check(catalog, PersonalDataRegister.Rows)));
     }
@@ -162,7 +165,7 @@ public sealed partial class PersonalDataCoverageTests
     [GeneratedRegex(@"^column \| (\w+)\.(\w+) (.+?) notnull=", RegexOptions.Multiline)]
     private static partial Regex Column();
 
-    [GeneratedRegex(@"^constraint \| (\w+) \S+ FOREIGN KEY \(([^)]*)\) REFERENCES (?:member|omni_contact)\(", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^constraint \| (\w+) \S+ FOREIGN KEY \(([^)]*)\) REFERENCES (?:member|omni_contact|staff_record)\(", RegexOptions.Multiline)]
     private static partial Regex Reference();
 
     // A member, contact or provider-user column, by its name.
