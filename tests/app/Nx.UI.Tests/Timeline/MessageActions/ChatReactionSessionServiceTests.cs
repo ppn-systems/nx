@@ -28,6 +28,7 @@ using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline.MessageActions;
@@ -48,7 +49,7 @@ public sealed class ChatReactionSessionServiceTests
     [Fact]
     public async Task PickNewEmoji_CallsSetReactionAndReturnsUpdatedChips()
     {
-        (ChatReactionSessionService service, IChatMessageSocketClient socket, InMemoryLocalWorkspaceStore store) = await CreateAsync([]).ConfigureAwait(true);
+        (ChatReactionSessionService service, IChatMessageSocketClient socket, DiskLocalWorkspaceStore store) = await CreateAsync([]).ConfigureAwait(true);
         _ = socket.SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
         IReadOnlyList<ReactionSummaryItem> chips = (await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
@@ -89,14 +90,14 @@ public sealed class ChatReactionSessionServiceTests
     public async Task NonOkStatus_ReturnsCurrentChipsUnchanged()
     {
         ReactionSummaryItem[] current = [new ReactionSummaryItem(Heart, 1, false)];
-        (ChatReactionSessionService service, IChatMessageSocketClient socket, InMemoryLocalWorkspaceStore store) = await CreateAsync(current).ConfigureAwait(true);
+        (ChatReactionSessionService service, IChatMessageSocketClient socket, DiskLocalWorkspaceStore store) = await CreateAsync(current).ConfigureAwait(true);
         _ = socket.SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).Returns(OpStatus.Conflict);
 
         IReadOnlyList<ReactionSummaryItem> chips = (await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
-        Assert.Equal(current, chips);
+        ReactionChips.AssertSame(current, chips);
         IReadOnlyList<ChatMessageItem> stored = await store.LoadMessagesAsync(s_room, 50).ConfigureAwait(true);
-        Assert.Equal(current, Assert.Single(stored).Reactions);
+        ReactionChips.AssertSame(current, Assert.Single(stored).Reactions);
     }
 
     [Fact]
@@ -136,7 +137,7 @@ public sealed class ChatReactionSessionServiceTests
         IChatMessageSocketClient chatSocket = Substitute.For<IChatMessageSocketClient>();
         _ = chatSocket.SetReactionAsync(s_room, s_message, Like, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         IChannelMessageSocketClient omniSocket = Substitute.For<IChannelMessageSocketClient>();
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message([]), 0)]).ConfigureAwait(true);
         ChannelRoomStore rooms = new(store);
         Guid omniRoom = Guid.Parse("01930000-0000-7000-8000-00000000e0ff");
@@ -189,10 +190,10 @@ public sealed class ChatReactionSessionServiceTests
             CreatedAtUtc = new DateTimeOffset(2026, 12, 19, 13, 0, 0, TimeSpan.Zero),
         };
 
-    private static async Task<(ChatReactionSessionService Service, IChatMessageSocketClient Socket, InMemoryLocalWorkspaceStore Store)> CreateAsync(IReadOnlyList<ReactionSummaryItem> reactions)
+    private static async Task<(ChatReactionSessionService Service, IChatMessageSocketClient Socket, DiskLocalWorkspaceStore Store)> CreateAsync(IReadOnlyList<ReactionSummaryItem> reactions)
     {
         IChatMessageSocketClient socket = Substitute.For<IChatMessageSocketClient>();
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Message(reactions), 1)]).ConfigureAwait(false);
         return (new ChatReactionSessionService(socket, store, 50), socket, store);
     }
@@ -226,7 +227,7 @@ public sealed class SocketWorkspaceReactionTests
         ChatMessageSnapshot reacted = Snap(2, 1, [new ChatReactionSnapshot(Like, 1, false, [s_me])]);
         _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, false, [original]));
         _ = socket.Messages.SyncRoomAsync(s_room, 1, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, false, [reacted]));
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         SocketWorkspaceSession session = new(
             new ServerAccountDescriptor
             {

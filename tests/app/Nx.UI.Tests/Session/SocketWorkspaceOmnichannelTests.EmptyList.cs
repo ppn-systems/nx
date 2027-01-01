@@ -17,7 +17,7 @@ using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
@@ -269,7 +269,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
 
     private static async Task InWorkspaceAsync(ISocketSession socket, Func<WorkspaceViewModel, Task> test)
     {
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey), OmnichannelPermissions.Read);
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey), OmnichannelPermissions.Read);
 
         _ = socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
 

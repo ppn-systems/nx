@@ -45,7 +45,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
             .Returns(Ok(false, Snap(1, 1, "a"), Snap(2, 2, "b"), Snap(3, 3, "c")));
         _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Ok(false));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             IReadOnlyList<ChatMessageItem> first = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
@@ -65,7 +65,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
     public async Task APushedMessage_AnswersMe_WhenTheQuotedWriterIsMe(string quotedSender, bool answersMe)
     {
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             List<ChatMessageItem> received = [];
@@ -90,7 +90,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
         ChatMessageSnapshot recalled = initial[2] with { ModSeq = 5, Body = string.Empty, IsRecalled = true };
         _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Ok(false, edited, recalled));
 
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
         {
@@ -115,7 +115,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
         _ = socket.Messages.SyncRoomAsync(s_room, 2, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Ok(true, Snap(50, 9, "new-9"), Snap(51, 10, "new-10")));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
@@ -143,7 +143,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
             new SyncConversationLabelsOutcome(OpStatus.Ok, [new ConversationLabelSnapshot(labelId, "Quan trọng", 1, 0, [s_room])]),
             new SyncConversationLabelsOutcome(OpStatus.Unauthorized, []));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);

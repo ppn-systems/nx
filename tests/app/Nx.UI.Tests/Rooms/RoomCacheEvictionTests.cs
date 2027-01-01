@@ -15,6 +15,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Rooms;
@@ -27,7 +28,7 @@ public sealed class RoomCacheEvictionTests
 
     private static ChatRoomListPush Push(RoomListChangeKind kind, Guid? room = null) => new(room ?? s_room, kind, 5, 2);
 
-    private static async Task SeedAsync(InMemoryLocalWorkspaceStore store, Guid roomId)
+    private static async Task SeedAsync(DiskLocalWorkspaceStore store, Guid roomId)
     {
         await store.UpsertRoomAsync(new ConversationRoomItem
         {
@@ -56,7 +57,7 @@ public sealed class RoomCacheEvictionTests
     [InlineData(RoomListChangeKind.RoomDeleted)]
     public async Task OnPush_LeftOrRoomDeleted_ForwardsThenRemovesRoomFromLocalStore(RoomListChangeKind kind)
     {
-        InMemoryLocalWorkspaceStore store = new(time: TimeProvider.System);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(time: TimeProvider.System);
         await using ConfiguredAsyncDisposable guard = store.ConfigureAwait(true);
         await SeedAsync(store, s_room).ConfigureAwait(true);
         List<ChatRoomListPush> forwarded = [];
@@ -71,7 +72,7 @@ public sealed class RoomCacheEvictionTests
     [Fact]
     public async Task OnPush_LeftForOtherRoom_KeepsUnrelatedRoom()
     {
-        InMemoryLocalWorkspaceStore store = new(time: TimeProvider.System);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(time: TimeProvider.System);
         await using ConfiguredAsyncDisposable guard = store.ConfigureAwait(true);
         await SeedAsync(store, s_room).ConfigureAwait(true);
         await SeedAsync(store, s_other).ConfigureAwait(true);
@@ -89,7 +90,7 @@ public sealed class RoomCacheEvictionTests
     [InlineData(RoomListChangeKind.Joined)]
     public async Task OnPush_OtherKinds_ForwardOnlyAndDoNotTouchLocalStore(RoomListChangeKind kind)
     {
-        InMemoryLocalWorkspaceStore store = new(time: TimeProvider.System);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(time: TimeProvider.System);
         await using ConfiguredAsyncDisposable guard = store.ConfigureAwait(true);
         await SeedAsync(store, s_room).ConfigureAwait(true);
         List<ChatRoomListPush> forwarded = [];

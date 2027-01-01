@@ -37,17 +37,25 @@ internal static class StoreEngine
     }
 
     /// <summary>
+    /// Makes an empty store that lives in memory only: no folder, no log, no key. Its message pages are never evicted, so
+    /// the engine writes no swap file either.
+    /// </summary>
+    public static StoreSource BuildInMemory(LocalStoreSettings settings)
+        => new(Builder(null, null, null, settings).Build(), null);
+
+    /// <summary>
     /// Reads what can still be read of <paramref name="folder"/>, writing nothing. Only for a folder that was set aside.
     /// </summary>
     public static DatabaseRescueResult OpenRescue(string folder, byte[]? key, LocalStoreSettings settings)
         => Builder(folder, null, key, settings).OpenRescue();
 
-    private static DatabaseDataSourceBuilder Builder(string folder, IStorageDevice? device, byte[]? key, LocalStoreSettings settings)
+    private static DatabaseDataSourceBuilder Builder(string? folder, IStorageDevice? device, byte[]? key, LocalStoreSettings settings)
     {
         DatabaseDataSourceBuilder builder = new DatabaseDataSourceBuilder()
             .Configure(options =>
             {
-                options.TieredMemoryBudgetBytes = TieredBudgetBytes;
+                // Zero: nothing is evicted.
+                options.TieredMemoryBudgetBytes = folder is null ? 0 : TieredBudgetBytes;
                 options.PageSlotCapacity = RowsPerPage;
 
                 // Reading every page at a start is what the tiered table is there to avoid; damage shows at a read.
@@ -55,7 +63,7 @@ internal static class StoreEngine
                 options.MaxWalSegmentBytes = WalSegmentBytes;
 
                 // An acknowledged write survives a kill.
-                options.SyncMode = WalSyncMode.FlushPerCommit;
+                options.SyncMode = folder is null ? WalSyncMode.Disabled : WalSyncMode.FlushPerCommit;
 
                 // The store decides itself when a checkpoint is worth its time.
                 options.CheckpointOnDispose = false;
@@ -63,7 +71,9 @@ internal static class StoreEngine
             })
             .UseSchemaVersion(1)
             .EnableAutomaticSchemaUpgrade();
-        builder = device is null ? builder.UseDirectory(folder) : builder.UseStorageDevice(device);
+        builder = folder is null ? builder.UseVolatileMemory()
+            : device is null ? builder.UseDirectory(folder)
+            : builder.UseStorageDevice(device);
         if (key is not null)
         {
             builder = builder.UseEncryption(key);

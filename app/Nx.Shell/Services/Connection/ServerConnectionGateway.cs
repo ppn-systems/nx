@@ -557,7 +557,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A corrupt or locked cache file must never block sign-in.
-            return new OpenedLocalData(new InMemoryLocalWorkspaceStore(scopeKey), lease);
+            return new OpenedLocalData(DiskLocalWorkspaceStore.OpenInMemory(scopeKey), lease);
         }
         catch
         {

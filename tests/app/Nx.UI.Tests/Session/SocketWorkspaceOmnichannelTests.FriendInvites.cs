@@ -13,7 +13,7 @@ using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -26,7 +26,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out Action<ChannelMessageSnapshot> pushMsg, out Action<ConversationSnapshot> pushConv);
         ArrangeChatRooms(socket);
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             List<ChatMessageItem> received = [];

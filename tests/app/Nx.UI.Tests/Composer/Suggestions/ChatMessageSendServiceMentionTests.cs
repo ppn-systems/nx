@@ -32,7 +32,7 @@ public sealed class ChatMessageSendServiceMentionTests : IAsyncDisposable
     private static readonly Guid s_conversation = Guid.Parse("01930000-0000-7000-8000-00000000f402");
 
     private readonly ISocketSession _socket = Substitute.For<ISocketSession>();
-    private readonly InMemoryLocalWorkspaceStore _store = new("0123456789abcdef");
+    private readonly DiskLocalWorkspaceStore _store = MemoryStore.Open("0123456789abcdef");
     private readonly ChatMessageSendService _service;
 
     public ChatMessageSendServiceMentionTests()

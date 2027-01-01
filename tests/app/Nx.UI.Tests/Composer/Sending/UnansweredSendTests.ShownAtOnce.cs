@@ -10,6 +10,7 @@ using NSubstitute;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
@@ -41,7 +42,7 @@ public sealed partial class UnansweredSendTests
     [SingleThreadFact]
     public Task WhileUnanswered_TheRowSaysSendingAndTheComposerTakesTheNextMessage() => RunAsync(async h =>
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         _ = h.Session.SaveKeptMessageAsync(Arg.Any<KeptMessage>(), Arg.Any<CancellationToken>())
             .Returns(call => disk.SaveKeptMessageAsync(call.Arg<KeptMessage>()));
         Answers answers = new(h);
@@ -104,7 +105,7 @@ public sealed partial class UnansweredSendTests
     [InlineData(Payload.SeveralFiles, true, true)]
     public async Task InEveryOrderOfAnswerAndPush_EachMessageHasOneRow(Payload payload, bool pushFirst, bool roomLeft)
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             string[] files = payload switch
@@ -225,7 +226,7 @@ public sealed partial class UnansweredSendTests
     [SingleThreadFact]
     public async Task TheAppEndingWhileSending_BringsEveryMessageBackOnceAsNotConfirmed()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(h =>
         {
             _ = new Answers(h);
@@ -267,7 +268,7 @@ public sealed partial class UnansweredSendTests
     [InlineData(Ending.TimeLimit, MessageDeliveryState.NotConfirmed, true, 1)]
     public async Task HoweverTheSendEnds_TheRowAndTheDeviceSayTheSame(Ending ending, MessageDeliveryState state, bool offersSendAgain, int onDevice)
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             Answers answers = new(h);
@@ -344,7 +345,7 @@ public sealed partial class UnansweredSendTests
     [SingleThreadFact]
     public async Task SigningOutWhileSending_SendsNothingMoreAndKeepsWhatHasNoAnswer()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             Answers answers = new(h);
@@ -367,7 +368,7 @@ public sealed partial class UnansweredSendTests
     [SingleThreadFact]
     public async Task AnAnswerAfterSigningOut_DropsTheCopyOfTheStoredMessage()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             Answers answers = new(h);
@@ -400,7 +401,7 @@ public sealed partial class UnansweredSendTests
     [InlineData(false)]
     public async Task ARoomLostWhileSending_KeepsNothing(bool answered)
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             Answers answers = new(h);
@@ -428,7 +429,7 @@ public sealed partial class UnansweredSendTests
     [InlineData(false, 0)]
     public async Task ASendOutlastingTheDisappearingTime_KeepsItsRowUntilItEnds(bool answered, int rows)
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(
             async h =>
             {
@@ -468,7 +469,7 @@ public sealed partial class UnansweredSendTests
     [InlineData(true)]
     public async Task ALateReplyGivenBack_LeavesNoRowNoCopyAndTheListAsItWas(bool withFiles)
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             await h.Vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);

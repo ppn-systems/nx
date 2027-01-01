@@ -14,6 +14,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.LocalStore.Database;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -59,7 +60,7 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
     [InlineData(true)]
     public async Task InMemory_RemovingARoom_DropsItsSavedPaths(bool byRoomListReplace)
     {
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             Seeded seeded = await SeedAsync(store, "/tmp/saved").ConfigureAwait(true);

@@ -8,6 +8,7 @@ using NSubstitute;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
@@ -22,7 +23,7 @@ public sealed partial class UnansweredSendTests
     [SingleThreadFact]
     public async Task TheCaptionOfAFileTooBigToKeep_IsOfferedAfterARestart_AndNeverSentAsTheMessage()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(
             async h =>
             {
@@ -55,7 +56,7 @@ public sealed partial class UnansweredSendTests
     [SingleThreadFact]
     public async Task AFileTooBigToKeep_ThatWasSent_LeavesNothingOnDisk()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(
             async h =>
             {

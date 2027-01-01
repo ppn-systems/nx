@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -38,57 +37,43 @@ public sealed class SocketWorkspacePollTests
     private static ChatMessageSnapshot Asking(ChatPollSnapshot poll)
         => new(s_message, s_room, 1, 1, s_me, Guid.Empty, MessageKind.User, Guid.Empty, "Ăn gì?", [], false, 1_700_000_000_000, 0, false, Poll: poll);
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task APushedState_IsKeptInTheMessage_WithoutMovingTheCursorOrLosingTheChoice(bool onDisk)
+    [Fact]
+    public async Task APushedState_IsKeptInTheMessage_WithoutMovingTheCursorOrLosingTheChoice()
     {
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> timeline, out Action<ChatPollPush> polls);
-        string directory = Path.Combine(Path.GetTempPath(), "nx-poll-" + Guid.NewGuid().ToString("N"));
-        _ = Directory.CreateDirectory(directory);
-        ILocalWorkspaceStore store = onDisk
-            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
-            : new InMemoryLocalWorkspaceStore(ScopeKey);
-        try
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        await using (store.ConfigureAwait(true))
         {
-            // Closed before the directory goes: Windows cannot delete an open database.
-            await using (store.ConfigureAwait(true))
+            SocketWorkspaceSession session = CreateSession(socket, store);
+            await using (session.ConfigureAwait(true))
             {
-                SocketWorkspaceSession session = CreateSession(socket, store);
-                await using (session.ConfigureAwait(true))
-                {
-                    // Every change the session reports, in order.
-                    System.Threading.Channels.Channel<PollItem> changes = System.Threading.Channels.Channel.CreateUnbounded<PollItem>();
-                    session.PollChanged += (_, _, poll) => _ = changes.Writer.TryWrite(poll);
-                    TaskCompletionSource received = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                    session.MessageReceived += _ => received.TrySetResult();
+                // Every change the session reports, in order.
+                System.Threading.Channels.Channel<PollItem> changes = System.Threading.Channels.Channel.CreateUnbounded<PollItem>();
+                session.PollChanged += (_, _, poll) => _ = changes.Writer.TryWrite(poll);
+                TaskCompletionSource received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                session.MessageReceived += _ => received.TrySetResult();
 
-                    timeline(new ChatTimelinePush(Asking(Poll(2, 1, 1, 0))));
-                    await received.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-                    long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
-                    Assert.Equal([1, 0], (await HeldAsync(store).ConfigureAwait(true)).Counts);
+                timeline(new ChatTimelinePush(Asking(Poll(2, 1, 1, 0))));
+                await received.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
+                Assert.Equal([1, 0], (await HeldAsync(store).ConfigureAwait(true)).Counts);
 
-                    polls(new ChatPollPush(s_room, s_message, Poll(3, null, 3, 2)));
-                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-                    PollItem held = await HeldAsync(store).ConfigureAwait(true);
-                    Assert.Equal([3, 2], held.Counts);
-                    Assert.Equal(1, held.ViewerMask);
+                polls(new ChatPollPush(s_room, s_message, Poll(3, null, 3, 2)));
+                _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                PollItem held = await HeldAsync(store).ConfigureAwait(true);
+                Assert.Equal([3, 2], held.Counts);
+                Assert.Equal(1, held.ViewerMask);
 
-                    polls(new ChatPollPush(s_room, s_message, Poll(1, 2, 0, 1)));
-                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-                    Assert.Equal(3, (await HeldAsync(store).ConfigureAwait(true)).Version);
-                    Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
+                polls(new ChatPollPush(s_room, s_message, Poll(1, 2, 0, 1)));
+                _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                Assert.Equal(3, (await HeldAsync(store).ConfigureAwait(true)).Version);
+                Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
 
-                    // A message that is not held is not made up from a poll state.
-                    polls(new ChatPollPush(s_room, Guid.CreateVersion7(), Poll(4, null, 1, 1)));
-                    _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
-                    _ = Assert.Single(await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
-                }
+                // A message that is not held is not made up from a poll state.
+                polls(new ChatPollPush(s_room, Guid.CreateVersion7(), Poll(4, null, 1, 1)));
+                _ = await changes.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+                _ = Assert.Single(await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
             }
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
         }
     }
 
@@ -96,7 +81,7 @@ public sealed class SocketWorkspacePollTests
     public async Task VoteCloseReadAndList_GoToTheSocket_AndTheAnswersComeBack()
     {
         ISocketSession socket = CreateSocket(out _, out _);
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         Guid voter = Guid.CreateVersion7();
         Guid after = Guid.CreateVersion7();
         _ = socket.Polls.VoteAsync(s_room, s_message, 2, Arg.Any<CancellationToken>())
@@ -138,7 +123,7 @@ public sealed class SocketWorkspacePollTests
     public async Task Create_SendsEveryField_AndShowsTheMessageTheServerMade()
     {
         ISocketSession socket = CreateSocket(out _, out _);
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         Guid clientMessageId = Guid.CreateVersion7();
         DateTimeOffset end = new(2026, 12, 30, 8, 0, 0, TimeSpan.Zero);
         _ = socket.Polls.CreatePollAsync(
@@ -170,37 +155,23 @@ public sealed class SocketWorkspacePollTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task AStoredSnapshot_WithoutAMaskOrWithAnOlderPoll_KeepsWhatIsHeld(bool onDisk, bool older)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AStoredSnapshot_WithoutAMaskOrWithAnOlderPoll_KeepsWhatIsHeld(bool older)
     {
-        string directory = Path.Combine(Path.GetTempPath(), "nx-poll-" + Guid.NewGuid().ToString("N"));
-        _ = Directory.CreateDirectory(directory);
-        ILocalWorkspaceStore store = onDisk
-            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
-            : new InMemoryLocalWorkspaceStore(ScopeKey);
-        try
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        await using (store.ConfigureAwait(true))
         {
-            // Closed before the directory goes: Windows cannot delete an open database.
-            await using (store.ConfigureAwait(true))
-            {
-                StoredMessage held = WorkspaceModelMapper.MapStoredMessage(Asking(Poll(4, 1, 1, 0)), s_me, "Tôi", new LocalizationService());
-                ChatPollSnapshot next = older ? Poll(2, 2, 0, 1) : Poll(5, null, 3, 2);
-                StoredMessage incoming = WorkspaceModelMapper.MapStoredMessage(Asking(next) with { ModSeq = 9 }, s_me, "Tôi", new LocalizationService());
+            StoredMessage held = WorkspaceModelMapper.MapStoredMessage(Asking(Poll(4, 1, 1, 0)), s_me, "Tôi", new LocalizationService());
+            ChatPollSnapshot next = older ? Poll(2, 2, 0, 1) : Poll(5, null, 3, 2);
+            StoredMessage incoming = WorkspaceModelMapper.MapStoredMessage(Asking(next) with { ModSeq = 9 }, s_me, "Tôi", new LocalizationService());
 
-                await store.UpsertMessagesAsync(s_room, [held]).ConfigureAwait(true);
-                await store.UpsertMessagesAsync(s_room, [incoming]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(s_room, [held]).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(s_room, [incoming]).ConfigureAwait(true);
 
-                PollItem poll = await HeldAsync(store).ConfigureAwait(true);
-                Assert.Equal(1, poll.ViewerMask);
-                Assert.Equal(older ? [1, 0] : [3, 2], poll.Counts);
-            }
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
+            PollItem poll = await HeldAsync(store).ConfigureAwait(true);
+            Assert.Equal(1, poll.ViewerMask);
+            Assert.Equal(older ? [1, 0] : [3, 2], poll.Counts);
         }
     }
 

@@ -12,6 +12,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Storage;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Storage;
@@ -52,7 +53,7 @@ public sealed class KeptMessageStoreTests
     [Fact]
     public async Task TheMemoryStore_BehavesTheSame()
     {
-        InMemoryLocalWorkspaceStore store = new();
+        DiskLocalWorkspaceStore store = MemoryStore.Open();
         await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);
         KeptMessage second = Kept(s_room, 2);
         await store.SaveKeptMessageAsync(second).ConfigureAwait(true);

@@ -18,6 +18,7 @@ using Nx.Socket.Omnichannel.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -61,9 +62,9 @@ public sealed class ChannelReactionSessionServiceTests
 
         IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
-        Assert.Equal([new ReactionSummaryItem(Wow, 1, false), new ReactionSummaryItem(Heart, 1, true)], result);
+        ReactionChips.AssertSame([new ReactionSummaryItem(Wow, 1, false), new ReactionSummaryItem(Heart, 1, true)], result);
         IReadOnlyList<ChatMessageItem> stored = await f.Store.LoadMessagesAsync(s_room, 50).ConfigureAwait(true);
-        Assert.Equal(result, Assert.Single(stored).Reactions);
+        ReactionChips.AssertSame(result, Assert.Single(stored).Reactions);
     }
 
     [Fact]
@@ -73,7 +74,7 @@ public sealed class ChannelReactionSessionServiceTests
 
         IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Thumb, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
-        Assert.Equal(new ReactionSummaryItem(Thumb, 1, true), Assert.Single(result));
+        ReactionChips.AssertSame([new ReactionSummaryItem(Thumb, 1, true)], result);
         await f.AssertNothingSentAsync().ConfigureAwait(true);
     }
 
@@ -87,7 +88,7 @@ public sealed class ChannelReactionSessionServiceTests
 
         IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
-        Assert.Equal(new ReactionSummaryItem(Wow, 1, false), Assert.Single(result));
+        ReactionChips.AssertSame([new ReactionSummaryItem(Wow, 1, false)], result);
         Assert.True(f.Rooms[s_room].IsExternalSendUnavailable);
         Assert.True(Assert.Single(raised).IsExternalSendUnavailable);
     }
@@ -142,7 +143,7 @@ public sealed class ChannelReactionSessionServiceTests
 
         IReadOnlyList<ReactionSummaryItem> result = (await f.Service.ToggleAsync(s_room, s_message, Heart, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
-        Assert.Equal(new ReactionSummaryItem(Wow, 1, false), Assert.Single(result));
+        ReactionChips.AssertSame([new ReactionSummaryItem(Wow, 1, false)], result);
         Assert.False(f.Rooms[s_room].IsExternalSendUnavailable);
     }
 
@@ -171,7 +172,7 @@ public sealed class ChannelReactionSessionServiceTests
 
     private sealed class Fixture
     {
-        private Fixture(IChannelMessageSocketClient socket, ChannelRoomStore rooms, InMemoryLocalWorkspaceStore store)
+        private Fixture(IChannelMessageSocketClient socket, ChannelRoomStore rooms, DiskLocalWorkspaceStore store)
         {
             this.Socket = socket;
             this.Rooms = rooms;
@@ -183,7 +184,7 @@ public sealed class ChannelReactionSessionServiceTests
 
         public ChannelRoomStore Rooms { get; }
 
-        public InMemoryLocalWorkspaceStore Store { get; }
+        public DiskLocalWorkspaceStore Store { get; }
 
         public ChannelReactionSessionService Service { get; }
 
@@ -196,7 +197,7 @@ public sealed class ChannelReactionSessionServiceTests
             bool registerRoom = true,
             MessageDeliveryState state = MessageDeliveryState.Sent)
         {
-            InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+            DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
             ChannelRoomStore rooms = new(store);
             if (registerRoom)
             {

@@ -122,7 +122,7 @@
   "Nx.UI.Tests.LocalStore.Files.StoreSweepTests": 0.48,
   "Nx.UI.Tests.LocalStore.FullDiskLoadTests": 6.36,
   "Nx.UI.Tests.LocalStore.GroupConversationLocalStoreTests": 1.27,
-  "Nx.UI.Tests.LocalStore.LocalStoreDuplicateIdParityTests": {"seconds": 0.18, "serial": true},
+  "Nx.UI.Tests.LocalStore.LocalStoreDuplicateIdTests": {"seconds": 0.18, "serial": true},
   "Nx.UI.Tests.LocalStore.LocalStoreEncryptionTests": 3.12,
   "Nx.UI.Tests.LocalStore.LocalStorePushCursorTransactionTests": {"seconds": 0.28, "serial": true},
   "Nx.UI.Tests.LocalStore.LocalStoreRetentionTests": {"seconds": 0.85, "serial": true},

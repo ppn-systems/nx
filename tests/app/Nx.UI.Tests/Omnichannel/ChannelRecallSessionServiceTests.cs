@@ -13,6 +13,7 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -162,7 +163,7 @@ public sealed class ChannelRecallSessionServiceTests
 
         public static Fixture Create(ChannelKind? kind = ChannelKind.ZaloPersonal, bool register = true, bool oversee = false)
         {
-            InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+            DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
             ChannelRoomStore rooms = new(store);
             if (register)
             {

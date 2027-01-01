@@ -44,7 +44,7 @@ public sealed class SocketWorkspacePushCursorTests
     public async Task PushSeq6BeforeSeq5_CursorEndsAt5_AndBothStored()
     {
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
-        NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
+        NotifyingStore store = new(MemoryStore.Open(ScopeKey));
         await store.Inner.SeedCursorAsync(s_room, 4).ConfigureAwait(true);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -69,7 +69,7 @@ public sealed class SocketWorkspacePushCursorTests
     public async Task PushSeq6Only_Seq5Lost_CursorStaysAt4_AndDeltaSyncRecoversSeq5()
     {
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
-        NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
+        NotifyingStore store = new(MemoryStore.Open(ScopeKey));
         await store.Inner.SeedCursorAsync(s_room, 4).ConfigureAwait(true);
         _ = socket.Messages.SyncRoomAsync(s_room, 4, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(5, 5, "five"), Snap(6, 6, "six")));
@@ -94,7 +94,7 @@ public sealed class SocketWorkspacePushCursorTests
     public async Task PushContiguousMessage_UsesOneStoreCall_AndNoSeparateUpsertOrCursorCalls()
     {
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
-        NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
+        NotifyingStore store = new(MemoryStore.Open(ScopeKey));
         await store.Inner.SeedCursorAsync(s_room, 4).ConfigureAwait(true);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -115,7 +115,7 @@ public sealed class SocketWorkspacePushCursorTests
     public async Task LoadMessages_DeltaPage_WritesMessagesAndCursorInOneStoreCall()
     {
         ISocketSession socket = CreateSocket(out _);
-        NotifyingStore store = new(new InMemoryLocalWorkspaceStore(ScopeKey));
+        NotifyingStore store = new(MemoryStore.Open(ScopeKey));
         await store.Inner.SeedCursorAsync(s_room, 4).ConfigureAwait(true);
         _ = socket.Messages.SyncRoomAsync(s_room, 4, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Ok(false, Snap(5, 5, "five")));
@@ -180,9 +180,9 @@ public sealed class SocketWorkspacePushCursorTests
         private int _getCursorCalls;
         private int _applyRoomSyncCalls;
 
-        public NotifyingStore(InMemoryLocalWorkspaceStore inner) => this.Inner = inner;
+        public NotifyingStore(DiskLocalWorkspaceStore inner) => this.Inner = inner;
 
-        public InMemoryLocalWorkspaceStore Inner { get; }
+        public DiskLocalWorkspaceStore Inner { get; }
 
         public event Action<ReleasedFiles>? FilesReleased
         {

@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,8 +19,8 @@ using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Session;
@@ -61,58 +60,44 @@ public sealed class ChannelPollSessionServiceTests
         return socket;
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task APushedState_IsStored_WithoutMovingTheCursor_AndAnOlderOneIsNot(bool onDisk)
+    [Fact]
+    public async Task APushedState_IsStored_WithoutMovingTheCursor_AndAnOlderOneIsNot()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "nx-channel-poll-" + Guid.NewGuid().ToString("N"));
-        _ = Directory.CreateDirectory(directory);
-        ILocalWorkspaceStore store = onDisk
-            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
-            : new InMemoryLocalWorkspaceStore(ScopeKey);
-        try
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        await using (store.ConfigureAwait(true))
         {
-            // Closed before the directory goes: Windows cannot delete an open database.
-            await using (store.ConfigureAwait(true))
+            await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
+            long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
+            List<ChannelPollItem> changes = [];
+            using SemaphoreSlim told = new(0);
+            ChannelPollSessionService service = new(Socket(Guid.Empty), store, TimeProvider.System, (_, _, poll) =>
             {
-                await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
-                long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
-                List<ChannelPollItem> changes = [];
-                using SemaphoreSlim told = new(0);
-                ChannelPollSessionService service = new(Socket(Guid.Empty), store, TimeProvider.System, (_, _, poll) =>
-                {
-                    changes.Add(poll);
-                    _ = told.Release();
-                });
+                changes.Add(poll);
+                _ = told.Release();
+            });
 
-                // A push is stored behind the back of its caller: each is waited for before the next.
-                foreach (ChannelPollSnapshot pushed in (ChannelPollSnapshot[])[Poll(3, false, 3, 2), Poll(1, false, 0, 1), Poll(3, true, 3, 2)])
-                {
-                    service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, pushed));
-                    Assert.True(await told.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
-                }
-
-                // A snapshot read before all this comes in late.
-                await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
-
-                ChannelPollItem held = Assert.Single(await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true)).ChannelPoll!;
-                Assert.Equal([3, 2], held.Options.Select(static o => o.Votes));
-                Assert.True(held.IsOutdated);
-                Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
-                Assert.Equal(3, changes.Count);
+            // A push is stored behind the back of its caller: each is waited for before the next.
+            foreach (ChannelPollSnapshot pushed in (ChannelPollSnapshot[])[Poll(3, false, 3, 2), Poll(1, false, 0, 1), Poll(3, true, 3, 2)])
+            {
+                service.OnChanged(new ChannelPollChangedSnapshot(s_room, s_message, pushed));
+                Assert.True(await told.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true));
             }
-        }
-        finally
-        {
-            Directory.Delete(directory, recursive: true);
+
+            // A snapshot read before all this comes in late.
+            await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
+
+            ChannelPollItem held = Assert.Single(await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true)).ChannelPoll!;
+            Assert.Equal([3, 2], held.Options.Select(static o => o.Votes));
+            Assert.True(held.IsOutdated);
+            Assert.Equal(cursor, await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
+            Assert.Equal(3, changes.Count);
         }
     }
 
     [Fact]
     public async Task AConversationTakenAway_StoresNothing()
     {
-        InMemoryLocalWorkspaceStore inner = new(ScopeKey);
+        DiskLocalWorkspaceStore inner = MemoryStore.Open(ScopeKey);
         await inner.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
         CustomerStoreGate gate = new(inner, ScopeKey, TimeProvider.System) { IsTaken = static id => id == s_room };
         await using (gate.ConfigureAwait(true))
@@ -129,7 +114,7 @@ public sealed class ChannelPollSessionServiceTests
     [InlineData(OpStatus.NotFound, ChannelPollActionStatus.Pending, ChannelPollActResult.NotSent)]
     public async Task ALostReply_IsAskedAbout_AndTheVoteIsNotSentAgain(OpStatus found, ChannelPollActionStatus state, ChannelPollActResult expected)
     {
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
@@ -151,7 +136,7 @@ public sealed class ChannelPollSessionServiceTests
     [InlineData("create")]
     public async Task AnActTheServerRefusesToHear_IsNotSent_AndNothingIsAsked(string act)
     {
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             RequestRejectedException refusal = new(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x4112, 7, TimeSpan.Zero, 0);
@@ -177,7 +162,7 @@ public sealed class ChannelPollSessionServiceTests
     public async Task WithoutAFinishPush_TheReadFailsAfter75Seconds()
     {
         FakeTimeProvider time = new();
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             ChannelPollSessionService service = new(Socket(s_command), store, time, static (_, _, _) => { });
@@ -198,7 +183,7 @@ public sealed class ChannelPollSessionServiceTests
     [InlineData(false, ChannelPollReadOutcome.Throttled)]
     public async Task TheFinishPush_EndsTheRead_AlsoWhenItOvertakesTheReply(bool early, ChannelPollReadOutcome outcome)
     {
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             ChannelPollSessionService service = new(Socket(s_command), store, new FakeTimeProvider(), static (_, _, _) => { });

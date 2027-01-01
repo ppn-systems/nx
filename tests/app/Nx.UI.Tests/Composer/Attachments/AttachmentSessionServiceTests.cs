@@ -254,7 +254,7 @@ public sealed class AttachmentSessionServiceTests
         public Fixture()
         {
             this.Socket = Substitute.For<ISocketSession>();
-            this.Store = new InMemoryLocalWorkspaceStore("0123456789abcdef");
+            this.Store = MemoryStore.Open("0123456789abcdef");
             this.Rooms = new ChannelRoomStore(this.Store);
             this.Transfer = new WorkspaceObjectTransferService(this.Socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), _http));
             this.Service = new AttachmentSessionService(this.Socket.Messages, this.Socket.ChannelMessages, this.Transfer, this.Rooms, this.Store, new FakeWorkspaceSessionState(), TimeProvider.System);
@@ -262,7 +262,7 @@ public sealed class AttachmentSessionServiceTests
 
         public ISocketSession Socket { get; }
 
-        public InMemoryLocalWorkspaceStore Store { get; }
+        public DiskLocalWorkspaceStore Store { get; }
 
         public ChannelRoomStore Rooms { get; }
 

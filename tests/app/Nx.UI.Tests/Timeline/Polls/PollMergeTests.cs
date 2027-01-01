@@ -3,12 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Timeline.Polls;
@@ -66,39 +65,25 @@ public sealed class PollMergeTests
         Assert.Equal(1, PollItem.Merge(held, s_reply)!.ViewerMask);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The await using below disposes either store.")]
-    public async Task BothLocalStores_KeepTheChoiceAndItsVersion(bool onDisk)
+    [Fact]
+    public async Task TheLocalStore_KeepsTheChoiceAndItsVersion()
     {
-        DirectoryInfo directory = Directory.CreateTempSubdirectory("nx-poll-");
-        try
+        Guid message = Guid.CreateVersion7();
+        DiskLocalWorkspaceStore store = MemoryStore.Open();
+        await using (store.ConfigureAwait(true))
         {
-            string path = Path.Combine(directory.FullName, "store-1");
-            Guid message = Guid.CreateVersion7();
-            ILocalWorkspaceStore store = onDisk
-                ? await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true)
-                : new InMemoryLocalWorkspaceStore();
-            await using (store.ConfigureAwait(true))
-            {
-                await store.UpsertMessagesAsync(s_room, [new StoredMessage(Asked(message), 1)]).ConfigureAwait(true);
-                await store.UpdatePollAsync(s_room, message, s_push).ConfigureAwait(true);
-                await store.UpdatePollAsync(s_room, message, s_reply).ConfigureAwait(true);
-                // Older than the choice now held, though the poll held carries the push's version.
-                await store.UpdatePollAsync(s_room, message, State(2, 1, 0)).ConfigureAwait(true);
+            await store.UpsertMessagesAsync(s_room, [new StoredMessage(Asked(message), 1)]).ConfigureAwait(true);
+            await store.UpdatePollAsync(s_room, message, s_push).ConfigureAwait(true);
+            await store.UpdatePollAsync(s_room, message, s_reply).ConfigureAwait(true);
+            // Older than the choice now held, though the poll held carries the push's version.
+            await store.UpdatePollAsync(s_room, message, State(2, 1, 0)).ConfigureAwait(true);
 
-                IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true);
+            IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true);
 
-                PollItem poll = Assert.Single(loaded).Poll!;
-                Assert.Equal(2, poll.ViewerMask);
-                Assert.Equal(3, poll.ChoiceVersion);
-                Assert.Equal(4, poll.Version);
-            }
-        }
-        finally
-        {
-            directory.Delete(true);
+            PollItem poll = Assert.Single(loaded).Poll!;
+            Assert.Equal(2, poll.ViewerMask);
+            Assert.Equal(3, poll.ChoiceVersion);
+            Assert.Equal(4, poll.Version);
         }
     }
 

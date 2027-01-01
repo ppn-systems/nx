@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Nalix.Database;
 using Nalix.Database.Abstractions.Primitives;
 using Nalix.Database.Abstractions.Schema;
 using Nalix.Database.Subscriptions;
@@ -75,11 +76,14 @@ internal static class StoreProbe
             Source(store) = null;
         });
 
+    /// <summary>The engine itself, for a test that looks at it while nothing else runs on the store.</summary>
+    public static DatabaseDataSource Engine(DiskLocalWorkspaceStore store) => Source(store)!.Data;
+
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_source")]
     private static extern ref StoreSource? Source(DiskLocalWorkspaceStore store);
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_queue")]
-    private static extern ref LocalStoreWorkQueue Queue(DiskLocalWorkspaceStore store);
+    private static extern ref LocalStoreRunner Queue(DiskLocalWorkspaceStore store);
 
     internal sealed class RowCounter
     {

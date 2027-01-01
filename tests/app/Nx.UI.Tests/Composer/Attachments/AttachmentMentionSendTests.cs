@@ -111,7 +111,7 @@ public sealed class AttachmentMentionSendTests
     [Fact]
     public async Task SentAgainAfterARestart_TheFileStillCarriesTheMentions()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.LoseTheConnection = true;
@@ -160,13 +160,13 @@ public sealed class AttachmentMentionSendTests
         Assert.True(sent.MentionAll);
     }
 
-    private static async Task RunAsync(Func<Harness, Task> body, bool withQuestion = false, InMemoryLocalWorkspaceStore? disk = null)
+    private static async Task RunAsync(Func<Harness, Task> body, bool withQuestion = false, DiskLocalWorkspaceStore? disk = null)
     {
         using HttpClient http = new(new FakeSidecarHandler());
         SessionHarness real = new([], http);
         await using (real.Session.ConfigureAwait(true))
         {
-            Harness harness = new(real, disk ?? new InMemoryLocalWorkspaceStore(), withQuestion);
+            Harness harness = new(real, disk ?? MemoryStore.Open(), withQuestion);
             WorkspaceViewModel vm = harness.Vm;
             await using (vm.ConfigureAwait(true))
             {
@@ -192,7 +192,7 @@ public sealed class AttachmentMentionSendTests
     {
         private readonly FakeFilePickerService _picker = new();
 
-        public Harness(SessionHarness real, InMemoryLocalWorkspaceStore disk, bool withQuestion)
+        public Harness(SessionHarness real, DiskLocalWorkspaceStore disk, bool withQuestion)
         {
             ConversationRoomItem room = new()
             {

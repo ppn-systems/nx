@@ -43,7 +43,7 @@ public sealed class UnansweredContactsTests
         [.. Enumerable.Range(1, 6).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000000b{i}"))];
 
     private readonly IContactSocketClient _socket = Substitute.For<IContactSocketClient>();
-    private readonly InMemoryLocalWorkspaceStore _store = new("0123456789abcdef");
+    private readonly DiskLocalWorkspaceStore _store = MemoryStore.Open("0123456789abcdef");
 
     [Fact]
     public async Task ARefusedRead_LeavesFriendsBadgeAndMainList_AlsoAfterARestartFromTheStore()
@@ -150,7 +150,7 @@ public sealed class UnansweredContactsTests
     public async Task AWriteFromTheServer_KeepsTheStoredFlag_AndOnlyTheFlagWriteChangesIt(bool database)
     {
         string folder = Directory.CreateTempSubdirectory("nx-stranger-").FullName;
-        ILocalWorkspaceStore store = database
+        DiskLocalWorkspaceStore store = database
             ? await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder, "store-1")).ConfigureAwait(true)
             : _store;
         try

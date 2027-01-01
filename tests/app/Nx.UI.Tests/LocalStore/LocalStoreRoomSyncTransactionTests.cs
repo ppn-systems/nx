@@ -160,35 +160,24 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ApplyRoomSync_InMemory_MatchesDisk_ForUpsertReplaceAndCursor()
+    public async Task ApplyRoomSync_UpsertsReplaces_AndMovesTheCursor()
     {
-        DiskLocalWorkspaceStore disk = this._store!;
-        InMemoryLocalWorkspaceStore memory = new(ScopeKey);
-        await using (memory.ConfigureAwait(true))
-        {
-            Guid room = Guid.NewGuid();
-            StoredMessage[] first = Page(room, 3, 7, 5);
-            StoredMessage[] second = Page(room, 9);
-            foreach (ILocalWorkspaceStore store in new ILocalWorkspaceStore[] { disk, memory })
-            {
-                await store.ApplyRoomSyncAsync(room, first, replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
-            }
+        DiskLocalWorkspaceStore store = this._store!;
+        Guid room = Guid.NewGuid();
+        StoredMessage[] first = Page(room, 3, 7, 5);
+        StoredMessage[] second = Page(room, 9);
 
-            Assert.Equal<IEnumerable<Guid>>(
-                (await disk.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId),
-                (await memory.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId));
-            Assert.Equal(7L, await disk.GetHighestModSeqAsync(room).ConfigureAwait(true));
-            Assert.Equal(7L, await memory.GetHighestModSeqAsync(room).ConfigureAwait(true));
+        await store.ApplyRoomSyncAsync(room, first, replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
+        Assert.Equal<IEnumerable<Guid>>(
+            first.OrderBy(static m => m.Message.RoomSeq).Select(static m => m.Message.MessageId),
+            (await store.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId));
+        Assert.Equal(7L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
 
-            await disk.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
-            await memory.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
-
-            Assert.Equal<IEnumerable<Guid>>(
-                (await disk.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId),
-                (await memory.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId));
-            Assert.Equal(9L, await disk.GetHighestModSeqAsync(room).ConfigureAwait(true));
-            Assert.Equal(9L, await memory.GetHighestModSeqAsync(room).ConfigureAwait(true));
-        }
+        await store.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
+        Assert.Equal<IEnumerable<Guid>>(
+            second.Select(static m => m.Message.MessageId),
+            (await store.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId));
+        Assert.Equal(9L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
     }
 
     private static StoredMessage[] Page(Guid roomId, params long[] modSeqs)

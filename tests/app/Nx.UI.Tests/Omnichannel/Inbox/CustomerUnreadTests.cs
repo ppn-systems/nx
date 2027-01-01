@@ -501,7 +501,7 @@ public sealed class CustomerUnreadTests
     /// <summary>A real session over a substituted socket, under a phone-sized workspace that shows the customer list.</summary>
     private sealed class Workspace : IAsyncDisposable
     {
-        private readonly InMemoryLocalWorkspaceStore _store = new("0123456789abcdef");
+        private readonly DiskLocalWorkspaceStore _store = MemoryStore.Open("0123456789abcdef");
         private WorkspaceViewModel _vm = null!;
 
         private Workspace() => this.Harness = new SessionHarness([], store: _store);

@@ -20,7 +20,6 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -347,7 +346,7 @@ public sealed class ComposerMentionTests
                 DisplayName = "Tôi",
             },
             socket,
-            localStore: new InMemoryLocalWorkspaceStore("0123456789abcdef"));
+            localStore: MemoryStore.Open("0123456789abcdef"));
         await using (session.ConfigureAwait(true))
         {
             Guid mentioned = Guid.NewGuid();

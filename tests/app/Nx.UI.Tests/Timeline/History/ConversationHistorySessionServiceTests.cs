@@ -247,7 +247,7 @@ public sealed class ConversationHistorySessionServiceTests
 
     private sealed class Fixture
     {
-        private Fixture(ISocketSession socket, FakeTimeProvider time, InMemoryLocalWorkspaceStore store, ConversationHistorySessionService service)
+        private Fixture(ISocketSession socket, FakeTimeProvider time, DiskLocalWorkspaceStore store, ConversationHistorySessionService service)
         {
             this.Socket = socket;
             this.Time = time;
@@ -259,13 +259,13 @@ public sealed class ConversationHistorySessionServiceTests
 
         public FakeTimeProvider Time { get; }
 
-        public InMemoryLocalWorkspaceStore Store { get; }
+        public DiskLocalWorkspaceStore Store { get; }
 
         public ConversationHistorySessionService Service { get; }
 
         public static Fixture Create(ChannelKind kind = ChannelKind.ZaloPersonal, bool group = true, bool oversee = false)
         {
-            InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+            DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
             ChannelRoomStore rooms = new(store);
             _ = rooms.Restore(ChannelRoomStoreTests.Room(s_room) with { ExternalChannel = kind, IsGroup = group, IsOverseeReadOnly = oversee });
             ISocketSession socket = Substitute.For<ISocketSession>();
