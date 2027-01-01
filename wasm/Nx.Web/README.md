@@ -31,7 +31,7 @@ per-language variants).
 
 ## Design system
 
-One coloured surface (the rail of areas, and half of the sign-in page), white cards with a thin edge on a cool light grey,
+One coloured surface (the menu of areas, and half of the sign-in page), white cards with a thin edge on a cool light grey,
 the brand colour for what can be pressed or is chosen, and tints only for a state. What is chosen is never drawn with a
 shadow: a shadow is a focus ring.
 
@@ -55,15 +55,15 @@ in `brands/<name>/brand.json`; `scripts/generate-brand-assets.py` writes them to
   rows, `--control-border` around anything that can be operated.
 - Text and meaning: `--text-primary`, `--text-secondary`, `--accent` (ink), `--link`, and `--success`, `--warning`, `--danger`,
   `--info`, each with a `-soft` tint.
-- Chosen and brand: `--accent-soft` (ground of what is chosen), `--brand-tile`, `--hero-*` (rail and sign-in).
+- Chosen and brand: `--accent-soft` (ground of what is chosen), `--brand-tile`, `--hero-*` (menu and sign-in).
 - Shape and space: `--radius-sm` 8, `--radius` 10, `--radius-lg` 16, `--radius-pill` (badges, counters, switches and
   avatars only); `--space-1..7` (4 px base); `--control-height` 36 px (44 px for a coarse pointer).
 - Type: `--font-sans`, `--font-mono`; `--text-xs` 12 px (badges, area names, chart scales and permission notes only),
   `--text-label` 13, `--text-sm` 14, `--text-md` 16, `--text-lg` 18 (h2), `--text-xl` 24 (h1), `--text-2xl` 28 (figures).
   Headings are 600; no letter spacing and no all-capitals text.
-- Layout: `--page-gutter`, `--content-max`, `--rail-width`, `--bar-height`, `--tabbar-height`, `--focus-ring`,
-  `--duration`, `--duration-dialog`, `--scrim`, `--shadow-card`, `--shadow-float`. The frame, the sheets, the row menu
-  and the bulk bar change at 900 px; only the customer board keeps its own width.
+- Layout: `--page-gutter`, `--content-max`, `--rail-width`, `--side-width` (set by `layout.css` on the shell), `--bar-height`, `--tabbar-height`, `--focus-ring`,
+  `--duration`, `--duration-dialog`, `--scrim`, `--shadow-card`, `--shadow-float`. The frame changes at 900 and 1280 px;
+  the sheets, the row menu and the bulk bar change at 900 px; only the customer board keeps its own width.
 
 **Light/dark:** light in `:root`. The account menu and the screens before sign-in offer the system's theme (default), light or dark; `js/theme.js` sets
 `<html data-theme>` before the first paint, and without the attribute `prefers-color-scheme` decides. The dark values stand in two
@@ -117,7 +117,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/Guards/CspGuardTe
 | `.btn` + `--primary` `--secondary` `--danger` `--link` `--sm` `--block` `--icon` | Buttons. `btn--danger btn--solid` is the filled destructive action; `btn--icon` is a round one-glyph button and needs an `aria-label` | `<button class="btn btn--primary" type="submit">Save</button>` |
 | `.btn--add` | The one solid button of a page header that adds something: a plus is drawn before its label | `<button class="btn btn--primary btn--add">Thêm thẻ</button>` |
 | `.back-link` | The way back, above the page title (a member, a customer, a unit's members, a channel's routing). It stands on the title's left edge and is only as wide as its words; `css/layout.css` places it, so a page adds no wrapper and no class | `<a class="back-link" href="members">…</a>` |
-| `.tabs` | The parts of one page (a staff record, roles), drawn like the strip; the current button has `aria-pressed="true"` | `<div class="tabs" role="group" aria-label="…"><button aria-pressed="true">…</button></div>` |
+| `.tabs` | The parts of one page (a staff record, roles), drawn like the line of pages; the current button has `aria-pressed="true"` | `<div class="tabs" role="group" aria-label="…"><button aria-pressed="true">…</button></div>` |
 | `ListToolbar` (Razor) | A line of controls over a list is `ListToolbar`, nothing else: `Search`, `Quick` (filters that stay in the line; drawn again in the panel on a phone, so the fragment takes a suffix for its ids), `Panel` (behind "Lọc", a popover `role="dialog"` placed by `js/menu.js`), `End`, `ActiveCount`, `Chips` and `OnClear`. Only `css/lists.css` has rules for `.toolbar`. No search text or person's name goes into the address | `<ListToolbar ButtonId="room-filter" PanelId="room-filters" ActiveCount="n" Chips="chips" OnClear="Clear">…</ListToolbar>` |
 | `.field__unit-row` | A short number with its unit beside it | `<span class="field__unit-row"><input type="number" />ngày</span>` |
 | `.btn.is-loading` | Spinner in place of the label, keeps width; add `aria-busy="true"` and `disabled` | `<button class="btn btn--primary is-loading" aria-busy="true" disabled>Save</button>` |
@@ -150,11 +150,11 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/Guards/CspGuardTe
 | `.record`, `details.more`, `.color-grid`, `CareChart` (`.chart__col`) | Two columns of a customer's page where they fit; a block that is closed until asked for, also what is seldom needed ("Tùy chỉnh thêm", "Đặt giới hạn", "Chi tiết"); colours offered as a grid with names; bars whose day and value are said as text by tap or keyboard | `<details class="more"><summary>…</summary>…</details>` |
 | `.task-list` > `.task-row` | Tasks and history: what it is on the left, its buttons on the right | `<li class="task-row"><div class="task-row__text">…</div></li>` |
 | `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
-| `.notice` `--warning` `--info` | Message strip (the shell's re-login notice, in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
+| `.notice` `--warning` `--info` | Message strip (in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
 | `.swatch` + `--red` … `--indigo` | A tag colour of the app's palette (`TagColor.Palette`). Decorative: always `aria-hidden` with the colour's name beside it | `<span class="swatch swatch--teal" aria-hidden="true"></span>` |
 | `.message-preview` `--box` | Message text with its line breaks kept; `--box` sets it on a tinted block | `<div class="message-preview">…</div>` |
 | `.qr` | 264 px white square for the login QR (`<img>` only; stays white in dark mode because a QR needs dark on light) | `<img id="qr-login-image" class="qr" src="data:image/png;base64,…" alt="…" width="240" height="240" />` |
-| `.page-header`, `.page-header__actions` | Title row with optional actions | `<div class="page-header"><h1>Title</h1><div class="page-header__actions">…</div></div>` |
+| `.page-header`, `.page-header__count`, `.page-header__actions` | The head of a page: title, how many there are (only where the page holds them all: a number the server does not send is not written), then at most one secondary action, one main action and "…". "Fold all" stands there too: `FoldGroup` hands its button to its `Head` | `<div class="page-header"><h1>Title</h1><span class="page-header__count" role="status">11 …</span><div class="page-header__actions">…</div></div>` |
 | `.save-bar`, `.save-bar__text` | A page with several parts and one save (the settings): it appears with the first change, names what is unsaved, offers to drop it and holds the one Save button. A part that failed stays named there with its reason. It sticks above the bottom bar, and the page scrolls a focused field clear of it | `<div class="save-bar"><p class="save-bar__text">…</p><button class="btn btn--primary">Lưu</button></div>` |
 | `.steps`, `.steps__title` | What to do in order, in a dialog (connecting an account by access code) | `<ol class="steps"><li><p class="steps__title">…</p>…</li></ol>` |
 | `.facts` > `div` > `dt` + `dd` | The facts about one thing (the member page): a label over each value, as many columns as fit. `dd.facts__figure` draws a count as a big figure | `<dl class="facts"><div><dt>Devices</dt><dd class="facts__figure">2</dd></div></dl>` |
@@ -179,12 +179,32 @@ mode), and saving sends what is hidden as it was loaded.
 
 ## Navigation
 
-From 900 px the areas are a fixed rail on the brand's colour, each an icon over its name, with the brand mark on top; a white
-sticky bar holds the organization, the pages of the current area (the strip, without icons) and the account menu. Below
-900 px the organization and the account stand on top, the strip under them, and the areas are a bar at the bottom, clear of
-the home indicator. A strip that does not fit wraps to a second line; nothing is cut and nothing scrolls sideways. A member
-with one area has no rail and no bar: the strip is the whole menu. The legal links are in the account menu (and on the
-sign-in pages). The number of channel accounts that need a new sign-in sits on the channels area.
+The frame has three widths. The bar holds the organization's name, the button for what waits and the account menu.
+
+| Width | Areas | Pages of the open area |
+|:--|:--|:--|
+| from 1280 px | a side menu on the brand's colour, a line each (`--side-width`) | under the open area (`.area-pages`) |
+| 900 to 1279 px | a fixed rail, each an icon over its name (`--rail-width`) | a line of their own under the bar (`.strip`) |
+| below 900 px | a bar at the bottom, clear of the home indicator | the same line, under the organization's name |
+
+`.strip` and `.area-pages` are both in the markup and only one is drawn (`display: none` takes the other out of the tab
+order). The line does not wrap: it scrolls by itself, and `js/menu.js` brings the present page into view without moving
+the page. Below 1280 px the bar scrolls away with the page. A member with one area has no menu: the line is the whole
+navigation at every width. Every page starts on the same left edge. The legal links are in the account menu (and on the
+sign-in pages).
+
+**What is announced.** The number of the button is said to a screen reader once per change by a visually hidden polite region
+(`#alerts-live`) that stays on every page; the button itself carries no live role.
+
+**What waits.** One yellow button in the bar (`.alerts`) replaces the strips that stood over the pages: its list names the
+channel accounts that need attention (`#relogin-notice`) and the staff matters that are over (`#reminder-notice`), and
+each line leads to its page. It is not drawn while nothing waits, nor on the overview, which says the same.
+
+**The red numbers** count only what is late or broken and what this member can act on, and are read from one place
+(`NavAlerts`): the accounts that need attention on the channels, the overdue staff matters (`Reminders.Over`, not all that
+is due) on the reminders and on People. "99+" above 99. The number of the button is the sum of what its list names and of
+the red numbers of the menu. In the side menu the number stands beside the page it is about, on the area only while that
+area is closed.
 
 Areas are defined in `Nx.Web.ViewModels/Screens/NavArea.cs`, and the pages of an area stand in the order of its array there:
 overview (the landing page of a member who may open an administration page), customers (customers, tasks, figures, sales
@@ -193,9 +213,9 @@ quick replies, proxies), company (settings, announcements, chat rooms, storage, 
 is shown only when the member may open one of its pages and links to the first such page. Every area name fits one line of
 the bottom bar at 360 px.
 
-**Titles.** The title of a page of the menu is its menu word (`Nav_*`, `PortalTitleTests`). Below 900 px, where the strip
+**Titles.** The title of a page of the menu is its menu word (`Nav_*`, `PortalTitleTests`). Below 900 px, where the line of pages
 already names the page, `MainLayout` marks the content `content--named` and the title is hidden from sight only: it stays in
-the document and takes focus. A page of an area with one page has no strip and keeps its title in sight. An address that is
+the document and takes focus. A page of an area with one page has no line of pages and keeps its title in sight. An address that is
 no page shows "There is no such page" inside the frame (`App.razor`).
 
 ## The overview
@@ -204,14 +224,14 @@ In order: what needs attention (with the open data requests that are not yet ove
 there is no channel account, the first steps the member may take; for `report.read`, the customers of this moment, which
 load and fail on their own, never poll and are no part of the verdict (`CareDays` gives them the day bounds of the figures
 page; "unassigned" counts conversations and so has no link to the customer book); channels and employees as one card; the
-three latest administrative actions, asked for last. The relogin notice of the shell is not shown on this page. It shows no
+three latest administrative actions, asked for last. The button for what waits is not drawn on this page. It shows no
 contact, message or phone number. Area icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected in
 `layout.css` by area class (`.area--{key}`).
 
-The markup stands in the order of the wide frame (brand, rail, strip, account), so from 900 px Tab follows what is seen in
-every browser. Below 900 px `order` moves the account above the strip, and `reading-flow: source-order` with `reading-order`
-keeps Tab in the order seen (brand, account, strip, bottom bar). A browser without `reading-flow` follows the markup there;
-that limit is accepted.
+The markup stands in the order of the wide frame (brand, menu, line of pages, button, account), so from 1280 px Tab follows
+what is seen in every browser. Below that `order` moves the button and the account above the line of pages, and
+`reading-flow: source-order` with `reading-order` keeps Tab in the order seen. A browser without `reading-flow` follows the
+markup there; that limit is accepted.
 
 ## The CRM's pages
 
