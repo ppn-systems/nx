@@ -22,6 +22,7 @@ using Nx.UI.Tests.Fixtures;
 using System.Runtime.CompilerServices;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Storage.Abstractions;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalData;
@@ -56,9 +57,9 @@ public sealed class ClosedSessionWiringTests : IDisposable
         await using ConfiguredAsyncDisposable scope = gate.ConfigureAwait(true);
 
         Assert.Equal("0123456789abcdef", gate.ScopeKey);
-        Assert.False(gate.HasStore);
+        Assert.Null(Inner(gate));
         gate.Open(MemoryStore.Open("0123456789abcdef", _app.Time));
-        Assert.True(gate.HasStore);
+        Assert.NotNull(Inner(gate));
     }
 
     [Fact]
@@ -70,11 +71,15 @@ public sealed class ClosedSessionWiringTests : IDisposable
 
         await gate.SaveDraftAsync(room, new RoomDraftState("nhap", null, ComposerMode.PublicReply)).ConfigureAwait(true);
 
-        Assert.True(gate.HasStore);
+        Assert.NotNull(Inner(gate));
         Assert.Equal("nhap", (await gate.LoadDraftsAsync().ConfigureAwait(true))[room].Text);
         gate.Open(MemoryStore.Open("0123456789abcdef", _app.Time));
         Assert.Empty(await gate.LoadDraftsAsync().ConfigureAwait(true));
     }
+
+    // The store behind the gate, if there is one yet.
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_inner")]
+    private static extern ref ILocalWorkspaceStore? Inner(CustomerStoreGate gate);
 
     [Fact]
     public async Task ADisposeWhileTheStoreOpens_WaitsForIt_AndReleasesItsKey()

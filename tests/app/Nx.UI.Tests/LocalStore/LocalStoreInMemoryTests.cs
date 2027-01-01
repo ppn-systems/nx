@@ -17,6 +17,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalStore;
@@ -54,7 +55,7 @@ public sealed class LocalStoreInMemoryTests
             await store.RemoveRoomAsync(rooms[0]).ConfigureAwait(true);
             await store.CheckpointWhenLeftAsync().ConfigureAwait(true);
 
-            DatabaseDataSource engine = store.Engine;
+            DatabaseDataSource engine = StoreProbe.Engine(store);
             Assert.True(engine.TieredResidentBytes > budget, "The rows did not pass the budget of the store on disk.");
             Assert.Equal(0, engine.EvictedPageCount);
             Assert.True(string.IsNullOrEmpty(engine.Options.DirectoryPath), engine.Options.DirectoryPath);
@@ -173,7 +174,7 @@ public sealed class LocalStoreInMemoryTests
     {
         DiskLocalWorkspaceStore store = MemoryStore.Open();
         await store.UpsertRoomAsync(Room()).ConfigureAwait(false);
-        DatabaseDataSource engine = store.Engine;
+        DatabaseDataSource engine = StoreProbe.Engine(store);
 
         await store.DisposeAsync().ConfigureAwait(false);
 

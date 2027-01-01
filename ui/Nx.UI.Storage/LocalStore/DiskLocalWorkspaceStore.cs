@@ -64,9 +64,6 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
     /// <inheritdoc />
     public string ScopeKey { get; }
 
-    /// <summary>Tests only: the engine the store writes into.</summary>
-    internal DatabaseDataSource Engine => this.Source.Data;
-
     /// <summary>Completes when the store is closed and holds no file.</summary>
     public Task Closed => _closed.Task;
 

@@ -55,9 +55,6 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
 
     public string ScopeKey => _inner?.ScopeKey ?? _scopeKey;
 
-    /// <summary>Whether there is a store behind the gate: one was given, or something was asked of it.</summary>
-    public bool HasStore => _inner is not null;
-
     // A session that starts with its data closed may never be asked anything before it opens.
     private ILocalWorkspaceStore Inner => _inner ?? this.OpenStandIn();
 
