@@ -5,6 +5,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:views="clr-namespace:Nx.UI.Components.Views.Rooms"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              x:Class="Nx.UI.Components.Views.Rooms.AddRoomMembersDialogView"
              x:DataType="rooms:AddRoomMembersDialogViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
@@ -33,8 +34,13 @@
                 </Border>
                 <ScrollViewer Grid.Row="2" Padding="12,0,12,8" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
                     <StackPanel>
-                    <ItemsControl ItemsSource="{Binding Candidates}">
-                        <ItemsControl.ItemTemplate>
+                    <lists:RowListBox IsPlain="True" ItemsSource="{Binding Candidates}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <lists:RowStackPanel CacheLength="0.5" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="conversations:AddMemberCandidateViewModel">
                                 <Button Command="{Binding ToggleSelectCommand}"
                                         IsEnabled="{Binding CanSelect}"
@@ -54,7 +60,7 @@
                                             </MultiBinding>
                                             <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
                                                 <Binding Path="IsSelected" />
-                                                <Binding Path="$parent[ItemsControl].((rooms:AddRoomMembersDialogViewModel)DataContext).L.SelectedState" />
+                                                <Binding Path="$parent[lists:RowListBox].((rooms:AddRoomMembersDialogViewModel)DataContext).L.SelectedState" />
                                             </MultiBinding>
                                         </MultiBinding>
                                     </AutomationProperties.Name>
@@ -69,8 +75,8 @@
                                     </Grid>
                                 </Button>
                             </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                        </ListBox.ItemTemplate>
+                    </lists:RowListBox>
                         <views:MemberSearchStatusView DataContext="{Binding Search}" />
                     </StackPanel>
                 </ScrollViewer>

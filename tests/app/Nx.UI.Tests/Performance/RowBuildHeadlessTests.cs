@@ -117,7 +117,11 @@ public sealed class RowBuildHeadlessTests
                 foreach (Button more in list.GetVisualDescendants().OfType<Button>().Where(static b => b.Classes.Contains("friendMore")))
                 {
                     Assert.Null(Menu(more).Child);
-                    _ = seen.Add(more.DataContext!);
+                    // A row that was given back holds no friend.
+                    if (more.DataContext is { } friend)
+                    {
+                        _ = seen.Add(friend);
+                    }
                 }
 
                 before = scroll.Offset.Y;

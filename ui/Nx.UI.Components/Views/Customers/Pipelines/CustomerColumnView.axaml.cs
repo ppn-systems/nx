@@ -27,6 +27,7 @@ namespace Nx.UI.Components.Views.Customers.Pipelines;
 public partial class CustomerColumnView : UserControl
 {
     private readonly CardDrag _drag;
+    private ListBoxItem? _menuRow;
     private ScrollViewer? _scroll;
 
     /// <summary>Creates the view.</summary>
@@ -38,6 +39,7 @@ public partial class CustomerColumnView : UserControl
         CardList.AddHandler(KeyDownEvent, this.OnListKeyDown, RoutingStrategies.Tunnel);
         CardList.AddHandler(HoldingEvent, this.OnHolding, RoutingStrategies.Bubble, handledEventsToo: true);
         CardList.AddHandler(ContextRequestedEvent, this.OnContextRequested);
+        CardList.ContainerClearing += this.OnCardCleared;
         _drag = new CardDrag(this, CardList, this.CanDrag, this.Drop);
     }
 
@@ -196,6 +198,16 @@ public partial class CustomerColumnView : UserControl
         }
     }
 
+    // A menu is of the card it was opened for, not of the next one its row shows.
+    private void OnCardCleared(object? sender, ContainerClearingEventArgs e)
+    {
+        if (ReferenceEquals(e.Container, _menuRow))
+        {
+            _menuRow = null;
+            this.RowMenu?.Close();
+        }
+    }
+
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
         => e.Handled = this.ShowMenu(ItemOf(e.Source));
 
@@ -242,6 +254,7 @@ public partial class CustomerColumnView : UserControl
 
         this.RowMenu?.Close();
         this.RowMenu = new ContextMenu { ItemsSource = entries };
+        _menuRow = item;
         this.RowMenu.Open(item);
         return true;
     }

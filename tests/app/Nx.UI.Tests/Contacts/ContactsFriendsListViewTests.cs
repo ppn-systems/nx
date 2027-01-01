@@ -33,7 +33,6 @@ public sealed class ContactsFriendsListViewTests
         {
             ListBox list = GetList(view);
             Assert.Same(vm.Contacts.Friends.FriendRows, list.ItemsSource);
-            _ = Assert.IsType<VirtualizingStackPanel>(list.ItemsPanelRoot);
             Assert.Equal(vm.Contacts.Friends.FriendRows.Count, list.ItemCount);
             Assert.Equal(6, vm.Contacts.Friends.FriendRows.OfType<FriendContactItemViewModel>().Count());
 

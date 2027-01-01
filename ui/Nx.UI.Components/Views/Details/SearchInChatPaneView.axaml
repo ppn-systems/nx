@@ -4,6 +4,7 @@
              xmlns:composer="clr-namespace:Nx.UI.ViewModels.Workspace.Composer;assembly=Nx.UI.ViewModels"
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              x:Class="Nx.UI.Components.Views.Details.SearchInChatPaneView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="10" Margin="14,12">
@@ -57,8 +58,13 @@
                    FontSize="12.5"
                    TextWrapping="Wrap"
                    Foreground="{DynamicResource Nx.TextSecondary}" />
-        <ItemsControl ItemsSource="{Binding MessageTimeline.InChatSearch.Results}">
-            <ItemsControl.ItemTemplate>
+        <lists:RowListBox IsPlain="True" ItemsSource="{Binding MessageTimeline.InChatSearch.Results}">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <lists:RowStackPanel CacheLength="0.5" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="rooms:RoomSearchHitViewModel">
                     <Button Command="{Binding JumpCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,7" Margin="0,3" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}">
                         <StackPanel Spacing="2">
@@ -70,8 +76,8 @@
                         </StackPanel>
                     </Button>
                 </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+            </ListBox.ItemTemplate>
+        </lists:RowListBox>
         <Button Command="{Binding MessageTimeline.InChatSearch.LoadMoreCommand}"
                 IsVisible="{Binding MessageTimeline.InChatSearch.CanLoadMore}"
                 Content="{Binding L.SearchLoadMore}"

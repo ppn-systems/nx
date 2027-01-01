@@ -6,6 +6,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Contacts"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              x:Class="Nx.UI.Components.Views.Contacts.FriendsTabView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
@@ -177,7 +178,7 @@
                                              IsLoading="{Binding Contacts.ShowsFriendsLoading}"
                                              IsFailed="{Binding Contacts.IsLoadFailed}" />
 
-                <ListBox x:Name="FriendsListBox"
+                <lists:RowListBox x:Name="FriendsListBox"
                          ItemsSource="{Binding Contacts.Friends.FriendRows}"
                          SelectionMode="Single"
                          Background="Transparent"
@@ -187,7 +188,7 @@
                          ScrollViewer.BringIntoViewOnFocusChange="False">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <VirtualizingStackPanel CacheLength="0.5" />
+                            <lists:RowStackPanel CacheLength="0.5" />
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.Styles>
@@ -309,7 +310,7 @@
     </Border>
                         </DataTemplate>
                     </ListBox.DataTemplates>
-                </ListBox>
+                </lists:RowListBox>
             </Grid>
 
             <!-- A phone, for a long list: the letters at the right edge. The whole strip is what is touched, and a finger

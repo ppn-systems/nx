@@ -3,6 +3,7 @@
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Forwarding;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              x:Class="Nx.UI.Components.Views.Timeline.Dialogs.ShareMessageDialogView"
              x:DataType="timeline:ShareMessageDialogViewModel">
     <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}">
@@ -197,8 +198,13 @@
                                    HorizontalAlignment="Center"
                                    Margin="0,24"
                                    Foreground="{DynamicResource Nx.TextMuted}" />
-                        <ItemsControl ItemsSource="{Binding FilteredTargets}">
-                            <ItemsControl.ItemTemplate>
+                        <lists:RowListBox IsPlain="True" ItemsSource="{Binding FilteredTargets}">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <lists:RowStackPanel CacheLength="0.5" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="timeline:ShareTargetItemViewModel">
                                     <Button Command="{Binding ToggleSelectCommand}"
                                             HorizontalAlignment="Stretch"
@@ -211,7 +217,7 @@
                                                 <Binding Path="Title" />
                                                 <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
                                                     <Binding Path="IsSelected" />
-                                                    <Binding Path="$parent[ItemsControl].((timeline:ShareMessageDialogViewModel)DataContext).L.SelectedState" />
+                                                    <Binding Path="$parent[lists:RowListBox].((timeline:ShareMessageDialogViewModel)DataContext).L.SelectedState" />
                                                 </MultiBinding>
                                             </MultiBinding>
                                         </AutomationProperties.Name>
@@ -234,8 +240,8 @@
                                         </Grid>
                                     </Button>
                                 </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                            </ListBox.ItemTemplate>
+                        </lists:RowListBox>
                     </StackPanel>
                 </ScrollViewer>
 

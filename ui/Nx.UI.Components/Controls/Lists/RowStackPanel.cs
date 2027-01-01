@@ -15,6 +15,8 @@
 //   the end are not a jump.
 // - Only what the two lists use: vertical, containers the list creates, no snap points; the layout pass is asked for
 //   with UpdateLayout.
+// - In a plain list (RowListBox.IsPlain) the children are kept in the order of their items, which is the order Tab and
+//   a screen reader take, and rows are built before the view reaches the last one, so that Tab finds the next.
 
 using System;
 using System.Collections.Generic;
@@ -56,6 +58,7 @@ public sealed class RowStackPanel : VirtualizingPanel
     private IScrollAnchorProvider? _scrollAnchorProvider;
     private Rect _viewport;
     private Control? _focusedElement;
+    private readonly List<(int Index, Control Row)> _inOrder = [];
     private int _focusedIndex = -1;
     private Control? _realizingElement;
     private int _realizingIndex = -1;
@@ -122,6 +125,10 @@ public sealed class RowStackPanel : VirtualizingPanel
             _focusedElement?.Measure(availableSize);
             this.CountScreenRows();
             this.TrimPool();
+            if (this.ItemsControl is RowListBox { IsPlain: true })
+            {
+                this.OrderChildren();
+            }
 
             return this.CalculateDesiredSize(items.Count, viewport);
         }
@@ -129,6 +136,34 @@ public sealed class RowStackPanel : VirtualizingPanel
         {
             _isInLayout = false;
         }
+    }
+
+    // The shown rows in the order of their items, before the hidden ones. A row that is moved stays attached, and keeps
+    // the focus it has.
+    private void OrderChildren()
+    {
+        _inOrder.Clear();
+        Avalonia.Controls.Controls children = this.Children;
+        for (int i = 0; i < children.Count; i++)
+        {
+            int index = this.IndexFromContainer(children[i]);
+            if (index >= 0)
+            {
+                _inOrder.Add((index, children[i]));
+            }
+        }
+
+        _inOrder.Sort(static (a, b) => a.Index.CompareTo(b.Index));
+        for (int place = 0; place < _inOrder.Count; place++)
+        {
+            int at = children.IndexOf(_inOrder[place].Row);
+            if (at != place)
+            {
+                children.Move(at, place);
+            }
+        }
+
+        _inOrder.Clear();
     }
 
     /// <inheritdoc />
@@ -961,7 +996,12 @@ public sealed class RowStackPanel : VirtualizingPanel
 
         if (!Close(oldViewportStart, start) || !Close(oldViewportEnd, end))
         {
-            if (start < oldExtendedViewportStart || end > oldExtendedViewportEnd)
+            // A plain list has no key that brings an item into view, and Tab brings only the part it focuses. So the
+            // rows past the screen are built before the screen comes to the end of those measured for.
+            double margin = this.ItemsControl is RowListBox { IsPlain: true } ? bufferSize / 2 : 0;
+            if (start < oldExtendedViewportStart || end > oldExtendedViewportEnd
+                || (margin > 0 && ((!_hasReachedStart && start < oldViewportStart && start < oldExtendedViewportStart + margin)
+                    || (!_hasReachedEnd && end > oldViewportEnd && end > oldExtendedViewportEnd - margin))))
             {
                 needsMeasure = true;
             }
