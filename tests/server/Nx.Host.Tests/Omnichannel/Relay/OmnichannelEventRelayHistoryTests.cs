@@ -21,6 +21,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Host.Omnichannel;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Relay;
@@ -88,7 +89,7 @@ public sealed class OmnichannelEventRelayHistoryTests
             Kind = kind,
             State = state,
             RequestedByMemberId = this._requester,
-            ResultJson = resultJson,
+            PayloadJson = resultJson,
         };
         _ = this._commands.GetConnectorCommandAsync(this._organization, commandId, Arg.Any<CancellationToken>()).Returns(command);
         OmnichannelEventRelay relay = new(
@@ -104,7 +105,7 @@ public sealed class OmnichannelEventRelayHistoryTests
             NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
 
         await relay.OnNotificationAsync(
-            OmnichannelEventRelay.CommandResultChannel,
+            NotificationChannels.CommandResult,
             string.Create(CultureInfo.InvariantCulture, $"{this._organization.Value}:{commandId}"),
             CancellationToken.None).ConfigureAwait(true);
         return commandId;

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Conversations;
@@ -91,13 +92,18 @@ public sealed class ConversationHistoryServiceTests
         Assert.Equal((short)31, (short)command.Kind);
         Assert.Equal(s_agent, command.RequestedByMemberId);
         Assert.Equal(s_accountId, command.ChannelAccountId);
-        using JsonDocument json = JsonDocument.Parse(command.ResultJson);
+        using JsonDocument json = JsonDocument.Parse(command.PayloadJson);
         Assert.Equal("thread-group", json.RootElement.GetProperty("threadId").GetString());
         Assert.Equal((int)ChannelConversationKind.Group, json.RootElement.GetProperty("kind").GetInt32());
         Assert.Equal("msg-low", json.RootElement.GetProperty("beforeMsgId").GetString());
         Assert.Equal(lowest.CreatedAt.ToUnixTimeMilliseconds(), json.RootElement.GetProperty("beforeTsMs").GetInt64());
-        Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("nội dung", command.PayloadJson, StringComparison.Ordinal);
         Assert.Equal(4, json.RootElement.EnumerateObject().Count());
+        long before = lowest.CreatedAt.ToUnixTimeMilliseconds();
+        Assert.Equal($"{{\"threadId\":\"thread-group\",\"kind\":1,\"beforeMsgId\":\"msg-low\",\"beforeTsMs\":{before}}}", command.PayloadJson);
+        Assert.Equal(
+            new HistoryFetchRequest("thread-group", ChannelConversationKind.Group, "msg-low", before),
+            JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.HistoryFetchRequest));
     }
 
     [Fact]

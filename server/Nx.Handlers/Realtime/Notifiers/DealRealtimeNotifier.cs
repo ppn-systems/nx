@@ -4,14 +4,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Pooling;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Deals.S2C;
-using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Deals;
@@ -53,11 +51,7 @@ internal sealed class DealRealtimeNotifier : IDealRealtimeNotifier
 
         try
         {
-            // The audience of a contact change: who may see one of the contact's conversations. Without one, the managers and
-            // the member who added the contact.
-            IReadOnlyList<Audience> audiences = conversations.Count == 0
-                ? [new Audience(VisibilityMode.AssignedOnly, addedBy == Guid.Empty ? [] : [addedBy])]
-                : await _fanOut.ResolveAudiencesAsync(organizationId, [.. conversations.Select(static c => c.Conversation)], ct).ConfigureAwait(false);
+            IReadOnlyList<Audience> audiences = await _fanOut.ResolveContactAudiencesAsync(organizationId, conversations, addedBy, ct).ConfigureAwait(false);
 
             foreach (DealRecord deal in deals)
             {

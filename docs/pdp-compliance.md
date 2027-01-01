@@ -21,6 +21,10 @@ Verify: an operator whose core business is processing personal data is reported 
 - An organization legal hold blocks erasure. It never blocks export. A room-level hold does not block erasure.
 - Push payloads carry ids and counts, never text; logs and audit rows carry ids only.
 
+## What reaches each table
+
+`PersonalDataRegister` in `tests/server/Nx.Application.Tests/Identity/DataSubjects` says for each table that may hold personal data what erasure, export and retention do with it, and `PersonalDataCoverageTests` fails when a table has no row. A cell marked open is a gap that nobody has decided on; the gaps are listed in issue 1130.
+
 ## Announcements
 
 - **Purpose** (owner decision 2026-12-23): an administrator tells every member of the organization something. Stored: the title and text the administrator wrote, the level, the period, the author's account id, and per member who closed or confirmed it, the account id and the time.

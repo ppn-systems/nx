@@ -78,6 +78,18 @@ internal static class OmnichannelHostLogging
         new EventId(3112, nameof(RelayNotificationsDropped)),
         "Omnichannel event relay dropped notifications over its limit OrganizationId={OrganizationId}, Channel={Channel}, Count={Count}.");
 
+    private static readonly Action<ILogger, Guid, string, string, Exception?> s_connectorActionExpiryFailed = LoggerMessage.Define<Guid, string, string>(
+        LogLevel.Warning,
+        new EventId(3114, nameof(ConnectorActionExpiryFailed)),
+        "Omnichannel connector action expiry failed OrganizationId={OrganizationId}, Action={Action}, ExceptionType={ExceptionType}.");
+
+    public static void ConnectorActionExpiryFailed(this ILogger logger, Guid organizationId, string action, string exceptionType)
+        => s_connectorActionExpiryFailed(logger, organizationId, action, exceptionType, null);
+
+    // The pass itself: the organizations could not be listed (an empty id) or one could not be run at all.
+    public static void ConnectorActionPassFailed(this ILogger logger, Guid organizationId, string exceptionType)
+        => s_connectorActionExpiryFailed(logger, organizationId, "pass", exceptionType, null);
+
     public static void RelayNotificationsDropped(this ILogger logger, Guid organizationId, string channel, int count)
         => s_relayNotificationsDropped(logger, organizationId, channel, count, null);
 

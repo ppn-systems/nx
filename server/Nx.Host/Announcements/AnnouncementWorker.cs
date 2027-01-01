@@ -21,7 +21,7 @@ internal sealed class AnnouncementWorker(
     TimeProvider time,
     ILogger logger)
 {
-    public Task RunAsync(CancellationToken ct) => OrganizationLoop.RunAsync(time, this.RunPassAsync, ct);
+    public Task RunAsync(CancellationToken ct) => OrganizationLoop.RunAsync(time, OrganizationLoop.Interval, this.RunPassAsync, ct);
 
     internal Task RunPassAsync(CancellationToken ct)
         => OrganizationLoop.PassAsync(listOrganizations, service.ProcessDueAsync, logger.AnnouncementPassFailed, ct);

@@ -119,7 +119,8 @@ class Project:
         for one in value.split(";"):
             one = one.strip()
             # The generated source is build output, and the search for the Directory.Build.props above is a shared build file.
-            if not one or one == "$(_ClientBrandGeneratedFile)" or one.startswith("$([MSBuild]::GetPathOfFileAbove("):
+            if (not one or one == "$(_ClientBrandGeneratedFile)" or one.startswith("$(IntermediateOutputPath)")
+                    or one.startswith("$([MSBuild]::GetPathOfFileAbove(")):
                 continue
             brand = re.search(r"\$\((Brand\w+)\)", one)
             if brand and brand[1] in self.brands:

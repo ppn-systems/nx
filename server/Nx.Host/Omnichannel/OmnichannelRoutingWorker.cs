@@ -8,11 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel.Routing;
-using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel.Friends;
-using Nx.Domain.Omnichannel.Polls;
 
 namespace Nx.Host.Omnichannel;
 
@@ -26,8 +23,6 @@ internal sealed class OmnichannelRoutingWorker
 {
     private readonly IChannelRegistryStore _registry;
     private readonly IRoutingService _routing;
-    private readonly IChannelFriendRequestStore _friends;
-    private readonly IChannelPollActionStore _pollActions;
     private readonly TimeProvider _time;
     private readonly TimeSpan _interval;
     private readonly ILogger _logger;
@@ -38,16 +33,12 @@ internal sealed class OmnichannelRoutingWorker
         IRoutingService routing,
         TimeProvider time,
         TimeSpan interval,
-        ILogger logger,
-        IChannelFriendRequestStore friends,
-        IChannelPollActionStore pollActions)
+        ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(routing);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
-        ArgumentNullException.ThrowIfNull(friends);
-        ArgumentNullException.ThrowIfNull(pollActions);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
 
         _registry = registry;
@@ -55,8 +46,6 @@ internal sealed class OmnichannelRoutingWorker
         _time = time;
         _interval = interval;
         _logger = logger;
-        _friends = friends;
-        _pollActions = pollActions;
     }
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
@@ -105,32 +94,6 @@ internal sealed class OmnichannelRoutingWorker
             catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
             {
                 _logger.RelayFailed(ex, "routing_organization_sweep");
-            }
-
-            // Best effort: bounds how long an unanswered friend command (and the phone digits in its payload) is kept even when
-            // nobody polls again and the connector is offline. Same expiry as the lazy path in ChannelFriendRequestService.
-            try
-            {
-                _ = await _friends
-                    .ExpireStaleAsync(organizations[i], null, _time.GetUtcNow(), ChannelFriendRequestPolicy.CommandLifetime, ChannelFriendRequestPolicy.ExpiryGrace, ct)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-            {
-                _logger.InboundOrganizationFailed(organizations[i].Value, ex.GetType().Name);
-            }
-
-            // A poll act with no answer is ended, also with the connector stopped; what a create held is overwritten with it.
-            try
-            {
-                DateTimeOffset now = _time.GetUtcNow();
-                _ = await _pollActions
-                    .ExpireAsync(organizations[i], null, now - ChannelPollActionPolicy.CommandLifetime - ChannelPollActionPolicy.ExpiryGrace, now, ct)
-                    .ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-            {
-                _logger.InboundOrganizationFailed(organizations[i].Value, ex.GetType().Name);
             }
         }
     }

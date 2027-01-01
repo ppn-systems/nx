@@ -772,7 +772,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
             Kind = ConnectorCommandKind.UndoFriendRequest,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = _member,
-            ResultJson = json ?? $"{{\"providerUserId\":\"{ProviderUid}\"}}",
+            PayloadJson = json ?? $"{{\"providerUserId\":\"{ProviderUid}\"}}",
             ExpiresAt = expiresAt ?? at.AddSeconds(60),
         };
         return (command, sendId);

@@ -101,6 +101,7 @@ public sealed class DeadMemberGuardTests
     public void AllowList_RulesCoverOnlyWhatTheyName(Type type, string property, bool allowed)
     {
         ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(property);
 
         Assert.Equal(allowed, DeadMemberAllowList.AllowsByRule(type, property));
     }

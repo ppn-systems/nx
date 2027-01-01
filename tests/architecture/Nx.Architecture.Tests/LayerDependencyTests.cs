@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
@@ -446,6 +447,20 @@ public sealed partial class LayerDependencyTests
                 continue;
             }
 
+            // Generated JSON of the records two processes exchange through a table: metadata, no behaviour of its own.
+            if (type.IsSubclassOf(typeof(JsonSerializerContext)))
+            {
+                continue;
+            }
+
+            // A static class of constants only: words two processes exchange.
+            if (type is { IsAbstract: true, IsSealed: true }
+                && type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                    .All(static member => member is FieldInfo { IsLiteral: true }))
+            {
+                continue;
+            }
+
             if (type.GetMethod("<Clone>$") is null)
             {
                 violations.Add(type.FullName ?? type.Name);
@@ -599,14 +614,11 @@ public sealed partial class LayerDependencyTests
                 string content = File.ReadAllText(file);
                 string relative = RepositoryLayout.Relative(file).Replace('\\', '/');
 
-                // LoggerMessage.Define takes its id as new EventId(n, ...); server and satellite ids of both forms share one space.
-                if (root is "server" or "satellites")
+                // LoggerMessage.Define takes its id as new EventId(n, ...); ids of both forms share one space.
+                foreach (Match match in LoggerDefineEventIdRegex().Matches(content))
                 {
-                    foreach (Match match in LoggerDefineEventIdRegex().Matches(content))
-                    {
-                        definedEventIds++;
-                        Claim(int.Parse(match.Groups["id"].Value, System.Globalization.CultureInfo.InvariantCulture), relative);
-                    }
+                    definedEventIds++;
+                    Claim(int.Parse(match.Groups["id"].Value, System.Globalization.CultureInfo.InvariantCulture), relative);
                 }
 
                 if (!content.Contains("[LoggerMessage", StringComparison.Ordinal))

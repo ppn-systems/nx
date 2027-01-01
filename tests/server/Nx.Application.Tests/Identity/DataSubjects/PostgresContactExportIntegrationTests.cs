@@ -153,7 +153,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
     {
         Seed seed = await this.SeedAsync("cx-pages").ConfigureAwait(true);
         Guid conversation = await this.AddConversationAsync(seed, seed.Account, seed.Contact, isGroup: false, "t-1").ConfigureAwait(true);
-        int total = DataSubjectExportBuilder.MessagesPerFile + 1;
+        int total = ExportArchive.MessagesPerFile + 1;
         await this.ExecAsync(
             "INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, delivery_state, attachment_file_name, attachment_content_type, attachment_size_bytes) SELECT @o, @v, n, gen_random_uuid(), 1, 'm' || n, 2, 'f' || n, 'text/plain', 1 FROM generate_series(1, @n) n",
             ("o", seed.Organization.Value),
@@ -182,7 +182,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Assert.Equal(2001, (await RowsAsync(zip, "deals.json").ConfigureAwait(true)).Select(static d => d.GetProperty("dealId").GetGuid()).Distinct().Count());
         JsonElement[] first = await RowsAsync(zip, "messages-0001.json").ConfigureAwait(true);
         JsonElement[] second = await RowsAsync(zip, "messages-0002.json").ConfigureAwait(true);
-        Assert.Equal(DataSubjectExportBuilder.MessagesPerFile, first.Length);
+        Assert.Equal(ExportArchive.MessagesPerFile, first.Length);
         Assert.Equal(total, first.Concat(second).Select(static m => m.GetProperty("seq").GetInt64()).Distinct().Count());
         Assert.Equal(2001, (await RowsAsync(zip, "follow-ups.json").ConfigureAwait(true)).Select(static f => f.GetProperty("followUpId").GetGuid()).Distinct().Count());
     }
