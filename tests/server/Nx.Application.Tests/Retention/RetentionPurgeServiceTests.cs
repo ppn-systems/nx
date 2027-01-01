@@ -453,6 +453,8 @@ public sealed class RetentionPurgeServiceTests
         "NotificationOutbox",
         "ConnectorCommands",
         "PollActions",
+        "MarkerPushes",
+        "FriendRequestPeople",
         "PushDevices",
         "CareFigures",
         "RecalledAttachments",
@@ -589,6 +591,8 @@ public sealed class RetentionPurgeServiceTests
         nameof(IRetentionStore.PurgeNotificationOutboxAsync),
         nameof(IRetentionStore.PurgeConnectorCommandsAsync),
         nameof(IRetentionStore.PurgePollActionsAsync),
+        nameof(IRetentionStore.PurgeMarkerPushesAsync),
+        nameof(IRetentionStore.ForgetFriendRequestPeopleAsync),
         nameof(IRetentionStore.PurgeInvalidatedPushDevicesAsync),
         nameof(IRetentionStore.PurgeCareFiguresAsync),
         nameof(IRetentionStore.QueueRecalledAttachmentsAsync),
@@ -640,6 +644,12 @@ public sealed class RetentionPurgeServiceTests
                 break;
             case "PollActions":
                 _ = _retention.PurgePollActionsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "MarkerPushes":
+                _ = _retention.PurgeMarkerPushesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "FriendRequestPeople":
+                _ = _retention.ForgetFriendRequestPeopleAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
                 break;
             case "PushDevices":
                 _ = _retention.PurgeInvalidatedPushDevicesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
