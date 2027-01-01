@@ -83,6 +83,7 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
     {
         lock (_innerLock)
         {
+            // A replaced stand-in is not disposed: a call that already holds it may still run. The collector frees it.
             _inner?.FilesReleased -= this.Forward;
 
             store.FilesReleased += this.Forward;
