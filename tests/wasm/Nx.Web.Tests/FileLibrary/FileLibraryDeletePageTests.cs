@@ -63,7 +63,7 @@ public sealed class FileLibraryDeletePageTests : CrmHarness
     [InlineData(LibraryPlace.Unused, "Files_NoDelete_Unused")]
     public async Task ACardOfAnotherPlace_HasNoBox_AndItsDetailSaysWhy(LibraryPlace place, string sentence)
     {
-        _files = [LibraryData.File(place, LibraryFileKind.Document)];
+        _files = [LibraryData.File(place, LibraryFileKind.Document, inMessage: false)];
         DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
 
         Assert.DoesNotContain(await page.NodesAsync().ConfigureAwait(true), static n => n.Has("data-tick") || n.Attribute("id") == "files-choose-all");
@@ -162,6 +162,48 @@ public sealed class FileLibraryDeletePageTests : CrmHarness
         {
             CultureInfo.CurrentUICulture = previous;
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TheQuestion_SaysThatThePlatformKeepsItsCopy_OnlyWhenAFileOfACustomerIsChosen(bool withCustomer)
+    {
+        CultureInfo previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("vi-VN");
+        try
+        {
+            this.Translated = true;
+            _files = withCustomer
+                ? [LibraryData.File(), LibraryData.File(LibraryPlace.Customer)]
+                : [LibraryData.File(), LibraryData.File(LibraryPlace.Direct, mayOpen: false)];
+            DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
+            await AskAboutAllAsync(page).ConfigureAwait(true);
+
+            DomNode? said = await page.FindAsync(static n => n.Attribute("id") == "files-delete-platform").ConfigureAwait(true);
+
+            Assert.Equal(withCustomer ? "Zalo hoặc Facebook vẫn giữ bản của họ." : null, said?.Text);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    [Fact]
+    public async Task AFileOfACustomerConversation_IsTickedAndDeleted_AsOneOfARoom()
+    {
+        _files = [LibraryData.File(LibraryPlace.Customer)];
+        DomRenderer page = await this.OpenAsync([Read, Delete]).ConfigureAwait(true);
+        _ = await BoxAsync(page, _files[0]).ConfigureAwait(true);
+
+        await page.ClickAsync(await CardAsync(page, _files[0]).ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "files-not-deleted-here").ConfigureAwait(true));
+        await page.ClickAsync(await page.ByIdAsync("files-delete").ConfigureAwait(true)).ConfigureAwait(true);
+        _ = await page.ByIdAsync("files-delete-platform").ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("files-delete-confirm").ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Equal([_files[0].ObjectId], Assert.Single(_sent).Ids);
     }
 
     [Fact]

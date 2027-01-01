@@ -4914,7 +4914,97 @@ function seedLibraryFile(pg, store, number, room, body, type, name, minutesAgo, 
     store.objects.set(`/object/${key}`, { body, type });
 }
 
+const CUSTOMER_FILES = {
+    account: '01930000-0000-7000-8000-000000008271', contact: '01930000-0000-7000-8000-000000008272',
+    conversation: '01930000-0000-7000-8000-000000008273', name: 'Khách Ảnh Thử',
+};
+
+// An invented customer with two files sent in messages, and a picture of their own that no message holds.
+function seedCustomerFiles(pg, store, picture, paper) {
+    const { account, contact, conversation, name } = CUSTOMER_FILES;
+    psql(pg, 'nx_admin_smoke', `
+        WITH owner AS (SELECT organization_id, id FROM member WHERE email_normalized = '${OWNER_EMAIL}'),
+             a AS (INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id)
+                   SELECT organization_id, '${account}', 1, 'Trang thử', 2, id FROM owner RETURNING organization_id),
+             c AS (INSERT INTO omni_contact (organization_id, id, display_name)
+                   SELECT organization_id, '${contact}', '${name}' FROM a RETURNING organization_id)
+        INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind, last_seq)
+        SELECT organization_id, '${conversation}', '${account}', '${contact}', 'smoke-827', 1, 0, 2 FROM c`);
+    const files = [['c1', picture, 'image/jpeg', 'anh-khach-thu.jpg'], ['c2', paper, 'application/pdf', 'don-thu.pdf'], ['avatar', picture, 'image/jpeg', 'dai-dien-thu.jpg']];
+    files.forEach(([number, body, type, file], index) => {
+        const key = `smoke-801/${number}`;
+        const id = `01930000-0000-7000-8000-00000000828${index}`;
+        psql(pg, 'nx_admin_smoke', `
+            INSERT INTO storage_object (organization_id, id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at)
+            SELECT organization_id, '${id}', 5, '${key}', '${file}', '${type}', ${body.length}, 2, now() - interval '${index + 1} minutes'
+            FROM omni_conversation WHERE id = '${conversation}'`);
+        psql(pg, 'nx_admin_smoke', number === 'avatar'
+            ? `UPDATE omni_contact SET avatar_object_id = '${id}' WHERE id = '${contact}'`
+            : `INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, attachment_object_id, attachment_file_name,
+                                         attachment_content_type, attachment_size_bytes, delivery_state)
+               SELECT organization_id, id, ${index + 1}, gen_random_uuid(), 1, '${id}', '${file}', '${type}', ${body.length}, 0
+               FROM omni_conversation WHERE id = '${conversation}'`);
+        store.objects.set(`/object/${key}`, { body, type });
+    });
+}
+
+// ------------------------------------- Files of customer conversations: filtered from the figures and deleted (827).
+
+async function customerFilesFlow(page, base, store, pg, shots) {
+    const { contact, conversation, name } = CUSTOMER_FILES;
+    await page.goto(`${base}/files`);
+    await page.waitForSelector('#files-top', { timeout: 60000 });
+    const press = async row => {
+        if (!(await page.locator(row).isVisible())) { await page.locator('#files-top button[aria-expanded]').first().click(); }
+        await page.click(row);
+    };
+    const cards = page.locator('#files-grid [data-card]');
+    const shows = count => page.waitForFunction(n => document.querySelectorAll('#files-grid [data-card]').length === n, count, { timeout: 15000 });
+
+    await press(`.act-sender[data-id="${contact}"]`);
+    await page.waitForURL(url => url.search === `?contact=${contact}`, { timeout: 15000 });
+    await shows(2);
+    check('a contact as sender shows what they sent, by id in the address',
+        (await page.innerText('#files-chip-contact')).includes(name) && !(await page.title()).includes(name) && !page.url().includes('Kh'));
+    await page.click('#files-chip-contact');
+    await page.waitForURL(url => url.search === '', { timeout: 15000 });
+
+    await press(`.act-place[data-id="${conversation}"]`);
+    await page.waitForURL(url => url.search === `?conversation=${conversation}`, { timeout: 15000 });
+    await shows(2);
+    check('a customer conversation as place has a chip', (await page.innerText('#files-chip-conversation')).includes(name));
+    await page.click('#files-choose-all');
+    await page.waitForSelector('#files-bar', { timeout: 15000 });
+    await shots('customer', false);
+    await page.click('#files-bar-delete');
+    await page.waitForSelector('#files-delete-dialog', { timeout: 15000 });
+    check('the question says that the platform keeps its copy',
+        (await page.innerText('#files-delete-platform')) === 'Zalo hoặc Facebook vẫn giữ bản của họ.');
+    await shots('customer-delete', false);
+    await page.click('#files-delete-confirm');
+    await page.waitForSelector('#files-result-deleted', { timeout: 30000 });
+    check('both files of the customer are deleted', (await page.innerText('#files-result-deleted')).includes('Đã xóa 2 tệp'));
+    await page.click('#files-result-close');
+    check('the server marked the file of both customer messages removed', psqlScalar(pg, 'nx_admin_smoke',
+        `SELECT count(*) FROM omni_message WHERE conversation_id = '${conversation}' AND attachment_removed_at IS NOT NULL`) === '2');
+
+    // What is left of the customer is their own picture.
+    await page.goto(`${base}/files?where=customers`);
+    await shows(1);
+    check('a file of a customer that no message holds has no tick box', (await page.locator('#files-grid [data-tick]').count()) === 0);
+    await cards.first().click();
+    await page.waitForSelector('#files-not-deleted-here', { timeout: 15000 });
+    check('and its detail says why', (await page.innerText('#files-not-deleted-here')).includes('Không tin nhắn nào'));
+    await shots('customer-picture', false);
+    await page.click('#files-close');
+}
+
 function clearLibrary(pg) {
+    psql(pg, 'nx_admin_smoke', `
+        DELETE FROM omni_message WHERE conversation_id = '${CUSTOMER_FILES.conversation}';
+        DELETE FROM omni_conversation WHERE id = '${CUSTOMER_FILES.conversation}';
+        DELETE FROM omni_contact WHERE id = '${CUSTOMER_FILES.contact}';
+        DELETE FROM omni_channel_account WHERE id = '${CUSTOMER_FILES.account}'`);
     const rooms = Object.values(LIBRARY_ROOMS).map(id => `'${id}'`).join(',');
     psql(pg, 'nx_admin_smoke', `
         DELETE FROM message WHERE room_id IN (${rooms});
@@ -5021,7 +5111,10 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
         !['canh-thu', PICTURE_OWNERS.png, PICTURE_OWNERS.turned, 'hoạt động thử', 'signature='].some(t => kept.includes(t)), kept);
     check('the browser console shows no link', !consoleLines.slice(linesBefore).some(line => line.includes('smoke-801')));
 
+    // Before the deletion: it makes the server read the figures afresh, which it otherwise keeps for a while.
+    seedCustomerFiles(pg, store, await drawnScene(page, 31), Buffer.from('%PDF-1.4\n%%EOF\n'));
     await deleteTwoLibraryFiles(page, shots, pg);
+    await customerFilesFlow(page, base, store, pg, shots);
     await context.close();
     await refuseALibraryFileForItsRank(browser, base, store, watch, pg);
     clearLibrary(pg);

@@ -45,7 +45,7 @@ public sealed class FileLibraryDeletionTests
     }
 
     [Fact]
-    public async Task OnlyFilesOfMessagesInChatRooms_CanBeChosen()
+    public async Task OnlyFilesOfMessages_InRoomsAndCustomerConversations_CanBeChosen()
     {
         LibraryFileSnapshot[] files =
         [
@@ -53,6 +53,8 @@ public sealed class FileLibraryDeletionTests
             LibraryData.File(isPrivate: true, mayOpen: false),
             LibraryData.File(LibraryPlace.Direct, mayOpen: false),
             LibraryData.File(LibraryPlace.Customer),
+            // A contact's picture and a quick reply's file: files of customers that no message holds.
+            LibraryData.File(LibraryPlace.Customer, inMessage: false),
             LibraryData.File(LibraryPlace.Profile),
             LibraryData.File(LibraryPlace.StaffRecord),
             LibraryData.File(LibraryPlace.DataExport),
@@ -61,16 +63,16 @@ public sealed class FileLibraryDeletionTests
         FileLibraryScreen screen = await this.ShownAsync(files).ConfigureAwait(true);
 
         screen.ChooseAll();
-        screen.Press(files[3], shift: false);
+        screen.Press(files[4], shift: false);
 
-        Assert.Equal(3, screen.Choice.Count);
-        Assert.All(files.Take(3), f => Assert.True(screen.Choice.Has(f.ObjectId)));
+        Assert.Equal(4, screen.Choice.Count);
+        Assert.All(files.Take(4), f => Assert.True(screen.Choice.Has(f.ObjectId)));
     }
 
     [Fact]
     public async Task ShiftAndAPress_ChooseTheRowOfCards_InEitherDirection_AndAPlainPressUnticks()
     {
-        LibraryFileSnapshot[] files = [LibraryData.File(size: 1), LibraryData.File(LibraryPlace.Customer, size: 2), LibraryData.File(size: 4), LibraryData.File(size: 8), LibraryData.File(size: 16)];
+        LibraryFileSnapshot[] files = [LibraryData.File(size: 1), LibraryData.File(LibraryPlace.Customer, size: 2, inMessage: false), LibraryData.File(size: 4), LibraryData.File(size: 8), LibraryData.File(size: 16)];
         FileLibraryScreen screen = await this.ShownAsync(files).ConfigureAwait(true);
 
         screen.Press(files[3], shift: false);

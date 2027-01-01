@@ -48,9 +48,10 @@ public sealed record LibraryQuery
     public int Limit { get; init; }
 }
 
-/// <summary>One file of the library.</summary>
+/// <summary>One file of the library. <see cref="MessageId"/> is empty for a file that no message holds.</summary>
 public sealed record LibraryFileSnapshot(
     Guid ObjectId,
+    Guid MessageId,
     LibraryPlace Place,
     LibraryFileKind Kind,
     string PlaceName,

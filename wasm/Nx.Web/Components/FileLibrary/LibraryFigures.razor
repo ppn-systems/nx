@@ -35,9 +35,9 @@
                         @foreach (LibrarySenderSnapshot sender in figures.Senders)
                         {
                             <li>
-                                @if (Pressable(sender))
+                                @if (Screen.Filter.For(sender) is { } bySender)
                                 {
-                                    <button type="button" class="btn btn--link act-sender" data-id="@sender.Id" @onclick="() => OnSender.InvokeAsync(sender.Id)">@LibraryText.Sender(L, sender)</button>
+                                    <button type="button" class="btn btn--link act-sender" data-id="@sender.Id" @onclick="() => OnNarrow.InvokeAsync(bySender)">@LibraryText.Sender(L, sender)</button>
                                 }
                                 else
                                 {
@@ -54,9 +54,9 @@
                         @foreach (LibraryPlaceSnapshot place in figures.Places.Take(20))
                         {
                             <li>
-                                @if (Pressable(place))
+                                @if (Screen.Filter.For(place) is { } byPlace)
                                 {
-                                    <button type="button" class="btn btn--link act-place" data-id="@place.PlaceId" @onclick="() => OnRoom.InvokeAsync(place.PlaceId)">@LibraryText.Place(L, place)</button>
+                                    <button type="button" class="btn btn--link act-place" data-id="@place.PlaceId" @onclick="() => OnNarrow.InvokeAsync(byPlace)">@LibraryText.Place(L, place)</button>
                                 }
                                 else
                                 {
@@ -83,14 +83,8 @@
 
     [Parameter, EditorRequired] public FileLibraryScreen Screen { get; set; } = default!;
 
-    [Parameter] public EventCallback<Guid> OnSender { get; set; }
-
-    [Parameter] public EventCallback<Guid> OnRoom { get; set; }
-
-    // The list can be narrowed to a member of the organization and to a channel; the server filters by nothing else.
-    private static bool Pressable(LibrarySenderSnapshot sender) => sender.Id != Guid.Empty && !sender.IsCustomer && !sender.IsGroupMember;
-
-    private static bool Pressable(LibraryPlaceSnapshot place) => place.PlaceId != Guid.Empty && place.Place == LibraryPlace.Channel;
+    /// <summary>A row was pressed: the filter it sets.</summary>
+    [Parameter] public EventCallback<LibraryFilter> OnNarrow { get; set; }
 
     private string Text(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, L[key].Value, values);
 

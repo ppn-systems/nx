@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -44,6 +45,49 @@ public sealed class FileLibraryScreenTests
         Assert.Equal(8, filter.Count);
         Assert.Equal("files", new LibraryFilter().ToAddress());
         Assert.Equal(new LibraryFilter(), LibraryFilter.FromAddress("files?kind=nope&from=yesterday&sender=Minh&other"));
+    }
+
+    // What is set, in order, and what stands then.
+    [Theory]
+    [InlineData("sender,room", "sender,room")]
+    [InlineData("room,sender", "sender,room")]
+    [InlineData("sender,room,conversation", "conversation")]
+    [InlineData("sender,room,contact", "contact")]
+    [InlineData("conversation,contact", "contact")]
+    [InlineData("contact,conversation", "conversation")]
+    [InlineData("conversation,sender", "sender")]
+    [InlineData("contact,room", "room")]
+    [InlineData("contact,sender,room", "sender,room")]
+    public void AMemberAndARoomStandTogether_AConversationOrAContactStandsAlone(string set, string stands)
+    {
+        ArgumentNullException.ThrowIfNull(set);
+        ArgumentNullException.ThrowIfNull(stands);
+        string[] names = ["sender", "room", "conversation", "contact"];
+        Guid[] ids = [.. names.Select(static _ => Guid.CreateVersion7())];
+
+        // The same order in an address typed by hand: the later of two that exclude each other wins.
+        LibraryFilter filter = LibraryFilter.FromAddress(
+            "files?" + string.Join('&', set.Split(',').Select(name => name + "=" + Id(name).ToString("D"))));
+
+        Guid[] expected = [.. names.Select(name => stands.Split(',').Contains(name) ? Id(name) : Guid.Empty)];
+        LibraryQuery query = filter.ToQuery(TimeZoneInfo.Utc, null);
+        Guid[] asked = [query.SenderMemberId, query.RoomId, query.ConversationId, query.SenderContactId];
+        Assert.Equal(expected.AsEnumerable(), asked);
+        Assert.Equal("files?" + string.Join('&', stands.Split(',').Select(name => name + "=" + Id(name).ToString("D"))), filter.ToAddress());
+        Assert.Equal(filter, LibraryFilter.FromAddress(filter.ToAddress()));
+        Assert.Equal(stands.Split(',').Length, filter.Count);
+
+        Guid Id(string name) => ids[Array.IndexOf(names, name)];
+    }
+
+    [Fact]
+    public void TakingOneAway_LeavesTheOthers()
+    {
+        LibraryFilter both = new() { SenderId = Guid.CreateVersion7(), RoomId = Guid.CreateVersion7() };
+
+        Assert.Equal(new LibraryFilter { RoomId = both.RoomId }, both with { SenderId = Guid.Empty });
+        Assert.Equal(new LibraryFilter { SenderId = both.SenderId }, both with { RoomId = Guid.Empty });
+        Assert.Equal(both, both with { ConversationId = Guid.Empty, ContactId = Guid.Empty });
     }
 
     [Fact]

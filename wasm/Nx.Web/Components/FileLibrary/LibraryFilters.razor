@@ -66,6 +66,14 @@
         {
             <button id="files-chip-room" type="button" class="chip" @onclick="() => Set(Filter with { RoomId = Guid.Empty })">@(RoomName ?? L["Files_Chip_Room"].Value)<span class="chip__cross" aria-hidden="true">×</span></button>
         }
+        @if (Filter.ConversationId != Guid.Empty)
+        {
+            <button id="files-chip-conversation" type="button" class="chip" @onclick="() => Set(Filter with { ConversationId = Guid.Empty })">@(ConversationName ?? L["Files_Chip_Conversation"].Value)<span class="chip__cross" aria-hidden="true">×</span></button>
+        }
+        @if (Filter.ContactId != Guid.Empty)
+        {
+            <button id="files-chip-contact" type="button" class="chip" @onclick="() => Set(Filter with { ContactId = Guid.Empty })">@(ContactName ?? L["Files_Chip_Contact"].Value)<span class="chip__cross" aria-hidden="true">×</span></button>
+        }
         <button id="files-clear" type="button" class="btn btn--link btn--sm" @onclick="() => Set(new LibraryFilter())">@L["Files_Clear"]</button>
     </div>
 }
@@ -79,6 +87,10 @@
     [Parameter] public string? SenderName { get; set; }
 
     [Parameter] public string? RoomName { get; set; }
+
+    [Parameter] public string? ConversationName { get; set; }
+
+    [Parameter] public string? ContactName { get; set; }
 
     [Parameter] public EventCallback<LibraryFilter> OnChange { get; set; }
 

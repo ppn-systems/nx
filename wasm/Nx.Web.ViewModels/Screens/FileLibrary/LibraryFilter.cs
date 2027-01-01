@@ -24,6 +24,12 @@ public sealed record LibraryFilter
         (LibraryPlace.Unused, "unused"),
     ];
 
+    // A member and a room narrow the list together; a customer conversation or a contact stands alone.
+    private readonly Guid _sender;
+    private readonly Guid _room;
+    private readonly Guid _conversation;
+    private readonly Guid _contact;
+
     /// <summary>The kind of file, or any.</summary>
     public LibraryFileKind Kind { get; init; }
 
@@ -42,11 +48,61 @@ public sealed record LibraryFilter
     /// <summary>At least this many MB; 0 for any size.</summary>
     public int MinMegabytes { get; init; }
 
-    /// <summary>Only files of this member.</summary>
-    public Guid SenderId { get; init; }
+    /// <summary>Only files of this member, in the chosen room if there is one. It drops the conversation and the contact.</summary>
+    public Guid SenderId
+    {
+        get => _sender;
+        init
+        {
+            _sender = value;
+            if (value != Guid.Empty)
+            {
+                _conversation = _contact = Guid.Empty;
+            }
+        }
+    }
 
-    /// <summary>Only files of this room.</summary>
-    public Guid RoomId { get; init; }
+    /// <summary>Only files of this room, of the chosen member if there is one. It drops the conversation and the contact.</summary>
+    public Guid RoomId
+    {
+        get => _room;
+        init
+        {
+            _room = value;
+            if (value != Guid.Empty)
+            {
+                _conversation = _contact = Guid.Empty;
+            }
+        }
+    }
+
+    /// <summary>Only files of this customer conversation. It drops the member, the room and the contact.</summary>
+    public Guid ConversationId
+    {
+        get => _conversation;
+        init
+        {
+            _conversation = value;
+            if (value != Guid.Empty)
+            {
+                _sender = _room = _contact = Guid.Empty;
+            }
+        }
+    }
+
+    /// <summary>Only what this contact sent in direct conversations. It drops the member, the room and the conversation.</summary>
+    public Guid ContactId
+    {
+        get => _contact;
+        init
+        {
+            _contact = value;
+            if (value != Guid.Empty)
+            {
+                _sender = _room = _conversation = Guid.Empty;
+            }
+        }
+    }
 
     /// <summary>Whether the first day is after the last.</summary>
     public bool HasBadDates => this.From > this.To;
@@ -58,9 +114,39 @@ public sealed record LibraryFilter
     public int Count
         => (this.Kind != LibraryFileKind.Any ? 1 : 0) + (this.Place != LibraryPlace.Any ? 1 : 0)
             + (this.Sort != LibrarySort.Newest ? 1 : 0) + (this.From is not null ? 1 : 0) + (this.To is not null ? 1 : 0)
-            + (this.MinMegabytes > 0 ? 1 : 0) + (this.SenderId != Guid.Empty ? 1 : 0) + (this.RoomId != Guid.Empty ? 1 : 0);
+            + (this.MinMegabytes > 0 ? 1 : 0) + (this.SenderId != Guid.Empty ? 1 : 0) + (this.RoomId != Guid.Empty ? 1 : 0)
+            + (this.ConversationId != Guid.Empty ? 1 : 0) + (this.ContactId != Guid.Empty ? 1 : 0);
 
-    /// <summary>Reads the filter from the page's address; what it does not know is left out.</summary>
+    /// <summary>
+    /// This filter narrowed to a row of the figures' senders, or null for a row that names nobody. A contact narrows to what
+    /// they sent; the members of a customer group, who are not told apart, to the group's conversation.
+    /// </summary>
+    public LibraryFilter? For(LibrarySenderSnapshot sender)
+    {
+        ArgumentNullException.ThrowIfNull(sender);
+        return sender.Id == Guid.Empty ? null
+            : sender.IsGroupMember ? this with { ConversationId = sender.Id }
+            : sender.IsCustomer ? this with { ContactId = sender.Id }
+            : this with { SenderId = sender.Id };
+    }
+
+    /// <summary>
+    /// This filter narrowed to a row of the figures' places, or null for a row the list cannot be narrowed to: only a
+    /// channel and a customer conversation can.
+    /// </summary>
+    public LibraryFilter? For(LibraryPlaceSnapshot place)
+    {
+        ArgumentNullException.ThrowIfNull(place);
+        return place.PlaceId == Guid.Empty ? null
+            : place.Place == LibraryPlace.Channel ? this with { RoomId = place.PlaceId }
+            : place.Place == LibraryPlace.Customer ? this with { ConversationId = place.PlaceId }
+            : null;
+    }
+
+    /// <summary>
+    /// Reads the filter from the page's address; what it does not know is left out. Of ids that exclude each other, the one
+    /// that stands later in the address wins.
+    /// </summary>
     public static LibraryFilter FromAddress(string address)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -88,8 +174,10 @@ public sealed record LibraryFilter
                 "from" => filter with { From = Day(value) },
                 "to" => filter with { To = Day(value) },
                 "min" => filter with { MinMegabytes = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : 0 },
-                "sender" => filter with { SenderId = Guid.TryParse(value, out Guid sender) ? sender : Guid.Empty },
-                "room" => filter with { RoomId = Guid.TryParse(value, out Guid room) ? room : Guid.Empty },
+                "sender" => filter with { SenderId = Id(value) },
+                "room" => filter with { RoomId = Id(value) },
+                "conversation" => filter with { ConversationId = Id(value) },
+                "contact" => filter with { ContactId = Id(value) },
                 _ => filter,
             };
         }
@@ -141,6 +229,16 @@ public sealed record LibraryFilter
             parts.Add("room=" + this.RoomId.ToString("D"));
         }
 
+        if (this.ConversationId != Guid.Empty)
+        {
+            parts.Add("conversation=" + this.ConversationId.ToString("D"));
+        }
+
+        if (this.ContactId != Guid.Empty)
+        {
+            parts.Add("contact=" + this.ContactId.ToString("D"));
+        }
+
         return parts.Count == 0 ? "files" : "files?" + string.Join('&', parts);
     }
 
@@ -155,12 +253,16 @@ public sealed record LibraryFilter
             Kind = this.Kind,
             SenderMemberId = this.SenderId,
             RoomId = this.RoomId,
+            ConversationId = this.ConversationId,
+            SenderContactId = this.ContactId,
             FromUnixMs = this.From is { } from ? StartOf(from, zone) : 0,
             ToUnixMs = this.To is { } to && to < DateOnly.MaxValue ? StartOf(to.AddDays(1), zone) : 0,
             MinSizeBytes = this.MinMegabytes * 1024L * 1024L,
             After = after,
         };
     }
+
+    private static Guid Id(string text) => Guid.TryParse(text, out Guid id) ? id : Guid.Empty;
 
     private static long StartOf(DateOnly day, TimeZoneInfo zone)
     {

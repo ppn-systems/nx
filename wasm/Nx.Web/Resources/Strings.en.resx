@@ -2341,6 +2341,8 @@
   <data name="Files_Filter_Min" xml:space="preserve"><value>At least (MB)</value></data>
   <data name="Files_Chip_Sender" xml:space="preserve"><value>Chosen sender</value></data>
   <data name="Files_Chip_Room" xml:space="preserve"><value>Chosen channel</value></data>
+  <data name="Files_Chip_Conversation" xml:space="preserve"><value>Chosen conversation</value></data>
+  <data name="Files_Chip_Contact" xml:space="preserve"><value>Chosen customer</value></data>
   <data name="Files_Clear" xml:space="preserve"><value>Clear filters</value></data>
   <data name="Files_Kind_Picture" xml:space="preserve"><value>Picture</value></data>
   <data name="Files_Kind_Video" xml:space="preserve"><value>Video</value></data>
@@ -2411,6 +2413,7 @@
   <data name="Files_Delete_NoUndo" xml:space="preserve"><value>This cannot be undone.</value></data>
   <data name="Files_Delete_Copies" xml:space="preserve"><value>Also delete copies forwarded in groups</value></data>
   <data name="Files_Delete_Truth" xml:space="preserve"><value>The text of the message stays. Devices that are offline drop the file when they connect. Copies people saved stay.</value></data>
+  <data name="Files_Delete_Platform" xml:space="preserve"><value>Zalo or Facebook still keeps its own copy.</value></data>
   <data name="Files_Delete_Type" xml:space="preserve"><value>Type the number {0} to confirm</value></data>
   <data name="Files_Running_Title" xml:space="preserve"><value>Deleting files</value></data>
   <data name="Files_Running" xml:space="preserve"><value>Files handled: {0}/{1}</value></data>
@@ -2421,7 +2424,7 @@
   <data name="Files_Result_Freed" xml:space="preserve"><value>About {0} will be freed, in an hour or more.</value></data>
   <data name="Files_Result_Copies" xml:space="preserve"><value>Forwarded copies deleted: {0}.</value></data>
   <data name="Files_Result_Elsewhere" xml:space="preserve"><value>Some files are still kept elsewhere.</value></data>
-  <data name="Files_Result_Refused" xml:space="preserve"><value>Not allowed with your role: {0}.</value></data>
+  <data name="Files_Result_Refused" xml:space="preserve"><value>{0} not deleted: your role does not allow it, or a quick reply still uses the file.</value></data>
   <data name="Files_Result_Held" xml:space="preserve"><value>Under legal hold: {0}.</value></data>
   <data name="Files_Result_Gone" xml:space="preserve"><value>Already gone: {0}.</value></data>
   <data name="Files_Result_Unreached" xml:space="preserve"><value>Not reached: {0}.</value></data>
@@ -2430,7 +2433,7 @@
   <data name="Files_End_Connection" xml:space="preserve"><value>The connection was lost. Nothing is sent again; some files of the last packet may have been deleted.</value></data>
   <data name="Files_End_Right" xml:space="preserve"><value>You no longer have the right to delete files.</value></data>
   <data name="Files_End_Failed" xml:space="preserve"><value>The server could not take the request.</value></data>
-  <data name="Files_NoDelete_Customer" xml:space="preserve"><value>A file of a conversation with a customer cannot be deleted here yet.</value></data>
+  <data name="Files_NoDelete_Customer" xml:space="preserve"><value>No message holds this file (a customer’s picture or the file of a quick reply), so it is not deleted here.</value></data>
   <data name="Files_NoDelete_Profile" xml:space="preserve"><value>Profile pictures and logos are changed where they were set, not deleted here.</value></data>
   <data name="Files_NoDelete_Staff" xml:space="preserve"><value>This file is deleted in the staff record.</value></data>
   <data name="Files_NoDelete_Export" xml:space="preserve"><value>An export of data is not deleted here.</value></data>
