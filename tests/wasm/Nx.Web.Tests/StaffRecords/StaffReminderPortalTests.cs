@@ -210,14 +210,14 @@ public sealed class StaffReminderPortalTests : CrmHarness
         DomRenderer page = await this.OpenAsync<StaffReminders>(
             [Read, Manage], "staff-reminders", static staff => staff.Remind(s_lan, "Lan Nguyen", StaffReminderKind.Contract, 20261201)).ConfigureAwait(true);
         StaffReminderWatch watch = (StaffReminderWatch)this.Provider.GetService(typeof(StaffReminderWatch))!;
-        Assert.Equal(1, watch.Count);
+        Assert.Equal(1, watch.Due(StaffReminderKind.Contract));
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "reminders-hidden-count").ConfigureAwait(true));
         this.Session.StaffRecords.ClearReceivedCalls();
 
         DomNode hide = (await page.NodesAsync().ConfigureAwait(true)).Single(static n => n.HasClass("act-hide"));
         await page.RaiseAsync(hide, "onclick", new MouseEventArgs()).ConfigureAwait(true);
 
-        Assert.Equal(0, watch.Count);
+        Assert.Equal(0, watch.Due(StaffReminderKind.Contract));
         Assert.Equal(1, watch.Hidden);
         _ = await page.ByIdAsync("reminders-hidden-count").ConfigureAwait(true);
         _ = await page.ByIdAsync("reminders-hidden").ConfigureAwait(true);
@@ -237,14 +237,14 @@ public sealed class StaffReminderPortalTests : CrmHarness
         _ = fixture.Client.Received(1).CountRemindersAsync(Arg.Any<CancellationToken>());
         fixture.Time.Advance(TimeSpan.FromMinutes(1));
         _ = fixture.Client.Received(2).CountRemindersAsync(Arg.Any<CancellationToken>());
-        Assert.Equal(1, fixture.Watch.Count);
+        Assert.Equal(1, fixture.Watch.Due(StaffReminderKind.Retention));
 
         fixture.Connected = false;
         await fixture.Watch.SyncAsync().ConfigureAwait(true);
         fixture.Time.Advance(TimeSpan.FromHours(3));
 
         Assert.Null(fixture.Watch.Summary);
-        Assert.Equal((0, 0), (fixture.Watch.Count, fixture.Watch.Over));
+        Assert.Equal((0, 0), (fixture.Watch.Due(StaffReminderKind.Retention), fixture.Watch.Over));
         _ = fixture.Client.Received(2).CountRemindersAsync(Arg.Any<CancellationToken>());
     }
 
@@ -319,7 +319,7 @@ public sealed class StaffReminderPortalTests : CrmHarness
         Assert.Equal(AdminState.SignedIn, admin.State);
         await watch.SyncAsync().ConfigureAwait(true);
 
-        Assert.Equal(1, watch.Count);
+        Assert.Equal(1, watch.Due(StaffReminderKind.Contract));
     }
 
     [Fact]

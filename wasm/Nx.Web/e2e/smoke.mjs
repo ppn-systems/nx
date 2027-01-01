@@ -1352,37 +1352,23 @@ function measureLines() {
 
 // One line for a page of layoutPages: its name there, and what it is excused from. "pending" is a page not redone yet: what
 // the check finds there is printed and does not fail. "tall" says why its first row may stand lower.
-// The frame of today puts the sign-in warning (45px in this run), the page title and its line of controls above the rows;
-// prompt 832 replaces the frame. No entry is "pending": the line, sideways, cut and spacing rules hold on every page.
-const FRAME = 'the sign-in warning and the title of today\'s frame stand above';
+// No entry is "pending": the line, sideways, cut and spacing rules hold on every page. The pages with "tall" start low
+// because of what stands inside them, above their first row, which the frame does not move; every other page starts high.
 const LAYOUT_PAGES = {
-    members: { tall: `${FRAME}, then the bar and how long records are kept` },
-    'person-sign-in': { tall: `${FRAME}; a record has the way back, the missing papers, its tabs and cards before its first table` },
-    'person-contracts': { tall: `${FRAME}; a record has the way back, the missing papers and its tabs before its first row` },
+    members: { tall: 'the bar and how long records are kept' },
+    'person-sign-in': { tall: 'a record has the way back, the missing papers, its tabs and cards before its first table' },
+    'person-contracts': { tall: 'a record has the way back, the missing papers and its tabs before its first row' },
     overview: { tall: 'figures and cards, not a list' },
-    'staff-reminders': { tall: `${FRAME}, then the heading of the reminders` },
-    roles: { tall: `${FRAME}, then the tabs of roles` },
-    units: { tall: `${FRAME}, then the bar` },
-    channels: { tall: FRAME },
-    availability: { tall: `${FRAME}, then the caveat and the number of agents ready` },
-    tags: { tall: `${FRAME}, then the sentence about tags` },
-    announcements: { tall: `${FRAME}, then the intro and the running and planned announcements` },
-    storage: { tall: `${FRAME}; the use and the limit are figures before the first row` },
-    audit: { tall: `${FRAME}, then the bar` },
-    sessions: { tall: FRAME },
-    'quick-replies': { tall: `${FRAME}, then the sentence about replies and the bar` },
-    proxies: { tall: `${FRAME}, then the sentence about proxies` },
-    'data-requests': { tall: FRAME },
-    room: { tall: `${FRAME}, then the way back, the facts of the room and the field that adds a member` },
-    account: { tall: `${FRAME}; an account has the way back and its cards before its first table` },
-    statistics: { tall: `${FRAME}, then the help, the bar and the figures` },
-    tasks: { tall: `${FRAME}, then the heading of the first list` },
-    'deal-stages': { tall: `${FRAME}, then the intro and the head of the pipeline` },
-    'unit-members': { tall: `${FRAME}, then the way back, the bar and the list of members before the first row` },
-    files: { tall: `${FRAME}; the figures of the library and the bar stand before the files` },
-    rooms: { tall: `${FRAME}, then the intro and the bar` },
-    board: { tall: `${FRAME}, then the bar and the head of a column` },
-    book: { tall: `${FRAME}, then the bar and the head of the table` },
+    'staff-reminders': { tall: 'the heading of the reminders' },
+    availability: { tall: 'the caveat and the number of agents ready' },
+    announcements: { tall: 'the intro and the running and planned announcements' },
+    storage: { tall: 'the use and the limit are figures before the first row' },
+    statistics: { tall: 'the help, the bar and the figures' },
+    'deal-stages': { tall: 'the intro and the head of the pipeline' },
+    'unit-members': { tall: 'the way back, the bar and the list of members before the first row' },
+    files: { tall: 'the figures of the library and the bar stand before the files' },
+    rooms: { tall: 'the intro and the bar' },
+    board: { tall: 'the bar, the steps and the head of a column' },
 };
 
 // With NX_SMOKE_SHOTS only: each page of the check as it was measured, some also dark, and the audit page in the other brand.
