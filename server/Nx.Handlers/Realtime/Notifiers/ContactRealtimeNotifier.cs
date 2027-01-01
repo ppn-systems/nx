@@ -10,7 +10,6 @@ using Nalix.Codec.Pooling;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Contracts.Omnichannel.Contacts.S2C;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
-using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbox;
@@ -49,19 +48,14 @@ internal sealed class ContactRealtimeNotifier : IContactRealtimeNotifier
         {
             using PacketScope<ContactChangedEvent> contactLease = PacketFactory<ContactChangedEvent>.Acquire();
             contactLease.Value.Contact = OmnichannelWireMapper.ToWire(contact);
+            IReadOnlyList<Audience> audiences = await _fanOut
+                .ResolveContactAudiencesAsync(organizationId, conversations, contact.CreatedByMemberId, ct)
+                .ConfigureAwait(false);
             if (conversations.Count == 0)
             {
-                // No conversation grants visibility: only managers receive the contact.
-                await _fanOut.FanOutAsync(organizationId, new Audience(VisibilityMode.AssignedOnly, []), contactLease.Value, ct).ConfigureAwait(false);
+                await _fanOut.FanOutAsync(organizationId, audiences[0], contactLease.Value, ct).ConfigureAwait(false);
             }
 
-            ConversationRecord[] records = new ConversationRecord[conversations.Count];
-            for (int i = 0; i < records.Length; i++)
-            {
-                records[i] = conversations[i].Conversation;
-            }
-
-            IReadOnlyList<Audience> audiences = await _fanOut.ResolveAudiencesAsync(organizationId, records, ct).ConfigureAwait(false);
             for (int i = 0; i < conversations.Count; i++)
             {
                 Audience audience = audiences[i];
