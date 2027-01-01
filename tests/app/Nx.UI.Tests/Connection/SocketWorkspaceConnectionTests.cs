@@ -24,7 +24,7 @@ using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -520,7 +520,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
     public async Task WithoutLifecycle_ConnectionStateIsConnected()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        SocketWorkspaceSession session = new(Account(), socket, localStore: new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = new(Account(), socket, localStore: MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             Assert.Equal(WorkspaceConnectionState.Connected, session.ConnectionState);
@@ -590,7 +590,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             this.Session = new SocketWorkspaceSession(
                 Account(),
                 this.Socket,
-                localStore: new InMemoryLocalWorkspaceStore(ScopeKey),
+                localStore: MemoryStore.Open(ScopeKey),
                 lifecycle: this.Lifecycle,
                 mustChangePassword: mustChangePassword);
         }

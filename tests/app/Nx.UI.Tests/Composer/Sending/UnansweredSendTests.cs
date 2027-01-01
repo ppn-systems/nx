@@ -21,6 +21,7 @@ using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -344,7 +345,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AReloadThatHoldsTheMessage_ShowsItOnceAndForgetsTheKeptOne()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -392,7 +393,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AnOfflineRestartWithNothingCached_StillShowsTheKeptMessage()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Connection);
@@ -414,7 +415,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task ARemovedRoom_TakesItsKeptMessagesWithIt()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -465,7 +466,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task ARefusedRepeat_KeepsTheTextAndOffersOnlyRemoving()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -509,14 +510,14 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AKeptNoteThatHasAFile_IsNeverSent()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         Guid clientMessageId = Guid.CreateVersion7();
         OutgoingMessage message = new(s_customer, clientMessageId, "ghi chú")
         {
             IsInternalNote = true,
             File = new PickedMediaFile { FileName = "a.pdf", ContentType = "application/pdf", Data = new byte[4] },
         };
-        ChatMessageItem row = new Harness(new InMemoryLocalWorkspaceStore()).Stored(clientMessageId, clientMessageId, seq: 0) with
+        ChatMessageItem row = new Harness(MemoryStore.Open()).Stored(clientMessageId, clientMessageId, seq: 0) with
         {
             RoomId = s_customer,
             IsInternalNote = true,
@@ -602,7 +603,7 @@ public sealed partial class UnansweredSendTests
     public async Task FilesBeyondTheLimits_AreNotWrittenToDisk()
     {
         const int Megabyte = 1024 * 1024;
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -620,7 +621,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task APicture_IsWrittenOnceAndShownAgainAfterARestart()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -643,7 +644,7 @@ public sealed partial class UnansweredSendTests
     [InlineData(61, 0)]
     public async Task AKeptMessageOfADisappearingRoom_EndsWithTheRoomsLifetime(int secondsLater, int rows)
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(
             async h =>
             {
@@ -695,7 +696,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AKeptMessage_SurvivesARestart()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -719,7 +720,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task ARemovedMessage_DoesNotComeBackAfterARestart()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Connection);
@@ -736,12 +737,12 @@ public sealed partial class UnansweredSendTests
 
     private static async Task RunAsync(
         Func<Harness, Task> body,
-        InMemoryLocalWorkspaceStore? disk = null,
+        DiskLocalWorkspaceStore? disk = null,
         int disappearingSeconds = 0,
         DateTimeOffset? now = null,
         ChannelKind customer = ChannelKind.FacebookPage)
     {
-        Harness harness = new(disk ?? new InMemoryLocalWorkspaceStore(), disappearingSeconds, now, customer);
+        Harness harness = new(disk ?? MemoryStore.Open(), disappearingSeconds, now, customer);
         WorkspaceViewModel vm = harness.Vm;
         await using (vm.ConfigureAwait(true))
         {
@@ -759,7 +760,7 @@ public sealed partial class UnansweredSendTests
         private readonly FakeFilePickerService _picker = new();
         private long _seq = 1;
 
-        public Harness(InMemoryLocalWorkspaceStore disk, int disappearingSeconds = 0, DateTimeOffset? now = null, ChannelKind customer = ChannelKind.FacebookPage)
+        public Harness(DiskLocalWorkspaceStore disk, int disappearingSeconds = 0, DateTimeOffset? now = null, ChannelKind customer = ChannelKind.FacebookPage)
         {
             ConversationRoomItem internalRoom = new()
             {

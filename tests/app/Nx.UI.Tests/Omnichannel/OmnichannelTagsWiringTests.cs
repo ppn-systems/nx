@@ -26,7 +26,6 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -68,7 +67,7 @@ internal sealed class ChannelSessionFixture : IAsyncDisposable
         this.Session = new SocketWorkspaceSession(
             TestAccounts.Descriptor(Me, permissions: new HashSet<string>(permissions)),
             this.Socket,
-            localStore: new InMemoryLocalWorkspaceStore("0123456789abcdef"));
+            localStore: MemoryStore.Open("0123456789abcdef"));
     }
 
     public ISocketSession Socket { get; }

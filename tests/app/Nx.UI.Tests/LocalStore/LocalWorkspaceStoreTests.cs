@@ -18,6 +18,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.LocalStore.Database;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -58,9 +59,9 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         return store;
     }
 
-    private InMemoryLocalWorkspaceStore NewMemoryStore()
+    private DiskLocalWorkspaceStore NewMemoryStore(TimeProvider? time = null)
     {
-        InMemoryLocalWorkspaceStore store = new();
+        DiskLocalWorkspaceStore store = MemoryStore.Open(time: time);
         this._stores.Add(store);
         return store;
     }
@@ -112,7 +113,6 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task ReplacingTheRoomList_RemovesMissingRoomsAndCascadesMessagesMembersDraftsSyncState()
     {
         await Cascade(await this.OpenStoreAsync()).ConfigureAwait(true);
-        await Cascade(this.NewMemoryStore()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -274,14 +274,6 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task InMemoryLocalWorkspaceStore_MatchesDiskSemantics()
-    {
-        await ModSeqScenario(this.NewMemoryStore()).ConfigureAwait(true);
-        await DraftScenario(this.NewMemoryStore()).ConfigureAwait(true);
-        await Cascade(this.NewMemoryStore()).ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task AttachmentImageBytes_AreNotPersisted()
     {
         DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
@@ -372,28 +364,14 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         LastActivityAtUtc = lastActivity,
     };
 
-    private async Task<ILocalWorkspaceStore> OpenKindAsync(bool onDisk, TimeProvider time)
-    {
-        if (onDisk)
-        {
-            return await this.OpenStoreAsync(time).ConfigureAwait(true);
-        }
-
-        InMemoryLocalWorkspaceStore memory = new(time: time);
-        this._stores.Add(memory);
-        return memory;
-    }
-
     private static Task SeedAsync(ILocalWorkspaceStore store, Guid room, params (long Seq, long Expires)[] rows)
         => store.UpsertMessagesAsync(room, [.. rows.Select(static r => new StoredMessage((Message(Guid.Empty, r.Seq, "m" + r.Seq) with { MessageId = Guid.NewGuid() }).EndingAt(r.Expires), r.Seq + 1))]);
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNullForBothStores(bool onDisk)
+    [Fact]
+    public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNull()
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = this.NewMemoryStore(time);
         Guid room = Guid.NewGuid();
         Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
 
@@ -403,24 +381,20 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull(bool onDisk)
+    [Fact]
+    public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull()
     {
-        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        ILocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (0, 0), (0, 0)).ConfigureAwait(true);
         Assert.Equal(0L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored(bool onDisk)
+    [Fact]
+    public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored()
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = this.NewMemoryStore(time);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (9, expired), (5, 0)).ConfigureAwait(true);
@@ -431,12 +405,10 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         Assert.Null(await store.GetHighestRoomSeqAsync(allExpired).ConfigureAwait(true));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak(bool onDisk)
+    [Fact]
+    public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak()
     {
-        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        ILocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
         Guid a = Guid.NewGuid();
         Guid b = Guid.NewGuid();
         await SeedAsync(store, a, (4, 0)).ConfigureAwait(true);
@@ -444,13 +416,11 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         Assert.Equal(4L, await store.GetHighestRoomSeqAsync(a).ConfigureAwait(true));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages_ForBothStores(bool onDisk)
+    [Fact]
+    public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages()
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = this.NewMemoryStore(time);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         Guid empty = Guid.NewGuid();

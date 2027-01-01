@@ -261,7 +261,7 @@ internal sealed class SessionHarness : IAsyncDisposable
         });
 #pragma warning restore CA2012
 
-        ILocalWorkspaceStore workspaceStore = store ?? new InMemoryLocalWorkspaceStore("0123456789abcdef");
+        ILocalWorkspaceStore workspaceStore = store ?? MemoryStore.Open("0123456789abcdef");
         if (workspaceStore is LoggedWorkspaceStore logged)
         {
             logged.Sink = this.Append;
@@ -389,7 +389,7 @@ internal static class TestAccounts
 /// <summary>In-memory store that logs every room write into the harness log and can be told to fail it.</summary>
 internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 {
-    private readonly InMemoryLocalWorkspaceStore _inner = new("0123456789abcdef");
+    private readonly DiskLocalWorkspaceStore _inner = MemoryStore.Open("0123456789abcdef");
 
     public Action<string>? Sink { get; set; }
 

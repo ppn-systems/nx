@@ -14,7 +14,6 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection.Abstractions;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Rooms.RoomSettings;
 using Xunit;
@@ -88,7 +87,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
             TestAccounts.Descriptor(s_me),
             socket,
             time: time,
-            localStore: new InMemoryLocalWorkspaceStore("0123456789abcdef", time));
+            localStore: MemoryStore.Open("0123456789abcdef", time));
 
     private static ISocketSession CreateSocket(out Action<ChatRoomListPush> pushHandler)
     {

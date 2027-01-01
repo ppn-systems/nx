@@ -58,7 +58,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out _, out _);
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
@@ -82,7 +82,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Forbidden, []));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -98,7 +98,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out _, out _);
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
@@ -126,7 +126,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.ChannelMessages.SyncConversationAsync(s_omni, 2, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationOutcome(OpStatus.Ok, false, 3, [Msg(3, MessageDirection.Inbound)]));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -249,7 +249,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1) with { LastModSeq = 5 });
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -275,7 +275,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.ChannelMessages.SyncConversationAsync(next, 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationOutcome(OpStatus.Ok, false, 5, []));
 
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1)], 1, replaceRoomMessages: true).ConfigureAwait(true);
         await store.ApplyConversationSyncAsync(
             next, [new StoredMessage(Cached(2) with { RoomId = next }, 1)], 1, replaceRoomMessages: true).ConfigureAwait(true);
@@ -300,7 +300,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             .Returns(call => new SyncConversationOutcome(OpStatus.Ok, true, call.ArgAt<long>(1) + 1, []));
         ArrangePage(socket, after: 0, cursor: 5000, Msg(2000, MessageDirection.Inbound));
 
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1)], 1, replaceRoomMessages: true).ConfigureAwait(true);
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
@@ -313,15 +313,10 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         }
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ApplyConversationSync_SkipsOlderThanCached_AndTheNewestPageDropsOlderState(bool onDisk)
+    [Fact]
+    public async Task ApplyConversationSync_SkipsOlderThanCached_AndTheNewestPageDropsOlderState()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "nx-change-" + Guid.NewGuid().ToString("N"));
-        ILocalWorkspaceStore store = onDisk
-            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "store-1")).ConfigureAwait(true)
-            : new InMemoryLocalWorkspaceStore(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(10), 3)], 3, replaceRoomMessages: true).ConfigureAwait(true);
@@ -347,7 +342,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 2) with { LastModSeq = 5 });
         TaskCompletionSource<SyncConversationOutcome> page = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = socket.ChannelMessages.SyncConversationAsync(s_omni, 1, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(page.Task);
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await store.ApplyConversationSyncAsync(s_omni, [new StoredMessage(Cached(1), 1)], 1, replaceRoomMessages: true).ConfigureAwait(true);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
@@ -369,7 +364,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out _, out _);
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1));
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -397,7 +392,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     {
         ISocketSession socket = CreateSocket(out _, out _);
         ArrangeChatRooms(socket);
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             IReadOnlyList<ConversationRoomItem> rooms = [];
@@ -419,7 +414,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, 2));
         ArrangePage(socket, 0, 2, first, Msg(2, MessageDirection.Inbound) with { QuotedMessageId = first.MessageId });
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -443,7 +438,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1));
         _ = socket.Oversee.ListOverseeRoomsAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new OverseeRoomsOutcome(OpStatus.Ok, false, [new OverseeRoomSnapshot(overseen, RoomKind.PublicChannel, "kênh", string.Empty, 1, 1, false)]));
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -481,7 +476,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             .Returns(new OverseeHistoryOutcome(OpStatus.Ok, false, []));
         _ = socket.Messages.SyncRoomAsync(overseen, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Forbidden, false, []));
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -532,7 +527,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
                     Msg(3, MessageDirection.InternalNote, s_me),
                 ]));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -564,7 +559,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.ChannelMessages.AddInternalNoteAsync(s_omni, clientId, "note", Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 4, 1_700_000_000_000));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -587,7 +582,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.ChannelMessages.SendChannelMessageAsync(s_omni, clientId, "hi", Arg.Is<Guid?>(o => o == null), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 4, 1_700_000_000_000));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -605,7 +600,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -621,7 +616,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
         _ = socket.Conversations.MarkConversationReadAsync(s_omni, 3, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
@@ -645,7 +640,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
         _ = socket.Conversations.SetConversationAssigneesAsync(s_omni, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(OpStatus.Forbidden);
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
@@ -676,7 +671,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
                 pushConv(Conv(s_omni, lastSeq: 3) with { AssigneeMemberIds = [s_added] });
                 return Task.FromResult(OpStatus.Ok);
             });
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
@@ -712,7 +707,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
 
                 return Task.FromResult(OpStatus.Ok);
             });
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
@@ -747,7 +742,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
                 return Task.FromResult(OpStatus.Ok);
             });
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -799,7 +794,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 6, lastReadSeq: 5, unread: 1));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -822,7 +817,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out Action<ChannelMessageSnapshot> pushMsg, out Action<ConversationSnapshot> pushConv);
         ArrangeChatRooms(socket);
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             ConversationRoomItem? raised = null;
@@ -847,7 +842,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChatRooms(socket);
         ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 3));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -890,7 +885,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out _, out _);
         Action<string[]> permissionsPush = CaptureMemberPermissionsPush(socket);
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             // The descriptor carries no permissions: fail closed.
@@ -914,7 +909,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out _, out _);
         Action<string[]> permissionsPush = CaptureMemberPermissionsPush(socket);
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             List<OmnichannelPermissionSet> raised = [];
@@ -937,7 +932,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out _, out _);
         Action<string[]> permissionsPush = CaptureMemberPermissionsPush(socket);
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             List<OmnichannelPermissionSet> raised = [];
@@ -959,7 +954,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ISocketSession socket = CreateSocket(out _, out _);
         Action<string[]> permissionsPush = CaptureMemberPermissionsPush(socket);
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             List<OmnichannelPermissionSet> raised = [];
@@ -1002,7 +997,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.Tags.ListTagsAsync(true, Arg.Any<CancellationToken>())
             .Returns(new ListTagsOutcome(OpStatus.Ok, [new TagSnapshot(tag, "VIP", 0xFFE53935, 0, false)]));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey), OmnichannelPermissions.Read);
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey), OmnichannelPermissions.Read);
         await using (session.ConfigureAwait(true))
         {
             pushConversation(Conv(s_omni, lastSeq: 3) with { TagIds = [tag] });
@@ -1026,7 +1021,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA), Conv(s_omniB, 3, account: s_accountB));
         ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.NeedsRelogin), Account(s_accountB, "B", ChannelAccountState.Active));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -1047,7 +1042,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
         _ = socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns<ListChannelAccountsOutcome>(_ => throw new InvalidOperationException("down"));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -1066,7 +1061,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
         ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.Active));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -1096,7 +1091,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.ChannelMessages.SendChannelMessageAsync(s_omni, clientId, "hi", Arg.Is<Guid?>(o => o == null), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Unavailable, Guid.Empty, 0, 0));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -1121,7 +1116,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         _ = socket.ChannelMessages.AddInternalNoteAsync(s_omni, clientId, "note", Arg.Any<CancellationToken>())
             .Returns(new SendChannelMessageOutcome(OpStatus.Ok, Guid.NewGuid(), 4, 1_700_000_000_000));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -1142,7 +1137,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
         ArrangeAccounts(socket, false, Account(s_accountA, "A", ChannelAccountState.NeedsRelogin));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -1167,7 +1162,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             Account(Guid.NewGuid(), "Fine", ChannelAccountState.Active),
             Account(Guid.NewGuid(), "Page", ChannelAccountState.NeedsRelogin) with { Kind = ChannelKind.FacebookPage });
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             List<IReadOnlyList<ChannelAccountNoticeItem>> raised = [];
@@ -1193,7 +1188,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ChannelAccountSnapshot withReason = Account(s_accountA, "A", ChannelAccountState.NeedsRelogin) with { StateReason = "session_expired" };
         ArrangeAccounts(socket, true, withReason);
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             List<ConversationRoomItem> produced = [];
@@ -1232,7 +1227,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
         ArrangeAccounts(socket, false, Account(s_accountA, "Cửa hàng", ChannelAccountState.Active));
 
-        SocketWorkspaceSession session = CreateSession(socket, new InMemoryLocalWorkspaceStore(ScopeKey));
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
         await using (session.ConfigureAwait(true))
         {
             ConversationRoomItem loaded = (await session.LoadRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_omni);

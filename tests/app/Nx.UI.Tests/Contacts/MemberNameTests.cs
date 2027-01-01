@@ -116,7 +116,7 @@ public sealed class MemberNameTests
     [Fact]
     public async Task OfflineStart_StoredPlaceholder_ShowsTheRememberedName_AlsoOfAMemberWhoLeft()
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         SessionHarness earlier = new([], store: store);
         await using (earlier.ConfigureAwait(true))
@@ -139,7 +139,7 @@ public sealed class MemberNameTests
     [Fact]
     public async Task OfflineStart_WithNothingRemembered_TakesTheNameFromTheCachedRoomMembers()
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         await store.ReplaceMembersAsync(s_room, [Member(s_lan, "Lan")]).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
@@ -323,7 +323,7 @@ public sealed class MemberNameTests
     [Fact]
     public async Task StoredPreview_IsNamedFromItsSenderId_WhenTheNameIsLearnt_AlsoWithoutLoadedMessages()
     {
-        InMemoryLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
         await store.UpsertRoomAsync(Previewing(s_minh)).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -365,7 +365,7 @@ public sealed class MemberNameTests
     [InlineData(true, "Minh: ")]
     public async Task NameLearntWhileTheRoomListLoads_AndTheLoadedPreview_BothSurvive(bool newerMessage, string expected)
     {
-        InMemoryLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
         await store.UpsertRoomAsync(Previewing(s_lan)).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         Directory(h);
@@ -422,7 +422,7 @@ public sealed class MemberNameTests
     [Fact]
     public async Task ErasedSender_ShowsTheErasedLabel_AndTheRememberedNameIsDropped()
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.SaveMemberNamesAsync([new MemberNameEntry(s_lan, "Lan", false)]).ConfigureAwait(true);
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
@@ -474,9 +474,9 @@ public sealed class MemberNameTests
             new FakeFilePickerService(),
             onIncomingNotificationCandidate: message => notified.Add(message.SenderName));
 
-    private static async Task<InMemoryLocalWorkspaceStore> StoreWithRoomAsync()
+    private static async Task<DiskLocalWorkspaceStore> StoreWithRoomAsync()
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(new ConversationRoomItem
         {
             RoomId = s_room,

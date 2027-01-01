@@ -29,7 +29,7 @@ public sealed class RoomKindKnownTests
     public async Task ARoom_IsKnownAsInternalOnlyOnceTheServerAnsweredForIt()
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         RoomSyncSessionService service = new(
             socket.Rooms, socket.Messages, store, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), (_, _) => Task.CompletedTask);
         Guid room = Guid.CreateVersion7();

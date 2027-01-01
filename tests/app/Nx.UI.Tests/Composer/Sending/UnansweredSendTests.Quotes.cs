@@ -13,6 +13,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
@@ -97,7 +98,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AnUnansweredCustomerReply_KeepsItsQuoteOverARestart()
     {
-        InMemoryLocalWorkspaceStore disk = new();
+        DiskLocalWorkspaceStore disk = MemoryStore.Open();
         Guid quoted = Guid.Empty;
         await RunAsync(
             async h =>

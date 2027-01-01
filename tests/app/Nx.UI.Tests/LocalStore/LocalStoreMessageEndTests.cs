@@ -115,12 +115,10 @@ public sealed class LocalStoreMessageEndTests : IAsyncLifetime
         Assert.Equal(4L, await store.GetHighestRoomSeqAsync(s_room).ConfigureAwait(true));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ARemovalBelowTheStoredRows_SyncedTwice_ReleasesOnce(bool disk)
+    [Fact]
+    public async Task ARemovalBelowTheStoredRows_SyncedTwice_ReleasesOnce()
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(disk).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(disk: false).ConfigureAwait(true);
         List<ReleasedFiles> released = [];
         store.FilesReleased += released.Add;
         Guid objectId = Guid.CreateVersion7();
@@ -175,7 +173,7 @@ public sealed class LocalStoreMessageEndTests : IAsyncLifetime
     {
         ILocalWorkspaceStore store = disk
             ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, _time).ConfigureAwait(true)
-            : new InMemoryLocalWorkspaceStore(ScopeKey, _time);
+            : MemoryStore.Open(ScopeKey, _time);
         _stores.Add(store);
         return store;
     }

@@ -43,7 +43,6 @@ using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
@@ -324,7 +323,7 @@ public sealed class ServerKeyChangedHeadlessTests
                 this.Socket,
                 this.Loc,
                 _time,
-                localStore: new InMemoryLocalWorkspaceStore("0123456789abcdef"),
+                localStore: MemoryStore.Open("0123456789abcdef"),
                 lifecycle: _lifecycle);
             IServerConnectionGateway gateway = Substitute.For<IServerConnectionGateway, ISessionRestoreGateway>();
             ((ISessionRestoreGateway)gateway).HasOneStoredAccount(() => Task.FromResult<IWorkspaceSession?>(_session));

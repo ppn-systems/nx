@@ -35,36 +35,24 @@ public sealed class RoomListLocalStoreReloadTests
     private static readonly Guid s_changed = Guid.Parse("01930000-0000-7000-8000-00000000d003");
     private static readonly Guid s_added = Guid.Parse("01930000-0000-7000-8000-00000000d004");
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task AListAskedForEarlier_DoesNotUndoWhatWasWrittenMeanwhile(bool onDisk)
+    [Fact]
+    public async Task AListAskedForEarlier_DoesNotUndoWhatWasWrittenMeanwhile()
     {
-        DirectoryInfo folder = Directory.CreateTempSubdirectory("nx-rooms-");
-        try
-        {
-            ILocalWorkspaceStore store = onDisk
-                ? await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder.FullName, "store.db")).ConfigureAwait(true)
-                : new InMemoryLocalWorkspaceStore("0123456789abcdef");
-            await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);
-            await store.ReplaceRoomListAsync([Room(s_kept, "a"), Room(s_removed, "b"), Room(s_changed, "c")]).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);
+        await store.ReplaceRoomListAsync([Room(s_kept, "a"), Room(s_removed, "b"), Room(s_changed, "c")]).ConfigureAwait(true);
 
-            using IRoomListReplacement replacement = store.BeginRoomListReplacement();
-            List<ConversationRoomItem> loaded = [Room(s_kept, "a2"), Room(s_removed, "b"), Room(s_changed, "c")];
-            await store.RemoveRoomAsync(s_removed).ConfigureAwait(true);
-            await store.UpsertRoomAsync(Room(s_changed, "mới")).ConfigureAwait(true);
-            await store.UpsertRoomAsync(Room(s_added, "thêm")).ConfigureAwait(true);
-            await replacement.ReplaceAsync(loaded).ConfigureAwait(true);
+        using IRoomListReplacement replacement = store.BeginRoomListReplacement();
+        List<ConversationRoomItem> loaded = [Room(s_kept, "a2"), Room(s_removed, "b"), Room(s_changed, "c")];
+        await store.RemoveRoomAsync(s_removed).ConfigureAwait(true);
+        await store.UpsertRoomAsync(Room(s_changed, "mới")).ConfigureAwait(true);
+        await store.UpsertRoomAsync(Room(s_added, "thêm")).ConfigureAwait(true);
+        await replacement.ReplaceAsync(loaded).ConfigureAwait(true);
 
-            Dictionary<Guid, string> titles = (await store.LoadRoomsAsync().ConfigureAwait(true)).ToDictionary(r => r.RoomId, r => r.Title);
-            Assert.Equal(
-                new Dictionary<Guid, string> { [s_kept] = "a2", [s_changed] = "mới", [s_added] = "thêm" },
-                titles);
-        }
-        finally
-        {
-            folder.Delete(recursive: true);
-        }
+        Dictionary<Guid, string> titles = (await store.LoadRoomsAsync().ConfigureAwait(true)).ToDictionary(r => r.RoomId, r => r.Title);
+        Assert.Equal(
+            new Dictionary<Guid, string> { [s_kept] = "a2", [s_changed] = "mới", [s_added] = "thêm" },
+            titles);
     }
 
     [Fact]
@@ -75,7 +63,7 @@ public sealed class RoomListLocalStoreReloadTests
         _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(reply.Task);
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Forbidden, []));
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.ReplaceRoomListAsync([Room(s_kept, "a"), Room(s_removed, "b")]).ConfigureAwait(true);
         SocketWorkspaceSession session = new(
             TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002")),

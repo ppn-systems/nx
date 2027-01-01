@@ -32,7 +32,7 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
     public CustomerStoreGate(ILocalWorkspaceStore? local, string scopeKey, TimeProvider time, bool isClosedAtStart = false)
     {
         _isClosedAtStart = isClosedAtStart;
-        _inner = local ?? new InMemoryLocalWorkspaceStore(scopeKey, time);
+        _inner = local ?? DiskLocalWorkspaceStore.OpenInMemory(scopeKey, time);
         _inner.FilesReleased += this.Forward;
     }
 

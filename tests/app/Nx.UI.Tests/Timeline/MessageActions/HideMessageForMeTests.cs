@@ -45,7 +45,7 @@ public sealed class HideMessageForMeTests
         => new() { MessageId = id, RoomId = room, RoomSeq = seq, SenderId = Guid.NewGuid(), SenderName = "An", Body = "hi " + seq, CreatedAtUtc = DateTimeOffset.UtcNow };
 
     [Fact]
-    public async Task DeleteMessageAsync_BothStores_RemoveExactlyOne_AndKeepModSeq()
+    public async Task DeleteMessageAsync_RemovesExactlyOne_AndKeepsModSeq_AcrossARestart()
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-hide-" + Guid.NewGuid().ToString("N"));
         string path = Path.Combine(dir, "scope", "store-1");
@@ -70,17 +70,6 @@ public sealed class HideMessageForMeTests
                 Assert.Equal([ids[0], ids[2]], (await disk.LoadMessagesAsync(room, 50).ConfigureAwait(true)).Select(static m => m.MessageId));
                 Assert.Equal(3L, await disk.GetHighestModSeqAsync(room).ConfigureAwait(true));
                 Assert.False((await disk.LoadSavedAttachmentPathsAsync().ConfigureAwait(true)).ContainsKey(ids[1]));
-            }
-
-            InMemoryLocalWorkspaceStore memory = new(ScopeKey);
-            await using (memory.ConfigureAwait(true))
-            {
-                await memory.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
-                await memory.SeedCursorAsync(room, 3).ConfigureAwait(true);
-                await memory.DeleteMessageAsync(room, ids[1]).ConfigureAwait(true);
-                await memory.DeleteMessageAsync(room, Guid.NewGuid()).ConfigureAwait(true);
-                Assert.Equal([ids[0], ids[2]], (await memory.LoadMessagesAsync(room, 50).ConfigureAwait(true)).Select(static m => m.MessageId));
-                Assert.Equal(3L, await memory.GetHighestModSeqAsync(room).ConfigureAwait(true));
             }
         }
         finally
@@ -134,7 +123,7 @@ public sealed class HideMessageForMeTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         _ = socket.Messages.HideMessageForMeAsync(room, ok, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = socket.Messages.HideMessageForMeAsync(room, denied, Arg.Any<CancellationToken>()).Returns(OpStatus.NotFound);
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, ok, 1), 1), new StoredMessage(Message(room, denied, 2), 2)]).ConfigureAwait(true);
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
@@ -152,7 +141,7 @@ public sealed class HideMessageForMeTests
     {
         Guid room = Guid.NewGuid();
         ISocketSession socket = Substitute.For<ISocketSession>();
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         ChannelRoomStore channels = new(store);
         _ = channels.Restore(new ConversationRoomItem { RoomId = room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "Zalo" });
         using HttpClient http = new(new FakeSidecarHandler());

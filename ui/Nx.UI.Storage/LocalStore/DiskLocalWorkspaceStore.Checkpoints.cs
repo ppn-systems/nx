@@ -15,7 +15,7 @@ namespace Nx.UI.Storage.LocalStore;
 public sealed partial class DiskLocalWorkspaceStore
 {
     private readonly CheckpointSchedule _checkpoints = new();
-    private readonly ITimer _checkpointTimer;
+    private readonly ITimer? _checkpointTimer;
     private int _checkpointCount;
 
     /// <summary>Tests only: how many checkpoints this store has made.</summary>
@@ -95,7 +95,7 @@ public sealed partial class DiskLocalWorkspaceStore
             wait = left > TimeSpan.Zero ? left : TimeSpan.Zero;
         }
 
-        _ = _checkpointTimer.Change(wait, Timeout.InfiniteTimeSpan);
+        _ = _checkpointTimer?.Change(wait, Timeout.InfiniteTimeSpan);
     }
 
     // Whether the log held commits that no image had: one of them may have removed something.

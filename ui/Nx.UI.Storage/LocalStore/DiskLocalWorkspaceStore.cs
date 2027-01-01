@@ -17,16 +17,20 @@ using Nx.UI.Storage.LocalStore.Database;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>
-/// The <see cref="ILocalWorkspaceStore"/> that lives on the device: one folder per account scope, one writer. Every
-/// engine call runs on the store's own queue. The folder is never deleted by this class (sign-out keeps local data).
+/// The <see cref="ILocalWorkspaceStore"/>. On disk it is one folder per account scope with one writer, and every engine
+/// call runs on the store's own queue; the folder is never deleted by this class (sign-out keeps local data). In memory
+/// (<see cref="OpenInMemory(string, TimeProvider?)"/>) it has no folder, log, key or checkpoint, and every call has run
+/// when it returns.
 /// </summary>
 public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
 {
+    // Empty for a store in memory.
     private readonly string _folder;
     private readonly LocalStoreSettings _settings;
     private readonly TimeProvider _time;
-    private readonly IDisposable _hold;
-    private readonly LocalStoreWorkQueue _queue;
+    private readonly IDisposable? _hold;
+    private readonly bool _isInMemory;
+    private readonly LocalStoreRunner _queue;
     private readonly TaskCompletionSource _closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private int _disposeRequested;
 
@@ -39,22 +43,29 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
     private bool _damaged;
     private long _nextPurgeAtUnixMs;
 
-    private DiskLocalWorkspaceStore(string scopeKey, string folder, byte[]? key, LocalStoreSettings settings, StoreSource source, IDisposable hold)
+    // No folder is a store in memory.
+    private DiskLocalWorkspaceStore(string scopeKey, string? folder, byte[]? key, LocalStoreSettings settings, StoreSource source, IDisposable? hold)
     {
         this.ScopeKey = scopeKey;
-        _folder = folder;
+        _isInMemory = folder is null;
+        _folder = folder ?? string.Empty;
         _key = key;
         _settings = settings;
         _time = settings.Time;
         _source = source;
         _hold = hold;
-        _checkpointTimer = _time.CreateTimer(static state => ((DiskLocalWorkspaceStore)state!).QueueCheckpoint(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _queue = new LocalStoreWorkQueue(scopeKey, this.NoteFailure);
+        _checkpointTimer = _isInMemory
+            ? null
+            : _time.CreateTimer(static state => ((DiskLocalWorkspaceStore)state!).QueueCheckpoint(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _queue = _isInMemory ? new LocalStoreInlineRunner(this.NoteFailure) : new LocalStoreWorkQueue(scopeKey, this.NoteFailure);
         this.Trimming = this.TrimAsync(_trimStop.Token);
     }
 
     /// <inheritdoc />
     public string ScopeKey { get; }
+
+    /// <summary>Tests only: the engine the store writes into.</summary>
+    internal DatabaseDataSource Engine => this.Source.Data;
 
     /// <summary>Completes when the store is closed and holds no file.</summary>
     public Task Closed => _closed.Task;
@@ -124,6 +135,22 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
         }
     }
 
+    /// <summary>
+    /// Opens a store that lives in memory only and starts empty. Nothing of it reaches a disk, every call has run when it
+    /// returns, and disposing it drops everything it holds.
+    /// </summary>
+    /// <param name="scopeKey">Scope key reported by <see cref="ScopeKey"/>.</param>
+    /// <param name="time">Optional clock used for message expiry.</param>
+    public static DiskLocalWorkspaceStore OpenInMemory(string scopeKey = "0000000000000000", TimeProvider? time = null)
+    {
+        LocalStoreSettings settings = new() { Time = time ?? TimeProvider.System };
+        DiskLocalWorkspaceStore store = new(scopeKey, null, null, settings, StoreEngine.BuildInMemory(settings), null);
+
+        // As an opening on disk does: the next purge is due a quarter of an hour from now.
+        store.PurgeNow();
+        return store;
+    }
+
     // Before the store is handed out.
     private Task PrepareAsync(string? mediaDirectory, CancellationToken ct)
         => _queue.RunAsync(workerCt =>
@@ -170,7 +197,11 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
         {
             // First, so that no further batch is queued: an account's data must close in time.
             await _trimStop.CancelAsync().ConfigureAwait(false);
-            await _checkpointTimer.DisposeAsync().ConfigureAwait(false);
+            if (_checkpointTimer is not null)
+            {
+                await _checkpointTimer.DisposeAsync().ConfigureAwait(false);
+            }
+
             Task last = _queue.RunAsync(workerCt =>
             {
                 this.CheckpointIfWantedOnLeave();
@@ -187,7 +218,7 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
         finally
         {
             Zero(_key);
-            _hold.Dispose();
+            _hold?.Dispose();
             _ = _closed.TrySetResult();
         }
     }
@@ -224,7 +255,8 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
             throw;
         }
 
-        if (done is { Rows: > 0 } or { Erased: true })
+        // A store in memory has no file that a checkpoint would clean.
+        if (!_isInMemory && done is { Rows: > 0 } or { Erased: true })
         {
             _checkpoints.NoteWrite(done.Rows, done.Removed, done.Erased, _time.GetUtcNow());
             this.ArmCheckpoint();
@@ -252,7 +284,9 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
             _faulty = true;
         }
 
-        if (_faulty)
+        // A failed transaction is rolled back, and a new engine in memory would start empty: drafts and kept messages
+        // would be gone.
+        if (_faulty && !_isInMemory)
         {
             this.Rebuild();
         }

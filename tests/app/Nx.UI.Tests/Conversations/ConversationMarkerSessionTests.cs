@@ -22,6 +22,7 @@ using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Xunit;
 
@@ -221,7 +222,7 @@ public sealed class ConversationMarkerSessionTests
         private Action<ConversationMarkerSnapshot>? _markerCb;
         private Action<ConversationSnapshot>? _conversationCb;
 
-        private Fixture(ISocketSession socket, InMemoryLocalWorkspaceStore store, SocketWorkspaceSession session, IReadOnlyList<ConversationRoomItem> rooms)
+        private Fixture(ISocketSession socket, DiskLocalWorkspaceStore store, SocketWorkspaceSession session, IReadOnlyList<ConversationRoomItem> rooms)
         {
             this.Socket = socket;
             this.Store = store;
@@ -231,7 +232,7 @@ public sealed class ConversationMarkerSessionTests
 
         public ISocketSession Socket { get; }
 
-        public InMemoryLocalWorkspaceStore Store { get; }
+        public DiskLocalWorkspaceStore Store { get; }
 
         public SocketWorkspaceSession Session { get; }
 
@@ -260,7 +261,7 @@ public sealed class ConversationMarkerSessionTests
             _ = socket.Rooms.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
 
-            InMemoryLocalWorkspaceStore store = new(ScopeKey);
+            DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
             SocketWorkspaceSession session = new(
                 new ServerAccountDescriptor
                 {

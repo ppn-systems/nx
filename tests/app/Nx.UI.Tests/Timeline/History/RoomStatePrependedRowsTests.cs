@@ -13,6 +13,7 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
@@ -175,14 +176,14 @@ public sealed class RoomStatePrependedRowsTests
     [Fact]
     public async Task LocalStore_OrdersNegativeSeqAscending_AndHighestSeqIgnoresThem()
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await using (store.ConfigureAwait(true))
         {
             await this.CheckStoreAsync(store).ConfigureAwait(true);
         }
     }
 
-    private async Task CheckStoreAsync(InMemoryLocalWorkspaceStore store)
+    private async Task CheckStoreAsync(DiskLocalWorkspaceStore store)
     {
         await store.UpsertMessagesAsync(s_room, [Stored(-2), Stored(-1)], CancellationToken.None).ConfigureAwait(true);
 

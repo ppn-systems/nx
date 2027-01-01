@@ -39,7 +39,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     private FakeRoomPresence? _presence;
     private readonly List<(Guid RoomId, long UpToRoomSeq)> _markedReadHistory = [];
     private readonly List<ConversationLabelItem> _labels = [];
-    private readonly InMemoryLocalWorkspaceStore _localStore = new();
+    private readonly DiskLocalWorkspaceStore _localStore = MemoryStore.Open();
     private string _password = string.Empty;
 
     private readonly Guid _meId = Guid.Parse("01930000-0000-7000-8000-000000000100");

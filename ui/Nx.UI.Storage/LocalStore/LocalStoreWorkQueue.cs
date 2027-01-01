@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>Runs work items one at a time, in call order, on one dedicated thread with no synchronization context.</summary>
-internal sealed class LocalStoreWorkQueue
+internal sealed class LocalStoreWorkQueue : LocalStoreRunner
 {
     private readonly Channel<Func<Task>> _queue = Channel.CreateUnbounded<Func<Task>>(
         new UnboundedChannelOptions { SingleReader = true, SingleWriter = false, AllowSynchronousContinuations = false });
@@ -35,11 +35,10 @@ internal sealed class LocalStoreWorkQueue
     }
 
     /// <summary>Whether work waits behind the item that is running.</summary>
-    public bool HasWaiting => _queue.Reader.TryPeek(out _);
+    public override bool HasWaiting => _queue.Reader.TryPeek(out _);
 
-    /// <summary>Queues <paramref name="body"/> and returns its result.</summary>
-    /// <exception cref="ObjectDisposedException">The queue no longer accepts work.</exception>
-    public Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> body, CancellationToken ct)
+    /// <inheritdoc />
+    public override Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> body, CancellationToken ct)
     {
         TaskCompletionSource<T> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
         if (ct.IsCancellationRequested)
@@ -91,17 +90,8 @@ internal sealed class LocalStoreWorkQueue
         return tcs.Task;
     }
 
-    /// <summary>Queues <paramref name="body"/>.</summary>
-    /// <exception cref="ObjectDisposedException">The queue no longer accepts work.</exception>
-    public Task RunAsync(Func<CancellationToken, Task> body, CancellationToken ct)
-        => this.RunAsync<bool>(async workerCt =>
-        {
-            await body(workerCt).ConfigureAwait(false);
-            return true;
-        }, ct);
-
-    /// <summary>Stops accepting work and completes when every queued item has run.</summary>
-    public Task CompleteAsync()
+    /// <inheritdoc />
+    public override Task CompleteAsync()
     {
         _ = _queue.Writer.TryComplete();
         return _workerDone.Task;

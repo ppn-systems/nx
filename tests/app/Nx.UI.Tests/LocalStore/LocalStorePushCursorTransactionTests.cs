@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Messages;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.LocalStore.Database;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -139,7 +140,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_SameContractOnInMemoryStore()
     {
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             Guid room = Guid.NewGuid();

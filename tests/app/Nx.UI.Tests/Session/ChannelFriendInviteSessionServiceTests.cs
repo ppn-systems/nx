@@ -21,6 +21,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.LocalStore.Database;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -57,24 +58,17 @@ public sealed class ChannelFriendInviteSessionServiceTests
             },
             7);
 
-    private static async Task WithStoreAsync(bool disk, Func<ILocalWorkspaceStore, Func<Task<ILocalWorkspaceStore>>, Task> body)
+    private static async Task WithStoreAsync(Func<ILocalWorkspaceStore, Func<Task<ILocalWorkspaceStore>>, Task> body)
     {
         string directory = Path.Combine(Path.GetTempPath(), "nx-friend-invite-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "cache.db");
-        ILocalWorkspaceStore store = disk
-            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true)
-            : new InMemoryLocalWorkspaceStore(ScopeKey);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
         try
         {
-            // A restart: the database is closed and opened again. The store in memory has nothing to restart.
+            // A restart: the database is closed and opened again.
             await body(store, async () =>
             {
-                if (!disk)
-                {
-                    return store;
-                }
-
                 await store.DisposeAsync().ConfigureAwait(true);
                 store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
                 return store;
@@ -90,11 +84,9 @@ public sealed class ChannelFriendInviteSessionServiceTests
     private static async Task<ChannelFriendInviteItem?> StoredAsync(ILocalWorkspaceStore store)
         => Assert.Single(await store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true)).FriendInvite;
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task APushedState_IsStoredWithoutMovingTheCursor_AndAClosedOneStays(bool disk)
-        => WithStoreAsync(disk, async (store, restart) =>
+    [Fact]
+    public Task APushedState_IsStoredWithoutMovingTheCursor_AndAClosedOneStays()
+        => WithStoreAsync(async (store, restart) =>
         {
             await store.UpsertMessagesAsync(s_room, [Held(ChannelFriendInviteSessionService.Map(Snapshot(ChannelFriendInviteState.Waiting)))]).ConfigureAwait(true);
             long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
@@ -207,11 +199,9 @@ public sealed class ChannelFriendInviteSessionServiceTests
         return System.Text.Encoding.UTF8.GetBytes(row.ToJsonString());
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public Task TheStrangerMark_IsKeptAcrossARestart_AndGoneOnceTheServerSaidSo(bool disk)
-        => WithStoreAsync(disk, async (store, restart) =>
+    [Fact]
+    public Task TheStrangerMark_IsKeptAcrossARestart_AndGoneOnceTheServerSaidSo()
+        => WithStoreAsync(async (store, restart) =>
         {
             ConversationRoomItem room = new() { RoomId = s_room, Title = "A", Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer, IsCustomerStranger = true };
             await store.ReplaceRoomListAsync([room]).ConfigureAwait(true);
@@ -226,7 +216,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
     [Fact]
     public async Task AnAnswer_IsOnePacket_AndWhatItBringsIsStored()
     {
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(s_room, [Held(ChannelFriendInviteSessionService.Map(Snapshot(ChannelFriendInviteState.Waiting)))]).ConfigureAwait(true);
@@ -248,7 +238,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
     [Fact]
     public async Task APacketThatIsNeverAnswered_ReadsAsAFault_AndIsNotSentAgain()
     {
-        InMemoryLocalWorkspaceStore store = new(ScopeKey);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             IChannelFriendSocketClient socket = Substitute.For<IChannelFriendSocketClient>();

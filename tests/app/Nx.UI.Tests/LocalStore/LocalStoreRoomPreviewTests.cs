@@ -13,6 +13,7 @@ using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.LocalStore.Database;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -30,11 +31,8 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000d001");
     private static readonly Guid s_message = Guid.Parse("01930000-0000-7000-8000-00000000d002");
 
-    private readonly TempFolder _temp = new("nx-ws-");
     private readonly FakeTimeProvider _time = new(s_t0);
     private readonly List<ILocalWorkspaceStore> _stores = [];
-
-    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -45,35 +43,30 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
             await store.DisposeAsync().ConfigureAwait(true);
         }
 
-        _temp.Dispose();
     }
 
-    public static TheoryData<bool, string, bool> Withdrawals()
+    public static TheoryData<string, bool> Withdrawals()
     {
-        TheoryData<bool, string, bool> data = [];
-        foreach (bool disk in new[] { false, true })
+        TheoryData<string, bool> data = [];
+        foreach (string what in new[] { "recalled", "edited", "hidden", "cleared" })
         {
-            foreach (string what in new[] { "recalled", "edited", "hidden", "cleared" })
-            {
-                data.Add(disk, what, false);
-                // The list came after the change was stored: one asked for before it still carries the text.
-                data.Add(disk, what, true);
-            }
-
-            // A room never opened holds no message: only a push can tell of it.
-            data.Add(disk, "recalled, never opened", false);
-            data.Add(disk, "edited, never opened", false);
+            data.Add(what, false);
+            // The list came after the change was stored: one asked for before it still carries the text.
+            data.Add(what, true);
         }
 
+        // A room never opened holds no message: only a push can tell of it.
+        data.Add("recalled, never opened", false);
+        data.Add("edited, never opened", false);
         return data;
     }
 
     [Theory]
     [MemberData(nameof(Withdrawals))]
-    public async Task LoadRooms_WithoutAServer_ShowsNoTextOfAWithdrawnMessage(bool disk, string what, bool listWrittenAfter)
+    public async Task LoadRooms_WithoutAServer_ShowsNoTextOfAWithdrawnMessage(string what, bool listWrittenAfter)
     {
         ArgumentNullException.ThrowIfNull(what);
-        ILocalWorkspaceStore store = await this.OpenAsync(disk).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = this.OpenInMemory();
         await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
         if (!what.EndsWith("never opened", StringComparison.Ordinal))
         {
@@ -104,15 +97,13 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
         ConversationRoomItem loaded = Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true));
         Assert.Equal((string.Empty, string.Empty, Guid.Empty), (loaded.LastMessagePreview, loaded.LastMessageSenderPrefix, loaded.LastMessageSenderId));
         Assert.Equal((2L, s_t0), (loaded.LastMessageSeq, loaded.LastActivityAtUtc));
-        await AssertNotOnDiskAsync(store).ConfigureAwait(true);
+        await AssertNotStoredAsync(store).ConfigureAwait(true);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LoadRooms_AfterTheMessageExpired_HasDroppedItsPreview(bool disk)
+    [Fact]
+    public async Task LoadRooms_AfterTheMessageExpired_HasDroppedItsPreview()
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(disk).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = this.OpenInMemory();
         await store.ReplaceRoomListAsync([Room() with { LastMessageExpiresAtUtc = s_t0.AddMinutes(1) }]).ConfigureAwait(true);
         Assert.Equal(Secret, Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessagePreview);
 
@@ -120,15 +111,13 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
 
         ConversationRoomItem loaded = Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true));
         Assert.Equal((string.Empty, s_t0), (loaded.LastMessagePreview, loaded.LastActivityAtUtc));
-        await AssertNotOnDiskAsync(store).ConfigureAwait(true);
+        await AssertNotStoredAsync(store).ConfigureAwait(true);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LoadRooms_WhenTheStoredMessageStillSaysWhatTheRowSays_KeepsThePreview(bool disk)
+    [Fact]
+    public async Task LoadRooms_WhenTheStoredMessageStillSaysWhatTheRowSays_KeepsThePreview()
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(disk).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = this.OpenInMemory();
         await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
 
         // Listed after its edit, then synced with a reaction; and an older message of the room removed.
@@ -140,26 +129,18 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
         Assert.Equal(Secret, Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessagePreview);
     }
 
-    private static async Task AssertNotOnDiskAsync(ILocalWorkspaceStore store)
+    private static async Task AssertNotStoredAsync(DiskLocalWorkspaceStore store)
     {
-        if (store is not DiskLocalWorkspaceStore disk)
-        {
-            return;
-        }
-
-        RoomRow row = Assert.Single(await StoreProbe.RowsAsync<RoomRow>(disk).ConfigureAwait(true));
+        RoomRow row = Assert.Single(await StoreProbe.RowsAsync<RoomRow>(store).ConfigureAwait(true));
         string payload = System.Text.Encoding.UTF8.GetString(row.Payload);
 
         // The serializer escapes non-ASCII letters, so the row is read back before it is searched.
         Assert.DoesNotContain(Secret, System.Text.RegularExpressions.Regex.Unescape(payload), StringComparison.Ordinal);
     }
 
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "DisposeAsync disposes every store.")]
-    private async Task<ILocalWorkspaceStore> OpenAsync(bool disk)
+    private DiskLocalWorkspaceStore OpenInMemory()
     {
-        ILocalWorkspaceStore store = disk
-            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, _time).ConfigureAwait(true)
-            : new InMemoryLocalWorkspaceStore(ScopeKey, _time);
+        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey, _time);
         _stores.Add(store);
         return store;
     }

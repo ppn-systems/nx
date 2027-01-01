@@ -18,6 +18,7 @@ using Nx.Socket.Omnichannel.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel;
@@ -171,7 +172,7 @@ public sealed class ChannelReactionSessionServiceTests
 
     private sealed class Fixture
     {
-        private Fixture(IChannelMessageSocketClient socket, ChannelRoomStore rooms, InMemoryLocalWorkspaceStore store)
+        private Fixture(IChannelMessageSocketClient socket, ChannelRoomStore rooms, DiskLocalWorkspaceStore store)
         {
             this.Socket = socket;
             this.Rooms = rooms;
@@ -183,7 +184,7 @@ public sealed class ChannelReactionSessionServiceTests
 
         public ChannelRoomStore Rooms { get; }
 
-        public InMemoryLocalWorkspaceStore Store { get; }
+        public DiskLocalWorkspaceStore Store { get; }
 
         public ChannelReactionSessionService Service { get; }
 
@@ -196,7 +197,7 @@ public sealed class ChannelReactionSessionServiceTests
             bool registerRoom = true,
             MessageDeliveryState state = MessageDeliveryState.Sent)
         {
-            InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+            DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
             ChannelRoomStore rooms = new(store);
             if (registerRoom)
             {

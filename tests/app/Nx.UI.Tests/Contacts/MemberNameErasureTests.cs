@@ -50,7 +50,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task SentMessage_Draft_AndKeptMessage_AreStoredWithoutTheQuotedName()
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = new([], store: store);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         _ = h.Socket.Messages.SendMessageAsync(default, default, default!, default, default, default, default, default)
@@ -74,7 +74,7 @@ public sealed class MemberNameErasureTests
     [InlineData(true)]
     public async Task MemberGoneFromTheListing_WithABlankOrMissingProfile_IsErasedOnScreenAndOnDisk(bool notFound)
     {
-        InMemoryLocalWorkspaceStore store = await RememberingLanAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await RememberingLanAsync().ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         ListingWithoutLan(h);
         _ = h.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
@@ -137,7 +137,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task Lookups_OfAnAppStartedAgainEachTime_ReachEveryMember()
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         Guid[] ids = [.. Enumerable.Range(1, 40).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000002{i:x2}"))];
         await store.SaveMemberNamesAsync([.. ids.Select(static id => new MemberNameEntry(id, "Ten", false))]).ConfigureAwait(true);
         ISocketSession socket = Substitute.For<ISocketSession>();
@@ -225,7 +225,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task CachedFetchedAndOpenMemberLists_ShowTheErasedLabel()
     {
-        InMemoryLocalWorkspaceStore store = await RememberingLanAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await RememberingLanAsync().ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         ListingWithoutLan(h);
         TaskCompletionSource<(OpStatus, MemberProfileSnapshot?)> profile = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -255,7 +255,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task ComposerQuoteAndSharedMedia_FollowTheName()
     {
-        InMemoryLocalWorkspaceStore store = await RememberingLanAsync(remember: false).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await RememberingLanAsync(remember: false).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
@@ -337,9 +337,9 @@ public sealed class MemberNameErasureTests
     }
 
     // A room with one stored message of Lan that carries a file, and its cached member list.
-    private static async Task<InMemoryLocalWorkspaceStore> RememberingLanAsync(bool remember = true)
+    private static async Task<DiskLocalWorkspaceStore> RememberingLanAsync(bool remember = true)
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(new ConversationRoomItem
         {
             RoomId = s_room,

@@ -173,7 +173,7 @@ public sealed class MergedCustomerAndRemovedTagTests
     [Fact]
     public async Task MergeFirstSeenByTheListAfterAStart_TakesTheStoredPhoneOffThePanel()
     {
-        InMemoryLocalWorkspaceStore store = new("0123456789abcdef");
+        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(new ConversationRoomItem
         {
             RoomId = s_room,
@@ -342,7 +342,7 @@ public sealed class MergedCustomerAndRemovedTagTests
     [Fact]
     public async Task SessionService_DropsALateAnswer_AndASaveDoesNotWriteOverTheContactThatStays()
     {
-        Inbox h = Inbox.Create(new InMemoryLocalWorkspaceStore("0123456789abcdef"), tags: []);
+        Inbox h = Inbox.Create(MemoryStore.Open("0123456789abcdef"), tags: []);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.PushConversation(s_old);
@@ -418,14 +418,14 @@ public sealed class MergedCustomerAndRemovedTagTests
 
         public static async Task<Inbox> OpenAsync(Guid[]? tags = null)
         {
-            Inbox h = Create(new InMemoryLocalWorkspaceStore("0123456789abcdef"), tags ?? []);
+            Inbox h = Create(MemoryStore.Open("0123456789abcdef"), tags ?? []);
             await h.Vm.InitializeAsync().ConfigureAwait(true);
             await h.Vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             await h.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
             return h;
         }
 
-        public static Inbox Create(InMemoryLocalWorkspaceStore store, Guid[] tags)
+        public static Inbox Create(DiskLocalWorkspaceStore store, Guid[] tags)
         {
             Inbox h = new() { _tags = tags };
             ISocketSession socket = Substitute.For<ISocketSession>();
