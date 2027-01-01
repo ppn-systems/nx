@@ -188,7 +188,7 @@ else
 
 @if (_screen.Pending is { } pending)
 {
-    <ConfirmDialog Title="@L[pending.ConfirmKey]" Danger="pending.IsDestructive" MessageId="room-confirm-text" Message="@Question(pending)"
+    <ConfirmDialog Title="@L[pending.ConfirmKey]" Danger="pending.Kind == RoomActionKind.RemoveMember" MessageId="room-confirm-text" Message="@Question(pending)"
                    ErrorKey="@_screen.ActionErrorKey" ConfirmText="@L[pending.ConfirmKey]" ConfirmId="room-confirm" IsBusy="_screen.IsBusy"
                    OnConfirm="ConfirmAsync" OnCancel="_screen.Cancel" />
 }

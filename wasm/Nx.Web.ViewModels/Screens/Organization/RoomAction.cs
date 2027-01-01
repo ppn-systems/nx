@@ -26,6 +26,4 @@ public sealed record RoomAction(RoomActionKind Kind, Guid MemberId, string Name)
     /// <summary>Gets the localization key of the message shown after the change.</summary>
     public string DoneKey => "Toast_Room" + this.Kind;
 
-    /// <summary>Gets a value indicating whether the change takes something away from somebody.</summary>
-    public bool IsDestructive => this.Kind is RoomActionKind.RemoveMember or RoomActionKind.RemoveOwner or RoomActionKind.Close;
 }
