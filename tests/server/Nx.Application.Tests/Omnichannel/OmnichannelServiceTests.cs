@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
@@ -11,6 +12,7 @@ using NSubstitute.ExceptionExtensions;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Application.Omnichannel;
@@ -129,8 +131,10 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(s_admin, command.RequestedByMemberId);
         Assert.Equal(s_organizationA, command.OrganizationId);
         Assert.Equal(_time.GetUtcNow().AddMinutes(3), command.ExpiresAt);
-        Assert.Contains($"\"tosWarningVersion\":{ChannelAccountService.QrLoginWarningVersion}", command.ResultJson, StringComparison.Ordinal);
-        Assert.Contains("\"tosWarningVersion\":4", command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains($"\"tosWarningVersion\":{ChannelAccountService.QrLoginWarningVersion}", command.PayloadJson, StringComparison.Ordinal);
+        Assert.Contains("\"tosWarningVersion\":4", command.PayloadJson, StringComparison.Ordinal);
+        Assert.Equal("{\"tosWarningVersion\":4}", command.PayloadJson);
+        Assert.Equal(new BeginLoginRequest(4), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.BeginLoginRequest));
     }
 
     [Fact]

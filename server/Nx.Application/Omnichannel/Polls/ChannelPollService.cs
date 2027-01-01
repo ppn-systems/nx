@@ -3,12 +3,12 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Polls;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
@@ -153,7 +153,9 @@ public sealed class ChannelPollService : IChannelPollService
                     Kind = ConnectorCommandKind.ReadConversationPoll,
                     State = ConnectorCommandState.Pending,
                     RequestedByMemberId = context.MemberId,
-                    ResultJson = BuildRequest(poll.ProviderPollId, conversationId, message.Seq),
+                    PayloadJson = JsonSerializer.Serialize(
+                        new PollReadRequest(poll.ProviderPollId, conversationId, message.Seq),
+                        ConnectorCommandJsonContext.Default.PollReadRequest),
                     ExpiresAt = now.Add(CommandLifetime),
                 },
                 ct).ConfigureAwait(false);
@@ -172,22 +174,6 @@ public sealed class ChannelPollService : IChannelPollService
     }
 
     private static RefreshChannelPollResult Refused(OpStatus status) => new(status, Guid.Empty, null);
-
-    // Ids only. AOT-safe: no reflection serializer.
-    private static string BuildRequest(long providerPollId, Guid conversationId, long seq)
-    {
-        using MemoryStream buffer = new();
-        using (Utf8JsonWriter writer = new(buffer))
-        {
-            writer.WriteStartObject();
-            writer.WriteNumber("providerPollId", providerPollId);
-            writer.WriteString("conversationId", conversationId);
-            writer.WriteNumber("seq", seq);
-            writer.WriteEndObject();
-        }
-
-        return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-    }
 
     // When the poll was last asked for, while that still holds back another read.
     private DateTimeOffset? LastRead(Guid messageId, DateTimeOffset now)

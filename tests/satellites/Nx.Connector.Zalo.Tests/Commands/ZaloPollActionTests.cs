@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Commands;
@@ -19,7 +20,6 @@ using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Polls;
-using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
@@ -283,22 +283,26 @@ public sealed class ZaloPollActionTests
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, long[]? wish = null)
     {
         Guid id = Guid.CreateVersion7();
-        PollActionRequest request = kind == ConnectorCommandKind.CreateConversationPoll
-            ? new() { ConversationId = Guid.CreateVersion7(), ThreadId = "group-1", Question = "Ăn gì?", Options = ["Phở", "Bún"], Multiple = true, Anonymous = true }
-            : new() { ConversationId = Guid.CreateVersion7(), ProviderPollId = PollId, Seq = 7, OptionIds = [1, 2], Chosen = [false, false], Wish = wish ?? [] };
+        Guid conversationId = Guid.CreateVersion7();
+        string json = kind == ConnectorCommandKind.CreateConversationPoll
+            ? JsonSerializer.Serialize(
+                new PollCreateRequest { ConversationId = conversationId, ThreadId = "group-1", Question = "Ăn gì?", Options = ["Phở", "Bún"], Multiple = true, Anonymous = true },
+                ConnectorCommandJsonContext.Default.PollCreateRequest)
+            : JsonSerializer.Serialize(
+                new PollChoiceRequest { ConversationId = conversationId, ProviderPollId = PollId, Seq = 7, OptionIds = [1, 2], Chosen = [false, false], Wish = wish ?? [] },
+                ConnectorCommandJsonContext.Default.PollChoiceRequest);
         MemberId member = MemberId.NewVersion7();
         _row = new ChannelPollActionRecord
         {
             OrganizationId = _organization,
             Id = id,
             ChannelAccountId = _account,
-            ConversationId = request.ConversationId,
+            ConversationId = conversationId,
             ClientRequestId = Guid.CreateVersion7(),
             Kind = ChannelPollActionKind.Vote,
             RequestedByMemberId = member,
             CreatedAt = _time.GetUtcNow(),
         };
-        string json = JsonSerializer.Serialize(request, OmnichannelPayloadJsonContext.Default.PollActionRequest);
         return TestData.Command(_organization, _account, kind, json, _time.GetUtcNow().AddSeconds(120), member: member) with { Id = id };
     }
 }

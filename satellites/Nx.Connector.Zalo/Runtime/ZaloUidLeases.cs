@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Infrastructure.Omnichannel;
+using Nx.Infrastructure.Persistence;
 
 namespace Nx.Connector.Zalo.Runtime;
 

@@ -187,7 +187,7 @@ public sealed class EgressProxyStoreIntegrationTests : IAsyncLifetime
             Kind = ConnectorCommandKind.CheckProxy,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = "{\"proxyId\":\"" + proxyId.ToString("D") + "\"}",
+            PayloadJson = "{\"proxyId\":\"" + proxyId.ToString("D") + "\"}",
             CreatedAt = s_now,
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5),
         };

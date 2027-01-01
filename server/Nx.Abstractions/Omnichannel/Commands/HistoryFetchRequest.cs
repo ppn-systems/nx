@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Omnichannel.Conversations;
 
-namespace Nx.Infrastructure.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Commands;
 
 /// <summary>
 /// Request JSON of a <c>LoadOlderHistory</c> connector command: ids and a timestamp only, never message text. Written by the server and

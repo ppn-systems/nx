@@ -3,16 +3,18 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
-using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
@@ -126,11 +128,9 @@ public sealed class ChannelAccountService : IChannelAccountService
                 Kind = ConnectorCommandKind.BeginLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = string.Concat(
-                    "{\"tosWarningVersion\":",
-                    QrLoginWarningVersion.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    proxyId == Guid.Empty ? string.Empty : string.Concat(",\"proxyId\":\"", proxyId.ToString("D"), "\""),
-                    "}"),
+                PayloadJson = JsonSerializer.Serialize(
+                    new BeginLoginRequest(QrLoginWarningVersion, proxyId == Guid.Empty ? null : proxyId),
+                    ConnectorCommandJsonContext.Default.BeginLoginRequest),
                 ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),
             },
             ct).ConfigureAwait(false);

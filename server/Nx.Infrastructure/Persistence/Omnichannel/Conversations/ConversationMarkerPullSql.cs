@@ -34,7 +34,7 @@ internal static class ConversationMarkerPullSql
     // $4 kind, $5 enabled, $6 mute end, $7 ReadAt (database clock), $8..$10 the Pin, Mute and ManualUnread kind values.
     // The DO UPDATE WHERE is the atomic last-writer-wins guard: a pending push of the same kind, or a marker write after
     // the read, makes the statement a no-op (no row returned, so no notification). Only the column of the changed kind is written.
-    internal const string ApplyPulled = """
+    internal const string ApplyPulled = $"""
         WITH applied AS (
             INSERT INTO omni_conversation_marker AS m (organization_id, conversation_id, pinned, muted_until, manual_unread)
             SELECT c.organization_id, c.id,
@@ -53,6 +53,6 @@ internal static class ConversationMarkerPullSql
                   SELECT 1 FROM omni_conversation_marker_push p
                   WHERE p.organization_id = $1 AND p.conversation_id = $2 AND p.kind = $4::smallint)
             RETURNING m.organization_id, m.conversation_id)
-        SELECT pg_notify('nx_omni_marker_changed', organization_id::text || ':' || conversation_id::text) FROM applied;
+        SELECT pg_notify('{NotificationChannels.MarkerChanged}', organization_id::text || ':' || conversation_id::text) FROM applied;
         """;
 }

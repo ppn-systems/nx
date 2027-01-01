@@ -532,7 +532,7 @@ public sealed class ZaloShutdownTests : IDisposable
 
         public ConnectorCommandState State(Guid id) => this.Row(id).State;
 
-        public string Result(Guid id) => this.Row(id).ResultJson;
+        public string Result(Guid id) => this.Row(id).PayloadJson;
 
         public Task<ConnectorCommandRecord> CreateConnectorCommandAsync(ConnectorCommandRecord command, CancellationToken ct = default)
             => throw new NotSupportedException();
@@ -591,7 +591,7 @@ public sealed class ZaloShutdownTests : IDisposable
         private void Set(Guid id, ConnectorCommandState state, string? result)
         {
             int index = _rows.FindIndex(r => r.Id == id);
-            _rows[index] = _rows[index] with { State = state, ResultJson = result ?? _rows[index].ResultJson };
+            _rows[index] = _rows[index] with { State = state, PayloadJson = result ?? _rows[index].PayloadJson };
         }
     }
 }

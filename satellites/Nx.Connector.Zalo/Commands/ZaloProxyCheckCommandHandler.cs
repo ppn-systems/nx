@@ -2,12 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Connector.Zalo.Commands;
 
@@ -24,33 +23,15 @@ internal sealed class ZaloProxyCheckCommandHandler
         _results = results;
     }
 
-    /// <summary>The proxy a command names; <see langword="null"/> when it names none.</summary>
-    /// <exception cref="ZaloProxyUnavailableException">The stored request cannot be read, so it is not known to name none.</exception>
-    public static Guid? ReadProxyId(string? resultJson)
-    {
-        if (string.IsNullOrEmpty(resultJson))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize(resultJson, OmnichannelPayloadJsonContext.Default.EgressProxyCommandRequest)?.ProxyId;
-        }
-        catch (JsonException)
-        {
-            throw new ZaloProxyUnavailableException();
-        }
-    }
-
     public async Task RunAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
         bool checkedProxy = _proxies is not null
-            && ReadProxyId(command.ResultJson) is { } proxyId
+            && (ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.EgressProxyCommandRequest)
+                ?? throw new ZaloProxyUnavailableException()).ProxyId is { } proxyId
             && await _proxies.CheckAsync(command.OrganizationId, proxyId, ct).ConfigureAwait(false);
         await _results.FinishAsync(
             command,
             checkedProxy ? ConnectorCommandState.Succeeded : ConnectorCommandState.Failed,
-            new ConnectorCommandResultPayload(checkedProxy ? "checked" : "failed", null, 0, null, null, checkedProxy ? null : "proxy_not_found")).ConfigureAwait(false);
+            checkedProxy ? ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Checked) : ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.ProxyNotFound)).ConfigureAwait(false);
     }
 }

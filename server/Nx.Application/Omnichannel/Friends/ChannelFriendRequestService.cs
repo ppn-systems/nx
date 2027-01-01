@@ -2,13 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.IO;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Friends;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -145,7 +144,9 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
                 Kind = ConnectorCommandKind.UndoFriendRequest,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildRequestJson(null, providerUserId, null),
+                PayloadJson = JsonSerializer.Serialize(
+                    new FriendCommandRequest(ProviderUserId: providerUserId),
+                    ConnectorCommandJsonContext.Default.FriendCommandRequest),
                 ExpiresAt = now + ChannelFriendRequestPolicy.CommandLifetime,
             },
             ct).ConfigureAwait(false);
@@ -183,7 +184,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             ConnectorCommandRecord? command = await _commands
                 .GetConnectorCommandAsync(context.OrganizationId, requestId, ct)
                 .ConfigureAwait(false);
-            displayName = ReadDisplayName(command?.ResultJson);
+            displayName = ReadDisplayName(command?.PayloadJson);
         }
 
         return new ChannelFriendRequestOutcome(OpStatus.Ok, row.Status, displayName, row.ErrorCode ?? string.Empty);
@@ -199,56 +200,22 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             ChannelFriendRequestPolicy.ExpiryGrace,
             ct);
 
-    private static string ReadDisplayName(string? resultJson)
+    private static string ReadDisplayName(string? payloadJson)
     {
-        if (string.IsNullOrEmpty(resultJson))
+        if (string.IsNullOrEmpty(payloadJson))
         {
             return string.Empty;
         }
 
         try
         {
-            using JsonDocument document = JsonDocument.Parse(resultJson);
-            if (document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("displayName", out JsonElement name)
-                && name.ValueKind == JsonValueKind.String)
-            {
-                return name.GetString() ?? string.Empty;
-            }
+            return JsonSerializer.Deserialize(payloadJson, ConnectorCommandJsonContext.Default.FriendCommandResultPayload)?.DisplayName ?? string.Empty;
         }
         catch (JsonException)
         {
             // An unreadable result simply has no display name.
+            return string.Empty;
         }
-
-        return string.Empty;
-    }
-
-    private static string BuildRequestJson(string? phone, string? providerUserId, string? greeting)
-    {
-        using MemoryStream buffer = new();
-        using (Utf8JsonWriter writer = new(buffer))
-        {
-            writer.WriteStartObject();
-            if (phone is not null)
-            {
-                writer.WriteString("phone", phone);
-            }
-
-            if (providerUserId is not null)
-            {
-                writer.WriteString("providerUserId", providerUserId);
-            }
-
-            if (greeting is not null)
-            {
-                writer.WriteString("greeting", greeting);
-            }
-
-            writer.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
     }
 
     private ChannelFriendRequestStarted Refuse(RequestContext context, OpStatus status, ChannelFriendRequestRefusal refusal)
@@ -448,7 +415,9 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
                 Kind = kind == ChannelFriendRequestKind.Lookup ? ConnectorCommandKind.FindUserByPhone : ConnectorCommandKind.SendFriendRequest,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildRequestJson(phoneDigits, providerUserId, greeting),
+                PayloadJson = JsonSerializer.Serialize(
+                    new FriendCommandRequest(phoneDigits, providerUserId, greeting),
+                    ConnectorCommandJsonContext.Default.FriendCommandRequest),
                 ExpiresAt = now + ChannelFriendRequestPolicy.CommandLifetime,
             },
             ct).ConfigureAwait(false);

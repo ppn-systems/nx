@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Inbound;
@@ -17,7 +18,6 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Polls;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
@@ -84,16 +84,16 @@ internal sealed class ZaloPollReadCommandHandler
         ArgumentNullException.ThrowIfNull(command);
         if (command.ExpiresAt <= _time.GetUtcNow())
         {
-            await this.FinishAsync(command, ConnectorCommandState.Expired, "failed", "expired").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Expired, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.Expired).ConfigureAwait(false);
             return;
         }
 
-        PollReadRequest? request = ParseRequest(command.ResultJson);
+        PollReadRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.PollReadRequest);
         if (request is not { ProviderPollId: > 0, Seq: > 0 }
             || request.ConversationId == Guid.Empty
             || command.ChannelAccountId is not { } accountId)
         {
-            await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "invalid_request").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.InvalidRequest).ConfigureAwait(false);
             return;
         }
 
@@ -103,7 +103,7 @@ internal sealed class ZaloPollReadCommandHandler
         DateTimeOffset latestStart = command.ExpiresAt - _callTimeout;
         if (!await ZaloPollTurns.WaitAsync(turn, latestStart, _time, ct).ConfigureAwait(false))
         {
-            await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "account_busy").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandStatuses.Throttled, ConnectorCommandReasons.AccountBusy).ConfigureAwait(false);
             return;
         }
 
@@ -112,7 +112,7 @@ internal sealed class ZaloPollReadCommandHandler
             TimeSpan pause = turn.NextStart - _time.GetUtcNow();
             if (_throttle.IsBlocked(accountId, _time.GetUtcNow(), out _))
             {
-                await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "account_paused").ConfigureAwait(false);
+                await this.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandStatuses.Throttled, ConnectorCommandReasons.AccountPaused).ConfigureAwait(false);
                 return;
             }
 
@@ -120,7 +120,7 @@ internal sealed class ZaloPollReadCommandHandler
             {
                 if (_time.GetUtcNow() + pause > latestStart)
                 {
-                    await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "account_busy").ConfigureAwait(false);
+                    await this.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandStatuses.Throttled, ConnectorCommandReasons.AccountBusy).ConfigureAwait(false);
                     return;
                 }
 
@@ -130,7 +130,7 @@ internal sealed class ZaloPollReadCommandHandler
             ZaloSession? session = _sessions?.GetSession(accountId);
             if (session is null)
             {
-                await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "account_not_active").ConfigureAwait(false);
+                await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.AccountNotActive).ConfigureAwait(false);
                 return;
             }
 
@@ -142,7 +142,7 @@ internal sealed class ZaloPollReadCommandHandler
             }
             catch (Exception) when (ct.IsCancellationRequested)
             {
-                await _results.TryFinishStoppedAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "stopped"), _time, ct)
+                await _results.TryFinishStoppedAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.Stopped), _time, ct)
                     .ConfigureAwait(false);
             }
         }
@@ -174,25 +174,25 @@ internal sealed class ZaloPollReadCommandHandler
             if (ZaloAccountThrottle.LooksLikeBlock(ex))
             {
                 _ = _throttle.RegisterBlock(accountId, _time.GetUtcNow());
-                await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "provider_throttled").ConfigureAwait(false);
+                await this.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandStatuses.Throttled, ConnectorCommandReasons.ProviderThrottled).ConfigureAwait(false);
                 return;
             }
 
             _logger.CommandProviderFailed(ErrorDescription.Of(ex), command.Id);
-            await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "provider_error").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.ProviderError).ConfigureAwait(false);
             return;
         }
 
         _throttle.Clear(accountId);
         if (ToSnapshot(detail, request.ProviderPollId, session.Uid, started) is not { } snapshot)
         {
-            await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "unusable_answer").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.UnusableAnswer).ConfigureAwait(false);
             return;
         }
 
         // False for a poll that was recalled meanwhile or that a later read already filled: there is nothing to tell then.
         _ = await _polls.ApplySnapshotAsync(command.OrganizationId, request.ConversationId, request.Seq, snapshot, ct).ConfigureAwait(false);
-        await this.FinishAsync(command, ConnectorCommandState.Succeeded, "ok", null).ConfigureAwait(false);
+        await this.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandStatuses.Ok, null).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -257,18 +257,6 @@ internal sealed class ZaloPollReadCommandHandler
 
         long milliseconds = value < FirstMillisecondTime ? value * 1000 : value;
         return milliseconds <= LastMillisecondTime ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds) : null;
-    }
-
-    private static PollReadRequest? ParseRequest(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.PollReadRequest);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private Task FinishAsync(ConnectorCommandRecord command, ConnectorCommandState state, string status, string? reason)
