@@ -155,7 +155,7 @@ internal static class DeadMemberAllowList
         ["Nx.UI.Core.Rooms.RoomInvitationItem.InviterMemberId"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
         ["Nx.UI.Core.Rooms.RoomInvitationItem.MemberCount"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
         ["Nx.UI.Core.Rooms.RoomInvitationItem.RoomId"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
-        ["Nx.UI.Storage.LocalStore.DiskLocalWorkspaceStore.CheckpointCount"] = "How many checkpoints the store ran; the store tests check when removed text leaves the disk by it.",
+        ["Nx.UI.Storage.LocalStore.LocalWorkspaceStore.CheckpointCount"] = "How many checkpoints the store ran; the store tests check when removed text leaves the disk by it.",
         ["Nx.UI.Storage.LocalStore.ScopeKeys.ScopeKeyUnavailableException.IsPermanent"] = "Says whether a retry can help; the key store tests check the distinction.",
         ["Nx.UI.ViewModels.Onboarding.ChooseServerViewModel.PinnedHostKey"] = "The pinned server (D2); tests check which host is pinned through it.",
         ["Nx.UI.ViewModels.Onboarding.ChooseServerViewModel.TofuPromptHostKey"] = "The server being confirmed (D2); tests check the prompt through it.",

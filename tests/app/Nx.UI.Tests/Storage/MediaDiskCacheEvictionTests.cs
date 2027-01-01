@@ -175,7 +175,7 @@ public sealed class MediaDiskCacheEvictionTests : IDisposable
         string[] wipes = [.. names.Where(static n => s_wipeWords.Any(word => n.Contains(word, StringComparison.Ordinal)))];
         Assert.Equal([nameof(MediaDiskCache.ClearAll)], wipes);
         // The local store is the other caller: a new store knows nothing of what is cached, so it empties its account once.
-        Assert.Equal(["LocalStorageUsageService.cs", "DiskLocalWorkspaceStore.cs"], FilesContaining($"{nameof(MediaDiskCache)}.{nameof(MediaDiskCache.ClearAll)}("));
+        Assert.Equal(["LocalStorageUsageService.cs", "LocalWorkspaceStore.cs"], FilesContaining($"{nameof(MediaDiskCache)}.{nameof(MediaDiskCache.ClearAll)}("));
 
         MediaDiskCache first = this.NewCache();
         Guid id = Guid.CreateVersion7();

@@ -28,12 +28,12 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
 
     private readonly TestDisk _disk = new();
 
-    private DiskLocalWorkspaceStore? _store;
+    private LocalWorkspaceStore? _store;
 
     private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public async Task InitializeAsync()
-        => this._store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, null, null, _disk.Settings).ConfigureAwait(true);
+        => this._store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath, null, null, _disk.Settings).ConfigureAwait(true);
 
     public async Task DisposeAsync()
     {
@@ -48,7 +48,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_Contiguous_StoresMessageAndAdvancesCursor()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "five");
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
@@ -64,7 +64,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_Gap_StoresMessageButKeepsCursor()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 2).ConfigureAwait(true);
 
@@ -78,7 +78,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_OlderThanCursor_NeverMovesCursorBackwards()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
 
@@ -91,7 +91,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_UpsertFails_CursorDoesNotAdvance()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         await _disk.FillAsync(store).ConfigureAwait(true);
@@ -107,7 +107,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_CursorWriteFails_RollsBackTheMessage()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         await _disk.RefuseAsync(store).ConfigureAwait(true);
@@ -123,7 +123,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_OneCall_WritesMessageAndCursorRowsOnly()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         StoreProbe.RowCounter messages = new();
@@ -140,7 +140,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_SameContractOnInMemoryStore()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             Guid room = Guid.NewGuid();

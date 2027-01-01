@@ -52,24 +52,24 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         _temp.Dispose();
     }
 
-    private async Task<DiskLocalWorkspaceStore> OpenStoreAsync(TimeProvider? time = null)
+    private async Task<LocalWorkspaceStore> OpenStoreAsync(TimeProvider? time = null)
     {
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, time).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath, time).ConfigureAwait(true);
         this._stores.Add(store);
         return store;
     }
 
-    private DiskLocalWorkspaceStore NewMemoryStore(TimeProvider? time = null)
+    private LocalWorkspaceStore NewMemoryStore(TimeProvider? time = null)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(time: time);
+        LocalWorkspaceStore store = MemoryStore.Open(time: time);
         this._stores.Add(store);
         return store;
     }
 
     [Fact]
-    public async Task OpenAsync_CreatesTheStoreFolder()
+    public async Task OpenOnDiskAsync_CreatesTheStoreFolder()
     {
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
 
         Assert.True(File.Exists(Path.Combine(this.DbPath, "db.vault")) || File.Exists(Path.Combine(this.DbPath, "db.lock")));
         Assert.Equal(ScopeKey, store.ScopeKey);
@@ -90,7 +90,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task Rooms_RoundTrip_OrderedByLastActivityDesc_AndAvatarBytesNotPersisted()
     {
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         ConversationRoomItem older = Room("older", s_t0);
         ConversationRoomItem newer = Room("newer", s_t0.AddMinutes(5)) with { AvatarBytes = [1, 2, 3], UnreadCount = 4 };
         await store.ReplaceRoomListAsync([older, newer]).ConfigureAwait(true);
@@ -121,7 +121,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task LoadMessagesAsync_ReturnsNewestLimitAscending_AndSkipsExpired()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         List<StoredMessage> rows = [];
         for (int seq = 1; seq <= 10; seq++)
@@ -146,7 +146,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task SavedAttachmentPaths_RoundTrip()
     {
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         Guid message = Guid.NewGuid();
         await store.SetSavedAttachmentPathAsync(message, "/tmp/a.png").ConfigureAwait(true);
         await store.SetSavedAttachmentPathAsync(message, "/tmp/b.png").ConfigureAwait(true);
@@ -165,7 +165,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         ConversationMemberItem memberItem = new() { MemberId = member, DisplayName = "An" };
         RoomDraftState draft = new("hello", new QuoteReplyPreview(message, "Binh", "snippet"), ComposerMode.PublicReply);
 
-        DiskLocalWorkspaceStore first = await this.OpenStoreAsync().ConfigureAwait(true);
+        LocalWorkspaceStore first = await this.OpenStoreAsync().ConfigureAwait(true);
         await first.UpsertRoomAsync(roomItem).ConfigureAwait(true);
         await first.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, "hi") with { MessageId = message }, 3)]).ConfigureAwait(true);
         await first.ReplaceMembersAsync(room, [memberItem]).ConfigureAwait(true);
@@ -175,7 +175,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         await first.SeedCursorAsync(room, 42).ConfigureAwait(true);
         await first.DisposeAsync().ConfigureAwait(true);
 
-        DiskLocalWorkspaceStore second = await this.OpenStoreAsync().ConfigureAwait(true);
+        LocalWorkspaceStore second = await this.OpenStoreAsync().ConfigureAwait(true);
         ConversationRoomItem loadedRoom = Assert.Single(await second.LoadRoomsAsync().ConfigureAwait(true));
         Assert.Equal(roomItem with { AssigneeMemberIds = [] }, loadedRoom with { AssigneeMemberIds = [] });
         Assert.Empty(loadedRoom.AssigneeMemberIds);
@@ -199,8 +199,8 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         }
 
         // The engine restricts permissions where it encrypts, which is the only way the app opens a store.
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
-            .OpenAsync(ScopeKey, this.DbPath, databaseKey: System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore
+            .OpenOnDiskAsync(ScopeKey, this.DbPath, databaseKey: System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ConfigureAwait(true);
         this._stores.Add(store);
         await store.SeedCursorAsync(Guid.NewGuid(), 1).ConfigureAwait(true);
 
@@ -219,7 +219,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task LoadMessages_ReturnsOnlyTheNewestRowsOfTheRoom()
     {
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         List<ConversationRoomItem> rooms = [.. Enumerable.Range(0, 3).Select(i => Room("room" + i, s_t0.AddMinutes(i)))];
         await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
         foreach (ConversationRoomItem room in rooms)
@@ -241,7 +241,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Trait("Category", "Perf")]
     public async Task WarmLoad_200Rooms_200Messages_CompletesWithinGenerousBudget()
     {
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         List<ConversationRoomItem> rooms = [.. Enumerable.Range(0, 200).Select(i => Room("room" + i, s_t0.AddMinutes(i)))];
         await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
         Guid roomId = rooms[0].RoomId;
@@ -274,7 +274,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task AttachmentImageBytes_AreNotPersisted()
     {
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         ChatMessageItem withImage = Message(room, 1, "pic") with
         {
@@ -369,7 +369,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNull()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore store = this.NewMemoryStore(time);
+        LocalWorkspaceStore store = this.NewMemoryStore(time);
         Guid room = Guid.NewGuid();
         Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
 
@@ -382,7 +382,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull()
     {
-        DiskLocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
+        LocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (0, 0), (0, 0)).ConfigureAwait(true);
         Assert.Equal(0L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
@@ -392,7 +392,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore store = this.NewMemoryStore(time);
+        LocalWorkspaceStore store = this.NewMemoryStore(time);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (9, expired), (5, 0)).ConfigureAwait(true);
@@ -406,7 +406,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak()
     {
-        DiskLocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
+        LocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
         Guid a = Guid.NewGuid();
         Guid b = Guid.NewGuid();
         await SeedAsync(store, a, (4, 0)).ConfigureAwait(true);
@@ -418,7 +418,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore store = this.NewMemoryStore(time);
+        LocalWorkspaceStore store = this.NewMemoryStore(time);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         Guid empty = Guid.NewGuid();

@@ -41,7 +41,7 @@ public sealed class SocketWorkspacePollTests
     public async Task APushedState_IsKeptInTheMessage_WithoutMovingTheCursorOrLosingTheChoice()
     {
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> timeline, out Action<ChatPollPush> polls);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             SocketWorkspaceSession session = CreateSession(socket, store);
@@ -81,7 +81,7 @@ public sealed class SocketWorkspacePollTests
     public async Task VoteCloseReadAndList_GoToTheSocket_AndTheAnswersComeBack()
     {
         ISocketSession socket = CreateSocket(out _, out _);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         Guid voter = Guid.CreateVersion7();
         Guid after = Guid.CreateVersion7();
         _ = socket.Polls.VoteAsync(s_room, s_message, 2, Arg.Any<CancellationToken>())
@@ -123,7 +123,7 @@ public sealed class SocketWorkspacePollTests
     public async Task Create_SendsEveryField_AndShowsTheMessageTheServerMade()
     {
         ISocketSession socket = CreateSocket(out _, out _);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         Guid clientMessageId = Guid.CreateVersion7();
         DateTimeOffset end = new(2026, 12, 30, 8, 0, 0, TimeSpan.Zero);
         _ = socket.Polls.CreatePollAsync(
@@ -159,7 +159,7 @@ public sealed class SocketWorkspacePollTests
     [InlineData(true)]
     public async Task AStoredSnapshot_WithoutAMaskOrWithAnOlderPoll_KeepsWhatIsHeld(bool older)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             StoredMessage held = WorkspaceModelMapper.MapStoredMessage(Asking(Poll(4, 1, 1, 0)), s_me, "Tôi", new LocalizationService());

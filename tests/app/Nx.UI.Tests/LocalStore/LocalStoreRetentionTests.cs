@@ -26,7 +26,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
 
     private readonly TempFolder _temp = new("nx-ws-");
 
-    private readonly List<DiskLocalWorkspaceStore> _stores = [];
+    private readonly List<LocalWorkspaceStore> _stores = [];
 
     private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
@@ -34,7 +34,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        foreach (DiskLocalWorkspaceStore store in this._stores)
+        foreach (LocalWorkspaceStore store in this._stores)
         {
             await store.DisposeAsync().ConfigureAwait(true);
         }
@@ -46,7 +46,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
     public async Task Characterization_ExpiredRowsAreHiddenAndPurged()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         await store.UpsertMessagesAsync(room,
         [
@@ -66,7 +66,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
     public async Task Purge_DeletesExpiredRowsAndTheirSavedAttachments_KeepsOthers()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         long now = s_t0.ToUnixTimeMilliseconds();
         StoredMessage[] rows =
@@ -92,10 +92,10 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task OpenAsync_PurgesExpiredRowsAlreadyOnDisk()
+    public async Task OpenOnDiskAsync_PurgesExpiredRowsAlreadyOnDisk()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore first = await this.OpenStoreAsync(time).ConfigureAwait(true);
+        LocalWorkspaceStore first = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         await first.UpsertMessagesAsync(room,
         [
@@ -107,7 +107,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         await first.DisposeAsync().ConfigureAwait(true);
 
         time.Advance(TimeSpan.FromHours(1));
-        DiskLocalWorkspaceStore second = await this.OpenStoreAsync(time).ConfigureAwait(true);
+        LocalWorkspaceStore second = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Assert.Equal(1, await CountAsync<MessageRow>(second).ConfigureAwait(true));
     }
 
@@ -115,7 +115,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
     public async Task Cadence_PurgesAfterWriteOnlyOncePerInterval()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         long t0 = s_t0.ToUnixTimeMilliseconds();
 
@@ -144,7 +144,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
     public async Task Purge_BatchBounded_ContinuesOnNextWrite()
     {
         FakeTimeProvider time = new(s_t0);
-        DiskLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         long future = s_t0.AddHours(1).ToUnixTimeMilliseconds();
         List<StoredMessage> rows = [.. Enumerable.Range(1, 5001).Select(i => new StoredMessage(Message(room, i, "m").EndingAt(future), i))];
@@ -163,7 +163,7 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         const string Marker = "Expired-Secret-Body-9f3a";
         FakeTimeProvider time = new(s_t0);
         byte[] key = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, time, key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath, time, key).ConfigureAwait(true);
         this._stores.Add(store);
         Guid room = Guid.NewGuid();
         await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, Marker).EndingAt(s_t0.AddMinutes(1).ToUnixTimeMilliseconds()), 1)]).ConfigureAwait(true);
@@ -179,13 +179,13 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
     }
 
     /// <summary>Moves past the purge interval and writes nothing, which runs the purge a write runs.</summary>
-    private static async Task PurgeByWritingAsync(DiskLocalWorkspaceStore store, FakeTimeProvider time, Guid room)
+    private static async Task PurgeByWritingAsync(LocalWorkspaceStore store, FakeTimeProvider time, Guid room)
     {
         time.Advance(TimeSpan.FromMinutes(16));
         await store.UpsertMessagesAsync(room, []).ConfigureAwait(true);
     }
 
-    private static async Task<int> CountAsync<TRow>(DiskLocalWorkspaceStore store)
+    private static async Task<int> CountAsync<TRow>(LocalWorkspaceStore store)
         where TRow : struct, Nalix.Database.Abstractions.Schema.IKeyedTableRow<TRow, Guid>
         => (await StoreProbe.RowsAsync<TRow>(store).ConfigureAwait(true)).Count;
 
@@ -200,9 +200,9 @@ public sealed class LocalStoreRetentionTests : IAsyncLifetime
         CreatedAtUtc = s_t0,
     };
 
-    private async Task<DiskLocalWorkspaceStore> OpenStoreAsync(TimeProvider? time = null)
+    private async Task<LocalWorkspaceStore> OpenStoreAsync(TimeProvider? time = null)
     {
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, time).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath, time).ConfigureAwait(true);
         this._stores.Add(store);
         return store;
     }

@@ -31,7 +31,7 @@ public sealed class StoreFixtureTests : IDisposable
             await ZipFile.ExtractToDirectoryAsync(zip, _folder.Path_).ConfigureAwait(true);
         }
 
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             Assert.Equal("Invented room", Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).Title);
