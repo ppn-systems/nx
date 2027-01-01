@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
-using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Identifiers;
 using Nx.Satellites.Media;
@@ -35,7 +34,6 @@ internal sealed class ZaloOutboundDelivery
         TimeSpan minInterval,
         ILogger logger,
         IMediaBlobStore? blobs = null,
-        long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes,
         TimeSpan? callTimeout = null,
         Func<Guid, bool>? mayDeliver = null,
         Action<Guid>? proxyRefused = null)
@@ -50,7 +48,7 @@ internal sealed class ZaloOutboundDelivery
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         OutboundJobLedger ledger = new(jobs, time, logger);
-        ZaloMessageSender sender = new(jobs, actions, states, accounts, media, sessions, api, ledger, time, minInterval, logger, blobs, maxMediaBytes, callTimeout, proxyRefused);
+        ZaloMessageSender sender = new(jobs, actions, states, accounts, media, sessions, api, ledger, time, minInterval, logger, blobs, callTimeout, proxyRefused);
         _loop = new OutboundDeliveryLoop(jobs, sender, ledger, logger, mayDeliver);
     }
 

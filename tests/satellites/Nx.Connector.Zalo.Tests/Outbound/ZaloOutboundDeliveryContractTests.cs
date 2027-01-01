@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
@@ -15,6 +16,7 @@ using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Messaging;
+using Nx.Satellites.Media;
 using Nx.Satellites.Runtime.Outbound;
 using Nx.Satellites.Runtime.Ports;
 using Nx.Satellites.TestDoubles;
@@ -32,7 +34,7 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
         return new Harness((RecordingOutboundJobStore)jobs, time, logger);
     }
 
-    private sealed class Harness : IOutboundAdapterHarness
+    internal sealed class Harness : IOutboundAdapterHarness
     {
         private const string Marker = "BODY-MARKER-d41d8cd9";
 
@@ -41,21 +43,27 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
         private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
         private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
 
-        public Harness(RecordingOutboundJobStore store, TimeProvider time, ILogger logger)
+        private readonly bool _sendsFile;
+
+        public Harness(RecordingOutboundJobStore store, TimeProvider time, ILogger logger, OutboundAttachment? attachment = null, IMediaBlobStore? blobs = null)
         {
             _store = store;
+            _sendsFile = attachment is not null;
+            IMediaObjectStore media = Substitute.For<IMediaObjectStore>();
+            _ = media.GetOutboundAttachmentAsync(store.Organization, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(attachment);
             this.Sender = new ZaloMessageSender(
                 store,
                 Substitute.For<IReactionJobStore>(),
                 Substitute.For<IChannelMessageStateStore>(),
                 _accounts,
-                Substitute.For<IMediaObjectStore>(),
+                media,
                 _sessions,
                 _api,
                 new OutboundJobLedger(store, time, logger),
                 time,
                 TimeSpan.Zero,
-                logger);
+                logger,
+                blobs);
         }
 
         public IMessageSender Sender { get; }
@@ -123,10 +131,20 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
                 ConversationId = Guid.CreateVersion7(),
                 MessageId = Guid.CreateVersion7(),
                 State = OutboundJobState.Sending,
-                Attempts = OutboundDeliveryPolicy.MaxAttempts,
+                Attempts = _sendsFile ? 1 : OutboundDeliveryPolicy.MaxAttempts,
             };
-            _store.Seed(job, new OutboundDispatch(_store.AccountId, job.MessageId, "thread-9", Marker, null));
+            _store.Seed(job, new OutboundDispatch(_store.AccountId, job.MessageId, "thread-9", _sendsFile ? string.Empty : Marker, _sendsFile ? Guid.CreateVersion7() : null));
             return Task.CompletedTask;
         }
+    }
+}
+
+/// <summary>The refused files of the Zalo personal adapter.</summary>
+public sealed class ZaloOutboundAttachmentContractTests : OutboundAttachmentContractTests
+{
+    protected override IOutboundAdapterHarness CreateHarness(IOutboundJobStore jobs, TimeProvider time, OutboundAttachment attachment, IMediaBlobStore blobs)
+    {
+        ArgumentNullException.ThrowIfNull(jobs);
+        return new ZaloOutboundDeliveryContractTests.Harness((RecordingOutboundJobStore)jobs, time, NullLogger.Instance, attachment, blobs);
     }
 }
