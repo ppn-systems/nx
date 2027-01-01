@@ -96,7 +96,7 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
 
         if (name is null)
         {
-            _memberDirectory.Want(sender);
+            _memberDirectory.RequestName(sender);
             return room;
         }
 
@@ -149,7 +149,7 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
         Task remembered = _memberDirectory.HydrateAsync();
         if (remembered.IsCompleted)
         {
-            _memberDirectory.Want(peer);
+            _memberDirectory.RequestName(peer);
         }
         else
         {
@@ -159,7 +159,7 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
         static async Task WantAfterAsync(MemberDirectoryService directory, Task remembered, Guid peer)
         {
             await remembered.ConfigureAwait(false);
-            directory.Want(peer);
+            directory.RequestName(peer);
         }
     }
 
@@ -219,7 +219,7 @@ public sealed partial class SocketWorkspaceSession : IMemberNameWorkspaceSession
             }
         }
 
-        Task running = _memberDirectory.WantAll(senders);
+        Task running = _memberDirectory.RequestNamesAsync(senders);
         if (waitBriefly && !running.IsCompleted)
         {
             _ = await Task.WhenAny(running, Task.Delay(s_nameWait, _time, ct)).ConfigureAwait(false);

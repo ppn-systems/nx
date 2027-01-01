@@ -476,7 +476,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (locked)
         {
             // A read under way does not put rows behind the lock; it is asked again afterwards.
-            if (_open && this.Buckets.Any(static b => b.Reading))
+            if (_open && this.Buckets.Any(static b => b.IsReading))
             {
                 _generation++;
                 _readAfterLock = true;
@@ -736,13 +736,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private async Task LoadMoreOfAsync(CustomerColumnViewModel bucket)
     {
         // After a failure only a retry asks again, or every layout pass would.
-        if (!_open || bucket.Reading || bucket.LoadingMore || bucket.Next is null || bucket.Failure is not null
+        if (!_open || bucket.IsReading || bucket.IsLoadingMore || bucket.Next is null || bucket.Failure is not null
             || !this.Buckets.Contains(bucket))
         {
             return;
         }
 
-        bucket.LoadingMore = true;
+        bucket.IsLoadingMore = true;
         int generation = _generation;
         long since = _pushSequence;
         CustomerListPage page = await this.ReadPageAsync(bucket.StageId, bucket.Next).ConfigureAwait(true);
@@ -751,7 +751,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        bucket.LoadingMore = false;
+        bucket.IsLoadingMore = false;
         if (page.Status != OpStatus.Ok)
         {
             bucket.Failure = page.Status;
@@ -1218,7 +1218,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerColumnViewModel? home = this.IsBoard
             ? this.Columns.FirstOrDefault(c => c.StageId == deal.StageId)
             : _scope == Guid.Empty || pipeline == _scope ? _list : null;
-        if (home is { Loaded: true })
+        if (home is { IsLoaded: true })
         {
             _ = _stale.Add(home);
         }
@@ -1228,9 +1228,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         CustomerColumnViewModel[] stale = [.. _stale.Where(this.Buckets.Contains)];
         _stale.Clear();
-        foreach (CustomerColumnViewModel bucket in stale.Where(static b => !b.Reading))
+        foreach (CustomerColumnViewModel bucket in stale.Where(static b => !b.IsReading))
         {
-            bucket.Reading = true;
+            bucket.IsReading = true;
             _ = this.ReadBucketAsync(bucket, _generation, _pushSequence, keepTail: true, atLeast: 0);
         }
 
@@ -1546,7 +1546,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                 : _totals.Stages.FirstOrDefault(s => s.StageId == column.StageId)?.OpenDeals ?? 0;
             column.CountText = total is { } n
                 ? n.ToString(CultureInfo.CurrentCulture)
-                : column.Loaded
+                : column.IsLoaded
                     ? column.Rows.Count.ToString(CultureInfo.CurrentCulture) + (column.Next is null ? string.Empty : "+")
                     : string.Empty;
             column.AccessibleName = column.CountText.Length == 0
@@ -1590,7 +1590,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                 count = _totals.All - _totals.Stages.Sum(static s => s.OpenDeals);
             }
             else if (this.IsBoard && _filter != CustomerListFilter.WithoutFollowUp
-                && this.Columns.Count > 0 && this.Columns.All(static c => c.Loaded && c.Next is null))
+                && this.Columns.Count > 0 && this.Columns.All(static c => c.IsLoaded && c.Next is null))
             {
                 count = (_filter == CustomerListFilter.Overdue ? _totals.Overdue : _totals.Today)
                     - this.Columns.Sum(static c => c.Rows.Count);
@@ -1612,9 +1612,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerColumnViewModel[] buckets = [.. this.Buckets];
         foreach (CustomerColumnViewModel bucket in buckets)
         {
-            bucket.Reading = true;
-            bucket.LoadingMore = false;
-            if (!bucket.Loaded)
+            bucket.IsReading = true;
+            bucket.IsLoadingMore = false;
+            if (!bucket.IsLoaded)
             {
                 bucket.Screen.Begin();
             }
@@ -1646,7 +1646,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        bucket.Reading = false;
+        bucket.IsReading = false;
         if (page.Status != OpStatus.Ok)
         {
             bucket.Failure = page.Status;
@@ -1656,7 +1656,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         bucket.Failure = null;
-        bucket.Loaded = true;
+        bucket.IsLoaded = true;
         this.Land(bucket, page with { Customers = read }, since, keepTail);
         bucket.Screen.End();
     }
@@ -2183,12 +2183,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         else
         {
             bool retired = _byContact.Values.Any(r => r.Deal is { } deal && _stages.Retired.Contains(deal.StageId));
-            int columns = this.Columns.Count(static c => c.Loaded);
+            int columns = this.Columns.Count(static c => c.IsLoaded);
             this.BuildColumns();
 
             // Archiving a step or a pipeline moves its open deals, and no push says so for each of them. A new step is
             // read too.
-            if (_open && (retired || this.Columns.Count(static c => c.Loaded) < this.Columns.Count))
+            if (_open && (retired || this.Columns.Count(static c => c.IsLoaded) < this.Columns.Count))
             {
                 _ = this.RefreshAsync(keepTail: true);
             }
@@ -2347,8 +2347,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         bool none = buckets.All(static b => b.Rows.Count == 0);
         // Without any pipeline the board has no column to load, and no row its step: that is said, with the retry.
         OpStatus? failure = buckets.Select(static b => b.Failure).FirstOrDefault(static f => f is not null) ?? _stages.Failure;
-        bool reading = buckets.Any(static b => b.Reading || b.LoadingMore);
-        bool loaded = buckets.Length > 0 && buckets.All(static b => b.Loaded);
+        bool reading = buckets.Any(static b => b.IsReading || b.IsLoadingMore);
+        bool loaded = buckets.Length > 0 && buckets.All(static b => b.IsLoaded);
         this.IsRefused = failure == OpStatus.Forbidden;
         this.IsOffline = failure is not null && !this.IsRefused;
         // The board has no column until the pipelines are read.

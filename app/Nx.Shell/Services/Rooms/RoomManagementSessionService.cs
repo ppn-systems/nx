@@ -79,18 +79,18 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     {
         ArgumentNullException.ThrowIfNull(memberIds);
         Guid[] raw = memberIds.Count == 0 ? [] : [.. memberIds];
-        return Refusable(() => _rooms.AddRoomMembersAsync(roomId, raw, ct));
+        return RefusableAsync(() => _rooms.AddRoomMembersAsync(roomId, raw, ct));
     }
 
     public Task<OpStatus> RemoveRoomMemberAsync(Guid roomId, Guid targetMemberId, CancellationToken ct = default)
-        => Refusable(() => _rooms.RemoveRoomMemberAsync(roomId, targetMemberId, ct));
+        => RefusableAsync(() => _rooms.RemoveRoomMemberAsync(roomId, targetMemberId, ct));
 
     public Task<OpStatus> SetRoomMemberRoleAsync(
         Guid roomId,
         Guid targetMemberId,
         RoomMemberRole role,
         CancellationToken ct = default)
-        => Refusable(() => _rooms.SetRoomMemberRoleAsync(roomId, targetMemberId, role, ct));
+        => RefusableAsync(() => _rooms.SetRoomMemberRoleAsync(roomId, targetMemberId, role, ct));
 
     public Task<OpStatus> UpdateRoomProfileAsync(
         Guid roomId,
@@ -122,10 +122,10 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
             ct);
 
     public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
-        => Refusable(() => _rooms.LeaveRoomAsync(roomId, ct));
+        => RefusableAsync(() => _rooms.LeaveRoomAsync(roomId, ct));
 
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
-        => Refusable(() => _rooms.DeleteRoomAsync(roomId, ct));
+        => RefusableAsync(() => _rooms.DeleteRoomAsync(roomId, ct));
 
     /// <inheritdoc />
     /// <remarks>Never raised here: the composite workspace session raises this event.</remarks>
@@ -159,7 +159,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 
     public async Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
     {
-        OpStatus status = await Refusable(() => _rooms.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct)).ConfigureAwait(false);
+        OpStatus status = await RefusableAsync(() => _rooms.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct)).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await this.RemoveClearedAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
@@ -170,7 +170,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 
     public async Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
     {
-        OpStatus status = await Refusable(() => _rooms.ClearRoomHistoryForEveryoneAsync(roomId, upToRoomSeq, ct)).ConfigureAwait(false);
+        OpStatus status = await RefusableAsync(() => _rooms.ClearRoomHistoryForEveryoneAsync(roomId, upToRoomSeq, ct)).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await this.RemoveClearedAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
@@ -200,7 +200,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
             return OpStatus.Ok;
         }
 
-        OpStatus status = await Refusable(() => _messages.HideMessageForMeAsync(roomId, messageId, ct)).ConfigureAwait(false);
+        OpStatus status = await RefusableAsync(() => _messages.HideMessageForMeAsync(roomId, messageId, ct)).ConfigureAwait(false);
         if (status == OpStatus.Ok)
         {
             await _store.DeleteMessageAsync(roomId, messageId, ct).ConfigureAwait(false);
@@ -210,7 +210,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     }
 
     public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
-        => Refusable(() => _messages.SetMessagePinnedAsync(roomId, messageId, isPinned, ct));
+        => RefusableAsync(() => _messages.SetMessagePinnedAsync(roomId, messageId, isPinned, ct));
 
     public Task<MessageSearchPage> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
         => _search.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
@@ -305,7 +305,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     }
 
     public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
-        => Refusable(() => _rooms.DeleteRoomBoardItemAsync(roomId, itemId, ct));
+        => RefusableAsync(() => _rooms.DeleteRoomBoardItemAsync(roomId, itemId, ct));
 
     public Task<ChatMessageItem> SendAttachmentMessageAsync(
         Guid roomId,
@@ -353,6 +353,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     }
 
     // A mutation throws for a rate limit; the member is told why, like every other refusal.
-    private static Task<OpStatus> Refusable(Func<Task<OpStatus>> call)
+    private static Task<OpStatus> RefusableAsync(Func<Task<OpStatus>> call)
         => SocketCallGuard.RefusableAsync(call, static status => status);
 }

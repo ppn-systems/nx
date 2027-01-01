@@ -465,7 +465,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
 
         if (name is null)
         {
-            _memberDirectory.Want(memberId);
+            _memberDirectory.RequestName(memberId);
         }
 
         return name;
@@ -650,7 +650,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         this.MessageReceived?.Invoke(this.WithMemberName(message));
         if (!message.IsSystem || message.IsHistoryCleared)
         {
-            _memberDirectory.Want(message.SenderId);
+            _memberDirectory.RequestName(message.SenderId);
         }
     }
 }

@@ -40,18 +40,18 @@ public abstract partial class CustomerBoardColumnViewModel : ObservableObject
     /// <summary>What stands on screen while the column is read.</summary>
     public abstract CustomerRowsScreen Waiting { get; }
 
-    internal bool Reading { get; set; }
+    internal bool IsReading { get; set; }
 
-    internal bool LoadingMore { get; set; }
+    internal bool IsLoadingMore { get; set; }
 
-    internal bool Loaded { get; set; }
+    internal bool IsLoaded { get; set; }
 
     internal OpStatus? Failure { get; set; }
 
     internal void StopReading()
     {
-        this.Reading = false;
-        this.LoadingMore = false;
+        this.IsReading = false;
+        this.IsLoadingMore = false;
     }
 }
 
@@ -81,7 +81,7 @@ public sealed class CustomerColumnViewModel : CustomerBoardColumnViewModel
     internal void Forget()
     {
         this.StopReading();
-        this.Loaded = false;
+        this.IsLoaded = false;
         this.Failure = null;
         this.Next = null;
         this.CountText = string.Empty;

@@ -107,7 +107,7 @@ public sealed class ClosedDealsColumnViewModel : CustomerBoardColumnViewModel
     internal void Forget()
     {
         this.StopReading();
-        this.Loaded = false;
+        this.IsLoaded = false;
         this.Failure = null;
         this.Next = null;
         this.CountText = string.Empty;
@@ -175,7 +175,7 @@ internal sealed class CustomerClosedDealsViewModel
         _stale.Clear();
         foreach (ClosedDealsColumnViewModel column in this.Columns)
         {
-            column.LoadingMore = false;
+            column.IsLoadingMore = false;
         }
 
         return Task.WhenAll(this.Columns.Select(c => this.ReadAsync(c, keepTail)));
@@ -298,12 +298,12 @@ internal sealed class CustomerClosedDealsViewModel
 
     public async Task LoadMoreAsync(ClosedDealsColumnViewModel column)
     {
-        if (!_open || column.Reading || column.LoadingMore || column.Next is null || column.Failure is not null)
+        if (!_open || column.IsReading || column.IsLoadingMore || column.Next is null || column.Failure is not null)
         {
             return;
         }
 
-        column.LoadingMore = true;
+        column.IsLoadingMore = true;
         int generation = _generation;
         long since = _sequence;
         ClosedDealPage page = await this.ReadPageAsync(column.Outcome, column.Next).ConfigureAwait(true);
@@ -312,7 +312,7 @@ internal sealed class CustomerClosedDealsViewModel
             return;
         }
 
-        column.LoadingMore = false;
+        column.IsLoadingMore = false;
         if (page.Status != OpStatus.Ok)
         {
             column.Failure = page.Status;
@@ -348,8 +348,8 @@ internal sealed class CustomerClosedDealsViewModel
 
     private async Task ReadAsync(ClosedDealsColumnViewModel column, bool keepTail)
     {
-        column.Reading = true;
-        if (!column.Loaded)
+        column.IsReading = true;
+        if (!column.IsLoaded)
         {
             column.Screen.Begin();
         }
@@ -362,7 +362,7 @@ internal sealed class CustomerClosedDealsViewModel
             return;
         }
 
-        column.Reading = false;
+        column.IsReading = false;
         if (page.Status != OpStatus.Ok)
         {
             column.Failure = page.Status;
@@ -372,7 +372,7 @@ internal sealed class CustomerClosedDealsViewModel
         }
 
         column.Failure = null;
-        column.Loaded = true;
+        column.IsLoaded = true;
         List<CustomerDealCardViewModel> target = this.Take(column, page.Customers, since);
         bool kept = false;
         if (keepTail && page.Next is { } next)

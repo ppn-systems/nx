@@ -101,7 +101,7 @@ internal sealed class ConversationHistorySessionService : IConversationHistoryCl
 
         if (outcome.State == ConversationHistoryLoadState.Fetching)
         {
-            return new ConversationHistoryPage(OpStatus.Ok, ConversationHistoryLoadState.Fetching, [], this.TrackFetch(roomId, outcome.CommandId));
+            return new ConversationHistoryPage(OpStatus.Ok, ConversationHistoryLoadState.Fetching, [], this.TrackFetchAsync(roomId, outcome.CommandId));
         }
 
         return outcome.State == ConversationHistoryLoadState.Throttled
@@ -136,7 +136,7 @@ internal sealed class ConversationHistorySessionService : IConversationHistoryCl
         ConversationHistoryFetchOutcome finished)
         => new(status, state, messages, Task.FromResult(finished));
 
-    private Task<ConversationHistoryFetchOutcome> TrackFetch(Guid roomId, Guid commandId)
+    private Task<ConversationHistoryFetchOutcome> TrackFetchAsync(Guid roomId, Guid commandId)
     {
         lock (_gate)
         {

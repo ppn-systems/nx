@@ -80,7 +80,7 @@ public sealed partial class MemberSearch : ObservableObject
         _results.Clear();
         _ids.Clear();
         _changed();
-        return this.Start(cursor: null, delayed: false);
+        return this.StartAsync(cursor: null, delayed: false);
     }
 
     /// <summary>Stops the running search; its answer is not applied.</summary>
@@ -106,7 +106,7 @@ public sealed partial class MemberSearch : ObservableObject
         }
 
         _query = query;
-        _ = this.Start(cursor: null, delayed: true);
+        _ = this.StartAsync(cursor: null, delayed: true);
     }
 
     /// <summary>Reads the next page; nothing happens while one is on its way, after a failure or on the last page.</summary>
@@ -114,12 +114,12 @@ public sealed partial class MemberSearch : ObservableObject
     private Task LoadMoreAsync()
         => !_open || this.IsLoading || this.HasFailed || _next is null
             ? Task.CompletedTask
-            : this.Start(_next, delayed: false);
+            : this.StartAsync(_next, delayed: false);
 
     /// <summary>Asks again for the page that failed.</summary>
     [RelayCommand]
     private Task RetryAsync()
-        => !_open || !this.HasFailed ? Task.CompletedTask : this.Start(_asked, delayed: false);
+        => !_open || !this.HasFailed ? Task.CompletedTask : this.StartAsync(_asked, delayed: false);
 
     private void Abandon()
     {
@@ -127,7 +127,7 @@ public sealed partial class MemberSearch : ObservableObject
         _inFlight = null;
     }
 
-    private Task Start(MemberSearchCursor? cursor, bool delayed)
+    private Task StartAsync(MemberSearchCursor? cursor, bool delayed)
     {
         this.Abandon();
         CancellationTokenSource current = new();

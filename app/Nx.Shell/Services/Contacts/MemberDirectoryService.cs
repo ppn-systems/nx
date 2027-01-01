@@ -225,7 +225,7 @@ internal sealed class MemberDirectoryService
     }
 
     /// <summary>A shown message has this sender: an unknown one starts one request in the background.</summary>
-    internal void Want(Guid memberId)
+    internal void RequestName(Guid memberId)
     {
         lock (_lock)
         {
@@ -245,14 +245,14 @@ internal sealed class MemberDirectoryService
     /// <summary>
     /// Wants each sender, and returns the requests that may still name one of them; completed when there are none.
     /// </summary>
-    internal Task WantAll(IReadOnlyList<Guid> memberIds)
+    internal Task RequestNamesAsync(IReadOnlyList<Guid> memberIds)
     {
         lock (_lock)
         {
             bool unknown = false;
             for (int i = 0; i < memberIds.Count; i++)
             {
-                this.Want(memberIds[i]);
+                this.RequestName(memberIds[i]);
                 unknown |= this.IsUnknownLocked(memberIds[i]);
             }
 
