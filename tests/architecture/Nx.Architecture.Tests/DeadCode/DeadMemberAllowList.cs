@@ -151,7 +151,7 @@ internal static class DeadMemberAllowList
         ["RoomInvitationItem.InviterMemberId"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
         ["RoomInvitationItem.MemberCount"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
         ["RoomInvitationItem.RoomId"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
-        ["DiskLocalWorkspaceStore.CheckpointCount"] = "How many checkpoints the store ran; the store tests check when removed text leaves the disk by it.",
+        ["LocalWorkspaceStore.CheckpointCount"] = "How many checkpoints the store ran; the store tests check when removed text leaves the disk by it.",
         ["ScopeKeyUnavailableException.IsPermanent"] = "Says whether a retry can help; the key store tests check the distinction.",
         ["ChooseServerViewModel.PinnedHostKey"] = "The pinned server (D2); tests check which host is pinned through it.",
         ["ChooseServerViewModel.TofuPromptHostKey"] = "The server being confirmed (D2); tests check the prompt through it.",

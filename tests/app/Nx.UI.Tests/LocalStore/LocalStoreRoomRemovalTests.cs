@@ -40,7 +40,7 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
         string savedFile = _temp.File("saved.txt");
         await File.WriteAllTextAsync(savedFile, "x").ConfigureAwait(true);
         Seeded seeded;
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             seeded = await SeedAsync(store, savedFile).ConfigureAwait(true);
@@ -60,7 +60,7 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
     [InlineData(true)]
     public async Task InMemory_RemovingARoom_DropsItsSavedPaths(bool byRoomListReplace)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             Seeded seeded = await SeedAsync(store, "/tmp/saved").ConfigureAwait(true);
@@ -115,7 +115,7 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
     }
 
     /// <summary>Every row of every table that has one of <paramref name="keys"/> as a column value.</summary>
-    private static async Task<List<string>> RowsMentioningAsync(DiskLocalWorkspaceStore store, List<string> keys)
+    private static async Task<List<string>> RowsMentioningAsync(LocalWorkspaceStore store, List<string> keys)
     {
         List<string> found = [];
         Find(await StoreProbe.RowsAsync<RoomRow>(store).ConfigureAwait(true), keys, found);

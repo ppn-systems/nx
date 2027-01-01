@@ -31,14 +31,14 @@ public sealed class KeptMessageStoreTests
         try
         {
             KeptMessage second = Kept(s_room, 2);
-            DiskLocalWorkspaceStore db = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+            LocalWorkspaceStore db = await LocalWorkspaceStore.OpenOnDiskAsync("0123456789abcdef", path).ConfigureAwait(true);
             await using (db.ConfigureAwait(true))
             {
                 await db.SaveKeptMessageAsync(second).ConfigureAwait(true);
                 await db.SaveKeptMessageAsync(Kept(s_room, 1)).ConfigureAwait(true);
             }
 
-            DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+            LocalWorkspaceStore reopened = await LocalWorkspaceStore.OpenOnDiskAsync("0123456789abcdef", path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {
                 await AssertStoreAsync(reopened, second).ConfigureAwait(true);
@@ -53,7 +53,7 @@ public sealed class KeptMessageStoreTests
     [Fact]
     public async Task TheMemoryStore_BehavesTheSame()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open();
+        LocalWorkspaceStore store = MemoryStore.Open();
         await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);
         KeptMessage second = Kept(s_room, 2);
         await store.SaveKeptMessageAsync(second).ConfigureAwait(true);

@@ -35,8 +35,8 @@ public sealed class StoreSweepTests : IDisposable
     {
         string signedIn = this.Seed("0123456789abcdef");
         string signedOut = this.Seed("fedcba9876543210");
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
-            .OpenAsync(StoreFolder.Scope, Path.Combine(signedIn, "store-1"), databaseKey: StoreFolder.Key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore
+            .OpenOnDiskAsync(StoreFolder.Scope, Path.Combine(signedIn, "store-1"), databaseKey: StoreFolder.Key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await StoreFolder.FillAsync(store, 3).ConfigureAwait(true);

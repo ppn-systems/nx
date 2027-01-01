@@ -37,16 +37,16 @@ internal sealed class StoreFolder : IDisposable
 
     public void Dispose() => _temp.Dispose();
 
-    public Task<DiskLocalWorkspaceStore> OpenAsync(byte[]? key, TimeProvider? time = null)
-        => DiskLocalWorkspaceStore.OpenAsync(Scope, this.Path_, time, key);
+    public Task<LocalWorkspaceStore> OpenAsync(byte[]? key, TimeProvider? time = null)
+        => LocalWorkspaceStore.OpenOnDiskAsync(Scope, this.Path_, time, key);
 
-    public Task<DiskLocalWorkspaceStore> OpenAsync(byte[]? key, LocalStoreSettings settings)
-        => DiskLocalWorkspaceStore.OpenAsync(Scope, this.Path_, key, mediaDirectory: null, settings);
+    public Task<LocalWorkspaceStore> OpenAsync(byte[]? key, LocalStoreSettings settings)
+        => LocalWorkspaceStore.OpenOnDiskAsync(Scope, this.Path_, key, mediaDirectory: null, settings);
 
     /// <summary>Opens, writes <paramref name="messages"/> messages, a draft and a kept message, and closes.</summary>
     public async Task SeedAsync(byte[]? key, int messages = 200)
     {
-        DiskLocalWorkspaceStore store = await this.OpenAsync(key).ConfigureAwait(false);
+        LocalWorkspaceStore store = await this.OpenAsync(key).ConfigureAwait(false);
         await using (store.ConfigureAwait(false))
         {
             await FillAsync(store, messages).ConfigureAwait(false);

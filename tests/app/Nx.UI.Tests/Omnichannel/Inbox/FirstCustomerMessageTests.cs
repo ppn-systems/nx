@@ -44,7 +44,7 @@ public sealed class FirstCustomerMessageTests
     [Fact]
     public async Task MessageThenConversation_IsReceivedOnceAfterTheConversation_AndCountsOnce()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = Harness(store: store);
         await using (h.ConfigureAwait(true))
         {
@@ -129,7 +129,7 @@ public sealed class FirstCustomerMessageTests
     [Fact]
     public async Task RecalledWhileWaiting_IsStoredAsRecalledAndNotReceived()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = Harness(store: store);
         await using (h.ConfigureAwait(true))
         {
@@ -151,7 +151,7 @@ public sealed class FirstCustomerMessageTests
     public async Task AMessageThatWaitedLongerThanAMinute_IsStoredAndNotReceived(int seconds, bool received)
     {
         FakeTimeProvider time = new();
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = Harness(store, time);
         await using (h.ConfigureAwait(true))
         {
@@ -172,7 +172,7 @@ public sealed class FirstCustomerMessageTests
     [InlineData("signed out")]
     public async Task WhatWaits_IsForgotten(string reason)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = Harness(store: store);
         await using (h.ConfigureAwait(true))
         {
@@ -222,7 +222,7 @@ public sealed class FirstCustomerMessageTests
     [InlineData(true)]
     public async Task ALoadOfTheList_AlsoOfTheStoredOne_ReleasesWhatWaits(bool offline)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = Harness(store: store);
         await using (h.ConfigureAwait(true))
         {
@@ -321,7 +321,7 @@ public sealed class FirstCustomerMessageTests
     [InlineData(0)]
     public async Task HistoryThatArrivesBeforeItsConversation_IsStoredAndNotReceived(long seq)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = Harness(store);
         await using (h.ConfigureAwait(true))
         {

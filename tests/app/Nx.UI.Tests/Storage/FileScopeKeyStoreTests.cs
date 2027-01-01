@@ -339,7 +339,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     {
         byte[] legacyKey = await this.WriteKeyAsync().ConfigureAwait(true);
         string dbPath = Path.Combine(_temp.Path, ScopeKey, "store-1");
-        DiskLocalWorkspaceStore db = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: legacyKey).ConfigureAwait(true);
+        LocalWorkspaceStore db = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, dbPath, databaseKey: legacyKey).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
             await db.UpsertRoomAsync(new ConversationRoomItem
@@ -363,7 +363,7 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         byte[] onDisk = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
         Assert.NotEqual(32, onDisk.Length);
         Assert.Equal(0x89, onDisk[0]);
-        DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: after).ConfigureAwait(true);
+        LocalWorkspaceStore reopened = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, dbPath, databaseKey: after).ConfigureAwait(true);
         await using (reopened.ConfigureAwait(true))
         {
             Assert.Equal(["Rewrap-Room"], (await reopened.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.Title));

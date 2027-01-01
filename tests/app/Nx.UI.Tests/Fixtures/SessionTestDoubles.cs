@@ -389,7 +389,7 @@ internal static class TestAccounts
 /// <summary>In-memory store that logs every room write into the harness log and can be told to fail it.</summary>
 internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 {
-    private readonly DiskLocalWorkspaceStore _inner = MemoryStore.Open("0123456789abcdef");
+    private readonly LocalWorkspaceStore _inner = MemoryStore.Open("0123456789abcdef");
 
     public Action<string>? Sink { get; set; }
 

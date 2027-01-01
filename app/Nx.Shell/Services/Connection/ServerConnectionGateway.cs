@@ -50,7 +50,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
     private readonly Func<string, string, ISocketSession> _socketFactory;
 
     // The stores on this device that are open now.
-    private readonly ConcurrentDictionary<DiskLocalWorkspaceStore, byte> _openStores = new();
+    private readonly ConcurrentDictionary<LocalWorkspaceStore, byte> _openStores = new();
 
     /// <summary>Initializes a new <see cref="ServerConnectionGateway"/>.</summary>
     public ServerConnectionGateway(
@@ -548,8 +548,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 key = await _scopeKeyStore.GetOrCreateDatabaseKeyAsync(scopeKey, ct).ConfigureAwait(false);
             }
 
-            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
-                .OpenAsync(scopeKey, files?.GetStoreDirectory(scopeKey), databaseKey: key, mediaDirectory: files?.GetMediaDirectory(scopeKey), ct: ct)
+            LocalWorkspaceStore store = await LocalWorkspaceStore
+                .OpenOnDiskAsync(scopeKey, files?.GetStoreDirectory(scopeKey), databaseKey: key, mediaDirectory: files?.GetMediaDirectory(scopeKey), ct: ct)
                 .ConfigureAwait(false);
             this.Follow(store);
             return new OpenedLocalData(store, lease);
@@ -557,7 +557,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // A corrupt or locked cache file must never block sign-in.
-            return new OpenedLocalData(DiskLocalWorkspaceStore.OpenInMemory(scopeKey), lease);
+            return new OpenedLocalData(LocalWorkspaceStore.OpenInMemory(scopeKey), lease);
         }
         catch
         {
@@ -573,7 +573,7 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         }
     }
 
-    private void Follow(DiskLocalWorkspaceStore store)
+    private void Follow(LocalWorkspaceStore store)
     {
         _openStores[store] = 0;
         _ = store.Closed.ContinueWith(

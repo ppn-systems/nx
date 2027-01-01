@@ -90,7 +90,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
         ChatMessageSnapshot recalled = initial[2] with { ModSeq = 5, Body = string.Empty, IsRecalled = true };
         _ = socket.Messages.SyncRoomAsync(s_room, 3, 200, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(Ok(false, edited, recalled));
 
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
         {
@@ -177,7 +177,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
         try
         {
             ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> push);
-            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             await store.SeedCursorAsync(s_room, 3).ConfigureAwait(true);
 
             SocketWorkspaceSession session = CreateSession(socket, store);
@@ -185,7 +185,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
             push(Push(Snap(6, 6, "six")));
             await session.DisposeAsync().ConfigureAwait(true);
 
-            DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            LocalWorkspaceStore reopened = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {
                 Assert.Equal(4, await reopened.GetHighestModSeqAsync(s_room).ConfigureAwait(true));
@@ -207,14 +207,14 @@ public sealed class SocketWorkspaceDeltaSyncTests
             ISocketSession socket = CreateSocket(out _);
             _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
                 .Returns(Ok(false, Snap(1, 1, "a"), Snap(2, 2, "b")));
-            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
 
             SocketWorkspaceSession session = CreateSession(socket, store);
             _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
             await session.DisposeAsync().ConfigureAwait(true);
 
             Assert.True(Directory.Exists(path));
-            DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            LocalWorkspaceStore reopened = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {
                 Assert.Equal(2, (await reopened.LoadMessagesAsync(s_room, 200).ConfigureAwait(true)).Count);

@@ -63,7 +63,7 @@ public sealed class ChannelPollSessionServiceTests
     [Fact]
     public async Task APushedState_IsStored_WithoutMovingTheCursor_AndAnOlderOneIsNot()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
@@ -97,7 +97,7 @@ public sealed class ChannelPollSessionServiceTests
     [Fact]
     public async Task AConversationTakenAway_StoresNothing()
     {
-        DiskLocalWorkspaceStore inner = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore inner = MemoryStore.Open(ScopeKey);
         await inner.UpsertMessagesAsync(s_room, [Held(Poll(2, false, 1, 0))]).ConfigureAwait(true);
         CustomerStoreGate gate = new(inner, ScopeKey, TimeProvider.System) { IsTaken = static id => id == s_room };
         await using (gate.ConfigureAwait(true))
@@ -114,7 +114,7 @@ public sealed class ChannelPollSessionServiceTests
     [InlineData(OpStatus.NotFound, ChannelPollActionStatus.Pending, ChannelPollActResult.NotSent)]
     public async Task ALostReply_IsAskedAbout_AndTheVoteIsNotSentAgain(OpStatus found, ChannelPollActionStatus state, ChannelPollActResult expected)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             IChannelMessageSocketClient socket = Substitute.For<IChannelMessageSocketClient>();
@@ -136,7 +136,7 @@ public sealed class ChannelPollSessionServiceTests
     [InlineData("create")]
     public async Task AnActTheServerRefusesToHear_IsNotSent_AndNothingIsAsked(string act)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             RequestRejectedException refusal = new(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x4112, 7, TimeSpan.Zero, 0);
@@ -162,7 +162,7 @@ public sealed class ChannelPollSessionServiceTests
     public async Task WithoutAFinishPush_TheReadFailsAfter75Seconds()
     {
         FakeTimeProvider time = new();
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             ChannelPollSessionService service = new(Socket(s_command), store, time, static (_, _, _) => { });
@@ -183,7 +183,7 @@ public sealed class ChannelPollSessionServiceTests
     [InlineData(false, ChannelPollReadOutcome.Throttled)]
     public async Task TheFinishPush_EndsTheRead_AlsoWhenItOvertakesTheReply(bool early, ChannelPollReadOutcome outcome)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             ChannelPollSessionService service = new(Socket(s_command), store, new FakeTimeProvider(), static (_, _, _) => { });
