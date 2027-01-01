@@ -44,8 +44,9 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         TimeProvider? timeProvider = null,
         string? stagingDirOverride = null,
         string? otherProgramFilesOverride = null,
-        Func<string>? setupMissingMessage = null)
-        : base(httpClient)
+        Func<string>? setupMissingMessage = null,
+        string? releasePublicKeyOverride = null)
+        : base(httpClient, timeProvider, releasePublicKeyOverride)
     {
         _timeProvider = timeProvider;
         _requestShutdown = requestShutdown;
@@ -103,7 +104,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
 
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Download failures must transition the update snapshot cleanly.")]
-    public override async Task DownloadUpdateAsync(CancellationToken cancellationToken)
+    protected override async Task TakeOfferAsync(CancellationToken cancellationToken)
     {
         ReleaseChannelManifest? manifest;
         ReleaseArtifactEntry? artifact;
@@ -117,13 +118,6 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
         {
             return;
         }
-
-        this.Publish(current => current with
-        {
-            Status = AppUpdateStatus.Downloading,
-            DownloadProgress = 0d,
-            ErrorMessage = null,
-        });
 
         try
         {
@@ -150,12 +144,7 @@ public sealed class DesktopAppUpdateService : ManifestUpdateService
                 ErrorMessage = null,
             });
         }
-        catch (OperationCanceledException)
-        {
-            this.Publish(current => current with { Status = AppUpdateStatus.Available, DownloadProgress = 0d });
-            throw;
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             this.Publish(current => current with
             {
