@@ -105,8 +105,7 @@
                     <div class="alerts">
                         <button id="alerts-button" type="button" class="btn btn--secondary btn--sm alerts__button menu__trigger" popovertarget="alerts-menu">
                             <span class="btn__glyph btn__glyph--bell" aria-hidden="true"></span>
-                            <span id="alerts-count" role="status">@NavAlerts.Text(alerts.Total)</span>
-                            <span class="alerts__words">@L["Nav_Alerts_Words"]</span>
+                            <span><span id="alerts-count" role="status">@NavAlerts.Text(alerts.Total)</span> <span class="alerts__words">@L["Nav_Alerts_Words"]</span></span>
                         </button>
                         <div id="alerts-menu" class="menu" popover>
                             @if (alerts.Channels > 0)
