@@ -47,7 +47,7 @@ public sealed partial class LayerDependencyTests
         ["Nx.Sidecar"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
         ["Nx.Connector.Zalo"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media", "Nx.Satellites.Runtime"],
         ["Nx.Connector.Messenger"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Http", "Nx.Satellites.Media", "Nx.Satellites.Runtime"],
-        ["Nx.FCM"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure"],
+        ["Nx.FCM"] = ["Nx.Domain", "Nx.Abstractions", "Nx.Infrastructure", "Nx.Satellites.Runtime"],
         ["Nx.Satellites.Http"] = [],
         ["Nx.Satellites.Media"] = ["Nx.Abstractions", "Nx.Satellites.Http"],
         ["Nx.Satellites.Runtime"] = ["Nx.Domain", "Nx.Abstractions"],

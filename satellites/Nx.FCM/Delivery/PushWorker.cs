@@ -14,6 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.FCM.Internal;
 using Nx.Infrastructure.Persistence;
+using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.FCM.Delivery;
 
@@ -49,15 +50,6 @@ internal sealed class PushWorker
 
     /// <summary>Pending jobs due for longer than this are failed with code <c>expired</c> instead of being sent (owner-reviewable default).</summary>
     internal static readonly TimeSpan MaxJobAge = TimeSpan.FromHours(1);
-
-    /// <summary>
-    /// How long a send that already started may still run after the stop signal. With <see cref="RecordLimit"/> the worker ends
-    /// at most 20 s after it; <c>stop_grace_period</c> in <c>deploy/docker-compose.yml</c> is 45 s. Change them together.
-    /// </summary>
-    internal static readonly TimeSpan DrainTime = TimeSpan.FromSeconds(15);
-
-    /// <summary>What the write of a batch's outcomes has left once the stop is set; the stop does not cancel it.</summary>
-    internal static readonly TimeSpan RecordLimit = TimeSpan.FromSeconds(5);
 
     private readonly IPushDeliveryStore _store;
     private readonly IPostgresNotificationListener _listener;
@@ -170,9 +162,9 @@ internal sealed class PushWorker
             return false;
         }
 
-        // Cancels the sends that are still running DrainTime after the stop signal.
+        // Cancels the sends that are still running ShutdownTiming.DrainTime after the stop signal.
         using CancellationTokenSource drain = new(Timeout.InfiniteTimeSpan, _timeProvider);
-        using CancellationTokenRegistration onStop = ct.Register(static state => ((CancellationTokenSource)state!).CancelAfter(DrainTime), drain);
+        using CancellationTokenRegistration onStop = ct.Register(static state => ((CancellationTokenSource)state!).CancelAfter(ShutdownTiming.DrainTime), drain);
 
         using SemaphoreSlim organizationGate = new(MaxSendsPerOrganization, MaxSendsPerOrganization);
         Task<PushJobOutcome?>[] tasks = new Task<PushJobOutcome?>[jobs.Count];
@@ -200,12 +192,9 @@ internal sealed class PushWorker
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Logs the type of a write lost during a stop and rethrows.")]
     private async Task RecordAsync(OrganizationId organization, List<PushJobOutcome> outcomes, CancellationToken stop)
     {
-        using CancellationTokenSource limit = new(Timeout.InfiniteTimeSpan, _timeProvider);
-        using CancellationTokenRegistration onStop = stop.Register(
-            static state => ((CancellationTokenSource)state!).CancelAfter(RecordLimit), limit);
         try
         {
-            await _store.RecordPushOutcomesAsync(organization, outcomes, limit.Token).ConfigureAwait(false);
+            await StopBoundedWrite.RunAsync(token => _store.RecordPushOutcomesAsync(organization, outcomes, token), _timeProvider, stop).ConfigureAwait(false);
         }
         catch (Exception ex) when (stop.IsCancellationRequested)
         {

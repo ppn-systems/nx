@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
-using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -19,6 +18,7 @@ using Nx.FCM.Providers.Fcm;
 using Nx.FCM.Providers.Wns;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Push;
+using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.FCM;
 
@@ -47,18 +47,7 @@ public static class Program
             return 2;
         }
 
-        using CancellationTokenSource cts = new();
-        Console.CancelKeyPress += (_, e) =>
-        {
-            e.Cancel = true;
-            cts.Cancel();
-        };
-        // Cancel: otherwise the runtime ends the process before the worker has stopped by itself (exit code 143 behind an init process).
-        using PosixSignalRegistration sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
-        {
-            context.Cancel = true;
-            cts.Cancel();
-        });
+        using StopSignals shutdown = new();
 
         List<IDisposable> disposables = [];
         try
@@ -75,16 +64,15 @@ public static class Program
 
             using NpgsqlDataSource dataSource = PostgresDataSourceFactory.Create(options.PostgresConnectionString);
             PostgresRuntimeRoleGuard.RuntimeRoleStatus roleStatus =
-                await PostgresRuntimeRoleGuard.InspectAsync(dataSource, cts.Token).ConfigureAwait(false);
-            if (roleStatus.IsPrivileged)
+                await PostgresRuntimeRoleGuard.InspectAsync(dataSource, shutdown.Token).ConfigureAwait(false);
+            if (!PrivilegedRoleGate.Admits(
+                    logger,
+                    PostgresRuntimeRoleGuard.IsDevelopment(Environment.GetEnvironmentVariable("NX_ENVIRONMENT")),
+                    roleStatus.RoleName,
+                    roleStatus.IsSuperuser,
+                    roleStatus.BypassesRowLevelSecurity))
             {
-                if (!PostgresRuntimeRoleGuard.IsDevelopment(Environment.GetEnvironmentVariable("NX_ENVIRONMENT")))
-                {
-                    logger.PrivilegedRoleRefused(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
-                    return 78;
-                }
-
-                logger.PrivilegedRoleAllowedInDevelopment(roleStatus.RoleName, roleStatus.IsSuperuser, roleStatus.BypassesRowLevelSecurity);
+                return PrivilegedRoleGate.RefusedExitCode;
             }
 
             PostgresPushDeliveryStore store = new(dataSource);
@@ -97,9 +85,9 @@ public static class Program
             PushWorker worker = new(store, listener, dispatcher, TimeProvider.System, logger);
 
             logger.Started();
-            await worker.RunAsync(cts.Token).ConfigureAwait(false);
+            await worker.RunAsync(shutdown.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        catch (OperationCanceledException) when (shutdown.Token.IsCancellationRequested)
         {
             // Graceful shutdown.
         }
