@@ -137,7 +137,7 @@ public sealed class StorageLinkTests
         (OpStatus verify, OpStatus download) = purpose == StorageObjectPurpose.StaffRecordFile
             ? (OpStatus.Unavailable, OpStatus.Ok)
             : (OpStatus.NotFound, OpStatus.NotFound);
-        StorageService service = this.Service(_links);
+        StaffFileTransfer service = new(_objects, _identity, _time, null, TestDependencies.Quota(), _links);
         StorageObjectId pending = await this.PendingAsync(purpose).ConfigureAwait(true);
         StorageObjectId committed = await this.CommitAsync(purpose).ConfigureAwait(true);
 

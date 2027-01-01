@@ -112,8 +112,8 @@ internal static class IdentityComposition
         return false;
     }
 
-    /// <summary>Creates the staff file service over PostgreSQL and the storage service.</summary>
-    internal static IStaffFileService CreateStaffFileService(NpgsqlDataSource dataSource, IStorageService storage, bool storeEncrypts)
+    /// <summary>Creates the staff file service over PostgreSQL and the staff file transfer.</summary>
+    internal static IStaffFileService CreateStaffFileService(NpgsqlDataSource dataSource, IStaffFileTransfer storage, bool storeEncrypts)
         => new StaffFileService(new PostgresStaffFileStore(dataSource), storage, storeEncrypts, TimeProvider.System);
 
     /// <summary>Creates the staff record service over PostgreSQL.</summary>
