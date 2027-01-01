@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Database;
@@ -113,6 +114,7 @@ internal static class StoreOpener
         try
         {
             using DatabaseRescueResult rescue = StoreEngine.OpenRescue(damaged, key, settings);
+            whole &= CarriedEverything(rescue.Report);
             whole &= TryRead(rescue.DataSource, drafts);
             whole &= TryRead(rescue.DataSource, kept);
             whole &= TryRead(rescue.DataSource, paths);
@@ -148,6 +150,14 @@ internal static class StoreOpener
             DeleteFolder(next);
         }
     }
+
+    // The rescue skips what it cannot read without an error. After damage, the three tables carried over are whole only
+    // when the report counts every row of each: one damaged page of an encrypted image loses all that follows it.
+    private static bool CarriedEverything(DatabaseRescueReport report)
+        => report.IsComplete
+            || (report.Damages.All(static d => d.Kind == DatabaseRescueDamageKind.Snapshot)
+                && report.Tables.Count(static t => t.TableName is "drafts" or "kept" or "saved_paths"
+                    && t.SnapshotRowsExpected is not null && t.SnapshotRowsLoaded == t.SnapshotRowsExpected) == 3);
 
     private static bool TryRead(DatabaseDataSource source, List<DraftRow> into)
         => TryRead(() => source.Read(s =>
