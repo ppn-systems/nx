@@ -387,7 +387,7 @@ public sealed class ClosedDataShellTests : IDisposable
         }
 
         string[] files = Directory.GetFiles(_app.Root, "*", SearchOption.AllDirectories);
-        Assert.Contains(files, static f => f.EndsWith("workspace.db", StringComparison.Ordinal));
+        Assert.Contains(files, static f => f.EndsWith("store-1", StringComparison.Ordinal));
         foreach (byte[] secret in new[] { dataKey, LocalDataKey.Share })
         {
             foreach (byte[] form in new[] { secret, Encoding.ASCII.GetBytes(Convert.ToHexString(secret)), Encoding.ASCII.GetBytes(Convert.ToHexStringLower(secret)), Encoding.ASCII.GetBytes(Convert.ToBase64String(secret)) })

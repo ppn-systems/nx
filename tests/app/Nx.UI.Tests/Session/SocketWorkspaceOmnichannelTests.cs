@@ -216,7 +216,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         ArrangePage(socket, after: 5, cursor: 9, changed);
 
         string directory = Path.Combine(Path.GetTempPath(), "nx-change-" + Guid.NewGuid().ToString("N"));
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "workspace.db")).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "store-1")).ConfigureAwait(true);
         SocketWorkspaceSession session = CreateSession(socket, store);
         await using (session.ConfigureAwait(true))
         {
@@ -320,7 +320,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     {
         string directory = Path.Combine(Path.GetTempPath(), "nx-change-" + Guid.NewGuid().ToString("N"));
         ILocalWorkspaceStore store = sqlite
-            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "workspace.db")).ConfigureAwait(true)
+            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "store-1")).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         await using (store.ConfigureAwait(true))
         {

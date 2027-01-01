@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Messages;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.Database;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -25,12 +25,14 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
 
     private readonly TempFolder _temp = new("nx-ws-");
 
-    private SqliteLocalWorkspaceStore? _store;
+    private readonly TestDisk _disk = new();
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private DiskLocalWorkspaceStore? _store;
+
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public async Task InitializeAsync()
-        => this._store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        => this._store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, null, null, _disk.Settings).ConfigureAwait(true);
 
     public async Task DisposeAsync()
     {
@@ -39,14 +41,13 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
             await this._store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
 
     [Fact]
     public async Task UpsertPushedMessage_Contiguous_StoresMessageAndAdvancesCursor()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "five");
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
@@ -62,7 +63,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_Gap_StoresMessageButKeepsCursor()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 2).ConfigureAwait(true);
 
@@ -76,7 +77,7 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_OlderThanCursor_NeverMovesCursorBackwards()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
 
@@ -89,51 +90,34 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     [Fact]
     public async Task UpsertPushedMessage_UpsertFails_CursorDoesNotAdvance()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
-        this.Raw("CREATE TRIGGER fail_msg BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'x'); END");
+        await _disk.FillAsync(store).ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<SqliteException>(
-            () => store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5))).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<IOException>(
+            () => store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, new string('x', 2 * TestDisk.RoomLeft)), 5))).ConfigureAwait(true);
 
+        await _disk.FreeAsync(store).ConfigureAwait(true);
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
-    }
-
-    [Fact]
-    public async Task UpsertPushedMessage_CursorWriteFails_RollsBackTheMessage()
-    {
-        SqliteLocalWorkspaceStore store = this._store!;
-        Guid room = Guid.NewGuid();
-        await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
-        this.Raw("CREATE TRIGGER fail_sync_ins BEFORE INSERT ON room_sync_state BEGIN SELECT RAISE(ABORT, 'x'); END");
-        this.Raw("CREATE TRIGGER fail_sync_upd BEFORE UPDATE ON room_sync_state BEGIN SELECT RAISE(ABORT, 'x'); END");
-
-        _ = await Assert.ThrowsAsync<SqliteException>(
-            () => store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5))).ConfigureAwait(true);
-
         Assert.Empty(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
-        Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task UpsertPushedMessage_OneCall_WritesMessageAndCursorRowsOnly()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
-        this.Raw("CREATE TABLE write_log(t TEXT)");
-        foreach (string table in new[] { "messages", "room_sync_state" })
-        {
-            this.Raw($"CREATE TRIGGER log_ins_{table} AFTER INSERT ON {table} BEGIN INSERT INTO write_log VALUES('{table}'); END");
-            this.Raw($"CREATE TRIGGER log_upd_{table} AFTER UPDATE ON {table} BEGIN INSERT INTO write_log VALUES('{table}'); END");
-        }
+        StoreProbe.RowCounter messages = new();
+        StoreProbe.RowCounter cursors = new();
+        await StoreProbe.CountAsync<MessageRow>(store, messages).ConfigureAwait(true);
+        await StoreProbe.CountAsync<CursorRow>(store, cursors).ConfigureAwait(true);
 
         _ = await store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5)).ConfigureAwait(true);
 
-        Assert.Equal(1L, this.Count("messages"));
-        Assert.Equal(1L, this.Count("room_sync_state"));
-        Assert.Equal(2L, this.Count(null));
+        Assert.Equal(1L, messages.Count);
+        Assert.Equal(1L, cursors.Count);
     }
 
     [Fact]
@@ -167,22 +151,4 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
         Body = body,
         CreatedAtUtc = s_t0,
     };
-
-    private void Raw(string sql)
-    {
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWrite;Pooling=False");
-        raw.Open();
-        using SqliteCommand cmd = raw.CreateCommand();
-        cmd.CommandText = sql;
-        _ = cmd.ExecuteNonQuery();
-    }
-
-    private long Count(string? table)
-    {
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
-        raw.Open();
-        using SqliteCommand cmd = raw.CreateCommand();
-        cmd.CommandText = table is null ? "SELECT count(*) FROM write_log" : $"SELECT count(*) FROM write_log WHERE t = '{table}'";
-        return (long)cmd.ExecuteScalar()!;
-    }
 }

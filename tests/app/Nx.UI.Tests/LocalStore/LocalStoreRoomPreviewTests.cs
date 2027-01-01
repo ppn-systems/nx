@@ -6,13 +6,13 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.Database;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -34,7 +34,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     private readonly FakeTimeProvider _time = new(s_t0);
     private readonly List<ILocalWorkspaceStore> _stores = [];
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -45,25 +45,24 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
             await store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
 
     public static TheoryData<bool, string, bool> Withdrawals()
     {
         TheoryData<bool, string, bool> data = [];
-        foreach (bool sqlite in new[] { false, true })
+        foreach (bool disk in new[] { false, true })
         {
             foreach (string what in new[] { "recalled", "edited", "hidden", "cleared" })
             {
-                data.Add(sqlite, what, false);
+                data.Add(disk, what, false);
                 // The list came after the change was stored: one asked for before it still carries the text.
-                data.Add(sqlite, what, true);
+                data.Add(disk, what, true);
             }
 
             // A room never opened holds no message: only a push can tell of it.
-            data.Add(sqlite, "recalled, never opened", false);
-            data.Add(sqlite, "edited, never opened", false);
+            data.Add(disk, "recalled, never opened", false);
+            data.Add(disk, "edited, never opened", false);
         }
 
         return data;
@@ -71,10 +70,10 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(Withdrawals))]
-    public async Task LoadRooms_WithoutAServer_ShowsNoTextOfAWithdrawnMessage(bool sqlite, string what, bool listWrittenAfter)
+    public async Task LoadRooms_WithoutAServer_ShowsNoTextOfAWithdrawnMessage(bool disk, string what, bool listWrittenAfter)
     {
         ArgumentNullException.ThrowIfNull(what);
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(disk).ConfigureAwait(true);
         await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
         if (!what.EndsWith("never opened", StringComparison.Ordinal))
         {
@@ -105,15 +104,15 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
         ConversationRoomItem loaded = Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true));
         Assert.Equal((string.Empty, string.Empty, Guid.Empty), (loaded.LastMessagePreview, loaded.LastMessageSenderPrefix, loaded.LastMessageSenderId));
         Assert.Equal((2L, s_t0), (loaded.LastMessageSeq, loaded.LastActivityAtUtc));
-        await this.AssertNotOnDiskAsync(sqlite).ConfigureAwait(true);
+        await AssertNotOnDiskAsync(store).ConfigureAwait(true);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task LoadRooms_AfterTheMessageExpired_HasDroppedItsPreview(bool sqlite)
+    public async Task LoadRooms_AfterTheMessageExpired_HasDroppedItsPreview(bool disk)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(disk).ConfigureAwait(true);
         await store.ReplaceRoomListAsync([Room() with { LastMessageExpiresAtUtc = s_t0.AddMinutes(1) }]).ConfigureAwait(true);
         Assert.Equal(Secret, Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessagePreview);
 
@@ -121,15 +120,15 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
 
         ConversationRoomItem loaded = Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true));
         Assert.Equal((string.Empty, s_t0), (loaded.LastMessagePreview, loaded.LastActivityAtUtc));
-        await this.AssertNotOnDiskAsync(sqlite).ConfigureAwait(true);
+        await AssertNotOnDiskAsync(store).ConfigureAwait(true);
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task LoadRooms_WhenTheStoredMessageStillSaysWhatTheRowSays_KeepsThePreview(bool sqlite)
+    public async Task LoadRooms_WhenTheStoredMessageStillSaysWhatTheRowSays_KeepsThePreview(bool disk)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(disk).ConfigureAwait(true);
         await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
 
         // Listed after its edit, then synced with a reaction; and an older message of the room removed.
@@ -141,27 +140,25 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
         Assert.Equal(Secret, Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessagePreview);
     }
 
-    private async Task AssertNotOnDiskAsync(bool sqlite)
+    private static async Task AssertNotOnDiskAsync(ILocalWorkspaceStore store)
     {
-        if (!sqlite)
+        if (store is not DiskLocalWorkspaceStore disk)
         {
             return;
         }
 
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
-        await raw.OpenAsync().ConfigureAwait(true);
-        using SqliteCommand cmd = raw.CreateCommand();
-        cmd.CommandText = "SELECT payload FROM rooms";
-        string payload = (string)(await cmd.ExecuteScalarAsync().ConfigureAwait(true))!;
+        RoomRow row = Assert.Single(await StoreProbe.RowsAsync<RoomRow>(disk).ConfigureAwait(true));
+        string payload = System.Text.Encoding.UTF8.GetString(row.Payload);
+
         // The serializer escapes non-ASCII letters, so the row is read back before it is searched.
         Assert.DoesNotContain(Secret, System.Text.RegularExpressions.Regex.Unescape(payload), StringComparison.Ordinal);
     }
 
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "DisposeAsync disposes every store.")]
-    private async Task<ILocalWorkspaceStore> OpenAsync(bool sqlite)
+    private async Task<ILocalWorkspaceStore> OpenAsync(bool disk)
     {
-        ILocalWorkspaceStore store = sqlite
-            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, _time).ConfigureAwait(true)
+        ILocalWorkspaceStore store = disk
+            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, _time).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey, _time);
         _stores.Add(store);
         return store;

@@ -7,7 +7,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
@@ -21,6 +20,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.Database;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -57,26 +57,26 @@ public sealed class ChannelFriendInviteSessionServiceTests
             },
             7);
 
-    private static async Task WithStoreAsync(bool sqlite, Func<ILocalWorkspaceStore, Func<Task<ILocalWorkspaceStore>>, Task> body)
+    private static async Task WithStoreAsync(bool disk, Func<ILocalWorkspaceStore, Func<Task<ILocalWorkspaceStore>>, Task> body)
     {
         string directory = Path.Combine(Path.GetTempPath(), "nx-friend-invite-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "cache.db");
-        ILocalWorkspaceStore store = sqlite
-            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true)
+        ILocalWorkspaceStore store = disk
+            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         try
         {
             // A restart: the database is closed and opened again. The store in memory has nothing to restart.
             await body(store, async () =>
             {
-                if (!sqlite)
+                if (!disk)
                 {
                     return store;
                 }
 
                 await store.DisposeAsync().ConfigureAwait(true);
-                store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+                store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
                 return store;
             }).ConfigureAwait(true);
         }
@@ -93,8 +93,8 @@ public sealed class ChannelFriendInviteSessionServiceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task APushedState_IsStoredWithoutMovingTheCursor_AndAClosedOneStays(bool sqlite)
-        => WithStoreAsync(sqlite, async (store, restart) =>
+    public Task APushedState_IsStoredWithoutMovingTheCursor_AndAClosedOneStays(bool disk)
+        => WithStoreAsync(disk, async (store, restart) =>
         {
             await store.UpsertMessagesAsync(s_room, [Held(ChannelFriendInviteSessionService.Map(Snapshot(ChannelFriendInviteState.Waiting)))]).ConfigureAwait(true);
             long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
@@ -172,29 +172,22 @@ public sealed class ChannelFriendInviteSessionServiceTests
         string path = Path.Combine(directory.FullName, "cache.db");
         try
         {
-            SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
             await using (store.ConfigureAwait(true))
             {
                 await store.UpsertMessagesAsync(s_room, [Held(null)]).ConfigureAwait(true);
                 await store.ReplaceRoomListAsync([new ConversationRoomItem { RoomId = s_room, Title = "A", Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer }]).ConfigureAwait(true);
-            }
 
-            SqliteConnection raw = new($"Data Source={path};Pooling=False");
-            await using (raw.ConfigureAwait(true))
-            {
-                await raw.OpenAsync().ConfigureAwait(true);
-                SqliteCommand command = raw.CreateCommand();
-                await using (command.ConfigureAwait(true))
+                MessageRow message = Assert.Single(await StoreProbe.RowsAsync<MessageRow>(store).ConfigureAwait(true));
+                RoomRow room = Assert.Single(await StoreProbe.RowsAsync<RoomRow>(store).ConfigureAwait(true));
+                await StoreProbe.WriteAsync(store, w =>
                 {
-                    command.CommandText = """
-                        UPDATE messages SET payload = json_remove(payload, '$.FriendInvite');
-                        UPDATE rooms SET payload = json_remove(payload, '$.IsCustomerStranger');
-                        """;
-                    Assert.Equal(2, await command.ExecuteNonQueryAsync().ConfigureAwait(true));
-                }
+                    w.Put(message with { Payload = Without(message.Payload, "FriendInvite") });
+                    w.Put(room with { Payload = Without(room.Payload, "IsCustomerStranger") });
+                }).ConfigureAwait(true);
             }
 
-            store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
             await using (store.ConfigureAwait(true))
             {
                 Assert.Null(await StoredAsync(store).ConfigureAwait(true));
@@ -203,16 +196,22 @@ public sealed class ChannelFriendInviteSessionServiceTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             directory.Delete(true);
         }
+    }
+
+    private static byte[] Without(byte[] payload, string property)
+    {
+        System.Text.Json.Nodes.JsonObject row = System.Text.Json.Nodes.JsonNode.Parse(payload)!.AsObject();
+        Assert.True(row.Remove(property), property);
+        return System.Text.Encoding.UTF8.GetBytes(row.ToJsonString());
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public Task TheStrangerMark_IsKeptAcrossARestart_AndGoneOnceTheServerSaidSo(bool sqlite)
-        => WithStoreAsync(sqlite, async (store, restart) =>
+    public Task TheStrangerMark_IsKeptAcrossARestart_AndGoneOnceTheServerSaidSo(bool disk)
+        => WithStoreAsync(disk, async (store, restart) =>
         {
             ConversationRoomItem room = new() { RoomId = s_room, Title = "A", Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer, IsCustomerStranger = true };
             await store.ReplaceRoomListAsync([room]).ConfigureAwait(true);

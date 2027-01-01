@@ -139,11 +139,17 @@ public sealed class LocalDataKeyFileTests : IDisposable
             _ = await first.GetOrCreateDatabaseKeyAsync(ScopeKey).ConfigureAwait(true);
         }
 
-        string database = first.GetWorkspaceDatabasePath(ScopeKey);
-        foreach (string suffix in new[] { string.Empty, ".damaged", ".new" })
+        string folder = first.GetStoreDirectory(ScopeKey);
+
+        // The store, one set aside as damaged, and the mark of damage.
+        string[] kept = [folder, folder + ".damaged"];
+        foreach (string path in kept)
         {
-            await File.WriteAllTextAsync(database + suffix, "data" + suffix).ConfigureAwait(true);
+            _ = Directory.CreateDirectory(path);
+            await File.WriteAllTextAsync(Path.Combine(path, "db.vault"), "data").ConfigureAwait(true);
         }
+
+        await File.WriteAllTextAsync(folder + ".damage-found", "data").ConfigureAwait(true);
 
         byte[] sealedFile = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
         FileScopeKeyStore store = new(_temp.Path, retryDelay: static (_, _) => Task.CompletedTask);
@@ -157,11 +163,14 @@ public sealed class LocalDataKeyFileTests : IDisposable
 
         Assert.False(File.Exists(this.KeyFile));
         Assert.Equal(sealedFile, await File.ReadAllBytesAsync(this.KeyFile + ".lost-key").ConfigureAwait(true));
-        foreach (string suffix in new[] { string.Empty, ".damaged", ".new" })
+        foreach (string path in kept)
         {
-            Assert.False(File.Exists(database + suffix));
-            Assert.Equal("data" + suffix, await File.ReadAllTextAsync(database + suffix + ".lost-key").ConfigureAwait(true));
+            Assert.False(Directory.Exists(path));
+            Assert.Equal("data", await File.ReadAllTextAsync(Path.Combine(path + ".lost-key", "db.vault")).ConfigureAwait(true));
         }
+
+        Assert.False(File.Exists(folder + ".damage-found"));
+        Assert.Equal("data", await File.ReadAllTextAsync(folder + ".damage-found.lost-key").ConfigureAwait(true));
     }
 
     // As an earlier build left it: the 32 bytes of the key, under no wrap in these tests.

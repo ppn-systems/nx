@@ -528,7 +528,7 @@ public sealed class LostKeySignInTests : IDisposable
 
         _ = await Assert.ThrowsAnyAsync<IOException>(() => this.Gateway().SignInWithPasswordAsync(Server(), "acme", "me@example.test", "pw")).ConfigureAwait(true);
 
-        string database = Path.Combine(Path.GetDirectoryName(stuck)!, "workspace.db");
+        string database = Path.Combine(Path.GetDirectoryName(stuck)!, "store-1");
         Assert.True(File.Exists(stuck + ".lost-key"));
         Assert.True(File.Exists(database));
         _ = Assert.Single(Directory.GetFiles(this.ScopesPath, "db.key.lost-key", SearchOption.AllDirectories));

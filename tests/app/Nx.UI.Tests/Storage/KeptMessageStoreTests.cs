@@ -7,7 +7,6 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Storage;
@@ -27,18 +26,18 @@ public sealed class KeptMessageStoreTests
     public async Task TheDatabase_KeepsThemAcrossAReopen()
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("nx-kept-");
-        string path = Path.Combine(directory.FullName, "workspace.db");
+        string path = Path.Combine(directory.FullName, "store-1");
         try
         {
             KeptMessage second = Kept(s_room, 2);
-            SqliteLocalWorkspaceStore db = await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+            DiskLocalWorkspaceStore db = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
             await using (db.ConfigureAwait(true))
             {
                 await db.SaveKeptMessageAsync(second).ConfigureAwait(true);
                 await db.SaveKeptMessageAsync(Kept(s_room, 1)).ConfigureAwait(true);
             }
 
-            SqliteLocalWorkspaceStore reopened = await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+            DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {
                 await AssertStoreAsync(reopened, second).ConfigureAwait(true);
@@ -46,7 +45,6 @@ public sealed class KeptMessageStoreTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             directory.Delete(true);
         }
     }
@@ -69,7 +67,7 @@ public sealed class KeptMessageStoreTests
     {
         string media = ClientStoragePaths.MediaDirectory + Path.DirectorySeparatorChar;
 
-        Assert.DoesNotContain(media, ClientStoragePaths.GetWorkspaceDatabasePath("0123456789abcdef"), StringComparison.Ordinal);
+        Assert.DoesNotContain(media, ClientStoragePaths.GetStoreDirectory("0123456789abcdef"), StringComparison.Ordinal);
     }
 
     private static async Task AssertStoreAsync(ILocalWorkspaceStore store, KeptMessage second)

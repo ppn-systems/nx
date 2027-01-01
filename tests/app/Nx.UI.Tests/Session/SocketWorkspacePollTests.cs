@@ -47,7 +47,7 @@ public sealed class SocketWorkspacePollTests
         string directory = Path.Combine(Path.GetTempPath(), "nx-poll-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
         ILocalWorkspaceStore store = sqlite
-            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
+            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         try
         {
@@ -179,7 +179,7 @@ public sealed class SocketWorkspacePollTests
         string directory = Path.Combine(Path.GetTempPath(), "nx-poll-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
         ILocalWorkspaceStore store = sqlite
-            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
+            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         try
         {

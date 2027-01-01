@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Chat.Messages;
 using Nx.Shell.Services.Session;
@@ -45,7 +44,6 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
             await store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         try
         {
             if (Directory.Exists(_dir))
@@ -221,7 +219,7 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     private async Task<ILocalWorkspaceStore> OpenAsync(bool sqlite)
     {
         ILocalWorkspaceStore store = sqlite
-            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_dir, "scope", "workspace.db"), _time).ConfigureAwait(true)
+            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_dir, "scope", "store-1"), _time).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey, _time);
         store.FilesReleased += _released.Add;
         _stores.Add(store);

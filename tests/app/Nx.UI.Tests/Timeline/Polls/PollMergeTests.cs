@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
@@ -76,10 +75,10 @@ public sealed class PollMergeTests
         DirectoryInfo directory = Directory.CreateTempSubdirectory("nx-poll-");
         try
         {
-            string path = Path.Combine(directory.FullName, "workspace.db");
+            string path = Path.Combine(directory.FullName, "store-1");
             Guid message = Guid.CreateVersion7();
             ILocalWorkspaceStore store = onDisk
-                ? await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true)
+                ? await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true)
                 : new InMemoryLocalWorkspaceStore();
             await using (store.ConfigureAwait(true))
             {
@@ -99,7 +98,6 @@ public sealed class PollMergeTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             directory.Delete(true);
         }
     }

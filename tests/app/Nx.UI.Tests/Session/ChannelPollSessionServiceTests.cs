@@ -69,7 +69,7 @@ public sealed class ChannelPollSessionServiceTests
         string directory = Path.Combine(Path.GetTempPath(), "nx-channel-poll-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
         ILocalWorkspaceStore store = sqlite
-            ? await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
+            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         try
         {
