@@ -20,13 +20,11 @@ internal static partial class EnumMemberScanner
         IEnumerable<string> sources,
         IReadOnlyDictionary<string, string> allowList)
     {
-        foreach (KeyValuePair<string, string> entry in allowList)
-        {
-            if (string.IsNullOrWhiteSpace(entry.Value))
-            {
-                throw new ArgumentException($"Allow-list entry '{entry.Key}' needs a non-empty reason.", nameof(allowList));
-            }
-        }
+        (string Short, string Full)[] members =
+        [
+            .. enums.SelectMany(static e => Enum.GetNames(e).Select(member => (Short: e.Name + "." + member, Full: e.FullName!.Replace('+', '.') + "." + member))),
+        ];
+        HashSet<string> allowed = AllowListKeys.Covered(allowList, members);
 
         HashSet<string> named = new(StringComparer.Ordinal);
         foreach (string source in sources)
@@ -40,9 +38,8 @@ internal static partial class EnumMemberScanner
 
         return
         [
-            .. enums
-                .SelectMany(static e => Enum.GetNames(e).Select(member => (Short: e.Name + "." + member, Full: e.FullName!.Replace('+', '.') + "." + member)))
-                .Where(m => !named.Contains(m.Short) && !allowList.ContainsKey(m.Full))
+            .. members
+                .Where(m => !named.Contains(m.Short) && !allowed.Contains(m.Full))
                 .Select(static m => m.Full)
                 .Order(StringComparer.Ordinal),
         ];
