@@ -85,7 +85,7 @@ internal sealed class ChannelContactSessionService
     }
 
     /// <summary>Loads the customer phone from the server and remembers it on the room.</summary>
-    public async Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
+    public async Task<(OpStatus Status, string Phone)> LoadCustomerPhoneAsync(Guid roomId, CancellationToken ct = default)
     {
         if (!_rooms.TryGet(roomId, out ConversationRoomItem? room) || room.ChannelContactId == Guid.Empty)
         {

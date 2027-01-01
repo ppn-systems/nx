@@ -142,7 +142,7 @@ public interface IOmnichannelWorkspaceSession
     Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default);
 
     /// <summary>Loads the agent-visible phone number of the contact of an omnichannel conversation.</summary>
-    Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default);
+    Task<(OpStatus Status, string Phone)> LoadCustomerPhoneAsync(Guid roomId, CancellationToken ct = default);
 
     /// <summary>
     /// Creates (<see cref="Guid.Empty"/> id) or updates a canned omnichannel quick reply. Returns the re-fetched

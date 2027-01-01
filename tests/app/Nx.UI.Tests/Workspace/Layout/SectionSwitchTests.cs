@@ -69,7 +69,7 @@ public sealed class SectionSwitchTests
         });
         Hold(scene, Customer(1), r => r with { ChannelContactId = contact });
         Hold(scene, Customer(2), r => r with { IsGroup = true, ExternalChannel = ChannelKind.FacebookPage });
-        _ = scene.Session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, string)>((OpStatus.Ok, Handle)));
         _ = scene.Session.LoadOmnichannelLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = "thẻ", RoomIds = [] }]));
@@ -92,9 +92,9 @@ public sealed class SectionSwitchTests
             CustomerInfoViewModel customer = vm.CustomerInfo;
             customer.BeginEditCustomerInfoCommand.Execute(null);
             customer.EditCustomerNameInput = "tên đang gõ";
-            customer.EditCustomerHandleInput = "số đang gõ";
-            customer.IsCustomerHandleCopied = true;
-            Assert.Equal(Handle, customer.DetailsCustomerHandle);
+            customer.EditCustomerPhoneInput = "số đang gõ";
+            customer.IsCustomerPhoneCopied = true;
+            Assert.Equal(Handle, customer.CustomerPhone);
             Assert.NotEmpty(customer.CustomerChannels.Rows);
             Assert.NotEmpty(customer.OmnichannelAssignment.AssignedAgents);
             Assert.NotEmpty(vm.Room.QuickLabels.Items);
@@ -112,11 +112,11 @@ public sealed class SectionSwitchTests
             Assert.False(vm.Room.IsExternalSendUnavailable);
             Assert.False(vm.Room.ReplyWindow.HasTimeLeft);
             Assert.Empty(vm.Room.QuickLabels.Items);
-            Assert.Empty(customer.DetailsCustomerHandle);
+            Assert.Empty(customer.CustomerPhone);
             Assert.False(customer.IsEditingCustomerInfo);
-            Assert.False(customer.IsCustomerHandleCopied);
+            Assert.False(customer.IsCustomerPhoneCopied);
             Assert.Empty(customer.EditCustomerNameInput);
-            Assert.Empty(customer.EditCustomerHandleInput);
+            Assert.Empty(customer.EditCustomerPhoneInput);
             Assert.Empty(customer.OmnichannelAssignment.AssignedAgents);
             Assert.Empty(customer.CustomerChannels.Rows);
         }
@@ -188,7 +188,7 @@ public sealed class SectionSwitchTests
             page[^1] = page[^1] with { Body = "https://example.test/cua-khach" };
             _ = s.Session.LoadCachedMessagesAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
             _ = s.Session.LoadMessagesAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
-            _ = s.Session.LoadOmnichannelContactAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(late.Task);
+            _ = s.Session.LoadCustomerPhoneAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(late.Task);
         }).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
@@ -791,7 +791,7 @@ public sealed class SectionSwitchTests
         {
             _ = scene.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
             TaskCompletionSource<(OpStatus, string)> contact = new();
-            _ = scene.Session.LoadOmnichannelContactAsync(Customer(0), Arg.Any<CancellationToken>()).Returns(contact.Task);
+            _ = scene.Session.LoadCustomerPhoneAsync(Customer(0), Arg.Any<CancellationToken>()).Returns(contact.Task);
             Task switching = ToCustomersAsync(scene);
 
             await ToInternalAsync(scene).ConfigureAwait(true);

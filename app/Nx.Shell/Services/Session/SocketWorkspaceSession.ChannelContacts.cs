@@ -25,6 +25,6 @@ public sealed partial class SocketWorkspaceSession
         => _channelContacts.ListPhoneDuplicatesAsync(contactId, ct);
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
-        => _channelContacts.LoadOmnichannelContactAsync(roomId, ct);
+    public Task<(OpStatus Status, string Phone)> LoadCustomerPhoneAsync(Guid roomId, CancellationToken ct = default)
+        => _channelContacts.LoadCustomerPhoneAsync(roomId, ct);
 }

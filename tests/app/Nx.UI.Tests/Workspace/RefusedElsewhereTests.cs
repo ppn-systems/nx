@@ -296,7 +296,7 @@ public sealed class RefusedElsewhereTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
         vm.CustomerInfo.EditCustomerNameInput = "Draft";
-        vm.CustomerInfo.EditCustomerHandleInput = "0900000002";
+        vm.CustomerInfo.EditCustomerPhoneInput = "0900000002";
         Task sent = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
 
         if (movedOn)
@@ -330,7 +330,7 @@ public sealed class RefusedElsewhereTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
         vm.CustomerInfo.EditCustomerNameInput = "Draft";
-        vm.CustomerInfo.EditCustomerHandleInput = "0900000002";
+        vm.CustomerInfo.EditCustomerPhoneInput = "0900000002";
         Task sent = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
         string name = pushedTheSavedValues ? "Draft" : "Server";
         string handle = pushedTheSavedValues ? "0900000002" : "0900000003";
@@ -342,7 +342,7 @@ public sealed class RefusedElsewhereTests
 
         Assert.Equal(name, vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).Title);
         Assert.Equal(name, vm.Room.ActiveRoomTitle);
-        Assert.Equal(handle, vm.CustomerInfo.DetailsCustomerHandle);
+        Assert.Equal(handle, vm.CustomerInfo.CustomerPhone);
     }
 
     [Fact]
@@ -355,7 +355,7 @@ public sealed class RefusedElsewhereTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
         vm.CustomerInfo.EditCustomerNameInput = "Trần Văn Bình";
-        vm.CustomerInfo.EditCustomerHandleInput = "0900000002";
+        vm.CustomerInfo.EditCustomerPhoneInput = "0900000002";
 
         Task sent = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
         AssertHeader(vm, "Trần Văn Bình");
@@ -405,18 +405,18 @@ public sealed class RefusedElsewhereTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
         vm.CustomerInfo.EditCustomerNameInput = "Draft";
-        vm.CustomerInfo.EditCustomerHandleInput = "0900000002";
+        vm.CustomerInfo.EditCustomerPhoneInput = "0900000002";
         Task sent = vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
 
         // The server applied the save; only its answer is still missing.
-        _ = session.LoadOmnichannelContactAsync(s_room, Arg.Any<CancellationToken>())
+        _ = session.LoadCustomerPhoneAsync(s_room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, string)>((OpStatus.Ok, "0900000002")));
         await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
         Settle(answer, timesOut);
         await sent.ConfigureAwait(true);
 
-        Assert.Equal("0900000002", vm.CustomerInfo.DetailsCustomerHandle);
+        Assert.Equal("0900000002", vm.CustomerInfo.CustomerPhone);
     }
 
     [Theory]

@@ -1083,7 +1083,7 @@ public sealed class CustomerSectionHeadlessTests
                 _ = session.CustomerBook.Returns(book);
             }
 
-            _ = session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult((Nx.Contracts.Common.OpStatus.Ok, this._phone)));
             _ = session.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>(this._sameNumber));

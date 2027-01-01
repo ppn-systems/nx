@@ -55,7 +55,7 @@ public sealed class OmnichannelContactWiringTests
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
             _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(OpStatus.Forbidden, null));
 
-            (OpStatus status, string phone) = await f.Session.LoadOmnichannelContactAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
+            (OpStatus status, string phone) = await f.Session.LoadCustomerPhoneAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
             Assert.Empty(phone);
@@ -75,12 +75,12 @@ public sealed class OmnichannelContactWiringTests
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             Assert.True(vm.CustomerInfo.IsEditingCustomerInfo);
             vm.CustomerInfo.EditCustomerNameInput = "Lan Anh";
-            vm.CustomerInfo.EditCustomerHandleInput = "0987654321";
+            vm.CustomerInfo.EditCustomerPhoneInput = "0987654321";
 
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal("Lan Anh", vm.Room.ActiveRoomTitle);
-            Assert.Equal("0987654321", vm.CustomerInfo.DetailsCustomerHandle);
+            Assert.Equal("0987654321", vm.CustomerInfo.CustomerPhone);
             Assert.False(vm.CustomerInfo.IsEditingCustomerInfo);
             Assert.False(vm.CustomerInfo.HasOmnichannelError);
         }
@@ -119,7 +119,7 @@ public sealed class OmnichannelContactWiringTests
 
             // The title ("Lan" here) is not offered as the name of a contact that has none.
             Assert.Equal(string.Empty, vm.CustomerInfo.EditCustomerNameInput);
-            vm.CustomerInfo.EditCustomerHandleInput = "0987654321";
+            vm.CustomerInfo.EditCustomerPhoneInput = "0987654321";
             Assert.True(vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -168,16 +168,16 @@ public sealed class OmnichannelContactWiringTests
         {
             string titleBefore = vm.Room.ActiveRoomTitle;
             string initialsBefore = vm.Room.ActiveRoomInitials;
-            string handleBefore = vm.CustomerInfo.DetailsCustomerHandle;
+            string handleBefore = vm.CustomerInfo.CustomerPhone;
             vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             vm.CustomerInfo.EditCustomerNameInput = "Tên mới";
-            vm.CustomerInfo.EditCustomerHandleInput = "không-hợp-lệ";
+            vm.CustomerInfo.EditCustomerPhoneInput = "không-hợp-lệ";
 
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(titleBefore, vm.Room.ActiveRoomTitle);
             Assert.Equal(initialsBefore, vm.Room.ActiveRoomInitials);
-            Assert.Equal(handleBefore, vm.CustomerInfo.DetailsCustomerHandle);
+            Assert.Equal(handleBefore, vm.CustomerInfo.CustomerPhone);
             Assert.Equal(loc.Get(expectedKey), vm.CustomerInfo.OmnichannelErrorText);
             Assert.True(vm.CustomerInfo.IsEditingCustomerInfo);
             Assert.Equal(titleBefore, vm.ConversationList.Conversations.First(c => c.RoomId == ChannelVmFixture.Room).Title);
@@ -209,13 +209,13 @@ public sealed class OmnichannelContactWiringTests
     public async Task OpenDetails_LoadsPhoneViaGetContact()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-        _ = session.LoadOmnichannelContactAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>())
+        _ = session.LoadCustomerPhoneAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, "+84911112222")));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            _ = await session.Received().LoadOmnichannelContactAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            Assert.Equal("+84911112222", vm.CustomerInfo.DetailsCustomerHandle);
+            _ = await session.Received().LoadCustomerPhoneAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            Assert.Equal("+84911112222", vm.CustomerInfo.CustomerPhone);
         }
     }
 
@@ -240,7 +240,7 @@ public sealed class OmnichannelContactWiringTests
             session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
 
             Assert.Equal("Lan Anh", vm.Room.ActiveRoomTitle);
-            Assert.Equal("0987654321", vm.CustomerInfo.DetailsCustomerHandle);
+            Assert.Equal("0987654321", vm.CustomerInfo.CustomerPhone);
         }
     }
 

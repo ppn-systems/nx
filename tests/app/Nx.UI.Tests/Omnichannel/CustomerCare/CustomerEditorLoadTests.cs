@@ -64,7 +64,7 @@ public sealed class CustomerEditorLoadTests
             load.SetResult((OpStatus.Ok, Phone));
             await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-            Assert.Equal(Phone, h.Vm.CustomerInfo.EditCustomerHandleInput);
+            Assert.Equal(Phone, h.Vm.CustomerInfo.EditCustomerPhoneInput);
             Assert.Equal("Lan Anh", h.Vm.CustomerInfo.EditCustomerNameInput);
             Assert.True(h.Vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
             await h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -105,7 +105,7 @@ public sealed class CustomerEditorLoadTests
             h.Pending[1].SetResult((OpStatus.Ok, Phone));
             await retry.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-            Assert.Equal(Phone, h.Vm.CustomerInfo.EditCustomerHandleInput);
+            Assert.Equal(Phone, h.Vm.CustomerInfo.EditCustomerPhoneInput);
             await h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal((s_other, "Lan Anh", Phone), Assert.Single(h.Saved));
         }
@@ -139,13 +139,13 @@ public sealed class CustomerEditorLoadTests
             Task open = (await h.OpenOtherHeldAsync().ConfigureAwait(true)).Open;
             h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             // Typed and then erased is untouched: the member never saw a number to erase.
-            h.Vm.CustomerInfo.EditCustomerHandleInput = "1";
-            h.Vm.CustomerInfo.EditCustomerHandleInput = typed;
+            h.Vm.CustomerInfo.EditCustomerPhoneInput = "1";
+            h.Vm.CustomerInfo.EditCustomerPhoneInput = typed;
 
             h.Pending[0].SetResult((OpStatus.Ok, Phone));
             await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-            Assert.Equal(expected, h.Vm.CustomerInfo.EditCustomerHandleInput);
+            Assert.Equal(expected, h.Vm.CustomerInfo.EditCustomerPhoneInput);
         }
     }
 
@@ -157,8 +157,8 @@ public sealed class CustomerEditorLoadTests
         {
             await h.OpenOtherAsync(Phone).ConfigureAwait(true);
             h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
-            Assert.Equal(Phone, h.Vm.CustomerInfo.EditCustomerHandleInput);
-            h.Vm.CustomerInfo.EditCustomerHandleInput = string.Empty;
+            Assert.Equal(Phone, h.Vm.CustomerInfo.EditCustomerPhoneInput);
+            h.Vm.CustomerInfo.EditCustomerPhoneInput = string.Empty;
 
             await h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -181,8 +181,8 @@ public sealed class CustomerEditorLoadTests
             h.Pending[0].SetResult((OpStatus.Ok, OtherPhone));
             await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-            Assert.Equal(Phone, h.Vm.CustomerInfo.EditCustomerHandleInput);
-            Assert.Equal(Phone, h.Vm.CustomerInfo.DetailsCustomerHandle);
+            Assert.Equal(Phone, h.Vm.CustomerInfo.EditCustomerPhoneInput);
+            Assert.Equal(Phone, h.Vm.CustomerInfo.CustomerPhone);
             await h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.Equal((ChannelVmFixture.Room, "Lan", Phone), Assert.Single(h.Saved));
         }
@@ -196,13 +196,13 @@ public sealed class CustomerEditorLoadTests
         {
             await h.OpenOtherAsync(Phone).ConfigureAwait(true);
             h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
-            h.Vm.CustomerInfo.EditCustomerHandleInput = Typed;
+            h.Vm.CustomerInfo.EditCustomerPhoneInput = Typed;
             await h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
             int loads = h.Loads;
 
             h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
 
-            Assert.Equal(Typed, h.Vm.CustomerInfo.EditCustomerHandleInput);
+            Assert.Equal(Typed, h.Vm.CustomerInfo.EditCustomerPhoneInput);
             Assert.True(h.Vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
             Assert.Equal(loads, h.Loads);
         }
@@ -253,7 +253,7 @@ public sealed class CustomerEditorLoadTests
             h.Pending[1].SetResult((OpStatus.Ok, OtherPhone));
             await reload.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-            Assert.Equal(OtherPhone, h.Vm.CustomerInfo.EditCustomerHandleInput);
+            Assert.Equal(OtherPhone, h.Vm.CustomerInfo.EditCustomerPhoneInput);
         }
     }
 
@@ -299,7 +299,7 @@ public sealed class CustomerEditorLoadTests
             await h.OpenOtherAsync(string.Empty).ConfigureAwait(true);
             h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
             h.Vm.CustomerInfo.EditCustomerNameInput = typedName ?? h.Vm.CustomerInfo.EditCustomerNameInput;
-            h.Vm.CustomerInfo.EditCustomerHandleInput = typedPhone ?? h.Vm.CustomerInfo.EditCustomerHandleInput;
+            h.Vm.CustomerInfo.EditCustomerPhoneInput = typedPhone ?? h.Vm.CustomerInfo.EditCustomerPhoneInput;
 
             // Twice: an input that followed one push still counts as untouched for the next.
             h.Push(s_other, "Mai An", OtherPhone);
@@ -342,8 +342,8 @@ public sealed class CustomerEditorLoadTests
             await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
             Assert.Equal(2, h.Pending.Count);
-            Assert.Equal(string.Empty, h.Vm.CustomerInfo.DetailsCustomerHandle);
-            Assert.Equal(string.Empty, h.Vm.CustomerInfo.EditCustomerHandleInput);
+            Assert.Equal(string.Empty, h.Vm.CustomerInfo.CustomerPhone);
+            Assert.Equal(string.Empty, h.Vm.CustomerInfo.EditCustomerPhoneInput);
             Assert.False(h.Vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
             // The request for the contact that stays is still out.
             Assert.False(h.Vm.CustomerInfo.HasCustomerDetailsLoadFailed);
@@ -363,7 +363,7 @@ public sealed class CustomerEditorLoadTests
             members.SetResult([]);
             await open.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-            Assert.Equal(Phone, h.Vm.CustomerInfo.DetailsCustomerHandle);
+            Assert.Equal(Phone, h.Vm.CustomerInfo.CustomerPhone);
             h.Vm.CustomerInfo.EditCustomerNameInput = "Mai Anh";
             Assert.True(h.Vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
         }
@@ -377,7 +377,7 @@ public sealed class CustomerEditorLoadTests
         {
             await h.OpenOtherAsync(Phone).ConfigureAwait(true);
             h.Vm.CustomerInfo.BeginEditCustomerInfoCommand.Execute(null);
-            h.Vm.CustomerInfo.EditCustomerHandleInput = string.Empty;
+            h.Vm.CustomerInfo.EditCustomerPhoneInput = string.Empty;
             TaskCompletionSource<OpStatus> answer = new();
             h.UpdateAnswer = answer.Task;
             Task save = h.Vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null);
@@ -386,7 +386,7 @@ public sealed class CustomerEditorLoadTests
             answer.SetResult(OpStatus.Fault);
             await save.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
 
-            Assert.Equal(string.Empty, h.Vm.CustomerInfo.DetailsCustomerHandle);
+            Assert.Equal(string.Empty, h.Vm.CustomerInfo.CustomerPhone);
         }
     }
 
@@ -422,7 +422,7 @@ public sealed class CustomerEditorLoadTests
 
             h.Vm.CustomerInfo.CancelEditCustomerInfoCommand.Execute(null);
 
-            Assert.Equal(Phone, h.Vm.CustomerInfo.DetailsCustomerHandle);
+            Assert.Equal(Phone, h.Vm.CustomerInfo.CustomerPhone);
         }
     }
 
@@ -532,7 +532,7 @@ public sealed class CustomerEditorLoadTests
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([first, second]));
             // Without it a sync stops before it reaches the open conversation.
             _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            _ = session.LoadOmnichannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(call => h.LoadAsync(call.Arg<Guid>()));
             _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(call =>

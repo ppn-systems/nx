@@ -100,7 +100,7 @@ public sealed partial class FakeWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, string Phone)> LoadOmnichannelContactAsync(Guid roomId, CancellationToken ct = default)
+    public Task<(OpStatus Status, string Phone)> LoadCustomerPhoneAsync(Guid roomId, CancellationToken ct = default)
     {
         _ = ct;
         return Task.FromResult(
