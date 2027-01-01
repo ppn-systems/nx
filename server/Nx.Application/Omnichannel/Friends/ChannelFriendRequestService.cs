@@ -144,7 +144,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
                 Kind = ConnectorCommandKind.UndoFriendRequest,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = JsonSerializer.Serialize(
+                PayloadJson = JsonSerializer.Serialize(
                     new FriendCommandRequest(ProviderUserId: providerUserId),
                     ConnectorCommandJsonContext.Default.FriendCommandRequest),
                 ExpiresAt = now + ChannelFriendRequestPolicy.CommandLifetime,
@@ -184,7 +184,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             ConnectorCommandRecord? command = await _commands
                 .GetConnectorCommandAsync(context.OrganizationId, requestId, ct)
                 .ConfigureAwait(false);
-            displayName = ReadDisplayName(command?.ResultJson);
+            displayName = ReadDisplayName(command?.PayloadJson);
         }
 
         return new ChannelFriendRequestOutcome(OpStatus.Ok, row.Status, displayName, row.ErrorCode ?? string.Empty);
@@ -422,7 +422,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
                 Kind = kind == ChannelFriendRequestKind.Lookup ? ConnectorCommandKind.FindUserByPhone : ConnectorCommandKind.SendFriendRequest,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = JsonSerializer.Serialize(
+                PayloadJson = JsonSerializer.Serialize(
                     new FriendCommandRequest(phoneDigits, providerUserId, greeting),
                     ConnectorCommandJsonContext.Default.FriendCommandRequest),
                 ExpiresAt = now + ChannelFriendRequestPolicy.CommandLifetime,

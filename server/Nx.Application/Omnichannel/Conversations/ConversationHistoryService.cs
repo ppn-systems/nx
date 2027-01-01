@@ -140,7 +140,7 @@ public sealed class ConversationHistoryService : IConversationHistoryService
                 Kind = ConnectorCommandKind.LoadOlderHistory,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = JsonSerializer.Serialize(
+                PayloadJson = JsonSerializer.Serialize(
                     new HistoryFetchRequest(conversation.ProviderThreadId, conversation.Kind, pivot.ProviderMessageId, pivot.CreatedAt.ToUnixTimeMilliseconds()),
                     ConnectorCommandJsonContext.Default.HistoryFetchRequest),
                 ExpiresAt = now.Add(CommandLifetime),

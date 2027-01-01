@@ -243,7 +243,7 @@ public sealed class ZaloSignInReasonTests : IDisposable
                 Kind = ConnectorCommandKind.BeginLogin,
                 State = ConnectorCommandState.Running,
                 RequestedByMemberId = MemberId.NewVersion7(),
-                ResultJson = "{}",
+                PayloadJson = "{}",
             },
             stop).ConfigureAwait(false);
 

@@ -89,7 +89,7 @@ internal sealed class ZaloHistoryCommandHandler
             return;
         }
 
-        HistoryFetchRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.HistoryFetchRequest);
+        HistoryFetchRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.HistoryFetchRequest);
         if (request is null
             || command.ChannelAccountId is not { } accountId
             || string.IsNullOrEmpty(request.ThreadId)

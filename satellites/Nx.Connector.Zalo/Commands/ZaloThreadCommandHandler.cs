@@ -60,7 +60,7 @@ internal sealed class ZaloThreadCommandHandler
             return;
         }
 
-        ThreadActionRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
         if (request is null || string.IsNullOrEmpty(request.ThreadId) || string.IsNullOrEmpty(request.MsgId))
         {
@@ -128,7 +128,7 @@ internal sealed class ZaloThreadCommandHandler
             return;
         }
 
-        ThreadActionRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         if (request is null || string.IsNullOrEmpty(request.ThreadId) || string.IsNullOrEmpty(request.MsgId) || string.IsNullOrEmpty(request.CliMsgId))
         {
             await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "invalid_request")).ConfigureAwait(false);

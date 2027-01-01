@@ -97,7 +97,7 @@ public sealed class OmnichannelEventRelayPollTests
             Kind = ConnectorCommandKind.ReadConversationPoll,
             State = state,
             RequestedByMemberId = _requester,
-            ResultJson = $"{{\"status\":\"{status}\",\"expiresAtUnixMs\":0}}",
+            PayloadJson = $"{{\"status\":\"{status}\",\"expiresAtUnixMs\":0}}",
         });
 
         await this.Relay().OnNotificationAsync(

@@ -131,10 +131,10 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(s_admin, command.RequestedByMemberId);
         Assert.Equal(s_organizationA, command.OrganizationId);
         Assert.Equal(_time.GetUtcNow().AddMinutes(3), command.ExpiresAt);
-        Assert.Contains($"\"tosWarningVersion\":{ChannelAccountService.QrLoginWarningVersion}", command.ResultJson, StringComparison.Ordinal);
-        Assert.Contains("\"tosWarningVersion\":4", command.ResultJson, StringComparison.Ordinal);
-        Assert.Equal("{\"tosWarningVersion\":4}", command.ResultJson);
-        Assert.Equal(new BeginLoginRequest(4), JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.BeginLoginRequest));
+        Assert.Contains($"\"tosWarningVersion\":{ChannelAccountService.QrLoginWarningVersion}", command.PayloadJson, StringComparison.Ordinal);
+        Assert.Contains("\"tosWarningVersion\":4", command.PayloadJson, StringComparison.Ordinal);
+        Assert.Equal("{\"tosWarningVersion\":4}", command.PayloadJson);
+        Assert.Equal(new BeginLoginRequest(4), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.BeginLoginRequest));
     }
 
     [Fact]

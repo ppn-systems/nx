@@ -154,12 +154,12 @@ public sealed class ChannelMessageActionServiceTests
         Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, first.Seq).ConfigureAwait(true));
         ConnectorCommandRecord seen = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Seen, seen.Kind);
-        Assert.Contains(first.ProviderMessageId!, seen.ResultJson, StringComparison.Ordinal);
+        Assert.Contains(first.ProviderMessageId!, seen.PayloadJson, StringComparison.Ordinal);
         string thread = "thread-" + s_conversationId.ToString("N");
-        Assert.Equal($"{{\"threadId\":\"{thread}\",\"kind\":0,\"msgId\":\"{first.ProviderMessageId}\"}}", seen.ResultJson);
+        Assert.Equal($"{{\"threadId\":\"{thread}\",\"kind\":0,\"msgId\":\"{first.ProviderMessageId}\"}}", seen.PayloadJson);
         Assert.Equal(
             new ThreadActionRequest(thread, ChannelConversationKind.Direct, first.ProviderMessageId),
-            JsonSerializer.Deserialize(seen.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest));
+            JsonSerializer.Deserialize(seen.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest));
 
         // Within the window a further advance is throttled; after it, the next seen targets the newest inbound.
         Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, second.Seq).ConfigureAwait(true));
@@ -169,7 +169,7 @@ public sealed class ChannelMessageActionServiceTests
         _time.Advance(ChannelMessageActionService.SeenThrottle);
         Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, third.Seq).ConfigureAwait(true));
         Assert.Equal(2, _store.Commands.Count);
-        Assert.Contains(_store.Commands, c => c.ResultJson.Contains(third.ProviderMessageId!, StringComparison.Ordinal));
+        Assert.Contains(_store.Commands, c => c.PayloadJson.Contains(third.ProviderMessageId!, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -208,15 +208,15 @@ public sealed class ChannelMessageActionServiceTests
         Assert.Equal(ChannelKind.ZaloPersonal, command.ChannelKind);
         Assert.Equal(s_accountId, command.ChannelAccountId);
         Assert.Equal(_time.GetUtcNow().AddSeconds(60), command.ExpiresAt);
-        Assert.Contains("thread-" + s_conversationId.ToString("N"), command.ResultJson, StringComparison.Ordinal);
-        Assert.Contains(sent.ProviderMessageId!, command.ResultJson, StringComparison.Ordinal);
-        Assert.Contains(sent.ProviderCliMessageId!, command.ResultJson, StringComparison.Ordinal);
-        Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains("thread-" + s_conversationId.ToString("N"), command.PayloadJson, StringComparison.Ordinal);
+        Assert.Contains(sent.ProviderMessageId!, command.PayloadJson, StringComparison.Ordinal);
+        Assert.Contains(sent.ProviderCliMessageId!, command.PayloadJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("nội dung", command.PayloadJson, StringComparison.Ordinal);
         string thread = "thread-" + s_conversationId.ToString("N");
-        Assert.Equal($"{{\"threadId\":\"{thread}\",\"kind\":0,\"msgId\":\"{sent.ProviderMessageId}\",\"cliMsgId\":\"{sent.ProviderCliMessageId}\"}}", command.ResultJson);
+        Assert.Equal($"{{\"threadId\":\"{thread}\",\"kind\":0,\"msgId\":\"{sent.ProviderMessageId}\",\"cliMsgId\":\"{sent.ProviderCliMessageId}\"}}", command.PayloadJson);
         Assert.Equal(
             new ThreadActionRequest(thread, ChannelConversationKind.Direct, sent.ProviderMessageId, sent.ProviderCliMessageId),
-            JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest));
+            JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest));
     }
 
     [Fact]

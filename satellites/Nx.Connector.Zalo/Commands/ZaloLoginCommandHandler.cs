@@ -223,7 +223,7 @@ internal sealed class ZaloLoginCommandHandler
         else
         {
             // A request that cannot be read is not known to name no proxy.
-            chosen = proxyId = (ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.BeginLoginRequest)
+            chosen = proxyId = (ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.BeginLoginRequest)
                 ?? throw new ZaloProxyUnavailableException()).ProxyId;
         }
 

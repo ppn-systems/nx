@@ -315,7 +315,7 @@ internal sealed class OmnichannelEventRelay
         ConnectorCommandResultPayload? result;
         try
         {
-            result = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload);
+            result = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload);
         }
         catch (JsonException)
         {
@@ -355,7 +355,7 @@ internal sealed class OmnichannelEventRelay
         string? status = null;
         try
         {
-            status = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)?.Status;
+            status = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)?.Status;
         }
         catch (JsonException)
         {
@@ -385,7 +385,7 @@ internal sealed class OmnichannelEventRelay
         string? status = null;
         try
         {
-            status = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)?.Status;
+            status = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)?.Status;
         }
         catch (JsonException)
         {

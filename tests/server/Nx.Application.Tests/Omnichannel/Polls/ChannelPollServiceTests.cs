@@ -69,9 +69,9 @@ public sealed class ChannelPollServiceTests
         Assert.Equal(ConnectorCommandKind.ReadConversationPoll, command.Kind);
         Assert.Equal((short)54, (short)command.Kind);
         Assert.Equal(_time.GetUtcNow() + ChannelPollService.CommandLifetime, command.ExpiresAt);
-        using JsonDocument json = JsonDocument.Parse(command.ResultJson);
+        using JsonDocument json = JsonDocument.Parse(command.PayloadJson);
         Assert.Equal(["providerPollId", "conversationId", "seq"], json.RootElement.EnumerateObject().Select(static p => p.Name));
-        PollReadRequest request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.PollReadRequest)!;
+        PollReadRequest request = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.PollReadRequest)!;
         Assert.Equal(new PollReadRequest(message.Poll!.ProviderPollId, message.ConversationId, message.Seq), request);
     }
 
@@ -199,7 +199,7 @@ public sealed class ChannelPollServiceTests
             RequestedByMemberId = s_agent,
             CreatedAt = _time.GetUtcNow(),
         };
-        _ = await _actions!.ReserveAsync(act, new ConnectorCommandRecord { OrganizationId = s_organization, Id = act.Id, ChannelKind = ChannelKind.ZaloPersonal, ChannelAccountId = _account, Kind = ConnectorCommandKind.VoteConversationPoll, State = ConnectorCommandState.Pending, RequestedByMemberId = s_agent, ResultJson = "{}", ExpiresAt = _time.GetUtcNow() }, Entry(), null).ConfigureAwait(true);
+        _ = await _actions!.ReserveAsync(act, new ConnectorCommandRecord { OrganizationId = s_organization, Id = act.Id, ChannelKind = ChannelKind.ZaloPersonal, ChannelAccountId = _account, Kind = ConnectorCommandKind.VoteConversationPoll, State = ConnectorCommandState.Pending, RequestedByMemberId = s_agent, PayloadJson = "{}", ExpiresAt = _time.GetUtcNow() }, Entry(), null).ConfigureAwait(true);
         _ = await _actions.FinishAsync(s_organization, act.Id, ChannelPollActionStatus.Unknown, null, _time.GetUtcNow()).ConfigureAwait(true);
 
         _time.Advance(TimeSpan.FromSeconds(1));

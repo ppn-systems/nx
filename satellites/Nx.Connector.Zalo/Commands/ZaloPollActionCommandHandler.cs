@@ -108,8 +108,8 @@ internal sealed class ZaloPollActionCommandHandler
         }
 
         bool creates = command.Kind == ConnectorCommandKind.CreateConversationPoll;
-        PollCreateRequest? create = creates ? ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.PollCreateRequest) : null;
-        PollChoiceRequest? choice = creates ? null : ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.PollChoiceRequest);
+        PollCreateRequest? create = creates ? ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.PollCreateRequest) : null;
+        PollChoiceRequest? choice = creates ? null : ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.PollChoiceRequest);
         if (!(IsComplete(create) || IsComplete(choice)) || command.ChannelAccountId is not { } accountId)
         {
             await this.FinishAsync(command, ChannelPollActionStatus.NotStarted, null, ct).ConfigureAwait(false);

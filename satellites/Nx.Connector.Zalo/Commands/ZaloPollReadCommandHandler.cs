@@ -88,7 +88,7 @@ internal sealed class ZaloPollReadCommandHandler
             return;
         }
 
-        PollReadRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.PollReadRequest);
+        PollReadRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.PollReadRequest);
         if (request is not { ProviderPollId: > 0, Seq: > 0 }
             || request.ConversationId == Guid.Empty
             || command.ChannelAccountId is not { } accountId)

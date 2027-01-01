@@ -213,7 +213,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
                 Kind = ConnectorCommandKind.Recall,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = JsonSerializer.Serialize(
+                PayloadJson = JsonSerializer.Serialize(
                     new ThreadActionRequest(conversation.ProviderThreadId, conversation.Kind, message.ProviderMessageId, message.ProviderCliMessageId),
                     ConnectorCommandJsonContext.Default.ThreadActionRequest),
                 ExpiresAt = now.Add(s_recallLifetime),
@@ -320,7 +320,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
                 Kind = ConnectorCommandKind.Seen,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = JsonSerializer.Serialize(
+                PayloadJson = JsonSerializer.Serialize(
                     new ThreadActionRequest(conversation.ProviderThreadId, conversation.Kind, lastInbound),
                     ConnectorCommandJsonContext.Default.ThreadActionRequest),
                 ExpiresAt = now.Add(s_ephemeralLifetime),

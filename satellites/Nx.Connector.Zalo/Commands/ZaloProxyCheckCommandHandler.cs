@@ -26,7 +26,7 @@ internal sealed class ZaloProxyCheckCommandHandler
     public async Task RunAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
         bool checkedProxy = _proxies is not null
-            && (ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.EgressProxyCommandRequest)
+            && (ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.EgressProxyCommandRequest)
                 ?? throw new ZaloProxyUnavailableException()).ProxyId is { } proxyId
             && await _proxies.CheckAsync(command.OrganizationId, proxyId, ct).ConfigureAwait(false);
         await _results.FinishAsync(

@@ -169,8 +169,8 @@ public sealed class ChannelPollActionServiceTests
         _ = await service.VoteAsync(Context(), Guid.CreateVersion7(), _conversation, voted.Id, 0, [1], default).ConfigureAwait(true);
         Assert.Equal(
             $"{{\"conversationId\":\"{conversation}\",\"providerPollId\":5550001,\"seq\":{voted.Seq},\"optionIds\":[1,2],\"chosen\":[false,false],\"wish\":[2]}}",
-            _store.Commands[^1].ResultJson);
-        PollChoiceRequest vote = JsonSerializer.Deserialize(_store.Commands[^1].ResultJson, ConnectorCommandJsonContext.Default.PollChoiceRequest)!;
+            _store.Commands[^1].PayloadJson);
+        PollChoiceRequest vote = JsonSerializer.Deserialize(_store.Commands[^1].PayloadJson, ConnectorCommandJsonContext.Default.PollChoiceRequest)!;
         Assert.Equal((_conversation, 5_550_001L, voted.Seq), (vote.ConversationId, vote.ProviderPollId, vote.Seq));
         Assert.Equal([2L], vote.Wish);
         Assert.True(await _actions!.FinishAsync(s_organization, _store.Commands[^1].Id, ChannelPollActionStatus.Done, null, _time.GetUtcNow()).ConfigureAwait(true));
@@ -180,15 +180,15 @@ public sealed class ChannelPollActionServiceTests
         Assert.Equal(ConnectorCommandKind.EndConversationPoll, _store.Commands[^1].Kind);
         Assert.Equal(
             $"{{\"conversationId\":\"{conversation}\",\"providerPollId\":5550001,\"seq\":{ended.Seq},\"optionIds\":[],\"chosen\":[],\"wish\":[]}}",
-            _store.Commands[^1].ResultJson);
+            _store.Commands[^1].PayloadJson);
         Assert.True(await _actions.FinishAsync(s_organization, _store.Commands[^1].Id, ChannelPollActionStatus.Done, null, _time.GetUtcNow()).ConfigureAwait(true));
 
         _time.Advance(TimeSpan.FromMinutes(5));
         Assert.Equal(OpStatus.Ok, await service.CreateAsync(Context(), Guid.CreateVersion7(), _conversation, "Lunch?", ["A", "B"], false, false, default).ConfigureAwait(true));
-        PollCreateRequest create = JsonSerializer.Deserialize(_store.Commands[^1].ResultJson, ConnectorCommandJsonContext.Default.PollCreateRequest)!;
+        PollCreateRequest create = JsonSerializer.Deserialize(_store.Commands[^1].PayloadJson, ConnectorCommandJsonContext.Default.PollCreateRequest)!;
         Assert.Equal(
             $"{{\"conversationId\":\"{conversation}\",\"threadId\":\"{create.ThreadId}\",\"question\":\"Lunch?\",\"options\":[\"A\",\"B\"],\"multiple\":false,\"anonymous\":false}}",
-            _store.Commands[^1].ResultJson);
+            _store.Commands[^1].PayloadJson);
         Assert.False(string.IsNullOrEmpty(create.ThreadId));
         Assert.Equal(["A", "B"], create.Options);
     }

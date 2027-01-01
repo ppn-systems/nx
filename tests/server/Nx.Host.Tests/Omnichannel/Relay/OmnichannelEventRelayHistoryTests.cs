@@ -88,7 +88,7 @@ public sealed class OmnichannelEventRelayHistoryTests
             Kind = kind,
             State = state,
             RequestedByMemberId = this._requester,
-            ResultJson = resultJson,
+            PayloadJson = resultJson,
         };
         _ = this._commands.GetConnectorCommandAsync(this._organization, commandId, Arg.Any<CancellationToken>()).Returns(command);
         OmnichannelEventRelay relay = new(

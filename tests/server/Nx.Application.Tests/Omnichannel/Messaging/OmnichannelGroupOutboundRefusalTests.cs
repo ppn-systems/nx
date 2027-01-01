@@ -187,11 +187,11 @@ public sealed class OmnichannelGroupOutboundRefusalTests
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Recall, command.Kind);
-        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         Assert.NotNull(request);
         Assert.Equal(ChannelConversationKind.Group, request.Kind);
         Assert.Equal("thread-" + s_groupId.ToString("N"), request.ThreadId);
-        Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("nội dung", command.PayloadJson, StringComparison.Ordinal);
         Assert.Empty(_store.OutboundJobs);
     }
 
@@ -237,9 +237,9 @@ public sealed class OmnichannelGroupOutboundRefusalTests
         Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_directId, sent.Id).ConfigureAwait(true));
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
-        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         Assert.Equal(ChannelConversationKind.Direct, request?.Kind);
-        Assert.Contains("\"kind\":0", command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains("\"kind\":0", command.PayloadJson, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -252,13 +252,13 @@ public sealed class OmnichannelGroupOutboundRefusalTests
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Seen, command.Kind);
-        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         Assert.NotNull(request);
         Assert.Equal(ChannelConversationKind.Group, request.Kind);
         Assert.Equal("thread-" + s_groupId.ToString("N"), request.ThreadId);
         Assert.Equal(inbound.ProviderMessageId, request.MsgId);
-        Assert.Contains("\"kind\":1", command.ResultJson, StringComparison.Ordinal);
-        Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains("\"kind\":1", command.PayloadJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("nội dung", command.PayloadJson, StringComparison.Ordinal);
         ConversationSummary? summary = await _store.GetConversationSummaryAsync(s_organization, s_agent, s_groupId).ConfigureAwait(true);
         Assert.Equal(inbound.Seq, summary!.LastReadSeq);
     }
@@ -286,7 +286,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Seen, command.Kind);
-        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         Assert.Equal(ChannelConversationKind.Direct, request?.Kind);
     }
 

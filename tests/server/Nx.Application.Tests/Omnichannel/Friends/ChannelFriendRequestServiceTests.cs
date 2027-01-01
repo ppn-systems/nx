@@ -168,10 +168,10 @@ public sealed class ChannelFriendRequestServiceTests
         Assert.Equal(result.RequestId, command.Id);
         Assert.Equal(_time.GetUtcNow() + TimeSpan.FromSeconds(60), command.ExpiresAt);
         Assert.Equal(s_zalo, command.ChannelAccountId);
-        using JsonDocument json = JsonDocument.Parse(command.ResultJson);
+        using JsonDocument json = JsonDocument.Parse(command.PayloadJson);
         Assert.Equal(PhoneDigits, json.RootElement.GetProperty("phone").GetString());
-        Assert.Equal($"{{\"phone\":\"{PhoneDigits}\"}}", command.ResultJson);
-        Assert.Equal(new FriendCommandRequest(PhoneDigits), JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.FriendCommandRequest));
+        Assert.Equal($"{{\"phone\":\"{PhoneDigits}\"}}", command.PayloadJson);
+        Assert.Equal(new FriendCommandRequest(PhoneDigits), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.FriendCommandRequest));
 
         ChannelFriendRequestRecord row = Assert.Single(_friends.Rows);
         Assert.Equal(command.Id, row.Id);
@@ -254,12 +254,12 @@ public sealed class ChannelFriendRequestServiceTests
         Assert.Equal(OpStatus.Ok, result.Status);
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.SendFriendRequest, command.Kind);
-        using JsonDocument json = JsonDocument.Parse(command.ResultJson);
+        using JsonDocument json = JsonDocument.Parse(command.PayloadJson);
         Assert.Equal("uid-9", json.RootElement.GetProperty("providerUserId").GetString());
         Assert.False(json.RootElement.TryGetProperty("greeting", out _));
         Assert.False(json.RootElement.TryGetProperty("phone", out _));
-        Assert.Equal("{\"providerUserId\":\"uid-9\"}", command.ResultJson);
-        Assert.Equal(new FriendCommandRequest(ProviderUserId: "uid-9"), JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.FriendCommandRequest));
+        Assert.Equal("{\"providerUserId\":\"uid-9\"}", command.PayloadJson);
+        Assert.Equal(new FriendCommandRequest(ProviderUserId: "uid-9"), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.FriendCommandRequest));
         ChannelFriendRequestRecord row = _friends.Rows.Single(r => r.Id == command.Id);
         Assert.Equal(ChannelFriendRequestKind.Send, row.Kind);
         Assert.Equal(lookup, row.RelatedRequestId);
@@ -624,15 +624,15 @@ public sealed class ChannelFriendRequestServiceTests
         Assert.Equal(result.RequestId, command.Id);
         Assert.Equal((short)23, (short)command.Kind);
         Assert.Equal(_time.GetUtcNow() + TimeSpan.FromSeconds(60), command.ExpiresAt);
-        using (JsonDocument json = JsonDocument.Parse(command.ResultJson))
+        using (JsonDocument json = JsonDocument.Parse(command.PayloadJson))
         {
             Assert.Equal("uid-u1", json.RootElement.GetProperty("providerUserId").GetString());
             Assert.False(json.RootElement.TryGetProperty("phone", out _));
             Assert.False(json.RootElement.TryGetProperty("greeting", out _));
         }
 
-        Assert.Equal("{\"providerUserId\":\"uid-u1\"}", command.ResultJson);
-        Assert.Equal(new FriendCommandRequest(ProviderUserId: "uid-u1"), JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.FriendCommandRequest));
+        Assert.Equal("{\"providerUserId\":\"uid-u1\"}", command.PayloadJson);
+        Assert.Equal(new FriendCommandRequest(ProviderUserId: "uid-u1"), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.FriendCommandRequest));
 
         ChannelFriendRequestRecord row = Assert.IsType<ChannelFriendRequestRecord>(await _friends.GetAsync(s_organizationA, result.RequestId).ConfigureAwait(true));
         Assert.Equal(ChannelFriendRequestKind.Undo, row.Kind);
@@ -741,7 +741,7 @@ public sealed class ChannelFriendRequestServiceTests
         Assert.Equal(ChannelFriendRequestStatus.Sent, send.Status);
         ConnectorCommandRecord expiredCommand = Assert.Single(_store.Commands, c => c.Id == first.RequestId);
         Assert.Equal(ConnectorCommandState.Expired, expiredCommand.State);
-        Assert.Contains("expired", expiredCommand.ResultJson, StringComparison.Ordinal);
+        Assert.Contains("expired", expiredCommand.PayloadJson, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -866,7 +866,7 @@ public sealed class ChannelFriendRequestServiceTests
         ChannelFriendRequestService service = this.Build(friends, true);
         ChannelFriendRequestStarted started = await service.StartFindByPhoneAsync(Agent(), s_zalo, Phone).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, started.Status);
-        Assert.Contains(PhoneDigits, Assert.Single(_store.Commands).ResultJson, StringComparison.Ordinal);
+        Assert.Contains(PhoneDigits, Assert.Single(_store.Commands).PayloadJson, StringComparison.Ordinal);
 
         ChannelFriendRequestOutcome early = await service.GetOutcomeAsync(Agent(), started.RequestId).ConfigureAwait(true);
         Assert.Equal(ChannelFriendRequestStatus.Pending, early.RequestStatus);
@@ -879,7 +879,7 @@ public sealed class ChannelFriendRequestServiceTests
         Assert.Equal("expired", late.ErrorCode);
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandState.Expired, command.State);
-        Assert.DoesNotContain(PhoneDigits, command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain(PhoneDigits, command.PayloadJson, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -897,7 +897,7 @@ public sealed class ChannelFriendRequestServiceTests
         ChannelFriendRequestRecord expired = Assert.IsType<ChannelFriendRequestRecord>(await friends.GetAsync(s_organizationA, first.RequestId).ConfigureAwait(true));
         Assert.Equal(ChannelFriendRequestStatus.Failed, expired.Status);
         Assert.Equal(2, friends.Rows.Count);
-        Assert.DoesNotContain(_store.Commands, c => c.ResultJson.Contains(PhoneDigits, StringComparison.Ordinal));
+        Assert.DoesNotContain(_store.Commands, c => c.PayloadJson.Contains(PhoneDigits, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -1054,8 +1054,8 @@ public sealed class ChannelFriendRequestServiceTests
         Assert.Equal(OpStatus.Ok, (await service.AnswerAsync(agent, conversationId, message.Id, answer).ConfigureAwait(true)).Status);
 
         Assert.Equal(kind, queued!.Kind);
-        Assert.Equal("{\"providerUserId\":\"uid-in\"}", queued.ResultJson);
-        Assert.Equal(new FriendCommandRequest(ProviderUserId: "uid-in"), JsonSerializer.Deserialize(queued.ResultJson, ConnectorCommandJsonContext.Default.FriendCommandRequest));
+        Assert.Equal("{\"providerUserId\":\"uid-in\"}", queued.PayloadJson);
+        Assert.Equal(new FriendCommandRequest(ProviderUserId: "uid-in"), JsonSerializer.Deserialize(queued.PayloadJson, ConnectorCommandJsonContext.Default.FriendCommandRequest));
     }
 
     private async Task<ChannelFriendRequestService> CreateAsync(bool enabled)

@@ -191,7 +191,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
                     Kind = accept ? ConnectorCommandKind.AcceptFriendRequest : ConnectorCommandKind.DeclineFriendRequest,
                     State = ConnectorCommandState.Pending,
                     RequestedByMemberId = context.MemberId,
-                    ResultJson = JsonSerializer.Serialize(
+                    PayloadJson = JsonSerializer.Serialize(
                         new FriendCommandRequest(ProviderUserId: conversation.ProviderThreadId),
                         ConnectorCommandJsonContext.Default.FriendCommandRequest),
                     ExpiresAt = now + ChannelFriendRequestPolicy.CommandLifetime,

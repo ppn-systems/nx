@@ -153,7 +153,7 @@ public sealed class ChannelPollService : IChannelPollService
                     Kind = ConnectorCommandKind.ReadConversationPoll,
                     State = ConnectorCommandState.Pending,
                     RequestedByMemberId = context.MemberId,
-                    ResultJson = JsonSerializer.Serialize(
+                    PayloadJson = JsonSerializer.Serialize(
                         new PollReadRequest(poll.ProviderPollId, conversationId, message.Seq),
                         ConnectorCommandJsonContext.Default.PollReadRequest),
                     ExpiresAt = now.Add(CommandLifetime),

@@ -128,7 +128,7 @@ public sealed class ChannelAccountService : IChannelAccountService
                 Kind = ConnectorCommandKind.BeginLogin,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = JsonSerializer.Serialize(
+                PayloadJson = JsonSerializer.Serialize(
                     new BeginLoginRequest(QrLoginWarningVersion, proxyId == Guid.Empty ? null : proxyId),
                     ConnectorCommandJsonContext.Default.BeginLoginRequest),
                 ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),

@@ -130,7 +130,7 @@ internal sealed class ZaloFriendCommandHandler
             return;
         }
 
-        FriendCommandRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.FriendCommandRequest);
+        FriendCommandRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.FriendCommandRequest);
         bool valid = request is not null
             && command.ChannelAccountId is not null
             && (mode == FriendCommandMode.Find ? !string.IsNullOrEmpty(request.Phone) : !string.IsNullOrEmpty(request.ProviderUserId));
@@ -298,7 +298,7 @@ internal sealed class ZaloFriendCommandHandler
             return;
         }
 
-        FriendCommandRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.FriendCommandRequest);
+        FriendCommandRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.FriendCommandRequest);
         ChannelFriendRequestRecord? row = await _friends.GetAsync(command.OrganizationId, command.Id, ct).ConfigureAwait(false);
         if (string.IsNullOrEmpty(request?.ProviderUserId)
             || row is null

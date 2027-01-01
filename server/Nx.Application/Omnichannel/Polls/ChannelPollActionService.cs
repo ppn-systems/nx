@@ -361,7 +361,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
                 },
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = request,
+                PayloadJson = request,
                 ExpiresAt = now + ChannelPollActionPolicy.CommandLifetime,
             },
             Audit(context, ActionOf(kind), caller, kind, id, message?.Id, now),

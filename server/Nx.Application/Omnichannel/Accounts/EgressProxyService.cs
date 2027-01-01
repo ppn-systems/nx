@@ -206,7 +206,7 @@ public sealed class EgressProxyService : IEgressProxyService
             Kind = ConnectorCommandKind.CheckProxy,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = context.MemberId,
-            ResultJson = JsonSerializer.Serialize(
+            PayloadJson = JsonSerializer.Serialize(
                 new EgressProxyCommandRequest(proxyId),
                 ConnectorCommandJsonContext.Default.EgressProxyCommandRequest),
             CreatedAt = now,

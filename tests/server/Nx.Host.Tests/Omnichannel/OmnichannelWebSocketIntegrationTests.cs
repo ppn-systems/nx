@@ -341,7 +341,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = Result(new ConnectorCommandResultPayload("pending", "QR", 1, null, null, null)),
+            PayloadJson = Result(new ConnectorCommandResultPayload("pending", "QR", 1, null, null, null)),
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
         }).ConfigureAwait(true);
 

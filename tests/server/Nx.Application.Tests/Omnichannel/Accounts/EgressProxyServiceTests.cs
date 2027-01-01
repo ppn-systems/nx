@@ -221,8 +221,8 @@ public sealed class EgressProxyServiceTests : IDisposable
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.CheckProxy, command.Kind);
         Assert.Null(command.ChannelAccountId);
-        Assert.Equal("{\"proxyId\":\"" + id.ToString("D") + "\"}", command.ResultJson);
-        Assert.Equal(new EgressProxyCommandRequest(id), JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.EgressProxyCommandRequest));
+        Assert.Equal("{\"proxyId\":\"" + id.ToString("D") + "\"}", command.PayloadJson);
+        Assert.Equal(new EgressProxyCommandRequest(id), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.EgressProxyCommandRequest));
         string audit = string.Join('\n', _store.Audits.Select(static a => a.ToString()));
         Assert.DoesNotContain("SENTINEL", audit, StringComparison.Ordinal);
         Assert.DoesNotContain("proxy.example", audit, StringComparison.Ordinal);
@@ -238,7 +238,7 @@ public sealed class EgressProxyServiceTests : IDisposable
         OpStatus status = (await this.Accounts().StartQrLoginAsync(Admin(), ChannelKind.ZaloPersonal, Guid.Empty, id).ConfigureAwait(true)).Status;
 
         Assert.Equal(OpStatus.Ok, status);
-        string payload = Assert.Single(_store.Commands).ResultJson;
+        string payload = Assert.Single(_store.Commands).PayloadJson;
         Assert.Equal("{\"tosWarningVersion\":4,\"proxyId\":\"" + id.ToString("D") + "\"}", payload);
         Assert.Equal(new BeginLoginRequest(4, id), JsonSerializer.Deserialize(payload, ConnectorCommandJsonContext.Default.BeginLoginRequest));
     }

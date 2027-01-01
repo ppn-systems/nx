@@ -50,7 +50,7 @@ public sealed class OmnichannelEventRelayQrLoginTests
             Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Failed,
             RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = reason is null ? "{\"status\":\"failed\"}" : "{\"status\":\"failed\",\"reason\":\"" + reason + "\"}",
+            PayloadJson = reason is null ? "{\"status\":\"failed\"}" : "{\"status\":\"failed\",\"reason\":\"" + reason + "\"}",
         };
         IConnectorCommandStore commands = Substitute.For<IConnectorCommandStore>();
         _ = commands.GetConnectorCommandAsync(organization, command.Id, Arg.Any<CancellationToken>()).Returns(command);
