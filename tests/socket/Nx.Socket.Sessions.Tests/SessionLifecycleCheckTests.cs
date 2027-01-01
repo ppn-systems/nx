@@ -17,7 +17,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task InAWaitOfSixtySeconds_TheAttemptFollowsWithoutClockTime_AndAFailureKeepsTheBackoff()
     {
-        using Harness h = new(() => 1d);
+        using SessionLifecycleHarness h = new(() => 1d);
         await WaitOfSixtySecondsAsync(h).ConfigureAwait(true);
         int connects = h.Transport.ConnectCalls;
         int timers = h.Time.TimersCreated;
@@ -37,7 +37,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task TenChecksWithinFiveSeconds_GiveOneAttempt()
     {
-        using Harness h = new(() => 1d);
+        using SessionLifecycleHarness h = new(() => 1d);
         await WaitOfSixtySecondsAsync(h).ConfigureAwait(true);
         int connects = h.Transport.ConnectCalls;
         h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
@@ -62,7 +62,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task ADeadLink_IsNoticedWithinTheLimit_AndTheAttemptFollowsAtOnce()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         TaskCompletionSource<bool> silent = new(TaskCreationOptions.RunContinuationsAsynchronously);
         h.Transport.Ping = () => silent.Task;
@@ -91,7 +91,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task AnAnsweredPingIsAProof_AndACheckAskedMeanwhileSendsNoSecondPing()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         TaskCompletionSource<bool> slow = new(TaskCreationOptions.RunContinuationsAsynchronously);
         h.Transport.Ping = () => slow.Task;
@@ -123,7 +123,7 @@ public sealed class SessionLifecycleCheckTests
     [InlineData(true)]
     public async Task APingThatFails_IsADrop_AndNeverEndsTheSession(bool throws)
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Transport.Ping = () => throws ? Task.FromException<bool>(new IOException("ping")) : Task.FromResult(false);
         long proofs = h.Lifecycle.ConnectionProofs;
@@ -141,7 +141,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task ALiveLink_Stays_AndNothingIsAnnounced()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         int connects = h.Transport.ConnectCalls;
 
@@ -162,7 +162,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task ARunningAttempt_StaysTheOnlyOne()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         Action release = h.Transport.HoldAuth();
         h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.Unavailable));
@@ -183,7 +183,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task TheRunningClockStoodStill_TheDateSaysTheSpacingPassed()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Time.StopRunningClock();
         Assert.True(h.Lifecycle.CheckNow());
@@ -197,7 +197,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task ARejectedSession_IsNotCheckedAgain()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.Unauthorized));
         h.Lifecycle.Resume(TestData.Entry("stored"));
@@ -209,7 +209,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task ASignedOutSession_IsNotChecked()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         await h.Lifecycle.SignOutAsync().ConfigureAwait(true);
 
@@ -219,7 +219,7 @@ public sealed class SessionLifecycleCheckTests
     [Fact]
     public async Task AServerWhoseKeyChanged_IsNotAskedEarlier()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.ServerKeyMismatch);
         h.Lifecycle.Resume(TestData.Entry("stored"));
@@ -228,7 +228,7 @@ public sealed class SessionLifecycleCheckTests
         await AssertNothingHappensAsync(h).ConfigureAwait(true);
     }
 
-    private static async Task AssertNothingHappensAsync(Harness h)
+    private static async Task AssertNothingHappensAsync(SessionLifecycleHarness h)
     {
         int connects = h.Transport.ConnectCalls;
 
@@ -240,7 +240,7 @@ public sealed class SessionLifecycleCheckTests
     }
 
     // Five failed attempts with the largest jitter: the loop now waits the longest it ever does.
-    private static async Task WaitOfSixtySecondsAsync(Harness h)
+    private static async Task WaitOfSixtySecondsAsync(SessionLifecycleHarness h)
     {
         await h.SeedAsync("stored").ConfigureAwait(true);
         for (int i = 0; i < 5; i++)

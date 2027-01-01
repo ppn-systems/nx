@@ -7,7 +7,7 @@ using System.Net.Sockets;
 namespace Nx.Satellites.Media.Tests;
 
 /// <summary>A real <see cref="S3MediaBlobStore"/> pointed at a loopback port that does not answer.</summary>
-internal static class S3FailureServer
+internal static class LoopbackS3Store
 {
     public static S3MediaBlobStore Store(int port)
         => new(new S3BlobStoreSettings("bucket", "access", "secretsecretsecret", $"http://127.0.0.1:{port}", ForcePathStyle: true));

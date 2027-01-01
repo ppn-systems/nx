@@ -15,7 +15,7 @@ public sealed class SessionLifecycleDroppedResumeTests
     [Fact]
     public async Task DropWhileResumeIsPending_NextAttemptRestoresTheSession()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         TaskCompletionSource<SessionAuthReply> pending = h.Transport.EnqueuePendingAuth();
 
@@ -38,7 +38,7 @@ public sealed class SessionLifecycleDroppedResumeTests
     [Fact]
     public async Task DropWhileConnecting_NextAttemptRestoresTheSession()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnectCancelled();
 
@@ -53,7 +53,7 @@ public sealed class SessionLifecycleDroppedResumeTests
     [Fact]
     public async Task RepeatedDrops_FollowTheBackoff()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         TaskCompletionSource<SessionAuthReply>[] pending =
             [h.Transport.EnqueuePendingAuth(), h.Transport.EnqueuePendingAuth(), h.Transport.EnqueuePendingAuth()];
@@ -82,7 +82,7 @@ public sealed class SessionLifecycleDroppedResumeTests
     [InlineData("disposal")]
     public async Task StoppingWhileResumeIsPending_EndsTheLoop(string how)
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         _ = h.Transport.EnqueuePendingAuth();
         h.Lifecycle.Resume(TestData.Entry("stored"));

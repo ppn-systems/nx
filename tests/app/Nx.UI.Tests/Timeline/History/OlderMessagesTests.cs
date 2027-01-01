@@ -29,15 +29,15 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task InternalRoom_EveryMessageIsReachedOnceInOrder_AndTheStartIsShown()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
-        Assert.Equal(server.Ids(250, 450), HistoryServerDouble.Rows(vm));
+        Assert.Equal(server.Ids(250, 450), FakeHistoryServer.Rows(vm));
         Assert.Empty(vm.MessageTimeline.TimelineEntries.OfType<HistoryStartEntryViewModel>());
 
-        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
+        await FakeHistoryServer.ScrollToStartAsync(vm).ConfigureAwait(true);
 
-        Assert.Equal(server.Ids(0, 450), HistoryServerDouble.Rows(vm));
+        Assert.Equal(server.Ids(0, 450), FakeHistoryServer.Rows(vm));
         _ = Assert.IsType<HistoryStartEntryViewModel>(vm.MessageTimeline.TimelineEntries[0]);
         Assert.Equal(5, server.Asked.Count);
         Assert.False(vm.MessageTimeline.History.IsVisible);
@@ -46,14 +46,14 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task Channel_WelcomeStandsOnlyWhereNoOlderRowsAreKnown()
     {
-        HistoryServerDouble server = new(ConversationKind.PrivateChannel);
+        FakeHistoryServer server = new(ConversationKind.PrivateChannel);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
         await vm.MessageTimeline.History.LoadNearTopAsync().ConfigureAwait(true);
         Assert.Empty(vm.MessageTimeline.TimelineEntries.OfType<GroupWelcomeEntryViewModel>());
 
-        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
+        await FakeHistoryServer.ScrollToStartAsync(vm).ConfigureAwait(true);
         _ = Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<GroupWelcomeEntryViewModel>());
         Assert.Empty(vm.MessageTimeline.TimelineEntries.OfType<HistoryStartEntryViewModel>());
     }
@@ -61,7 +61,7 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task OnePageMore_KeepsTheRowObjectsThatDidNotChange()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         MessageEntryViewModel[] before = [.. vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Skip(1)];
@@ -75,12 +75,12 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task ARoomThatFitsTheFirstPage_ShowsNeitherStripNorStartLine()
     {
-        HistoryServerDouble server = new();
-        server.All.RemoveRange(100, HistoryServerDouble.Count - 100);
+        FakeHistoryServer server = new();
+        server.All.RemoveRange(100, FakeHistoryServer.Count - 100);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
+        await FakeHistoryServer.ScrollToStartAsync(vm).ConfigureAwait(true);
 
         Assert.False(vm.MessageTimeline.History.IsVisible);
         Assert.Empty(vm.MessageTimeline.TimelineEntries.OfType<HistoryStartEntryViewModel>());
@@ -90,13 +90,13 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task AFailure_StopsLoadingByItself_AndTheButtonTriesAgain()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         server.Next.Enqueue(Task.FromResult(new RoomHistoryPage(OpStatus.Fault, false, [])));
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         ConversationHistoryViewModel history = vm.MessageTimeline.History;
 
-        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
+        await FakeHistoryServer.ScrollToStartAsync(vm).ConfigureAwait(true);
         Assert.Equal(ConversationHistoryStripState.Failed, history.State);
         Assert.True(history.IsVisible);
         _ = Assert.Single(server.Asked);
@@ -104,28 +104,28 @@ public sealed class OlderMessagesTests
         server.Time.Advance(ConversationHistoryViewModel.RetryCooldown);
         await history.LoadOlderCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        Assert.Equal(server.Ids(200, 450), HistoryServerDouble.Rows(vm));
+        Assert.Equal(server.Ids(200, 450), FakeHistoryServer.Rows(vm));
         Assert.False(history.IsVisible);
     }
 
     [Fact]
     public async Task ARoomChangeDuringALoad_ChangesNothingInTheOtherRoom()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         TaskCompletionSource<RoomHistoryPage> answer = new();
         server.Next.Enqueue(answer.Task);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Task load = vm.MessageTimeline.History.LoadNearTopAsync();
 
-        await vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
-        Guid[] other = HistoryServerDouble.Rows(vm);
+        await vm.SelectRoomAsync(FakeHistoryServer.OtherRoom).ConfigureAwait(true);
+        Guid[] other = FakeHistoryServer.Rows(vm);
         answer.SetResult(new RoomHistoryPage(OpStatus.Ok, true, [server.All[100]]));
         await load.ConfigureAwait(true);
 
-        Assert.Equal(other, HistoryServerDouble.Rows(vm));
-        await vm.SelectRoomAsync(HistoryServerDouble.Room).ConfigureAwait(true);
-        Assert.Equal(server.Ids(250, 450), HistoryServerDouble.Rows(vm));
+        Assert.Equal(other, FakeHistoryServer.Rows(vm));
+        await vm.SelectRoomAsync(FakeHistoryServer.Room).ConfigureAwait(true);
+        Assert.Equal(server.Ids(250, 450), FakeHistoryServer.Rows(vm));
     }
 
     [Theory]
@@ -133,7 +133,7 @@ public sealed class OlderMessagesTests
     [InlineData(false)]
     public async Task AJumpFarBack_ShowsAGap_AndFillingItFromThereGivesTheWholeRoom(bool forward)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
@@ -146,14 +146,14 @@ public sealed class OlderMessagesTests
         }
 
         Assert.Empty(Gaps(vm));
-        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
-        Assert.Equal(server.Ids(0, 450), HistoryServerDouble.Rows(vm));
+        await FakeHistoryServer.ScrollToStartAsync(vm).ConfigureAwait(true);
+        Assert.Equal(server.Ids(0, 450), FakeHistoryServer.Rows(vm));
     }
 
     [Fact]
     public async Task AGapThatFailed_WaitsAsTheStripDoes_ThenAPressLoadsIt()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await (await server.JumpAsync(vm, 60).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -165,60 +165,60 @@ public sealed class OlderMessagesTests
         Assert.True(gap.HasFailed);
         Assert.True(gap.IsCooling);
         server.Time.Advance(ConversationHistoryViewModel.RetryCooldown);
-        int rows = HistoryServerDouble.Rows(vm).Length;
+        int rows = FakeHistoryServer.Rows(vm).Length;
         gap.LoadCommand.Execute(null);
 
         Assert.False(gap.IsCooling);
         Assert.False(gap.HasFailed);
-        Assert.True(HistoryServerDouble.Rows(vm).Length > rows);
+        Assert.True(FakeHistoryServer.Rows(vm).Length > rows);
     }
 
     [Fact]
     public async Task AJumpNextToTheHeldRows_ShowsNoGap()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
         await (await server.JumpAsync(vm, 245).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.Empty(Gaps(vm));
-        Assert.Equal(server.Ids(212, 450), HistoryServerDouble.Rows(vm));
+        Assert.Equal(server.Ids(212, 450), FakeHistoryServer.Rows(vm));
     }
 
     [Fact]
     public async Task APushDuringAJump_IsKept()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<RoomHistoryPage> window = new();
         server.Next.Enqueue(window.Task);
         Task shown = await server.JumpAsync(vm, 60).ConfigureAwait(true);
-        ChatMessageItem pushed = HistoryServerDouble.Message(HistoryServerDouble.Room, 450);
+        ChatMessageItem pushed = FakeHistoryServer.Message(FakeHistoryServer.Room, 450);
 
         server.Session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(pushed);
         window.SetResult(new RoomHistoryPage(OpStatus.Ok, true, [server.All[60]]));
         await shown.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
-        Assert.Equal(pushed.MessageId, HistoryServerDouble.Rows(vm)[^1]);
+        Assert.Equal(pushed.MessageId, FakeHistoryServer.Rows(vm)[^1]);
     }
 
     [Fact]
     public async Task AJumpAnsweredAfterAnotherRoomWasOpened_LeavesThatRoomAlone()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<RoomHistoryPage> window = new();
         server.Next.Enqueue(window.Task);
         _ = await server.JumpAsync(vm, 60).ConfigureAwait(true);
 
-        await vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
-        Guid[] other = HistoryServerDouble.Rows(vm);
+        await vm.SelectRoomAsync(FakeHistoryServer.OtherRoom).ConfigureAwait(true);
+        Guid[] other = FakeHistoryServer.Rows(vm);
         window.SetResult(new RoomHistoryPage(OpStatus.Ok, true, [server.All[60]]));
 
-        Assert.Equal(other, HistoryServerDouble.Rows(vm));
+        Assert.Equal(other, FakeHistoryServer.Rows(vm));
     }
 
     [Theory]
@@ -226,7 +226,7 @@ public sealed class OlderMessagesTests
     [InlineData(false)]
     public async Task APinOrUnpinAnsweredAfterAnotherRoomWasOpened_LeavesItsRows_AndTheHeldRowTakesIt(bool wasPinned)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         server.All[449] = server.All[449] with { IsPinned = wasPinned };
         TaskCompletionSource<OpStatus> answer = new();
         _ = server.Session.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
@@ -234,28 +234,28 @@ public sealed class OlderMessagesTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Task toggle = ((IAsyncRelayCommand)Entry(vm, server.All[449].MessageId).TogglePinCommand).ExecuteAsync(null);
 
-        await vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
-        Guid[] other = HistoryServerDouble.Rows(vm);
+        await vm.SelectRoomAsync(FakeHistoryServer.OtherRoom).ConfigureAwait(true);
+        Guid[] other = FakeHistoryServer.Rows(vm);
         answer.SetResult(OpStatus.Ok);
         await toggle.ConfigureAwait(true);
 
-        Assert.Equal(other, HistoryServerDouble.Rows(vm));
-        await vm.SelectRoomAsync(HistoryServerDouble.Room).ConfigureAwait(true);
+        Assert.Equal(other, FakeHistoryServer.Rows(vm));
+        await vm.SelectRoomAsync(FakeHistoryServer.Room).ConfigureAwait(true);
         Assert.Equal(!wasPinned, Entry(vm, server.All[449].MessageId).IsPinned);
     }
 
     [Fact]
     public async Task AChangeOfAMessageNotHeld_IsNotShownAlone_AndPagingStillReachesEverything()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
         server.Session.MessageReceived += NSubstitute.Raise.Event<Action<ChatMessageItem>>(server.All[10] with { Body = "edited", ModSeq = 5000 });
 
-        Assert.Equal(server.Ids(250, 450), HistoryServerDouble.Rows(vm));
-        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
-        Assert.Equal(server.Ids(0, 450), HistoryServerDouble.Rows(vm));
+        Assert.Equal(server.Ids(250, 450), FakeHistoryServer.Rows(vm));
+        await FakeHistoryServer.ScrollToStartAsync(vm).ConfigureAwait(true);
+        Assert.Equal(server.Ids(0, 450), FakeHistoryServer.Rows(vm));
     }
 
     [Theory]
@@ -263,24 +263,24 @@ public sealed class OlderMessagesTests
     [InlineData(true)]
     public async Task AReload_PutsTheReportedChangesOnOlderRows_OrDropsThemWhenWhatChangedIsNotKnown(bool limited)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.MessageTimeline.History.LoadNearTopAsync().ConfigureAwait(true);
         vm.MessageTimeline.UpdateScrollAtBottom(false);
         ChatMessageItem recalled = server.All[210] with { Body = string.Empty, IsRecalled = true, ModSeq = 5000 };
-        _ = server.Session.SyncedChanges(HistoryServerDouble.Room).Returns(limited ? null : [recalled]);
+        _ = server.Session.SyncedChanges(FakeHistoryServer.Room).Returns(limited ? null : [recalled]);
 
         await vm.SyncWorkspaceAsync().ConfigureAwait(true);
-        _ = await server.Session.Received(2).LoadMessagesAsync(HistoryServerDouble.Room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await server.Session.Received(2).LoadMessagesAsync(FakeHistoryServer.Room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         if (limited)
         {
-            Assert.Equal(server.Ids(250, 450), HistoryServerDouble.Rows(vm));
+            Assert.Equal(server.Ids(250, 450), FakeHistoryServer.Rows(vm));
         }
         else
         {
-            Assert.Equal(server.Ids(200, 450), HistoryServerDouble.Rows(vm));
+            Assert.Equal(server.Ids(200, 450), FakeHistoryServer.Rows(vm));
             Assert.True(Entry(vm, recalled.MessageId).IsRecalled);
         }
     }
@@ -290,7 +290,7 @@ public sealed class OlderMessagesTests
     [InlineData(true)]
     public async Task ARecallArrivingWhileAnOlderPageLoads_WinsOverThePage(bool channelRow)
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         TaskCompletionSource<RoomHistoryPage> answer = new();
         server.Next.Enqueue(answer.Task);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
@@ -308,7 +308,7 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task ARecallArrivingWhileAJumpLoads_WinsOverTheWindow()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<RoomHistoryPage> window = new();
@@ -325,7 +325,7 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task ARecallArrivingWhileAGapLoads_WinsOverThePage()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await (await server.JumpAsync(vm, 60).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -343,11 +343,11 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task AnOverseenRoom_SendsNoOlderOrJumpRequest()
     {
-        HistoryServerDouble server = new(oversee: true);
+        FakeHistoryServer server = new(oversee: true);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
+        await FakeHistoryServer.ScrollToStartAsync(vm).ConfigureAwait(true);
         _ = await server.JumpAsync(vm, 60).ConfigureAwait(true);
 
         Assert.Empty(server.Asked);
@@ -356,7 +356,7 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task AnOverseenRoom_SendsNoGapRequest()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await (await server.JumpAsync(vm, 60).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -364,7 +364,7 @@ public sealed class OlderMessagesTests
         server.Asked.Clear();
 
         // The same room, now read under oversight: the gap row on screen is not a way to ask.
-        vm.MessageTimeline.History.SetRoom(HistoryServerDouble.RoomItem(HistoryServerDouble.Room, ConversationKind.Direct) with { IsOverseeReadOnly = true });
+        vm.MessageTimeline.History.SetRoom(FakeHistoryServer.RoomItem(FakeHistoryServer.Room, ConversationKind.Direct) with { IsOverseeReadOnly = true });
         await vm.MessageTimeline.History.LoadGapAsync(gap, forward: true).ConfigureAwait(true);
 
         Assert.Empty(server.Asked);
@@ -373,7 +373,7 @@ public sealed class OlderMessagesTests
     [Fact]
     public async Task AnOlderPageWithNothingToShow_IsFollowedByTheNextOne()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         server.Next.Enqueue(Nothing());
         server.Next.Enqueue(Nothing());
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
@@ -382,14 +382,14 @@ public sealed class OlderMessagesTests
         await vm.MessageTimeline.History.LoadNearTopAsync().ConfigureAwait(true);
 
         Assert.Equal([753L, 703L, 653L], server.Asked);
-        Assert.True(HistoryServerDouble.Rows(vm).Length > 200);
+        Assert.True(FakeHistoryServer.Rows(vm).Length > 200);
         Assert.False(vm.MessageTimeline.History.IsVisible);
     }
 
     [Fact]
     public async Task PagesThatKeepShowingNothing_StopAfterTheLimit_AndTheButtonGoesOn()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         for (int i = 0; i < ConversationHistoryViewModel.EmptyPageLimit; i++)
         {
             server.Next.Enqueue(Nothing());
@@ -399,7 +399,7 @@ public sealed class OlderMessagesTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         ConversationHistoryViewModel history = vm.MessageTimeline.History;
 
-        await HistoryServerDouble.ScrollToStartAsync(vm).ConfigureAwait(true);
+        await FakeHistoryServer.ScrollToStartAsync(vm).ConfigureAwait(true);
         Assert.Equal(ConversationHistoryViewModel.EmptyPageLimit, server.Asked.Count);
         Assert.True(history.IsVisible);
         Assert.True(history.ShowAction);
@@ -408,25 +408,25 @@ public sealed class OlderMessagesTests
         await history.LoadOlderCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.Equal(ConversationHistoryViewModel.EmptyPageLimit + 1, server.Asked.Count);
-        Assert.True(HistoryServerDouble.Rows(vm).Length > 200);
+        Assert.True(FakeHistoryServer.Rows(vm).Length > 200);
         Assert.False(history.IsVisible);
     }
 
     [Fact]
     public async Task AGapPageWithNothingToShow_IsFollowedByTheNextOne()
     {
-        HistoryServerDouble server = new();
+        FakeHistoryServer server = new();
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await (await server.JumpAsync(vm, 60).ConfigureAwait(true)).WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        int rows = HistoryServerDouble.Rows(vm).Length;
+        int rows = FakeHistoryServer.Rows(vm).Length;
         server.Asked.Clear();
         server.Next.Enqueue(Nothing());
 
         await vm.MessageTimeline.History.LoadGapAsync(Gaps(vm)[0], forward: true).ConfigureAwait(true);
 
         Assert.Equal(2, server.Asked.Count);
-        Assert.True(HistoryServerDouble.Rows(vm).Length > rows);
+        Assert.True(FakeHistoryServer.Rows(vm).Length > rows);
     }
 
     [Fact]
@@ -440,9 +440,9 @@ public sealed class OlderMessagesTests
             Page(ConversationHistoryLoadState.Messages, older),
             Page(ConversationHistoryLoadState.Unavailable));
 
-        await HistoryServerDouble.ScrollToStartAsync(h.Vm).ConfigureAwait(true);
+        await FakeHistoryServer.ScrollToStartAsync(h.Vm).ConfigureAwait(true);
 
-        Assert.Equal(older.MessageId, HistoryServerDouble.Rows(h.Vm)[0]);
+        Assert.Equal(older.MessageId, FakeHistoryServer.Rows(h.Vm)[0]);
         _ = Assert.IsType<HistoryStartEntryViewModel>(h.Vm.MessageTimeline.TimelineEntries[0]);
         Assert.False(h.Vm.MessageTimeline.History.IsVisible);
         _ = await h.Session.ConversationHistoryClient!.ReceivedWithAnyArgs(2).LoadOlderAsync(default, default, default, default).ConfigureAwait(true);
@@ -455,7 +455,7 @@ public sealed class OlderMessagesTests
             .CreateAsync(ChannelRecallMenuTimelineTests.Own(), ChannelKind.ZaloPersonal, group: true).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = h.Vm.ConfigureAwait(true);
 
-        await HistoryServerDouble.ScrollToStartAsync(h.Vm).ConfigureAwait(true);
+        await FakeHistoryServer.ScrollToStartAsync(h.Vm).ConfigureAwait(true);
 
         _ = await h.Session.ConversationHistoryClient!.DidNotReceiveWithAnyArgs().LoadOlderAsync(default, default, default, default).ConfigureAwait(true);
     }

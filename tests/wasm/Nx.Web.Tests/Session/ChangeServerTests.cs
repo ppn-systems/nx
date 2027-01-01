@@ -29,7 +29,7 @@ public sealed class ChangeServerTests : IAsyncLifetime
 
     private readonly InMemoryServerKeyStore _keys = new();
     private readonly IServerKeyProbe _probe = Substitute.For<IServerKeyProbe>();
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly RecordingLock _lock = new();
     private readonly FakeTimeProvider _time = new();
     private readonly List<AdminSession> _created = [];
@@ -83,7 +83,7 @@ public sealed class ChangeServerTests : IAsyncLifetime
         Assert.Equal("nxs_a", vault.Peek(ConfiguredHostKey)!.Token);
         Assert.Null(vault.Peek(TypedHostKey));
 
-        ISocketSession restored = SessionFactoryFake.NewSession();
+        ISocketSession restored = FakeSocketSessionFactory.NewSession();
         _ = restored.DeviceSessions.AuthenticateSessionAsync("nxs_a", Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok,
@@ -108,7 +108,7 @@ public sealed class ChangeServerTests : IAsyncLifetime
     public async Task SwitchWhileSignedIn_Throws()
     {
         (AdminSession admin, ScopedInMemoryVault vault) = this.Create();
-        ISocketSession restored = SessionFactoryFake.NewSession();
+        ISocketSession restored = FakeSocketSessionFactory.NewSession();
         _ = restored.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok,

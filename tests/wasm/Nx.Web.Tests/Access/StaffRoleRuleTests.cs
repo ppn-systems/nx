@@ -77,7 +77,7 @@ public sealed class StaffRoleRuleTests
     [Fact]
     public async Task TheBulkDialogAndTheImportPreview_OfferAnAdministratorNoStaffRole()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Client.Roles.ListOrganizationRolesAsync(Arg.Any<System.Threading.CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, s_roles)));
         _ = fake.Add("Lan", "lan@acme.vn", roles: ["hr"]);

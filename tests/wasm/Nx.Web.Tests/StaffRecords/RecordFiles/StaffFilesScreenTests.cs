@@ -33,9 +33,9 @@ public sealed class StaffFilesScreenTests
     private readonly HashSet<string> _nodes =
         [AdminPermissions.StaffRecordRead, AdminPermissions.StaffRecordManage, AdminPermissions.StaffRecordReveal];
     private readonly IStaffRecordSocketClient _client = Substitute.For<IStaffRecordSocketClient>();
-    private readonly StaffFake _staff;
-    private readonly StaffFilesFake _server;
-    private readonly TransferFake _transfer = new();
+    private readonly FakeStaffRecords _staff;
+    private readonly FakeStaffFiles _server;
+    private readonly FakeFileTransfer _transfer = new();
     private StaffRecordScreen _record = default!;
     private StaffFilesScreen _files = default!;
     private StorageOptions _storage = new() { Origin = "https://store.example.com" };
@@ -43,8 +43,8 @@ public sealed class StaffFilesScreenTests
 
     public StaffFilesScreenTests()
     {
-        _staff = new StaffFake(_client);
-        _server = new StaffFilesFake(_client);
+        _staff = new FakeStaffRecords(_client);
+        _server = new FakeStaffFiles(_client);
     }
 
     [Fact]

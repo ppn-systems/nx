@@ -18,11 +18,11 @@ using Nx.Web.ViewModels.Screens.StaffRecords.RecordFiles;
 namespace Nx.Web.Tests.StaffRecords.RecordFiles;
 
 /// <summary>The files as the server would keep them, with invented names. A test may replace any answer.</summary>
-internal sealed class StaffFilesFake
+internal sealed class FakeStaffFiles
 {
     private readonly Dictionary<Guid, (Guid Record, string Type, long Size)> _pending = [];
 
-    public StaffFilesFake(IStaffRecordSocketClient client)
+    public FakeStaffFiles(IStaffRecordSocketClient client)
     {
         _ = client.ListFilesAsync(default, default).ReturnsForAnyArgs(call =>
         {
@@ -168,7 +168,7 @@ internal sealed class StaffFilesFake
 }
 
 /// <summary>The script's side of a transfer, scripted by a test.</summary>
-internal sealed class TransferFake : IFileTransfer
+internal sealed class FakeFileTransfer : IFileTransfer
 {
     private int _next = 1;
 

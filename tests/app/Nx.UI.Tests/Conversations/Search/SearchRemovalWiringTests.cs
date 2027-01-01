@@ -64,7 +64,7 @@ public sealed class SearchRemovalWiringTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
-        _ = scene.Server.Session.SyncedChanges(HistoryServerDouble.Room).Returns([Recall(scene.Server.All[Old])]);
+        _ = scene.Server.Session.SyncedChanges(FakeHistoryServer.Room).Returns([Recall(scene.Server.All[Old])]);
 
         await scene.Vm.InitializeAsync().ConfigureAwait(true);
 
@@ -78,10 +78,10 @@ public sealed class SearchRemovalWiringTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
-        _ = scene.Server.Session.LoadMessagesAsync(HistoryServerDouble.OtherRoom, Arg.Any<CancellationToken>())
+        _ = scene.Server.Session.LoadMessagesAsync(FakeHistoryServer.OtherRoom, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Recall(scene.Elsewhere)]));
 
-        await scene.Vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
+        await scene.Vm.SelectRoomAsync(FakeHistoryServer.OtherRoom).ConfigureAwait(true);
 
         Assert.Equal([scene.Id(Old), scene.Id(Shown)], scene.SidebarHits);
     }
@@ -93,11 +93,11 @@ public sealed class SearchRemovalWiringTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
-        _ = scene.Server.Session.SyncedChanges(HistoryServerDouble.OtherRoom).Returns([Recall(scene.Elsewhere)]);
-        _ = scene.Server.Session.LoadMessagesAsync(HistoryServerDouble.OtherRoom, Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([HistoryServerDouble.Message(HistoryServerDouble.OtherRoom, 9)]));
+        _ = scene.Server.Session.SyncedChanges(FakeHistoryServer.OtherRoom).Returns([Recall(scene.Elsewhere)]);
+        _ = scene.Server.Session.LoadMessagesAsync(FakeHistoryServer.OtherRoom, Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([FakeHistoryServer.Message(FakeHistoryServer.OtherRoom, 9)]));
 
-        await scene.Vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
+        await scene.Vm.SelectRoomAsync(FakeHistoryServer.OtherRoom).ConfigureAwait(true);
 
         Assert.Equal([scene.Id(Old), scene.Id(Shown)], scene.SidebarHits);
     }
@@ -150,7 +150,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
 
-        scene.Hide(new RoomHistoryRemoval(HistoryServerDouble.Room, 0, [scene.Id(Old)]));
+        scene.Hide(new RoomHistoryRemoval(FakeHistoryServer.Room, 0, [scene.Id(Old)]));
 
         Assert.Equal([scene.Id(Shown), scene.Elsewhere.MessageId], scene.SidebarHits);
         Assert.Equal([scene.Id(Shown)], scene.InRoomHits);
@@ -163,7 +163,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
 
-        scene.Hide(new RoomHistoryRemoval(HistoryServerDouble.Room, scene.Server.All[Old].RoomSeq, []));
+        scene.Hide(new RoomHistoryRemoval(FakeHistoryServer.Room, scene.Server.All[Old].RoomSeq, []));
 
         Assert.Equal([scene.Id(Shown), scene.Elsewhere.MessageId], scene.SidebarHits);
         Assert.Equal([scene.Id(Shown)], scene.InRoomHits);
@@ -211,11 +211,11 @@ public sealed class SearchRemovalWiringTests
                 break;
             case Gone.RemovedByOthers:
             case Gone.Deleted:
-                scene.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(HistoryServerDouble.Room, how == Gone.Deleted);
+                scene.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.Room, how == Gone.Deleted);
                 break;
             case Gone.MissingFromTheList:
             default:
-                IReadOnlyList<ConversationRoomItem> rest = [HistoryServerDouble.RoomItem(HistoryServerDouble.OtherRoom, ConversationKind.PublicChannel)];
+                IReadOnlyList<ConversationRoomItem> rest = [FakeHistoryServer.RoomItem(FakeHistoryServer.OtherRoom, ConversationKind.PublicChannel)];
                 _ = scene.Server.Session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rest));
                 _ = scene.Server.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rest));
                 await scene.Vm.InitializeAsync().ConfigureAwait(true);
@@ -233,7 +233,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
 
-        scene.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(HistoryServerDouble.OtherRoom, false);
+        scene.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.OtherRoom, false);
 
         Assert.Equal([scene.Id(Old), scene.Id(Shown)], scene.SidebarHits);
     }
@@ -283,17 +283,17 @@ public sealed class SearchRemovalWiringTests
 
     private sealed class Scene : IAsyncDisposable
     {
-        private Scene(HistoryServerDouble server, WorkspaceViewModel vm)
+        private Scene(FakeHistoryServer server, WorkspaceViewModel vm)
         {
             this.Server = server;
             this.Vm = vm;
         }
 
-        public HistoryServerDouble Server { get; }
+        public FakeHistoryServer Server { get; }
 
         public WorkspaceViewModel Vm { get; }
 
-        public ChatMessageItem Elsewhere { get; } = HistoryServerDouble.Message(HistoryServerDouble.OtherRoom, 7);
+        public ChatMessageItem Elsewhere { get; } = FakeHistoryServer.Message(FakeHistoryServer.OtherRoom, 7);
 
         public SidebarMessageSearchViewModel Sidebar => this.Vm.ConversationList.MessageSearch;
 
@@ -306,7 +306,7 @@ public sealed class SearchRemovalWiringTests
         [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The scene disposes it.")]
         public static async Task<Scene> OpenAsync()
         {
-            HistoryServerDouble server = new(ConversationKind.PublicChannel);
+            FakeHistoryServer server = new(ConversationKind.PublicChannel);
             return new Scene(server, await server.OpenAsync().ConfigureAwait(true));
         }
 

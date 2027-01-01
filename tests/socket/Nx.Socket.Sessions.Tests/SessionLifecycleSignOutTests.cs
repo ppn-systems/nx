@@ -14,7 +14,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task SendThatNeverEnds_AndACancelledWait_StillRemoveTheToken()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Transport.HangSignOut = true;
         using CancellationTokenSource limit = new();
@@ -32,7 +32,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task TokenCancelledBeforeTheCall_StillRemovesTheToken()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
@@ -45,7 +45,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task CancelledWhileWaitingForARunningAttempt_RemovesTheToken_AndTheAttemptStoresNothingAfterwards()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("tok-stored").ConfigureAwait(true);
         h.Transport.AuthIgnoresCancellation = true;
         Action release = h.Transport.HoldAuth();
@@ -76,7 +76,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task SignOutDuringTheWriteOfARotatedToken_LeavesNothingStored()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("tok-stored").ConfigureAwait(true);
         TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
         h.Vault.HoldWrites = hold;
@@ -103,7 +103,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task LateSignOutOfAnOlderSession_KeepsTheTokenOfTheNewerSignIn()
     {
-        using Harness older = new();
+        using SessionLifecycleHarness older = new();
         await older.SignInAsync().ConfigureAwait(true);
         // The server gives every password sign-in a device session of its own.
         older.Transport.EnqueueSignIn(TestData.Reply("tok-newer") with { DeviceSessionId = Guid.NewGuid() });
@@ -119,7 +119,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task RevocationOfAnOlderSession_KeepsTheTokenAnotherSessionStored()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         await h.Vault.WriteAsync(TestData.Entry("tok-newer")).ConfigureAwait(true);
 
@@ -132,7 +132,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task SignInThatCouldNotBeStored_StillRemovesTheEntryItShouldHaveReplaced()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("tok-earlier").ConfigureAwait(true);
         h.Vault.FailWrites = true;
         await h.SignInAsync().ConfigureAwait(true);
@@ -145,7 +145,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task ForgetToken_RemovesTheTokenAndLeavesTheConnectionForWhatFollows()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
 
         await h.Lifecycle.ForgetTokenAsync().ConfigureAwait(true);
@@ -162,7 +162,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task TokenRotatedByAnotherInstanceOfTheSameSession_IsRemovedOnSignOut()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         SessionVaultEntry mine = (await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true))!;
         await h.Vault.WriteAsync(mine with { Token = "tok-rotated-elsewhere" }).ConfigureAwait(true);
@@ -175,7 +175,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task ReconnectAfterAnotherSignInStoredItsToken_NeitherUsesNorOverwritesNorRemovesIt()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         SessionVaultEntry newer = TestData.Entry("tok-newer") with { DeviceSessionId = Guid.NewGuid() };
         await h.Vault.WriteAsync(newer).ConfigureAwait(true);
@@ -194,7 +194,7 @@ public sealed class SessionLifecycleSignOutTests
     [Fact]
     public async Task EntryRemovedByTheSignOutUnderARunningAttempt_RaisesNoEnded()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("tok-stored").ConfigureAwait(true);
         TaskCompletionSource read = new(TaskCreationOptions.RunContinuationsAsynchronously);
         h.Vault.BeforeNextRead = async () =>

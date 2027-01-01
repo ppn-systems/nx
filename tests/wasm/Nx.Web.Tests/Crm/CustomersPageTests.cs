@@ -17,7 +17,7 @@ using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.Pages.Crm;
 using Nx.Web.ViewModels.Screens.Crm;
 using Xunit;
-using static Nx.Web.Tests.Crm.DealStagesFake;
+using static Nx.Web.Tests.Crm.FakeDealStages;
 
 namespace Nx.Web.Tests.Crm;
 

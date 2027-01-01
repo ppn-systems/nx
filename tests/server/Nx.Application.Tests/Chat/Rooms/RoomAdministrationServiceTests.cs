@@ -240,7 +240,7 @@ public sealed class RoomAdministrationServiceTests
     public async Task ClosedRoom_RefusesPostsUntilItIsReopened()
     {
         RoomId room = this.SeedRoom(RoomKind.PublicChannel);
-        ChatTestServices chat = ChatRoomServiceComposer.Create(_chat, _identity, Substitute.For<IRealtimePublisher>(), _time);
+        ChatTestServices chat = ChatTestServicesFactory.Create(_chat, _identity, Substitute.For<IRealtimePublisher>(), _time);
         RequestContext member = this.Context(_organization, _member);
 
         Assert.Equal(OpStatus.Ok, (await chat.SendMessageAsync(member, Hello(room)).ConfigureAwait(true)).Status);

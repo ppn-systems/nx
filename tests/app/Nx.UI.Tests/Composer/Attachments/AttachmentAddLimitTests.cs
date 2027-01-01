@@ -46,8 +46,8 @@ public sealed class AttachmentAddLimitTests
     [Fact]
     public async Task AFileOfUnknownSize_IsHeldToTheTotalAfterItWasRead()
     {
-        List<IStorageFile> files = [.. Enumerable.Range(1, 4).Select(static i => StorageFake.File($"{i}.bin", told: 50 * Megabyte, actual: 3))];
-        files.Add(StorageFake.File("one-byte.bin", told: null, actual: 1));
+        List<IStorageFile> files = [.. Enumerable.Range(1, 4).Select(static i => FakeStorageFile.File($"{i}.bin", told: 50 * Megabyte, actual: 3))];
+        files.Add(FakeStorageFile.File("one-byte.bin", told: null, actual: 1));
 
         AttachmentBatch result = await new DesktopFilePickerService(() => null)
             .ReadPickedAsync(files, isImage: false, CancellationToken.None)
@@ -83,7 +83,7 @@ public sealed class AttachmentAddLimitTests
     public Task APickOfOnlyRefusedFiles_IsSaidInTheComposer_AndNotInANotice(bool images, bool handheld)
         => RunPickerAsync(handheld, async (workspace, pick, notices) =>
         {
-            pick([StorageFake.File("rỗng.txt", told: 0, actual: 0), StorageFake.File("rỗng-2.txt", told: null, actual: 0)]);
+            pick([FakeStorageFile.File("rỗng.txt", told: 0, actual: 0), FakeStorageFile.File("rỗng-2.txt", told: null, actual: 0)]);
 
             await Pick(workspace, images).ConfigureAwait(true);
 
@@ -105,9 +105,9 @@ public sealed class AttachmentAddLimitTests
     public Task AMixedPick_AttachesWhatFits_AndSaysEachReasonOnce(bool images, bool handheld)
         => RunPickerAsync(handheld, async (workspace, pick, notices) =>
         {
-            IStorageFile extra = StorageFake.File("31.txt", told: 3, actual: 3);
-            List<IStorageFile> files = [StorageFake.File("rỗng.txt", told: 0, actual: 0), StorageFake.File("1.txt", told: 0, actual: 3)];
-            files.AddRange(Enumerable.Range(2, 29).Select(static i => StorageFake.File($"{i}.txt", told: 3, actual: 3)));
+            IStorageFile extra = FakeStorageFile.File("31.txt", told: 3, actual: 3);
+            List<IStorageFile> files = [FakeStorageFile.File("rỗng.txt", told: 0, actual: 0), FakeStorageFile.File("1.txt", told: 0, actual: 3)];
+            files.AddRange(Enumerable.Range(2, 29).Select(static i => FakeStorageFile.File($"{i}.txt", told: 3, actual: 3)));
             files.Add(extra);
             pick(files);
 
@@ -119,7 +119,7 @@ public sealed class AttachmentAddLimitTests
             _ = await extra.DidNotReceive().OpenReadAsync().ConfigureAwait(true);
 
             // The tray is full now: the picker takes these, the tray leaves them out and says the same text once.
-            pick([StorageFake.File("32.txt", told: 3, actual: 3), StorageFake.File("33.txt", told: 3, actual: 3)]);
+            pick([FakeStorageFile.File("32.txt", told: 3, actual: 3), FakeStorageFile.File("33.txt", told: 3, actual: 3)]);
             await Pick(workspace, images).ConfigureAwait(true);
             Assert.Equal(30, workspace.MessageComposer.Attachments.PendingAttachments.Count);
             Assert.Equal(workspace.L.AttachmentAddLimit, workspace.CustomerInfo.OmnichannelErrorText);
@@ -130,15 +130,15 @@ public sealed class AttachmentAddLimitTests
     public Task APickThatBreaksTheTotal_TakesALaterFileThatFits()
         => RunPickerAsync(handheld: false, async (workspace, pick, notices) =>
         {
-            IStorageFile over = StorageFake.File("over.bin", told: 20 * Megabyte, actual: 3);
+            IStorageFile over = FakeStorageFile.File("over.bin", told: 20 * Megabyte, actual: 3);
             pick(
             [
-                StorageFake.File("a.bin", told: 50 * Megabyte, actual: 3),
-                StorageFake.File("b.bin", told: 50 * Megabyte, actual: 3),
-                StorageFake.File("c.bin", told: 50 * Megabyte, actual: 3),
-                StorageFake.File("d.bin", told: 40 * Megabyte, actual: 3),
+                FakeStorageFile.File("a.bin", told: 50 * Megabyte, actual: 3),
+                FakeStorageFile.File("b.bin", told: 50 * Megabyte, actual: 3),
+                FakeStorageFile.File("c.bin", told: 50 * Megabyte, actual: 3),
+                FakeStorageFile.File("d.bin", told: 40 * Megabyte, actual: 3),
                 over,
-                StorageFake.File("e.bin", told: 10 * Megabyte, actual: 3),
+                FakeStorageFile.File("e.bin", told: 10 * Megabyte, actual: 3),
             ]);
 
             await Pick(workspace, images: false).ConfigureAwait(true);
@@ -161,8 +161,8 @@ public sealed class AttachmentAddLimitTests
         _ = locked.OpenReadAsync().Returns(Task.FromException<Stream>(new UnauthorizedAccessException()));
         (IStorageFile File, string Text)[] cases =
         [
-            (StorageFake.File("rỗng.png", told: 0, actual: 0), loc.AttachmentEmpty),
-            (StorageFake.File("lớn.png", told: (50 * Megabyte) + 1, actual: 3), loc.AttachmentTooLarge),
+            (FakeStorageFile.File("rỗng.png", told: 0, actual: 0), loc.AttachmentEmpty),
+            (FakeStorageFile.File("lớn.png", told: (50 * Megabyte) + 1, actual: 3), loc.AttachmentTooLarge),
             (locked, loc.AttachmentUnreadable),
         ];
 

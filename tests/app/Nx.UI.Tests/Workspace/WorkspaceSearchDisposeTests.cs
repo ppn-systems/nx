@@ -21,7 +21,7 @@ public sealed class WorkspaceSearchDisposeTests
     [SingleThreadFact]
     public async Task SignOut_StopsAPendingAndARunningSearch()
     {
-        HistoryServerDouble server = new(ConversationKind.PublicChannel);
+        FakeHistoryServer server = new(ConversationKind.PublicChannel);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         CancellationToken running = default;
         int asked = 0;

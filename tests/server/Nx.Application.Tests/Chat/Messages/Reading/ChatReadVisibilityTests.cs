@@ -50,7 +50,7 @@ public sealed class ChatReadVisibilityTests
     public ChatReadVisibilityTests()
     {
         _chat = new InMemoryChatStore(_time, _identity);
-        _service = ChatRoomServiceComposer.Create(_chat, _identity, _realtime, _time);
+        _service = ChatTestServicesFactory.Create(_chat, _identity, _realtime, _time);
     }
 
     [Fact]

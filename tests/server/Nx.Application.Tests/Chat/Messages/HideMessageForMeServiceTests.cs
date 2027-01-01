@@ -36,7 +36,7 @@ public sealed class HideMessageForMeServiceTests
     public HideMessageForMeServiceTests()
     {
         _chat = new InMemoryChatStore(_time, _identity);
-        _service = ChatRoomServiceComposer.Create(_chat, _identity, Substitute.For<IRealtimePublisher>(), _time);
+        _service = ChatTestServicesFactory.Create(_chat, _identity, Substitute.For<IRealtimePublisher>(), _time);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ public sealed class ServerTrustTests : IAsyncLifetime
 
     private readonly InMemoryServerKeyStore _store = new();
     private readonly IServerKeyProbe _probe = Substitute.For<IServerKeyProbe>();
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly InMemoryVault _vault = new();
     private readonly RecordingLock _lock = new();
     private readonly FakeTimeProvider _time = new();
@@ -106,7 +106,7 @@ public sealed class ServerTrustTests : IAsyncLifetime
         await admin.ConfirmServerKeyAsync();
         Assert.Equal(0, this._factory.Created);
 
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.SignInWithPasswordAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SignInWithPasswordOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_signin", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["*"], false, string.Empty)));
@@ -382,7 +382,7 @@ public sealed class ServerTrustTests : IAsyncLifetime
         return admin;
     }
 
-    private sealed class RecordingFactory(SessionFactoryFake inner, Action onCreate) : ISocketSessionFactory
+    private sealed class RecordingFactory(FakeSocketSessionFactory inner, Action onCreate) : ISocketSessionFactory
     {
         public ISocketSession Create()
         {

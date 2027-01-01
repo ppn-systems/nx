@@ -21,7 +21,7 @@ public sealed class NoDefaultServerTests : IAsyncLifetime
 
     private readonly InMemoryServerKeyStore _keys = new();
     private readonly IServerKeyProbe _probe = Substitute.For<IServerKeyProbe>();
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly RecordingLock _lock = new();
     private readonly FakeTimeProvider _time = new();
     private readonly List<AdminSession> _created = [];

@@ -36,7 +36,7 @@ public sealed class ReferencedMessageJumpTests
     [InlineData(true)]
     public async Task Tap_AMessage500RowsBack_ShowsItHighlightedWithAGapBeforeTheNewest(bool banner)
     {
-        HistoryServerDouble server = Server(Far, banner);
+        FakeHistoryServer server = Server(Far, banner);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         List<TimelineEntryViewModel> scrolledTo = Scrolls(vm);
@@ -60,7 +60,7 @@ public sealed class ReferencedMessageJumpTests
     public async Task Tap_AMessageNextToTheHeldRows_LeavesNoGap(bool banner)
     {
         int near = Count - 205;
-        HistoryServerDouble server = Server(near, banner);
+        FakeHistoryServer server = Server(near, banner);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
@@ -75,7 +75,7 @@ public sealed class ReferencedMessageJumpTests
     [InlineData(true)]
     public async Task Tap_AMessageOnScreen_AsksNothing(bool banner)
     {
-        HistoryServerDouble server = Server(Last - 10, banner);
+        FakeHistoryServer server = Server(Last - 10, banner);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
@@ -88,7 +88,7 @@ public sealed class ReferencedMessageJumpTests
     [Fact]
     public async Task Tap_ARecalledMessage_ShowsItsTombstone()
     {
-        HistoryServerDouble server = Server(Far, banner: false);
+        FakeHistoryServer server = Server(Far, banner: false);
         server.All[Far] = server.All[Far] with { IsRecalled = true, Body = string.Empty };
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -116,7 +116,7 @@ public sealed class ReferencedMessageJumpTests
     [InlineData(Failure.TimedOut)]
     public async Task Tap_ThatBringsNothing_SaysWhatHappened(Failure failure)
     {
-        HistoryServerDouble server = Server(Far, banner: false);
+        FakeHistoryServer server = Server(Far, banner: false);
         server.NextAround.Enqueue(Answer(failure));
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -154,7 +154,7 @@ public sealed class ReferencedMessageJumpTests
     [InlineData(Overtaken.SearchJump, false)]
     public async Task AnAnswer_AfterTheReaderMovedOn_ScrollsHighlightsAndSaysNothing(Overtaken what, bool thrown)
     {
-        HistoryServerDouble server = Server(Far, banner: false);
+        FakeHistoryServer server = Server(Far, banner: false);
         TaskCompletionSource<RoomHistoryPage> answer = new();
         server.NextAround.Enqueue(answer.Task);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
@@ -165,8 +165,8 @@ public sealed class ReferencedMessageJumpTests
         switch (what)
         {
             case Overtaken.LeftAndCameBack:
-                await vm.SelectRoomAsync(HistoryServerDouble.OtherRoom).ConfigureAwait(true);
-                await vm.SelectRoomAsync(HistoryServerDouble.Room).ConfigureAwait(true);
+                await vm.SelectRoomAsync(FakeHistoryServer.OtherRoom).ConfigureAwait(true);
+                await vm.SelectRoomAsync(FakeHistoryServer.Room).ConfigureAwait(true);
                 break;
             case Overtaken.PhoneBackToTheList:
                 vm.Navigation.IsMobileConversationOpen = false;
@@ -183,26 +183,26 @@ public sealed class ReferencedMessageJumpTests
         }
 
         List<TimelineEntryViewModel> scrolledTo = Scrolls(vm);
-        Guid[] rows = HistoryServerDouble.Rows(vm);
+        Guid[] rows = FakeHistoryServer.Rows(vm);
         if (thrown)
         {
             answer.SetException(new InvalidOperationException("refused"));
         }
         else
         {
-            answer.SetResult(server.Around(HistoryServerDouble.Room, server.All[Far].MessageId));
+            answer.SetResult(server.Around(FakeHistoryServer.Room, server.All[Far].MessageId));
         }
 
         Assert.Empty(scrolledTo);
         Assert.Equal(highlighted, Highlighted(vm));
         Assert.Equal(string.Empty, vm.ActionBanner.Text);
-        Assert.Equal(rows, HistoryServerDouble.Rows(vm));
+        Assert.Equal(rows, FakeHistoryServer.Rows(vm));
     }
 
     [Fact]
     public async Task ASearchJumpOvertakenByATap_MovesNothingAndSaysNothing()
     {
-        HistoryServerDouble server = Server(Last - 10, banner: false);
+        FakeHistoryServer server = Server(Last - 10, banner: false);
         TaskCompletionSource<RoomHistoryPage> window = new();
         server.Next.Enqueue(window.Task);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
@@ -221,7 +221,7 @@ public sealed class ReferencedMessageJumpTests
     [Fact]
     public async Task OnAPhone_ASearchHitAfterAnUnansweredTap_OpensTheConversation()
     {
-        HistoryServerDouble server = Server(Far, banner: false);
+        FakeHistoryServer server = Server(Far, banner: false);
         TaskCompletionSource<RoomHistoryPage> answer = new();
         server.NextAround.Enqueue(answer.Task);
         TaskCompletionSource<RoomHistoryPage> window = new();
@@ -237,7 +237,7 @@ public sealed class ReferencedMessageJumpTests
         vm.MessageTimeline.ScrollToEntryRequested += e => shown.TrySetResult(e);
 
         hit.JumpCommand.Execute(null);
-        answer.SetResult(server.Around(HistoryServerDouble.Room, server.All[Far].MessageId));
+        answer.SetResult(server.Around(FakeHistoryServer.Room, server.All[Far].MessageId));
         window.SetResult(Window(server, Far - 50));
         _ = await shown.Task.ConfigureAwait(true);
 
@@ -248,7 +248,7 @@ public sealed class ReferencedMessageJumpTests
     [Fact]
     public async Task OnAPhone_ASearchHitOvertakenByAnother_OpensAndMovesNothing()
     {
-        HistoryServerDouble server = Server(Far, banner: false);
+        FakeHistoryServer server = Server(Far, banner: false);
         TaskCompletionSource<RoomHistoryPage> first = new();
         server.Next.Enqueue(first.Task);
         TaskCompletionSource<RoomHistoryPage> second = new();
@@ -282,7 +282,7 @@ public sealed class ReferencedMessageJumpTests
     [InlineData(true)]
     public async Task AfterAJumpFromTheEnd_APushIsNotReadUntilTheReaderIsBack(bool search)
     {
-        HistoryServerDouble server = Server(Far, banner: false);
+        FakeHistoryServer server = Server(Far, banner: false);
         _ = server.Session.MarkReadAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -300,7 +300,7 @@ public sealed class ReferencedMessageJumpTests
         }
 
         Assert.False(vm.MessageTimeline.IsAtBottom);
-        ChatMessageItem pushed = HistoryServerDouble.Message(HistoryServerDouble.Room, Count);
+        ChatMessageItem pushed = FakeHistoryServer.Message(FakeHistoryServer.Room, Count);
         server.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(pushed);
 
         _ = await server.Session.DidNotReceiveWithAnyArgs().MarkReadAsync(default, default, default).ConfigureAwait(true);
@@ -311,13 +311,13 @@ public sealed class ReferencedMessageJumpTests
 
         vm.MessageTimeline.UpdateScrollAtBottom(true);
 
-        _ = await server.Session.Received(1).MarkReadAsync(HistoryServerDouble.Room, pushed.RoomSeq, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await server.Session.Received(1).MarkReadAsync(FakeHistoryServer.Room, pushed.RoomSeq, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
     public async Task ThePill_AfterAJumpWithNothingNew_LeadsToTheNewestAndIsGoneThere()
     {
-        HistoryServerDouble server = Server(Far, banner: false);
+        FakeHistoryServer server = Server(Far, banner: false);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Assert.False(vm.MessageTimeline.ShowsFloatingPill);
@@ -333,7 +333,7 @@ public sealed class ReferencedMessageJumpTests
     [Fact]
     public async Task ScrollingUpWithoutAJump_ShowsNoPill()
     {
-        HistoryServerDouble server = Server(Last - 10, banner: false);
+        FakeHistoryServer server = Server(Last - 10, banner: false);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Tap(server, vm, banner: false);
@@ -353,7 +353,7 @@ public sealed class ReferencedMessageJumpTests
     [Fact]
     public async Task TheHighlight_StaysThroughAChangeOfTheRow_UntilAJumpElsewhere()
     {
-        HistoryServerDouble server = Server(Far, banner: false);
+        FakeHistoryServer server = Server(Far, banner: false);
         WorkspaceViewModel vm = await server.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Tap(server, vm, banner: false);
@@ -380,7 +380,7 @@ public sealed class ReferencedMessageJumpTests
     [InlineData(true, true)]
     public async Task Tap_InACustomerConversationOrAnOverseenRoom_AsksAndSaysNothing(bool oversee, bool banner)
     {
-        HistoryServerDouble server = Server(
+        FakeHistoryServer server = Server(
             Far,
             banner,
             oversee,
@@ -396,14 +396,14 @@ public sealed class ReferencedMessageJumpTests
     }
 
     // The newest message quotes the target; a second, older quote of another held one serves as the next tap.
-    private static HistoryServerDouble Server(
+    private static FakeHistoryServer Server(
         int target,
         bool banner,
         bool oversee = false,
         Func<ConversationRoomItem, ConversationRoomItem>? shape = null)
     {
-        Guid targetId = HistoryServerDouble.Message(HistoryServerDouble.Room, target).MessageId;
-        HistoryServerDouble server = new(
+        Guid targetId = FakeHistoryServer.Message(FakeHistoryServer.Room, target).MessageId;
+        FakeHistoryServer server = new(
             ConversationKind.Direct,
             oversee,
             Count,
@@ -417,7 +417,7 @@ public sealed class ReferencedMessageJumpTests
         return server;
     }
 
-    private static void Tap(HistoryServerDouble server, WorkspaceViewModel vm, bool banner)
+    private static void Tap(FakeHistoryServer server, WorkspaceViewModel vm, bool banner)
     {
         if (banner)
         {
@@ -429,11 +429,11 @@ public sealed class ReferencedMessageJumpTests
         }
     }
 
-    private static RoomHistoryPage Window(HistoryServerDouble server, int index)
+    private static RoomHistoryPage Window(FakeHistoryServer server, int index)
         => new(OpStatus.Ok, true, server.All.GetRange(index - 30, 37));
 
     private static async Task<IReadOnlyList<SidebarMessageHitViewModel>> SidebarHitsAsync(
-        HistoryServerDouble server,
+        FakeHistoryServer server,
         WorkspaceViewModel vm,
         params int[] indexes)
     {

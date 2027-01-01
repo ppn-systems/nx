@@ -15,7 +15,7 @@ public sealed class SessionLifecyclePasswordTests
     [InlineData(false)]
     public async Task SignIn_StoresWhetherThePasswordMustChange(bool required)
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         h.Transport.EnqueueSignIn(TestData.Reply("tok-1") with { MustChangePassword = required });
 
         await h.SignInAsync().ConfigureAwait(true);
@@ -29,7 +29,7 @@ public sealed class SessionLifecyclePasswordTests
     [InlineData(true, false)]
     public async Task Resume_FollowsTheReply(bool stored, bool replied)
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.Vault.WriteAsync(TestData.Entry("tok-1") with { MustChangePassword = stored }).ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply("tok-2") with { MustChangePassword = replied });
         Action release = h.Transport.HoldAuth();
@@ -47,7 +47,7 @@ public sealed class SessionLifecyclePasswordTests
     [Fact]
     public async Task PasswordChanged_ClearsTheStoredFlag()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         h.Transport.EnqueueSignIn(TestData.Reply("tok-1") with { MustChangePassword = true });
         await h.SignInAsync().ConfigureAwait(true);
 

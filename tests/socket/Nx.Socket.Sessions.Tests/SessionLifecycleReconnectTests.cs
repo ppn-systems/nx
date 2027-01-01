@@ -17,7 +17,7 @@ public sealed class SessionLifecycleReconnectTests
     [Fact]
     public async Task Drop_FirstAttempt_IsNotBeforeMinDelay_AndNeverImmediate()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         int connects = h.Transport.ConnectCalls;
 
@@ -47,7 +47,7 @@ public sealed class SessionLifecycleReconnectTests
     {
         foreach ((double jitter, TimeSpan wait) in new[] { (0d, ReconnectBackoff.MinDelay), (1d, ReconnectBackoff.FirstWindow) })
         {
-            using Harness h = new(() => jitter);
+            using SessionLifecycleHarness h = new(() => jitter);
             await h.SignInAsync().ConfigureAwait(true);
 
             h.Transport.IsConnectedValue = false;
@@ -66,7 +66,7 @@ public sealed class SessionLifecycleReconnectTests
     [Fact]
     public async Task FlappingResume_RestoredThenDroppedQuickly_EscalatesInsteadOfResetting()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
 
         h.Lifecycle.Resume(TestData.Entry("stored"));
@@ -80,7 +80,7 @@ public sealed class SessionLifecycleReconnectTests
     [Fact]
     public async Task StableResume_DroppedAfterStableUptime_StartsAgainFromTheFirstWindow()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
 
         h.Lifecycle.Resume(TestData.Entry("stored"));
@@ -93,7 +93,7 @@ public sealed class SessionLifecycleReconnectTests
     [Fact]
     public async Task TransientReplies_RateLimitedUnavailableFault_EscalateTheBackoff()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.RateLimited));
         h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.Unavailable));
@@ -126,7 +126,7 @@ public sealed class SessionLifecycleReconnectTests
     [Fact]
     public async Task Cap_IsRespected_ForManyFailedAttempts()
     {
-        using Harness h = new(() => 1d);
+        using SessionLifecycleHarness h = new(() => 1d);
         await h.SeedAsync("stored").ConfigureAwait(true);
         for (int i = 0; i < 14; i++)
         {
@@ -149,7 +149,7 @@ public sealed class SessionLifecycleReconnectTests
     [Fact]
     public async Task StateIsReconnecting_WhileWaitingAfterADrop_AndSignOutWins()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         int connects = h.Transport.ConnectCalls;
 
@@ -170,7 +170,7 @@ public sealed class SessionLifecycleReconnectTests
     }
 
     // The drop is noticed one monitor tick after the uptime passes, so the measured uptime is uptime + one tick.
-    private async Task DropAndWaitAsync(Harness h, TimeSpan uptime, int attemptStep, int expectedAuth)
+    private async Task DropAndWaitAsync(SessionLifecycleHarness h, TimeSpan uptime, int attemptStep, int expectedAuth)
     {
         int timers = h.Time.TimersCreated;
         h.Time.Advance(uptime);

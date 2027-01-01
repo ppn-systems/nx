@@ -16,7 +16,7 @@ using Nx.Socket.Omnichannel.Accounts;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.Pages.Crm;
-using static Nx.Web.Tests.Crm.DealStagesFake;
+using static Nx.Web.Tests.Crm.FakeDealStages;
 
 namespace Nx.Web.Tests.Crm.CustomerBook;
 

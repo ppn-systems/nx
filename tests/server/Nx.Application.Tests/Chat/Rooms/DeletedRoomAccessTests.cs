@@ -84,7 +84,7 @@ public sealed class DeletedRoomAccessTests
         _newcomer = this.SeedMember("Newcomer");
 
         NoopRealtime realtime = new();
-        _services = ChatRoomServiceComposer.Create(_chat, _identity, realtime, _time, _objects);
+        _services = ChatTestServicesFactory.Create(_chat, _identity, realtime, _time, _objects);
         _administration = new RoomAdministrationService(_chat, _chat, _identity, realtime, realtime, _time);
         _polls = new RoomPollService(_services, _chat, _chat, realtime, realtime, _time, NullLogger.Instance);
         _storage = new StorageService(

@@ -12,7 +12,7 @@ namespace Nx.Web.Tests;
 /// Every node the portal knows but those of staff records, which turn the members page into the employees. A test of
 /// the accounts signs in with these.
 /// </summary>
-internal static class EveryNode
+internal static class EveryPermission
 {
     public static string[] ButStaffRecords { get; } =
     [

@@ -357,7 +357,7 @@ public sealed class DataRequestsScreenTests
     private static DataRequestsScreen Open(ISocketSession client, TimeProvider? time = null, SubjectProfiles? profiles = null, Func<string, bool>? can = null)
         => new(() => client.Compliance, () => client.Members, () => client.ChannelAccounts, can ?? (static _ => true), time ?? new FakeTimeProvider(s_now), profiles);
 
-    private static int Lookups(ISocketSession client) => FakeDirectory.Lookups(client.Members);
+    private static int Lookups(ISocketSession client) => FakeMemberDirectory.Lookups(client.Members);
 
     private static DataSubjectRequestSnapshot[] Many(int count)
         => [.. Enumerable.Range(0, count).Select(static i => About(Guid.CreateVersion7(), requested: TimeSpan.FromMinutes(-i)))];
@@ -686,13 +686,13 @@ public sealed class DataRequestsScreenTests
     [Fact]
     public async Task Answers_BelongToTheSignIn()
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", ["*"])));
         DataSubjectRequestSnapshot item = About(Guid.CreateVersion7());
         Serve(session, OpStatus.Forbidden, item);
-        SessionFactoryFake factory = new();
+        FakeSocketSessionFactory factory = new();
         factory.Enqueue(session);
         InMemoryVault vault = new() { Local = new VaultEntry("nxs_stored", "acme", Guid.CreateVersion7().ToString(), "Owner") };
         ServerOptions options = new() { WebSocketUrl = "wss://nx.example.com/ws/", PublicKeyHex = new string('a', 64), OrganizationSlug = "acme" };

@@ -75,7 +75,7 @@ public sealed class AvailabilityScreenTests
                 new(s_an, "Đặng An", "a@example.test"),
                 new(s_binh, "Bình", "b@example.test"),
             ];
-            FakeDirectory.Serve(this.Members, members);
+            FakeMemberDirectory.Serve(this.Members, members);
             IReadOnlyList<AdminMemberSnapshot> all = [.. members.Select(static m => Admin(m.MemberId, m.DisplayName, MemberStatus.Active))];
             _ = this.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
             this.Screen = new AvailabilityScreen(() => this.Routing, () => this.Members, () => this.Accounts, set.Has, () => s_self, this.Time);
@@ -239,7 +239,7 @@ public sealed class AvailabilityScreenTests
         Assert.Empty(locked.Screen.ChoicesFor(Row(locked, s_self)));
         Assert.True(locked.Screen.CannotLiftOwnLock(Row(locked, s_self)));
         Assert.True(locked.Screen.NamesUnavailable);
-        Assert.Equal(0, FakeDirectory.Searches(locked.Members));
+        Assert.Equal(0, FakeMemberDirectory.Searches(locked.Members));
 
         Fixture none = await LoadedAsync(AdminPermissions.MemberRead);
         Assert.Empty(none.Screen.ChoicesFor(Row(none, s_self)));
@@ -506,7 +506,7 @@ public sealed class AvailabilityScreenTests
         Guid[] ids = [.. Enumerable.Range(0, size).Select(static _ => Guid.CreateVersion7())];
         IReadOnlyList<OrganizationMemberSnapshot> basic = [.. ids.Select(static id => new OrganizationMemberSnapshot(id, "A", "a@example.test"))];
         IReadOnlyList<AdminMemberSnapshot> all = [.. ids.Select(static id => Admin(id, "A", MemberStatus.Active))];
-        FakeDirectory.Serve(f.Members, basic);
+        FakeMemberDirectory.Serve(f.Members, basic);
         _ = f.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
         f.Agents.Clear();
         f.Agents.Add(new(outside, AgentAvailability.Available, true, 0));
@@ -520,7 +520,7 @@ public sealed class AvailabilityScreenTests
         Assert.Equal(unknown, f.Screen.SomeNamesMissing);
         Assert.Equal(unknown, f.Screen.ChoicesFor(Row(f, outside)).Count > 0);
         _ = await f.Members.Received(admin ? 1 : 0).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
-        Assert.Equal(admin ? 0 : 1, FakeDirectory.Searches(f.Members));
+        Assert.Equal(admin ? 0 : 1, FakeMemberDirectory.Searches(f.Members));
     }
 
     [Fact]

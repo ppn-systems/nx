@@ -23,7 +23,7 @@ using Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Omnichannel.Customers.C2S;
 using Xunit;
-using static Nx.Web.Tests.Crm.DealStagesFake;
+using static Nx.Web.Tests.Crm.FakeDealStages;
 
 namespace Nx.Web.Tests.Crm.CustomerBook;
 

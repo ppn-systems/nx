@@ -18,7 +18,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignIn_Ok_StoresTokenAndBecomesConnected()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
 
         SessionVaultEntry? stored = await h.Vault.ReadAsync(TestData.Key()).ConfigureAwait(true);
@@ -36,7 +36,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignIn_UsesTheVaultDeviceId_AndTheSameIdOnRestore()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         Guid deviceId = await h.Vault.GetOrCreateDeviceIdAsync().ConfigureAwait(true);
         Assert.Equal(deviceId, Assert.Single(h.Transport.SignInDeviceIds));
@@ -53,7 +53,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignIn_Rejected_StoresNothing()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         h.Transport.EnqueueSignIn(TestData.Reply(string.Empty, OpStatus.Unauthorized, IdentityAuthFailure.InvalidCredentials));
 
         SessionSignInResult result = await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true);
@@ -68,7 +68,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignIn_TransportFailure_ReturnsUnreachable()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         h.Transport.EnqueueConnectFailure();
         Assert.Equal(SessionSignInStatus.Unreachable, (await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true)).Status);
 
@@ -83,7 +83,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignIn_VersionMismatch_ReturnsUpdateRequired()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         h.Transport.EnqueueConnect(TransportConnectStatus.VersionMismatch);
 
         SessionSignInResult result = await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true);
@@ -98,7 +98,7 @@ public sealed class SessionLifecycleTests
     [InlineData(OpStatus.Fault)]
     public async Task SignIn_TransientStatus_ReturnsServerBusy(OpStatus status)
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         h.Transport.EnqueueSignIn(TestData.Reply(string.Empty, status));
 
         SessionSignInResult result = await h.Lifecycle.SignInAsync("acme", "a@b.c", "pw", "d").ConfigureAwait(true);
@@ -110,7 +110,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_Restored_WritesRotatedTokenAndRaisesAuthenticated()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("old").ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply("new"));
         Action release = h.Transport.HoldAuth();
@@ -133,7 +133,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_PublishesReconnectingBeforeAnyAttemptCanComplete()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("old").ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply("new"));
         SessionState[]? snapshot = null;
@@ -149,7 +149,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_RereadsVaultBeforeEveryAttempt()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("tok-a").ConfigureAwait(true);
         h.Transport.EnqueueAuthFailure();
 
@@ -166,7 +166,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_OverlapReplyWithEmptyToken_KeepsStoredTokenAndDoesNotWrite()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply(string.Empty));
 
@@ -181,7 +181,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_VaultWriteFails_KeepsRotatedTokenInMemoryAndPersistsItLater()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("old").ConfigureAwait(true);
         h.Vault.FailWrites = true;
         h.Transport.EnqueueAuth(TestData.Reply("rotated-1"));
@@ -215,7 +215,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_PendingTokenIsUsedInsteadOfTheStaleVaultEntry()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("old").ConfigureAwait(true);
         h.Vault.FailWrites = true;
         h.Transport.EnqueueAuth(TestData.Reply("rotated-1"));
@@ -235,7 +235,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_TransportFailure_KeepsTokenAndRetries()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnectFailure();
         h.Transport.EnqueueAuthFailure();
@@ -254,7 +254,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_TransientStatus_KeepsToken()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.RateLimited));
 
@@ -271,7 +271,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_ServerRejects_DeletesOnlyThatEntryAndRaisesEndedRejected()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         string otherServer = new('b', 64);
         await h.SeedAsync("stored").ConfigureAwait(true);
         await h.Vault.WriteAsync(TestData.Entry("other", otherServer)).ConfigureAwait(true);
@@ -296,7 +296,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Resume_EntryMissing_RaisesEndedRejected()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
 
         h.Lifecycle.Resume(TestData.Entry("gone"));
         await Spin.UntilAsync(() => h.EndedCount == 1, "ended").ConfigureAwait(true);
@@ -309,7 +309,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Reconnect_BackoffSchedule_FollowsCeilings_4_8_16_32_60_60()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         for (int i = 0; i < 8; i++)
         {
@@ -342,7 +342,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Reconnect_ConnectionDrop_GoesReconnectingThenConnected_AndRaisesAuthenticatedAgain()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
 
         h.Transport.IsConnectedValue = false;
@@ -360,7 +360,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Reconnect_Success_DoesNotResetBackoff_UntilTheSessionStayedUpForStableUptime()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
         h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
@@ -392,7 +392,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task OrganizationNameAndLogo_AreStoredAtSignIn_AndOnEveryChange()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         Guid logo = Guid.CreateVersion7();
         h.Transport.EnqueueSignIn(TestData.Reply("tok-1") with { OrganizationName = "Trường A", OrganizationLogoObjectId = logo });
         await h.SignInAsync().ConfigureAwait(true);
@@ -410,7 +410,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task OrganizationName_OfAResume_ReplacesTheStoredOne()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         h.Transport.EnqueueAuth(TestData.Reply("tok-2") with { OrganizationName = "Tên mới" });
 
         SessionVaultEntry entry = TestData.Entry("stored") with { OrganizationName = "Tên cũ" };
@@ -426,7 +426,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Revoked_DeletesTokenRaisesEndedRevokedAndSendsNoSignOut()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
 
         h.Transport.RaiseRevoked();
@@ -442,7 +442,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Ended_IsRaisedOnlyOnce_WhenRevokedAndRejectedRace()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueAuth(TestData.Reply(string.Empty, OpStatus.Unauthorized, IdentityAuthFailure.SessionRevoked));
 
@@ -457,7 +457,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignOut_DeletesTokenThenSendsSignOut_AndDoesNotRaiseEnded()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
 
         await h.Lifecycle.SignOutAsync().ConfigureAwait(true);
@@ -472,7 +472,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignOut_Offline_DeletesTokenWithoutCallingTransport()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Transport.IsConnectedValue = false;
 
@@ -486,7 +486,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignOut_TransportThrows_StillDeletesToken()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Transport.SignOutThrows = true;
 
@@ -500,7 +500,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task SignOut_CompletesWhenRevokedPushArrivesBeforeTheReply()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Transport.HangSignOut = true;
 
@@ -519,7 +519,7 @@ public sealed class SessionLifecycleTests
     [Fact]
     public async Task Dispose_StopsLoop_AndKeepsToken()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SignInAsync().ConfigureAwait(true);
         h.Vault.ResetCounters();
 

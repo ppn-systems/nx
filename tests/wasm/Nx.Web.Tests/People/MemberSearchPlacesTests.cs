@@ -38,13 +38,13 @@ public sealed class MemberSearchPlacesTests
     private const int Size = 500;
 
     // The 400th name in order.
-    private static readonly Guid s_far = FakeDirectory.Id(399);
+    private static readonly Guid s_far = FakeMemberDirectory.Id(399);
     private static readonly Guid s_account = Guid.Parse("00000000-0000-0000-0000-00000000acc0");
 
     private static ISocketSession Client(int size = Size)
     {
         ISocketSession client = Substitute.For<ISocketSession>();
-        FakeDirectory.Serve(client.Members, FakeDirectory.Numbered(size));
+        FakeMemberDirectory.Serve(client.Members, FakeMemberDirectory.Numbered(size));
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
         _ = client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>())
@@ -70,7 +70,7 @@ public sealed class MemberSearchPlacesTests
     }
 
     private static MemberSearchSnapshot One(int number)
-        => new(OpStatus.Ok, [FakeDirectory.Numbered(Size)[number]], false, string.Empty, Guid.Empty);
+        => new(OpStatus.Ok, [FakeMemberDirectory.Numbered(Size)[number]], false, string.Empty, Guid.Empty);
 
     [Fact]
     public async Task Search_FindsSomebodyPastThe200th_AndReadsTheNextPageOnDemand()
@@ -86,7 +86,7 @@ public sealed class MemberSearchPlacesTests
         Assert.Equal(2 * MemberSearch.PickerPageSize, search.Results.Count);
         Assert.Equal(search.Results.Count, search.Results.Select(static m => m.MemberId).Distinct().Count());
 
-        await FakeDirectory.TypeAsync(search, "member 0399", time).ConfigureAwait(true);
+        await FakeMemberDirectory.TypeAsync(search, "member 0399", time).ConfigureAwait(true);
 
         Assert.Equal(s_far, Assert.Single(search.Results).MemberId);
         Assert.False(search.HasMore);
@@ -122,7 +122,7 @@ public sealed class MemberSearchPlacesTests
         await older.ConfigureAwait(true);
         await open.ConfigureAwait(true);
 
-        Assert.Equal(FakeDirectory.Id(3), Assert.Single(search.Results).MemberId);
+        Assert.Equal(FakeMemberDirectory.Id(3), Assert.Single(search.Results).MemberId);
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public sealed class MemberSearchPlacesTests
         ISocketSession client = Client();
         using MemberSearch search = new(() => client.Members, new FakeTimeProvider());
         await search.OpenAsync().ConfigureAwait(true);
-        FakeDirectory.Serve(client.Members, FakeDirectory.Numbered(Size), OpStatus.Unavailable);
+        FakeMemberDirectory.Serve(client.Members, FakeMemberDirectory.Numbered(Size), OpStatus.Unavailable);
 
         await search.LoadMoreAsync().ConfigureAwait(true);
 
@@ -139,7 +139,7 @@ public sealed class MemberSearchPlacesTests
         Assert.False(search.HasNoMatches);
         Assert.Equal(MemberSearch.PickerPageSize, search.Results.Count);
 
-        FakeDirectory.Serve(client.Members, FakeDirectory.Numbered(Size));
+        FakeMemberDirectory.Serve(client.Members, FakeMemberDirectory.Numbered(Size));
         await search.RetryAsync().ConfigureAwait(true);
 
         Assert.Null(search.ErrorKey);
@@ -160,8 +160,8 @@ public sealed class MemberSearchPlacesTests
         Assert.False(screen.IsAdminList);
         Assert.Equal(MemberSearchSnapshot.MaxPageSize, screen.Visible.Count);
         Assert.True(screen.Search.HasMore);
-        Assert.Equal(1, FakeDirectory.Searches(first.Members));
-        Assert.Equal(0, FakeDirectory.Lookups(first.Members));
+        Assert.Equal(1, FakeMemberDirectory.Searches(first.Members));
+        Assert.Equal(0, FakeMemberDirectory.Lookups(first.Members));
         await screen.Search.LoadMoreAsync().ConfigureAwait(true);
         Assert.Equal(2 * MemberSearchSnapshot.MaxPageSize, screen.Visible.Count);
 
@@ -177,7 +177,7 @@ public sealed class MemberSearchPlacesTests
     public async Task MembersTable_WithoutTheDirectoryRight_ShowsTheRefusalAndNoRows()
     {
         ISocketSession client = Client();
-        FakeDirectory.Serve(client.Members, FakeDirectory.Numbered(Size), OpStatus.Forbidden);
+        FakeMemberDirectory.Serve(client.Members, FakeMemberDirectory.Numbered(Size), OpStatus.Forbidden);
         using MemberSearchOwner owner = new(new MembersScreen(
             () => client.Members, () => client.Roles, () => client.Compliance, static _ => false));
 
@@ -201,8 +201,8 @@ public sealed class MemberSearchPlacesTests
         Assert.Equal(MemberPageState.Ready, page.State);
         Assert.Equal("Member 0399", page.Member!.DisplayName);
         // The list's page, one lookup, and one search that says the account is not locked.
-        Assert.Equal(2, FakeDirectory.Searches(client.Members));
-        Assert.Equal(1, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(2, FakeMemberDirectory.Searches(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Lookups(client.Members));
     }
 
     [Theory]
@@ -215,7 +215,7 @@ public sealed class MemberSearchPlacesTests
         {
             _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((
                 OpStatus.Ok,
-                (IReadOnlyList<AdminMemberSnapshot>)[.. FakeDirectory.Numbered(Size).Select(static m => new AdminMemberSnapshot(m.MemberId, m.DisplayName, m.Email, MemberStatus.Active, false, [], 0, 0, 0))])));
+                (IReadOnlyList<AdminMemberSnapshot>)[.. FakeMemberDirectory.Numbered(Size).Select(static m => new AdminMemberSnapshot(m.MemberId, m.DisplayName, m.Email, MemberStatus.Active, false, [], 0, 0, 0))])));
         }
 
         FakeTimeProvider time = new();
@@ -225,8 +225,8 @@ public sealed class MemberSearchPlacesTests
 
         Assert.Equal(!admin, screen.SearchesServer);
         Assert.Equal("Member 0399", screen.NameOf(s_far));
-        Assert.Equal(0, FakeDirectory.Searches(client.Members));
-        Assert.Equal(admin ? 0 : 1, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(0, FakeMemberDirectory.Searches(client.Members));
+        Assert.Equal(admin ? 0 : 1, FakeMemberDirectory.Lookups(client.Members));
         if (admin)
         {
             screen.ActorPicker.Search("member 0399");
@@ -236,14 +236,14 @@ public sealed class MemberSearchPlacesTests
 
         // The box opens with its first page; a filter change keeps the name of who was picked.
         await screen.TargetSearch.OpenAsync().ConfigureAwait(true);
-        await FakeDirectory.TypeAsync(screen.TargetSearch, "member 0450", time).ConfigureAwait(true);
+        await FakeMemberDirectory.TypeAsync(screen.TargetSearch, "member 0450", time).ConfigureAwait(true);
         Guid picked = Assert.Single(screen.TargetSearch.Results).MemberId;
         await screen.ShowAsync("audit?target=" + picked.ToString("D")).ConfigureAwait(true);
 
         Assert.Equal("Member 0450", screen.NameOf(picked));
         Assert.Equal(picked, screen.Query.TargetMemberId);
         Assert.False(screen.TargetSearch.IsOpen);
-        Assert.Equal(1, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Lookups(client.Members));
     }
 
     [Fact]
@@ -259,18 +259,18 @@ public sealed class MemberSearchPlacesTests
         await picker.NameManagersAsync([s_far, s_far, Guid.Empty]).ConfigureAwait(true);
 
         Assert.Equal("Member 0399", picker.NameOf(s_far));
-        Assert.Equal(1, FakeDirectory.Searches(client.Members));
-        Assert.Equal(1, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Searches(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Lookups(client.Members));
 
         await picker.OpenAsync(ChannelTestSupport.Account("Zalo Sales", ChannelAccountState.Active, manager: s_far)).ConfigureAwait(true);
-        Assert.Equal(2, FakeDirectory.Searches(client.Members));
-        Assert.Equal(1, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(2, FakeMemberDirectory.Searches(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Lookups(client.Members));
         Assert.Equal(s_far, picker.Chosen!.MemberId);
 
-        await FakeDirectory.TypeAsync(picker.Search, "member 0450", time).ConfigureAwait(true);
+        await FakeMemberDirectory.TypeAsync(picker.Search, "member 0450", time).ConfigureAwait(true);
         Guid next = Assert.Single(picker.Search.Results).MemberId;
         picker.Select(next);
-        await FakeDirectory.TypeAsync(picker.Search, "member 0001", time).ConfigureAwait(true);
+        await FakeMemberDirectory.TypeAsync(picker.Search, "member 0001", time).ConfigureAwait(true);
 
         Assert.Equal(next, picker.Chosen!.MemberId);
         Assert.True(picker.CanSave);
@@ -283,13 +283,13 @@ public sealed class MemberSearchPlacesTests
     {
         ISocketSession client = Client();
         using ChannelManagerPicker picker = new(() => null, () => client.Members, static () => Task.CompletedTask);
-        Guid[] managers = [.. Enumerable.Range(300, 40).Select(FakeDirectory.Id)];
+        Guid[] managers = [.. Enumerable.Range(300, 40).Select(FakeMemberDirectory.Id)];
 
         await picker.NameManagersAsync(managers).ConfigureAwait(true);
         await picker.NameManagersAsync(managers).ConfigureAwait(true);
 
-        Assert.Equal(MemberReading.LookupBudget, FakeDirectory.Lookups(client.Members));
-        Assert.Equal(1, FakeDirectory.Searches(client.Members));
+        Assert.Equal(MemberReading.LookupBudget, FakeMemberDirectory.Lookups(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Searches(client.Members));
     }
 
     [Fact]
@@ -307,11 +307,11 @@ public sealed class MemberSearchPlacesTests
         await screen.LoadAsync().ConfigureAwait(true);
 
         Assert.Equal("Member 0399", screen.DisplayNameOf(s_far));
-        Assert.Equal(1, FakeDirectory.Searches(client.Members));
-        Assert.Equal(1, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Searches(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Lookups(client.Members));
 
         await screen.Search.OpenAsync().ConfigureAwait(true);
-        await FakeDirectory.TypeAsync(screen.Search, "member 0450", time).ConfigureAwait(true);
+        await FakeMemberDirectory.TypeAsync(screen.Search, "member 0450", time).ConfigureAwait(true);
         Guid picked = Assert.Single(screen.Search.Results).MemberId;
         Assert.True(screen.AddAgent(picked));
         screen.Search.Close();
@@ -327,7 +327,7 @@ public sealed class MemberSearchPlacesTests
         IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
         _ = omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ListAgentAvailabilityOutcome(
             OpStatus.Ok,
-            [.. Enumerable.Range(300, 15).Select(static i => new AgentAvailabilitySnapshot(FakeDirectory.Id(i), AgentAvailability.Available, true, 0))])));
+            [.. Enumerable.Range(300, 15).Select(static i => new AgentAvailabilitySnapshot(FakeMemberDirectory.Id(i), AgentAvailability.Available, true, 0))])));
         PermissionSet rights = new([AdminPermissions.MemberRead, AdminPermissions.ConversationRead]);
         using AvailabilityScreen screen = new(() => omni, () => client.Members, () => null, rights.Has, static () => Guid.Empty, new FakeTimeProvider());
 
@@ -335,21 +335,21 @@ public sealed class MemberSearchPlacesTests
 
         Assert.Equal(MemberReading.LookupBudget, screen.Rows.Count(static r => r.Name is not null));
         Assert.True(screen.SomeNamesMissing);
-        Assert.Equal(1, FakeDirectory.Searches(client.Members));
-        Assert.Equal(MemberReading.LookupBudget, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(1, FakeMemberDirectory.Searches(client.Members));
+        Assert.Equal(MemberReading.LookupBudget, FakeMemberDirectory.Lookups(client.Members));
 
         // The next reading asks only for those still unnamed.
         await screen.RefreshAsync().ConfigureAwait(true);
 
         Assert.All(screen.Rows, static r => Assert.NotNull(r.Name));
-        Assert.Equal(15, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(15, FakeMemberDirectory.Lookups(client.Members));
     }
 
     [Fact]
     public async Task Pickers_WithoutTheDirectoryRight_SayItIsRefused_AndAskForNobodyByName()
     {
         ISocketSession client = Client();
-        FakeDirectory.Serve(client.Members, FakeDirectory.Numbered(Size), OpStatus.Forbidden);
+        FakeMemberDirectory.Serve(client.Members, FakeMemberDirectory.Numbered(Size), OpStatus.Forbidden);
         using ChannelManagerPicker picker = new(() => null, () => client.Members, static () => Task.CompletedTask);
         using RoutingScreen routing = new(() => null, () => client.Members, s_account);
         AuditLogScreen audit = new(() => client.Compliance, () => client.Members, static _ => true, new FakeTimeProvider(), TimeZoneInfo.Utc);
@@ -368,7 +368,7 @@ public sealed class MemberSearchPlacesTests
 
         Assert.Null(picker.Chosen);
         Assert.Empty(routing.Search.Results);
-        Assert.Equal(0, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(0, FakeMemberDirectory.Lookups(client.Members));
     }
 
     [Fact]
@@ -379,14 +379,14 @@ public sealed class MemberSearchPlacesTests
         FakeTimeProvider time = new();
         using ChannelManagerPicker picker = new(() => null, () => current.Members, static () => Task.CompletedTask, time);
         await picker.OpenAsync(ChannelTestSupport.Account("Zalo Sales", ChannelAccountState.Active, manager: s_far)).ConfigureAwait(true);
-        await FakeDirectory.TypeAsync(picker.Search, "member 0450", time).ConfigureAwait(true);
+        await FakeMemberDirectory.TypeAsync(picker.Search, "member 0450", time).ConfigureAwait(true);
         Guid picked = Assert.Single(picker.Search.Results).MemberId;
         picker.Select(picked);
 
         current = Client();
-        await FakeDirectory.TypeAsync(picker.Search, "member 0001", time).ConfigureAwait(true);
+        await FakeMemberDirectory.TypeAsync(picker.Search, "member 0001", time).ConfigureAwait(true);
 
-        Assert.Equal(1, FakeDirectory.Searches(current.Members));
+        Assert.Equal(1, FakeMemberDirectory.Searches(current.Members));
         Assert.Equal(picked, picker.SelectedMemberId);
         Assert.Equal("Member 0450", picker.Chosen!.DisplayName);
     }
@@ -402,7 +402,7 @@ public sealed class MemberSearchPlacesTests
         await picker.NameManagersAsync([Guid.Empty]).ConfigureAwait(true);
 
         Assert.False(picker.IsGone(Guid.Empty));
-        Assert.Equal(0, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(0, FakeMemberDirectory.Lookups(client.Members));
     }
 
     [Fact]
@@ -416,7 +416,7 @@ public sealed class MemberSearchPlacesTests
         Assert.Equal(MemberPageState.Ready, page.State);
 
         // Locked meanwhile: the search no longer lists them, the profile still answers.
-        FakeDirectory.Serve(client.Members, [.. FakeDirectory.Numbered(Size).Where(static m => m.MemberId != s_far)]);
+        FakeMemberDirectory.Serve(client.Members, [.. FakeMemberDirectory.Numbered(Size).Where(static m => m.MemberId != s_far)]);
         _ = client.Members.GetMemberProfileAsync(s_far, Arg.Any<CancellationToken>()).Returns(Task.FromResult<(OpStatus, MemberProfileSnapshot?)>((
             OpStatus.Ok,
             new MemberProfileSnapshot(s_far, "Member 0399", "m0399@example.test", string.Empty, string.Empty, MemberGender.Unspecified, 0, 0, 0, Guid.Empty, Guid.Empty))));
@@ -433,17 +433,17 @@ public sealed class MemberSearchPlacesTests
         using ChannelManagerPicker picker = new(() => null, () => client.Members, static () => Task.CompletedTask);
         _ = client.Members.GetMemberProfileAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, MemberProfileSnapshot?)>((OpStatus.RateLimited, null)));
-        await picker.NameManagersAsync([FakeDirectory.Id(300)]).ConfigureAwait(true);
-        FakeDirectory.Serve(client.Members, FakeDirectory.Numbered(Size));
+        await picker.NameManagersAsync([FakeMemberDirectory.Id(300)]).ConfigureAwait(true);
+        FakeMemberDirectory.Serve(client.Members, FakeMemberDirectory.Numbered(Size));
         client.Members.ClearReceivedCalls();
 
-        await picker.NameManagersAsync([.. Enumerable.Range(300, 40).Select(FakeDirectory.Id)]).ConfigureAwait(true);
-        Assert.Equal(MemberReading.LookupBudget, FakeDirectory.Lookups(client.Members));
+        await picker.NameManagersAsync([.. Enumerable.Range(300, 40).Select(FakeMemberDirectory.Id)]).ConfigureAwait(true);
+        Assert.Equal(MemberReading.LookupBudget, FakeMemberDirectory.Lookups(client.Members));
 
         await picker.OpenAsync(ChannelTestSupport.Account("Zalo Sales", ChannelAccountState.Active, manager: s_far)).ConfigureAwait(true);
 
         Assert.Equal("Member 0399", picker.Chosen!.DisplayName);
-        Assert.Equal(MemberReading.LookupBudget + 1, FakeDirectory.Lookups(client.Members));
+        Assert.Equal(MemberReading.LookupBudget + 1, FakeMemberDirectory.Lookups(client.Members));
     }
 
     [Fact]
@@ -456,7 +456,7 @@ public sealed class MemberSearchPlacesTests
         using RoutingScreen screen = new(() => current, () => client.Members, s_account, time);
         await screen.LoadAsync().ConfigureAwait(true);
         await screen.Search.OpenAsync().ConfigureAwait(true);
-        await FakeDirectory.TypeAsync(screen.Search, "member 0450", time).ConfigureAwait(true);
+        await FakeMemberDirectory.TypeAsync(screen.Search, "member 0450", time).ConfigureAwait(true);
         Guid picked = Assert.Single(screen.Search.Results).MemberId;
         _ = screen.AddAgent(picked);
         screen.Search.Close();
@@ -520,7 +520,7 @@ public sealed class MemberSearchPlacesTests
         IRoutingSocketClient omni = Substitute.For<IRoutingSocketClient>();
         _ = omni.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ListAgentAvailabilityOutcome(
             OpStatus.Ok,
-            [.. Enumerable.Range(300, agents).Select(static i => new AgentAvailabilitySnapshot(FakeDirectory.Id(i), AgentAvailability.Available, true, 0))])));
+            [.. Enumerable.Range(300, agents).Select(static i => new AgentAvailabilitySnapshot(FakeMemberDirectory.Id(i), AgentAvailability.Available, true, 0))])));
         return omni;
     }
 

@@ -56,7 +56,7 @@ public sealed class RoutingScreenTests
             new OrganizationMemberSnapshot(s_m1, "Mai", "mai@example.test"),
             new OrganizationMemberSnapshot(s_m2, "Nam", "nam@example.test"),
         ];
-        FakeDirectory.Serve(identity, members, membersOk ? OpStatus.Ok : OpStatus.Forbidden);
+        FakeMemberDirectory.Serve(identity, members, membersOk ? OpStatus.Ok : OpStatus.Forbidden);
         return (new RoutingScreen(() => omni, () => identity, s_account), omni, () => remote);
     }
 
@@ -335,7 +335,7 @@ public sealed class RoutingScreenTests
         Guid[] ids = [.. Enumerable.Range(0, size).Select(static _ => Guid.CreateVersion7())];
         IReadOnlyList<OrganizationMemberSnapshot> basic = [.. ids.Select(static id => new OrganizationMemberSnapshot(id, "A", "a@example.test"))];
         IReadOnlyList<AdminMemberSnapshot> all = [.. ids.Select(static id => new AdminMemberSnapshot(id, "A", "a@example.test", MemberStatus.Active, false, [], 0, 0, 0))];
-        FakeDirectory.Serve(identity, basic);
+        FakeMemberDirectory.Serve(identity, basic);
         _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
         using RoutingScreen screen = new(() => omni, () => identity, s_account, can: _ => admin);
 
@@ -359,7 +359,7 @@ public sealed class RoutingScreenTests
             new(s_m2, "Nam", "nam@example.test", MemberStatus.Active, false, [], 0, 0, 0),
         ];
         _ = identity.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
-        FakeDirectory.Serve(identity, [new(s_m2, "Nam", "nam@example.test")]);
+        FakeMemberDirectory.Serve(identity, [new(s_m2, "Nam", "nam@example.test")]);
         using RoutingScreen screen = new(() => omni, () => identity, s_account, can: static _ => true);
 
         await screen.LoadAsync();

@@ -345,7 +345,7 @@ public sealed class MemberStatusBatchTests
                 },
                 "Khách");
 
-            this.Chat = ChatRoomServiceComposer.Create(chatStore, this.Directory, new MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher(), _time);
+            this.Chat = ChatTestServicesFactory.Create(chatStore, this.Directory, new MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher(), _time);
             this.Routing = RoutingServiceComposer.Create(omniStore, routing, this.Directory, notifier, new NoPresence(), _time);
             this.Omni = OmnichannelServiceComposer.Create(omniStore, this.Directory, notifier, _time, routing);
 

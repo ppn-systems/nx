@@ -22,7 +22,7 @@ namespace Nx.Web.Tests.People;
 public sealed class PersonPageScreenTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero));
-    private readonly StaffFake _staff = new(Substitute.For<IStaffRecordSocketClient>());
+    private readonly FakeStaffRecords _staff = new(Substitute.For<IStaffRecordSocketClient>());
     private bool _admin = true;
 
     [Fact]

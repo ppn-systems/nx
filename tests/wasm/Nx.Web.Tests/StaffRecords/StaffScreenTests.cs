@@ -23,7 +23,7 @@ namespace Nx.Web.Tests.StaffRecords;
 public sealed class StaffScreenTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 3, 10, 12, 0, 0, TimeSpan.Zero));
-    private readonly StaffFake _staff = new(Substitute.For<IStaffRecordSocketClient>());
+    private readonly FakeStaffRecords _staff = new(Substitute.For<IStaffRecordSocketClient>());
     private Func<string, bool> _can = static _ => true;
 
     [Fact]

@@ -116,7 +116,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     {
         // Member's only admin permission comes from a custom role; the system role (Member) grants none.
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk("nxs_rotated", AdminPermissions.RoleRead)));
         this.Factory.Enqueue(session);
@@ -134,7 +134,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     public async Task Restore_OverlapReplyWithEmptyToken_KeepsStoredToken()
     {
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk(string.Empty)));
         this.Factory.Enqueue(session);
@@ -151,7 +151,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     public async Task Restore_NetworkFailure_KeepsVault()
     {
         this.Vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns<Task<SessionAuthOutcome>>(_ => throw new TimeoutException());
         this.Factory.Enqueue(session);
@@ -180,7 +180,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
             this.Vault.SessionStore = dead;
         }
 
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthFail(failure)));
         this.Factory.Enqueue(session);
@@ -509,7 +509,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     private TaskCompletionSource<string> QueueReconnect(string rotated)
     {
         TaskCompletionSource<string> seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        ISocketSession second = SessionFactoryFake.NewSession();
+        ISocketSession second = FakeSocketSessionFactory.NewSession();
         _ = second.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
@@ -527,7 +527,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     public async Task Restore_RefusedAsUnauthorized_EndsLikeAnExpiredSession(ProtocolReason reason)
     {
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(Refusal(reason));
         this.Factory.Enqueue(session);
@@ -547,7 +547,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
     public async Task Restore_RefusedForNow_KeepsTheStoredSession(ProtocolReason reason)
     {
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(Refusal(reason));
         this.Factory.Enqueue(session);
@@ -678,7 +678,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
 
     private ISocketSession QueueRestore()
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk("nxs_rotated")));
         this.Factory.Enqueue(session);

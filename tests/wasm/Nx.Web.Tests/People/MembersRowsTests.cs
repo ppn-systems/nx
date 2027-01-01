@@ -68,7 +68,7 @@ public sealed class MembersRowsTests : CrmHarness
         {
             _ = this.Session.Members.ListMembersForAdminAsync(default).ReturnsForAnyArgs(
                 Task.FromResult((Nx.Contracts.Common.OpStatus.Forbidden, (IReadOnlyList<Nx.Socket.Identity.Members.AdminMemberSnapshot>)[])));
-            FakeDirectory.Serve(this.Session.Members, FakeDirectory.Numbered(250));
+            FakeMemberDirectory.Serve(this.Session.Members, FakeMemberDirectory.Numbered(250));
         }).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.HasClass("member-search-load-more")).ConfigureAwait(true));
 
@@ -94,7 +94,7 @@ public sealed class MembersRowsTests : CrmHarness
     // 150 accounts: oneself, another administrator and 148 members.
     private Task<DomRenderer> OpenAsync()
     {
-        MembersFake accounts = new();
+        FakeMembers accounts = new();
         _ = accounts.Add("Toi", "toi@example.com", id: Me, roles: ["admin"]);
         for (int i = 0; i < 148; i++)
         {

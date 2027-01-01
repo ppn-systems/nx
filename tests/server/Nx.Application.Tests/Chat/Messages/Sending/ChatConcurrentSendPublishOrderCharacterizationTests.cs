@@ -57,7 +57,7 @@ public sealed class ChatConcurrentSendPublishOrderCharacterizationTests
         this.SeedMember(_alice, "Alice");
         this.SeedMember(_bob, "Bob");
 
-        ChatTestServices setup = ChatRoomServiceComposer.Create(_chatStore, _identityStore, Substitute.For<IRealtimePublisher>(), _time);
+        ChatTestServices setup = ChatTestServicesFactory.Create(_chatStore, _identityStore, Substitute.For<IRealtimePublisher>(), _time);
         OpenRoomResult room = await setup
             .CreateChannelAsync(CreateContext(_organization, _alice, 1), new CreateChannelCommand { Kind = RoomKind.PublicChannel, Name = "general" })
             .ConfigureAwait(true);

@@ -9,7 +9,7 @@ using NSubstitute;
 namespace Nx.UI.Tests.Fixtures.Disk;
 
 /// <summary>Storage items whose told size need not take real memory.</summary>
-internal static class StorageFake
+internal static class FakeStorageFile
 {
     /// <summary>A file that tells <paramref name="told"/> bytes, or nothing, and holds <paramref name="actual"/> bytes.</summary>
     public static IStorageFile File(string name, long? told, int actual)

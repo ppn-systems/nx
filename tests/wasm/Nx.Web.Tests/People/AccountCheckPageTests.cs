@@ -42,7 +42,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
 {
     private static readonly Guid s_self = Guid.CreateVersion7();
 
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly InMemoryVault _vault = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
     private readonly TestNavigation _navigation = new();
@@ -62,7 +62,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     [Fact]
     public async Task Members_AddressChoosesTheOption_AndFiltersTheRows()
     {
-        string html = await this.HtmlAsync<Members>("members?check=not-yet-in", EveryNode.ButStaffRecords).ConfigureAwait(true);
+        string html = await this.HtmlAsync<Members>("members?check=not-yet-in", EveryPermission.ButStaffRecords).ConfigureAwait(true);
 
         foreach (string option in new[] { "not-yet-in", "unseen-30", "unseen-90", "role-ending", "elevated" })
         {
@@ -89,7 +89,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     public async Task Members_PickingAChoice_WritesTheAddress_AndGoingBackRestoresTheList()
     {
         this._navigation.Go("members");
-        AdminSession admin = await this.SignInAsync(EveryNode.ButStaffRecords).ConfigureAwait(true);
+        AdminSession admin = await this.SignInAsync(EveryPermission.ButStaffRecords).ConfigureAwait(true);
         using ServiceProvider provider = this.Services(admin);
         SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
         await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
@@ -114,7 +114,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
     public async Task Members_WithARunInProgress_AsksBeforeLeavingThePage_NotOnAChangeOfChoice(bool readsStaffRecords)
     {
         this._navigation.Go("members");
-        AdminSession admin = await this.SignInAsync(readsStaffRecords ? ["*"] : EveryNode.ButStaffRecords).ConfigureAwait(true);
+        AdminSession admin = await this.SignInAsync(readsStaffRecords ? ["*"] : EveryPermission.ButStaffRecords).ConfigureAwait(true);
         using ServiceProvider provider = this.Services(admin);
         SelectRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "members-check");
         await using ConfiguredAsyncDisposable scope = renderer.ConfigureAwait(true);
@@ -193,7 +193,7 @@ public sealed class AccountCheckPageTests : IAsyncLifetime
 
     private async Task<AdminSession> SignInAsync(string[] permissions)
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), s_self, Guid.CreateVersion7(), "Owner", permissions)));

@@ -40,7 +40,7 @@ public sealed class StaffPageTests : CrmHarness
 
     private static readonly Guid s_account = Guid.CreateVersion7();
 
-    private StaffFake _staff = default!;
+    private FakeStaffRecords _staff = default!;
 
     [Theory]
     [InlineData(new[] { AdminPermissions.AuditRead }, false, false, false)]
@@ -292,7 +292,7 @@ public sealed class StaffPageTests : CrmHarness
     {
         Guid without = Guid.CreateVersion7();
         _ = await this.OpenAsync<Member>(
-            [.. EveryNode.ButStaffRecords, Read], "members/" + without + "/sessions", accounts: [Account(without, "Minh")],
+            [.. EveryPermission.ButStaffRecords, Read], "members/" + without + "/sessions", accounts: [Account(without, "Minh")],
             parameters: new() { [nameof(Member.MemberIdText)] = without.ToString(), [nameof(Member.TabKey)] = "sessions" }).ConfigureAwait(true);
 
         Assert.NotEmpty(this.Js.Focused);
@@ -377,7 +377,7 @@ public sealed class StaffPageTests : CrmHarness
     public async Task TheDataDialogs_SayWhatBecomesOfAnEmploymentRecord(bool reads, string action, string sentence, bool stays)
     {
         DomRenderer page = await this.OpenAsync<Members>(
-            reads ? [.. EveryNode.ButStaffRecords, Read] : EveryNode.ButStaffRecords, "members").ConfigureAwait(true);
+            reads ? [.. EveryPermission.ButStaffRecords, Read] : EveryPermission.ButStaffRecords, "members").ConfigureAwait(true);
 
         await page.ClickAsync(await ByClassAsync(page, action).ConfigureAwait(true)).ConfigureAwait(true);
 
@@ -469,7 +469,7 @@ public sealed class StaffPageTests : CrmHarness
         where TPage : IComponent
     {
         await this.SignInAsync(nodes, address).ConfigureAwait(true);
-        this._staff = new StaffFake(this.Session.StaffRecords) { Administers = nodes.Contains(Directory) && nodes.Contains(Administer) };
+        this._staff = new FakeStaffRecords(this.Session.StaffRecords) { Administers = nodes.Contains(Directory) && nodes.Contains(Administer) };
         _ = this._staff.Add("Lan Nguyen", s_account, "Lan");
         IReadOnlyList<AdminMemberSnapshot> members = accounts ?? [Account(s_account, "Lan")];
         _ = this.Session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, members)));
@@ -496,7 +496,7 @@ public sealed class StaffPageTests : CrmHarness
             parameters: new() { [nameof(StaffRecord.RecordIdText)] = id.ToString(), [nameof(StaffRecord.TabKey)] = StaffRoutes.PersonalTab },
             arrange: () =>
             {
-                this._staff[id] = StaffFake.Snapshot(id, "Lan Nguyen", default, string.Empty);
+                this._staff[id] = FakeStaffRecords.Snapshot(id, "Lan Nguyen", default, string.Empty);
                 _ = this._staff.Add("Minh");
             }).ConfigureAwait(true);
 
@@ -527,7 +527,7 @@ public sealed class StaffPageTests : CrmHarness
             nodes,
             StaffRoutes.Record(id, tab),
             parameters: parameters,
-            arrange: () => this._staff[id] = StaffFake.Snapshot(id, "Lan Nguyen", linked ? s_account : default, linked ? "Lan" : string.Empty))
+            arrange: () => this._staff[id] = FakeStaffRecords.Snapshot(id, "Lan Nguyen", linked ? s_account : default, linked ? "Lan" : string.Empty))
             .ConfigureAwait(true);
     }
 }

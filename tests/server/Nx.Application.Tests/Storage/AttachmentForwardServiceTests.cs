@@ -62,7 +62,7 @@ public sealed class AttachmentForwardServiceTests
         this.Seed(_bob, "Bob", OrganizationRole.Member);
         _objects.ReferenceProbe = (_, id) => _referenced.Contains(id);
         _objects.ClientMessageProbe = (_, sender, clientId) => _sent.Contains((sender, clientId));
-        _chat = ChatRoomServiceComposer.Create(_store, _identity, new MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher(), _time, _objects);
+        _chat = ChatTestServicesFactory.Create(_store, _identity, new MemberTargetValidationCharacterizationTests.RecordingRealtimePublisher(), _time, _objects);
     }
 
     [Fact]

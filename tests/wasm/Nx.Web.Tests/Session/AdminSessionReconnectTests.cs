@@ -99,7 +99,7 @@ public sealed class AdminSessionReconnectTests : AdminSessionFixture
     }
 
     /// <summary>Wraps the session factory and signals each created session, after the inner factory counted it.</summary>
-    private sealed class CreatedProbe(SessionFactoryFake inner) : ISocketSessionFactory
+    private sealed class CreatedProbe(FakeSocketSessionFactory inner) : ISocketSessionFactory
     {
         public CountGate Created { get; } = new();
 
@@ -158,7 +158,7 @@ public sealed class AdminSessionReconnectTests : AdminSessionFixture
     public async Task Restore_TransientStatus_KeepsVaultAndStaysOffline(OpStatus transient)
     {
         this.Vault.Local = new VaultEntry("nxs_keep", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(transient, IdentityAuthFailure.None, string.Empty, Guid.Empty, Guid.Empty, Guid.Empty, string.Empty)));
         this.Factory.Enqueue(session);
@@ -176,7 +176,7 @@ public sealed class AdminSessionReconnectTests : AdminSessionFixture
     public async Task Reconnect_ServerRejectsToken_SignsOutAndClearsVault()
     {
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        ISocketSession first = SessionFactoryFake.NewSession();
+        ISocketSession first = FakeSocketSessionFactory.NewSession();
         _ = first.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk("nxs_rotated")));
         this.Factory.Enqueue(first);
@@ -186,7 +186,7 @@ public sealed class AdminSessionReconnectTests : AdminSessionFixture
         Assert.Equal(0, this.Vault.ClearCount);
 
         _ = first.IsNegotiated.Returns(false);
-        ISocketSession second = SessionFactoryFake.NewSession();
+        ISocketSession second = FakeSocketSessionFactory.NewSession();
         _ = second.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(OpStatus.Unauthorized, IdentityAuthFailure.SessionRevoked, string.Empty, Guid.Empty, Guid.Empty, Guid.Empty, string.Empty)));
         this.Factory.Enqueue(second);
@@ -214,7 +214,7 @@ public sealed class AdminSessionReconnectTests : AdminSessionFixture
     public async Task Restore_ThenAcknowledgeNotice_DoesNotRewriteVault()
     {
         this.Vault.Local = new VaultEntry("nxs_stored", "acme", s_member.ToString(), "Owner");
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(AuthOk("nxs_rotated")));
         _ = session.Compliance.GetPrivacyNoticeStatusAsync(Arg.Any<CancellationToken>())
@@ -278,7 +278,7 @@ public sealed class AdminSessionReconnectTests : AdminSessionFixture
 
     private static ISocketSession UnreachableSession()
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new WireHelloOutcome(WireHelloStatus.AlreadyNegotiated, 0)));
         return session;

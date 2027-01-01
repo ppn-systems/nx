@@ -16,11 +16,11 @@ using Nx.Socket.Identity.StaffRecords;
 namespace Nx.Web.Tests.StaffRecords;
 
 /// <summary>The people as the server would keep them: records with versions, accounts, one account per record.</summary>
-internal sealed partial class StaffFake
+internal sealed partial class FakeStaffRecords
 {
     private readonly Dictionary<Guid, StaffRecordSnapshot> _records = [];
 
-    public StaffFake(IStaffRecordSocketClient client)
+    public FakeStaffRecords(IStaffRecordSocketClient client)
     {
         this.Client = client;
         _ = client.ListPeopleAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult(this.List(call.ArgAt<PeopleQuery>(0))));

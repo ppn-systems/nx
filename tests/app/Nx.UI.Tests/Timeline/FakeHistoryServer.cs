@@ -28,14 +28,14 @@ namespace Nx.UI.Tests.Timeline;
 /// An internal room of 450 messages answered as the server answers: the newest 200 first, then pages below a
 /// sequence with a flag that older ones exist. The sequences have holes, as real ones do.
 /// </summary>
-internal sealed class HistoryServerDouble
+internal sealed class FakeHistoryServer
 {
     public const int Count = 450;
 
     public static readonly Guid Room = Guid.Parse("01930000-0000-7000-8000-00000000d479");
     public static readonly Guid OtherRoom = Guid.Parse("01930000-0000-7000-8000-00000000d480");
 
-    public HistoryServerDouble(
+    public FakeHistoryServer(
         ConversationKind kind = ConversationKind.Direct,
         bool oversee = false,
         int count = Count,

@@ -14,7 +14,7 @@ using Nx.Socket.Identity.StaffRecords;
 namespace Nx.Web.Tests.StaffRecords;
 
 // What is due. The fake holds the items a test enters; a term that is over is not worked out from the records.
-internal sealed partial class StaffFake
+internal sealed partial class FakeStaffRecords
 {
     /// <summary>Gets the server's date as <c>yyyymmdd</c>.</summary>
     public int Today { get; set; } = 20261223;

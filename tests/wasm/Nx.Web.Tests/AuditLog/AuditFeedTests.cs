@@ -71,7 +71,7 @@ public sealed class AuditFeedTests
         List<AuditLogFilter> asked = [];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
-        FakeDirectory.Serve(client.Members, members ?? []);
+        FakeMemberDirectory.Serve(client.Members, members ?? []);
         _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             AuditLogFilter filter = call.Arg<AuditLogFilter>();
@@ -211,7 +211,7 @@ public sealed class AuditFeedTests
         await screen.ReloadAsync();
 
         Assert.Empty(asked);
-        Assert.Equal(0, FakeDirectory.Searches(client.Members));
+        Assert.Equal(0, FakeMemberDirectory.Searches(client.Members));
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public sealed class AuditFeedTests
         Assert.False(screen.CanPickPeople);
         Assert.False(screen.MembersFailed);
         _ = Assert.Single(screen.Rows);
-        Assert.Equal(0, FakeDirectory.Searches(client.Members));
+        Assert.Equal(0, FakeMemberDirectory.Searches(client.Members));
     }
 
     [Fact]
@@ -255,7 +255,7 @@ public sealed class AuditFeedTests
 
         screen.TargetPicker.Search("khoa");
         Assert.Equal(locked, Assert.Single(screen.TargetPicker.Matches).MemberId);
-        Assert.Equal(0, FakeDirectory.Searches(client.Members));
+        Assert.Equal(0, FakeMemberDirectory.Searches(client.Members));
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class AuditFeedTests
         Assert.Equal(Guid.Empty, only.BeforeId);
         Assert.Equal(50, screen.Rows.Count);
         _ = await client.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
-        Assert.Equal(0, FakeDirectory.Searches(client.Members));
+        Assert.Equal(0, FakeMemberDirectory.Searches(client.Members));
     }
 
     [Fact]

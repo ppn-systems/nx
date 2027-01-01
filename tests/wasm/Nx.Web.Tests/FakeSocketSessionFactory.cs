@@ -14,7 +14,7 @@ using Nx.Web.ViewModels.Abstractions;
 
 namespace Nx.Web.Tests;
 
-internal sealed class SessionFactoryFake : ISocketSessionFactory
+internal sealed class FakeSocketSessionFactory : ISocketSessionFactory
 {
     private readonly Queue<ISocketSession> _queue = new();
 

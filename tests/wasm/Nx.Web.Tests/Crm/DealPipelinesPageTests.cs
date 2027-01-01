@@ -19,7 +19,7 @@ using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Crm;
 using Nx.Web.ViewModels.Session;
 using Xunit;
-using static Nx.Web.Tests.Crm.DealStagesFake;
+using static Nx.Web.Tests.Crm.FakeDealStages;
 
 namespace Nx.Web.Tests.Crm;
 

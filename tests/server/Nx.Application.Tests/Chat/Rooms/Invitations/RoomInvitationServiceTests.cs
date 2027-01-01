@@ -204,7 +204,7 @@ public sealed class RoomInvitationServiceTests
             EffectivePermissionSet perms = Perms(s_organization, time.GetUtcNow());
             return new Fixture
             {
-                Service = ChatRoomServiceComposer.Create(chat, identity, realtime, time),
+                Service = ChatTestServicesFactory.Create(chat, identity, realtime, time),
                 Realtime = realtime,
                 Alice = Ctx(s_organization, s_alice, perms, 1),
                 Bob = Ctx(s_organization, s_bob, perms, 2),

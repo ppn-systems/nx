@@ -16,7 +16,7 @@ using Nx.Server.TestDoubles.Storage;
 namespace Nx.Application.Tests.Chat;
 
 /// <summary>Composes <see cref="ChatTestServices"/> from an <see cref="InMemoryChatStore"/> the same way the host does.</summary>
-internal static class ChatRoomServiceComposer
+internal static class ChatTestServicesFactory
 {
     internal static ChatTestServices Create(
         InMemoryChatStore chatStore,

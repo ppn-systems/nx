@@ -247,7 +247,7 @@ public sealed class ContactRelationshipLifecycleTests
             EffectivePermissionSet perms = Perms(s_organizationA, time.GetUtcNow());
             return new Fixture
             {
-                Service = ChatRoomServiceComposer.Create(chat, identity, realtime, time),
+                Service = ChatTestServicesFactory.Create(chat, identity, realtime, time),
                 Realtime = realtime,
                 Alice = Ctx(s_organizationA, s_alice, perms, 1),
                 Bob = Ctx(s_organizationA, s_bob, perms, 2),

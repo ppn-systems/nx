@@ -63,10 +63,10 @@ public sealed class PageLoadingTests : IAsyncLifetime
     private static readonly Guid s_an = Guid.CreateVersion7();
     private static readonly Guid s_list = Guid.CreateVersion7();
 
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly InMemoryVault _vault = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
-    private readonly ISocketSession _session = SessionFactoryFake.NewSession();
+    private readonly ISocketSession _session = FakeSocketSessionFactory.NewSession();
     private readonly List<IAsyncDisposable> _scopes = [];
     private string[] _permissions = ["*"];
     private IReadOnlyList<ChannelPresentation> _platforms = ChannelPresentationTable.All;
@@ -450,7 +450,7 @@ public sealed class PageLoadingTests : IAsyncLifetime
         _ = this._session.Routing.ListAgentAvailabilityAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new ListAgentAvailabilityOutcome(OpStatus.Ok, [])));
         IReadOnlyList<OrganizationMemberSnapshot> members = [new(s_an, "An", "an@acme.test"), new(s_self, "Binh", "b@acme.test")];
-        FakeDirectory.Serve(this._session.Members, members);
+        FakeMemberDirectory.Serve(this._session.Members, members);
         _ = this._session.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
         AdminSession admin = await this.SignInAsync().ConfigureAwait(true);

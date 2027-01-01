@@ -29,12 +29,12 @@ public sealed class RoleWriteConflictTests
     [Fact]
     public async Task AddingARole_KeepsTheEndDateOfTheTimeLimitedOne_AndSendsWhatItWasBasedOn()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         Guid lan = fake.Add("Lan", "lan@acme.vn", roles: ["member"]);
         fake.Limit(lan, "teacher", End);
         List<((string, long)[] Grants, (string, long)[] BasedOn)> sent = Record(fake, static _ => OpStatus.Ok);
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
-        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        screen.RoleAssignment.Open(FakeMembers.Row(screen, "Lan"));
         Assert.Equal(End, screen.RoleAssignment.ExpiresAtUnixMs("teacher"));
 
         _ = screen.RoleAssignment.Selected.Add("admin");
@@ -50,11 +50,11 @@ public sealed class RoleWriteConflictTests
     [InlineData(OpStatus.Conflict, "MemberRoles_Error_LastOwner", false)]
     public async Task RefusedSave_SaysWhy_AndKeepsWhatWasTicked(OpStatus answer, string errorKey, bool offersLoad)
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Lan", "lan@acme.vn");
         _ = Record(fake, _ => answer);
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
-        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        screen.RoleAssignment.Open(FakeMembers.Row(screen, "Lan"));
         _ = screen.RoleAssignment.Selected.Add("teacher");
 
         Assert.False(await screen.RoleAssignment.SubmitAsync().ConfigureAwait(true));
@@ -68,11 +68,11 @@ public sealed class RoleWriteConflictTests
     [Fact]
     public async Task LoadPresent_AfterARefusal_TicksTheStoredRoles_AndSendsNothing()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         Guid lan = fake.Add("Lan", "lan@acme.vn");
         List<((string, long)[] Grants, (string, long)[] BasedOn)> sent = Record(fake, static _ => OpStatus.Stale);
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
-        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        screen.RoleAssignment.Open(FakeMembers.Row(screen, "Lan"));
         Assert.False(await screen.RoleAssignment.SubmitAsync().ConfigureAwait(true));
         fake.Change(lan, roles: ["auditor"]);
 
@@ -87,7 +87,7 @@ public sealed class RoleWriteConflictTests
     [Fact]
     public async Task SavedRoles_AreWhatTheNextDialogShows_AndIsBasedOn()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Lan", "lan@acme.vn");
         List<(string, long)[]> basedOn = [];
         _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
@@ -98,11 +98,11 @@ public sealed class RoleWriteConflictTests
                 return Task.FromResult(OpStatus.Ok);
             });
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
-        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        screen.RoleAssignment.Open(FakeMembers.Row(screen, "Lan"));
         _ = screen.RoleAssignment.Selected.Add("teacher");
         Assert.True(await screen.RoleAssignment.SubmitAsync().ConfigureAwait(true));
 
-        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        screen.RoleAssignment.Open(FakeMembers.Row(screen, "Lan"));
         Assert.Equal(["member", "teacher"], screen.RoleAssignment.Selected.Order());
         Assert.True(await screen.RoleAssignment.SubmitAsync().ConfigureAwait(true));
 
@@ -114,7 +114,7 @@ public sealed class RoleWriteConflictTests
     [InlineData(BulkAction.RemoveRole)]
     public async Task Bulk_KeepsTheEndDateOfATimeLimitedRole(BulkAction action)
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         Guid lan = fake.Add("Lan", "lan@acme.vn");
         fake.Limit(lan, "support", End);
         if (action == BulkAction.RemoveRole)
@@ -139,7 +139,7 @@ public sealed class RoleWriteConflictTests
     [Fact]
     public async Task Bulk_AMemberChangedMeanwhile_IsReported_AndTheRestGoOn()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         Guid lan = fake.Add("Lan", "lan@acme.vn");
         _ = fake.Add("Minh", "minh@acme.vn");
         _ = Record(fake, id => id == lan ? OpStatus.Stale : OpStatus.Ok);
@@ -158,7 +158,7 @@ public sealed class RoleWriteConflictTests
     [Fact]
     public async Task Bulk_RetryAfterALostReply_ReadsThePresentRolesFirst()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         Guid lan = fake.Add("Lan", "lan@acme.vn");
         List<(string, long)[]> basedOn = [];
         _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
@@ -187,11 +187,11 @@ public sealed class RoleWriteConflictTests
     [Fact]
     public async Task MoreHeldRolesThanTheWireAllows_AreNeverSent()
     {
-        MembersFake fake = new();
+        FakeMembers fake = new();
         _ = fake.Add("Lan", "lan@acme.vn", roles: [.. Enumerable.Range(0, SetMemberRoles.MaxBaseGrants + 1).Select(static i => $"r{i:00}")]);
         List<((string, long)[] Grants, (string, long)[] BasedOn)> sent = Record(fake, static _ => OpStatus.Ok);
         MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
-        screen.RoleAssignment.Open(MembersFake.Row(screen, "Lan"));
+        screen.RoleAssignment.Open(FakeMembers.Row(screen, "Lan"));
         screen.RoleAssignment.Selected.Clear();
         _ = screen.RoleAssignment.Selected.Add("member");
 
@@ -205,7 +205,7 @@ public sealed class RoleWriteConflictTests
     public void StaleElsewhere_HasItsOwnText()
         => Assert.Equal("Error_Stale", ScreenErrors.ForStatus(OpStatus.Stale));
 
-    private static List<((string, long)[] Grants, (string, long)[] BasedOn)> Record(MembersFake fake, Func<Guid, OpStatus> answer)
+    private static List<((string, long)[] Grants, (string, long)[] BasedOn)> Record(FakeMembers fake, Func<Guid, OpStatus> answer)
     {
         List<((string, long)[] Grants, (string, long)[] BasedOn)> sent = [];
         _ = fake.Client.Roles.SetMemberRolesAsync(Arg.Any<Guid>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())

@@ -29,7 +29,7 @@ public sealed class MembersScreenTests
             new(Guid.CreateVersion7(), "Nguyễn Đức Thắng", "thang@acme.vn"),
             new(Guid.CreateVersion7(), "Trần Văn An", "an@acme.vn"),
         ];
-        FakeDirectory.Serve(client.Members, members);
+        FakeMemberDirectory.Serve(client.Members, members);
         MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static node => node != AdminPermissions.MemberRead);
         await screen.LoadAsync();
 
@@ -99,7 +99,7 @@ public sealed class MembersScreenTests
         IReadOnlyList<OrganizationMemberSnapshot> members = [new(Guid.CreateVersion7(), "Trần Văn An", "an@acme.vn")];
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
-        FakeDirectory.Serve(client.Members, members);
+        FakeMemberDirectory.Serve(client.Members, members);
         MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
 
         await screen.LoadAsync();

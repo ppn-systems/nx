@@ -27,7 +27,7 @@ using Nx.Web.ViewModels.Screens.Omnichannel;
 using Nx.Web.ViewModels.Screens.StaffRecords;
 using Nx.Web.ViewModels.Session;
 using Xunit;
-using static Nx.Web.Tests.Crm.DealStagesFake;
+using static Nx.Web.Tests.Crm.FakeDealStages;
 
 namespace Nx.Web.Tests.Crm;
 
@@ -35,7 +35,7 @@ namespace Nx.Web.Tests.Crm;
 [SuppressMessage("Usage", "BL0006", Justification = "DomRenderer is a renderer; disposing it names that type.")]
 public sealed class DealStagesPageTests : IAsyncLifetime
 {
-    private readonly SessionFactoryFake _factory = new();
+    private readonly FakeSocketSessionFactory _factory = new();
     private readonly InMemoryVault _vault = new();
     private readonly List<AdminSession> _created = [];
     private readonly List<IAsyncDisposable> _scopes = [];
@@ -108,7 +108,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task Add_TypesPicksAColourAndSaves()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
 
         await page.ClickAsync(await page.ByIdAsync("deal-stages-new").ConfigureAwait(true)).ConfigureAwait(true);
         await TypeAsync(page, "Chốt lịch").ConfigureAwait(true);
@@ -123,7 +123,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task Rename_ADroppedConnection_KeepsTheDialogAndTheText_AndCancelCloses()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         _ = fake.Client.UpsertDealStageAsync(default, default!, default, default)
             .ReturnsForAnyArgs<Task<UpsertDealStageOutcome>>(static _ => throw new IOException("gone"));
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-edit").ConfigureAwait(true)).ConfigureAwait(true);
@@ -143,7 +143,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task AChangeFromOutsideDuringTyping_IsShown_TheTextStays_AndAVersionCanBeChosen()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-edit").ConfigureAwait(true)).ConfigureAwait(true);
         await TypeAsync(page, "Của tôi").ConfigureAwait(true);
 
@@ -166,7 +166,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task SavingAStepArchivedMeanwhile_SaysItStaysArchived()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-edit").ConfigureAwait(true)).ConfigureAwait(true);
         DealStageSnapshot archived = Advise with { IsArchived = true };
         await page.Dispatcher.InvokeAsync(() => fake.Change(New, archived)).ConfigureAwait(true);
@@ -184,7 +184,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     public async Task Move_SendsTheOrder_AndPutsTheFocusBackOnTheButton(string button, string name, string order)
     {
         ArgumentNullException.ThrowIfNull(order);
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         DealStageSnapshot[] before = [New, Advise, Quote];
         DealStageSnapshot[] after = [.. order.Split(',').Select(i => before[int.Parse(i, CultureInfo.InvariantCulture)])];
         IReadOnlyList<Guid>? sent = null;
@@ -242,7 +242,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task Move_Refused_IsShownAboveTheList()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         _ = fake.Client.ReorderDealStagesAsync(default!, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
 
         await page.ClickAsync(await ButtonOfAsync(page, "Mới", "act-down").ConfigureAwait(true)).ConfigureAwait(true);
@@ -254,7 +254,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task Archive_WithOpenDeals_TheDialogAsksForTheStepToMoveThemTo()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict), Task.FromResult(OpStatus.Ok));
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-archive").ConfigureAwait(true)).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "stage-move-to").ConfigureAwait(true));
@@ -287,7 +287,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task Archive_Refused_StaysInTheDialog_AndAChangeFromOutsideIsSaid()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Forbidden));
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-archive").ConfigureAwait(true)).ConfigureAwait(true);
 
@@ -314,7 +314,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task Restore_SendsAndSaysSo()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
 
         await page.ClickAsync(await ButtonOfAsync(page, Old.Name, "act-restore").ConfigureAwait(true)).ConfigureAwait(true);
 
@@ -325,7 +325,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task ARefusedList_CanBeRetried()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync(status: OpStatus.Unavailable).ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync(status: OpStatus.Unavailable).ConfigureAwait(true);
         Assert.Contains(await page.NodesAsync().ConfigureAwait(true), static n => n.Text.Contains("Error_Unavailable", StringComparison.Ordinal));
         fake.Returns(OpStatus.Ok, New);
 
@@ -360,7 +360,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task ARequestInFlight_HoldsBackAnUpdate_AndItsButtonsWait()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         TaskCompletionSource<OpStatus> pending = new();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(pending.Task);
         DomNode restore = await ButtonOfAsync(page, Old.Name, "act-restore").ConfigureAwait(true);
@@ -378,7 +378,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task WhileASaveIsInFlight_TheSaveButtonIsBusy()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         TaskCompletionSource<UpsertDealStageOutcome> pending = new();
         _ = fake.Client.UpsertDealStageAsync(default, default!, default, default).ReturnsForAnyArgs(pending.Task);
         await page.ClickAsync(await page.ByIdAsync("deal-stages-new").ConfigureAwait(true)).ConfigureAwait(true);
@@ -396,7 +396,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task WhileAnArchiveIsInFlight_TheConfirmButtonIsBusy()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         TaskCompletionSource<OpStatus> pending = new();
         _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(pending.Task);
         await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-archive").ConfigureAwait(true)).ConfigureAwait(true);
@@ -411,7 +411,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     [Fact]
     public async Task LeavingThePage_EndsItsSubscription()
     {
-        (DomRenderer page, DealStagesFake fake) = await this.ShowAsync().ConfigureAwait(true);
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync().ConfigureAwait(true);
         fake.Subscription.DidNotReceive().Dispose();
 
         await page.DisposeAsync().ConfigureAwait(true);
@@ -458,18 +458,18 @@ public sealed class DealStagesPageTests : IAsyncLifetime
 
     private ISocketSession NewSession(string[] permissions)
     {
-        ISocketSession session = SessionFactoryFake.NewSession();
+        ISocketSession session = FakeSocketSessionFactory.NewSession();
         _ = session.DeviceSessions.AuthenticateSessionAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new SessionAuthOutcome(
                 OpStatus.Ok, IdentityAuthFailure.None, "nxs_rotated", Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), "Owner", permissions)));
         return session;
     }
 
-    private async Task<(DomRenderer Page, DealStagesFake Fake)> ShowAsync(
+    private async Task<(DomRenderer Page, FakeDealStages Fake)> ShowAsync(
         string[]? permissions = null, DealStageSnapshot[]? stages = null, OpStatus status = OpStatus.Ok, bool translated = false)
     {
         ISocketSession session = this.NewSession(permissions ?? ["*"]);
-        DealStagesFake fake = new(session.Deals, stages ?? [New, Advise, Quote, Old]);
+        FakeDealStages fake = new(session.Deals, stages ?? [New, Advise, Quote, Old]);
         if (status != OpStatus.Ok)
         {
             fake.Returns(status);

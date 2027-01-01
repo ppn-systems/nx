@@ -14,7 +14,7 @@ using Nx.Socket.Identity.StaffRecords;
 namespace Nx.Web.Tests.StaffRecords;
 
 // Protected values, the rows of a record, deleting it and the term of keeping.
-internal sealed partial class StaffFake
+internal sealed partial class FakeStaffRecords
 {
     private readonly Dictionary<(Guid Record, StaffProtectedField Field), string> _secrets = [];
     private readonly Dictionary<Guid, long> _salaries = [];

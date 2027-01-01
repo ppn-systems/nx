@@ -13,7 +13,7 @@ public sealed class SessionLifecycleReconnectCharacterizationTests
     [Fact]
     public async Task SignOut_DuringBackoffDelay_StopsRetrying()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
 
@@ -30,7 +30,7 @@ public sealed class SessionLifecycleReconnectCharacterizationTests
     [Fact]
     public async Task Dispose_DuringBackoffDelay_StopsRetrying()
     {
-        using Harness h = new();
+        using SessionLifecycleHarness h = new();
         await h.SeedAsync("stored").ConfigureAwait(true);
         h.Transport.EnqueueConnect(TransportConnectStatus.Unreachable);
 

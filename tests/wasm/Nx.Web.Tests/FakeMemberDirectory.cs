@@ -22,7 +22,7 @@ namespace Nx.Web.Tests;
 /// Makes a member client answer the search and the single profile as the server does: matches by name or email without
 /// accents, in folded name order, in pages with a cursor.
 /// </summary>
-internal static class FakeDirectory
+internal static class FakeMemberDirectory
 {
     /// <summary>Members named "Member 0000" and so on, so that their order is their number.</summary>
     public static IReadOnlyList<OrganizationMemberSnapshot> Numbered(int count)

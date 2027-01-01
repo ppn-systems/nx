@@ -17,13 +17,13 @@ using Nx.Web.ViewModels.Screens.People;
 namespace Nx.Web.Tests.People;
 
 /// <summary>A members page over substitutes: an administrator (priority 200) and whoever a test adds.</summary>
-internal sealed class MembersFake
+internal sealed class FakeMembers
 {
     public static readonly Guid Self = Guid.CreateVersion7();
 
     private readonly List<AdminMemberSnapshot> _members = [];
 
-    public MembersFake()
+    public FakeMembers()
     {
         _ = this.Add("Admin", "admin@acme.vn", id: Self, roles: ["admin"]);
         _ = this.Client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())

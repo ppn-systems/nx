@@ -37,7 +37,7 @@ public sealed partial class StaffDetailsPageTests : CrmHarness
 
     private static readonly Guid s_account = Guid.CreateVersion7();
 
-    private StaffFake _staff = default!;
+    private FakeStaffRecords _staff = default!;
     private Guid _person;
 
     /// <summary>The controls of the page, each with the tab that holds it and what a caller needs for it.</summary>
@@ -501,7 +501,7 @@ public sealed partial class StaffDetailsPageTests : CrmHarness
 
     private void Fake(string[] nodes, bool locked = false, bool linked = true)
     {
-        this._staff = new StaffFake(this.Session.StaffRecords) { Administers = nodes.Contains(AdminPermissions.MemberUpdate) };
+        this._staff = new FakeStaffRecords(this.Session.StaffRecords) { Administers = nodes.Contains(AdminPermissions.MemberUpdate) };
         this._person = this._staff.Add("Lan Nguyen", linked ? s_account : default, linked ? "Lan" : string.Empty).RecordId;
         this._staff[this._person] = this._staff[this._person] with { RetentionOver = true };
         IReadOnlyList<AdminMemberSnapshot> accounts =
