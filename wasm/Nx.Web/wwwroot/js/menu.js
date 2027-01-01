@@ -6,7 +6,9 @@
     // A document that cannot be watched (the script tests run one) has no line to scroll either.
     if (typeof MutationObserver === 'undefined') { return; }
 
-    // The link last brought into view, so that a person who scrolls the line is left alone.
+    // The link last brought into view and the widths it was brought in at, so that a person who scrolls the line is left
+    // alone. A number that arrives later or a font that loads changes the widths.
+    var shown = '';
     var shownLink = null;
     var queued = false;
 
@@ -14,8 +16,11 @@
         queued = false;
         var strip = document.querySelector('.strip');
         var link = strip && strip.querySelector('a[aria-current]');
-        if (!link || link === shownLink || strip.clientWidth === 0) { return; }
+        if (!link || strip.clientWidth === 0) { return; }
+        var widths = strip.clientWidth + ' ' + strip.scrollWidth + ' ' + link.offsetLeft;
+        if (link === shownLink && widths === shown) { return; }
         shownLink = link;
+        shown = widths;
         bring(strip, link);
     }
 
@@ -42,8 +47,9 @@
         if (strip) { bring(strip, event.target); }
     });
 
-    new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
-    window.addEventListener('resize', function () { shownLink = null; queue(); });
+    new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-current'] });
+    window.addEventListener('resize', queue);
+    if (document.fonts) { document.fonts.ready.then(queue); }
 })();
 
 // Action menus (.menu popovers). The popover API gives the top layer (nothing clips it), Escape and click-outside;
