@@ -11,7 +11,9 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Omnichannel;
@@ -40,6 +42,7 @@ public sealed class OmnichannelInboxFilterHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleListAsync(IPacketContext<ListInboxConversations> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -69,6 +72,7 @@ public sealed class OmnichannelInboxFilterHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.OmnichannelConversationRead)]
     public ValueTask HandleCountsAsync(IPacketContext<GetInboxCounts> context)
     {
         ArgumentNullException.ThrowIfNull(context);

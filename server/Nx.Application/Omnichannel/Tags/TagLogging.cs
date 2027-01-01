@@ -13,12 +13,12 @@ internal static class TagLogging
 {
     private static readonly Action<ILogger, Guid, Guid, Exception?> s_publishFailed = LoggerMessage.Define<Guid, Guid>(
         LogLevel.Warning,
-        new EventId(2210, nameof(PublishFailed)),
+        new EventId(2217, nameof(PublishFailed)),
         "Omnichannel tag realtime publish failed OrganizationId={OrganizationId}, SubjectId={SubjectId}.");
 
     private static readonly Action<ILogger, Guid, int, Exception?> s_conversationsTagged = LoggerMessage.Define<Guid, int>(
         LogLevel.Information,
-        new EventId(2211, nameof(ConversationsTagged)),
+        new EventId(2218, nameof(ConversationsTagged)),
         "Omnichannel conversations tagged OrganizationId={OrganizationId}, Updated={Updated}.");
 
     private static readonly Action<ILogger, Guid, Guid, Exception?> s_quickReplyPublishFailed = LoggerMessage.Define<Guid, Guid>(
