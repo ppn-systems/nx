@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 
 /// <summary>
-/// Editable option row inside <see cref="CreatePollModalViewModel"/>.
+/// Editable option row inside <see cref="CreatePollDialogViewModel"/>.
 /// </summary>
 public sealed partial class PollOptionInputViewModel : ObservableObject
 {

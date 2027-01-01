@@ -9,8 +9,8 @@
              x:Class="Nx.UI.Components.Views.Rooms.NewDirectChatDialogView"
              x:DataType="shell:AppShellViewModel"
              ClipToBounds="False">
-    <Border DataContext="{Binding ActiveWorkspace.NewDirectChatModal}"
-            x:DataType="conversations:NewDirectChatModalViewModel"
+    <Border DataContext="{Binding ActiveWorkspace.NewDirectChatDialog}"
+            x:DataType="conversations:NewDirectChatDialogViewModel"
             IsVisible="{Binding IsOpen, FallbackValue=False}"
             Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" Classes.page="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsCompactLayout}"
             Classes.plain="True">

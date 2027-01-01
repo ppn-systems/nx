@@ -38,7 +38,7 @@ public sealed class ProfileFailedReadTests
             OpStatus.Ok,
             (MemberProfileModel?)new MemberProfileModel { MemberId = s_first, DisplayName = "First", Email = "first@example.test", PhoneNumber = "000" })));
         _ = session.GetMemberProfileAsync(s_second).Returns(second.Task);
-        ProfileModalViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => session, () => account);
+        ProfileDialogViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => session, () => account);
         await vm.OpenMemberProfileAsync(s_first).ConfigureAwait(true);
         vm.CloseCommand.Execute(null);
 
@@ -60,7 +60,7 @@ public sealed class ProfileFailedReadTests
         Assert.Equal(vm.L.ActionFailedNotice, vm.Notice.Text);
     }
 
-    private static void AssertNobody(ProfileModalViewModel vm)
+    private static void AssertNobody(ProfileDialogViewModel vm)
     {
         Assert.Empty(vm.Card.DisplayName);
         Assert.Empty(vm.Card.Email);

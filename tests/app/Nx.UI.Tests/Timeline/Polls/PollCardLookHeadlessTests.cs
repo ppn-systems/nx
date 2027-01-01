@@ -386,10 +386,10 @@ public sealed class PollCardLookHeadlessTests
             vm.MessageTimeline.PollVoters.CloseCommand.Execute(null);
             CreatePollDialogView create = new() { DataContext = vm };
             host.Window.Content = create;
-            vm.MessageComposer.PollModal.Open();
-            vm.MessageComposer.PollModal.AddOptionCommand.Execute(null);
-            vm.MessageComposer.PollModal.Options[0].Text = "a";
-            vm.MessageComposer.PollModal.Options[1].Text = "a";
+            vm.MessageComposer.PollDialog.Open();
+            vm.MessageComposer.PollDialog.AddOptionCommand.Execute(null);
+            vm.MessageComposer.PollDialog.Options[0].Text = "a";
+            vm.MessageComposer.PollDialog.Options[1].Text = "a";
             host.Pump();
             AssertFits(create, "create");
 
@@ -398,7 +398,7 @@ public sealed class PollCardLookHeadlessTests
             host.Pump();
             Button submit = create.GetVisualDescendants().OfType<Button>().Single(static b => b.Classes.Contains("primary"));
             Assert.True(submit.TranslatePoint(new Point(0, submit.Bounds.Height), host.Window)!.Value.Y <= 360);
-            vm.MessageComposer.PollModal.IsOpen = false;
+            vm.MessageComposer.PollDialog.IsOpen = false;
             return Task.CompletedTask;
         }, width).ConfigureAwait(true);
     }
@@ -444,7 +444,7 @@ public sealed class PollCardLookHeadlessTests
             WorkspaceViewModel vm = host.Workspace;
             CreatePollDialogView dialog = new() { DataContext = vm };
             host.Window.Content = dialog;
-            vm.MessageComposer.PollModal.Open();
+            vm.MessageComposer.PollDialog.Open();
             host.Pump();
             // The question, then the options; the ending's combo box holds a box of its own.
             TextBox[] Boxes() => [.. dialog.GetVisualDescendants().OfType<TextBox>().Where(static b => b.TemplatedParent is not ComboBox)];
@@ -468,7 +468,7 @@ public sealed class PollCardLookHeadlessTests
             Enter();
             Assert.Equal(4, Boxes().Length);
             Assert.Same(Boxes()[3], host.Window.FocusManager.GetFocusedElement());
-            Assert.True(vm.MessageComposer.PollModal.IsOpen);
+            Assert.True(vm.MessageComposer.PollDialog.IsOpen);
             return Task.CompletedTask;
         }).ConfigureAwait(true);
     }

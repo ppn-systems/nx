@@ -54,7 +54,7 @@ public sealed class BackHeadlessTests
 
     private static Layer[] LayersOfThePhone() =>
     [
-        new("dialog", s => s.Vm.CreateGroupModal.IsOpen = true, s => s.Vm.CreateGroupModal.IsOpen),
+        new("dialog", s => s.Vm.CreateGroupDialog.IsOpen = true, s => s.Vm.CreateGroupDialog.IsOpen),
         new("photo viewer", s => s.Vm.MessageTimeline.PhotoViewer.IsOpen = true, s => s.Vm.MessageTimeline.PhotoViewer.IsOpen),
         new("settings", s => s.Shell.Settings.IsOpen = true, s => s.Shell.Settings.IsOpen),
         new("profile", s => s.Shell.Profile.IsOpen = true, s => s.Shell.Profile.IsOpen),
@@ -149,11 +149,11 @@ public sealed class BackHeadlessTests
             scene.OpenConversation();
             scene.Vm.ToggleDetailsPaneCommand.Execute(null);
             scene.Vm.Room.DetailsDrawer.SubPane = DetailsSubPane.Members;
-            scene.Vm.MessageComposer.PollModal.IsOpen = true;
+            scene.Vm.MessageComposer.PollDialog.IsOpen = true;
             scene.Pump();
 
             Assert.True(scene.Back());
-            Assert.False(scene.Vm.MessageComposer.PollModal.IsOpen);
+            Assert.False(scene.Vm.MessageComposer.PollDialog.IsOpen);
             Assert.Equal(DetailsSubPane.Members, scene.Vm.Room.DetailsDrawer.SubPane);
 
             Assert.True(scene.Back());
@@ -253,16 +253,16 @@ public sealed class BackHeadlessTests
             Assert.False(settings.IsOpen);
 
             ConversationLabelManagerViewModel labels = scene.Vm.ConversationList.ActiveLabels;
-            labels.IsModalOpen = true;
+            labels.IsDialogOpen = true;
             labels.IsEditing = true;
             scene.Pump();
             Assert.True(scene.Back());
             Assert.False(labels.IsEditing);
-            Assert.True(labels.IsModalOpen);
+            Assert.True(labels.IsDialogOpen);
             Assert.True(scene.Back());
-            Assert.False(labels.IsModalOpen);
+            Assert.False(labels.IsDialogOpen);
 
-            ProfileModalViewModel profile = scene.Shell.Profile;
+            ProfileDialogViewModel profile = scene.Shell.Profile;
             profile.IsOpen = true;
             profile.IsEditing = true;
             scene.Pump();
@@ -279,7 +279,7 @@ public sealed class BackHeadlessTests
         {
             Assert.False(DialogBehavior.CloseTop(scene.View));
 
-            CreateGroupModalViewModel group = scene.Vm.CreateGroupModal;
+            CreateGroupDialogViewModel group = scene.Vm.CreateGroupDialog;
             group.IsOpen = true;
             scene.Pump();
 
@@ -308,7 +308,7 @@ public sealed class BackHeadlessTests
     public Task CloseTop_ClosesADropDownBeforeItsDialog()
         => RunAsync(Phone, scene =>
         {
-            scene.Vm.MessageComposer.PollModal.IsOpen = true;
+            scene.Vm.MessageComposer.PollDialog.IsOpen = true;
             scene.Pump();
             ComboBox list = scene.View.GetVisualDescendants().OfType<ComboBox>()
                 .First(box => box.IsEffectivelyVisible && box.FindAncestorOfType<CreatePollDialogView>() is not null);
@@ -317,7 +317,7 @@ public sealed class BackHeadlessTests
 
             Assert.True(DialogBehavior.CloseTop(scene.View));
             Assert.False(list.IsDropDownOpen);
-            Assert.True(scene.Vm.MessageComposer.PollModal.IsOpen);
+            Assert.True(scene.Vm.MessageComposer.PollDialog.IsOpen);
         });
 
     [Fact]
@@ -618,12 +618,12 @@ public sealed class BackHeadlessTests
         => RunAsync(Wide, scene =>
         {
             scene.OpenConversation();
-            scene.Vm.MessageComposer.PollModal.IsOpen = true;
+            scene.Vm.MessageComposer.PollDialog.IsOpen = true;
             scene.Vm.Room.DetailsDrawer.SubPane = DetailsSubPane.Members;
             scene.Pump();
 
             Assert.True(scene.Back());
-            Assert.False(scene.Vm.MessageComposer.PollModal.IsOpen);
+            Assert.False(scene.Vm.MessageComposer.PollDialog.IsOpen);
             Assert.True(scene.Back());
             Assert.Equal(DetailsSubPane.Overview, scene.Vm.Room.DetailsDrawer.SubPane);
 

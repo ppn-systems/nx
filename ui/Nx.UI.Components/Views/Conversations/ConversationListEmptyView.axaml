@@ -85,7 +85,7 @@
                        TextWrapping="Wrap"
                        Foreground="{DynamicResource Nx.TextMuted}" />
             <Button x:Name="EmptyListStartChatButton"
-                    Command="{Binding NewDirectChatModal.OpenCommand}"
+                    Command="{Binding NewDirectChatDialog.OpenCommand}"
                     Content="{Binding L.ConversationListStartChat}"
                     IsVisible="{Binding ConversationList.HasNoChats}"
                     HorizontalAlignment="Center"
@@ -95,7 +95,7 @@
                     Background="{DynamicResource Nx.SurfacePill}"
                     Foreground="{DynamicResource Nx.TextPrimary}" />
             <Button x:Name="EmptyListBrowseGroupsButton"
-                    Command="{Binding BrowseGroupsModal.OpenCommand}"
+                    Command="{Binding BrowseGroupsDialog.OpenCommand}"
                     Content="{Binding L.ConversationListBrowseGroups}"
                     HorizontalAlignment="Center"
                     Padding="14,7"

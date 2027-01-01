@@ -202,21 +202,21 @@ public sealed class RowNameHeadlessTests
         => RunAsync(async (vm, fake) =>
         {
             LocalizationService loc = vm.L;
-            ProfileModalViewModel profile = new(loc, new FakeFilePickerService(), () => fake, () => fake.Account);
+            ProfileDialogViewModel profile = new(loc, new FakeFilePickerService(), () => fake, () => fake.Account);
             await profile.OpenOwnProfileAsync().ConfigureAwait(true);
             profile.BeginEditCommand.Execute(null);
             profile.Form.SelectedBirthDay = 12;
             profile.Form.SelectedBirthMonth = 6;
             profile.Form.SelectedBirthYear = 1995;
-            ProfileModalView birthday = new() { DataContext = profile };
+            ProfileDialogView birthday = new() { DataContext = profile };
             Show(birthday, 900, 900, _ => Assert.Equal(
                 [(loc.ProfileBirthDayName, "12"), (loc.ProfileBirthMonthName, "6"), (loc.ProfileBirthYearName, "1995")],
                 Boxes(birthday)));
 
-            vm.MessageComposer.PollModal.Open();
+            vm.MessageComposer.PollDialog.Open();
             CreatePollDialogView poll = new() { DataContext = vm };
             Show(poll, 900, 900, _ => Assert.Equal(
-                [(loc.PollEndTimeLabel, vm.MessageComposer.PollModal.EndChoices[0])],
+                [(loc.PollEndTimeLabel, vm.MessageComposer.PollDialog.EndChoices[0])],
                 Boxes(poll)));
 
             AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), localization: loc);
@@ -234,41 +234,41 @@ public sealed class RowNameHeadlessTests
             WorkspaceViewModel vm = shell.ActiveWorkspace!;
             string selected = vm.L.SelectedState;
 
-            await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            vm.CreateGroupModal.Candidates[0].IsSelected = true;
+            await vm.CreateGroupDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.CreateGroupDialog.Candidates[0].IsSelected = true;
             Show(new CreateGroupDialogView { DataContext = shell }, 900, 900, window => Assert.Equal(
-                vm.CreateGroupModal.Candidates.Select(c => Said(c.DisplayName, c.RoleLabel, c.IsSelected ? selected : string.Empty)),
+                vm.CreateGroupDialog.Candidates.Select(c => Said(c.DisplayName, c.RoleLabel, c.IsSelected ? selected : string.Empty)),
                 Names<AddMemberCandidateViewModel>(window, c => c.ToggleSelectCommand)));
-            vm.CreateGroupModal.CloseCommand.Execute(null);
+            vm.CreateGroupDialog.CloseCommand.Execute(null);
 
-            await vm.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.NewDirectChatDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             Show(new NewDirectChatDialogView { DataContext = shell }, 900, 900, window => Assert.Equal(
-                vm.NewDirectChatModal.Colleagues.Select(c => Said(c.DisplayName, c.Subtitle)),
+                vm.NewDirectChatDialog.Colleagues.Select(c => Said(c.DisplayName, c.Subtitle)),
                 Names<DirectoryMemberItemViewModel>(window, c => c.StartChatCommand)));
-            vm.NewDirectChatModal.CloseCommand.Execute(null);
+            vm.NewDirectChatDialog.CloseCommand.Execute(null);
 
-            await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageComposer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             Show(new SendContactDialogView { DataContext = vm }, 900, 900, window => Assert.Equal(
-                vm.MessageComposer.SendContactModal.Candidates.Select(c => Said(c.DisplayName, c.Subtitle)),
+                vm.MessageComposer.SendContactDialog.Candidates.Select(c => Said(c.DisplayName, c.Subtitle)),
                 Names<DirectoryMemberItemViewModel>(window, c => c.StartChatCommand)));
-            vm.MessageComposer.SendContactModal.CloseCommand.Execute(null);
+            vm.MessageComposer.SendContactDialog.CloseCommand.Execute(null);
 
-            await vm.Room.AddMembersModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            AddRoomMembersModalViewModel add = vm.Room.AddMembersModal;
+            await vm.Room.AddMembersDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            AddRoomMembersDialogViewModel add = vm.Room.AddMembersDialog;
             add.Candidates.First(c => c.CanSelect).IsSelected = true;
-            Show(new AddRoomMembersModalView { DataContext = add }, 900, 900, window => Assert.Equal(
+            Show(new AddRoomMembersDialogView { DataContext = add }, 900, 900, window => Assert.Equal(
                 add.Candidates.Select(c => Said(c.DisplayName, c.RoleLabel, c.IsAlreadyJoined ? c.JoinedLabel : string.Empty, c.IsSelected ? selected : string.Empty)),
                 Names<AddMemberCandidateViewModel>(window, c => c.ToggleSelectCommand)));
             Assert.Contains(add.Candidates, c => c.IsAlreadyJoined);
             add.CloseCommand.Execute(null);
 
-            ShareMessageModalViewModel share = vm.MessageTimeline.ShareModal;
+            ShareMessageDialogViewModel share = vm.MessageTimeline.ShareDialog;
             share.Open(
                 new ChatMessageItem { MessageId = Guid.CreateVersion7(), RoomId = Guid.CreateVersion7(), SenderId = Guid.CreateVersion7(), SenderName = Colleague, Body = "chào", RoomSeq = 1, ModSeq = 1, CreatedAtUtc = SectionScene.Now },
                 [new ConversationRoomItem { RoomId = Guid.CreateVersion7(), Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Phòng thu" }],
                 []);
             share.FilteredTargets.Single().IsSelected = true;
-            Show(new ShareMessageModalView { DataContext = share }, 900, 900, window => Assert.Equal(
+            Show(new ShareMessageDialogView { DataContext = share }, 900, 900, window => Assert.Equal(
                 [Said("Phòng thu", selected)],
                 Names<ShareTargetItemViewModel>(window, t => t.ToggleSelectCommand)));
             share.CloseCommand.Execute(null);
@@ -344,7 +344,7 @@ public sealed class RowNameHeadlessTests
 
             void PinAndMute(Window window)
             {
-                Assert.Equal(vm.L.QuickActionMuteLabel, Name(window, vm.Room.MuteModal.OpenOrUnmuteCommand));
+                Assert.Equal(vm.L.QuickActionMuteLabel, Name(window, vm.Room.MuteDialog.OpenOrUnmuteCommand));
                 Assert.Equal(vm.L.QuickActionPinLabel, Name(window, vm.Room.RoomActions.TogglePinCommand));
                 vm.Room.RoomActions.IsPinned = true;
                 HeadlessPump.Run();

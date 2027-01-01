@@ -222,7 +222,7 @@ public sealed partial class UnansweredSendTests
         await h.OpenAsync(room).ConfigureAwait(true);
         h.Lose(Loss.Timeout);
         await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
-        MessageDetailsModalViewModel details = h.Vm.MessageTimeline.MessageDetails;
+        MessageDetailsDialogViewModel details = h.Vm.MessageTimeline.MessageDetails;
         h.Rows.Single().ViewDetailsCommand.Execute(null);
         Assert.Equal(s_loc.Get("DeliveryPillNotConfirmedLabel"), details.Status);
 
@@ -268,7 +268,7 @@ public sealed partial class UnansweredSendTests
     public Task OpenDetails_CloseAndEmptyWhenTheMessageLeavesTheView(Removal removal, bool closes) => RunAsync(async h =>
     {
         ChatMessageItem shown = h.Stored(Guid.CreateVersion7(), Guid.CreateVersion7(), seq: 5) with { Body = "nội dung riêng" };
-        MessageDetailsModalViewModel details = h.Vm.MessageTimeline.MessageDetails;
+        MessageDetailsDialogViewModel details = h.Vm.MessageTimeline.MessageDetails;
         if (removal == Removal.ClearedAndNotHeld)
         {
             details.Show(shown);
@@ -306,7 +306,7 @@ public sealed partial class UnansweredSendTests
 
         h.Push(shown with { IsRecalled = true, Body = string.Empty, ModSeq = 3 });
 
-        MessageDetailsModalViewModel details = h.Vm.MessageTimeline.MessageDetails;
+        MessageDetailsDialogViewModel details = h.Vm.MessageTimeline.MessageDetails;
         Assert.True(details.IsOpen);
         Assert.Equal(s_loc.Get("MessageRecalledTombstone"), details.Body);
         await Task.CompletedTask.ConfigureAwait(true);
@@ -669,11 +669,11 @@ public sealed partial class UnansweredSendTests
     {
         h.Push(h.Stored(Guid.CreateVersion7(), Guid.CreateVersion7(), seq: 2) with { IsMine = false, Body = "chuyển đi" });
         h.Rows.Single().ShareCommand.Execute(null);
-        h.Vm.MessageTimeline.ShareModal.FilteredTargets.Single(t => t.RoomId == s_internal).IsSelected = true;
-        h.Vm.MessageTimeline.ShareModal.DescriptionText = "xem nhé";
+        h.Vm.MessageTimeline.ShareDialog.FilteredTargets.Single(t => t.RoomId == s_internal).IsSelected = true;
+        h.Vm.MessageTimeline.ShareDialog.DescriptionText = "xem nhé";
         h.Lose(Loss.Timeout);
 
-        await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         _ = Assert.Single(h.TextSends);
         MessageEntryViewModel[] kept = [.. h.Rows.Where(r => r.IsKept)];

@@ -12,7 +12,7 @@ using Nx.UI.Core.Text.Search;
 namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
 /// <summary>
-/// Colleague row inside the New 1-1 Direct Chat and Add Friend directory modal.
+/// Colleague row inside the New 1-1 Direct Chat and Add Friend directory dialog.
 /// </summary>
 public sealed partial class DirectoryMemberItemViewModel : ObservableObject
 {

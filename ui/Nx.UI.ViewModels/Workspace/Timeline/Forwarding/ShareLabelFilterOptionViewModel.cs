@@ -9,7 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Nx.UI.ViewModels.Workspace.Timeline.Forwarding;
 
 /// <summary>
-/// Label filter toggle inside <see cref="ShareMessageModalViewModel"/>.
+/// Label filter toggle inside <see cref="ShareMessageDialogViewModel"/>.
 /// </summary>
 public sealed partial class ShareLabelFilterOptionViewModel : ObservableObject
 {

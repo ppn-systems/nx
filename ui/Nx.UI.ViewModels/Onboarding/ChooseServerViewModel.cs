@@ -111,7 +111,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TofuPromptDisplayHost))]
     [NotifyPropertyChangedFor(nameof(TofuPromptPublicKeyHex))]
     [NotifyPropertyChangedFor(nameof(TofuPromptVerificationCode))]
-    [NotifyPropertyChangedFor(nameof(TofuModalDescription))]
+    [NotifyPropertyChangedFor(nameof(TofuDialogDescription))]
     public partial PinnedServerEndpoint? PendingTofuServer { get; set; }
 
     /// <summary>Whether a user already has at least one active workspace scope and can cancel.</summary>
@@ -125,7 +125,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     /// <summary>True when <see cref="PinnedServer"/> is trusted and pinned in <c>IKnownHostStore</c>.</summary>
     public bool HasPinnedServer => this.PinnedServer is not null;
 
-    /// <summary>True when the SSH TOFU fingerprint confirmation modal should be visible.</summary>
+    /// <summary>True when the SSH TOFU fingerprint confirmation dialog should be visible.</summary>
     public bool IsTofuPromptOpen => this.PendingTofuServer is not null;
 
     /// <summary>Pinned host key (<c>host:port</c>).</summary>
@@ -144,12 +144,12 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     public string TofuPromptPublicKeyHex
         => this.PendingTofuServer?.ServerPublicKeyHex ?? string.Empty;
 
-    /// <summary>Formatted security verification code for the pending server confirmation modal.</summary>
+    /// <summary>Formatted security verification code for the pending server confirmation dialog.</summary>
     public string TofuPromptVerificationCode
         => this.PendingTofuServer?.VerificationCode ?? string.Empty;
 
     /// <summary>Localized first-time server confirmation description formatted with the clean hostname.</summary>
-    public string TofuModalDescription
+    public string TofuDialogDescription
         => this.PendingTofuServer is null
             ? string.Empty
             : _loc.Format("TofuModalDescriptionFormat", this.PendingTofuServer.DisplayHost);
@@ -163,7 +163,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
            && !string.IsNullOrEmpty(this.PasswordInput);
 
     /// <summary>
-    /// Probes the Nalix WebSocket endpoint. Opens the SSH TOFU modal for unknown hosts,
+    /// Probes the Nalix WebSocket endpoint. Opens the SSH TOFU dialog for unknown hosts,
     /// or loads the pinned server for sign-in, or blocks with a security warning on key mismatch.
     /// </summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
@@ -252,7 +252,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
         }
     }
 
-    /// <summary>User rejected the SSH TOFU fingerprint: closes modal without pinning.</summary>
+    /// <summary>User rejected the SSH TOFU fingerprint: closes dialog without pinning.</summary>
     [RelayCommand]
     private void RejectTofu()
     {
@@ -388,5 +388,5 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     internal void Detach() => _loc.LocaleChanged -= this.OnLocaleChanged;
 
     private void OnLocaleChanged()
-        => this.OnPropertyChanged(nameof(this.TofuModalDescription));
+        => this.OnPropertyChanged(nameof(this.TofuDialogDescription));
 }

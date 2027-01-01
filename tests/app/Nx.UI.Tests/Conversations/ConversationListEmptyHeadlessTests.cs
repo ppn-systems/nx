@@ -131,8 +131,8 @@ public sealed class ConversationListEmptyHeadlessTests
 
             Press(view, "EmptyListStartChatButton", "Nhắn tin cho đồng nghiệp");
 
-            Assert.True(vm.NewDirectChatModal.IsOpen);
-            Assert.False(vm.BrowseGroupsModal.IsOpen);
+            Assert.True(vm.NewDirectChatDialog.IsOpen);
+            Assert.False(vm.BrowseGroupsDialog.IsOpen);
         });
 
     [Theory]
@@ -145,8 +145,8 @@ public sealed class ConversationListEmptyHeadlessTests
 
             Press(view, "EmptyListBrowseGroupsButton", "Xem nhóm công khai");
 
-            Assert.True(vm.BrowseGroupsModal.IsOpen);
-            Assert.False(vm.NewDirectChatModal.IsOpen);
+            Assert.True(vm.BrowseGroupsDialog.IsOpen);
+            Assert.False(vm.NewDirectChatDialog.IsOpen);
         });
 
     [Theory]

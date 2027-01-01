@@ -104,7 +104,7 @@ public sealed partial class AppShellView
         ViewModels.Settings.SettingsViewModel { IsMobileSectionDetailOpen: true } settings
             when _shell is { IsCompactLayout: true } => Press(settings.BackToMobileMenuCommand),
         ConversationLabelManagerViewModel { IsEditing: true } labels => Press(labels.BackToListCommand),
-        ProfileModalViewModel { IsEditing: true } profile => Press(profile.CancelEditCommand),
+        ProfileDialogViewModel { IsEditing: true } profile => Press(profile.CancelEditCommand),
         _ => false,
     };
 

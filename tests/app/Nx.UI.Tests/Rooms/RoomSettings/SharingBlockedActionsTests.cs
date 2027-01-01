@@ -77,10 +77,10 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: false).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.MessageTimeline.ShareModal.Open(h.Message(1), [.. h.Rooms], []);
-            h.Vm.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
+            h.Vm.MessageTimeline.ShareDialog.Open(h.Message(1), [.. h.Rooms], []);
+            h.Vm.MessageTimeline.ShareDialog.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
 
-            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.Received(1).SendMessageAsync(
                 s_roomB, Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -96,10 +96,10 @@ public sealed class SharingBlockedActionsTests
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.MessageTimeline.ShareModal.Open(h.Message(seq), [.. h.Rooms], []);
-            h.Vm.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
+            h.Vm.MessageTimeline.ShareDialog.Open(h.Message(seq), [.. h.Rooms], []);
+            h.Vm.MessageTimeline.ShareDialog.FilteredTargets.First(t => t.RoomId == s_roomB).IsSelected = true;
 
-            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.DidNotReceive().SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>());
@@ -128,14 +128,14 @@ public sealed class SharingBlockedActionsTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task OpenShareModal_ActiveRoomBlocked_DoesNotOpen(int seq)
+    public async Task OpenShareDialog_ActiveRoomBlocked_DoesNotOpen(int seq)
     {
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Entry(seq).ShareCommand!.Execute(null);
 
-            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareDialog.IsOpen);
         }
     }
 
@@ -208,7 +208,7 @@ public sealed class SharingBlockedActionsTests
 
             _ = h.FilePicker.DidNotReceive().SaveFileAsync(Arg.Any<string>(), Arg.Any<byte[]>(), Arg.Any<CancellationToken>());
             Assert.Empty(h.ImageWrites);
-            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareDialog.IsOpen);
         }
     }
 

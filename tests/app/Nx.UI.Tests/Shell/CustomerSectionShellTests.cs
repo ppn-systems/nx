@@ -239,8 +239,8 @@ public sealed class CustomerSectionShellTests
             Press(host, Named<Button>(panel, "ManageRoomLabelsButton"));
 
             ConversationLabelManagerViewModel opened = ofCustomers ? vm.ConversationList.OmnichannelLabels : vm.ConversationList.Labels;
-            Assert.True(opened.IsModalOpen);
-            Assert.True(view.GetVisualDescendants().OfType<ManageLabelsModalView>()
+            Assert.True(opened.IsDialogOpen);
+            Assert.True(view.GetVisualDescendants().OfType<ManageLabelsDialogView>()
                 .Single(static m => m.IsEffectivelyVisible).DataContext == opened);
             host.Close();
         });

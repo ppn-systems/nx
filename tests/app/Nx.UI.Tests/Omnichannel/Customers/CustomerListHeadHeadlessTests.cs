@@ -326,9 +326,9 @@ public sealed class CustomerListHeadHeadlessTests
 
     private sealed record Stage(EmptyListSession Server, IChannelFriendRequestClient Client, WorkspaceViewModel Workspace, WorkspaceView View, Window Window)
     {
-        public ChannelFriendRequestModalViewModel Dialog => this.Workspace.CustomerInfo.ChannelFriendRequestModal;
+        public ChannelFriendRequestDialogViewModel Dialog => this.Workspace.CustomerInfo.ChannelFriendRequestDialog;
 
-        public ChannelFriendRequestModalView DialogView => this.View.GetVisualDescendants().OfType<ChannelFriendRequestModalView>().Single();
+        public ChannelFriendRequestDialogView DialogView => this.View.GetVisualDescendants().OfType<ChannelFriendRequestDialogView>().Single();
 
         public T Named<T>(string name)
             where T : Control

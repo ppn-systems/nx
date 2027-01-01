@@ -19,7 +19,7 @@ using Nx.UI.ViewModels.Workspace.Notices;
 namespace Nx.UI.ViewModels.Workspace.Conversations.Labels;
 
 /// <summary>
-/// Manages conversation labels, sidebar multi-label filtering, and the Manage / Add / Edit Label modal.
+/// Manages conversation labels, sidebar multi-label filtering, and the Manage / Add / Edit Label dialog.
 /// </summary>
 public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 {
@@ -75,13 +75,13 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     /// <summary>True when managing organization-shared omnichannel labels rather than personal chat labels.</summary>
     public bool IsOrganizationScoped { get; }
 
-    /// <summary>Localized Manage Labels modal title for the active scope.</summary>
-    public string ModalTitle => this.IsOrganizationScoped
+    /// <summary>Localized Manage Labels dialog title for the active scope.</summary>
+    public string DialogTitle => this.IsOrganizationScoped
         ? _loc.ManageOrganizationLabelsModalTitle
         : _loc.ManageLabelsModalTitle;
 
-    /// <summary>Localized Manage Labels modal subtitle for the active scope.</summary>
-    public string ModalSubtitle => this.IsOrganizationScoped
+    /// <summary>Localized Manage Labels dialog subtitle for the active scope.</summary>
+    public string DialogSubtitle => this.IsOrganizationScoped
         ? _loc.OrganizationLabelsSubtitle
         : _loc.YourLabelsSubtitle;
 
@@ -115,9 +115,9 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool HasActiveFilter { get; set; }
 
-    /// <summary>True when the Manage / Add / Edit Labels modal is visible.</summary>
+    /// <summary>True when the Manage / Add / Edit Labels dialog is visible.</summary>
     [ObservableProperty]
-    public partial bool IsModalOpen { get; set; }
+    public partial bool IsDialogOpen { get; set; }
 
     /// <summary>True when viewing the Add or Edit Label sub-page instead of the Manage Labels list.</summary>
     [ObservableProperty]
@@ -252,16 +252,16 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     /// <summary>Refreshes localized computed properties when the app locale changes.</summary>
     public void NotifyLocaleChanged()
     {
-        this.OnPropertyChanged(nameof(this.ModalTitle));
-        this.OnPropertyChanged(nameof(this.ModalSubtitle));
+        this.OnPropertyChanged(nameof(this.DialogTitle));
+        this.OnPropertyChanged(nameof(this.DialogSubtitle));
         this.OnPropertyChanged(nameof(this.ManageButtonLabel));
         this.OnPropertyChanged(nameof(this.EditorTitle));
         this.OnPropertyChanged(nameof(this.SubmitButtonText));
     }
 
-    /// <summary>Opens the Manage Labels modal at the label list view.</summary>
+    /// <summary>Opens the Manage Labels dialog at the label list view.</summary>
     [RelayCommand]
-    private void OpenManageModal()
+    private void OpenManageDialog()
     {
         this.IsEditing = false;
         this.IsExistingLabel = false;
@@ -269,16 +269,16 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         this.ActionError = string.Empty;
         this.FormNotice.Clear();
         this.ListNotice.Clear();
-        this.IsModalOpen = true;
+        this.IsDialogOpen = true;
     }
 
-    /// <summary>Closes the Manage / Add / Edit Labels modal.</summary>
+    /// <summary>Closes the Manage / Add / Edit Labels dialog.</summary>
     [RelayCommand]
-    private void CloseModal()
+    private void CloseDialog()
     {
         this.FormNotice.Clear();
         this.ListNotice.Clear();
-        this.IsModalOpen = false;
+        this.IsDialogOpen = false;
         this.IsEditing = false;
         this.ValidationError = string.Empty;
     }
@@ -296,7 +296,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         this.RebuildRoomOptions([]);
         this.FormNotice.Clear();
         this.IsEditing = true;
-        this.IsModalOpen = true;
+        this.IsDialogOpen = true;
     }
 
     /// <summary>Returns from Add/Edit form back to the Manage Labels list.</summary>
@@ -427,7 +427,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
         this.ValidationError = string.Empty;
         this.RebuildRoomOptions(target.RoomIds);
         this.IsEditing = true;
-        this.IsModalOpen = true;
+        this.IsDialogOpen = true;
     }
 
     private async Task DeleteLabelAsync(Guid labelId)

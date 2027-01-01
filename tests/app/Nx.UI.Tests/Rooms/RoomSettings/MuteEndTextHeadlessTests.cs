@@ -69,9 +69,9 @@ public sealed class MuteEndTextHeadlessTests
                         : r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct));
                 await vm.SwitchSectionCommand.ExecuteAsync(room.Section).ConfigureAwait(true);
                 await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
-                await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-                vm.Room.MuteModal.SelectOptionCommand.Execute(1);
-                await vm.Room.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await vm.Room.MuteDialog.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.Room.MuteDialog.SelectOptionCommand.Execute(1);
+                await vm.Room.MuteDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
                 ConversationDetailsView panel = new() { DataContext = vm, Width = DetailsPaneWidths.LegacyMinimum };
                 ConversationListView list = new() { DataContext = vm, Width = 360 };

@@ -430,7 +430,7 @@ public sealed class ClosedDataShellTests : IDisposable
                         DangerConfirmViewModel confirmation = shell.ActiveWorkspace.Room.RoomActions.Confirmation;
                         confirmation.IsOpen = true;
                         Dispatcher.UIThread.RunJobs();
-                        DangerConfirmModalView asked = view.GetVisualDescendants().OfType<DangerConfirmModalView>().Single();
+                        DangerConfirmDialogView asked = view.GetVisualDescendants().OfType<DangerConfirmDialogView>().Single();
                         Assert.True(asked.IsEffectivelyVisible);
 
                         await this.CloseAsync(shell).ConfigureAwait(true);

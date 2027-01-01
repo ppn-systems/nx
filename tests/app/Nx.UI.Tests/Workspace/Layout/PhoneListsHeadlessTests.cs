@@ -144,7 +144,7 @@ public sealed class PhoneListsHeadlessTests
             }
 
             Assert.Equal(
-                (object?[])[vm.NewDirectChatModal.OpenCommand, vm.CreateGroupModal.OpenCommand, vm.SwitchSectionCommand],
+                (object?[])[vm.NewDirectChatDialog.OpenCommand, vm.CreateGroupDialog.OpenCommand, vm.SwitchSectionCommand],
                 Items("MobileListPlusButton").Select(static item => item.Command));
             string?[] more = [.. Items("ConversationMoreButton").Select(static item => item.Name)];
             Assert.Contains("MobileBrowseGroupsItem", more);
@@ -196,7 +196,7 @@ public sealed class PhoneListsHeadlessTests
             mute.Command!.Execute(mute.CommandParameter);
             Settle();
 
-            Assert.True(vm.Room.MuteModal.IsOpen);
+            Assert.True(vm.Room.MuteDialog.IsOpen);
             Assert.Equal(row.RoomId, mute.CommandParameter);
             border.ContextMenu.Close();
         });

@@ -125,78 +125,78 @@
             </DataTemplate>
         </controls:KeptPart>
 
-        <!-- Create Group Modal Overlay (Invite-Only Zalo/Telegram Style) -->
-        <controls:KeptPart IsShown="{Binding ActiveWorkspace.CreateGroupModal.IsOpen, FallbackValue=False}">
+        <!-- Create Group Dialog Overlay (Invite-Only Zalo/Telegram Style) -->
+        <controls:KeptPart IsShown="{Binding ActiveWorkspace.CreateGroupDialog.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
                 <rooms:CreateGroupDialogView />
             </DataTemplate>
         </controls:KeptPart>
 
-        <controls:KeptPart IsShown="{Binding ActiveWorkspace.BrowseGroupsModal.IsOpen, FallbackValue=False}">
+        <controls:KeptPart IsShown="{Binding ActiveWorkspace.BrowseGroupsDialog.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
                 <rooms:BrowseGroupsDialogView />
             </DataTemplate>
         </controls:KeptPart>
 
-        <!-- New 1-1 Direct Chat Colleague Picker Modal Overlay -->
-        <controls:KeptPart IsShown="{Binding ActiveWorkspace.NewDirectChatModal.IsOpen, FallbackValue=False}">
+        <!-- New 1-1 Direct Chat Colleague Picker Dialog Overlay -->
+        <controls:KeptPart IsShown="{Binding ActiveWorkspace.NewDirectChatDialog.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
                 <rooms:NewDirectChatDialogView />
             </DataTemplate>
         </controls:KeptPart>
 
-        <!-- Manage / Add / Edit Conversation Labels Modal Overlay -->
-        <controls:KeptPart IsShown="{Binding ActiveWorkspace.ConversationList.DialogLabels.IsModalOpen, FallbackValue=False}">
+        <!-- Manage / Add / Edit Conversation Labels Dialog Overlay -->
+        <controls:KeptPart IsShown="{Binding ActiveWorkspace.ConversationList.DialogLabels.IsDialogOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
             <Border DataContext="{Binding ActiveWorkspace.ConversationList.DialogLabels}"
                     x:DataType="conversations:ConversationLabelManagerViewModel"
-                    Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseModalCommand}" behaviors:DialogBehavior.Confirm="{Binding SaveLabelCommand}">
-                <conversationsParts:ManageLabelsModalView />
+                    Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseDialogCommand}" behaviors:DialogBehavior.Confirm="{Binding SaveLabelCommand}">
+                <conversationsParts:ManageLabelsDialogView />
             </Border>
             </DataTemplate>
         </controls:KeptPart>
 
-        <!-- Room Modals (Mute Duration, Add Members, Edit Group Profile, Share, Message Details) -->
+        <!-- Room Dialogs (Mute Duration, Add Members, Edit Group Profile, Share, Message Details) -->
         <Grid DataContext="{Binding ActiveWorkspace}"
               x:DataType="vm:WorkspaceViewModel">
-            <controls:KeptPart IsShown="{Binding Room.MuteModal.IsOpen, FallbackValue=False}">
+            <controls:KeptPart IsShown="{Binding Room.MuteDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <conversationsParts:MuteConversationModalView DataContext="{Binding Room.MuteModal}" />
+                    <conversationsParts:MuteConversationDialogView DataContext="{Binding Room.MuteDialog}" />
                 </DataTemplate>
             </controls:KeptPart>
-            <controls:KeptPart IsShown="{Binding CustomerInfo.ChannelFriendRequestModal.IsOpen, FallbackValue=False}">
+            <controls:KeptPart IsShown="{Binding CustomerInfo.ChannelFriendRequestDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <contacts:ChannelFriendRequestModalView DataContext="{Binding CustomerInfo.ChannelFriendRequestModal}" />
+                    <contacts:ChannelFriendRequestDialogView DataContext="{Binding CustomerInfo.ChannelFriendRequestDialog}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding CustomerInfo.Export.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <customerViews:CustomerExportModalView DataContext="{Binding CustomerInfo.Export}" />
+                    <customerViews:CustomerExportDialogView DataContext="{Binding CustomerInfo.Export}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding Room.RoomActions.NotifyLevel.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:RoomNotifyLevelModalView DataContext="{Binding Room.RoomActions.NotifyLevel}" />
+                    <views:RoomNotifyLevelDialogView DataContext="{Binding Room.RoomActions.NotifyLevel}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding Room.RoomActions.Disappearing.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:RoomDisappearingModalView DataContext="{Binding Room.RoomActions.Disappearing}" />
+                    <views:RoomDisappearingDialogView DataContext="{Binding Room.RoomActions.Disappearing}" />
                 </DataTemplate>
             </controls:KeptPart>
-            <controls:KeptPart IsShown="{Binding Room.AddMembersModal.IsOpen, FallbackValue=False}">
+            <controls:KeptPart IsShown="{Binding Room.AddMembersDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:AddRoomMembersModalView DataContext="{Binding Room.AddMembersModal}" />
+                    <views:AddRoomMembersDialogView DataContext="{Binding Room.AddMembersDialog}" />
                 </DataTemplate>
             </controls:KeptPart>
-            <controls:KeptPart IsShown="{Binding Room.EditRoomProfileModal.IsOpen, FallbackValue=False}">
+            <controls:KeptPart IsShown="{Binding Room.EditRoomProfileDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <views:EditRoomProfileModalView DataContext="{Binding Room.EditRoomProfileModal}" />
+                    <views:EditRoomProfileDialogView DataContext="{Binding Room.EditRoomProfileDialog}" />
                 </DataTemplate>
             </controls:KeptPart>
-            <controls:KeptPart IsShown="{Binding MessageTimeline.ShareModal.IsOpen, FallbackValue=False}">
+            <controls:KeptPart IsShown="{Binding MessageTimeline.ShareDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
-                    <dialogs:ShareMessageModalView DataContext="{Binding MessageTimeline.ShareModal}" />
+                    <dialogs:ShareMessageDialogView DataContext="{Binding MessageTimeline.ShareDialog}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding MessageTimeline.MessageDetails.IsOpen, FallbackValue=False}">
@@ -218,22 +218,22 @@
                 </DataTemplate>
             </controls:KeptPart>
 
-            <!-- Create Poll Modal -->
-            <controls:KeptPart IsShown="{Binding MessageComposer.PollModal.IsOpen, FallbackValue=False}">
+            <!-- Create Poll Dialog -->
+            <controls:KeptPart IsShown="{Binding MessageComposer.PollDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
                     <polls:CreatePollDialogView />
                 </DataTemplate>
             </controls:KeptPart>
 
-            <!-- Send Contact Card Modal -->
-            <controls:KeptPart IsShown="{Binding MessageComposer.SendContactModal.IsOpen, FallbackValue=False}">
+            <!-- Send Contact Card Dialog -->
+            <controls:KeptPart IsShown="{Binding MessageComposer.SendContactDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
                     <dialogs:SendContactDialogView />
                 </DataTemplate>
             </controls:KeptPart>
 
-            <!-- Quick Reminder / Note Modal -->
-            <controls:KeptPart IsShown="{Binding MessageComposer.QuickBoardModal.IsOpen, FallbackValue=False}">
+            <!-- Quick Reminder / Note Dialog -->
+            <controls:KeptPart IsShown="{Binding MessageComposer.QuickBoardDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
                     <rooms:QuickBoardDialogView />
                 </DataTemplate>
@@ -247,10 +247,10 @@
             </controls:KeptPart>
         </Grid>
 
-        <!-- User / Colleague Profile Modal Overlay -->
+        <!-- User / Colleague Profile Dialog Overlay -->
         <controls:KeptPart IsShown="{Binding Profile.IsOpen}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <profile:ProfileModalView DataContext="{Binding Profile}" />
+                <profile:ProfileDialogView DataContext="{Binding Profile}" />
             </DataTemplate>
         </controls:KeptPart>
 
@@ -308,7 +308,7 @@
 
                 <!-- A group was created, but its picture could not be set. -->
                 <Border x:Name="GroupAvatarNotSetBanner"
-                        IsVisible="{Binding ActiveWorkspace.CreateGroupModal.IsAvatarNotSetNoticeVisible, FallbackValue=False}"
+                        IsVisible="{Binding ActiveWorkspace.CreateGroupDialog.IsAvatarNotSetNoticeVisible, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
                         CornerRadius="{DynamicResource Nx.RadiusLarge}"
@@ -320,7 +320,7 @@
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.CreateGroupModal.DismissAvatarNoticeCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.CreateGroupDialog.DismissAvatarNoticeCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
@@ -371,19 +371,19 @@
 
                 <!-- A save failed after its dialog was closed. -->
                 <Border x:Name="GroupNotCreatedBanner"
-                        IsVisible="{Binding ActiveWorkspace.CreateGroupModal.IsLateFailureVisible, FallbackValue=False}"
+                        IsVisible="{Binding ActiveWorkspace.CreateGroupDialog.IsLateFailureVisible, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
                         CornerRadius="{DynamicResource Nx.RadiusLarge}"
                         Background="{DynamicResource Nx.SurfacePill}">
                     <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="{Binding ActiveWorkspace.CreateGroupModal.LateFailureText}"
+                        <TextBlock Text="{Binding ActiveWorkspace.CreateGroupDialog.LateFailureText}"
                                    FontSize="12"
                                    TextWrapping="Wrap"
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.CreateGroupModal.DismissLateFailureCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.CreateGroupDialog.DismissLateFailureCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
@@ -392,7 +392,7 @@
 
                 <!-- A save failed after its dialog was closed. -->
                 <Border x:Name="GroupProfileNotSavedBanner"
-                        IsVisible="{Binding ActiveWorkspace.Room.EditRoomProfileModal.IsLateFailureVisible, FallbackValue=False}"
+                        IsVisible="{Binding ActiveWorkspace.Room.EditRoomProfileDialog.IsLateFailureVisible, FallbackValue=False}"
                         HorizontalAlignment="Center"
                         Padding="12,6"
                         CornerRadius="{DynamicResource Nx.RadiusLarge}"
@@ -404,7 +404,7 @@
                                    MaxWidth="280"
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource Nx.TextPrimary}" />
-                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.Room.EditRoomProfileModal.DismissLateFailureCommand}"
+                        <Button AutomationProperties.Name="{Binding L.CloseButton}" Command="{Binding ActiveWorkspace.Room.EditRoomProfileDialog.DismissLateFailureCommand}"
                                 Width="24" Height="24" Padding="0" Background="Transparent">
                             <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="11" Height="11" Foreground="{DynamicResource Nx.TextSecondary}" />
                         </Button>
@@ -438,7 +438,7 @@
         <!-- Asked before a history is cleared or a group is left or dissolved, from the details or the contacts. Drawn last. -->
         <controls:KeptPart IsShown="{Binding ActiveWorkspace.Room.RoomActions.Confirmation.IsOpen, FallbackValue=False}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
-                <views:DangerConfirmModalView DataContext="{Binding ActiveWorkspace.Room.RoomActions.Confirmation}"
+                <views:DangerConfirmDialogView DataContext="{Binding ActiveWorkspace.Room.RoomActions.Confirmation}"
                                               IsVisible="{Binding IsOpen, FallbackValue=False}" />
             </DataTemplate>
         </controls:KeptPart>

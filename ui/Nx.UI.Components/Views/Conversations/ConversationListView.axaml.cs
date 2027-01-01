@@ -28,7 +28,7 @@ public sealed partial class ConversationListView : UserControl
     private WorkspaceViewModel? _workspace;
     private ConversationLabelManagerViewModel? _labels;
     private ConversationLabelManagerViewModel? _tags;
-    private BrowseGroupsModalViewModel? _browse;
+    private BrowseGroupsDialogViewModel? _browse;
     private OverseeViewModel? _oversee;
     private SmoothWheelScrollBehavior? _smoothScroll;
     private ScrollViewer? _scrollViewer;
@@ -116,7 +116,7 @@ public sealed partial class ConversationListView : UserControl
         this.ReadOnAtTheEnd();
 
         _browse?.PropertyChanged -= this.OnBrowsePropertyChanged;
-        _browse = _workspace?.BrowseGroupsModal;
+        _browse = _workspace?.BrowseGroupsDialog;
         _browse?.PropertyChanged += this.OnBrowsePropertyChanged;
 
         _oversee?.Listed -= this.OnOverseeListed;
@@ -177,7 +177,7 @@ public sealed partial class ConversationListView : UserControl
 
     private void OnBrowsePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(BrowseGroupsModalViewModel.IsOpen), StringComparison.Ordinal)
+        if (string.Equals(e.PropertyName, nameof(BrowseGroupsDialogViewModel.IsOpen), StringComparison.Ordinal)
             && _browse?.IsOpen == true)
         {
             MobileListPlusButton.Flyout?.Hide();
@@ -187,8 +187,8 @@ public sealed partial class ConversationListView : UserControl
 
     private void OnLabelsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(ConversationLabelManagerViewModel.IsModalOpen), StringComparison.Ordinal)
-            && sender is ConversationLabelManagerViewModel { IsModalOpen: true })
+        if (string.Equals(e.PropertyName, nameof(ConversationLabelManagerViewModel.IsDialogOpen), StringComparison.Ordinal)
+            && sender is ConversationLabelManagerViewModel { IsDialogOpen: true })
         {
             InboxFilterButton.Flyout?.Hide();
             LabelsFilterButton.Flyout?.Hide();

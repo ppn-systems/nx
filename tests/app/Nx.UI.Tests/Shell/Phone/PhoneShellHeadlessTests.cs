@@ -202,14 +202,14 @@ public sealed class PhoneShellHeadlessTests
 
             s.Shell.OpenMobileSettingsMenuCommand.Execute(null);
             s.Pump();
-            Measure(s, Modal(s), "menu", faults);
+            Measure(s, Dialog(s), "menu", faults);
             foreach (SettingsSection section in (SettingsSection[])[
                 SettingsSection.General, SettingsSection.AccountSecurity, SettingsSection.Privacy,
                 SettingsSection.Notification, SettingsSection.Message, SettingsSection.Utilities,
                 SettingsSection.Sync, SettingsSection.Theme, SettingsSection.Performance])
             {
                 Open(s, section);
-                Measure(s, Modal(s), section.ToString(), faults);
+                Measure(s, Dialog(s), section.ToString(), faults);
             }
 
             s.Shell.Settings.Close();
@@ -218,12 +218,12 @@ public sealed class PhoneShellHeadlessTests
             Measure(s, s.Named<Border>("SignOutQuestion"), "sign out", faults);
             s.Shell.CancelSignOutCommand.Execute(null);
 
-            s.Vm.CreateGroupModal.IsOpen = true;
+            s.Vm.CreateGroupDialog.IsOpen = true;
             s.Pump();
             Measure(s, s.View.GetVisualDescendants().OfType<CreateGroupDialogView>().Single(), "group", faults);
-            s.Vm.CreateGroupModal.IsOpen = false;
+            s.Vm.CreateGroupDialog.IsOpen = false;
 
-            _ = s.Vm.NewDirectChatModal.OpenCommand.ExecuteAsync(null);
+            _ = s.Vm.NewDirectChatDialog.OpenCommand.ExecuteAsync(null);
             s.Pump();
             Measure(s, s.View.GetVisualDescendants().OfType<NewDirectChatDialogView>().Single(), "new chat", faults);
 
@@ -315,8 +315,8 @@ public sealed class PhoneShellHeadlessTests
         return Assert.IsType<ISolidColorBrush>(brush, exactMatch: false).Color;
     }
 
-    private static Control Modal(PhoneKeyboardScene s)
-        => s.View.GetVisualDescendants().OfType<SettingsModalView>().Single();
+    private static Control Dialog(PhoneKeyboardScene s)
+        => s.View.GetVisualDescendants().OfType<SettingsDialogView>().Single();
 
     private static void Measure(PhoneKeyboardScene s, Visual root, string screen, List<string> faults)
     {

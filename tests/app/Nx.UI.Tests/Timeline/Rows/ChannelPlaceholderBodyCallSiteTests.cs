@@ -113,10 +113,10 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
     }
 
     [Fact]
-    public void ShareModal_SourcePreview_ShowsLocalizedTextNotToken()
+    public void ShareDialog_SourcePreview_ShowsLocalizedTextNotToken()
     {
         LocalizationService loc = new();
-        ShareMessageModalViewModel vm = new(loc, (_, _, _) => Task.CompletedTask);
+        ShareMessageDialogViewModel vm = new(loc, (_, _, _) => Task.CompletedTask);
         ConversationRoomItem external = new() { RoomId = s_room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, ExternalChannel = ChannelKind.ZaloPersonal, Title = "Khách" };
         ConversationRoomItem internalRoom = external with { RoomId = Guid.CreateVersion7(), Section = WorkspaceSection.InternalChat, ExternalChannel = null, Title = "Team" };
 
@@ -131,11 +131,11 @@ public sealed class ChannelPlaceholderBodyCallSiteTests
     public void MessageDetails_Body_ShowsLocalizedTextNotToken()
     {
         LocalizationService loc = new();
-        MessageDetailsModalViewModel vm = new(loc, _ => "Khách", null, _ => ChannelKind.ZaloPersonal);
+        MessageDetailsDialogViewModel vm = new(loc, _ => "Khách", null, _ => ChannelKind.ZaloPersonal);
         vm.Show(Incoming(s_message, Token));
         Assert.Equal(Shown(loc), vm.Body);
 
-        MessageDetailsModalViewModel internalVm = new(loc, _ => "Team", null, _ => null);
+        MessageDetailsDialogViewModel internalVm = new(loc, _ => "Team", null, _ => null);
         internalVm.Show(Incoming(s_message, Token));
         Assert.Equal(Token, internalVm.Body);
     }

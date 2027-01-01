@@ -62,7 +62,7 @@ public sealed class ProfileReplacedPictureTests
             _ = account.Probe.Session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs((OpStatus.Ok, stored));
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
-            ProfileModalViewModel vm = shell.Profile;
+            ProfileDialogViewModel vm = shell.Profile;
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);
             vm.BeginEditCommand.Execute(null);
 

@@ -107,7 +107,7 @@ public sealed class ButtonNameHeadlessTests
     {
         object?[] values = [(byte)3, "red", "purple", "teal", "blue", "orange", "green", "pink", "indigo"];
 
-        Assert.Equal("blue", ManageLabelsModalView.ColorName.Convert(values, typeof(string), null, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("blue", ManageLabelsDialogView.ColorName.Convert(values, typeof(string), null, System.Globalization.CultureInfo.InvariantCulture));
     }
 
     private static string? Name(Control control) => ControlAutomationPeer.CreatePeerForElement(control).GetName();

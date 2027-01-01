@@ -320,7 +320,7 @@ public sealed class CustomerExportTests
     {
         public CustomerExportViewModel Export => this.Workspace.CustomerInfo.Export;
 
-        public CustomerExportModalView DialogView => this.View.GetVisualDescendants().OfType<CustomerExportModalView>().Single();
+        public CustomerExportDialogView DialogView => this.View.GetVisualDescendants().OfType<CustomerExportDialogView>().Single();
 
         public Button More => this.View.GetVisualDescendants().OfType<OmnichannelQuickActionsView>()
             .SelectMany(static actions => actions.GetVisualDescendants().OfType<Button>())

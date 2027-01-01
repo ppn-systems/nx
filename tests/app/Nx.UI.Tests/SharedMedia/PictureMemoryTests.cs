@@ -425,7 +425,7 @@ public sealed class PictureMemoryTests
         await ((IAsyncRelayCommand)scene.Row(message).DownloadAttachmentCommand!).ExecuteAsync(null).ConfigureAwait(true);
         scene.Row(message).ShareCommand!.Execute(null);
         MessageTimelineViewModel timeline = scene.Workspace.MessageTimeline;
-        Assert.True(timeline.ShareModal.IsOpen);
+        Assert.True(timeline.ShareDialog.IsOpen);
         timeline.OpenPhotoViewer(message.MessageId);
         PhotoViewerViewModel viewer = timeline.PhotoViewer;
         await scene.ArrivedAsync(() => viewer.SelectedPhoto is { HasImageBytes: true }).ConfigureAwait(true);

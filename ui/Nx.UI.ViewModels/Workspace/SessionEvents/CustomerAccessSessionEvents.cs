@@ -99,7 +99,7 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
         }
 
         // Dialogs and results that name a customer. The photo viewer follows the list on its own.
-        _timeline.ShareModal.Dismiss();
+        _timeline.ShareDialog.Dismiss();
         if (_list.MessageSearch.Results.Any(hit => gone.Contains(hit.RoomId)))
         {
             _list.MessageSearch.Reset();
@@ -109,7 +109,7 @@ internal sealed class CustomerAccessSessionEvents : IDisposable
         {
             _timeline.MessageDetails.CloseCommand.Execute(null);
             _customerInfo.OmnichannelMerge.CancelMergeCustomersCommand.Execute(null);
-            _customerInfo.ChannelFriendRequestModal.CloseCommand.Execute(null);
+            _customerInfo.ChannelFriendRequestDialog.CloseCommand.Execute(null);
             // Refreshes the list too.
             _closer.CloseGone(_room.ActiveRoomId);
         }

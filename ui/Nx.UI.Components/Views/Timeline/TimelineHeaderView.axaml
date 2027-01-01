@@ -282,7 +282,7 @@
 
             <StackPanel Grid.Column="4" Classes="header-actions" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding Room.HasSelectedRoom}">
                 <!-- Desktop Header Buttons -->
-                <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
+                <Button Command="{Binding Room.AddMembersDialog.OpenCommand}"
                         AutomationProperties.Name="{Binding L.QuickActionAddMembersLabel}"
                         ToolTip.Tip="{Binding L.QuickActionAddMembersLabel}"
                         Width="34"

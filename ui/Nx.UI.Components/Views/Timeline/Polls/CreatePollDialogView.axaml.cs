@@ -52,7 +52,7 @@ public sealed partial class CreatePollDialogView : UserControl
             || e.KeyModifiers != KeyModifiers.None
             || e.Source is not TextBox source
             || ComposerKeyboardBehavior.IsComposing(source)
-            || this.PollBackdrop.DataContext is not CreatePollModalViewModel poll)
+            || this.PollBackdrop.DataContext is not CreatePollDialogViewModel poll)
         {
             return;
         }

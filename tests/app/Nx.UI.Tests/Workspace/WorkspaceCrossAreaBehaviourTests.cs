@@ -167,13 +167,13 @@ public sealed class WorkspaceCrossAreaBehaviourTests
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            await vm.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            DirectoryMemberItemViewModel row = Assert.Single(vm.NewDirectChatModal.Colleagues);
+            await vm.NewDirectChatDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            DirectoryMemberItemViewModel row = Assert.Single(vm.NewDirectChatDialog.Colleagues);
             Assert.True(row.CanAddFriend);
 
             await row.AddFriendCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.True(Assert.Single(vm.NewDirectChatModal.Colleagues).IsPendingOutgoing);
+            Assert.True(Assert.Single(vm.NewDirectChatDialog.Colleagues).IsPendingOutgoing);
         }
     }
 

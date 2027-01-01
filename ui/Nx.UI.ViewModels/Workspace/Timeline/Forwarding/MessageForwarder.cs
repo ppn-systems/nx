@@ -61,10 +61,10 @@ internal sealed class MessageForwarder : IDisposable
         _notice = notice;
         _dispatcher = dispatcher;
         _taken = new ComposerSender.TakenRooms(session, cache);
-        this.Modal = new ShareMessageModalViewModel(loc, this.ForwardAsync);
+        this.Dialog = new ShareMessageDialogViewModel(loc, this.ForwardAsync);
     }
 
-    public ShareMessageModalViewModel Modal { get; }
+    public ShareMessageDialogViewModel Dialog { get; }
 
     /// <summary>Opens the share dialog for <paramref name="message"/> unless its room blocks sharing.</summary>
     public void Open(ChatMessageItem message)
@@ -88,7 +88,7 @@ internal sealed class MessageForwarder : IDisposable
             });
         }
 
-        this.Modal.Open(message, _cache.Rooms, labels);
+        this.Dialog.Open(message, _cache.Rooms, labels);
         this.Refresh();
     }
 
@@ -100,7 +100,7 @@ internal sealed class MessageForwarder : IDisposable
     {
         _expiry?.Dispose();
         _expiry = null;
-        if (!this.Modal.IsOpen || this.Modal.Source is not { } opened)
+        if (!this.Dialog.IsOpen || this.Dialog.Source is not { } opened)
         {
             return;
         }
@@ -108,8 +108,8 @@ internal sealed class MessageForwarder : IDisposable
         if (this.Current(opened) is not { } current)
         {
             // A send on its way says for itself what stopped it.
-            bool sharing = this.Modal.IsSharing;
-            this.Modal.Dismiss();
+            bool sharing = this.Dialog.IsSharing;
+            this.Dialog.Dismiss();
             if (!sharing)
             {
                 _notice.Show(_loc.Get("ForwardSourceGoneNotice"));
@@ -118,7 +118,7 @@ internal sealed class MessageForwarder : IDisposable
             return;
         }
 
-        this.Modal.ShowPreview(current);
+        this.Dialog.ShowPreview(current);
 
         // No push says that a disappearing message ended.
         if (this.EndOf(current, opened) is { } end)
@@ -188,7 +188,7 @@ internal sealed class MessageForwarder : IDisposable
         string description = ComposerLimits.SentForm(descriptionText);
         if (this.Refusal(sourceMessage, targetRoomIds, description) is { } refusal)
         {
-            this.Modal.KeepOpen();
+            this.Dialog.KeepOpen();
             _notice.Show(refusal);
             return;
         }

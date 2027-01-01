@@ -21,7 +21,7 @@ using Nx.UI.ViewModels.Workspace.Notices;
 namespace Nx.UI.ViewModels.Settings;
 
 /// <summary>
-/// ViewModel for the Zalo-style multi-category Settings modal covering General, Account &amp; Security,
+/// ViewModel for the Zalo-style multi-category Settings dialog covering General, Account &amp; Security,
 /// Privacy, Sync, Storage Management, Theme, Notification, Message, and Utilities.
 /// </summary>
 public sealed partial class SettingsViewModel : ObservableObject
@@ -155,7 +155,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Application update status and commands.</summary>
     public AppUpdateViewModel Updates { get; }
 
-    /// <summary>True when the Settings modal overlay is visible.</summary>
+    /// <summary>True when the Settings dialog overlay is visible.</summary>
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
 
@@ -499,7 +499,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         await this.Storage.RefreshAsync().ConfigureAwait(true);
     }
 
-    /// <summary>Opens the Settings modal on <paramref name="section"/>.</summary>
+    /// <summary>Opens the Settings dialog on <paramref name="section"/>.</summary>
     public void OpenAt(SettingsSection section)
     {
         this.Password.Reset();
@@ -555,7 +555,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void SignOutFromMobile() => _onSignOutRequested?.Invoke();
 
-    /// <summary>Closes the Settings modal.</summary>
+    /// <summary>Closes the Settings dialog.</summary>
     [RelayCommand]
     public void Close()
     {

@@ -143,7 +143,7 @@
                 </Button>
 
                 <!-- 4. Send Contact Card -->
-                <Button Command="{Binding MessageComposer.SendContactModal.OpenCommand}"
+                <Button Command="{Binding MessageComposer.SendContactDialog.OpenCommand}"
                         IsVisible="{Binding MessageComposer.OffersContactCard}"
                         ToolTip.Tip="{Binding L.ComposerSendContactTooltip}"
                         AutomationProperties.Name="{Binding L.ComposerSendContactTooltip}"
@@ -295,7 +295,7 @@
                                             <TextBlock Text="{Binding L.ComposerCreatePollMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Command="{Binding MessageComposer.QuickBoardModal.OpenReminderCommand}"
+                                    <Button Command="{Binding MessageComposer.QuickBoardDialog.OpenReminderCommand}"
                                             IsVisible="{Binding !Room.IsOmnichannelRoom}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"
@@ -307,7 +307,7 @@
                                             <TextBlock Text="{Binding L.ComposerCreateReminderMenu}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
                                         </StackPanel>
                                     </Button>
-                                    <Button Command="{Binding MessageComposer.QuickBoardModal.OpenNoteCommand}"
+                                    <Button Command="{Binding MessageComposer.QuickBoardDialog.OpenNoteCommand}"
                                             IsVisible="{Binding !Room.IsOmnichannelRoom}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left"

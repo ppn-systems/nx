@@ -243,7 +243,7 @@ internal sealed class MemberDirectoryService
     }
 
     /// <summary>
-    /// Wants each sender, and returns the requests that may still name one of them; completed when there are none.
+    /// Requests each sender, and returns the requests that may still name one of them; completed when there are none.
     /// </summary>
     internal Task RequestNamesAsync(IReadOnlyList<Guid> memberIds)
     {

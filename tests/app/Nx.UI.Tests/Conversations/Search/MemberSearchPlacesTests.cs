@@ -53,7 +53,7 @@ public sealed class MemberSearchPlacesTests
             switch (kind)
             {
                 case PlaceKind.DirectChat:
-                    NewDirectChatModalViewModel direct = new(
+                    NewDirectChatDialogViewModel direct = new(
                         this.Session,
                         loc,
                         Account,
@@ -73,7 +73,7 @@ public sealed class MemberSearchPlacesTests
                     this.Use = () => direct.Colleagues[0].StartChatCommand.ExecuteAsync(null);
                     break;
                 case PlaceKind.CreateGroup:
-                    CreateGroupModalViewModel group = new(
+                    CreateGroupDialogViewModel group = new(
                         this.Session,
                         loc,
                         static () => s_self,
@@ -103,7 +103,7 @@ public sealed class MemberSearchPlacesTests
                     };
                     break;
                 case PlaceKind.AddRoomMembers:
-                    AddRoomMembersModalViewModel add = new(
+                    AddRoomMembersDialogViewModel add = new(
                         this.Session,
                         loc,
                         static () => true,
@@ -134,7 +134,7 @@ public sealed class MemberSearchPlacesTests
                     };
                     break;
                 case PlaceKind.SendContact:
-                    SendContactModalViewModel contact = new(
+                    SendContactDialogViewModel contact = new(
                         this.Session,
                         loc,
                         static () => true,
@@ -250,7 +250,7 @@ public sealed class MemberSearchPlacesTests
         };
     }
 
-    private static CreateGroupModalViewModel NewGroup(IWorkspaceSession session)
+    private static CreateGroupDialogViewModel NewGroup(IWorkspaceSession session)
         => new(
             session,
             new LocalizationService(),
@@ -386,7 +386,7 @@ public sealed class MemberSearchPlacesTests
         Guid peer = isActive ? PagedDirectory.Id(230) : Guid.Parse("01930000-0000-7000-8000-00000000f0e2");
         _ = place.Session.GetMemberProfileAsync(peer, Arg.Any<CancellationToken>())
             .Returns((profileStatus, new MemberProfileModel { MemberId = peer, DisplayName = profileName, Email = "u230@example.test" }));
-        CreateGroupModalViewModel vm = NewGroup(place.Session);
+        CreateGroupDialogViewModel vm = NewGroup(place.Session);
 
         await vm.OpenWithPreselectedAsync(peer, CancellationToken.None).ConfigureAwait(true);
 
@@ -455,7 +455,7 @@ public sealed class MemberSearchPlacesTests
     public async Task CreateGroup_ShowsAPreselectedPersonWhoIsNotOnTheFirstPage()
     {
         Place place = new(PlaceKind.CreateGroup);
-        CreateGroupModalViewModel vm = NewGroup(place.Session);
+        CreateGroupDialogViewModel vm = NewGroup(place.Session);
 
         await vm.OpenWithPreselectedAsync(PagedDirectory.Id(230), CancellationToken.None).ConfigureAwait(true);
 

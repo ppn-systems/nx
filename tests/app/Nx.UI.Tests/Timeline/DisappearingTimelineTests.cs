@@ -410,8 +410,8 @@ public sealed class DisappearingTimelineTests
         _ = scene.Session.ForwardAttachmentMessageAsync(default, default, default!, default!, default)
             .ThrowsAsyncForAnyArgs(new TimeoutException());
         scene.Entries().Single().ShareCommand.Execute(null);
-        scene.Vm.MessageTimeline.ShareModal.FilteredTargets.Single(t => t.RoomId == s_second).IsSelected = true;
-        await scene.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+        scene.Vm.MessageTimeline.ShareDialog.FilteredTargets.Single(t => t.RoomId == s_second).IsSelected = true;
+        await scene.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
         _ = Assert.Single(scene.Held(s_second));
 
         MessageEntryViewModel original = scene.Entries().Single();

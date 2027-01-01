@@ -18,7 +18,7 @@ namespace Nx.UI.ViewModels.Workspace.Profile;
 /// <summary>The changes a member makes to their own profile: one after the other, per account.</summary>
 public sealed partial class ProfileOwnChanges
 {
-    private readonly ProfileModalViewModel _dialog;
+    private readonly ProfileDialogViewModel _dialog;
     private readonly OwnProfileStore _profiles;
     private readonly IFilePickerService _filePicker;
     private readonly Func<IProfileWorkspaceSession?> _sessionProvider;
@@ -26,7 +26,7 @@ public sealed partial class ProfileOwnChanges
     private readonly Action<MemberProfileModel>? _onOwnProfileUpdated;
 
     internal ProfileOwnChanges(
-        ProfileModalViewModel dialog,
+        ProfileDialogViewModel dialog,
         OwnProfileStore profiles,
         IFilePickerService filePicker,
         Func<IProfileWorkspaceSession?> sessionProvider,

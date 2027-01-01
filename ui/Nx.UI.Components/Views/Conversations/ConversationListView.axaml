@@ -220,7 +220,7 @@
             <!-- The customer inbox has one action of its own; the colleague actions belong to the internal chats. -->
             <Button x:Name="AddCustomerFriendButton"
                     Grid.Column="1"
-                    Command="{Binding CustomerInfo.ChannelFriendRequestModal.OpenFromListCommand}"
+                    Command="{Binding CustomerInfo.ChannelFriendRequestDialog.OpenFromListCommand}"
                     AutomationProperties.Name="{Binding L.FriendRequestByPhoneLabel}"
                     ToolTip.Tip="{Binding L.FriendRequestByPhoneLabel}"
                     Margin="6,0,0,0"
@@ -235,7 +235,7 @@
                 <Button.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.And}">
                         <Binding Path="Navigation.IsOmnichannelSection" />
-                        <Binding Path="CustomerInfo.ChannelFriendRequestModal.CanOpenFromList" />
+                        <Binding Path="CustomerInfo.ChannelFriendRequestDialog.CanOpenFromList" />
                     </MultiBinding>
                 </Button.IsVisible>
                 <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" />
@@ -244,7 +244,7 @@
             <Button x:Name="NewDirectChatButton"
                     Grid.Column="2"
                     Margin="6,0,0,0"
-                    Command="{Binding NewDirectChatModal.OpenCommand}"
+                    Command="{Binding NewDirectChatDialog.OpenCommand}"
                     AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
                     ToolTip.Tip="{Binding L.NewDirectChatTooltip}"
                     Width="30"
@@ -267,7 +267,7 @@
             <Button x:Name="CreateGroupButton"
                     Grid.Column="3"
                     Margin="4,0,0,0"
-                    Command="{Binding CreateGroupModal.OpenCommand}"
+                    Command="{Binding CreateGroupDialog.OpenCommand}"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                     ToolTip.Tip="{Binding L.CreateChannelTooltip}"
                     Width="30"
@@ -289,7 +289,7 @@
 
             <Button x:Name="BrowseGroupsButton"
                     Grid.Column="4"
-                    Command="{Binding BrowseGroupsModal.OpenCommand}"
+                    Command="{Binding BrowseGroupsDialog.OpenCommand}"
                     AutomationProperties.Name="{Binding L.BrowseGroupsTooltip}"
                     ToolTip.Tip="{Binding L.BrowseGroupsTooltip}"
                     Margin="4,0,0,0"
@@ -378,14 +378,14 @@
                                 Padding="6"
                                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
                             <StackPanel Spacing="2">
-                                <Button Classes="menuItem" Command="{Binding NewDirectChatModal.OpenCommand}"
+                                <Button Classes="menuItem" Command="{Binding NewDirectChatDialog.OpenCommand}"
                                         Padding="10,9">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
                                         <TextBlock Text="{Binding L.NewDirectChatTooltip}" FontSize="13.5" Foreground="{DynamicResource Nx.TextPrimary}" />
                                     </StackPanel>
                                 </Button>
-                                <Button Classes="menuItem" Command="{Binding CreateGroupModal.OpenCommand}"
+                                <Button Classes="menuItem" Command="{Binding CreateGroupDialog.OpenCommand}"
                                         Padding="10,9">
                                     <StackPanel Orientation="Horizontal" Spacing="10">
                                         <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="15" Height="15" Foreground="{DynamicResource Nx.TextSecondary}" />
@@ -577,7 +577,7 @@
 
                                     <Border Height="1" Background="{DynamicResource Nx.Border}" Margin="4,4" />
 
-                                    <Button Classes="menuItem" Command="{Binding ConversationList.ActiveLabels.OpenManageModalCommand}"
+                                    <Button Classes="menuItem" Command="{Binding ConversationList.ActiveLabels.OpenManageDialogCommand}"
                                             IsVisible="{Binding ConversationList.ActiveLabels.CanManage}"
                                             HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Center"
@@ -677,7 +677,7 @@
                                     <!-- A phone has no room for these in its head. -->
                                     <StackPanel Spacing="2" IsVisible="{Binding Navigation.IsCompactLayout}">
                                         <Button x:Name="MobileBrowseGroupsItem" Classes="menuItem" Padding="10,8"
-                                                Command="{Binding BrowseGroupsModal.OpenCommand}">
+                                                Command="{Binding BrowseGroupsDialog.OpenCommand}">
                                             <Button.IsVisible>
                                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                     <Binding Path="CanBrowseGroups" />
@@ -868,11 +868,11 @@
                                                   CommandParameter="{Binding RoomId}" />
                                         <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionMuteLabel}"
                                                   IsVisible="{Binding !IsMuted}"
-                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Room.MuteModal.OpenOrUnmuteRowCommand}"
+                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Room.MuteDialog.OpenOrUnmuteRowCommand}"
                                                   CommandParameter="{Binding RoomId}" />
                                         <MenuItem Header="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.QuickActionUnmuteLabel}"
                                                   IsVisible="{Binding IsMuted}"
-                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Room.MuteModal.OpenOrUnmuteRowCommand}"
+                                                  Command="{Binding $parent[UserControl].((vm:WorkspaceViewModel)DataContext).Room.MuteDialog.OpenOrUnmuteRowCommand}"
                                                   CommandParameter="{Binding RoomId}" />
                                     </StackPanel>
                                 </DataTemplate>

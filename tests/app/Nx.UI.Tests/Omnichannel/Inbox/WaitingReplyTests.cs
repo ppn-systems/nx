@@ -313,8 +313,8 @@ public sealed class WaitingReplyTests
 
             w.ServerTakesText(s_other);
             w.Row.ShareCommand.Execute(null);
-            w.Vm.MessageTimeline.ShareModal.FilteredTargets.Single(t => t.RoomId == s_other).IsSelected = true;
-            await w.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            w.Vm.MessageTimeline.ShareDialog.FilteredTargets.Single(t => t.RoomId == s_other).IsSelected = true;
+            await w.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
             _ = await w.Harness.Socket.ChannelMessages.Received(1).SendChannelMessageAsync(
                 s_other, Arg.Any<Guid>(), "xin chào", Arg.Is<Guid?>(o => o == null), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
@@ -356,11 +356,11 @@ public sealed class WaitingReplyTests
         await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
         await vm.SelectRoomAsync(ChannelVmFixture.Room).ConfigureAwait(true);
         Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()).ShareCommand.Execute(null);
-        Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
+        Assert.True(vm.MessageTimeline.ShareDialog.IsOpen);
 
         time.Advance(TimeSpan.FromMinutes(2));
 
-        Assert.False(vm.MessageTimeline.ShareModal.IsOpen);
+        Assert.False(vm.MessageTimeline.ShareDialog.IsOpen);
     }
 
     private static ChannelMessageSnapshot Message(DeliveryState state, MessageDirection direction)
