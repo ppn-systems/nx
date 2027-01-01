@@ -17,6 +17,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <EmbeddedResource Include="LocalStore\Files\store-1.zip" LogicalName="store-1.zip" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Compile Include="..\..\socket\Nx.Socket.Tests\StalledServer.cs" Link="Fixtures\StalledServer.cs" />
     </ItemGroup>
 
