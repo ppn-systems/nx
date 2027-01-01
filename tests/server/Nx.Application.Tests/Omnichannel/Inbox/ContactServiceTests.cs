@@ -38,7 +38,7 @@ using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel.Inbox;
 
-public sealed class InboxServiceTests
+public sealed class ContactServiceTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000e100"));
@@ -50,16 +50,16 @@ public sealed class InboxServiceTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryRoutingStore _routing;
-    private readonly InMemoryInboxQueryStore _inbox;
+    private readonly InMemoryInboxStore _inbox;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
     private readonly IDealRealtimeNotifier _deals = Substitute.For<IDealRealtimeNotifier>();
 
-    private InboxService? _service;
+    private ContactService? _service;
 
-    public InboxServiceTests()
+    public ContactServiceTests()
     {
         _routing = new InMemoryRoutingStore(_store, _time);
-        _inbox = new InMemoryInboxQueryStore(_store);
+        _inbox = new InMemoryInboxStore(_store);
     }
 
     private static RequestContext AdminCtx => Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
@@ -69,7 +69,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task UpdateContact_PhoneLongerThan32AfterTrim_IsInvalid_32DigitsPassTheLengthCheck()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid contact) = this.Seed([]);
         RequestContext handler = AgentCtx(s_a1);
 
@@ -81,7 +81,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task PermissionMatrix_GetNeedsRead_UpdateNeedsHandle()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid contact) = this.Seed([]);
 
         RequestContext none = Ctx(s_a1);
@@ -99,7 +99,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task Visibility_HidesContactAndConversationsFromAgentsOutsideTheInboxMode()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (Guid conversation, Guid contact) = this.Seed([s_a1.Value]);
         _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
 
@@ -118,7 +118,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task ListPhoneDuplicates_NeedsTheReadNodeAndSightOfTheContact_AndAsksForTheSurvivorInTheCallersVisibility()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid contact) = this.Seed([s_a1.Value]);
         _ = await _routing.SaveSettingsAsync(s_organization, new RoutingSettings { ChannelAccountId = s_account, Visibility = VisibilityMode.AssignedOnly }, [], false, s_admin).ConfigureAwait(true);
         Guid stale = Guid.CreateVersion7();
@@ -148,7 +148,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task GetContact_FollowsMergedIntoToTheSurvivor()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid survivor) = this.Seed([]);
         Guid stale = Guid.CreateVersion7();
         _inbox.SeedMerge(s_organization, stale, survivor);
@@ -164,7 +164,7 @@ public sealed class InboxServiceTests
     [InlineData(2)]
     public async Task UpdateContact_OfAMergedContact_IsAConflictAndWritesNothing_TheSurvivorStillSaves(int merges)
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid survivor) = this.Seed([]);
         Guid named = Guid.CreateVersion7();
         Guid between = merges == 1 ? survivor : Guid.CreateVersion7();
@@ -184,7 +184,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task UpdateContact_OfAMergedContact_WithoutSightOfTheSurvivor_IsNotFound()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid survivor) = this.Seed([s_a1.Value]);
         Guid stale = Guid.CreateVersion7();
         _inbox.SeedMerge(s_organization, stale, survivor);
@@ -197,7 +197,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task UpdateContact_ValidatesNameAndPhone_NormalizesPhone_AndEmptyStringsClear()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid contact) = this.Seed([]);
 
         Assert.Equal(OpStatus.Invalid, await service.UpdateContactAsync(AdminCtx, contact, new string('x', 101), "").ConfigureAwait(true));
@@ -219,7 +219,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task UpdateContact_PublishesContactAndConversationEventsAfterTheWrite()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (Guid conversation, Guid contact) = this.Seed([]);
 
         Assert.Equal(OpStatus.Invalid, await service.UpdateContactAsync(AdminCtx, contact, "Lan", "zzz").ConfigureAwait(true));
@@ -236,7 +236,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task MergeContacts_RequiresHandlePermission()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid target) = this.Seed([]);
         (_, Guid source) = this.Seed([]);
 
@@ -251,7 +251,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task MergeContacts_RejectsEmptyIdsDuplicatesAndTooManySources()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid target) = this.Seed([]);
         (_, Guid source) = this.Seed([]);
 
@@ -264,7 +264,7 @@ public sealed class InboxServiceTests
             await service.MergeContactsAsync(
                 AdminCtx,
                 target,
-                [.. Enumerable.Range(0, InboxService.MaxMergeSources + 1).Select(static _ => Guid.CreateVersion7())]).ConfigureAwait(true));
+                [.. Enumerable.Range(0, ContactService.MaxMergeSources + 1).Select(static _ => Guid.CreateVersion7())]).ConfigureAwait(true));
         Assert.Equal(0, _inbox.MergeCalls);
         Assert.Empty(_realtime.ContactChanges);
     }
@@ -272,7 +272,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task MergeContacts_UnknownSource_ReturnsNotFoundAndWritesNothing()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid target) = this.Seed([]);
         (_, Guid source) = this.Seed([]);
 
@@ -286,7 +286,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task MergeContacts_Ok_PublishesContactChangedAndOneConversationChangedPerMovedConversation()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (Guid keptConversation, Guid target) = this.Seed([]);
         (Guid movedA, Guid sourceA) = this.Seed([]);
         (Guid movedB, Guid sourceB) = this.Seed([]);
@@ -315,13 +315,13 @@ public sealed class InboxServiceTests
             StageId = Guid.CreateVersion7(),
             ChannelAccountId = s_account,
         };
-        IInboxQueryStore inbox = Substitute.For<IInboxQueryStore>();
+        IInboxStore inbox = Substitute.For<IInboxStore>();
         _ = inbox.GetContactAsync(s_organization, survivorId, Arg.Any<CancellationToken>()).Returns(survivor);
         _ = inbox.GetContactAsync(s_organization, sourceId, Arg.Any<CancellationToken>()).Returns(new ContactProfile { Id = sourceId, DisplayName = "Gone" });
-        _ = inbox.GetRowsAsync(s_organization, Arg.Any<MemberId>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+        _ = inbox.ListConversationSummariesAsync(s_organization, Arg.Any<MemberId>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
         _ = inbox.MergeContactsAsync(s_organization, Arg.Any<MemberId>(), survivorId, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(new MergeContactsOutcome(OpStatus.Ok, survivor, [], [sourceId], [deal]));
-        InboxService service = new(inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<InboxService>.Instance);
+        ContactService service = new(inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<ContactService>.Instance);
 
         Assert.Equal(OpStatus.Ok, await service.MergeContactsAsync(AdminCtx, survivorId, [sourceId]).ConfigureAwait(true));
 
@@ -332,7 +332,7 @@ public sealed class InboxServiceTests
             true,
             Arg.Any<Guid>(),
             Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await inbox.Received().GetRowsAsync(s_organization, MemberId.Empty, survivor.ConversationIds, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await inbox.Received().ListConversationSummariesAsync(s_organization, MemberId.Empty, survivor.ConversationIds, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -340,7 +340,7 @@ public sealed class InboxServiceTests
     {
         _ = await this.CreateAsync().ConfigureAwait(true);
         CapturingInboxLogger logger = new();
-        InboxService service = new(_inbox, _identity, _realtime, _deals, _realtime, _time, logger);
+        ContactService service = new(_inbox, _identity, _realtime, _deals, _realtime, _time, logger);
         (_, Guid target) = this.Seed([]);
         (_, Guid source) = this.Seed([]);
         Assert.Equal(OpStatus.Ok, await service.UpdateContactAsync(AdminCtx, source, "Nguyễn Thị Hương", "0912345678").ConfigureAwait(true));
@@ -363,7 +363,7 @@ public sealed class InboxServiceTests
     [InlineData("behind a merged id")]
     public async Task MergeContacts_WithAGroup_IsInvalidAndMovesNothing(string groupIs)
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (Guid keptConversation, Guid target) = this.Seed([]);
         (Guid directConversation, Guid direct) = this.Seed([]);
         (Guid groupConversation, Guid group) = this.Seed([], ChannelConversationKind.Group);
@@ -394,7 +394,7 @@ public sealed class InboxServiceTests
     [InlineData(true, false, true)]
     public async Task MergeContacts_ContactOutOfTheCallersSight_AnswersNotFoundAndMovesNothing(bool survivorSeen, bool firstSeen, bool secondSeen)
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid survivor) = this.Seed([(survivorSeen ? s_a1 : s_a2).Value]);
         (Guid first, Guid firstContact) = this.Seed([(firstSeen ? s_a1 : s_a2).Value]);
         (_, Guid secondContact) = this.Seed([(secondSeen ? s_a1 : s_a2).Value]);
@@ -411,7 +411,7 @@ public sealed class InboxServiceTests
     [InlineData(false)]
     public async Task MergeContacts_AssignerOrEveryContactVisible_Merges(bool assigner)
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         MemberId owner = assigner ? s_a2 : s_a1;
         (_, Guid survivor) = this.Seed([owner.Value]);
         (Guid moved, Guid source) = this.Seed([owner.Value]);
@@ -425,7 +425,7 @@ public sealed class InboxServiceTests
     [Fact]
     public async Task MergeContacts_ContactOfAnotherOrganization_AnswersNotFound()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         (_, Guid mine) = this.Seed([s_a1.Value]);
         Guid foreign = Guid.CreateVersion7();
         _inbox.SeedContact(new OrganizationId(Guid.CreateVersion7()), new ContactProfile { Id = foreign, DisplayName = "B" });
@@ -445,7 +445,7 @@ public sealed class InboxServiceTests
     private async Task<Guid> ContactOfAsync(Guid conversationId)
         => (await _store.GetConversationAsync(s_organization, conversationId).ConfigureAwait(false))!.ContactId;
 
-    private sealed class CapturingInboxLogger : Microsoft.Extensions.Logging.ILogger<InboxService>
+    private sealed class CapturingInboxLogger : Microsoft.Extensions.Logging.ILogger<ContactService>
     {
         public List<string> Messages { get; } = [];
 
@@ -516,7 +516,7 @@ public sealed class InboxServiceTests
         return (id, contact);
     }
 
-    private async Task<InboxService> CreateAsync()
+    private async Task<ContactService> CreateAsync()
     {
         if (_service is not null)
         {
@@ -538,7 +538,7 @@ public sealed class InboxServiceTests
             CreatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<InboxService>.Instance);
+        _service = new ContactService(_inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<ContactService>.Instance);
         return _service;
     }
 

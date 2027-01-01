@@ -181,7 +181,7 @@ public sealed class OmniContactLockOrderIntegrationTests : IAsyncLifetime
         Guid survivor = await this.HandAddedAsync().ConfigureAwait(true);
         Guid source = await this.HandAddedAsync().ConfigureAwait(true);
         PostgresFollowUpStore followUps = new(_runtime!);
-        PostgresInboxQueryStore inbox = new(_runtime!);
+        PostgresInboxStore inbox = new(_runtime!);
         FollowUpWrite set = await followUps.SetForContactAsync(_organization, source, this.Draft(Guid.Empty), new MemberId(_member), s_sent).ConfigureAwait(true);
 
         using NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);

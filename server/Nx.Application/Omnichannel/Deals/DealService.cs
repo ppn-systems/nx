@@ -41,7 +41,7 @@ public sealed class DealService : IDealService
     private readonly IDealStore _deals;
     private readonly IDealStageStore _stages;
     private readonly IDealPipelineStore _pipelines;
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IDealRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
@@ -52,7 +52,7 @@ public sealed class DealService : IDealService
         IDealStore deals,
         IDealStageStore stages,
         IDealPipelineStore pipelines,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IDealRealtimeNotifier realtime,
         TimeProvider time,

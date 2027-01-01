@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 
 namespace Nx.Application.Omnichannel.Inbox;
 
-/// <summary>Log definitions for the inbox service: ids and counts only, never search text, names or phone numbers.</summary>
-internal static class InboxLogging
+/// <summary>Log definitions for the contact service: ids and counts only, never search text, names or phone numbers.</summary>
+internal static class ContactLogging
 {
     private static readonly Action<ILogger, Guid, Guid, Exception?> s_contactUpdated = LoggerMessage.Define<Guid, Guid>(
         LogLevel.Information,

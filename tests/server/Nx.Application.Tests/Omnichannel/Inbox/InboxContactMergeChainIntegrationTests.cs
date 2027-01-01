@@ -25,7 +25,7 @@ public sealed class InboxContactMergeChainIntegrationTests : IAsyncLifetime
 
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
-    private PostgresInboxQueryStore? _query;
+    private PostgresInboxStore? _query;
 
     public async Task InitializeAsync()
     {
@@ -52,7 +52,7 @@ public sealed class InboxContactMergeChainIntegrationTests : IAsyncLifetime
             MaxPoolSize = 100,
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _query = new PostgresInboxQueryStore(_runtimeDataSource);
+        _query = new PostgresInboxStore(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()

@@ -49,7 +49,7 @@ public sealed class InboundEventProcessorTests
 
     private IContactRealtimeNotifier Contacts => (IContactRealtimeNotifier)this._realtime;
     private readonly IRoutingService _routing = Substitute.For<IRoutingService>();
-    private readonly IInboxQueryStore _inbox = Substitute.For<IInboxQueryStore>();
+    private readonly IInboxStore _inbox = Substitute.For<IInboxStore>();
     private readonly IInboundMessageFanOut _fanOut = Substitute.For<IInboundMessageFanOut>();
     private readonly Guid _conversationId = Guid.CreateVersion7();
 

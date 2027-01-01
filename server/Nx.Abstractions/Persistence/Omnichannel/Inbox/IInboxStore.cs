@@ -40,10 +40,10 @@ public sealed record UpdateContactOutcome(OpStatus Status, ContactProfile? Conta
 /// Read and write port for inbox rows, and the contact profile.
 /// Every operation is scoped by <see cref="OrganizationId"/> (fail-closed) and never logs phones.
 /// </summary>
-public interface IInboxQueryStore
+public interface IInboxStore
 {
     /// <summary>Gets inbox rows  for specific conversations; unknown ids are omitted.</summary>
-    Task<IReadOnlyList<ConversationSummary>> GetRowsAsync(
+    Task<IReadOnlyList<ConversationSummary>> ListConversationSummariesAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<Guid> conversationIds,

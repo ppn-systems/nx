@@ -18,10 +18,10 @@ using Nx.Domain.Omnichannel.Routing;
 namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>
-/// In-memory <see cref="IInboxQueryStore"/> over an <see cref="InMemoryOmnichannelStore"/> for service tests. It implements the
+/// In-memory <see cref="IInboxStore"/> over an <see cref="InMemoryOmnichannelStore"/> for service tests. It implements the
 /// contact and bulk-read behaviour faithfully; SQL semantics are covered by the PostgreSQL integration tests.
 /// </summary>
-public sealed class InMemoryInboxQueryStore : IInboxQueryStore
+public sealed class InMemoryInboxStore : IInboxStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly InMemoryOmnichannelStore _conversations;
@@ -31,8 +31,8 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
 
     private readonly InMemoryFollowUpStore? _followUps;
 
-    /// <summary>Initializes a new <see cref="InMemoryInboxQueryStore"/>; a merge moves the follow-ups of <paramref name="followUps"/>.</summary>
-    public InMemoryInboxQueryStore(InMemoryOmnichannelStore conversations, InMemoryFollowUpStore? followUps = null)
+    /// <summary>Initializes a new <see cref="InMemoryInboxStore"/>; a merge moves the follow-ups of <paramref name="followUps"/>.</summary>
+    public InMemoryInboxStore(InMemoryOmnichannelStore conversations, InMemoryFollowUpStore? followUps = null)
     {
         _followUps = followUps;
         ArgumentNullException.ThrowIfNull(conversations);
@@ -45,7 +45,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     /// <summary>Gets the ids of the last visibility query.</summary>
     public IReadOnlyList<Guid>? LastVisibleProbeIds { get; private set; }
 
-    /// <summary>Gets how many batch row reads (<see cref="GetRowsAsync"/>) were issued.</summary>
+    /// <summary>Gets how many batch row reads (<see cref="ListConversationSummariesAsync"/>) were issued.</summary>
     public int RowQueries { get; private set; }
 
     /// <summary>Gets the ids of the last batch row read.</summary>
@@ -103,7 +103,7 @@ public sealed class InMemoryInboxQueryStore : IInboxQueryStore
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationSummary>> GetRowsAsync(
+    public async Task<IReadOnlyList<ConversationSummary>> ListConversationSummariesAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<Guid> conversationIds,

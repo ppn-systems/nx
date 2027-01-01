@@ -20,7 +20,7 @@ namespace Nx.Application.Omnichannel.Accounts;
 
 /// <summary>
 /// Appoints the single manager of a channel account. The appointment grants no permission node: it is a per-account
-/// exception evaluated by <c>ConversationWorkflowService</c>. The organization always comes from the <see cref="RequestContext"/>.
+/// exception evaluated by <c>ConversationAssignmentService</c>. The organization always comes from the <see cref="RequestContext"/>.
 /// </summary>
 public sealed class ChannelAccountManagerService : IChannelAccountManagerService
 {

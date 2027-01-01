@@ -48,7 +48,7 @@ public sealed class TagServiceVisibilityBatchTests
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryRoutingStore _routing;
     private readonly InMemoryTagStore _tags;
-    private readonly InMemoryInboxQueryStore _inbox;
+    private readonly InMemoryInboxStore _inbox;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
 
     private TagService? _service;
@@ -57,7 +57,7 @@ public sealed class TagServiceVisibilityBatchTests
     {
         _routing = new InMemoryRoutingStore(_store, _time);
         _tags = new InMemoryTagStore(_store);
-        _inbox = new InMemoryInboxQueryStore(_store);
+        _inbox = new InMemoryInboxStore(_store);
     }
 
     private static RequestContext AdminCtx => Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);

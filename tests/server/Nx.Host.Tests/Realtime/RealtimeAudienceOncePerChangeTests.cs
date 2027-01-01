@@ -55,7 +55,7 @@ public sealed class RealtimeAudienceOncePerChangeTests
         _ = messages.GetMessageBySeqAsync(_organization, conversationId, 1, Arg.Any<CancellationToken>()).Returns(this.Message(conversationId));
         RealtimeCollaborators realtime = this.Collaborators(new AudienceResolver(_conversations, _routing));
         InboundMessageFanOut fanOut = new(
-            _conversations, messages, realtime.Conversations, realtime.Contacts, Substitute.For<IDealRealtimeNotifier>(), NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
+            _conversations, messages, realtime.Conversations, realtime.Contacts, Substitute.For<IDealRealtimeNotifier>(), NullLogger.Instance, Substitute.For<IRoutingService>(), Substitute.For<IInboxStore>());
 
         await fanOut.PublishCommittedAsync(
             _organization,

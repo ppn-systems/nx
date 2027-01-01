@@ -44,7 +44,7 @@ internal static class ConversationSummaryPublishing
     /// <paramref name="conversationIds"/> (each id once); ids without a row are skipped.
     /// </summary>
     internal static async Task<IReadOnlyList<ConversationSummary>> ReadInOrderAsync(
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         OrganizationId organizationId,
         IReadOnlyList<Guid> conversationIds,
         CancellationToken ct)
@@ -55,7 +55,7 @@ internal static class ConversationSummaryPublishing
         }
 
         IReadOnlyList<ConversationSummary> rows = await inbox
-            .GetRowsAsync(organizationId, MemberId.Empty, conversationIds, ct)
+            .ListConversationSummariesAsync(organizationId, MemberId.Empty, conversationIds, ct)
             .ConfigureAwait(false);
         Dictionary<Guid, ConversationSummary> byId = new(rows.Count);
         for (int i = 0; i < rows.Count; i++)

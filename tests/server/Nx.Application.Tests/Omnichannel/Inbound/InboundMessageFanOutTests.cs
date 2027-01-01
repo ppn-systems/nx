@@ -46,7 +46,7 @@ public sealed class InboundMessageFanOutTests
 
     private IContactRealtimeNotifier Contacts => (IContactRealtimeNotifier)this._realtime;
     private readonly IRoutingService _routing = Substitute.For<IRoutingService>();
-    private readonly IInboxQueryStore _inbox = Substitute.For<IInboxQueryStore>();
+    private readonly IInboxStore _inbox = Substitute.For<IInboxStore>();
     private readonly CapturingLogger _logger = new();
     private ContactProfile _contact = null!;
 
@@ -149,7 +149,7 @@ public sealed class InboundMessageFanOutTests
             _ = this._realtime.PublishMessageAndConversationAsync(this._organization, Arg.Any<ChannelMessageRecord>(), Arg.Any<ConversationSummary>(), Arg.Any<CancellationToken>());
             _ = this._conversations.GetConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>());
             _ = this._inbox.GetContactAsync(this._organization, this._contact.Id, Arg.Any<CancellationToken>());
-            _ = this._inbox.GetRowsAsync(this._organization, MemberId.Empty, this._contact.ConversationIds, Arg.Any<CancellationToken>());
+            _ = this._inbox.ListConversationSummariesAsync(this._organization, MemberId.Empty, this._contact.ConversationIds, Arg.Any<CancellationToken>());
             _ = this.Contacts.PublishChannelContactChangedAsync(this._organization, this._contact, Arg.Any<IReadOnlyList<ConversationSummary>>(), Arg.Any<CancellationToken>());
         });
     }
@@ -398,7 +398,7 @@ public sealed class InboundMessageFanOutTests
         _ = this._conversations.GetConversationAsync(this._organization, this._conversationId, Arg.Any<CancellationToken>()).Returns(conversation);
         _ = this._inbox.GetContactAsync(this._organization, contactId, Arg.Any<CancellationToken>()).Returns(this._contact);
         _ = this._inbox
-            .GetRowsAsync(this._organization, MemberId.Empty, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+            .ListConversationSummariesAsync(this._organization, MemberId.Empty, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([new ConversationSummary { Conversation = conversation }]);
         return new ApplyInboundResult(true, this._conversationId, 7, messageId, InboundPlacement.Appended, contactChanged, kind);
     }

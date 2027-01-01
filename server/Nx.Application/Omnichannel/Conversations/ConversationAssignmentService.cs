@@ -19,8 +19,8 @@ using Nx.Domain.Omnichannel.Conversations;
 
 namespace Nx.Application.Omnichannel.Conversations;
 
-/// <summary>Omnichannel conversation workflow service: assignees and state. Permissions are re-checked for every operation.</summary>
-public sealed class ConversationWorkflowService : IConversationWorkflowService
+/// <summary>Omnichannel conversation assignment: who is in charge of a conversation. Permissions are re-checked for every operation.</summary>
+public sealed class ConversationAssignmentService : IConversationAssignmentService
 {
     private const int MaxAssignees = 20;
 
@@ -30,8 +30,8 @@ public sealed class ConversationWorkflowService : IConversationWorkflowService
     private readonly CallerAccessGuard _guard;
     private readonly ConversationEventPublisher _publisher;
 
-    /// <summary>Initializes a new <see cref="ConversationWorkflowService"/>.</summary>
-    public ConversationWorkflowService(
+    /// <summary>Initializes a new <see cref="ConversationAssignmentService"/>.</summary>
+    public ConversationAssignmentService(
         IConversationStore conversations,
         IChannelAccountStore accounts,
         IMemberDirectoryReader memberDirectory,

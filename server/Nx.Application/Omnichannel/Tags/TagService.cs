@@ -46,7 +46,7 @@ public sealed class TagService : ITagService
     public const int MaxTagsPerConversation = 50;
 
     private readonly ITagStore _tags;
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IConversationRealtimeNotifier _realtime;
     private readonly ICatalogRealtimeNotifier _catalogs;
@@ -56,7 +56,7 @@ public sealed class TagService : ITagService
     /// <summary>Initializes a new <see cref="TagService"/>.</summary>
     public TagService(
         ITagStore tags,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IConversationRealtimeNotifier realtime,
         ICatalogRealtimeNotifier catalogs,

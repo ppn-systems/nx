@@ -30,7 +30,7 @@ namespace Nx.Application.Omnichannel.Customers;
 public sealed partial class CustomerBookService : ICustomerBookService
 {
     private readonly ICustomerBookStore _book;
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly TimeProvider _time;
     private readonly IIdentityAuditWriter _audit;
@@ -38,7 +38,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     /// <summary>Initializes a new <see cref="CustomerBookService"/>.</summary>
     public CustomerBookService(
         ICustomerBookStore book,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IIdentityAuditWriter audit,
         TimeProvider time)
@@ -198,7 +198,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
         string name = (displayName ?? string.Empty).Trim();
         string rawPhone = (phone ?? string.Empty).Trim();
         if (name.Length == 0
-            || name.Length > InboxService.MaxDisplayNameLength
+            || name.Length > ContactService.MaxDisplayNameLength
             || rawPhone.Length > IdentityValidationPolicy.MaxPhoneNumberLength
             || !TryReadDetails(input, 0, out CustomerDetails? details))
         {

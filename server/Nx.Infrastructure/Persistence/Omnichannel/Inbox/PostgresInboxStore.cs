@@ -24,25 +24,25 @@ using Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
 namespace Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IInboxQueryStore"/>: static parameterized statements running under forced
+/// PostgreSQL implementation of <see cref="IInboxStore"/>: static parameterized statements running under forced
 /// row-level security.
 /// </summary>
-public sealed class PostgresInboxQueryStore : IInboxQueryStore
+public sealed class PostgresInboxStore : IInboxStore
 {
     private const int MaxVisibilityIds = 100;
     private const int MaxMergeAttempts = 4;
 
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresInboxQueryStore"/>.</summary>
-    public PostgresInboxQueryStore(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresInboxStore"/>.</summary>
+    public PostgresInboxStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<ConversationSummary>> GetRowsAsync(
+    public async Task<IReadOnlyList<ConversationSummary>> ListConversationSummariesAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<Guid> conversationIds,
@@ -57,7 +57,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxQuerySql.GetEventRows : InboxQuerySql.GetRows);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxSql.GetEventRows : InboxSql.GetRows);
             Add(first, organizationId.Value);
             if (!memberId.IsEmpty)
             {
@@ -87,7 +87,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.ListVisibleConversationIds);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxSql.ListVisibleConversationIds);
             Add(first, organizationId.Value);
             Add(first, memberId.Value);
             Add(first, applyVisibility);
@@ -113,7 +113,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.GetContactProfile);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxSql.GetContactProfile);
             Add(first, organizationId.Value);
             Add(first, contactId);
 
@@ -142,7 +142,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         OrganizationDbSession session = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxQuerySql.ListPhoneDuplicates);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(InboxSql.ListPhoneDuplicates);
             Add(first, organizationId.Value);
             Add(first, memberId.Value);
             Add(first, applyVisibility);
@@ -182,7 +182,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         {
             // The update waits for a merge that holds the row and then judges the row the merge left.
             int written;
-            using (NpgsqlCommand update = new(InboxQuerySql.UpdateContact, session.Connection, session.Transaction))
+            using (NpgsqlCommand update = new(InboxSql.UpdateContact, session.Connection, session.Transaction))
             {
                 Add(update, organizationId.Value);
                 Add(update, contactId);
@@ -256,7 +256,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 _ = plan.Add(plannedRoot.Value);
             }
 
-            HashSet<Guid> lockedConversations = [.. await ReadIdsAsync(session, InboxQuerySql.LockConversationsForMerge, organizationId, [.. planned.Values.Distinct()], ct).ConfigureAwait(false)];
+            HashSet<Guid> lockedConversations = [.. await ReadIdsAsync(session, InboxSql.LockConversationsForMerge, organizationId, [.. planned.Values.Distinct()], ct).ConfigureAwait(false)];
 
             (int locked, HashSet<Guid> erased) = await LockAsync(session, organizationId, [.. plan], ct).ConfigureAwait(false);
             if (locked != plan.Count)
@@ -327,7 +327,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
             }
 
             List<Guid> movedConversations = [];
-            using (NpgsqlCommand move = new(InboxQuerySql.MoveSourcesToSurvivor, session.Connection, session.Transaction))
+            using (NpgsqlCommand move = new(InboxSql.MoveSourcesToSurvivor, session.Connection, session.Transaction))
             {
                 Add(move, organizationId.Value);
                 Add(move, sourceRoots);
@@ -345,7 +345,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 }
             }
 
-            using (NpgsqlCommand phone = new(InboxQuerySql.FillSurvivorPhone, session.Connection, session.Transaction))
+            using (NpgsqlCommand phone = new(InboxSql.FillSurvivorPhone, session.Connection, session.Transaction))
             {
                 Add(phone, organizationId.Value);
                 Add(phone, sourceRoots);
@@ -354,7 +354,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 _ = await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            using (NpgsqlCommand details = new(InboxQuerySql.FillSurvivorDetails, session.Connection, session.Transaction))
+            using (NpgsqlCommand details = new(InboxSql.FillSurvivorDetails, session.Connection, session.Transaction))
             {
                 Add(details, organizationId.Value);
                 Add(details, sourceRoots);
@@ -363,7 +363,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
                 _ = await details.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            using (NpgsqlCommand mark = new(InboxQuerySql.MarkContactsMerged, session.Connection, session.Transaction))
+            using (NpgsqlCommand mark = new(InboxSql.MarkContactsMerged, session.Connection, session.Transaction))
             {
                 Add(mark, organizationId.Value);
                 Add(mark, sourceRoots);
@@ -411,7 +411,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
     {
         int count = 0;
         HashSet<Guid> erased = [];
-        using NpgsqlCommand cmd = new(InboxQuerySql.LockContactsForMerge, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboxSql.LockContactsForMerge, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, ids);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -436,7 +436,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         Guid[] contactIds,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(InboxQuerySql.ListConversationsOfContacts, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboxSql.ListConversationsOfContacts, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, contactIds);
         List<Guid> ids = [];
@@ -494,7 +494,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
 
     private static async Task<bool> IsMergedAsync(OrganizationDbSession session, OrganizationId organizationId, Guid contactId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(InboxQuerySql.IsContactMerged, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboxSql.IsContactMerged, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, contactId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
@@ -506,7 +506,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         Guid[] contactIds,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(InboxQuerySql.ResolveContacts, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboxSql.ResolveContacts, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, contactIds);
         Dictionary<Guid, Guid> roots = [];
@@ -528,7 +528,7 @@ public sealed class PostgresInboxQueryStore : IInboxQueryStore
         Guid contactId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = new(InboxQuerySql.GetContactProfile, session.Connection, session.Transaction);
+        using NpgsqlCommand cmd = new(InboxSql.GetContactProfile, session.Connection, session.Transaction);
         Add(cmd, organizationId.Value);
         Add(cmd, contactId);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);

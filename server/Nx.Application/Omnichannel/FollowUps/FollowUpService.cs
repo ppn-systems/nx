@@ -39,7 +39,7 @@ public sealed class FollowUpService : IFollowUpService
         "Follow-up publish failed OrganizationId={OrganizationId}, ContactId={ContactId}.");
 
     private readonly IFollowUpStore _followUps;
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
     private readonly IConversationStore _conversations;
     private readonly IMemberDirectoryReader _members;
     private readonly IMemberPermissionResolver _permissions;
@@ -50,7 +50,7 @@ public sealed class FollowUpService : IFollowUpService
     /// <summary>Initializes a new <see cref="FollowUpService"/>.</summary>
     public FollowUpService(
         IFollowUpStore followUps,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IConversationStore conversations,
         IMemberDirectoryReader members,
         IMemberPermissionResolver permissions,
@@ -346,7 +346,7 @@ public sealed class FollowUpService : IFollowUpService
         EffectivePermissionSet permissions,
         CancellationToken ct)
     {
-        IReadOnlyList<ConversationSummary> rows = await _inbox.GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct).ConfigureAwait(false);
+        IReadOnlyList<ConversationSummary> rows = await _inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct).ConfigureAwait(false);
         List<ConversationSummary> direct = [.. rows
             .Where(static r => r.Conversation.Kind == ChannelConversationKind.Direct)
             .OrderByDescending(static r => r.Conversation.LastMessageAt ?? DateTimeOffset.MinValue)
@@ -392,7 +392,7 @@ public sealed class FollowUpService : IFollowUpService
         IReadOnlyList<Guid> visible = await ConversationAccess
             .ListVisibleAsync(_inbox, organizationId, member, contact.ConversationIds, firstFound: false, ct)
             .ConfigureAwait(false);
-        IReadOnlyList<ConversationSummary> rows = await _inbox.GetRowsAsync(organizationId, MemberId.Empty, visible, ct).ConfigureAwait(false);
+        IReadOnlyList<ConversationSummary> rows = await _inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, visible, ct).ConfigureAwait(false);
         ConversationSummary? latest = rows
             .Where(static r => r.Conversation.Kind == ChannelConversationKind.Direct)
             .OrderByDescending(static r => r.Conversation.LastMessageAt ?? DateTimeOffset.MinValue)
@@ -413,7 +413,7 @@ public sealed class FollowUpService : IFollowUpService
             ContactProfile? contact = await _inbox.GetContactAsync(organizationId, write.ContactId, CancellationToken.None).ConfigureAwait(false);
             IReadOnlyList<ConversationSummary> rows = contact is null
                 ? []
-                : await _inbox.GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, CancellationToken.None).ConfigureAwait(false);
+                : await _inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, contact.ConversationIds, CancellationToken.None).ConfigureAwait(false);
             await _realtime
                 .PublishFollowUpChangedAsync(organizationId, write.ContactId, write.Open, rows, contact?.CreatedByMemberId ?? Guid.Empty, CancellationToken.None).ConfigureAwait(false);
         }

@@ -50,7 +50,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
     private PostgresAgentAvailabilityStore _availability = null!;
     private PostgresAutoAssignStore _autoAssign = null!;
     private PostgresRoutingQueueStore _queue = null!;
-    private PostgresInboxQueryStore _inbox = null!;
+    private PostgresInboxStore _inbox = null!;
     private PostgresQuickReplyStore _quickReplies = null!;
     private PostgresTagStore _tags = null!;
     private PostgresStorageObjectStore _storage = null!;
@@ -90,7 +90,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         _availability = new PostgresAgentAvailabilityStore(_relayed);
         _autoAssign = new PostgresAutoAssignStore(_relayed);
         _queue = new PostgresRoutingQueueStore(_relayed);
-        _inbox = new PostgresInboxQueryStore(_relayed);
+        _inbox = new PostgresInboxStore(_relayed);
         _quickReplies = new PostgresQuickReplyStore(_relayed);
         _tags = new PostgresTagStore(_relayed);
         _storage = new PostgresStorageObjectStore(_relayed);
@@ -190,7 +190,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
             _ = p.AddWithValue(ids);
         }
 
-        await this.AssertSavesOneTurnAsync(InboxQuerySql.GetRows, Bind, commit: false, () => _inbox.GetRowsAsync(_organizationA, _memberA, ids)).ConfigureAwait(true);
+        await this.AssertSavesOneTurnAsync(InboxSql.GetRows, Bind, commit: false, () => _inbox.ListConversationSummariesAsync(_organizationA, _memberA, ids)).ConfigureAwait(true);
     }
 
     [Fact]
@@ -295,7 +295,7 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
 
     [Fact]
     public async Task GetRows_OtherOrganization_ReturnsEmpty()
-        => Assert.Empty(await _inbox.GetRowsAsync(_organizationB, MemberId.NewVersion7(), [_conversation]).ConfigureAwait(true));
+        => Assert.Empty(await _inbox.ListConversationSummariesAsync(_organizationB, MemberId.NewVersion7(), [_conversation]).ConfigureAwait(true));
 
     [Fact]
     public async Task GetMediaObject_OtherOrganization_ReturnsNull()

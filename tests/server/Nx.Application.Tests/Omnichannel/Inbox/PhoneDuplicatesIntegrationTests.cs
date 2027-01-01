@@ -37,7 +37,7 @@ public sealed class PhoneDuplicatesIntegrationTests : IAsyncLifetime
 
     private NpgsqlDataSource? _admin;
     private NpgsqlDataSource? _runtime;
-    private PostgresInboxQueryStore? _store;
+    private PostgresInboxStore? _store;
     private int _threads;
 
     public async Task InitializeAsync()
@@ -59,7 +59,7 @@ public sealed class PhoneDuplicatesIntegrationTests : IAsyncLifetime
 
         NpgsqlConnectionStringBuilder runtime = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
         _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        _store = new PostgresInboxQueryStore(_runtime);
+        _store = new PostgresInboxStore(_runtime);
     }
 
     public async Task DisposeAsync()
@@ -107,7 +107,7 @@ public sealed class PhoneDuplicatesIntegrationTests : IAsyncLifetime
         Guid ofB = await this.SeedContactAsync(b, "B một").ConfigureAwait(true);
         Guid otherOfB = await this.SeedContactAsync(b, "B hai").ConfigureAwait(true);
 
-        foreach (PostgresInboxQueryStore store in new[] { _store!, new PostgresInboxQueryStore(_admin!) })
+        foreach (PostgresInboxStore store in new[] { _store!, new PostgresInboxStore(_admin!) })
         {
             Assert.Equal([otherOfA], await IdsAsync(store, a, ofA).ConfigureAwait(true));
             Assert.Equal([otherOfB], await IdsAsync(store, b, ofB).ConfigureAwait(true));
@@ -196,7 +196,7 @@ public sealed class PhoneDuplicatesIntegrationTests : IAsyncLifetime
         Assert.Equal(newestFirst.Take(10), await IdsAsync(_store!, tenant, asked).ConfigureAwait(true));
     }
 
-    private static async Task<Guid[]> IdsAsync(PostgresInboxQueryStore store, Tenant tenant, Guid contact)
+    private static async Task<Guid[]> IdsAsync(PostgresInboxStore store, Tenant tenant, Guid contact)
         => [.. (await store.ListPhoneDuplicatesAsync(tenant.Id, new MemberId(tenant.Member), false, contact, 10).ConfigureAwait(false)).Select(static d => d.ContactId)];
 
     private Task<IReadOnlyList<PhoneDuplicate>> ListAsync(Tenant tenant, Guid contact)

@@ -223,7 +223,7 @@ public sealed class OmnichannelEventRelayParallelTests
             Substitute.For<IConversationRealtimeNotifier>(),
             Substitute.For<IChannelAccountRealtimeNotifier>(),
             _markers,
-            Substitute.For<IInboxQueryStore>(),
+            Substitute.For<IInboxStore>(),
             Substitute.For<IContactRealtimeNotifier>(),
             _log, Substitute.For<IOmniPollActionStore>(),
             new FakeTimeProvider());

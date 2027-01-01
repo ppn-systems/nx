@@ -34,7 +34,7 @@ using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel.Inbox;
 
-public sealed class InboxServiceVisibilityBatchTests
+public sealed class ContactServiceVisibilityBatchTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
     private static readonly MemberId s_admin = new(Guid.Parse("01930000-0000-7000-8000-00000000f100"));
@@ -46,16 +46,16 @@ public sealed class InboxServiceVisibilityBatchTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryRoutingStore _routing;
-    private readonly InMemoryInboxQueryStore _inbox;
+    private readonly InMemoryInboxStore _inbox;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
     private readonly IDealRealtimeNotifier _deals = Substitute.For<IDealRealtimeNotifier>();
 
-    private InboxService? _service;
+    private ContactService? _service;
 
-    public InboxServiceVisibilityBatchTests()
+    public ContactServiceVisibilityBatchTests()
     {
         _routing = new InMemoryRoutingStore(_store, _time);
-        _inbox = new InMemoryInboxQueryStore(_store);
+        _inbox = new InMemoryInboxStore(_store);
     }
 
     private static RequestContext AdminCtx => Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
@@ -65,7 +65,7 @@ public sealed class InboxServiceVisibilityBatchTests
     [Fact]
     public async Task GetContact_NonAssigner_VisibleViaAnyOfTheContactsConversations_UsesOneQuery()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         await this.SetModeAsync(VisibilityMode.AssignedOnly).ConfigureAwait(true);
         Guid contact = Guid.CreateVersion7();
         _ = this.Seed([s_a2.Value], contact);
@@ -86,7 +86,7 @@ public sealed class InboxServiceVisibilityBatchTests
     [Fact]
     public async Task GetContact_ContactWithoutConversations_NonAssigner_IsNotFound_WithoutQuery()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         Guid contact = Guid.CreateVersion7();
         _inbox.SeedContact(s_organization, new ContactProfile { Id = contact, DisplayName = "X" });
 
@@ -99,7 +99,7 @@ public sealed class InboxServiceVisibilityBatchTests
     [Fact]
     public async Task GetContact_Assigner_IsOk_WithoutQuery()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         await this.SetModeAsync(VisibilityMode.AssignedOnly).ConfigureAwait(true);
         Guid contact = Guid.CreateVersion7();
         _ = this.Seed([s_a2.Value], contact);
@@ -113,7 +113,7 @@ public sealed class InboxServiceVisibilityBatchTests
     [Fact]
     public async Task UpdateContact_NonAssigner_NotFoundWhenNoConversationVisible_OkWhenOneIs()
     {
-        InboxService service = await this.CreateAsync().ConfigureAwait(true);
+        ContactService service = await this.CreateAsync().ConfigureAwait(true);
         await this.SetModeAsync(VisibilityMode.AssignedOnly).ConfigureAwait(true);
         Guid contact = Guid.CreateVersion7();
         (Guid conversation, _) = this.Seed([s_a2.Value], contact);
@@ -179,7 +179,7 @@ public sealed class InboxServiceVisibilityBatchTests
         return (id, contact);
     }
 
-    private async Task<InboxService> CreateAsync(MemberId? managerMemberId = null)
+    private async Task<ContactService> CreateAsync(MemberId? managerMemberId = null)
     {
         if (_service is not null)
         {
@@ -202,7 +202,7 @@ public sealed class InboxServiceVisibilityBatchTests
             CreatedAt = _time.GetUtcNow(),
         });
 
-        _service = new InboxService(_inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<InboxService>.Instance);
+        _service = new ContactService(_inbox, _identity, _realtime, _deals, _realtime, _time, NullLogger<ContactService>.Instance);
         return _service;
     }
 

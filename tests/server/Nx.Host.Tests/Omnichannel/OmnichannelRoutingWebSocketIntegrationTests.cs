@@ -661,7 +661,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             _time,
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,
-            routing, Substitute.For<IInboxQueryStore>());
+            routing, Substitute.For<IInboxStore>());
         Assert.Equal(1, await worker.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(false));
 
         IReadOnlyList<ConversationSummary> all = await _omniStore.ListConversationsForMemberAsync(_organization, _owner, 100).ConfigureAwait(false);

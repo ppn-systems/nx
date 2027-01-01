@@ -24,12 +24,12 @@ namespace Nx.Handlers.Omnichannel;
 /// Search text and phone numbers are never logged.
 /// </summary>
 [PacketHandler("Nx.OmnichannelInbox")]
-public sealed class OmnichannelInboxHandlers
+public sealed class OmnichannelContactHandlers
 {
-    private readonly IInboxService _service;
+    private readonly IContactService _service;
     private readonly ConnectionRegistry _registry;
 
-    internal OmnichannelInboxHandlers(IInboxService service, ConnectionRegistry registry)
+    internal OmnichannelContactHandlers(IContactService service, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(registry);

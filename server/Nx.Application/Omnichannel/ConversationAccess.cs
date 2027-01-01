@@ -46,7 +46,7 @@ internal static class ConversationAccess
     /// rule inside a statement.
     /// </summary>
     public static async Task<bool> CanSeeContactAsync(
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         RequestContext context,
         ContactProfile profile,
         CancellationToken ct)
@@ -71,7 +71,7 @@ internal static class ConversationAccess
     /// up to the first chunk that holds one.
     /// </summary>
     public static async Task<IReadOnlyList<Guid>> ListVisibleAsync(
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<Guid> conversationIds,
@@ -79,9 +79,9 @@ internal static class ConversationAccess
         CancellationToken ct)
     {
         List<Guid> found = [];
-        for (int offset = 0; offset < conversationIds.Count && !(firstFound && found.Count > 0); offset += InboxService.MaxBulkConversations)
+        for (int offset = 0; offset < conversationIds.Count && !(firstFound && found.Count > 0); offset += ContactService.MaxBulkConversations)
         {
-            Guid[] chunk = [.. conversationIds.Skip(offset).Take(InboxService.MaxBulkConversations)];
+            Guid[] chunk = [.. conversationIds.Skip(offset).Take(ContactService.MaxBulkConversations)];
             found.AddRange(await inbox
                 .ListVisibleConversationIdsAsync(organizationId, memberId, applyVisibility: true, chunk, ct)
                 .ConfigureAwait(false));

@@ -215,7 +215,7 @@ internal static class OmnichannelComposition
         ConversationSyncService sync = new(stores.Conversations, stores.Messages, stores.GroupParticipants, guard);
         ConversationHistoryService history = new(stores.Messages, stores.Accounts, stores.Commands, guard, time);
         ChannelAccountManagerService accountManager = new(stores.Accounts, memberDirectory, guard, time, logger);
-        ConversationWorkflowService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
+        ConversationAssignmentService workflow = new(stores.Conversations, stores.Accounts, memberDirectory, guard, publisher);
         ConversationMarkerService markers = new(stores.Markers, stores.Conversations, stores.Accounts, guard, realtime, logger, time);
         MediaAccess mediaAccess = CreateMediaAccess(stores, routing);
         OutboundMessageService outbound = new(
@@ -286,7 +286,7 @@ internal static class OmnichannelComposition
     /// <summary>Creates the tag service.</summary>
     internal static TagService CreateTagService(
         ITagStore tags,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IConversationRealtimeNotifier realtime,
         ICatalogRealtimeNotifier catalogs,
@@ -310,7 +310,7 @@ internal static class OmnichannelComposition
         IDealStore deals,
         IDealStageStore stages,
         IDealPipelineStore pipelines,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IDealRealtimeNotifier realtime,
         TimeProvider time,
@@ -351,9 +351,9 @@ internal static class OmnichannelComposition
             loggerFactory.CreateLogger<QuickReplyService>());
     }
 
-    /// <summary>Creates the inbox service.</summary>
-    internal static InboxService CreateInboxService(
-        IInboxQueryStore inbox,
+    /// <summary>Creates the contact service.</summary>
+    internal static ContactService CreateInboxService(
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IContactRealtimeNotifier realtime,
         IDealRealtimeNotifier deals,
@@ -363,21 +363,21 @@ internal static class OmnichannelComposition
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
-        return new InboxService(
+        return new ContactService(
             inbox,
             members,
             realtime,
             deals,
             followUps,
             time,
-            loggerFactory.CreateLogger<InboxService>());
+            loggerFactory.CreateLogger<ContactService>());
     }
 
     /// <summary>Creates the follow-up service.</summary>
     internal static FollowUpService CreateFollowUpService(
         OmnichannelStores stores,
         IFollowUpStore followUps,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IMemberPermissionResolver permissions,
         IFollowUpRealtimeNotifier realtime,

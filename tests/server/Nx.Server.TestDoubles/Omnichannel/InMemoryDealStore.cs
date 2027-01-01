@@ -26,13 +26,13 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly InMemoryOmnichannelStore _conversations;
-    private readonly InMemoryInboxQueryStore _inbox;
+    private readonly InMemoryInboxStore _inbox;
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), DealRecord> _deals = [];
     private readonly Dictionary<OrganizationId, List<DealStageRecord>> _stages = [];
     private readonly Dictionary<OrganizationId, List<DealPipelineRecord>> _pipelines = [];
 
     /// <summary>Initializes a new <see cref="InMemoryDealStore"/>.</summary>
-    public InMemoryDealStore(InMemoryOmnichannelStore conversations, InMemoryInboxQueryStore inbox)
+    public InMemoryDealStore(InMemoryOmnichannelStore conversations, InMemoryInboxStore inbox)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(inbox);

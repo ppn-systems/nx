@@ -193,7 +193,7 @@ internal static class HandlerRegistration
 
         if (services.OmnichannelInbox is { } omniInboxService)
         {
-            _ = builder.MapHandlers(() => new OmnichannelInboxHandlers(omniInboxService, registry));
+            _ = builder.MapHandlers(() => new OmnichannelContactHandlers(omniInboxService, registry));
         }
 
         if (services.OmnichannelFollowUps is { } followUpService)

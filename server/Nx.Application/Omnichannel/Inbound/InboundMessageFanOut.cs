@@ -40,7 +40,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
     private readonly IDealRealtimeNotifier _deals;
     private readonly ILogger _logger;
     private readonly IRoutingService _routing;
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
 
     /// <summary>Initializes a new <see cref="InboundMessageFanOut"/>.</summary>
     public InboundMessageFanOut(
@@ -51,7 +51,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         IDealRealtimeNotifier deals,
         ILogger logger,
         IRoutingService routing,
-        IInboxQueryStore inbox)
+        IInboxStore inbox)
     {
         ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(messages);
@@ -288,7 +288,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
             }
 
             IReadOnlyList<ConversationSummary> rows = await _inbox
-                .GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
+                .ListConversationSummariesAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
                 .ConfigureAwait(false);
             await _contacts.PublishChannelContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
         }

@@ -31,7 +31,7 @@ using Xunit;
 namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 [Trait("Category", "Integration")]
-public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
+public sealed class InboxStoreIntegrationTests : IAsyncLifetime
 {
     private static readonly MemberId s_m1 = MemberId.NewVersion7();
 
@@ -40,7 +40,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresOmnichannelTestStores? _stores;
-    private PostgresInboxQueryStore? _query;
+    private PostgresInboxStore? _query;
     private PostgresTagStore? _tags;
     private PostgresRoutingSettingsStore? _routing;
 
@@ -70,7 +70,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
         _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
-        _query = new PostgresInboxQueryStore(_runtimeDataSource);
+        _query = new PostgresInboxStore(_runtimeDataSource);
         _tags = new PostgresTagStore(_runtimeDataSource);
         _routing = new PostgresRoutingSettingsStore(_runtimeDataSource);
     }
@@ -98,12 +98,12 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Guid accountB = await this.NewAccountAsync(organizationB).ConfigureAwait(true);
         Guid ownConversation = await this.ReceiveAsync(organizationB, accountB, "tb", "ub", "Nguyễn B", "mb", "xin chào", At(0)).ConfigureAwait(true);
 
-        Assert.Equal(ownConversation, Assert.Single(await _query!.GetRowsAsync(organizationB, MemberId.Empty, [ownConversation, f.C1]).ConfigureAwait(true)).Conversation.Id);
+        Assert.Equal(ownConversation, Assert.Single(await _query!.ListConversationSummariesAsync(organizationB, MemberId.Empty, [ownConversation, f.C1]).ConfigureAwait(true)).Conversation.Id);
 
         Guid contactA = (await _stores!.Conversations.GetConversationAsync(f.Organization, f.C1).ConfigureAwait(true))!.ContactId;
         Assert.Null(await _query!.GetContactAsync(organizationB, contactA).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, (await _query.UpdateContactAsync(organizationB, contactA, "Hijack", "0912345678", At(9)).ConfigureAwait(true)).Status);
-        Assert.Empty(await _query.GetRowsAsync(organizationB, MemberId.Empty, [f.C1]).ConfigureAwait(true));
+        Assert.Empty(await _query.ListConversationSummariesAsync(organizationB, MemberId.Empty, [f.C1]).ConfigureAwait(true));
 
         ContactProfile untouched = (await _query.GetContactAsync(f.Organization, contactA).ConfigureAwait(true))!;
         Assert.Equal("Nguyễn Văn An", untouched.DisplayName);
@@ -204,11 +204,11 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         ContactProfile afterProvider = (await _query.GetContactAsync(organization, contact).ConfigureAwait(true))!;
         Assert.Equal("Anh An VIP", afterProvider.DisplayName);
         Assert.Equal("An Nguyen (Zalo)", await this.ProviderNameAsync(contact).ConfigureAwait(true));
-        Assert.Equal("Anh An VIP", (await _query.GetRowsAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
+        Assert.Equal("Anh An VIP", (await _query.ListConversationSummariesAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
 
         ContactProfile cleared = (await _query.UpdateContactAsync(organization, contact, null, null, At(3)).ConfigureAwait(true)).Contact!;
         Assert.Equal("An Nguyen (Zalo)", cleared.DisplayName);
-        Assert.Equal("An Nguyen (Zalo)", (await _query.GetRowsAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
+        Assert.Equal("An Nguyen (Zalo)", (await _query.ListConversationSummariesAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true))[0].ContactDisplayName);
     }
 
     [Fact]
@@ -290,12 +290,12 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
 
         ConversationSummary listed = Assert.Single(await _stores.Conversations.ListConversationsForMemberAsync(organization, s_m1, 10).ConfigureAwait(true));
         ConversationSummary own = (await _stores.Conversations.GetConversationSummaryAsync(organization, s_m1, conversation).ConfigureAwait(true))!;
-        ConversationSummary row = Assert.Single(await _query!.GetRowsAsync(organization, s_m1, [conversation]).ConfigureAwait(true));
+        ConversationSummary row = Assert.Single(await _query!.ListConversationSummariesAsync(organization, s_m1, [conversation]).ConfigureAwait(true));
         Assert.Equal((100, 100, 100), (listed.UnreadCount, own.UnreadCount, row.UnreadCount));
         Assert.Equal((1L, 1L, 1L), (listed.LastReadSeq, own.LastReadSeq, row.LastReadSeq));
 
         ConversationSummary single = (await _stores.Conversations.GetConversationSummaryAsync(organization, MemberId.Empty, conversation).ConfigureAwait(true))!;
-        ConversationSummary batch = Assert.Single(await _query.GetRowsAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true));
+        ConversationSummary batch = Assert.Single(await _query.ListConversationSummariesAsync(organization, MemberId.Empty, [conversation]).ConfigureAwait(true));
         foreach (ConversationSummary eventRow in new[] { single, batch })
         {
             Assert.Equal(0, eventRow.UnreadCount);
@@ -395,7 +395,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
 
         foreach (MemberId member in new[] { MemberId.Empty, s_m1 })
         {
-            IReadOnlyList<ConversationSummary> rows = await _query!.GetRowsAsync(f.Organization, member, ids).ConfigureAwait(true);
+            IReadOnlyList<ConversationSummary> rows = await _query!.ListConversationSummariesAsync(f.Organization, member, ids).ConfigureAwait(true);
             Assert.Equal(ids.Length, rows.Count);
             foreach (Guid id in ids)
             {
@@ -413,8 +413,8 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         }
 
         OrganizationId other = await this.SeedOrganizationAsync("rowsparity-other").ConfigureAwait(true);
-        Assert.Empty(await _query!.GetRowsAsync(other, MemberId.Empty, ids).ConfigureAwait(true));
-        Assert.Empty(await _query.GetRowsAsync(f.Organization, MemberId.Empty, [Guid.CreateVersion7()]).ConfigureAwait(true));
+        Assert.Empty(await _query!.ListConversationSummariesAsync(other, MemberId.Empty, ids).ConfigureAwait(true));
+        Assert.Empty(await _query.ListConversationSummariesAsync(f.Organization, MemberId.Empty, [Guid.CreateVersion7()]).ConfigureAwait(true));
     }
 
     [Fact]
@@ -426,7 +426,7 @@ public sealed class InboxQueryStoreIntegrationTests : IAsyncLifetime
         Guid zaloConversation = await this.ReceiveAsync(organization, zalo, "tz", "uz", "Lan Zalo", "mz", "xin chào", At(0)).ConfigureAwait(true);
         Guid messengerConversation = await this.ReceiveAsync(organization, messenger, "tm", "um", "Lan Messenger", "mm", "alo", At(1)).ConfigureAwait(true);
 
-        IReadOnlyList<ConversationSummary> rows = await _query!.GetRowsAsync(organization, MemberId.Empty, [zaloConversation, messengerConversation]).ConfigureAwait(true);
+        IReadOnlyList<ConversationSummary> rows = await _query!.ListConversationSummariesAsync(organization, MemberId.Empty, [zaloConversation, messengerConversation]).ConfigureAwait(true);
         Assert.Equal(ChannelKind.ZaloPersonal, rows.Single(r => r.Conversation.Id == zaloConversation).ChannelKind);
         Assert.Equal(ChannelKind.FacebookPage, rows.Single(r => r.Conversation.Id == messengerConversation).ChannelKind);
 

@@ -490,7 +490,7 @@ public sealed class DealPipelineStoreIntegrationTests : IAsyncLifetime
         DealRecord kept = (await this.Deals.OpenAsync(tenant.Id, survivor, Guid.Empty, second, manager, s_now).ConfigureAwait(true)).Deal!;
         DealRecord other = (await this.Deals.OpenAsync(tenant.Id, source, Guid.Empty, Guid.Empty, manager, s_now).ConfigureAwait(true)).Deal!;
 
-        MergeContactsOutcome outcome = await new PostgresInboxQueryStore(_runtime!)
+        MergeContactsOutcome outcome = await new PostgresInboxStore(_runtime!)
             .MergeContactsAsync(tenant.Id, new MemberId(tenant.Member), survivor, [source], s_now)
             .ConfigureAwait(true);
 

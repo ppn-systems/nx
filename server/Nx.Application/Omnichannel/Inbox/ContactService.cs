@@ -28,7 +28,7 @@ namespace Nx.Application.Omnichannel.Inbox;
 /// <c>omnichannel.conversation.read</c>; editing a contact needs <c>omnichannel.conversation.handle</c>; callers without
 /// <c>omnichannel.conversation.assign</c> only see what the inbox visibility mode allows. Phone numbers are never logged.
 /// </summary>
-public sealed class InboxService : IInboxService
+public sealed class ContactService : IContactService
 {
     /// <summary>Maximum conversations in one bulk mark-read.</summary>
     public const int MaxBulkConversations = 100;
@@ -44,23 +44,23 @@ public sealed class InboxService : IInboxService
         new EventId(2234, "ContactsMerged"),
         "Omnichannel contacts merged OrganizationId={OrganizationId}, SurvivorId={SurvivorId}, MergedCount={MergedCount}.");
 
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IContactRealtimeNotifier _realtime;
     private readonly IDealRealtimeNotifier _deals;
     private readonly IFollowUpRealtimeNotifier _followUps;
     private readonly TimeProvider _time;
-    private readonly ILogger<InboxService> _logger;
+    private readonly ILogger<ContactService> _logger;
 
-    /// <summary>Initializes a new <see cref="InboxService"/>.</summary>
-    public InboxService(
-        IInboxQueryStore inbox,
+    /// <summary>Initializes a new <see cref="ContactService"/>.</summary>
+    public ContactService(
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IContactRealtimeNotifier realtime,
         IDealRealtimeNotifier deals,
         IFollowUpRealtimeNotifier followUps,
         TimeProvider time,
-        ILogger<InboxService> logger)
+        ILogger<ContactService> logger)
     {
         ArgumentNullException.ThrowIfNull(inbox);
         ArgumentNullException.ThrowIfNull(members);
@@ -231,7 +231,7 @@ public sealed class InboxService : IInboxService
         {
             // A follow-up that moved or was cancelled changes the rows of the survivor's own conversations too.
             IReadOnlyList<ConversationSummary> rows = await _inbox
-                .GetRowsAsync(organizationId, MemberId.Empty, outcome.FollowUpsChanged ? survivor.ConversationIds : outcome.MovedConversationIds, ct)
+                .ListConversationSummariesAsync(organizationId, MemberId.Empty, outcome.FollowUpsChanged ? survivor.ConversationIds : outcome.MovedConversationIds, ct)
                 .ConfigureAwait(false);
             await _realtime.PublishChannelContactChangedAsync(organizationId, survivor, rows, ct).ConfigureAwait(false);
             if (outcome.FollowUpsChanged)
@@ -254,7 +254,7 @@ public sealed class InboxService : IInboxService
         try
         {
             IReadOnlyList<ConversationSummary> rows = await _inbox
-                .GetRowsAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct)
+                .ListConversationSummariesAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct)
                 .ConfigureAwait(false);
             await _realtime.PublishChannelContactChangedAsync(organizationId, profile, rows, ct).ConfigureAwait(false);
         }

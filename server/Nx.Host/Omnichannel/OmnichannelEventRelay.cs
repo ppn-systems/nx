@@ -84,7 +84,7 @@ internal sealed class OmnichannelEventRelay
     private readonly IConversationRealtimeNotifier _realtime;
     private readonly IChannelAccountRealtimeNotifier _accountEvents;
     private readonly IConversationMarkerStore _markers;
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
     private readonly IContactRealtimeNotifier _contacts;
     private readonly ILogger _logger;
     private readonly IOmniPollActionStore _pollActions;
@@ -99,7 +99,7 @@ internal sealed class OmnichannelEventRelay
         IConversationRealtimeNotifier realtime,
         IChannelAccountRealtimeNotifier accountEvents,
         IConversationMarkerStore markers,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IContactRealtimeNotifier contacts,
         ILogger logger,
         IOmniPollActionStore pollActions,
@@ -446,7 +446,7 @@ internal sealed class OmnichannelEventRelay
 
         await _realtime.PublishChannelFriendInviteChangedAsync(organizationId, message, ct).ConfigureAwait(false);
         IReadOnlyList<ConversationSummary> rows = await _inbox
-            .GetRowsAsync(organizationId, MemberId.Empty, [conversationId], ct)
+            .ListConversationSummariesAsync(organizationId, MemberId.Empty, [conversationId], ct)
             .ConfigureAwait(false);
         foreach (ConversationSummary row in rows)
         {
@@ -473,7 +473,7 @@ internal sealed class OmnichannelEventRelay
         }
 
         IReadOnlyList<ConversationSummary> rows = await _inbox
-            .GetRowsAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
+            .ListConversationSummariesAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct)
             .ConfigureAwait(false);
         await _contacts.PublishChannelContactChangedAsync(organizationId, contact, rows, ct).ConfigureAwait(false);
     }

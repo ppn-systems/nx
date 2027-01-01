@@ -378,7 +378,7 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
             _stores.Media,
             _stores.Conversations,
             _stores.Messages,
-            new IdleListener(), _realtime, _realtime, Substitute.For<IDealRealtimeNotifier>(), _time, s_sweepInterval, logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
+            new IdleListener(), _realtime, _realtime, Substitute.For<IDealRealtimeNotifier>(), _time, s_sweepInterval, logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxStore>());
 
     private async Task ExecAsync(string sql)
     {

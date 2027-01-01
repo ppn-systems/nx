@@ -63,7 +63,7 @@ public sealed class OmnichannelEventRelayQrLoginTests
             Substitute.For<IConversationRealtimeNotifier>(),
             events,
             Substitute.For<IConversationMarkerStore>(),
-            Substitute.For<IInboxQueryStore>(),
+            Substitute.For<IInboxStore>(),
             Substitute.For<IContactRealtimeNotifier>(),
             NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
 

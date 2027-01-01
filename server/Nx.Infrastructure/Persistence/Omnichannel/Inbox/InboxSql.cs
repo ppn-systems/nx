@@ -11,7 +11,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 /// statement is a compile-time constant: user input only ever travels as a parameter, and every statement is scoped by
 /// <c>organization_id</c>.
 /// </summary>
-internal static class InboxQuerySql
+internal static class InboxSql
 {
     // $1 organization, $2 member, $3 conversation ids.
     internal const string GetRows = $"""

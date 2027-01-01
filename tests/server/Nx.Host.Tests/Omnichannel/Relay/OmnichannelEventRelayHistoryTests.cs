@@ -99,7 +99,7 @@ public sealed class OmnichannelEventRelayHistoryTests
             this._realtime,
             this.AccountEvents,
             Substitute.For<IConversationMarkerStore>(),
-            Substitute.For<IInboxQueryStore>(),
+            Substitute.For<IInboxStore>(),
             Substitute.For<IContactRealtimeNotifier>(),
             NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
 

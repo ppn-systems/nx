@@ -25,7 +25,7 @@ public readonly record struct PhoneDuplicatesResult(OpStatus Status, IReadOnlyLi
 /// The contact profile and contact merge. Every operation re-checks permissions and conversation
 /// visibility server-side and never logs search text or phone numbers.
 /// </summary>
-public interface IInboxService
+public interface IContactService
 {
     /// <summary>
     /// The other contacts with the phone number of one contact: the caller needs what <see cref="GetContactAsync"/> needs for it
