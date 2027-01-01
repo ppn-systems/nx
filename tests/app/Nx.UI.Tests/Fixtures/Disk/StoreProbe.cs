@@ -79,7 +79,7 @@ internal static class StoreProbe
     private static extern ref StoreSource? Source(DiskLocalWorkspaceStore store);
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_queue")]
-    private static extern ref LocalStoreWorkQueue Queue(DiskLocalWorkspaceStore store);
+    private static extern ref LocalStoreRunner Queue(DiskLocalWorkspaceStore store);
 
     internal sealed class RowCounter
     {

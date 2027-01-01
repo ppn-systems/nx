@@ -79,7 +79,7 @@ public sealed class ChannelRoomStateBehaviourTests
     [InlineData(true)]
     public async Task LoadRooms_SyncFailsOrThrows_RoutesCachedOmnichannelRoomsToTheOmnichannelPath(bool conversationSyncThrows)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LoggedWorkspaceStore store = new() { OutlivesSessions = true };
         SessionHarness first = new(s_read, store: store);
         await using (first.ConfigureAwait(true))
         {

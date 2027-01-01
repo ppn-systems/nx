@@ -16,6 +16,8 @@ namespace Nx.UI.Tests.LocalStore;
 [Collection("Headless")]
 public sealed class LocalStoreDuplicateIdTests
 {
+    private const string ScopeKey = "0123456789abcdef";
+
     private static readonly int[] s_aa = [0, 0];
     private static readonly int[] s_aba = [0, 1, 0];
     private static readonly int[] s_aab = [0, 0, 1];

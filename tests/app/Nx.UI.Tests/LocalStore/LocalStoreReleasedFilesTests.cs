@@ -205,6 +205,7 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     private async Task<ILocalWorkspaceStore> OpenAsync()
         => this.Watch(await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_dir, "scope", "store-1"), _time).ConfigureAwait(true));
 
+    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "DisposeAsync disposes every store.")]
     private ILocalWorkspaceStore OpenInMemory() => this.Watch(MemoryStore.Open(ScopeKey, _time));
 
     private ILocalWorkspaceStore Watch(ILocalWorkspaceStore store)

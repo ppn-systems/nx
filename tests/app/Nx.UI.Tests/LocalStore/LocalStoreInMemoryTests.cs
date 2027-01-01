@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Nalix.Database;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage;
 using Nx.UI.Core.Storage.Abstractions;
@@ -82,9 +83,9 @@ public sealed class LocalStoreInMemoryTests
                 store.LoadMessagesAsync(s_room, 10),
                 store.GetHighestRoomSeqAsync(s_room),
                 store.UpsertMessagesAsync(s_room, rows),
-                store.UpdatePollAsync(s_room, s_message, new PollItem()),
+                store.UpdatePollAsync(s_room, s_message, new PollItem { Options = [], Counts = [] }),
                 store.UpdateChannelPollAsync(s_room, s_message, new ChannelPollItem()),
-                store.UpdateFriendInviteAsync(s_room, s_message, new ChannelFriendInviteItem()),
+                store.UpdateFriendInviteAsync(s_room, s_message, new ChannelFriendInviteItem(default, default, s_t0, null)),
                 store.UpsertPushedMessageAsync(s_room, rows[0]),
                 store.ApplyRoomSyncAsync(s_room, rows, replaceRoomMessages: true, new RoomRemovals(0, [])),
                 store.GetRoomSeqsAsync(s_room),
@@ -99,7 +100,7 @@ public sealed class LocalStoreInMemoryTests
                 store.LoadDraftsAsync(),
                 store.SaveDraftAsync(s_room, null),
                 store.LoadKeptMessagesAsync(),
-                store.SaveKeptMessageAsync(new KeptMessage(1, new ChatMessageItem { RoomId = s_room, ClientMessageId = s_message, SenderName = "An", Body = "m" })),
+                store.SaveKeptMessageAsync(new KeptMessage(new OutgoingMessage(s_room, s_message, "m"), message, 1)),
                 store.RemoveKeptMessageAsync(s_room, s_message),
                 store.LoadSavedAttachmentPathsAsync(),
                 store.SetSavedAttachmentPathAsync(s_message, "tep-gia"),

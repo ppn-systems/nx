@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,6 +40,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     private FakeRoomPresence? _presence;
     private readonly List<(Guid RoomId, long UpToRoomSeq)> _markedReadHistory = [];
     private readonly List<ConversationLabelItem> _labels = [];
+    [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "In memory; see DisposeAsync.")]
     private readonly DiskLocalWorkspaceStore _localStore = MemoryStore.Open();
     private string _password = string.Empty;
 
@@ -697,8 +699,8 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default)
         => _localStore.SetSavedAttachmentPathAsync(messageId, localPath, ct);
 
-    /// <inheritdoc />
-    public ValueTask DisposeAsync() => _localStore.DisposeAsync();
+    /// <summary>The store stays open: tests build a second view model on this session, and the shell may close after it.</summary>
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
     private void SeedData(DateTimeOffset now)
     {

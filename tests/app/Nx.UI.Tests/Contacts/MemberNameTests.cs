@@ -116,7 +116,7 @@ public sealed class MemberNameTests
     [Fact]
     public async Task OfflineStart_StoredPlaceholder_ShowsTheRememberedName_AlsoOfAMemberWhoLeft()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LoggedWorkspaceStore store = new() { OutlivesSessions = true };
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         SessionHarness earlier = new([], store: store);
         await using (earlier.ConfigureAwait(true))
@@ -422,7 +422,7 @@ public sealed class MemberNameTests
     [Fact]
     public async Task ErasedSender_ShowsTheErasedLabel_AndTheRememberedNameIsDropped()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LoggedWorkspaceStore store = new() { OutlivesSessions = true };
         await store.SaveMemberNamesAsync([new MemberNameEntry(s_lan, "Lan", false)]).ConfigureAwait(true);
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         SessionHarness h = new([], store: store);

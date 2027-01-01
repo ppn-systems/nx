@@ -74,7 +74,7 @@ public sealed class MemberNameErasureTests
     [InlineData(true)]
     public async Task MemberGoneFromTheListing_WithABlankOrMissingProfile_IsErasedOnScreenAndOnDisk(bool notFound)
     {
-        DiskLocalWorkspaceStore store = await RememberingLanAsync().ConfigureAwait(true);
+        LoggedWorkspaceStore store = await RememberingLanAsync().ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         ListingWithoutLan(h);
         _ = h.Socket.Members.GetMemberProfileAsync(s_lan, Arg.Any<CancellationToken>())
@@ -225,7 +225,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task CachedFetchedAndOpenMemberLists_ShowTheErasedLabel()
     {
-        DiskLocalWorkspaceStore store = await RememberingLanAsync().ConfigureAwait(true);
+        LoggedWorkspaceStore store = await RememberingLanAsync().ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         ListingWithoutLan(h);
         TaskCompletionSource<(OpStatus, MemberProfileSnapshot?)> profile = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -255,7 +255,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task ComposerQuoteAndSharedMedia_FollowTheName()
     {
-        DiskLocalWorkspaceStore store = await RememberingLanAsync(remember: false).ConfigureAwait(true);
+        LoggedWorkspaceStore store = await RememberingLanAsync(remember: false).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = h.Socket.Members.DirectoryPageAsync().Returns(directory.Task);
@@ -337,9 +337,9 @@ public sealed class MemberNameErasureTests
     }
 
     // A room with one stored message of Lan that carries a file, and its cached member list.
-    private static async Task<DiskLocalWorkspaceStore> RememberingLanAsync(bool remember = true)
+    private static async Task<LoggedWorkspaceStore> RememberingLanAsync(bool remember = true)
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LoggedWorkspaceStore store = new() { OutlivesSessions = true };
         await store.UpsertRoomAsync(new ConversationRoomItem
         {
             RoomId = s_room,

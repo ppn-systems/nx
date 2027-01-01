@@ -40,9 +40,12 @@ public sealed class CustomerCareSessionTests
         await using (f.ConfigureAwait(true))
         {
             ConversationSnapshot snapshot = ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA);
+            Func<ConversationRoomItem> raised = Raised(f);
+
             f.PushConversation(snapshot with { OpenDealStageId = s_stage, FollowUpDueAtUnixMs = Due });
 
-            ConversationRoomItem room = await RoomAsync(f).ConfigureAwait(true);
+            // The store gives neither value back, so the room is the one the screens are told of.
+            ConversationRoomItem room = raised();
 
             Assert.Equal(s_stage, room.OpenDealStageId);
             Assert.Equal(DateTimeOffset.FromUnixTimeMilliseconds(Due), room.TaskDueUtc);
@@ -283,7 +286,4 @@ public sealed class CustomerCareSessionTests
         f.Session.OmnichannelConversationChanged += room => last = room;
         return () => last!;
     }
-
-    private static async Task<ConversationRoomItem> RoomAsync(ChannelSessionFixture f)
-        => (await f.Session.LoadCachedRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == ChannelSessionFixture.RoomA);
 }

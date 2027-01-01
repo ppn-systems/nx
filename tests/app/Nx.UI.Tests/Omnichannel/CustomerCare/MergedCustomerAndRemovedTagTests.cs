@@ -171,7 +171,7 @@ public sealed class MergedCustomerAndRemovedTagTests
     }
 
     [Fact]
-    public async Task MergeFirstSeenByTheListAfterAStart_TakesTheStoredPhoneOffThePanel()
+    public async Task MergeFirstSeenByTheListAfterAStart_ShowsThePhoneOfTheNewContact()
     {
         DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(new ConversationRoomItem
@@ -181,7 +181,6 @@ public sealed class MergedCustomerAndRemovedTagTests
             Kind = ConversationKind.ExternalCustomer,
             Title = "Khách",
             ChannelContactId = s_old,
-            CustomerHandle = OldPhone,
         }).ConfigureAwait(true);
         Inbox h = Inbox.Create(store, tags: []);
         h.ListedContact = s_new;

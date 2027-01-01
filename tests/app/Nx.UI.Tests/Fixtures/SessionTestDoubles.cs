@@ -393,6 +393,9 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Action<string>? Sink { get; set; }
 
+    /// <summary>For a test of a second run: the store in memory stays open when a session closes it, as the store on disk keeps its rows.</summary>
+    public bool OutlivesSessions { get; init; }
+
     public event Action<ReleasedFiles>? FilesReleased
     {
         add => _inner.FilesReleased += value;
@@ -529,7 +532,7 @@ internal sealed class LoggedWorkspaceStore : ILocalWorkspaceStore
 
     public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default) => _inner.SetSavedAttachmentPathAsync(messageId, localPath, ct);
 
-    public ValueTask DisposeAsync() => _inner.DisposeAsync();
+    public ValueTask DisposeAsync() => this.OutlivesSessions ? ValueTask.CompletedTask : _inner.DisposeAsync();
 
     private sealed class HeldReplacement(IRoomListReplacement replacement, LoggedWorkspaceStore store) : IRoomListReplacement
     {

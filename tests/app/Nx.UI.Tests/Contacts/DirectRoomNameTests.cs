@@ -23,7 +23,6 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -252,7 +251,7 @@ public sealed class DirectRoomNameTests
     [Fact]
     public async Task ARestartWithoutAConnection_ShowsTheRememberedName()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LoggedWorkspaceStore store = new() { OutlivesSessions = true };
         Scene earlier = new(store);
         await using (earlier.ConfigureAwait(true))
         {
@@ -404,7 +403,7 @@ public sealed class DirectRoomNameTests
         private readonly SemaphoreSlim _changed = new(0);
         private WorkspaceViewModel? _vm;
 
-        public Scene(DiskLocalWorkspaceStore? store = null)
+        public Scene(ILocalWorkspaceStore? store = null)
         {
             this.Harness = new SessionHarness([], store: store);
             _ = this.Harness.Socket.Contacts.SyncContactsAsync(Arg.Any<CancellationToken>())

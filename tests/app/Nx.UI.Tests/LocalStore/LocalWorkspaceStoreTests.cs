@@ -111,9 +111,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
 
     [Fact]
     public async Task ReplacingTheRoomList_RemovesMissingRoomsAndCascadesMessagesMembersDraftsSyncState()
-    {
-        await Cascade(await this.OpenStoreAsync()).ConfigureAwait(true);
-    }
+        => await Cascade(await this.OpenStoreAsync()).ConfigureAwait(true);
 
     [Fact]
     public async Task UpsertMessagesAsync_IgnoresOlderModSeq_ReplacesNewerModSeq()
@@ -371,7 +369,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNull()
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = this.NewMemoryStore(time);
+        DiskLocalWorkspaceStore store = this.NewMemoryStore(time);
         Guid room = Guid.NewGuid();
         Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
 
@@ -384,7 +382,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull()
     {
-        ILocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
+        DiskLocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (0, 0), (0, 0)).ConfigureAwait(true);
         Assert.Equal(0L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
@@ -394,7 +392,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored()
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = this.NewMemoryStore(time);
+        DiskLocalWorkspaceStore store = this.NewMemoryStore(time);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (9, expired), (5, 0)).ConfigureAwait(true);
@@ -408,7 +406,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak()
     {
-        ILocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
+        DiskLocalWorkspaceStore store = this.NewMemoryStore(new FakeTimeProvider(s_t0));
         Guid a = Guid.NewGuid();
         Guid b = Guid.NewGuid();
         await SeedAsync(store, a, (4, 0)).ConfigureAwait(true);
@@ -420,7 +418,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages()
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = this.NewMemoryStore(time);
+        DiskLocalWorkspaceStore store = this.NewMemoryStore(time);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         Guid empty = Guid.NewGuid();

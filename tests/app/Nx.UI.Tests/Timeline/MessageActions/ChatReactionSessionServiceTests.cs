@@ -95,9 +95,9 @@ public sealed class ChatReactionSessionServiceTests
 
         IReadOnlyList<ReactionSummaryItem> chips = (await service.ToggleAsync(s_room, s_message, Like, CancellationToken.None).ConfigureAwait(true)).Reactions;
 
-        Assert.Equal(current, chips);
+        ReactionChips.AssertSame(current, chips);
         IReadOnlyList<ChatMessageItem> stored = await store.LoadMessagesAsync(s_room, 50).ConfigureAwait(true);
-        Assert.Equal(current, Assert.Single(stored).Reactions);
+        ReactionChips.AssertSame(current, Assert.Single(stored).Reactions);
     }
 
     [Fact]
