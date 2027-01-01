@@ -39,7 +39,8 @@
         </controls:KeptPart>
 
         <!-- Release Update Banner -->
-        <Border IsVisible="{Binding IsUpdateBannerVisible}"
+        <Border x:Name="UpdateBanner"
+                IsVisible="{Binding IsUpdateBannerVisible}"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Top"
                 Margin="16,14,16,0"
@@ -50,7 +51,8 @@
                 BorderThickness="1"
                 Padding="14,8"
                 BoxShadow="{DynamicResource Nx.ShadowFloat}">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <!-- The space is each button's margin: a hidden button leaves no gap. -->
+            <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Grid.Column="0"
                            Text="{Binding Updates.BannerMessage}"
                            FontSize="13"
@@ -63,6 +65,8 @@
                         AutomationProperties.Name="{Binding Updates.BannerActionLabel}"
                         Content="{Binding Updates.BannerActionLabel}"
                         Command="{Binding Updates.ExecuteBannerActionCommand}"
+                        IsVisible="{Binding Updates.IsBannerActionVisible}"
+                        Margin="10,0,0,0"
                         Padding="12,6"
                         CornerRadius="{DynamicResource Nx.RadiusMedium}"
                         FontWeight="SemiBold"
@@ -77,6 +81,7 @@
                         Background="Transparent"
                         BorderThickness="0"
                         Foreground="{DynamicResource Nx.TextSecondary}"
+                        Margin="10,0,0,0"
                         Padding="8,4" />
             </Grid>
         </Border>

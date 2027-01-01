@@ -19,7 +19,7 @@ public interface IAppUpdateService
     /// <summary>Checks the brand's release channel manifest for a newer version.</summary>
     Task CheckForUpdatesAsync(bool userInitiated, CancellationToken cancellationToken);
 
-    /// <summary>Downloads and verifies the available update package, or opens the verified download page on mobile.</summary>
+    /// <summary>Downloads and verifies the available update package; nothing where the app only tells of a new version.</summary>
     Task DownloadUpdateAsync(CancellationToken cancellationToken);
 
     /// <summary>Launches the staged installer to swap the application and restart it.</summary>

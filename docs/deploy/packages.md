@@ -180,6 +180,10 @@ Trên Windows (PowerShell):
 
 APK chỉ dành cho điện thoại ARM 64-bit, Android 7 trở lên. Ai xem được trang Release thì tải được file.
 
+### Điện thoại chỉ báo có bản mới
+
+Trên Android và iPhone, app chỉ báo số của phiên bản mới (banner và **Cài đặt**), không có nút, liên kết hay địa chỉ tải; thành viên tự cập nhật. App hỏi cùng manifest `<slug>-latest.json` như Windows và báo khi `version` trong đó cao hơn phiên bản của chính app (`-p:Version` lúc dựng; không truyền thì là `1.0.0`), manifest không cần có file cho điện thoại. Banner tắt được cho đến khi có phiên bản mới hơn; khi máy chủ từ chối app hoặc app thấp hơn `minimumSupportedVersion` thì không tắt được.
+
 ### Kiểm tra trước khi phát hành
 
 APK được trim và biên dịch sẵn (AOT) toàn bộ, theo cấu hình Release trong `app/Nx.Android/Nx.Android.csproj`, nên điện thoại không phải biên dịch khi mở app.

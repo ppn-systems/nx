@@ -13,7 +13,7 @@ using Nx.UI.Core.Updates.Abstractions;
 
 namespace Nx.UI.Core.Updates;
 
-/// <summary>The update check every platform shares; a head adds how it downloads and applies what was found.</summary>
+/// <summary>The update check every platform shares; a subclass adds how it downloads and applies what was found.</summary>
 public abstract class ManifestUpdateService : IAppUpdateService
 {
     // How long a press waits for the channel before it takes the release already offered.
@@ -62,6 +62,12 @@ public abstract class ManifestUpdateService : IAppUpdateService
     /// <summary>Whether this platform installs a downloaded release by itself.</summary>
     protected virtual bool CanAutoInstall => false;
 
+    /// <summary>
+    /// Whether this platform only tells that a newer version is out. It then needs no artifact, keeps an offered version
+    /// on screen while it checks again, and shows no reason for a failed check, which can name an address.
+    /// </summary>
+    protected virtual bool AnnouncesOnly => false;
+
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Update check failures must surface as status snapshots without crashing the client.")]
     public async Task CheckForUpdatesAsync(bool userInitiated, CancellationToken cancellationToken)
@@ -80,7 +86,8 @@ public abstract class ManifestUpdateService : IAppUpdateService
         }
 
         // A check in the background leaves an offered or downloaded release on screen.
-        bool mayReplace = userInitiated || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
+        bool mayReplace = (userInitiated && !this.AnnouncesOnly)
+            || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
         if (mayReplace)
         {
             bool started = false;
@@ -109,7 +116,7 @@ public abstract class ManifestUpdateService : IAppUpdateService
                     // Publish holds the lock here, so a wire mismatch reported while the check ran is seen.
                     AppUpdateSnapshot found = ReleaseDecision.Evaluate(
                         manifest,
-                        artifact,
+                        this.AnnouncesOnly || artifact is not null,
                         ClientBrand.BuildVersion,
                         _protocolMismatch,
                         this.CanAutoInstall);
@@ -165,7 +172,8 @@ public abstract class ManifestUpdateService : IAppUpdateService
                 AppUpdateStatus ended = !userInitiated ? AppUpdateStatus.Idle
                     : nothingPublished && !_protocolMismatch ? AppUpdateStatus.UpToDate
                     : AppUpdateStatus.Failed;
-                return previous with { Status = ended, ErrorMessage = ended == AppUpdateStatus.Failed ? failure : null };
+                string? reason = ended == AppUpdateStatus.Failed && !this.AnnouncesOnly ? failure : null;
+                return previous with { Status = ended, ErrorMessage = reason };
             });
         }
     }
@@ -209,24 +217,25 @@ public abstract class ManifestUpdateService : IAppUpdateService
     {
         ArgumentNullException.ThrowIfNull(download);
         bool started = false;
-        this.Publish(current =>
-        {
-            if (current.AvailableVersion is null || current.Status == AppUpdateStatus.Downloading)
-            {
-                return current;
-            }
-
-            started = true;
-            _presses++;
-            return current with { Status = AppUpdateStatus.Downloading, DownloadProgress = 0d, ErrorMessage = null };
-        });
-        if (!started)
-        {
-            return;
-        }
-
         try
         {
+            // Inside the try: publishing raises SnapshotChanged, and a subscriber can throw.
+            this.Publish(current =>
+            {
+                if (current.AvailableVersion is null || current.Status == AppUpdateStatus.Downloading)
+                {
+                    return current;
+                }
+
+                started = true;
+                _presses++;
+                return current with { Status = AppUpdateStatus.Downloading, DownloadProgress = 0d, ErrorMessage = null };
+            });
+            if (!started)
+            {
+                return;
+            }
+
             await this.AskForANewerOfferAsync(cancellationToken).ConfigureAwait(false);
             await download(cancellationToken).ConfigureAwait(false);
         }
@@ -234,6 +243,13 @@ public abstract class ManifestUpdateService : IAppUpdateService
         {
             this.Publish(current => current.Status == AppUpdateStatus.Downloading
                 ? current with { Status = AppUpdateStatus.Available, DownloadProgress = 0d }
+                : current);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            this.Publish(current => current.Status == AppUpdateStatus.Downloading
+                ? current with { Status = AppUpdateStatus.Failed, DownloadProgress = 0d, ErrorMessage = ex.Message }
                 : current);
             throw;
         }
@@ -327,7 +343,7 @@ public abstract class ManifestUpdateService : IAppUpdateService
 
             AppUpdateSnapshot found = ReleaseDecision.Evaluate(
                 manifest,
-                artifact,
+                isForThisDevice: true,
                 ClientBrand.BuildVersion,
                 _protocolMismatch,
                 this.CanAutoInstall);

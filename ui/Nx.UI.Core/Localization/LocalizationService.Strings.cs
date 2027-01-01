@@ -2506,14 +2506,14 @@ public sealed partial class LocalizationService
     /// <summary>Button label to install a downloaded update and restart.</summary>
     public string SettingsUpdateRestartButton => this.Get(nameof(this.SettingsUpdateRestartButton));
 
-    /// <summary>Button label to open the verified download URL in the browser.</summary>
-    public string SettingsUpdateOpenDownloadButton => this.Get(nameof(this.SettingsUpdateOpenDownloadButton));
-
     /// <summary>Format string displaying an update failure reason.</summary>
     public string SettingsUpdateFailedFormat => this.Get(nameof(this.SettingsUpdateFailedFormat));
 
     /// <summary>Why an update failed when no setup program is left beside the app or where the MSI placed one.</summary>
     public string SettingsUpdateSetupMissing => this.Get(nameof(this.SettingsUpdateSetupMissing));
+
+    /// <summary>Why no check answered where no reason is shown.</summary>
+    public string SettingsUpdateCheckFailed => this.Get(nameof(this.SettingsUpdateCheckFailed));
 
     /// <summary>Format string for the shell update banner when a new version is available.</summary>
     public string UpdateBannerAvailableFormat => this.Get(nameof(this.UpdateBannerAvailableFormat));
@@ -2523,6 +2523,12 @@ public sealed partial class LocalizationService
 
     /// <summary>Shell update banner text when a downloaded update is ready to install.</summary>
     public string UpdateBannerReady => this.Get(nameof(this.UpdateBannerReady));
+
+    /// <summary>Format string for the banner of a phone: which version is out.</summary>
+    public string UpdateBannerPhoneAvailableFormat => this.Get(nameof(this.UpdateBannerPhoneAvailableFormat));
+
+    /// <summary>Format string for the banner of a phone that must be updated.</summary>
+    public string UpdateBannerPhoneMandatoryFormat => this.Get(nameof(this.UpdateBannerPhoneMandatoryFormat));
 
 
     /// <summary>Localized <c>CustomerStartCare</c>.</summary>
