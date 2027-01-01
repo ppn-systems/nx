@@ -151,7 +151,7 @@ public sealed class UnansweredContactsTests
     {
         string folder = Directory.CreateTempSubdirectory("nx-stranger-").FullName;
         ILocalWorkspaceStore store = database
-            ? await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder, "workspace.db")).ConfigureAwait(true)
+            ? await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder, "store-1")).ConfigureAwait(true)
             : _store;
         try
         {
@@ -176,9 +176,9 @@ public sealed class UnansweredContactsTests
         }
         finally
         {
-            if (store is SqliteLocalWorkspaceStore sqlite)
+            if (store is DiskLocalWorkspaceStore disk)
             {
-                await sqlite.DisposeAsync().ConfigureAwait(true);
+                await disk.DisposeAsync().ConfigureAwait(true);
                 Directory.Delete(folder, recursive: true);
             }
         }
@@ -189,7 +189,7 @@ public sealed class UnansweredContactsTests
     public async Task AContactsRead_WritesTheFlagToTheDatabase_BothWays()
     {
         string folder = Directory.CreateTempSubdirectory("nx-stranger-").FullName;
-        string path = Path.Combine(folder, "workspace.db");
+        string path = Path.Combine(folder, "store-1");
         try
         {
             Guid friendRoom = Guid.Parse("01930000-0000-7000-8000-0000000000c1");
@@ -227,16 +227,16 @@ public sealed class UnansweredContactsTests
         }
     }
 
-    private static async Task InDatabaseAsync(string path, Func<SqliteLocalWorkspaceStore, Task> body)
+    private static async Task InDatabaseAsync(string path, Func<DiskLocalWorkspaceStore, Task> body)
     {
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await body(store).ConfigureAwait(true);
         }
     }
 
-    private static async Task<List<Guid>> StrangersAsync(SqliteLocalWorkspaceStore store)
+    private static async Task<List<Guid>> StrangersAsync(DiskLocalWorkspaceStore store)
         => [.. (await store.LoadRoomsAsync().ConfigureAwait(true)).Where(static r => r.IsStranger).Select(static r => r.RoomId)];
 
     private static ConversationRoomItem Direct(Guid roomId, Guid peer) => new()

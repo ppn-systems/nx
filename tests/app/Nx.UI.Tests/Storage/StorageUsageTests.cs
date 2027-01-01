@@ -60,7 +60,7 @@ public sealed class StorageUsageTests : IDisposable
         string running = this.Write(Path.Combine("media", First, "a.tmp"), 100);
         string stale = this.Write(Path.Combine("media", First, "b.tmp"), 200);
         File.SetLastWriteTimeUtc(stale, DateTime.UtcNow.AddHours(-1));
-        string database = this.Write(Path.Combine("scopes", First, "workspace.db"), 3_000);
+        string database = this.Write(Path.Combine("scopes", First, "store-1"), 3_000);
         string capture = this.Write(Path.Combine("captures", "shot.png"), 4_000);
         Assert.True(first.Contains(object1));
         long media = Bytes(this.Under("media"));

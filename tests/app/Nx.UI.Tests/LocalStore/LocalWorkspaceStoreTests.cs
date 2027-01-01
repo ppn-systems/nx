@@ -9,7 +9,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
@@ -36,7 +35,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
 
     private readonly TempFolder _temp = new("nx-ws-");
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     private readonly List<ILocalWorkspaceStore> _stores = [];
 
@@ -49,13 +48,12 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
             await store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
 
-    private async Task<SqliteLocalWorkspaceStore> OpenStoreAsync(TimeProvider? time = null)
+    private async Task<DiskLocalWorkspaceStore> OpenStoreAsync(TimeProvider? time = null)
     {
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, time).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, time).ConfigureAwait(true);
         this._stores.Add(store);
         return store;
     }
@@ -68,47 +66,30 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task OpenAsync_CreatesWorkspaceDbWithUserVersion1()
+    public async Task OpenAsync_CreatesTheStoreFolder()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
-        Assert.True(File.Exists(this.DbPath));
+        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+
+        Assert.True(File.Exists(Path.Combine(this.DbPath, "db.vault")) || File.Exists(Path.Combine(this.DbPath, "db.lock")));
         Assert.Equal(ScopeKey, store.ScopeKey);
-
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
-        await raw.OpenAsync().ConfigureAwait(true);
-        Assert.Equal(LocalStoreSchema.CurrentVersion, Scalar(raw, "PRAGMA user_version"));
-        List<string> tables = [];
-        using (SqliteCommand cmd = raw.CreateCommand())
-        {
-            cmd.CommandText = "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name";
-            using SqliteDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(true);
-            while (await reader.ReadAsync().ConfigureAwait(true))
-            {
-                tables.Add(reader.GetString(0));
-            }
-        }
-
-        Assert.Equal(
-            ["drafts", "kv", "labels", "member_names", "members", "messages", "room_sync_state", "rooms", "saved_attachments"],
-            tables);
     }
 
     [Fact]
-    public void ClientStoragePaths_GetWorkspaceDatabasePath_RejectsNonHexScopeKey()
+    public void ClientStoragePaths_GetStoreDirectory_RejectsNonHexScopeKey()
     {
-        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetWorkspaceDatabasePath("../../etc"));
-        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetWorkspaceDatabasePath("0123456789ABCDEF"));
-        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetWorkspaceDatabasePath("0123456789abcde"));
-        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetWorkspaceDatabasePath("0123456789abcdef\n"));
+        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetStoreDirectory("../../etc"));
+        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetStoreDirectory("0123456789ABCDEF"));
+        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetStoreDirectory("0123456789abcde"));
+        _ = Assert.Throws<ArgumentException>(() => ClientStoragePaths.GetStoreDirectory("0123456789abcdef\n"));
 
-        string path = ClientStoragePaths.GetWorkspaceDatabasePath(ScopeKey);
-        Assert.EndsWith(Path.Combine("scopes", ScopeKey, "workspace.db"), path, StringComparison.Ordinal);
+        string path = ClientStoragePaths.GetStoreDirectory(ScopeKey);
+        Assert.EndsWith(Path.Combine("scopes", ScopeKey, "store-1"), path, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Rooms_RoundTrip_OrderedByLastActivityDesc_AndAvatarBytesNotPersisted()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         ConversationRoomItem older = Room("older", s_t0);
         ConversationRoomItem newer = Room("newer", s_t0.AddMinutes(5)) with { AvatarBytes = [1, 2, 3], UnreadCount = 4 };
         await store.ReplaceRoomListAsync([older, newer]).ConfigureAwait(true);
@@ -120,11 +101,11 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         Assert.Equal(newer.RoomId, loaded[0].RoomId);
         Assert.Equal(newer.LastActivityAtUtc, loaded[0].LastActivityAtUtc);
 
-        Assert.DoesNotContain("AvatarBytes", AllPayloads(this.DbPath, "rooms"), StringComparison.Ordinal);
+        Assert.DoesNotContain("AvatarBytes", Text(await StoreProbe.RowsAsync<RoomRow>(store).ConfigureAwait(true), static r => r.Payload), StringComparison.Ordinal);
 
         await store.ReplaceMembersAsync(newer.RoomId, [new ConversationMemberItem { MemberId = Guid.NewGuid(), DisplayName = "An", AvatarBytes = [4, 5, 6] }]).ConfigureAwait(true);
         Assert.Null(Assert.Single(await store.LoadMembersAsync(newer.RoomId).ConfigureAwait(true)).AvatarBytes);
-        Assert.DoesNotContain("AvatarBytes", AllPayloads(this.DbPath, "members"), StringComparison.Ordinal);
+        Assert.DoesNotContain("AvatarBytes", Text(await StoreProbe.RowsAsync<MemberListRow>(store).ConfigureAwait(true), static r => r.Payload), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -142,7 +123,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     public async Task LoadMessagesAsync_ReturnsNewestLimitAscending_AndSkipsExpired()
     {
         FakeTimeProvider time = new(s_t0);
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenStoreAsync(time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         List<StoredMessage> rows = [];
         for (int seq = 1; seq <= 10; seq++)
@@ -167,7 +148,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task SavedAttachmentPaths_RoundTrip()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         Guid message = Guid.NewGuid();
         await store.SetSavedAttachmentPathAsync(message, "/tmp/a.png").ConfigureAwait(true);
         await store.SetSavedAttachmentPathAsync(message, "/tmp/b.png").ConfigureAwait(true);
@@ -186,7 +167,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         ConversationMemberItem memberItem = new() { MemberId = member, DisplayName = "An" };
         RoomDraftState draft = new("hello", new QuoteReplyPreview(message, "Binh", "snippet"), ComposerMode.PublicReply);
 
-        SqliteLocalWorkspaceStore first = await this.OpenStoreAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore first = await this.OpenStoreAsync().ConfigureAwait(true);
         await first.UpsertRoomAsync(roomItem).ConfigureAwait(true);
         await first.UpsertMessagesAsync(room, [new StoredMessage(Message(room, 1, "hi") with { MessageId = message }, 3)]).ConfigureAwait(true);
         await first.ReplaceMembersAsync(room, [memberItem]).ConfigureAwait(true);
@@ -196,7 +177,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         await first.SeedCursorAsync(room, 42).ConfigureAwait(true);
         await first.DisposeAsync().ConfigureAwait(true);
 
-        SqliteLocalWorkspaceStore second = await this.OpenStoreAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore second = await this.OpenStoreAsync().ConfigureAwait(true);
         ConversationRoomItem loadedRoom = Assert.Single(await second.LoadRoomsAsync().ConfigureAwait(true));
         Assert.Equal(roomItem with { AssigneeMemberIds = [] }, loadedRoom with { AssigneeMemberIds = [] });
         Assert.Empty(loadedRoom.AssigneeMemberIds);
@@ -219,17 +200,28 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
             return;
         }
 
-        _ = await this.OpenStoreAsync().ConfigureAwait(true);
+        // The engine restricts permissions where it encrypts, which is the only way the app opens a store.
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
+            .OpenAsync(ScopeKey, this.DbPath, databaseKey: System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)).ConfigureAwait(true);
+        this._stores.Add(store);
+        await store.SeedCursorAsync(Guid.NewGuid(), 1).ConfigureAwait(true);
+
         Assert.Equal(
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
-            File.GetUnixFileMode(Path.GetDirectoryName(this.DbPath)!));
-        Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(this.DbPath));
+            File.GetUnixFileMode(this.DbPath));
+        Assert.All(Directory.GetFiles(this.DbPath), static file =>
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+            }
+        });
     }
 
     [Fact]
-    public async Task LoadMessages_UsesRoomSeqIndex_AndReturnsOnlyTheNewestRowsOfTheRoom()
+    public async Task LoadMessages_ReturnsOnlyTheNewestRowsOfTheRoom()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         List<ConversationRoomItem> rooms = [.. Enumerable.Range(0, 3).Select(i => Room("room" + i, s_t0.AddMinutes(i)))];
         await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
         foreach (ConversationRoomItem room in rooms)
@@ -245,49 +237,13 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         Assert.Equal(50, loaded.Count);
         Assert.Equal(Enumerable.Range(451, 50).Select(i => (long)i), loaded.Select(m => m.RoomSeq));
         Assert.All(loaded, m => Assert.Equal(roomA, m.RoomId));
-
-        using SqliteConnection connection = new("Data Source=" + this.DbPath + ";Mode=ReadOnly;Pooling=False");
-        await connection.OpenAsync().ConfigureAwait(true);
-
-        using (SqliteCommand indexCount = connection.CreateCommand())
-        {
-            indexCount.CommandText = "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='ix_messages_room_seq'";
-            Assert.Equal(1L, Convert.ToInt64(await indexCount.ExecuteScalarAsync().ConfigureAwait(true), CultureInfo.InvariantCulture));
-        }
-
-        // The SQL below is duplicated on purpose from SqliteLocalWorkspaceStore.cs:404-409 (LoadMessagesAsync);
-        // a change to the production query must update this test.
-        using SqliteCommand plan = connection.CreateCommand();
-        plan.CommandText =
-            """
-            EXPLAIN QUERY PLAN
-            SELECT payload FROM messages
-            WHERE room_id = $room AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
-            ORDER BY room_seq DESC LIMIT $limit
-            """;
-        _ = plan.Parameters.AddWithValue("$room", roomA.ToString("D", CultureInfo.InvariantCulture));
-        _ = plan.Parameters.AddWithValue("$now", s_t0.ToUnixTimeMilliseconds());
-        _ = plan.Parameters.AddWithValue("$limit", 50);
-        List<string> details = [];
-        using (SqliteDataReader reader = await plan.ExecuteReaderAsync().ConfigureAwait(true))
-        {
-            while (await reader.ReadAsync().ConfigureAwait(true))
-            {
-                details.Add(reader.GetString(3));
-            }
-        }
-
-        string planText = string.Join(" | ", details);
-        Assert.Contains("ix_messages_room_seq", planText, StringComparison.Ordinal);
-        Assert.DoesNotContain("SCAN messages", planText, StringComparison.Ordinal);
-        Assert.DoesNotContain("USE TEMP B-TREE FOR ORDER BY", planText, StringComparison.Ordinal);
     }
 
     [Fact]
     [Trait("Category", "Perf")]
     public async Task WarmLoad_200Rooms_200Messages_CompletesWithinGenerousBudget()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         List<ConversationRoomItem> rooms = [.. Enumerable.Range(0, 200).Select(i => Room("room" + i, s_t0.AddMinutes(i)))];
         await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
         Guid roomId = rooms[0].RoomId;
@@ -318,7 +274,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task InMemoryLocalWorkspaceStore_MatchesSqliteSemantics()
+    public async Task InMemoryLocalWorkspaceStore_MatchesDiskSemantics()
     {
         await ModSeqScenario(this.NewMemoryStore()).ConfigureAwait(true);
         await DraftScenario(this.NewMemoryStore()).ConfigureAwait(true);
@@ -328,7 +284,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Fact]
     public async Task AttachmentImageBytes_AreNotPersisted()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenStoreAsync().ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         ChatMessageItem withImage = Message(room, 1, "pic") with
         {
@@ -339,7 +295,7 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         ChatMessageItem loaded = Assert.Single(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
         Assert.Null(loaded.Attachment!.ImageBytes);
         Assert.Equal("a.png", loaded.Attachment.FileName);
-        Assert.DoesNotContain("ImageBytes", AllPayloads(this.DbPath, "messages"), StringComparison.Ordinal);
+        Assert.DoesNotContain("ImageBytes", Text(await StoreProbe.RowsAsync<MessageRow>(store).ConfigureAwait(true), static r => r.Payload), StringComparison.Ordinal);
     }
 
     private static async Task ModSeqScenario(ILocalWorkspaceStore store)
@@ -416,9 +372,9 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         LastActivityAtUtc = lastActivity,
     };
 
-    private async Task<ILocalWorkspaceStore> OpenKindAsync(bool sqlite, TimeProvider time)
+    private async Task<ILocalWorkspaceStore> OpenKindAsync(bool onDisk, TimeProvider time)
     {
-        if (sqlite)
+        if (onDisk)
         {
             return await this.OpenStoreAsync(time).ConfigureAwait(true);
         }
@@ -434,10 +390,10 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNullForBothStores(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNullForBothStores(bool onDisk)
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
 
@@ -450,9 +406,9 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (0, 0), (0, 0)).ConfigureAwait(true);
         Assert.Equal(0L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
@@ -461,10 +417,10 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored(bool onDisk)
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (9, expired), (5, 0)).ConfigureAwait(true);
@@ -478,9 +434,9 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
         Guid a = Guid.NewGuid();
         Guid b = Guid.NewGuid();
         await SeedAsync(store, a, (4, 0)).ConfigureAwait(true);
@@ -491,10 +447,10 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages_ForBothStores(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages_ForBothStores(bool onDisk)
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         Guid empty = Guid.NewGuid();
@@ -509,31 +465,6 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         }
     }
 
-    [Fact]
-    public async Task GetHighestRoomSeqAsync_SqliteQueryUsesRoomSeqIndex()
-    {
-        _ = await this.OpenStoreAsync().ConfigureAwait(true);
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
-        await raw.OpenAsync().ConfigureAwait(true);
-        using SqliteCommand cmd = raw.CreateCommand();
-        cmd.CommandText =
-            """
-            EXPLAIN QUERY PLAN SELECT room_seq FROM messages
-            WHERE room_id = $room AND NOT (expires_at_unix_ms > 0 AND expires_at_unix_ms <= $now)
-            ORDER BY room_seq DESC LIMIT 1
-            """;
-        _ = cmd.Parameters.AddWithValue("$room", Guid.Empty.ToString("D"));
-        _ = cmd.Parameters.AddWithValue("$now", 0L);
-        List<string> details = [];
-        using SqliteDataReader reader = await cmd.ExecuteReaderAsync().ConfigureAwait(true);
-        while (await reader.ReadAsync().ConfigureAwait(true))
-        {
-            details.Add(reader.GetString(3));
-        }
-
-        Assert.Contains(details, d => d.Contains("ix_messages_room_seq", StringComparison.Ordinal));
-    }
-
     private static ChatMessageItem Message(Guid roomId, long seq, string body) => new()
     {
         MessageId = Guid.NewGuid(),
@@ -545,26 +476,6 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         CreatedAtUtc = s_t0,
     };
 
-    private static long Scalar(SqliteConnection connection, string sql)
-    {
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        return (long)cmd.ExecuteScalar()!;
-    }
-
-    private static string AllPayloads(string dbPath, string table)
-    {
-        using SqliteConnection raw = new($"Data Source={dbPath};Mode=ReadOnly;Pooling=False");
-        raw.Open();
-        using SqliteCommand cmd = raw.CreateCommand();
-        cmd.CommandText = $"SELECT payload FROM {table}";
-        using SqliteDataReader reader = cmd.ExecuteReader();
-        System.Text.StringBuilder sb = new();
-        while (reader.Read())
-        {
-            _ = sb.Append(reader.GetString(0));
-        }
-
-        return sb.ToString();
-    }
+    private static string Text<TRow>(List<TRow> rows, Func<TRow, byte[]> payload)
+        => string.Concat(rows.Select(row => System.Text.Encoding.UTF8.GetString(payload(row))));
 }

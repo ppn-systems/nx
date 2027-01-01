@@ -4,14 +4,16 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.Database;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -24,13 +26,9 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
 
     private readonly TempFolder _temp = new("nx-ws-");
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-        _temp.Dispose();
-    }
+    public void Dispose() => _temp.Dispose();
 
     [Theory]
     [InlineData(false)]
@@ -41,19 +39,18 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
         string savedFile = _temp.File("saved.txt");
         await File.WriteAllTextAsync(savedFile, "x").ConfigureAwait(true);
         Seeded seeded;
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             seeded = await SeedAsync(store, savedFile).ConfigureAwait(true);
             await RemoveAsync(store, seeded, byRoomListReplace).ConfigureAwait(true);
             await AssertPathsAsync(store, seeded).ConfigureAwait(true);
+
+            List<string> keys = [seeded.Removed.ToString("D"), .. seeded.RemovedMessages.ConvertAll(static id => id.ToString("D"))];
+            Assert.Equal([], await RowsMentioningAsync(store, keys).ConfigureAwait(true));
+            Assert.NotEqual([], await RowsMentioningAsync(store, [seeded.Kept.ToString("D")]).ConfigureAwait(true));
         }
 
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
-        await raw.OpenAsync().ConfigureAwait(true);
-        List<string> keys = [seeded.Removed.ToString("D"), .. seeded.RemovedMessages.ConvertAll(static id => id.ToString("D"))];
-        Assert.Equal([], RowsMentioning(raw, keys));
-        Assert.NotEqual([], RowsMentioning(raw, [seeded.Kept.ToString("D")]));
         Assert.True(File.Exists(savedFile));
     }
 
@@ -117,38 +114,34 @@ public sealed class LocalStoreRoomRemovalTests : IDisposable
     }
 
     /// <summary>Every row of every table that has one of <paramref name="keys"/> as a column value.</summary>
-    private static List<string> RowsMentioning(SqliteConnection connection, List<string> keys)
+    private static async Task<List<string>> RowsMentioningAsync(DiskLocalWorkspaceStore store, List<string> keys)
     {
-        List<string> tables = [];
-        using (SqliteCommand list = connection.CreateCommand())
-        {
-            list.CommandText = "SELECT name FROM sqlite_master WHERE type = 'table'";
-            using SqliteDataReader reader = list.ExecuteReader();
-            while (reader.Read())
-            {
-                tables.Add(reader.GetString(0));
-            }
-        }
-
         List<string> found = [];
-        foreach (string table in tables)
+        Find(await StoreProbe.RowsAsync<RoomRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<MessageRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<MemberListRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<LabelRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<DraftRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<KeptRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<SavedPathRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<CursorRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<MemberNameRow>(store).ConfigureAwait(true), keys, found);
+        Find(await StoreProbe.RowsAsync<MarkRow>(store).ConfigureAwait(true), keys, found);
+        return found;
+    }
+
+    private static void Find<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicFields)] TRow>(List<TRow> rows, List<string> keys, List<string> found)
+    {
+        foreach (TRow row in rows)
         {
-            using SqliteCommand cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT * FROM " + table;
-            using SqliteDataReader reader = cmd.ExecuteReader();
-            while (reader.Read())
+            foreach (FieldInfo field in typeof(TRow).GetFields())
             {
-                for (int i = 0; i < reader.FieldCount; i++)
+                if (field.GetValue(row) is Guid value && keys.Contains(value.ToString("D")))
                 {
-                    if (!reader.IsDBNull(i) && keys.Contains(reader.GetValue(i).ToString()!))
-                    {
-                        found.Add(table + "." + reader.GetName(i));
-                    }
+                    found.Add(typeof(TRow).Name + "." + field.Name);
                 }
             }
         }
-
-        return found;
     }
 
     private static ConversationRoomItem Room() => new()

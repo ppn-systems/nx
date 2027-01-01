@@ -310,7 +310,7 @@ public sealed class KeystoreFaultSignInTests : IDisposable
             .Where(static path => !path.EndsWith(".lock", StringComparison.Ordinal))
             .ToDictionary(path => Path.GetRelativePath(_temp.Path, path).Replace('\\', '/'), File.ReadAllBytes, StringComparer.Ordinal);
 
-    // What the files hold, not the database files SQLite itself rewrites when a session opens them.
+    // What the files hold, not the store files a session rewrites when it opens them.
     private void AssertUnchanged(Dictionary<string, byte[]> before)
     {
         Dictionary<string, byte[]> now = this.Snapshot();

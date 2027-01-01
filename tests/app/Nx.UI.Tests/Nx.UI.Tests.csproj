@@ -2,6 +2,8 @@
 
     <PropertyGroup>
         <IsTestProject>true</IsTestProject>
+        <!-- A test starts this assembly as a second process: LocalStore/Files/StoreChild is the entry point. -->
+        <GenerateProgramFile>false</GenerateProgramFile>
     </PropertyGroup>
 
     <ItemGroup>
@@ -12,6 +14,10 @@
         <PackageReference Include="NSubstitute" />
         <PackageReference Include="xunit" />
         <PackageReference Include="xunit.runner.visualstudio" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="LocalStore\Files\store-1.zip" LogicalName="store-1.zip" />
     </ItemGroup>
 
     <ItemGroup>

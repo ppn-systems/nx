@@ -9,7 +9,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Chat.Rooms;
@@ -282,10 +281,10 @@ public sealed class MemberNameErasureTests
     }
 
     [Fact]
-    public async Task Sqlite_SavingAnErasure_TakesTheNameOutOfEveryStoredRow()
+    public async Task Disk_SavingAnErasure_TakesTheNameOutOfEveryStoredRow()
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-er-" + Guid.NewGuid().ToString("N"));
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(dir, "workspace.db"), TimeProvider.System).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(dir, "store-1"), TimeProvider.System).ConfigureAwait(true);
         try
         {
             await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);
@@ -313,7 +312,6 @@ public sealed class MemberNameErasureTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             Directory.Delete(dir, recursive: true);
         }
     }

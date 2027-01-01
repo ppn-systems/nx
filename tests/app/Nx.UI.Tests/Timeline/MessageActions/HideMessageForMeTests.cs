@@ -8,7 +8,6 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
@@ -49,28 +48,28 @@ public sealed class HideMessageForMeTests
     public async Task DeleteMessageAsync_BothStores_RemoveExactlyOne_AndKeepModSeq()
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-hide-" + Guid.NewGuid().ToString("N"));
-        string path = Path.Combine(dir, "scope", "workspace.db");
+        string path = Path.Combine(dir, "scope", "store-1");
         Guid room = Guid.NewGuid();
         Guid[] ids = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
         StoredMessage[] rows = [.. ids.Select((id, i) => new StoredMessage(Message(room, id, i + 1), i + 1))];
         try
         {
-            SqliteLocalWorkspaceStore sqlite = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
-            await using (sqlite.ConfigureAwait(true))
+            DiskLocalWorkspaceStore disk = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            await using (disk.ConfigureAwait(true))
             {
-                await sqlite.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
-                await sqlite.SeedCursorAsync(room, 3).ConfigureAwait(true);
-                await sqlite.SetSavedAttachmentPathAsync(ids[1], "/tmp/x").ConfigureAwait(true);
-                await sqlite.DeleteMessageAsync(room, ids[1]).ConfigureAwait(true);
-                await sqlite.DeleteMessageAsync(room, Guid.NewGuid()).ConfigureAwait(true);
+                await disk.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
+                await disk.SeedCursorAsync(room, 3).ConfigureAwait(true);
+                await disk.SetSavedAttachmentPathAsync(ids[1], "/tmp/x").ConfigureAwait(true);
+                await disk.DeleteMessageAsync(room, ids[1]).ConfigureAwait(true);
+                await disk.DeleteMessageAsync(room, Guid.NewGuid()).ConfigureAwait(true);
             }
 
-            sqlite = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
-            await using (sqlite.ConfigureAwait(true))
+            disk = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            await using (disk.ConfigureAwait(true))
             {
-                Assert.Equal([ids[0], ids[2]], (await sqlite.LoadMessagesAsync(room, 50).ConfigureAwait(true)).Select(static m => m.MessageId));
-                Assert.Equal(3L, await sqlite.GetHighestModSeqAsync(room).ConfigureAwait(true));
-                Assert.False((await sqlite.LoadSavedAttachmentPathsAsync().ConfigureAwait(true)).ContainsKey(ids[1]));
+                Assert.Equal([ids[0], ids[2]], (await disk.LoadMessagesAsync(room, 50).ConfigureAwait(true)).Select(static m => m.MessageId));
+                Assert.Equal(3L, await disk.GetHighestModSeqAsync(room).ConfigureAwait(true));
+                Assert.False((await disk.LoadSavedAttachmentPathsAsync().ConfigureAwait(true)).ContainsKey(ids[1]));
             }
 
             InMemoryLocalWorkspaceStore memory = new(ScopeKey);
@@ -86,7 +85,6 @@ public sealed class HideMessageForMeTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             try
             {
                 if (Directory.Exists(dir))

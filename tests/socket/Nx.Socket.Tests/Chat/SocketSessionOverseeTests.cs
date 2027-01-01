@@ -88,7 +88,7 @@ public sealed class SocketSessionOverseeTests
         // can only ever live in caller memory (PDP Law 91/2025: no auditor-device accumulation of other people's chats).
         string[] referenced = [.. typeof(SocketSession).Assembly.GetReferencedAssemblies().Select(static a => a.Name ?? string.Empty)];
         Assert.DoesNotContain(referenced, static n => n.Contains("Storage", StringComparison.OrdinalIgnoreCase) && n.StartsWith("Nx.UI", StringComparison.Ordinal));
-        Assert.DoesNotContain(referenced, static n => n.Contains("Sqlite", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(referenced, static n => n.Contains("Nalix.Database", StringComparison.OrdinalIgnoreCase));
 
         foreach (MethodInfo method in typeof(IOverseeSocketClient).GetMethods())
         {

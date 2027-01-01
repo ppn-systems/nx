@@ -17,7 +17,7 @@ using Nx.UI.Storage.LocalStore.Database;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>
-/// Dictionary-backed <see cref="ILocalWorkspaceStore"/> with the same semantics as the SQLite store,
+/// Dictionary-backed <see cref="ILocalWorkspaceStore"/> with the same semantics as the store on disk,
 /// for the fake session and ViewModel tests.
 /// </summary>
 public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
@@ -754,7 +754,7 @@ public sealed class InMemoryLocalWorkspaceStore : ILocalWorkspaceStore
 
             if (!rows.TryGetValue(id, out StoredMessage? existing) || stored.ModSeq >= existing.ModSeq)
             {
-                rows[id] = stored with { Message = SqliteLocalWorkspaceStore.StripBytes(stored.Message.KeepingPoll(existing?.Message)) };
+                rows[id] = stored with { Message = StoredMessageBytes.Strip(stored.Message.KeepingPoll(existing?.Message)) };
             }
         }
 

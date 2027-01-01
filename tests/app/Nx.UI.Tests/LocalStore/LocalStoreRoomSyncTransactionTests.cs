@@ -7,7 +7,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
@@ -27,12 +26,14 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
 
     private readonly TempFolder _temp = new("nx-ws-");
 
-    private SqliteLocalWorkspaceStore? _store;
+    private readonly TestDisk _disk = new();
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private DiskLocalWorkspaceStore? _store;
+
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public async Task InitializeAsync()
-        => this._store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        => this._store = await _disk.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
 
     public async Task DisposeAsync()
     {
@@ -41,14 +42,13 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
             await this._store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
 
     [Fact]
     public async Task ApplyRoomSync_Upsert_StoresMessagesAndAdvancesCursorToTheHighestModSeq()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
 
         await store.ApplyRoomSyncAsync(room, Page(room, 3, 7, 5), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
@@ -60,7 +60,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_NeverMovesTheCursorBackwards()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
 
@@ -72,7 +72,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_EmptyPage_LeavesCursorAndMessagesUntouched()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.ApplyRoomSyncAsync(room, Page(room, 4), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
@@ -85,7 +85,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_Replace_DropsPreviousRowsAndSetsCursor()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.ApplyRoomSyncAsync(room, Page(room, 1), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
         StoredMessage[] fresh = Page(room, 9);
@@ -100,7 +100,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_EmptyReplace_ClearsTheRoomAndKeepsTheCursor()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.ApplyRoomSyncAsync(room, Page(room, 6), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
@@ -113,14 +113,15 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_CursorWriteFails_RollsBackTheMessageUpsert()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
-        this.FailCursorWrites();
+        await _disk.RefuseAsync(store).ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<SqliteException>(
+        _ = await Assert.ThrowsAsync<IOException>(
             () => store.ApplyRoomSyncAsync(room, Page(room, 5), replaceRoomMessages: false, new RoomRemovals(0, []))).ConfigureAwait(true);
 
+        await _disk.FreeAsync(store).ConfigureAwait(true);
         Assert.Empty(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
     }
@@ -128,15 +129,16 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_CursorWriteFails_RollsBackTheReplaceDelete()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         StoredMessage[] old = Page(room, 4);
         await store.ApplyRoomSyncAsync(room, old, replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
-        this.FailCursorWrites();
+        await _disk.RefuseAsync(store).ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<SqliteException>(
+        _ = await Assert.ThrowsAsync<IOException>(
             () => store.ApplyRoomSyncAsync(room, Page(room, 8), replaceRoomMessages: true, new RoomRemovals(0, []))).ConfigureAwait(true);
 
+        await _disk.FreeAsync(store).ConfigureAwait(true);
         IReadOnlyList<ChatMessageItem> loaded = await store.LoadMessagesAsync(room, 10).ConfigureAwait(true);
         Assert.Equal([old[0].Message.MessageId], [.. loaded.Select(static m => m.MessageId)]);
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
@@ -145,45 +147,46 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_MessageWriteFails_LeavesCursorUntouched()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
-        this.Raw("CREATE TRIGGER fail_msg BEFORE INSERT ON messages BEGIN SELECT RAISE(ABORT, 'x'); END");
+        await _disk.RefuseAsync(store).ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<SqliteException>(
+        _ = await Assert.ThrowsAsync<IOException>(
             () => store.ApplyRoomSyncAsync(room, Page(room, 5), replaceRoomMessages: false, new RoomRemovals(0, []))).ConfigureAwait(true);
 
+        await _disk.FreeAsync(store).ConfigureAwait(true);
         Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
     }
 
     [Fact]
-    public async Task ApplyRoomSync_InMemory_MatchesSqlite_ForUpsertReplaceAndCursor()
+    public async Task ApplyRoomSync_InMemory_MatchesDisk_ForUpsertReplaceAndCursor()
     {
-        SqliteLocalWorkspaceStore sqlite = this._store!;
+        DiskLocalWorkspaceStore disk = this._store!;
         InMemoryLocalWorkspaceStore memory = new(ScopeKey);
         await using (memory.ConfigureAwait(true))
         {
             Guid room = Guid.NewGuid();
             StoredMessage[] first = Page(room, 3, 7, 5);
             StoredMessage[] second = Page(room, 9);
-            foreach (ILocalWorkspaceStore store in new ILocalWorkspaceStore[] { sqlite, memory })
+            foreach (ILocalWorkspaceStore store in new ILocalWorkspaceStore[] { disk, memory })
             {
                 await store.ApplyRoomSyncAsync(room, first, replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
             }
 
             Assert.Equal<IEnumerable<Guid>>(
-                (await sqlite.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId),
+                (await disk.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId),
                 (await memory.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId));
-            Assert.Equal(7L, await sqlite.GetHighestModSeqAsync(room).ConfigureAwait(true));
+            Assert.Equal(7L, await disk.GetHighestModSeqAsync(room).ConfigureAwait(true));
             Assert.Equal(7L, await memory.GetHighestModSeqAsync(room).ConfigureAwait(true));
 
-            await sqlite.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
+            await disk.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
             await memory.ApplyRoomSyncAsync(room, second, replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
 
             Assert.Equal<IEnumerable<Guid>>(
-                (await sqlite.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId),
+                (await disk.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId),
                 (await memory.LoadMessagesAsync(room, 10).ConfigureAwait(true)).Select(static m => m.MessageId));
-            Assert.Equal(9L, await sqlite.GetHighestModSeqAsync(room).ConfigureAwait(true));
+            Assert.Equal(9L, await disk.GetHighestModSeqAsync(room).ConfigureAwait(true));
             Assert.Equal(9L, await memory.GetHighestModSeqAsync(room).ConfigureAwait(true));
         }
     }
@@ -201,19 +204,4 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
                 CreatedAtUtc = s_t0.AddSeconds(i),
             },
             seq))];
-
-    private void FailCursorWrites()
-    {
-        this.Raw("CREATE TRIGGER fail_sync_ins BEFORE INSERT ON room_sync_state BEGIN SELECT RAISE(ABORT, 'x'); END");
-        this.Raw("CREATE TRIGGER fail_sync_upd BEFORE UPDATE ON room_sync_state BEGIN SELECT RAISE(ABORT, 'x'); END");
-    }
-
-    private void Raw(string sql)
-    {
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWrite;Pooling=False");
-        raw.Open();
-        using SqliteCommand cmd = raw.CreateCommand();
-        cmd.CommandText = sql;
-        _ = cmd.ExecuteNonQuery();
-    }
 }

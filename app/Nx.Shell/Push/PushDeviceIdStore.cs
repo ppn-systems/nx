@@ -75,8 +75,8 @@ public sealed class FilePushDeviceIdStore : IPushDeviceIdStore
 
     private string PathFor(string scopeKey)
     {
-        // Same validation as the workspace database path: blocks path traversal.
-        string workspace = ClientStoragePaths.GetWorkspaceDatabasePath(scopeKey);
-        return Path.Combine(_scopesDirectory, Path.GetFileName(Path.GetDirectoryName(workspace))!, "push-device.id");
+        // Same validation as the account folder: blocks path traversal.
+        string account = ClientStoragePaths.GetScopeDirectory(scopeKey);
+        return Path.Combine(_scopesDirectory, Path.GetFileName(account), "push-device.id");
     }
 }

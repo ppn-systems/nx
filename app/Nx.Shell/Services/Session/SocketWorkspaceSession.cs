@@ -621,7 +621,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushReg
         await pending.ConfigureAwait(false);
         await _memberDirectory.FlushAsync().ConfigureAwait(false);
 
-        // Closes the connection only; the workspace.db file is kept across sign-out.
+        // Closes the connection only; the local store is kept across sign-out.
         await _store.DisposeAsync().ConfigureAwait(false);
 
         // After the last write: the server's value leaves memory, and with it the way to the key.

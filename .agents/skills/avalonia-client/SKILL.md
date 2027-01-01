@@ -66,11 +66,13 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 
 ## Local data
 
-- **Signing out, switching server or removing a server never deletes local data** (owner rule). Only the session token goes. Database, keys and media cache stay. Deleting local data needs an owner decision; do not add a "clean up for privacy" step.
+- **Signing out, switching server or removing a server never deletes local data** (owner rule). Only the session token goes. Store, keys and media cache stay. Deleting local data needs an owner decision; do not add a "clean up for privacy" step. The one exception: at start the files of earlier store formats (`workspace.db*`, `store-<smaller number>`) are deleted (`OldStoreSweep`).
 - **The data opens only with the server's value** (owner rule, D17). Never open a store, the media cache or a key without it, never write the value or the data key anywhere, and never show a closed account's conversations, people or counts. After 15 minutes without a connection the account closes (`AppShellViewModel.OfflineCloseAfter`): drafts and kept messages are written first. No answer and a refusal move and delete nothing. State that must survive a close goes into the store or into the shell's copy taken before the close; a session that implements `ILocalDataWorkspaceSession` is attached only once its data is open.
 - **A lost OS wrap key is permanent**: never delete what it protected, never make a key over it. Only a sign-in by hand renames it aside first. A locked or unreachable store is temporary: "try again later", write nothing, stay signed in. An empty libsecret lookup alone never means "no key". `docs/client-secret-storage.md` is the reference.
 - Folder names come from `ServerScopeKey`; a path never contains an e-mail or a name.
-- The local database schema changes by appending a step in `LocalStoreSchema`. Never edit an existing step. A database newer than the app is refused.
+- The local store is Nalix.Database (`ui/Nx.UI.Storage/LocalStore`), referenced by that project only. Rows are a `Guid` key, the columns a search needs and the JSON of `LocalStoreJsonContext`. Table types change under the engine's schema upgrade; a change it cannot make needs the next `ClientStoragePaths.StoreFolderName`, and the fixture `tests/app/Nx.UI.Tests/LocalStore/Files/store-1.zip` fails when a package update cannot read today's files.
+- All engine calls run on the store's ordered queue. A removed row leaves the disk only at a checkpoint (`CheckpointSchedule`): call `NoteRemoval` or `NoteErasure` in a write that removes text or a person.
+- `Build()` is tried first. `OpenRescue` runs only on a set-aside copy, never on the live folder. A busy file, no access, a full disk, a newer format or a missing key moves and deletes nothing; never one `catch` for these and damage.
 - No cache outlives its scope: no static cache, no view model shared between servers.
 - Group participant names and looked-up phone numbers are never written to the local store or to a log (structure tests guard this).
 

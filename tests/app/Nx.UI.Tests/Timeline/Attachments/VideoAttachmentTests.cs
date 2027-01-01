@@ -90,7 +90,7 @@ public sealed class VideoAttachmentTests
                 launched.Add(path);
                 return Task.FromResult(true);
             });
-            string keep = Path.Combine(scopes, ScopeA, "workspace.db");
+            string keep = Path.Combine(scopes, ScopeA, "store-1");
             _ = Directory.CreateDirectory(Path.Combine(scopes, ScopeA));
             await File.WriteAllBytesAsync(keep, [7]).ConfigureAwait(true);
 
@@ -120,7 +120,7 @@ public sealed class VideoAttachmentTests
             VideoPlaybackService factory = new(scopes, (_, _) => Task.FromResult(true));
             _ = await factory.ForScope(ScopeA).OpenAsync(Guid.NewGuid(), "a.mp4", [1]).ConfigureAwait(true);
             _ = await factory.ForScope(ScopeB).OpenAsync(Guid.NewGuid(), "b.mp4", [2]).ConfigureAwait(true);
-            string keep = Path.Combine(scopes, ScopeB, "workspace.db");
+            string keep = Path.Combine(scopes, ScopeB, "store-1");
             await File.WriteAllBytesAsync(keep, [7]).ConfigureAwait(true);
 
             factory.SweepAllScopes();

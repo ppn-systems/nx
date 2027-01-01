@@ -6,7 +6,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
@@ -28,7 +27,6 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
 
         return Task.CompletedTask;
@@ -38,7 +36,7 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
     public async Task Room_RoundTrips_IsGroupAndMemberCount()
     {
         Guid roomId = Guid.NewGuid();
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "a", "workspace.db")).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "a", "store-1")).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertRoomAsync(
@@ -93,7 +91,7 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
         Assert.DoesNotContain("SenderProviderUserId", json, StringComparison.Ordinal);
         Assert.DoesNotContain("provider-secret-id", json, StringComparison.Ordinal);
 
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "b", "workspace.db")).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "b", "store-1")).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(roomId, [new StoredMessage(item, 0)]).ConfigureAwait(true);
@@ -101,7 +99,5 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
             Assert.Equal("Anh An", loaded.SenderName);
             Assert.Equal(item.SenderId, loaded.SenderId);
         }
-
-        Assert.Equal(5, Nx.UI.Storage.LocalStore.Database.LocalStoreSchema.CurrentVersion);
     }
 }
