@@ -19,7 +19,7 @@ using Xunit;
 
 namespace Nx.Application.Tests.Storage;
 
-public sealed class SidecarStoredObjectInspectorTests
+public sealed class SidecarStoredObjectClientTests
 {
     private static readonly OrganizationId s_organization = OrganizationId.NewVersion7();
     private static readonly StorageObjectId s_object = StorageObjectId.NewVersion7();
@@ -27,10 +27,10 @@ public sealed class SidecarStoredObjectInspectorTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Test-lifetime HttpClient.")]
-    private SidecarStoredObjectInspector Create(Func<HttpRequestMessage, HttpResponseMessage> handler, out RecordingHandler recorder)
+    private SidecarStoredObjectClient Create(Func<HttpRequestMessage, HttpResponseMessage> handler, out RecordingHandler recorder)
     {
         recorder = new RecordingHandler(handler);
-        return new SidecarStoredObjectInspector(new HttpClient(recorder), "http://sidecar:8080/", _signer, _time);
+        return new SidecarStoredObjectClient(new HttpClient(recorder), "http://sidecar:8080/", _signer, _time);
     }
 
     private static HttpResponseMessage PresignOk(string method)
@@ -42,13 +42,13 @@ public sealed class SidecarStoredObjectInspectorTests
     [Fact]
     public async Task Head_Found_ReturnsSizeAndContentType()
     {
-        SidecarStoredObjectInspector inspector = this.Create(
+        SidecarStoredObjectClient inspector = this.Create(
             r => r.Method == HttpMethod.Post
                 ? PresignOk("HEAD")
                 : HeadResponse(HttpStatusCode.OK, 42, "text/plain"),
             out _);
 
-        StoredObjectProbe probe = await inspector.HeadAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
+        StoredObjectProbe probe = await inspector.ProbeAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(StoredObjectProbeStatus.Found, probe.Status);
         Assert.Equal(42, probe.SizeBytes);
@@ -58,11 +58,11 @@ public sealed class SidecarStoredObjectInspectorTests
     [Fact]
     public async Task Head_404_ReturnsMissing()
     {
-        SidecarStoredObjectInspector inspector = this.Create(
+        SidecarStoredObjectClient inspector = this.Create(
             r => r.Method == HttpMethod.Post ? PresignOk("HEAD") : new HttpResponseMessage(HttpStatusCode.NotFound),
             out _);
 
-        StoredObjectProbe probe = await inspector.HeadAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
+        StoredObjectProbe probe = await inspector.ProbeAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(StoredObjectProbeStatus.Missing, probe.Status);
     }
@@ -70,9 +70,9 @@ public sealed class SidecarStoredObjectInspectorTests
     [Fact]
     public async Task Head_PresignFails_ReturnsUnavailable()
     {
-        SidecarStoredObjectInspector inspector = this.Create(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable), out _);
+        SidecarStoredObjectClient inspector = this.Create(_ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable), out _);
 
-        StoredObjectProbe probe = await inspector.HeadAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
+        StoredObjectProbe probe = await inspector.ProbeAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(StoredObjectProbeStatus.Unavailable, probe.Status);
     }
@@ -82,14 +82,14 @@ public sealed class SidecarStoredObjectInspectorTests
     {
         foreach (HttpStatusCode code in new[] { HttpStatusCode.NoContent, HttpStatusCode.NotFound })
         {
-            SidecarStoredObjectInspector inspector = this.Create(
+            SidecarStoredObjectClient inspector = this.Create(
                 r => r.Method == HttpMethod.Post ? PresignOk("DELETE") : new HttpResponseMessage(code),
                 out _);
 
             Assert.True(await inspector.DeleteAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true));
         }
 
-        SidecarStoredObjectInspector failing = this.Create(
+        SidecarStoredObjectClient failing = this.Create(
             r => r.Method == HttpMethod.Post ? PresignOk("DELETE") : new HttpResponseMessage(HttpStatusCode.InternalServerError),
             out _);
         Assert.False(await failing.DeleteAsync(s_organization, s_object, "organization/key", CancellationToken.None).ConfigureAwait(true));
@@ -99,11 +99,11 @@ public sealed class SidecarStoredObjectInspectorTests
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Test-lifetime handler.")]
     public async Task PresignRequest_CarriesHeadTicketForTheKey()
     {
-        SidecarStoredObjectInspector inspector = this.Create(
+        SidecarStoredObjectClient inspector = this.Create(
             r => r.Method == HttpMethod.Post ? PresignOk("HEAD") : new HttpResponseMessage(HttpStatusCode.NotFound),
             out RecordingHandler recorder);
 
-        _ = await inspector.HeadAsync(s_organization, s_object, "organization/the-key", CancellationToken.None).ConfigureAwait(true);
+        _ = await inspector.ProbeAsync(s_organization, s_object, "organization/the-key", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal("http://sidecar:8080/storage/presign", recorder.Bodies.Keys.First().ToString());
         string body = recorder.Bodies.Values.First();

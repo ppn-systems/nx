@@ -332,7 +332,7 @@ public sealed class MentionCountConsistencyIntegrationTests : IAsyncLifetime
         => new(
             new PostgresRetentionStore(_db.Runtime),
             new PostgresStorageObjectStore(_db.Runtime),
-            new FakeStoredObjectInspector(),
+            new FakeStoredObjectClient(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults with { PurgeClearedHistory = clearedHistory }),
             _db.Time,
             RetentionFailureLogger.Instance);

@@ -87,7 +87,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Forbidden, (await service.ListAsync(caller, Filter()).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await service.GetFiguresAsync(caller).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.GetLinksAsync(caller, [a.Public], LibraryLinkIntent.Open).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await service.IssueLinksAsync(caller, [a.Public], LibraryLinkIntent.Open).ConfigureAwait(true)).Status);
         Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
         Assert.Empty(_links.Signed);
     }
@@ -214,7 +214,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
             {
                 foreach (LibraryLinkIntent intent in Enum.GetValues<LibraryLinkIntent>())
                 {
-                    LibraryLinksOutcome outcome = await service.GetLinksAsync(Caller(a, who), [id], intent).ConfigureAwait(true);
+                    LibraryLinksOutcome outcome = await service.IssueLinksAsync(Caller(a, who), [id], intent).ConfigureAwait(true);
                     LibraryLinkResult result = Assert.Single(outcome.Links);
                     Assert.Equal((OpStatus.Forbidden, string.Empty, string.Empty, string.Empty), (result.Status, result.Url, result.FileName, result.SenderName));
                     refusals++;
@@ -250,13 +250,13 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         FileLibraryService service = this.Service();
         RequestContext reader = Caller(a, "reader");
 
-        LibraryLinksOutcome tiles = await service.GetLinksAsync(reader, [a.Public, a.Forward, a.Customer], LibraryLinkIntent.Tiles).ConfigureAwait(true);
+        LibraryLinksOutcome tiles = await service.IssueLinksAsync(reader, [a.Public, a.Forward, a.Customer], LibraryLinkIntent.Tiles).ConfigureAwait(true);
         Assert.All(tiles.Links, static l => Assert.Equal((OpStatus.Ok, string.Empty, string.Empty), (l.Status, l.FileName, l.SenderName)));
         // One row for each sender of the batch, the member as target.
         Assert.Equal(2L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
         Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE target_member_id = '{a.Actor}'").ConfigureAwait(true));
 
-        LibraryLinkResult opened = Assert.Single((await service.GetLinksAsync(reader, [a.GroupMember], LibraryLinkIntent.Open).ConfigureAwait(true)).Links);
+        LibraryLinkResult opened = Assert.Single((await service.IssueLinksAsync(reader, [a.GroupMember], LibraryLinkIntent.Open).ConfigureAwait(true)).Links);
         Assert.Equal(("group-file", "Group Person"), (opened.FileName, opened.SenderName));
         Assert.Equal(OpStatus.Ok, await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Download).ConfigureAwait(true));
         Assert.Equal(
@@ -285,7 +285,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
 
         foreach (LibraryLinkIntent intent in new[] { LibraryLinkIntent.Open, LibraryLinkIntent.Download })
         {
-            LibraryLinkResult result = Assert.Single((await service.GetLinksAsync(reader, [a.GroupMember], intent).ConfigureAwait(true)).Links);
+            LibraryLinkResult result = Assert.Single((await service.IssueLinksAsync(reader, [a.GroupMember], intent).ConfigureAwait(true)).Links);
             Assert.Equal(OpStatus.Ok, result.Status);
             Assert.NotEqual(string.Empty, result.SenderName);
             Assert.DoesNotContain(Phone, result.SenderName, StringComparison.Ordinal);
@@ -328,7 +328,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         RequestContext reader = Caller(a, "reader");
         await this.ExecAsync("REVOKE INSERT ON audit_log FROM nx_app").ConfigureAwait(true);
 
-        _ = await Assert.ThrowsAsync<PostgresException>(() => service.GetLinksAsync(reader, [a.Public], LibraryLinkIntent.Open)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<PostgresException>(() => service.IssueLinksAsync(reader, [a.Public], LibraryLinkIntent.Open)).ConfigureAwait(true);
         _ = await Assert.ThrowsAsync<PostgresException>(() => service.ListAsync(reader, Filter())).ConfigureAwait(true);
 
         Assert.Empty(_links.Signed);
@@ -340,7 +340,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Library a = await this.SeedAsync().ConfigureAwait(true);
         _links.Never = true;
 
-        Task<LibraryLinksOutcome> asked = this.Service().GetLinksAsync(Caller(a, "reader"), [a.Public], LibraryLinkIntent.Open);
+        Task<LibraryLinksOutcome> asked = this.Service().IssueLinksAsync(Caller(a, "reader"), [a.Public], LibraryLinkIntent.Open);
         LibraryLinksOutcome outcome = await asked.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, Assert.Single(outcome.Links).Status);
@@ -442,7 +442,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         {
             RequestContext context = i % (2 * FileLibraryService.MaxLinks) == 0 ? desktop : browser;
             Guid[] batch = [.. many.Skip(i).Take(FileLibraryService.MaxLinks)];
-            LibraryLinksOutcome outcome = await service.GetLinksAsync(context, batch, LibraryLinkIntent.Tiles).ConfigureAwait(true);
+            LibraryLinksOutcome outcome = await service.IssueLinksAsync(context, batch, LibraryLinkIntent.Tiles).ConfigureAwait(true);
             given += outcome.Links.Count(static l => l.Status == OpStatus.Ok);
             limited += outcome.Links.Count(static l => l.Status == OpStatus.RateLimited);
         }
@@ -463,7 +463,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         for (int i = 0; i < FileLibraryService.HourLimit; i += FileLibraryService.MaxLinks)
         {
             Guid[] batch = [.. many.Skip(i).Take(FileLibraryService.MaxLinks)];
-            LibraryLinksOutcome outcome = await service.GetLinksAsync(reader, batch, LibraryLinkIntent.Tiles).ConfigureAwait(true);
+            LibraryLinksOutcome outcome = await service.IssueLinksAsync(reader, batch, LibraryLinkIntent.Tiles).ConfigureAwait(true);
             Assert.All(outcome.Links, static l => Assert.Equal(OpStatus.Unavailable, l.Status));
         }
 
@@ -488,7 +488,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         for (int i = 0; i < FileLibraryService.HourLimit; i += FileLibraryService.MaxLinks)
         {
             Guid[] batch = [.. many.Skip(i).Take(FileLibraryService.MaxLinks)];
-            LibraryLinksOutcome outcome = await service.GetLinksAsync(reader, batch, LibraryLinkIntent.Tiles).ConfigureAwait(true);
+            LibraryLinksOutcome outcome = await service.IssueLinksAsync(reader, batch, LibraryLinkIntent.Tiles).ConfigureAwait(true);
             given += outcome.Links.Count(static l => l.Status == OpStatus.Ok);
         }
 
@@ -527,7 +527,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
     private static LibraryListFilter Filter() => new() { Sort = LibrarySort.Newest, Limit = 100 };
 
     private static async Task<OpStatus> LinkAsync(FileLibraryService service, RequestContext context, Guid id, LibraryLinkIntent intent)
-        => Assert.Single((await service.GetLinksAsync(context, [id], intent).ConfigureAwait(false)).Links).Status;
+        => Assert.Single((await service.IssueLinksAsync(context, [id], intent).ConfigureAwait(false)).Links).Status;
 
     private static RequestContext Caller(Library library, string who)
     {

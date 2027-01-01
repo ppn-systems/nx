@@ -22,7 +22,7 @@ public sealed class StoragePendingObjectSweeperTests
     private static readonly TimeSpan s_retention = StorageDomainPolicy.PendingUploadRetention;
 
     private readonly InMemoryStorageObjectStore _store = new();
-    private readonly FakeStoredObjectInspector _inspector = new();
+    private readonly FakeStoredObjectClient _inspector = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
 
     private StoragePendingObjectSweeper Create()

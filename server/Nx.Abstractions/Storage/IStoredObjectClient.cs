@@ -30,10 +30,10 @@ public readonly record struct StoredObjectProbe(StoredObjectProbeStatus Status, 
 /// Inspects and deletes objects in private object storage without the Host holding any storage credentials
 /// (implemented through the sidecar's presign handoff).
 /// </summary>
-public interface IStoredObjectInspector
+public interface IStoredObjectClient
 {
     /// <summary>Probes the stored object (size and content type) for <paramref name="objectKey"/>.</summary>
-    Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct);
+    Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct);
 
     /// <summary>Deletes the stored object; returns <see langword="true"/> when it is gone (including already missing).</summary>
     Task<bool> DeleteAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct);

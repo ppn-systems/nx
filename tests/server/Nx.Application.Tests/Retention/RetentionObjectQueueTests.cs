@@ -36,7 +36,7 @@ public sealed class RetentionObjectQueueTests
     public async Task DueFilesOfMoreThanOneBatch_AllGoInOnePass()
     {
         List<StorageObjectId> ids = this.QueueObjects(_organizationA, 250);
-        FakeStoredObjectInspector inspector = new();
+        FakeStoredObjectClient inspector = new();
 
         RetentionPassResult result = await this.Service(inspector).PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
 
@@ -51,7 +51,7 @@ public sealed class RetentionObjectQueueTests
     {
         List<StorageObjectId> ids = this.QueueObjects(_organizationA, 250);
 
-        RetentionPassResult result = await this.Service(new FakeStoredObjectInspector(), maxBatches: 2)
+        RetentionPassResult result = await this.Service(new FakeStoredObjectClient(), maxBatches: 2)
             .PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(200, result.ObjectsDeleted);
@@ -123,7 +123,7 @@ public sealed class RetentionObjectQueueTests
         List<StorageObjectId> refused = this.QueueObjects(_organizationA, 30, "refused");
         List<StorageObjectId> other = this.QueueObjects(_organizationB, 30);
         this.ListOrganizations(_organizationA, _organizationB);
-        FakeStoredObjectInspector inspector = new();
+        FakeStoredObjectClient inspector = new();
         foreach (StorageObjectId id in refused)
         {
             _ = inspector.FailingDeleteKeys.Add(Key("refused", id));
@@ -173,7 +173,7 @@ public sealed class RetentionObjectQueueTests
     public async Task FailuresThatAreNotInARow_StopNothing()
     {
         List<StorageObjectId> ids = this.QueueObjects(_organizationA, 40);
-        FakeStoredObjectInspector inspector = new();
+        FakeStoredObjectClient inspector = new();
         for (int i = 0; i < ids.Count; i += 2)
         {
             _ = inspector.FailingDeleteKeys.Add(Key("key", ids[i]));
@@ -209,7 +209,7 @@ public sealed class RetentionObjectQueueTests
         StorageObjectId queued = this.Create(_organizationA, "shared-blob", StorageObjectId.NewVersion7());
         StorageObjectId kept = this.Create(_organizationA, "shared-blob", StorageObjectId.NewVersion7());
         _objects.QueueForDeletion(_organizationA, queued, _time.GetUtcNow());
-        FakeStoredObjectInspector inspector = new();
+        FakeStoredObjectClient inspector = new();
 
         RetentionPassResult result = await this.Service(inspector).PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
 
@@ -264,7 +264,7 @@ public sealed class RetentionObjectQueueTests
         => ids.Count(id => _objects.GetDeletionState(organization, id) is { Attempts: > 0 });
 
     private RetentionPurgeService Service(
-        IStoredObjectInspector inspector,
+        IStoredObjectClient inspector,
         int maxBatches = RetentionPurgeService.DefaultMaxBatchesPerCall,
         ILogger? logger = null)
         => new(
@@ -277,9 +277,9 @@ public sealed class RetentionObjectQueueTests
             maxBatchesPerCall: maxBatches);
 
     /// <summary>Keys with the prefix can be neither deleted nor probed; the others are fine.</summary>
-    private sealed class BrokenKeysInspector(string prefix) : IStoredObjectInspector
+    private sealed class BrokenKeysInspector(string prefix) : IStoredObjectClient
     {
-        public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+        public Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
             => Task.FromResult(new StoredObjectProbe(
                 objectKey.StartsWith(prefix, StringComparison.Ordinal) ? StoredObjectProbeStatus.Unavailable : StoredObjectProbeStatus.Missing,
                 0,
@@ -304,13 +304,13 @@ public sealed class RetentionObjectQueueTests
     }
 
     /// <summary>Every call takes the whole call time and tells nothing.</summary>
-    private sealed class SilentInspector(FakeTimeProvider time) : IStoredObjectInspector
+    private sealed class SilentInspector(FakeTimeProvider time) : IStoredObjectClient
     {
         public int Deletes { get; private set; }
 
         public int Heads { get; private set; }
 
-        public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+        public Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
         {
             this.Heads++;
             time.Advance(s_callTime);
@@ -325,9 +325,9 @@ public sealed class RetentionObjectQueueTests
         }
     }
 
-    private sealed class SlowInspector(FakeTimeProvider time, TimeSpan callTime) : IStoredObjectInspector
+    private sealed class SlowInspector(FakeTimeProvider time, TimeSpan callTime) : IStoredObjectClient
     {
-        public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+        public Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
             => Task.FromResult(new StoredObjectProbe(StoredObjectProbeStatus.Missing, 0, string.Empty));
 
         public Task<bool> DeleteAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
@@ -338,7 +338,7 @@ public sealed class RetentionObjectQueueTests
     }
 
     /// <summary>Answers no deletion until it is released.</summary>
-    private sealed class GatedInspector : IStoredObjectInspector
+    private sealed class GatedInspector : IStoredObjectClient
     {
         private readonly TaskCompletionSource<bool> _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _started;
@@ -347,7 +347,7 @@ public sealed class RetentionObjectQueueTests
 
         public void Release() => _gate.SetResult(true);
 
-        public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+        public Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
             => Task.FromResult(new StoredObjectProbe(StoredObjectProbeStatus.Missing, 0, string.Empty));
 
         public Task<bool> DeleteAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)

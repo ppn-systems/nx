@@ -48,7 +48,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
     private readonly FakeTimeProvider _time = new(s_uploaded.AddHours(25));
-    private readonly FakeStoredObjectInspector _inspector = new();
+    private readonly FakeStoredObjectClient _inspector = new();
 
     private NpgsqlDataSource? _admin;
     private NpgsqlDataSource? _runtime;

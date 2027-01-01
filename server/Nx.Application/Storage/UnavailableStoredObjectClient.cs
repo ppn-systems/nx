@@ -9,13 +9,13 @@ using Nx.Domain.Identifiers;
 namespace Nx.Application.Storage;
 
 /// <summary>
-/// Fail-closed inspector used in production when no sidecar internal URL is configured: every probe is unavailable
+/// Fail-closed client used in production when no sidecar internal URL is configured: every probe is unavailable
 /// so no upload can be committed unverified.
 /// </summary>
-public sealed class UnavailableStoredObjectInspector : IStoredObjectInspector
+public sealed class UnavailableStoredObjectClient : IStoredObjectClient
 {
     /// <inheritdoc />
-    public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+    public Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
         => Task.FromResult(new StoredObjectProbe(StoredObjectProbeStatus.Unavailable, 0, string.Empty));
 
     /// <inheritdoc />

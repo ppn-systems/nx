@@ -26,7 +26,7 @@ public sealed class StorageQueueRoundTripTests
 {
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly InMemoryStorageObjectStore _store = new();
-    private readonly FakeStoredObjectInspector _inspector = new();
+    private readonly FakeStoredObjectClient _inspector = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
 
     private StoragePendingObjectSweeper Sweeper(IStorageObjectStore? store = null)

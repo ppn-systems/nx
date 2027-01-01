@@ -28,7 +28,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
     private readonly FakeTimeProvider _time = new(s_now);
-    private readonly FakeStoredObjectInspector _inspector = new();
+    private readonly FakeStoredObjectClient _inspector = new();
 
     private NpgsqlDataSource? _admin;
     private NpgsqlDataSource? _runtime;

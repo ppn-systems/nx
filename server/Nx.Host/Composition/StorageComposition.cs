@@ -11,7 +11,7 @@ using Nx.Infrastructure.Storage;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Composes the storage ticket signer, object inspector, storage service and object writer.</summary>
+/// <summary>Composes the storage ticket signer, stored-object client, storage service and object writer.</summary>
 internal static class StorageComposition
 {
     private static readonly Action<ILogger, Exception?> s_storageVerificationOff = LoggerMessage.Define(
@@ -34,12 +34,12 @@ internal static class StorageComposition
         HmacKeccakStorageTicketSigner? storageSigner = string.IsNullOrWhiteSpace(storageSecret)
             ? null
             : new HmacKeccakStorageTicketSigner(storageSecret);
-        Nx.Abstractions.Storage.IStoredObjectInspector? storageInspector = storageSigner is null
+        Nx.Abstractions.Storage.IStoredObjectClient? storageInspector = storageSigner is null
             ? null
             : !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
-                ? new SidecarStoredObjectInspector(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
-                : PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName) ? null : new UnavailableStoredObjectInspector();
-        if (storageInspector is UnavailableStoredObjectInspector || storageSigner is null)
+                ? new SidecarStoredObjectClient(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
+                : PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName) ? null : new UnavailableStoredObjectClient();
+        if (storageInspector is UnavailableStoredObjectClient || storageSigner is null)
         {
             logger.StorageVerificationUnconfigured();
         }

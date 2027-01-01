@@ -858,7 +858,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         }
     }
 
-    private sealed class FakeInspector : IStoredObjectInspector
+    private sealed class FakeInspector : IStoredObjectClient
     {
         public StoredObjectProbe Probe { get; set; } = new(StoredObjectProbeStatus.Found, 10, Pdf);
 
@@ -870,7 +870,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
 
         public int Deleted { get; private set; }
 
-        public async Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+        public async Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
         {
             if (this.Silent is { } reached && !this.SilentAtDelete)
             {

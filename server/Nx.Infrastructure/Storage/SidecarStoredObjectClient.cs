@@ -19,7 +19,7 @@ namespace Nx.Infrastructure.Storage;
 /// ticket, exchanges it at the sidecar's existing <c>/storage/presign</c> endpoint and then calls object storage with
 /// the returned presigned URL. Every failure maps to <see cref="StoredObjectProbeStatus.Unavailable"/> or <see langword="false"/>.
 /// </summary>
-public sealed class SidecarStoredObjectInspector : IStoredObjectInspector
+public sealed class SidecarStoredObjectClient : IStoredObjectClient
 {
     private static readonly TimeSpan s_callTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_ticketLifetime = TimeSpan.FromSeconds(60);
@@ -29,8 +29,8 @@ public sealed class SidecarStoredObjectInspector : IStoredObjectInspector
     private readonly IStorageTicketSigner _signer;
     private readonly TimeProvider _time;
 
-    /// <summary>Initializes a new <see cref="SidecarStoredObjectInspector"/>.</summary>
-    public SidecarStoredObjectInspector(HttpClient http, string sidecarInternalUrl, IStorageTicketSigner signer, TimeProvider time)
+    /// <summary>Initializes a new <see cref="SidecarStoredObjectClient"/>.</summary>
+    public SidecarStoredObjectClient(HttpClient http, string sidecarInternalUrl, IStorageTicketSigner signer, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentException.ThrowIfNullOrWhiteSpace(sidecarInternalUrl);
@@ -45,7 +45,7 @@ public sealed class SidecarStoredObjectInspector : IStoredObjectInspector
 
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Any transport failure means the object state is unknown.")]
-    public async Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+    public async Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
     {
         StoredObjectProbe unavailable = new(StoredObjectProbeStatus.Unavailable, 0, string.Empty);
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

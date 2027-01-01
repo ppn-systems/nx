@@ -141,7 +141,7 @@ public sealed class RetentionPurgeService
 
     private readonly IRetentionStore _retention;
     private readonly IStorageObjectStore _objects;
-    private readonly IStoredObjectInspector? _inspector;
+    private readonly IStoredObjectClient? _inspector;
     private readonly IRetentionPolicyProvider _policies;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -152,7 +152,7 @@ public sealed class RetentionPurgeService
     public RetentionPurgeService(
         IRetentionStore retention,
         IStorageObjectStore objects,
-        IStoredObjectInspector? inspector,
+        IStoredObjectClient? inspector,
         IRetentionPolicyProvider policies,
         TimeProvider time,
         ILogger logger,
@@ -488,7 +488,7 @@ public sealed class RetentionPurgeService
 
     private async Task DeleteBatchAsync(
         OrganizationId organizationId,
-        IStoredObjectInspector inspector,
+        IStoredObjectClient inspector,
         IReadOnlyList<PendingObjectDeletion> due,
         DateTimeOffset now,
         ObjectRun run,
@@ -553,7 +553,7 @@ public sealed class RetentionPurgeService
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "One failing object must not stop deletion of the others; the failure is recorded and retried.")]
     private static async Task<(PendingObjectDeletion Item, bool Confirmed)> DeleteObjectAsync(
         OrganizationId organizationId,
-        IStoredObjectInspector inspector,
+        IStoredObjectClient inspector,
         PendingObjectDeletion item,
         CancellationToken ct)
     {
@@ -575,7 +575,7 @@ public sealed class RetentionPurgeService
     /// </summary>
     private async Task JudgeStoreAsync(
         OrganizationId organizationId,
-        IStoredObjectInspector inspector,
+        IStoredObjectClient inspector,
         PendingObjectDeletion item,
         StoreReach store,
         CancellationToken ct)
@@ -605,13 +605,13 @@ public sealed class RetentionPurgeService
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A probe that throws says the store cannot be reached.")]
     private static async Task<bool> IsReachableAsync(
         OrganizationId organizationId,
-        IStoredObjectInspector inspector,
+        IStoredObjectClient inspector,
         PendingObjectDeletion item,
         CancellationToken ct)
     {
         try
         {
-            StoredObjectProbe probe = await inspector.HeadAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false);
+            StoredObjectProbe probe = await inspector.ProbeAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false);
             return probe.Status != StoredObjectProbeStatus.Unavailable;
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))

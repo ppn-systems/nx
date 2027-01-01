@@ -9,14 +9,14 @@ using Nx.Domain.Identifiers;
 
 namespace Nx.Server.TestDoubles.Storage;
 
-/// <summary>Configurable <see cref="IStoredObjectInspector"/> that records every call.</summary>
-public sealed class FakeStoredObjectInspector : IStoredObjectInspector
+/// <summary>Configurable <see cref="IStoredObjectClient"/> that records every call.</summary>
+public sealed class FakeStoredObjectClient : IStoredObjectClient
 {
     private readonly Lock _gate = new();
     private readonly List<string> _headKeys = [];
     private readonly List<string> _deletedKeys = [];
 
-    /// <summary>Probe returned by <see cref="HeadAsync"/>.</summary>
+    /// <summary>Probe returned by <see cref="ProbeAsync"/>.</summary>
     public StoredObjectProbe Probe { get; set; } = new(StoredObjectProbeStatus.Missing, 0, string.Empty);
 
     /// <summary>Result returned by <see cref="DeleteAsync"/>.</summary>
@@ -50,7 +50,7 @@ public sealed class FakeStoredObjectInspector : IStoredObjectInspector
     }
 
     /// <inheritdoc />
-    public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+    public Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
     {
         lock (_gate)
         {

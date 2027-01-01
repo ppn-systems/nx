@@ -35,7 +35,7 @@ public sealed class StorageService : IStorageService
     private readonly TimeProvider _time;
     private readonly string _sidecarBaseUrl;
     private readonly MediaAccess _omniMedia;
-    private readonly IStoredObjectInspector? _inspector;
+    private readonly IStoredObjectClient? _inspector;
     private readonly StorageQuota _quota;
     private readonly IStorageLinkIssuer? _links;
 
@@ -49,7 +49,7 @@ public sealed class StorageService : IStorageService
         TimeProvider time,
         string sidecarBaseUrl,
         MediaAccess omniMedia,
-        IStoredObjectInspector? inspector,
+        IStoredObjectClient? inspector,
         StorageQuota quota,
         IStorageLinkIssuer? links = null)
     {
@@ -385,7 +385,7 @@ public sealed class StorageService : IStorageService
     {
         StorageObjectId objectId = record.Id;
         StoredObjectProbe probe = await _inspector!
-            .HeadAsync(context.OrganizationId, objectId, record.ObjectKey, ct)
+            .ProbeAsync(context.OrganizationId, objectId, record.ObjectKey, ct)
             .ConfigureAwait(false);
         if (probe.Status == StoredObjectProbeStatus.Missing)
         {
