@@ -6,6 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
@@ -465,8 +466,8 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
         AuditAction[] expected = [AuditAction.FriendLookupStarted, AuditAction.FriendRequestStarted, AuditAction.FriendRequestWithdrawn];
         Assert.Equal(
             expected,
-            (await reader.ListAuditLogAsync(alpha, all).ConfigureAwait(true)).Select(static a => a.Entry.Action).Order());
-        Assert.Empty(await reader.ListAuditLogAsync(beta, all).ConfigureAwait(true));
+            (await reader.ListAuditEntriesAsync(alpha, all).ConfigureAwait(true)).Select(static a => a.Entry.Action).Order());
+        Assert.Empty(await reader.ListAuditEntriesAsync(beta, all).ConfigureAwait(true));
     }
 
     [Fact]

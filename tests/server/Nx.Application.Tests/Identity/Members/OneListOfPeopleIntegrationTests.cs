@@ -750,7 +750,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             Guid? before = null;
             while (true)
             {
-                (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore) = await log.ListAsync(caller, new AuditLogQuery { Limit = 4, BeforeId = before }).ConfigureAwait(false);
+                (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore, _) = await log.ListAsync(caller, new AuditLogQuery { Limit = 4, BeforeId = before }).ConfigureAwait(false);
                 Assert.Equal(OpStatus.Ok, status);
                 rows.AddRange(items);
                 if (!hasMore)

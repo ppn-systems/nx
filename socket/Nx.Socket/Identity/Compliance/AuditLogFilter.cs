@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using Nx.Contracts.Identity.Audit;
 
 namespace Nx.Socket.Identity.Compliance;
@@ -31,4 +32,13 @@ public sealed record AuditLogFilter
 
     /// <summary>Gets the page size.</summary>
     public int Limit { get; init; } = 50;
+
+    /// <summary>Gets the actions of which an entry matches one; when empty, <see cref="Action"/> alone counts.</summary>
+    public IReadOnlyList<AuditAction> Actions { get; init; } = [];
+
+    /// <summary>
+    /// Gets the id of the first row already loaded (the entries directly newer than it are read), or <see cref="Guid.Empty"/>.
+    /// Not together with <see cref="BeforeId"/>.
+    /// </summary>
+    public Guid AfterId { get; init; }
 }

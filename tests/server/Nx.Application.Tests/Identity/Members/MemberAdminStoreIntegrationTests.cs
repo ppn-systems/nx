@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -183,8 +184,8 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(MemberStatus.Active, unchanged!.Status);
         DeviceSessionRecord? session = await b.Store.Sessions.GetDeviceSessionAsync(b.Organization, victimSession).ConfigureAwait(true);
         Assert.Null(session!.RevokedAt);
-        Assert.Empty(await a.Store.Audit.ListAuditLogAsync(a.Organization, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
-        Assert.Empty(await b.Store.Audit.ListAuditLogAsync(b.Organization, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
+        Assert.Empty(await a.Store.Audit.ListAuditEntriesAsync(a.Organization, new AuditLogQuery { Actions = [AuditAction.MemberDisabled], Limit = 10 }).ConfigureAwait(true));
+        Assert.Empty(await b.Store.Audit.ListAuditEntriesAsync(b.Organization, new AuditLogQuery { Actions = [AuditAction.MemberDisabled], Limit = 10 }).ConfigureAwait(true));
     }
 
     [Fact]
@@ -202,7 +203,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(MemberMutationStatus.Conflict, outcome.Status);
         MemberRecord? owner = await s.Store.Members.GetMemberAsync(s.Organization, s.Owner).ConfigureAwait(true);
         Assert.Equal(MemberStatus.Active, owner!.Status);
-        Assert.Empty(await s.Store.Audit.ListAuditLogAsync(s.Organization, new AuditLogQuery { Action = AuditAction.MemberDisabled, Limit = 10 }).ConfigureAwait(true));
+        Assert.Empty(await s.Store.Audit.ListAuditEntriesAsync(s.Organization, new AuditLogQuery { Actions = [AuditAction.MemberDisabled], Limit = 10 }).ConfigureAwait(true));
     }
 
     [Fact]

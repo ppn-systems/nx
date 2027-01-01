@@ -387,7 +387,7 @@ public sealed class MemberTargetAuthorityGuardTests
         }
 
         public Task<IReadOnlyList<AuditLogListItem>> AuditsAsync(AuditAction action)
-            => this.Store.ListAuditLogAsync(this.Owner.OrganizationId, new AuditLogQuery { Action = action, Limit = 50 });
+            => this.Store.ListAuditEntriesAsync(this.Owner.OrganizationId, new AuditLogQuery { Actions = [action], Limit = 50 });
 
         private Task<(OrganizationId OrganizationId, MemberId OwnerId)> BootstrapAsync(string slug)
             => new ServerBootstrapService(this.Store, this.Store, this.Store, this.Store, this._time).BootstrapAsync(

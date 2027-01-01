@@ -17,8 +17,9 @@ namespace Nx.Infrastructure.Persistence.Omnichannel.Customers;
 /// <c>$6</c> step, <c>$7</c> tags, <c>$8</c> member in charge, <c>$9</c> nobody in charge, <c>$10</c> has a phone,
 /// <c>$11</c> channel accounts, <c>$12</c> has bought, <c>$13</c> added from, <c>$14</c> added to; a NULL or false leaves its
 /// condition out of the plan. In a page: <c>$15</c> limit, <c>$16</c> contact of the last row read (NULL = the first page),
-/// <c>$17</c> that row was in the second segment, <c>$18</c> its value in the order, as it was when the page was read. Two segments, each walked from where
-/// the page starts: customers with a value and then those without one.
+/// <c>$17</c> that row was in the second segment, <c>$18</c> its value in the order, as it was when the page was read,
+/// <c>$19</c> rows before a numbered page (0 by cursor); each segment reads <c>$15</c> rows, which hold them and the page. Two
+/// segments, each walked from where the page starts: customers with a value and then those without one.
 /// </remarks>
 internal static class CustomerBookSql
 {
@@ -158,7 +159,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY segment, order_key DESC, contact_id DESC
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.segment, p.order_key DESC, p.contact_id DESC;
@@ -183,7 +184,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY segment, order_key, contact_id
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.segment, p.order_key, p.contact_id;
@@ -200,7 +201,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY order_key, contact_id
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.order_key, p.contact_id;
@@ -225,7 +226,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY segment, order_key DESC, contact_id DESC
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.segment, p.order_key DESC, p.contact_id DESC;
@@ -242,7 +243,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY order_key DESC, contact_id DESC
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.order_key DESC, p.contact_id DESC;
@@ -267,7 +268,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY segment, order_key, contact_id
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.segment, p.order_key, p.contact_id;
@@ -292,7 +293,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY segment, order_key DESC, contact_id DESC
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.segment, p.order_key DESC, p.contact_id DESC;
@@ -318,7 +319,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY segment, order_key, contact_id
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.segment, p.order_key, p.contact_id;
@@ -343,7 +344,7 @@ internal static class CustomerBookSql
              LIMIT $15)
             ) AS u
             ORDER BY segment, order_key DESC, contact_id DESC
-            LIMIT $15
+            LIMIT ($15 - $19::integer) OFFSET $19
         )
         {Conditions.Rows}
         ORDER BY p.segment, p.order_key DESC, p.contact_id DESC;

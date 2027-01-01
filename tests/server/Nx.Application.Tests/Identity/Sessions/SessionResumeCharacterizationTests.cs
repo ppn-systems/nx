@@ -279,9 +279,9 @@ public sealed class SessionResumeCharacterizationTests
         Assert.False(theft.Succeeded);
         Assert.Equal(IdentityAuthFailure.SessionRevoked, theft.Failure);
 
-        IReadOnlyList<AuditLogListItem> audits = await h.Store.ListAuditLogAsync(
+        IReadOnlyList<AuditLogListItem> audits = await h.Store.ListAuditEntriesAsync(
             s.OrganizationId,
-            new AuditLogQuery { Action = AuditAction.TokenReuseDetected, Limit = 100 }).ConfigureAwait(true);
+            new AuditLogQuery { Actions = [AuditAction.TokenReuseDetected], Limit = 100 }).ConfigureAwait(true);
         AuditLogEntry audit = Assert.Single(audits).Entry;
         Assert.Equal(s.MemberId, audit.ActorMemberId);
         Assert.Equal(s.MemberId, audit.TargetMemberId);
@@ -356,9 +356,9 @@ public sealed class SessionResumeCharacterizationTests
             ["GetOrganizationBySlugAsync", "FindMemberByEmailAsync", "CompletePasswordSignInAsync"],
             h.Log.Take(3));
 
-        IReadOnlyList<AuditLogListItem> audits = await h.Store.ListAuditLogAsync(
+        IReadOnlyList<AuditLogListItem> audits = await h.Store.ListAuditEntriesAsync(
             s.OrganizationId,
-            new AuditLogQuery { Action = AuditAction.PasswordSignInSucceeded, Limit = 100 }).ConfigureAwait(true);
+            new AuditLogQuery { Actions = [AuditAction.PasswordSignInSucceeded], Limit = 100 }).ConfigureAwait(true);
         AuditLogEntry audit = Assert.Single(audits).Entry;
         Assert.Equal(s.MemberId, audit.ActorMemberId);
         Assert.Equal(s.MemberId, audit.TargetMemberId);

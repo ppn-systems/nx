@@ -1,13 +1,14 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Diagnostics.CodeAnalysis;
+using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
-using Nx.Contracts.Omnichannel.Conversations;
+using Nx.Contracts.Common.Paging;
 using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Omnichannel.Conversations;
 
 namespace Nx.Contracts.Omnichannel.Customers.C2S;
 
@@ -19,7 +20,7 @@ namespace Nx.Contracts.Omnichannel.Customers.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListCustomerBook : PacketBase<ListCustomerBook>, IPacketStaticOpcode, IPacketValidatable
+public sealed partial class ListCustomerBook : PacketBase<ListCustomerBook>, IPacketStaticOpcode, IPacketValidatable, IPagedRequest
 {
     /// <summary>Wire-level bound for <see cref="Text"/>; the service trims before checking.</summary>
     public const int MaxText = 100 + WireBounds.TextSlack;
@@ -92,13 +93,17 @@ public sealed partial class ListCustomerBook : PacketBase<ListCustomerBook>, IPa
     [SerializeOrder(13)]
     public long AfterPosition { get; set; }
 
-    /// <summary>Most rows wanted; at most 50 are returned, and <c>0</c> means 50.</summary>
+    /// <summary>Most rows wanted; by cursor at most 50 are returned, by page number at most 100; <c>0</c> means 50.</summary>
     [SerializeOrder(14)]
     public int Limit { get; set; }
 
     /// <summary><c>NextName</c> of the page before, unchanged.</summary>
     [SerializeOrder(15)]
     public string AfterName { get; set; } = string.Empty;
+
+    /// <inheritdoc />
+    [SerializeOrder(16)]
+    public int Page { get; set; }
 
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)

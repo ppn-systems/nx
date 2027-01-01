@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -84,7 +85,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
         Seeded seeded = await this.SeedAsync("al-actor").ConfigureAwait(true);
 
         IReadOnlyList<AuditLogListItem> rows = await seeded.Store.Audit
-            .ListAuditLogAsync(seeded.Organization, new AuditLogQuery { ActorMemberId = seeded.ActorB, Limit = 50 })
+            .ListAuditEntriesAsync(seeded.Organization, new AuditLogQuery { ActorMemberId = seeded.ActorB, Limit = 50 })
             .ConfigureAwait(true);
 
         AuditLogListItem row = Assert.Single(rows);
@@ -98,7 +99,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
         Seeded seeded = await this.SeedAsync("al-action").ConfigureAwait(true);
 
         IReadOnlyList<AuditLogListItem> rows = await seeded.Store.Audit
-            .ListAuditLogAsync(seeded.Organization, new AuditLogQuery { Action = AuditAction.CustomRoleUpserted, Limit = 50 })
+            .ListAuditEntriesAsync(seeded.Organization, new AuditLogQuery { Actions = [AuditAction.CustomRoleUpserted], Limit = 50 })
             .ConfigureAwait(true);
 
         AuditLogListItem row = Assert.Single(rows);
@@ -111,13 +112,13 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
         Seeded seeded = await this.SeedAsync("al-before").ConfigureAwait(true);
 
         IReadOnlyList<AuditLogListItem> all = await seeded.Store.Audit
-            .ListAuditLogAsync(seeded.Organization, new AuditLogQuery { Limit = 50 })
+            .ListAuditEntriesAsync(seeded.Organization, new AuditLogQuery { Limit = 50 })
             .ConfigureAwait(true);
         Assert.True(all.Count >= 3);
         Assert.Equal(seeded.NewestId, all[0].Entry.Id);
 
         IReadOnlyList<AuditLogListItem> older = await seeded.Store.Audit
-            .ListAuditLogAsync(seeded.Organization, new AuditLogQuery { BeforeId = all[1].Entry.Id, Limit = 50 })
+            .ListAuditEntriesAsync(seeded.Organization, new AuditLogQuery { BeforeId = all[1].Entry.Id, Limit = 50 })
             .ConfigureAwait(true);
 
         Assert.Equal(all.Count - 2, older.Count);
@@ -139,7 +140,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
         }).ConfigureAwait(true);
 
         IReadOnlyList<AuditLogListItem> rows = await seeded.Store.Audit
-            .ListAuditLogAsync(other, new AuditLogQuery { Limit = 50 })
+            .ListAuditEntriesAsync(other, new AuditLogQuery { Limit = 50 })
             .ConfigureAwait(true);
 
         Assert.Empty(rows);

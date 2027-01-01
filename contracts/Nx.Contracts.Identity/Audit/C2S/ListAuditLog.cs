@@ -1,10 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Diagnostics.CodeAnalysis;
 using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common.Wire;
 
 namespace Nx.Contracts.Identity.Audit.C2S;
 
@@ -15,8 +17,11 @@ namespace Nx.Contracts.Identity.Audit.C2S;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListAuditLog : PacketBase<ListAuditLog>, IPacketStaticOpcode
+public sealed partial class ListAuditLog : PacketBase<ListAuditLog>, IPacketStaticOpcode, IPacketValidatable
 {
+    /// <summary>Most actions a request may name.</summary>
+    public const int MaxActions = 16;
+
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.ListAuditLog;
 
@@ -24,9 +29,9 @@ public sealed partial class ListAuditLog : PacketBase<ListAuditLog>, IPacketStat
     [SerializeOrder(0)]
     public Guid ActorMemberId { get; set; }
 
-    /// <summary>Only entries of this action (<see cref="AuditAction.None"/> = any).</summary>
+    /// <summary>Only entries of one of these actions; empty for any.</summary>
     [SerializeOrder(1)]
-    public AuditAction Action { get; set; }
+    public AuditAction[] Actions { get; set; } = [];
 
     /// <summary>Only entries targeting this member.</summary>
     [SerializeOrder(2)]
@@ -47,4 +52,24 @@ public sealed partial class ListAuditLog : PacketBase<ListAuditLog>, IPacketStat
     /// <summary>Maximum entries to return (1..100).</summary>
     [SerializeOrder(6)]
     public int Limit { get; set; }
+
+    /// <summary>
+    /// Keyset cursor: return the entries directly newer than this entry id, newest first; not together with
+    /// <see cref="BeforeId"/>.
+    /// </summary>
+    [SerializeOrder(7)]
+    public Guid AfterId { get; set; }
+
+    /// <inheritdoc />
+    public bool Validate([NotNullWhen(false)] out string? failureReason)
+    {
+        if (!WireBounds.Within(this.Actions, MaxActions))
+        {
+            failureReason = "Actions exceeds the wire bound.";
+            return false;
+        }
+
+        failureReason = null;
+        return true;
+    }
 }
