@@ -39,8 +39,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
-    private readonly AccountPassPump<OrganizationId> _dispatcher;
-    private readonly AccountPassPump<OrganizationId>? _markerPump;
+    private readonly AccountPassPump _dispatcher;
+    private readonly AccountPassPump? _markerPump;
 
     // The token of the running sweeps, for sends started between two of them.
     private CancellationToken _sweepToken;
@@ -77,7 +77,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         _sweepInterval = sweepInterval;
         _time = time;
         _logger = logger;
-        _dispatcher = new AccountPassPump<OrganizationId>(
+        _dispatcher = new AccountPassPump(
             sender.ProcessAccountAsync,
             (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
 
@@ -85,7 +85,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         // Push first, so a just-delivered local intent is not re-read as provider-newer by the pull of the same pass.
         _markerPump = markers is null || puller is null
             ? null
-            : new AccountPassPump<OrganizationId>(
+            : new AccountPassPump(
                 async (organizationId, accountId, ct) =>
                 {
                     await markers.ProcessAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
@@ -102,9 +102,9 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
-    internal AccountPassPump<OrganizationId> OutboundPump => _dispatcher;
+    internal AccountPassPump OutboundPump => _dispatcher;
 
-    internal AccountPassPump<OrganizationId>? MarkerPump => _markerPump;
+    internal AccountPassPump? MarkerPump => _markerPump;
 
     public void Dispose() => _registry.BecameSendable -= this.OnBecameSendable;
 
@@ -217,13 +217,12 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
             return;
         }
 
-        IReadOnlyList<AccountReadOutcome<OrganizationId, ChannelAccountRecord>> outcomes = await AccountSnapshotReader.ReadAsync(
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync(
                 unmanaged,
-                _accounts.ListChannelAccountsAsync,
-                static a => a.Id,
+                _accounts,
                 ct)
             .ConfigureAwait(false);
-        foreach (AccountReadOutcome<OrganizationId, ChannelAccountRecord> outcome in outcomes)
+        foreach (AccountReadOutcome outcome in outcomes)
         {
             OrganizationId organizationId = outcome.OrganizationId;
             Guid accountId = outcome.AccountId;

@@ -32,7 +32,7 @@ internal sealed class MessengerConnectorSupervisor
     private readonly IChannelAccountStore _accounts;
     private readonly IPostgresNotificationListener _listener;
     private readonly MessengerOutboundDelivery _sender;
-    private readonly AccountPassPump<OrganizationId> _dispatcher;
+    private readonly AccountPassPump _dispatcher;
     private readonly IMessengerMediaSignal _media;
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
@@ -63,7 +63,7 @@ internal sealed class MessengerConnectorSupervisor
         _accounts = accounts;
         _listener = listener;
         _sender = sender;
-        _dispatcher = new AccountPassPump<OrganizationId>(
+        _dispatcher = new AccountPassPump(
             sender.ProcessAccountAsync,
             (accountId, ex) => logger.OutboundPumpFailed(accountId, ex.GetType().Name));
         _media = media;
@@ -79,7 +79,7 @@ internal sealed class MessengerConnectorSupervisor
         return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
-    internal AccountPassPump<OrganizationId> OutboundPump => _dispatcher;
+    internal AccountPassPump OutboundPump => _dispatcher;
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits for running pumps (see <see cref="ShutdownTiming"/>).</summary>
     public Task RunAsync(CancellationToken ct)
@@ -103,10 +103,9 @@ internal sealed class MessengerConnectorSupervisor
         IReadOnlyList<(OrganizationId OrganizationId, Guid ChannelAccountId)> registered = await _registry
             .ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, ct)
             .ConfigureAwait(false);
-        IReadOnlyList<AccountReadOutcome<OrganizationId, ChannelAccountRecord>> outcomes = await AccountSnapshotReader.ReadAsync(
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync(
                 registered,
-                _accounts.ListChannelAccountsAsync,
-                static a => a.Id,
+                _accounts,
                 ct)
             .ConfigureAwait(false);
 
@@ -119,7 +118,7 @@ internal sealed class MessengerConnectorSupervisor
             ex => _logger.SweepItemFailed("served", ex.GetType().Name),
             ct).ConfigureAwait(false);
 
-        foreach (AccountReadOutcome<OrganizationId, ChannelAccountRecord> outcome in outcomes)
+        foreach (AccountReadOutcome outcome in outcomes)
         {
             OrganizationId organizationId = outcome.OrganizationId;
             Guid accountId = outcome.AccountId;

@@ -6,69 +6,61 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel.Accounts;
 using Xunit;
 
 namespace Nx.Satellites.Runtime.Tests;
 
 public sealed class AccountSnapshotReaderTests
 {
-    private sealed record Account(Guid Id, string Name);
+    private readonly IChannelAccountStore _store = Substitute.For<IChannelAccountStore>();
+    private readonly OrganizationId _x = OrganizationId.NewVersion7();
+    private readonly OrganizationId _y = OrganizationId.NewVersion7();
 
     [Fact]
     public async Task ReadAsync_ManyAccountsOfOneOrganization_ListsThatOrganizationOnce()
     {
-        List<Account> accounts = [.. Enumerable.Range(0, 5).Select(static i => new Account(Guid.NewGuid(), $"a{i}"))];
-        List<(string, Guid)> registered = [.. accounts.Select(static a => ("one", a.Id))];
-        int calls = 0;
+        List<ChannelAccountRecord> accounts = [.. Enumerable.Range(0, 5).Select(_ => this.Account(_x))];
+        this.Lists(_x, [.. accounts]);
+        List<(OrganizationId, Guid)> registered = [.. accounts.Select(a => (_x, a.Id))];
 
-        IReadOnlyList<AccountReadOutcome<string, Account>> outcomes = await AccountSnapshotReader.ReadAsync(
-            registered,
-            (_, _) =>
-            {
-                calls++;
-                return Task.FromResult<IReadOnlyList<Account>>(accounts);
-            },
-            static a => a.Id,
-            CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync(registered, _store, CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(1, calls);
+        _ = _store.Received(1).ListChannelAccountsAsync(_x, Arg.Any<CancellationToken>());
         Assert.Equal(accounts.Select(static a => a.Id), outcomes.Select(static o => o.AccountId));
-        Assert.All(outcomes, static o => Assert.NotNull(o.Record));
+        Assert.Equal(accounts, outcomes.Select(static o => o.Record));
     }
 
     [Fact]
     public async Task ReadAsync_TwoOrganizations_ListsEachOnce()
     {
-        Account a = new(Guid.NewGuid(), "a");
-        Account b = new(Guid.NewGuid(), "b");
-        Account c = new(Guid.NewGuid(), "c");
-        Dictionary<string, int> calls = [];
+        ChannelAccountRecord a = this.Account(_x);
+        ChannelAccountRecord b = this.Account(_y);
+        ChannelAccountRecord c = this.Account(_x);
+        this.Lists(_x, a, c);
+        this.Lists(_y, b);
 
-        IReadOnlyList<AccountReadOutcome<string, Account>> outcomes = await AccountSnapshotReader.ReadAsync(
-            [("x", a.Id), ("y", b.Id), ("x", c.Id)],
-            (key, _) =>
-            {
-                calls[key] = calls.GetValueOrDefault(key) + 1;
-                return Task.FromResult<IReadOnlyList<Account>>(key == "x" ? [a, c] : [b]);
-            },
-            static r => r.Id,
-            CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync(
+            [(_x, a.Id), (_y, b.Id), (_x, c.Id)], _store, CancellationToken.None).ConfigureAwait(true);
 
-        Assert.Equal(1, calls["x"]);
-        Assert.Equal(1, calls["y"]);
+        _ = _store.Received(1).ListChannelAccountsAsync(_x, Arg.Any<CancellationToken>());
+        _ = _store.Received(1).ListChannelAccountsAsync(_y, Arg.Any<CancellationToken>());
         Assert.Equal([a, b, c], outcomes.Select(static o => o.Record));
+        Assert.Equal([_x, _y, _x], outcomes.Select(static o => o.OrganizationId));
     }
 
     [Fact]
     public async Task ReadAsync_AccountMissingFromListing_YieldsNullRecordAndNoFailure()
     {
-        IReadOnlyList<AccountReadOutcome<string, Account>> outcomes = await AccountSnapshotReader.ReadAsync(
-            [("x", Guid.NewGuid())],
-            static (_, _) => Task.FromResult<IReadOnlyList<Account>>([]),
-            static r => r.Id,
-            CancellationToken.None).ConfigureAwait(true);
+        this.Lists(_x);
 
-        AccountReadOutcome<string, Account> outcome = Assert.Single(outcomes);
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync([(_x, Guid.NewGuid())], _store, CancellationToken.None).ConfigureAwait(true);
+
+        AccountReadOutcome outcome = Assert.Single(outcomes);
         Assert.Null(outcome.Record);
         Assert.Null(outcome.Failure);
     }
@@ -76,40 +68,28 @@ public sealed class AccountSnapshotReaderTests
     [Fact]
     public async Task ReadAsync_OrganizationListingThrows_FailsOnlyThatOrganizationsAccounts()
     {
-        Account ok = new(Guid.NewGuid(), "ok");
+        ChannelAccountRecord ok = this.Account(_y);
+        _ = _store.ListChannelAccountsAsync(_x, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("boom"));
+        this.Lists(_y, ok);
 
-        IReadOnlyList<AccountReadOutcome<string, Account>> outcomes = await AccountSnapshotReader.ReadAsync(
-            [("bad", Guid.NewGuid()), ("good", ok.Id), ("bad", Guid.NewGuid())],
-            static (key, _) => key == "bad"
-                ? Task.FromException<IReadOnlyList<Account>>(new InvalidOperationException("boom"))
-                : Task.FromResult<IReadOnlyList<Account>>([new Account(Guid.Empty, "x")]),
-            static r => r.Id,
-            CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync(
+            [(_x, Guid.NewGuid()), (_y, ok.Id), (_x, Guid.NewGuid())], _store, CancellationToken.None).ConfigureAwait(true);
 
         _ = Assert.IsType<InvalidOperationException>(outcomes[0].Failure);
         Assert.Null(outcomes[0].Record);
         Assert.Same(outcomes[0].Failure, outcomes[2].Failure);
         Assert.Null(outcomes[2].Record);
         Assert.Null(outcomes[1].Failure);
+        Assert.Equal(ok, outcomes[1].Record);
     }
 
     [Fact]
     public async Task ReadAsync_EmptyRegistered_NeverCallsListing()
     {
-        int calls = 0;
-
-        IReadOnlyList<AccountReadOutcome<string, Account>> outcomes = await AccountSnapshotReader.ReadAsync(
-            new List<(string, Guid)>(),
-            (_, _) =>
-            {
-                calls++;
-                return Task.FromResult<IReadOnlyList<Account>>([]);
-            },
-            static r => r.Id,
-            CancellationToken.None).ConfigureAwait(true);
+        IReadOnlyList<AccountReadOutcome> outcomes = await AccountSnapshotReader.ReadAsync([], _store, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(outcomes);
-        Assert.Equal(0, calls);
+        Assert.Empty(_store.ReceivedCalls());
     }
 
     [Fact]
@@ -117,11 +97,23 @@ public sealed class AccountSnapshotReaderTests
     {
         using CancellationTokenSource cts = new();
         await cts.CancelAsync().ConfigureAwait(true);
+        _ = _store.ListChannelAccountsAsync(_x, Arg.Any<CancellationToken>()).ThrowsAsync(new OperationCanceledException(cts.Token));
 
-        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => AccountSnapshotReader.ReadAsync(
-            [("x", Guid.NewGuid())],
-            static (_, ct) => Task.FromException<IReadOnlyList<Account>>(new OperationCanceledException(ct)),
-            static r => r.Id,
-            cts.Token)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => AccountSnapshotReader.ReadAsync([(_x, Guid.NewGuid())], _store, cts.Token)).ConfigureAwait(true);
     }
+
+    private ChannelAccountRecord Account(OrganizationId organization)
+        => new()
+        {
+            OrganizationId = organization,
+            Id = Guid.CreateVersion7(),
+            Kind = default,
+            DisplayName = "Shop",
+            CreatedByMemberId = MemberId.NewVersion7(),
+            State = default,
+        };
+
+    private void Lists(OrganizationId organization, params ChannelAccountRecord[] accounts)
+        => _store.ListChannelAccountsAsync(organization, Arg.Any<CancellationToken>()).Returns(accounts);
 }
