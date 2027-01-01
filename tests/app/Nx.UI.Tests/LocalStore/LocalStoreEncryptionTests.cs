@@ -122,7 +122,7 @@ public sealed class LocalStoreEncryptionTests : IDisposable
     private async Task<bool> AnyFileHoldsAsync(string text)
     {
         byte[] needle = Encoding.UTF8.GetBytes(text);
-        foreach (string file in Directory.GetFiles(this.DbPath, "*", SearchOption.AllDirectories))
+        foreach (string file in Directory.GetFiles(this.DbPath, "*", SearchOption.AllDirectories).Where(static f => Path.GetFileName(f) != "db.lock"))
         {
             byte[] bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(true);
             if (bytes.AsSpan().IndexOf(needle) >= 0)

@@ -2,6 +2,8 @@
 
     <PropertyGroup>
         <IsTestProject>true</IsTestProject>
+        <!-- A test starts this assembly as a second process: LocalStore/Files/StoreChild is the entry point. -->
+        <GenerateProgramFile>false</GenerateProgramFile>
     </PropertyGroup>
 
     <ItemGroup>

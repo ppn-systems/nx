@@ -35,7 +35,7 @@ internal sealed class LocalStoreWorkQueue
     }
 
     /// <summary>Whether work waits behind the item that is running.</summary>
-    public bool HasWaiting => _queue.Reader.Count > 0;
+    public bool HasWaiting => _queue.Reader.TryPeek(out _);
 
     /// <summary>Queues <paramref name="body"/> and returns its result.</summary>
     /// <exception cref="ObjectDisposedException">The queue no longer accepts work.</exception>
