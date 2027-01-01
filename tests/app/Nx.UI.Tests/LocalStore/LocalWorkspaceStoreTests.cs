@@ -372,9 +372,9 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
         LastActivityAtUtc = lastActivity,
     };
 
-    private async Task<ILocalWorkspaceStore> OpenKindAsync(bool sqlite, TimeProvider time)
+    private async Task<ILocalWorkspaceStore> OpenKindAsync(bool onDisk, TimeProvider time)
     {
-        if (sqlite)
+        if (onDisk)
         {
             return await this.OpenStoreAsync(time).ConfigureAwait(true);
         }
@@ -390,10 +390,10 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNullForBothStores(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_NoRows_ReturnsNullForBothStores(bool onDisk)
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         Assert.Null(await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
 
@@ -406,9 +406,9 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_AllZeroSeqs_ReturnsZeroNotNull(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (0, 0), (0, 0)).ConfigureAwait(true);
         Assert.Equal(0L, await store.GetHighestRoomSeqAsync(room).ConfigureAwait(true));
@@ -417,10 +417,10 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_ExpiredTopRow_IsIgnored(bool onDisk)
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         await SeedAsync(store, room, (9, expired), (5, 0)).ConfigureAwait(true);
@@ -434,9 +434,9 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_OtherRoomRows_DoNotLeak(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, new FakeTimeProvider(s_t0)).ConfigureAwait(true);
         Guid a = Guid.NewGuid();
         Guid b = Guid.NewGuid();
         await SeedAsync(store, a, (4, 0)).ConfigureAwait(true);
@@ -447,10 +447,10 @@ public sealed class LocalWorkspaceStoreTests : IAsyncLifetime
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages_ForBothStores(bool sqlite)
+    public async Task GetHighestRoomSeqAsync_AgreesWithLoadMessages_ForBothStores(bool onDisk)
     {
         FakeTimeProvider time = new(s_t0);
-        ILocalWorkspaceStore store = await this.OpenKindAsync(sqlite, time).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenKindAsync(onDisk, time).ConfigureAwait(true);
         long expired = s_t0.AddSeconds(-1).ToUnixTimeMilliseconds();
         Guid room = Guid.NewGuid();
         Guid empty = Guid.NewGuid();

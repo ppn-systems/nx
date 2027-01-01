@@ -64,11 +64,11 @@ public sealed class ChannelPollSessionServiceTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task APushedState_IsStored_WithoutMovingTheCursor_AndAnOlderOneIsNot(bool sqlite)
+    public async Task APushedState_IsStored_WithoutMovingTheCursor_AndAnOlderOneIsNot(bool onDisk)
     {
         string directory = Path.Combine(Path.GetTempPath(), "nx-channel-poll-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
-        ILocalWorkspaceStore store = sqlite
+        ILocalWorkspaceStore store = onDisk
             ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         try

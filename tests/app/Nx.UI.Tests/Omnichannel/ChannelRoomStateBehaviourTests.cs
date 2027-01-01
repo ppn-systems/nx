@@ -166,7 +166,7 @@ public sealed class ChannelRoomStateBehaviourTests
             await using (reopened.ConfigureAwait(true))
             {
                 ConversationRoomItem room = Assert.Single(await reopened.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_room);
-                Assert.Equal("0901", room.CustomerHandle);
+                Assert.Equal(string.Empty, room.CustomerHandle); // No store holds a phone number.
             }
         }
         finally

@@ -59,9 +59,9 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Removal_Learned_WithdrawsTheFile(bool sqlite)
+    public async Task Removal_Learned_WithdrawsTheFile(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(onDisk).ConfigureAwait(true);
         await store.UpsertMessagesAsync(s_room, [Stored(Message(), 2)]).ConfigureAwait(true);
         Assert.Empty(_released);
 
@@ -75,9 +75,9 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Recall_OfAStoredMessage_WithdrawsTheFile(bool sqlite)
+    public async Task Recall_OfAStoredMessage_WithdrawsTheFile(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(onDisk).ConfigureAwait(true);
         await store.UpsertMessagesAsync(s_room, [Stored(Message(), 2)]).ConfigureAwait(true);
 
         _ = await store.UpsertPushedMessageAsync(s_room, Stored(Message() with { IsRecalled = true, Attachment = null }, 3)).ConfigureAwait(true);
@@ -90,9 +90,9 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task ARowStoredAsRemovedOrRecalled_WrittenAgain_LooksForNothing(bool sqlite, bool recalled)
+    public async Task ARowStoredAsRemovedOrRecalled_WrittenAgain_LooksForNothing(bool onDisk, bool recalled)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(onDisk).ConfigureAwait(true);
         ChatMessageItem row = Removed() with { IsRecalled = recalled };
         await store.UpsertMessagesAsync(s_room, [Stored(row, 2)]).ConfigureAwait(true);
         _ = Assert.Single(_released);
@@ -105,9 +105,9 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Removal_WhileAnotherRowUsesTheFile_ReleasesNothing(bool sqlite)
+    public async Task Removal_WhileAnotherRowUsesTheFile_ReleasesNothing(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(onDisk).ConfigureAwait(true);
         ChatMessageItem other = Message() with { MessageId = Guid.CreateVersion7(), RoomSeq = 3 };
         await store.UpsertMessagesAsync(s_room, [Stored(Message(), 2), Stored(other, 3)]).ConfigureAwait(true);
 
@@ -121,9 +121,9 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public async Task ShortSync_DropsARow_AndItsFile(bool sqlite, bool conversation)
+    public async Task ShortSync_DropsARow_AndItsFile(bool onDisk, bool conversation)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(onDisk).ConfigureAwait(true);
         await store.UpsertMessagesAsync(s_room, [Stored(Message(), 2)]).ConfigureAwait(true);
         ChatMessageItem newer = Message() with { MessageId = Guid.CreateVersion7(), RoomSeq = 90, Attachment = null };
 
@@ -144,9 +144,9 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ShortSync_ThatBringsTheRowBack_ReleasesNothing(bool sqlite)
+    public async Task ShortSync_ThatBringsTheRowBack_ReleasesNothing(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(onDisk).ConfigureAwait(true);
         await store.UpsertMessagesAsync(s_room, [Stored(Message(), 2)]).ConfigureAwait(true);
 
         await store.ApplyRoomSyncAsync(s_room, [Stored(Message(), 2)], replaceRoomMessages: true, new RoomRemovals(0, [])).ConfigureAwait(true);
@@ -159,12 +159,12 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     [InlineData(RemovedFileKind.File)]
     public async Task Restart_KeepsThatTheFileWasRemoved(RemovedFileKind kind)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite: true).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(onDisk: true).ConfigureAwait(true);
         await store.UpsertMessagesAsync(s_room, [Stored(Removed() with { RemovedFile = kind }, 3)]).ConfigureAwait(true);
         await store.DisposeAsync().ConfigureAwait(true);
         _ = _stores.Remove(store);
 
-        ILocalWorkspaceStore reopened = await this.OpenAsync(sqlite: true).ConfigureAwait(true);
+        ILocalWorkspaceStore reopened = await this.OpenAsync(onDisk: true).ConfigureAwait(true);
         ChatMessageItem loaded = Assert.Single(await reopened.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
 
         Assert.Equal((kind, s_object, "chữ còn lại"), (loaded.RemovedFile, loaded.RemovedFileObjectId, loaded.Body));
@@ -174,9 +174,9 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task LoadRooms_PreviewOfTheRemovedFile_IsNotKept(bool sqlite)
+    public async Task LoadRooms_PreviewOfTheRemovedFile_IsNotKept(bool onDisk)
     {
-        ILocalWorkspaceStore store = await this.OpenAsync(sqlite).ConfigureAwait(true);
+        ILocalWorkspaceStore store = await this.OpenAsync(onDisk).ConfigureAwait(true);
         await store.ReplaceRoomListAsync(
         [
             new ConversationRoomItem
@@ -216,9 +216,9 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     }
 
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "DisposeAsync disposes every store.")]
-    private async Task<ILocalWorkspaceStore> OpenAsync(bool sqlite)
+    private async Task<ILocalWorkspaceStore> OpenAsync(bool onDisk)
     {
-        ILocalWorkspaceStore store = sqlite
+        ILocalWorkspaceStore store = onDisk
             ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_dir, "scope", "store-1"), _time).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey, _time);
         store.FilesReleased += _released.Add;

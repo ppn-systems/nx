@@ -89,7 +89,7 @@ public sealed class LostKeySignInTests : IDisposable
             }
             catch (IOException)
             {
-                // A still-closing SQLite handle must not fail the test run.
+                // A still-closing store must not fail the test run.
             }
         }
     }

@@ -198,15 +198,14 @@ still_running() {
 
 [ "$(a get-state 2> /dev/null || true)" = device ] || boot_emulator
 
-# What a phone needs besides the .NET code: the SQLite library of the local store, for every ABI in the file.
+# The local store is managed code (Nalix.Database): a native database library in the APK means it came back.
 # Searched from a variable, never through a pipe into `grep -q`: grep leaves at the first match, the writer is cut off,
 # and pipefail calls that "not found".
 entries="$(unzip -Z1 "$apk")"
-abis="$(sed -n 's#^lib/\([^/]*\)/.*#\1#p' <<< "$entries" | sort -u)"
-for abi in $abis; do
-  grep -qx "lib/$abi/libsqlite3mc.so" <<< "$entries" || fail "the APK has no SQLite library for $abi"
-done
-ok "the APK holds the SQLite library ($(echo $abis))"
+if grep -q "libsqlite\|libe_sqlite" <<< "$entries"; then
+  fail "the APK holds a SQLite library"
+fi
+ok "the APK holds no SQLite library"
 
 # Shown, not hidden: a hidden "not responding" kills the app without a word.
 sh_ settings put global hide_error_dialogs 0

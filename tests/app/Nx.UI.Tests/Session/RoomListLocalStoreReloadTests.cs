@@ -38,12 +38,12 @@ public sealed class RoomListLocalStoreReloadTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AListAskedForEarlier_DoesNotUndoWhatWasWrittenMeanwhile(bool sqlite)
+    public async Task AListAskedForEarlier_DoesNotUndoWhatWasWrittenMeanwhile(bool onDisk)
     {
         DirectoryInfo folder = Directory.CreateTempSubdirectory("nx-rooms-");
         try
         {
-            ILocalWorkspaceStore store = sqlite
+            ILocalWorkspaceStore store = onDisk
                 ? await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder.FullName, "store.db")).ConfigureAwait(true)
                 : new InMemoryLocalWorkspaceStore("0123456789abcdef");
             await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);

@@ -92,7 +92,7 @@ jobs:
           and_re="^(app/|brands/|socket/|ui/|contracts/|$tail)|\\.(csproj|props|targets)$|\\.editorconfig$"
           # The emulator check publishes the whole app, so only for what can break the publish or the start of it: the head,
           # the check, the workflows and the setup action that run it, the SDK, the package versions and the shared build settings.
-          apk_re='^(app/Nx\.Android/|app/Nx\.Shell/Platform/|socket/Nx\.Socket\.Sessions/|brands/|scripts/android-emulator-(check\.sh|signin\.py)$|Directory\.(Build|Packages)\.(props|targets)$|global\.json$|\.github/actions/|\.github/workflows/(ci|packages)\.yml$)'
+          apk_re='^(app/Nx\.Android/|app/Nx\.Shell/Platform/|socket/Nx\.Socket\.Sessions/|ui/Nx\.UI\.Storage/|brands/|scripts/android-emulator-(check\.sh|signin\.py)$|Directory\.(Build|Packages)\.(props|targets)$|global\.json$|\.github/actions/|\.github/workflows/(ci|packages)\.yml$)'
           # The image builds of the two smoke tests are the Native AOT publish of the Host and of the satellites.
           smoke_re="^(contracts/|server/|deploy/docker-compose(\.postgres17)?\.yml$|deploy/remote-deploy\.sh$|deploy/deploy-lib\.sh$|deploy/docker/host\.Dockerfile$|deploy/postgres/|tests/deploy/host-smoke\.sh$|\.dockerignore$|$tail)|\.(csproj|props|targets)$|\.editorconfig$"
           # Both compose smoke tests share a file; the satellite one also runs migrate-init, so what changes the Host image counts.

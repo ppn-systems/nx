@@ -176,9 +176,9 @@ public sealed class UnansweredContactsTests
         }
         finally
         {
-            if (store is DiskLocalWorkspaceStore sqlite)
+            if (store is DiskLocalWorkspaceStore disk)
             {
-                await sqlite.DisposeAsync().ConfigureAwait(true);
+                await disk.DisposeAsync().ConfigureAwait(true);
                 Directory.Delete(folder, recursive: true);
             }
         }

@@ -3,7 +3,7 @@
 The client keeps two long-lived local secrets:
 
 - the **device-session vault** (`sessions.bin`): the device id and one resume token per account, never a password;
-- the **per-scope database key** (`scopes/<scopeKey>/db.key`): 32 random bytes that encrypt the local SQLite store and the media disk cache.
+- the **per-scope database key** (`scopes/<scopeKey>/db.key`): 32 random bytes that encrypt the local store and the media disk cache.
   It is sealed with a value only the server keeps, so it is of no use without the server (see below).
 
 The file stays the container (atomic write, `.bak` previous generation, exclusive create under `db.key.lock`). The OS secure store holds only a **wrapping secret**
@@ -17,7 +17,7 @@ The server keeps a 32-byte value per member and gives it to a member who is sign
 `"NXK2" | nonce | ciphertext | tag`), then wrapped by the OS as described below. The data key never changes, so nothing is re-encrypted.
 
 - The value and the data key are held in memory only (`FileScopeKeyStore.Unlock` returns a lease; the value is zeroed with the last lease). Neither is written
-  to disk, to a log or into an exception. SQLite takes its key as text, so a copy of the data key lives in a managed string until the runtime collects it.
+  to disk, to a log or into an exception. The store engine takes the 32 bytes as its master key and works with keys it derives from them.
 - A key file in the older form is rewritten at the first sign-in or resume that got the value: written beside, read back, opened with the value, swapped in
   atomically, and every other copy (`db.key.bak`, `db.key.*.tmp`) removed. A crash before the swap leaves the old file, a crash after it leaves the new one;
   what is left beside is removed at the next open. Until that rewrite the old file opens nothing: the app opens no store without the value.
@@ -55,6 +55,23 @@ session yet, and while the file cannot be read it is tried again as long as the 
 
 Files the member saved elsewhere (downloads, exports) are theirs and stay.
 
+## The local store
+
+Each account folder (`scopes/<scopeKey>/`) holds the store folder `store-1`: a Nalix.Database engine folder (key vault, log segments and one image), encrypted
+with the data key (ChaCha20-Poly1305 for the vault, Salsa20-Poly1305 for pages and log). The number in the name is the format: a later format gets a new folder.
+
+**When deleted text leaves the disk.** A removal is written to the log at once and the rows are gone from the app, but the bytes stay in earlier log records and in
+the last image until the next checkpoint writes a new image and drops them. A checkpoint runs only while the store is idle: at most 15 minutes after a removal
+(recalled, hidden, expired, cleared, or a room removed), at once after an erasure, after a large write, and when the app leaves the front, signs out or ends. One
+that a kill or a full disk prevented is made up at a later run. The operating system or the disk may still keep old blocks; the encryption is what protects them.
+
+**Damage.** A damaged store is renamed beside (`store-1.damaged`), drafts, kept messages and saved file paths are copied out of the renamed copy, and the app loads
+the rest again from the server. A copy that could not be read whole stays as `store-1.unreadable`, one generation. A busy file, no access, a full disk, a store of a
+newer format or a missing key moves and deletes nothing.
+
+**Earlier formats.** At each start the app deletes the files of earlier formats (`workspace.db*` and folders with a smaller number) in every account folder. This is
+the one exception to "local data is never deleted": nothing reads them again. `db.key` is not touched.
+
 ## Per platform
 
 | Platform | Store | What is held there | Accessibility | Backup behavior |
@@ -86,13 +103,13 @@ the platform does not explain counts as lost after a few tries (see below). The 
 
 - at start, in a restore and in the background changes no file, and never regenerates a wrap key over existing protected data;
 - at a sign-in the member makes by hand with a password, once the server has accepted it, **sets aside** what the lost key protected (`sessions.bin`, its `.bak`, each
-  `db.key` with its database and media) by renaming it to `<name>.lost-key`, then makes a new key. Nothing is deleted except an older set-aside copy of the same
+  `db.key` with its store folder and media) by renaming it to `<name>.lost-key`, then makes a new key. Nothing is deleted except an older set-aside copy of the same
   file: one generation is kept. Files that another key still opens stay. A damaged or cut-off file of a key scheme, which no key opens, is set aside with the lost ones.
 
 A run that fails for any reason, cancellation included, renames everything back and ends the server session that sign-in made. It fails in this way, among others, when a
 file cannot be read now or was written by a newer app: the member then gets the storage message, and no file of a newer app is ever set aside. A file that cannot be
-renamed back stays under its `.lost-key` name while the others go back; the next sign-in finishes, and a database left without its key follows it. An interrupted run is
-finished by the next sign-in too. While an account of the app is signed in, its database is open: the run is refused with the storage message before anything moves, and
+renamed back stays under its `.lost-key` name while the others go back; the next sign-in finishes, and a store left without its key follows it. An interrupted run is
+finished by the next sign-in too. While an account of the app is signed in, its store is open: the run is refused with the storage message before anything moves, and
 works after the app is restarted.
 
 A single `db.key` that alone can never be read is set aside the same way at a sign-in by hand for its account. A key written by a newer app is left alone.
@@ -128,5 +145,5 @@ Reads accept the previous formats: plaintext JSON (vault) or 32 raw bytes (key) 
    the protector and compared (device id, entries, tokens) **before** the swap; any failure leaves the existing file byte-identical and the upgrade is retried at the next start.
    The previous generation is kept as `.bak`; a `.bak` that is still plaintext/legacy is deleted after the verified swap, one already in an envelope is kept.
 2. **Database key:** (an older form is sealed with the server's value on the same occasion, see above) on the first `GetOrCreateDatabaseKeyAsync` per scope (or explicitly with `FileScopeKeyStore.RewrapAsync`) the file is rewrapped under the creation lock; the same 32 bytes are
-   written, verified by reading back, and swapped in atomically. The key value never changes, so `workspace.db` and the media cache stay readable.
+   written, verified by reading back, and swapped in atomically. The key value never changes, so the local store and the media cache stay readable.
 3. Order does not matter between the two; neither path runs on a file that could not be decoded.

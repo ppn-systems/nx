@@ -41,12 +41,12 @@ public sealed class SocketWorkspacePollTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task APushedState_IsKeptInTheMessage_WithoutMovingTheCursorOrLosingTheChoice(bool sqlite)
+    public async Task APushedState_IsKeptInTheMessage_WithoutMovingTheCursorOrLosingTheChoice(bool onDisk)
     {
         ISocketSession socket = CreateSocket(out Action<ChatTimelinePush> timeline, out Action<ChatPollPush> polls);
         string directory = Path.Combine(Path.GetTempPath(), "nx-poll-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
-        ILocalWorkspaceStore store = sqlite
+        ILocalWorkspaceStore store = onDisk
             ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         try
@@ -174,11 +174,11 @@ public sealed class SocketWorkspacePollTests
     [InlineData(false, true)]
     [InlineData(true, false)]
     [InlineData(true, true)]
-    public async Task AStoredSnapshot_WithoutAMaskOrWithAnOlderPoll_KeepsWhatIsHeld(bool sqlite, bool older)
+    public async Task AStoredSnapshot_WithoutAMaskOrWithAnOlderPoll_KeepsWhatIsHeld(bool onDisk, bool older)
     {
         string directory = Path.Combine(Path.GetTempPath(), "nx-poll-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
-        ILocalWorkspaceStore store = sqlite
+        ILocalWorkspaceStore store = onDisk
             ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "cache.db")).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         try

@@ -316,10 +316,10 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ApplyConversationSync_SkipsOlderThanCached_AndTheNewestPageDropsOlderState(bool sqlite)
+    public async Task ApplyConversationSync_SkipsOlderThanCached_AndTheNewestPageDropsOlderState(bool onDisk)
     {
         string directory = Path.Combine(Path.GetTempPath(), "nx-change-" + Guid.NewGuid().ToString("N"));
-        ILocalWorkspaceStore store = sqlite
+        ILocalWorkspaceStore store = onDisk
             ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(directory, "store-1")).ConfigureAwait(true)
             : new InMemoryLocalWorkspaceStore(ScopeKey);
         await using (store.ConfigureAwait(true))
