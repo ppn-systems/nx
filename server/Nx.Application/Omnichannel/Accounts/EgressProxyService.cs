@@ -61,7 +61,7 @@ public sealed class EgressProxyService : IEgressProxyService
     /// <inheritdoc />
     public async Task<ListEgressProxiesResult> ListAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAccountManagerAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ListEgressProxiesResult(gate, [], false, string.Empty);
@@ -75,7 +75,7 @@ public sealed class EgressProxyService : IEgressProxyService
     public async Task<OpStatus> UpsertAsync(RequestContext context, UpsertEgressProxyCommand command, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAccountManagerAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -141,7 +141,7 @@ public sealed class EgressProxyService : IEgressProxyService
     /// <inheritdoc />
     public async Task<OpStatus> DeleteAsync(RequestContext context, Guid proxyId, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAccountManagerAsync(context, ct).ConfigureAwait(false);
         return gate != OpStatus.Ok
             ? gate
             : ToStatus(await _proxies.DeleteEgressProxyAsync(context.OrganizationId, proxyId, context.MemberId, _time.GetUtcNow(), ct).ConfigureAwait(false));
@@ -150,7 +150,7 @@ public sealed class EgressProxyService : IEgressProxyService
     /// <inheritdoc />
     public async Task<OpStatus> AssignAsync(RequestContext context, Guid channelAccountId, Guid proxyId, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAccountManagerAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -175,7 +175,7 @@ public sealed class EgressProxyService : IEgressProxyService
     /// <inheritdoc />
     public async Task<OpStatus> CheckAsync(RequestContext context, Guid proxyId, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAccountManagerAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -223,6 +223,6 @@ public sealed class EgressProxyService : IEgressProxyService
         _ => OpStatus.Fault,
     };
 
-    private Task<OpStatus> GateAsync(RequestContext context, CancellationToken ct)
+    private Task<OpStatus> RequireAccountManagerAsync(RequestContext context, CancellationToken ct)
         => _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct);
 }
