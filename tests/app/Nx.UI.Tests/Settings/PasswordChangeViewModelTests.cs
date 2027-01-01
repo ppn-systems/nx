@@ -10,7 +10,7 @@ using Xunit;
 
 namespace Nx.UI.Tests.Settings;
 
-/// <summary>What the app says when the server refuses a new password as too short.</summary>
+/// <summary>What the app says when the server refuses a password change.</summary>
 public sealed class PasswordChangeViewModelTests
 {
     [Fact]
@@ -30,5 +30,30 @@ public sealed class PasswordChangeViewModelTests
         Assert.Equal(
             string.Format(CultureInfo.CurrentCulture, localization.Get("SettingsPasswordMinLengthError"), 14),
             viewModel.PasswordChangeFeedback);
+    }
+
+    // The rate-limit banner already tells the member.
+    [Fact]
+    public async Task ARateLimit_LeavesTheFormAsItWas()
+    {
+        LocalizationService localization = new();
+        OpStatus answer = OpStatus.Forbidden;
+        PasswordChangeViewModel viewModel = new(localization, (_, _, _) => Task.FromResult((answer, 0)))
+        {
+            CurrentPasswordInput = "current-password",
+            NewPasswordInput = "ten-chars!",
+            ConfirmNewPasswordInput = "ten-chars!",
+        };
+        await viewModel.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+        string shown = viewModel.PasswordChangeFeedback;
+
+        answer = OpStatus.RateLimited;
+        await viewModel.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);
+
+        Assert.False(viewModel.IsPasswordChangeSucceeded);
+        Assert.Equal(shown, viewModel.PasswordChangeFeedback);
+        Assert.Equal(
+            ("current-password", "ten-chars!", "ten-chars!"),
+            (viewModel.CurrentPasswordInput, viewModel.NewPasswordInput, viewModel.ConfirmNewPasswordInput));
     }
 }
