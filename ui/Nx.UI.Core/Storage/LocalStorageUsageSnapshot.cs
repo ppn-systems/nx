@@ -8,7 +8,7 @@ namespace Nx.UI.Core.Storage;
 /// <summary>
 /// Snapshot of local storage consumption for the Storage Management settings view.
 /// </summary>
-public sealed record StorageUsageSnapshot
+public sealed record LocalStorageUsageSnapshot
 {
     /// <summary>Display label of the drive hosting local app data (e.g. <c>Local Disk (C:)</c>).</summary>
     public required string DriveLabel { get; init; }

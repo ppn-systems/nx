@@ -7,7 +7,7 @@ namespace Nx.Shell.Platform.Protection;
 /// Decides how a Keystore failure is treated. From Android 12 (API 31) <c>getKey</c> takes the cause off a key that is
 /// invalidated for good, so there a failure without a cause is a lost key. Whatever the platform does not say stays unclear.
 /// </summary>
-internal static class KeystoreSorting
+internal static class KeystoreFailureClassifier
 {
     /// <summary>The first API level on which a missing key is told apart from a Keystore that does not answer.</summary>
     internal const int FirstApiThatSaysNotFound = 31;

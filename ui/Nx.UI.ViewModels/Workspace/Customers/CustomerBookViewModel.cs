@@ -295,7 +295,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
             return;
         }
 
-        CustomerDetailsAnswer answer = await SaveCall
+        CustomerDetailsAnswer answer = await SessionCallGuard
             .RunAsync(() => _book.LoadDetailsAsync(contact), new CustomerDetailsAnswer(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
 
@@ -467,7 +467,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
         {
             int rights = _rights;
             string searched = CustomerInputRules.SearchedPhone(phone);
-            CustomerBookPage found = await SaveCall
+            CustomerBookPage found = await SessionCallGuard
                 .RunAsync(
                     () => _book.LoadPageAsync(new CustomerBookRequest { Text = searched }, null),
                     new CustomerBookPage(OpStatus.Unavailable, [], null))
@@ -661,7 +661,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private Task<CustomerBookPage> ReadAsync(CustomerBookKey? after)
     {
         CustomerBookRequest request = this.BuildRequest();
-        return SaveCall.RunAsync(
+        return SessionCallGuard.RunAsync(
             () => _book!.LoadPageAsync(request, after),
             new CustomerBookPage(OpStatus.Unavailable, [], null));
     }
@@ -891,7 +891,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private async Task ReadNamesAsync(ICustomerCareClient care, IReadOnlyList<Guid> memberIds)
     {
         int generation = _namesGeneration;
-        IReadOnlyDictionary<Guid, string>? names = await SaveCall
+        IReadOnlyDictionary<Guid, string>? names = await SessionCallGuard
             .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await care.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
             .ConfigureAwait(true);
 
@@ -922,7 +922,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
     private async Task LoadTagsAsync()
     {
-        IReadOnlyList<ConversationLabelItem>? tags = await SaveCall
+        IReadOnlyList<ConversationLabelItem>? tags = await SessionCallGuard
             .RunAsync<IReadOnlyList<ConversationLabelItem>?>(async () => await _session.LoadOmnichannelLabelsAsync().ConfigureAwait(true), null)
             .ConfigureAwait(true);
         if (_open && tags is not null)

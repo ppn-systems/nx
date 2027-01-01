@@ -172,7 +172,7 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
             return;
         }
 
-        (OpStatus status, Guid objectId) = await SaveCall
+        (OpStatus status, Guid objectId) = await SessionCallGuard
             .RunAsync(() => _session.UploadRoomAvatarAsync(roomId, file, ct), (OpStatus.Unavailable, Guid.Empty))
             .ConfigureAwait(true);
         if (dialog != _dialog)
@@ -228,7 +228,7 @@ public sealed partial class EditRoomProfileModalViewModel : ObservableObject
         byte[]? avatarBytes = _pickedAvatar || avatarObjectId == _openedAvatarObjectId ? this.AvatarBytes : null;
         int opened = _dialog;
         this.SaveFailed = false;
-        OpStatus status = await SaveCall
+        OpStatus status = await SessionCallGuard
             .RunAsync(() => _session.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct), OpStatus.Unavailable)
             .ConfigureAwait(true);
 

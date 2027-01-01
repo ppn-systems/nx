@@ -177,7 +177,7 @@ internal sealed class CustomerStageCatalog : IDisposable
         do
         {
             _again = false;
-            (OpStatus status, IReadOnlyList<CustomerPipeline> pipelines) = await SaveCall
+            (OpStatus status, IReadOnlyList<CustomerPipeline> pipelines) = await SessionCallGuard
                 .RunAsync(() => _client!.LoadPipelinesAsync(), (OpStatus.Unavailable, []))
                 .ConfigureAwait(true);
             if (_disposed)

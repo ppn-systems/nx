@@ -137,14 +137,14 @@ public sealed class CustomerRowsStyleHeadlessTests
             {
                 await using (scene.Workspace.ConfigureAwait(true))
                 {
-                    AgentStatusDialogView view = new() { DataContext = scene.Workspace };
+                    AgentAvailabilityDialogView view = new() { DataContext = scene.Workspace };
                     // The narrowest place the dialog has beside its margins.
                     Window window = HeadlessWindows.Track(new Window { Width = 316, Height = 600, Content = view });
                     Style(window);
                     window.Show();
                     try
                     {
-                        scene.Workspace.AgentStatus.IsDialogOpen = true;
+                        scene.Workspace.AgentAvailability.IsDialogOpen = true;
                         Pump(window);
                         RadioButton[] choices = [.. view.GetVisualDescendants().OfType<RadioButton>()];
                         Assert.Equal(2, choices.Length);

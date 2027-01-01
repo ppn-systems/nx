@@ -198,7 +198,7 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
     private async Task EnterAsync(Guid roomId)
     {
         this.Close();
-        _ = await SaveCall
+        _ = await SessionCallGuard
             .RunAsync(
                 async () =>
                 {
@@ -210,7 +210,7 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
     }
 
     private async Task ReloadRoomsAsync()
-        => _ = await SaveCall
+        => _ = await SessionCallGuard
             .RunAsync(
                 async () =>
                 {
@@ -269,9 +269,9 @@ public sealed partial class BrowseGroupsModalViewModel : ObservableObject
         {
             // A newer text or the closing of the dialog replaced this search.
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
-            SaveCall.Record(ex);
+            SessionCallGuard.Record(ex);
             if (ReferenceEquals(_inFlight, current))
             {
                 this.Fail(after);

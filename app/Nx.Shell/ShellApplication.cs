@@ -89,14 +89,14 @@ public sealed class ShellApplication : Application
         UIDispatcher dispatcher = new();
         LocalizationService localization = new();
         JsonFileKnownHostStore knownHosts = new();
-        ISessionTokenVault vault = SessionVaultHost.Vault ?? DesktopSessionTokenVault.Create();
-        ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStore.Create(), sessionVault: vault);
+        ISessionTokenVault vault = SessionVaultHost.Vault ?? DesktopSessionTokenVaultFactory.Create();
+        ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStoreFactory.Create(), sessionVault: vault);
         JsonFileUserPreferencesStore preferencesStore = new(this.PreferencesFilePath);
         JsonFilePrivacyAckStore privacyAckStore = new();
         LocalStorageUsageService storageService = new();
 
         DesktopStartupRegistrationService startupService = new();
-        DesktopNotificationService notificationService = new();
+        DesktopNotificationSoundPlayer notificationService = new();
         DesktopFilePickerService desktopFiles = DesktopFilePickerService.CreateForShell(
             () => (TopLevel?)_mainWindow ?? TopLevel.GetTopLevel(_rootView),
             message => Dispatcher.UIThread.Post(() => _shellViewModel?.NotifyFileRejected(message)),

@@ -275,9 +275,9 @@ public sealed class SearchJumpOutcomeTests
     {
         private readonly HistoryServerDouble _server;
         private readonly SidebarMessageSearchViewModel? _sidebar;
-        private readonly RoomInChatSearchViewModel? _inRoom;
+        private readonly RoomMessageSearchViewModel? _inRoom;
 
-        private Search(HistoryServerDouble server, SidebarMessageSearchViewModel? sidebar, RoomInChatSearchViewModel? inRoom)
+        private Search(HistoryServerDouble server, SidebarMessageSearchViewModel? sidebar, RoomMessageSearchViewModel? inRoom)
         {
             _server = server;
             _sidebar = sidebar;
@@ -301,7 +301,7 @@ public sealed class SearchJumpOutcomeTests
                 return new Search(server, search, null);
             }
 
-            RoomInChatSearchViewModel inRoom = vm.MessageTimeline.InChatSearch;
+            RoomMessageSearchViewModel inRoom = vm.MessageTimeline.InChatSearch;
             inRoom.Query = "older";
             await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             return new Search(server, null, inRoom);

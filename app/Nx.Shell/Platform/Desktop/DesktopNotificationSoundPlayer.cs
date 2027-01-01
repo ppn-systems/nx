@@ -9,9 +9,9 @@ using Nx.UI.Core.Platform.Abstractions;
 namespace Nx.Shell.Platform.Desktop;
 
 /// <summary>
-/// Desktop <see cref="INotificationService"/> playing a brief non-blocking audio cue on supported platforms.
+/// Desktop <see cref="INotificationSoundPlayer"/> playing a brief non-blocking audio cue on supported platforms.
 /// </summary>
-public sealed class DesktopNotificationService : INotificationService
+public sealed class DesktopNotificationSoundPlayer : INotificationSoundPlayer
 {
     /// <inheritdoc />
     public void PlayNotificationSound()

@@ -46,7 +46,7 @@ public sealed class EndedSessionNoticeTests
     }
 
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 24, 12, 0, 0, TimeSpan.Zero));
-    private readonly INotificationService _sound = Substitute.For<INotificationService>();
+    private readonly INotificationSoundPlayer _sound = Substitute.For<INotificationSoundPlayer>();
     private readonly IServerConnectionGateway _gateway = Substitute.For<IServerConnectionGateway>();
     private readonly DesktopAccount _alpha = Account("scope-alpha", "Alpha", 1);
     private readonly DesktopAccount _beta = Account("scope-beta", "Beta", 2);

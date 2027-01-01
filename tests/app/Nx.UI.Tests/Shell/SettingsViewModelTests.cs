@@ -402,7 +402,7 @@ public sealed class SettingsViewModelTests
         FakeUserPreferencesStore prefStore = new();
         FakeStorageUsageService storage = new(time);
         FakeStartupRegistrationService startup = new();
-        FakeNotificationService notifications = new();
+        FakeNotificationSoundPlayer notifications = new();
         FakeScreenCaptureService screenCapture = new();
         FakeClipboardService clipboard = new();
 

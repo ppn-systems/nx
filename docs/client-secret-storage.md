@@ -99,7 +99,7 @@ A single `db.key` that alone can never be read is set aside the same way at a si
 
 A locked or unreachable store (locked keyring, no session bus, Keychain interaction not allowed) is **transient**: "try again later", never "signed out", and nothing is written.
 
-**Android Keystore failures** (`KeystoreSorting`). A failure that the platform calls transient, and a provider or key problem at `Cipher.Init`, are transient. A wrong
+**Android Keystore failures** (`KeystoreFailureClassifier`). A failure that the platform calls transient, and a provider or key problem at `Cipher.Init`, are transient. A wrong
 authentication tag means damaged data. A key or a cipher operation that fails without the platform saying whether it passes is **unclear**: transient for three calls in
 a running app (one load of the vault can spend all three), then treated as lost, so the account reads as signed out. A start changes no file, the Keystore entry stays
 and no new key is made over it.

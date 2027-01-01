@@ -120,7 +120,7 @@ public sealed partial class RoomBoardViewModel : ObservableObject
 
     /// <summary>Reads a stored board again: a board that cannot be read is not a refused change.</summary>
     internal async Task ReloadStoredAsync(Guid roomId)
-        => _ = await SaveCall
+        => _ = await SessionCallGuard
             .RunAsync(
                 async () =>
                 {

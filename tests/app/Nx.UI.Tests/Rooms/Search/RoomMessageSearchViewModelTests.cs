@@ -27,7 +27,7 @@ namespace Nx.UI.Tests.Rooms.Search;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles hold no unmanaged resources.")]
-public sealed class RoomInChatSearchViewModelTests
+public sealed class RoomMessageSearchViewModelTests
 {
     private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000d4a1");
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 12, 0, 0, TimeSpan.Zero);
@@ -42,7 +42,7 @@ public sealed class RoomInChatSearchViewModelTests
 
         public bool HighlightResult { get; set; } = true;
 
-        public RoomInChatSearchViewModel Vm { get; }
+        public RoomMessageSearchViewModel Vm { get; }
 
         public Harness(bool withRoom = true)
         {
@@ -67,7 +67,7 @@ public sealed class RoomInChatSearchViewModelTests
                     return this.HighlightResult;
                 },
                 (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
-            this.Vm = new RoomInChatSearchViewModel(this.Session, new LocalizationService(), new FakeTimeProvider(s_now), this.Context, jump, () => []);
+            this.Vm = new RoomMessageSearchViewModel(this.Session, new LocalizationService(), new FakeTimeProvider(s_now), this.Context, jump, () => []);
         }
     }
 
@@ -139,7 +139,7 @@ public sealed class RoomInChatSearchViewModelTests
 
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).SearchRoomMessagesAsync(s_roomId, new string('a', 200), null, null, null, RoomInChatSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.Received(1).SearchRoomMessagesAsync(s_roomId, new string('a', 200), null, null, null, RoomMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.True(h.Vm.HasNoResults);
     }
 
@@ -147,7 +147,7 @@ public sealed class RoomInChatSearchViewModelTests
     public async Task LoadMore_PassesTheLastHitAsCursor_AndHidesButtonOnShortPage()
     {
         Harness h = new();
-        ChatMessageItem[] first = [.. Enumerable.Range(0, RoomInChatSearchViewModel.PageSize).Select(i => Hit($"m{i}", roomSeq: 100 - i, at: s_now.AddMinutes(-i)))];
+        ChatMessageItem[] first = [.. Enumerable.Range(0, RoomMessageSearchViewModel.PageSize).Select(i => Hit($"m{i}", roomSeq: 100 - i, at: s_now.AddMinutes(-i)))];
         Returns(h, s_roomId, "mm", first);
         h.Vm.Query = "mm";
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -161,7 +161,7 @@ public sealed class RoomInChatSearchViewModelTests
 
         await h.Vm.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        Assert.Equal(RoomInChatSearchViewModel.PageSize + 1, h.Vm.Results.Count);
+        Assert.Equal(RoomMessageSearchViewModel.PageSize + 1, h.Vm.Results.Count);
         Assert.Equal(tail.MessageId, h.Vm.Results[^1].MessageId);
         Assert.False(h.Vm.CanLoadMore);
     }

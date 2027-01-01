@@ -144,9 +144,9 @@ public sealed partial class MessageTimelineViewModel
                     (OpStatus status, gone) = await this.Intake.LoadAroundAsync(roomId, messageId, stays, () => this.TryJumpToMessage(messageId)).ConfigureAwait(true);
                     return status;
                 }
-                catch (Exception ex) when (SaveCall.IsFailure(ex) && !stays())
+                catch (Exception ex) when (SessionCallGuard.IsFailure(ex) && !stays())
                 {
-                    SaveCall.Record(ex);
+                    SessionCallGuard.Record(ex);
                     return OpStatus.Ok;
                 }
             },

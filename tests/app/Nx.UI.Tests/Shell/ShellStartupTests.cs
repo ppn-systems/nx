@@ -20,7 +20,7 @@ public sealed class ShellStartupTests
             new FakeUserPreferencesStore(),
             new FakeStorageUsageService(null),
             new FakeStartupRegistrationService(),
-            new FakeNotificationService(),
+            new FakeNotificationSoundPlayer(),
             new FakeScreenCaptureService(),
             new FakeClipboardService(),
             new FakeFilePickerService());

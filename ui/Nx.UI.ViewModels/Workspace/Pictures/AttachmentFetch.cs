@@ -40,9 +40,9 @@ internal static class AttachmentFetch
                 ? loc.AttachmentNoConnectionNotice
                 : loc.AttachmentUnavailableNotice);
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
-            SaveCall.Record(ex);
+            SessionCallGuard.Record(ex);
             bool noAnswer = ex is TimeoutException or SocketException or IOException or HttpRequestException or OperationCanceledException;
             return (null, noAnswer ? loc.AttachmentNoConnectionNotice : loc.ActionFailedNotice);
         }

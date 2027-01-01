@@ -476,7 +476,7 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
     // The change is stored: a list that cannot be read again is not a refused change.
     private async Task ReloadStoredAsync(CancellationToken ct)
-        => _ = await SaveCall
+        => _ = await SessionCallGuard
             .RunAsync(
                 async () =>
                 {

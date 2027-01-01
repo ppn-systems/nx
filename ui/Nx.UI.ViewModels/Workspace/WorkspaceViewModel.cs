@@ -527,7 +527,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public FilterSheetViewModel FilterSheet => field ??= new(this);
 
     /// <summary>Agent receive status of the signed-in member and the supervisor team view.</summary>
-    public AgentAvailabilityViewModel AgentStatus => field ??= new(_session, _dispatcher);
+    public AgentAvailabilityViewModel AgentAvailability => field ??= new(_session, _dispatcher);
 
     /// <summary>Create Group modal: invite-only group with selected colleagues and optional avatar.</summary>
     public CreateGroupModalViewModel CreateGroupModal { get; }

@@ -6,9 +6,9 @@ using Nx.UI.Core.Platform.Abstractions;
 namespace Nx.UI.Tests.Fixtures.Fakes;
 
 /// <summary>
-/// In-memory <see cref="INotificationService"/> tracking notification sound triggers for tests.
+/// In-memory <see cref="INotificationSoundPlayer"/> tracking notification sound triggers for tests.
 /// </summary>
-public sealed class FakeNotificationService : INotificationService
+public sealed class FakeNotificationSoundPlayer : INotificationSoundPlayer
 {
     /// <summary>Total number of times <see cref="PlayNotificationSound"/> was invoked.</summary>
     public int SoundPlayedCount { get; private set; }

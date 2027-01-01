@@ -29,7 +29,7 @@ internal static class ProfileModalFactory
         if (status == OpStatus.Ok)
         {
             // The request is stored: a list that cannot be read again is not a refused request.
-            _ = await SaveCall
+            _ = await SessionCallGuard
                 .RunAsync(
                     async () =>
                     {

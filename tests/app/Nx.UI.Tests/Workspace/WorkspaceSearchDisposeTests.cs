@@ -33,7 +33,7 @@ public sealed class WorkspaceSearchDisposeTests
                 running = (CancellationToken)call[7];
                 return never.Task;
             });
-        RoomInChatSearchViewModel inRoom = vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel inRoom = vm.MessageTimeline.InChatSearch;
         inRoom.Query = "older";
         Task searching = inRoom.ExecuteCommand.ExecuteAsync(null);
         SidebarMessageSearchViewModel sidebar = vm.ConversationList.MessageSearch;

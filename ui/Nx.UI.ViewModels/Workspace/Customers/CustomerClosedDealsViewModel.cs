@@ -444,7 +444,7 @@ internal sealed class CustomerClosedDealsViewModel
     private Task<CustomerClosedPage> ReadPageAsync(DealOutcome outcome, CustomerClosedKey? after)
     {
         (Guid pipelineId, bool mine) = _scope();
-        return SaveCall.RunAsync(
+        return SessionCallGuard.RunAsync(
             () => _client!.LoadClosedDealsAsync(new CustomerClosedRequest(outcome, pipelineId, mine), after),
             new CustomerClosedPage(OpStatus.Unavailable, [], null));
     }

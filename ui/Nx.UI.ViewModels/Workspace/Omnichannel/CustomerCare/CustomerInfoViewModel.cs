@@ -471,7 +471,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
                 this.ApplyLoadedPhone(room, phone);
             }
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
             // The details stay not loaded; the editor says so and offers to try again.
         }
@@ -608,7 +608,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
                 .UpdateOmnichannelCustomerInfoAsync(roomId, nextName, nextPhone)
                 .ConfigureAwait(true);
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
             thrown = _actionBanner.ThrownText(ex);
         }

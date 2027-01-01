@@ -10,12 +10,12 @@ namespace Nx.UI.Core.Messages;
 /// <param name="Reaction">Contract reaction kind.</param>
 /// <param name="Emoji">Glyph shown in the picker and on the chip.</param>
 /// <param name="NameKey">Resource key of the localized accessible name.</param>
-public sealed record ZaloReactionChoice(Reaction Reaction, string Emoji, string NameKey);
+public sealed record ReactionChoice(Reaction Reaction, string Emoji, string NameKey);
 
 /// <summary>The six reactions of internal chat and Zalo, in contract order; the glyph mapping lives on <c>ReactionPalette</c>.</summary>
 public static class ReactionCatalog
 {
-    private static readonly ZaloReactionChoice[] s_choices =
+    private static readonly ReactionChoice[] s_choices =
     [
         new(Reaction.Like, "\U0001F44D", "ReactionLikeName"),
         new(Reaction.Heart, "\u2764\uFE0F", "ReactionHeartName"),
@@ -26,5 +26,5 @@ public static class ReactionCatalog
     ];
 
     /// <summary>Gets the six choices in contract order.</summary>
-    public static IReadOnlyList<ZaloReactionChoice> Choices => s_choices;
+    public static IReadOnlyList<ReactionChoice> Choices => s_choices;
 }

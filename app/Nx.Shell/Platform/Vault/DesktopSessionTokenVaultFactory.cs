@@ -12,7 +12,7 @@ namespace Nx.Shell.Platform.Vault;
 /// wrap-key file when none is reachable), or the protector a platform head supplies (Android Keystore). Files written by earlier
 /// builds (plaintext or raw DPAPI) are read as before and upgraded in place, so nobody is signed out.
 /// </summary>
-public static class DesktopSessionTokenVault
+public static class DesktopSessionTokenVaultFactory
 {
     /// <summary>Creates the vault for the current platform.</summary>
     /// <returns>The vault.</returns>

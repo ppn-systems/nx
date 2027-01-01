@@ -150,7 +150,7 @@ public sealed partial class RoomManagementViewModel : ObservableObject
                     break;
                 }
 
-                OpStatus status = await SaveCall.RunAsync(
+                OpStatus status = await SessionCallGuard.RunAsync(
                     () => _session.UpdateRoomManagementAsync(
                         roomId,
                         wanted.MemberPermissions & RoomMemberPermissions.All,

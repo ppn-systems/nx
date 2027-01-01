@@ -628,9 +628,9 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
             await action().ConfigureAwait(true);
             return true;
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
-            SaveCall.Record(ex);
+            SessionCallGuard.Record(ex);
             return false;
         }
     }

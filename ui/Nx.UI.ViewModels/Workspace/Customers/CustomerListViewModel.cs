@@ -836,7 +836,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         row.Deal = moved;
         this.Refit(row);
         this.AfterRowsChanged();
-        CustomerDealWrite answer = await SaveCall
+        CustomerDealWrite answer = await SessionCallGuard
             .RunAsync(() => _client!.MoveDealAsync(deal.DealId, deal.Version, stageId), new CustomerDealWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(row.ContactId);
@@ -921,7 +921,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         CustomerDeal closed = card.Deal;
         Guid pipeline = _stages.PipelineOf(closed.StageId);
-        CustomerDealWrite answer = await SaveCall
+        CustomerDealWrite answer = await SessionCallGuard
             .RunAsync(() => _client!.ReopenDealAsync(closed.DealId, closed.Version), new CustomerDealWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         if (_disposed)
@@ -939,7 +939,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             }
             else if (reopen.StageId != Guid.Empty && reopen.StageId != open.StageId)
             {
-                CustomerDealWrite moved = await SaveCall
+                CustomerDealWrite moved = await SessionCallGuard
                     .RunAsync(
                         () => _client!.MoveDealAsync(open.DealId, open.Version, reopen.StageId),
                         new CustomerDealWrite(OpStatus.Unavailable, null))
@@ -1020,7 +1020,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         long since = _pushSequence;
-        CustomerTaskWrite answer = await SaveCall
+        CustomerTaskWrite answer = await SessionCallGuard
             .RunAsync(() => _client!.FinishTaskAsync(task), new CustomerTaskWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(row.ContactId);
@@ -1058,7 +1058,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         long since = _pushSequence;
-        CustomerTaskWrite answer = await SaveCall
+        CustomerTaskWrite answer = await SessionCallGuard
             .RunAsync(
                 () => held.Task.ConversationId == Guid.Empty
                     ? _client!.SetContactTaskAsync(held.ContactId, draft)
@@ -1120,7 +1120,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         int generation = _generation;
         long since = _pushSequence;
-        CustomerTasks tasks = await SaveCall
+        CustomerTasks tasks = await SessionCallGuard
             .RunAsync(() => _client!.LoadTasksAsync(contactId), new CustomerTasks(OpStatus.Unavailable, null, []))
             .ConfigureAwait(true);
         if (generation == _generation && tasks.Status == OpStatus.Ok
@@ -1438,7 +1438,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private Task<CustomerListPage> ReadPageAsync(Guid stageId, CustomerListKey? after)
     {
         CustomerListRequest request = this.Request(stageId);
-        return SaveCall.RunAsync(
+        return SessionCallGuard.RunAsync(
             () => _client!.LoadCustomersAsync(request, after),
             new CustomerListPage(OpStatus.Unavailable, [], null));
     }
@@ -1916,7 +1916,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private async Task ReadNamesAsync(IReadOnlyList<Guid> memberIds)
     {
         int generation = _namesGeneration;
-        IReadOnlyDictionary<Guid, string>? names = await SaveCall
+        IReadOnlyDictionary<Guid, string>? names = await SessionCallGuard
             .RunAsync<IReadOnlyDictionary<Guid, string>?>(async () => await _client!.LoadMemberNamesAsync(memberIds).ConfigureAwait(true), null)
             .ConfigureAwait(true);
 
@@ -1954,10 +1954,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         DateTimeOffset endOfDay = this.Request(Guid.Empty).EndOfDayUtc;
         Guid scope = _scope;
         CustomerTotals none = new(OpStatus.Unavailable, 0, 0, 0, 0, []);
-        Task<CustomerTotals> everyRead = SaveCall.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none);
+        Task<CustomerTotals> everyRead = SessionCallGuard.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none);
         Task<CustomerTotals> scopeRead = scope == Guid.Empty
             ? everyRead
-            : SaveCall.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
+            : SessionCallGuard.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
         CustomerTotals every = await everyRead.ConfigureAwait(true);
         CustomerTotals totals = await scopeRead.ConfigureAwait(true);
         // The newest read got no totals: what was heard is not counted yet, so the next push asks again.
@@ -2087,7 +2087,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _dueAskedAt = _time.GetUtcNow();
         int generation = ++_dueGeneration;
         CustomerListRequest request = this.Request(Guid.Empty) with { Filter = CustomerListFilter.Today };
-        CustomerListPage page = await SaveCall
+        CustomerListPage page = await SessionCallGuard
             .RunAsync(() => _client!.LoadCustomersAsync(request, null), new CustomerListPage(OpStatus.Unavailable, [], null))
             .ConfigureAwait(true);
         if (generation == _dueGeneration && page.Status == OpStatus.Ok)

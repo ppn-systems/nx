@@ -154,7 +154,7 @@ public sealed class SidebarSearchLoadMoreTests
         TaskCompletionSource<MessageSearchPage> page = new();
         scene.Answers(page.Task);
         ChatMessageItem[] first = scene.Page(100, Size);
-        RoomInChatSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
         inRoom.Query = "older";
         Task searching = inRoom.ExecuteCommand.ExecuteAsync(null);
 
@@ -175,12 +175,12 @@ public sealed class SidebarSearchLoadMoreTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Answers(new MessageSearchPage(OpStatus.Ok, scene.Page(100, Size)));
-        RoomInChatSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
         inRoom.Query = "older";
         await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         inRoom.Query = "a";
         bool told = false;
-        inRoom.PropertyChanged += (_, e) => told = e.PropertyName == nameof(RoomInChatSearchViewModel.ShowHint) ? inRoom.ShowHint : told;
+        inRoom.PropertyChanged += (_, e) => told = e.PropertyName == nameof(RoomMessageSearchViewModel.ShowHint) ? inRoom.ShowHint : told;
 
         await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -195,7 +195,7 @@ public sealed class SidebarSearchLoadMoreTests
         ChatMessageItem[] first = scene.Page(100, Size);
         scene.Answers(new MessageSearchPage(OpStatus.Ok, first));
         await scene.SearchAsync("older").ConfigureAwait(true);
-        RoomInChatSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel inRoom = scene.Vm.MessageTimeline.InChatSearch;
         inRoom.Query = "older";
         await inRoom.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 

@@ -71,7 +71,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         IUserPreferencesStore preferencesStore,
         IStorageUsageService storageService,
         IStartupRegistrationService startupService,
-        INotificationService notificationService,
+        INotificationSoundPlayer notificationService,
         IScreenCaptureService screenCaptureService,
         IClipboardService clipboardService,
         IFilePickerService filePickerService,

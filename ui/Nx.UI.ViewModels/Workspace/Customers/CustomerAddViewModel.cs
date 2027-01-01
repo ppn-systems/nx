@@ -149,7 +149,7 @@ public sealed partial class CustomerAddViewModel : ObservableObject
         NewCustomer customer = new(
             name, phone, this.Details.BirthDay, this.Details.BirthMonth, this.Details.BirthYear, this.Details.Email.Trim(), this.Details.Gender);
         this.IsSaving = true;
-        CustomerAdded added = await SaveCall
+        CustomerAdded added = await SessionCallGuard
             .RunAsync(() => _book.AddAsync(customer), new CustomerAdded(OpStatus.Unavailable, Guid.Empty))
             .ConfigureAwait(true);
         if (generation != _generation)

@@ -42,7 +42,7 @@ public sealed class StorageUsageTests : IDisposable
     [Fact]
     public async Task AnEmptyInstallation_MeasuresNothing()
     {
-        StorageUsageSnapshot measured = await new LocalStorageUsageService(rootDirectory: _root.FullName).MeasureAsync().ConfigureAwait(true);
+        LocalStorageUsageSnapshot measured = await new LocalStorageUsageService(rootDirectory: _root.FullName).MeasureAsync().ConfigureAwait(true);
 
         Assert.Equal((0L, 0L, 0L), (measured.AppTotalBytes, measured.MediaBytes, measured.SystemDataBytes));
     }
@@ -66,8 +66,8 @@ public sealed class StorageUsageTests : IDisposable
         long media = Bytes(this.Under("media"));
         LocalStorageUsageService usage = new(rootDirectory: _root.FullName);
 
-        StorageUsageSnapshot before = await usage.MeasureAsync().ConfigureAwait(true);
-        StorageUsageSnapshot after = await usage.ClearCacheAsync().ConfigureAwait(true);
+        LocalStorageUsageSnapshot before = await usage.MeasureAsync().ConfigureAwait(true);
+        LocalStorageUsageSnapshot after = await usage.ClearCacheAsync().ConfigureAwait(true);
 
         Assert.Equal((media, media + 7_000, 7_000L), (before.MediaBytes, before.AppTotalBytes, before.SystemDataBytes));
         Assert.Equal((100L, 7_100L, 7_000L), (after.MediaBytes, after.AppTotalBytes, after.SystemDataBytes));
@@ -130,7 +130,7 @@ public sealed class StorageUsageTests : IDisposable
     public async Task TheDriveFigures_AreShownOnlyWhenTheyCouldBeRead(long capacity, bool shown)
     {
         IStorageUsageService service = Substitute.For<IStorageUsageService>();
-        _ = service.MeasureAsync(Arg.Any<CancellationToken>()).Returns(new StorageUsageSnapshot
+        _ = service.MeasureAsync(Arg.Any<CancellationToken>()).Returns(new LocalStorageUsageSnapshot
         {
             DriveLabel = capacity == 0 ? string.Empty : "O dia",
             AppTotalBytes = 10,

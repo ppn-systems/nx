@@ -32,7 +32,7 @@ public sealed class DesktopAlertShellTests
     private readonly DesktopAccount _first = new("scope-first", Guid.Parse("01930000-0000-7000-8000-000000000001"));
     private readonly DesktopAccount _second = new("scope-second", Guid.Parse("01930000-0000-7000-8000-000000000002"));
     private readonly FakeDesktopNotifier _notifier = new();
-    private readonly INotificationService _sound = Substitute.For<INotificationService>();
+    private readonly INotificationSoundPlayer _sound = Substitute.For<INotificationSoundPlayer>();
 
     [Theory]
     [InlineData(ConversationKind.Direct, "Phòng Kín")]

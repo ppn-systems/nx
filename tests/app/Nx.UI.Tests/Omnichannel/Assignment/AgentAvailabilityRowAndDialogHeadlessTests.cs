@@ -47,7 +47,7 @@ namespace Nx.UI.Tests.Omnichannel.Assignment;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles and headless windows hold no unmanaged resources.")]
-public sealed class AgentStatusRowAndDialogHeadlessTests
+public sealed class AgentAvailabilityRowAndDialogHeadlessTests
 {
     private const int Phone = 360;
     // Still the narrow layout, and wider than the dialog of a wide one.
@@ -239,7 +239,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
                 Assert.True(string.IsNullOrEmpty(scene.Named<TextBlock>("TeamSummary").Text));
                 Assert.True(string.IsNullOrEmpty(Description(scene.StatusRow)));
                 Assert.False(scene.Named<Grid>("TeamBlock").IsEffectivelyVisible);
-                Assert.Empty(scene.Vm.AgentStatus.Team);
+                Assert.Empty(scene.Vm.AgentAvailability.Team);
             });
 
     [Theory]
@@ -292,7 +292,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
             }
 
             Assert.False(scene.Dialog.IsEffectivelyVisible, "still open");
-            Assert.False(scene.Vm.AgentStatus.IsDialogOpen);
+            Assert.False(scene.Vm.AgentAvailability.IsDialogOpen);
             Assert.True(scene.StatusRow.IsFocused, "the focus did not return to the row");
         });
 
@@ -314,7 +314,7 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
 
             scene.Grant([]);
 
-            Assert.False(scene.Vm.AgentStatus.IsDialogOpen);
+            Assert.False(scene.Vm.AgentAvailability.IsDialogOpen);
             Assert.False(scene.Dialog.IsEffectivelyVisible);
             Assert.False(scene.StatusRow.IsEffectivelyVisible);
 
@@ -594,17 +594,17 @@ public sealed class AgentStatusRowAndDialogHeadlessTests
 
         public Button StatusRow => this.Named<Button>("AgentStatusRow");
 
-        public Border Dialog => this.Named<Border>("Backdrop", typeof(AgentStatusDialogView));
+        public Border Dialog => this.Named<Border>("Backdrop", typeof(AgentAvailabilityDialogView));
 
         // The dialog is only built when it is first opened, so before that there is no part of it to look for.
-        public bool IsDialogShown => window.GetVisualDescendants().OfType<AgentStatusDialogView>().Any(static view => view.IsEffectivelyVisible);
+        public bool IsDialogShown => window.GetVisualDescendants().OfType<AgentAvailabilityDialogView>().Any(static view => view.IsEffectivelyVisible);
 
         public T Named<T>(string name, Type? within = null)
             where T : Control
             => window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name
                 && (within is null || c.GetVisualAncestors().Any(a => a.GetType() == within)));
 
-        public void Pump() => AgentStatusRowAndDialogHeadlessTests.Pump();
+        public void Pump() => AgentAvailabilityRowAndDialogHeadlessTests.Pump();
 
         public void Grant(string[] permissions)
         {

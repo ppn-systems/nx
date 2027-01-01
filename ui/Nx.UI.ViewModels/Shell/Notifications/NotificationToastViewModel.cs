@@ -12,7 +12,7 @@ namespace Nx.UI.ViewModels.Shell.Notifications;
 /// <summary>In-app notification toast banner: its text, visibility and the conversation it opens.</summary>
 public sealed partial class NotificationToastViewModel : ObservableObject
 {
-    private readonly INotificationService _notificationService;
+    private readonly INotificationSoundPlayer _notificationService;
     private readonly Func<string, bool> _activateScopeIfKnown;
     private readonly Func<Guid, Task> _selectRoomInActiveWorkspace;
     private readonly Action _closeSettings;
@@ -28,7 +28,7 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     /// <param name="selectRoomInActiveWorkspace">Selects a room in the active workspace, if any.</param>
     /// <param name="closeSettings">Closes the Settings modal.</param>
     public NotificationToastViewModel(
-        INotificationService notificationService,
+        INotificationSoundPlayer notificationService,
         Func<string, bool> activateScopeIfKnown,
         Func<Guid, Task> selectRoomInActiveWorkspace,
         Action closeSettings)

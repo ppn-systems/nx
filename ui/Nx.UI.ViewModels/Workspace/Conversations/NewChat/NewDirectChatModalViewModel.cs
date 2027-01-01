@@ -134,7 +134,7 @@ public sealed partial class NewDirectChatModalViewModel : ObservableObject
     {
         if (await this.Notice.RunAsync(change).ConfigureAwait(true))
         {
-            _ = await SaveCall
+            _ = await SessionCallGuard
                 .RunAsync(
                     async () =>
                     {

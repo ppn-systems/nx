@@ -17,14 +17,14 @@ namespace Nx.UI.ViewModels.Settings;
 /// ViewModel for the Storage Management section of the Settings modal: local usage measurement,
 /// cache clearing and locale-aware formatting of the last measured snapshot.
 /// </summary>
-public sealed partial class SettingsStorageViewModel : ObservableObject
+public sealed partial class StorageSettingsViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
     private readonly IStorageUsageService _storageService;
-    private StorageUsageSnapshot? _lastStorageSnapshot;
+    private LocalStorageUsageSnapshot? _lastStorageSnapshot;
 
-    /// <summary>Initializes a new <see cref="SettingsStorageViewModel"/>.</summary>
-    public SettingsStorageViewModel(
+    /// <summary>Initializes a new <see cref="StorageSettingsViewModel"/>.</summary>
+    public StorageSettingsViewModel(
         LocalizationService localization,
         IStorageUsageService storageService)
     {
@@ -95,7 +95,7 @@ public sealed partial class SettingsStorageViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task RefreshStorageAsync()
     {
-        StorageUsageSnapshot snapshot = await _storageService
+        LocalStorageUsageSnapshot snapshot = await _storageService
             .MeasureAsync()
             .ConfigureAwait(true);
         this.ApplyStorageSnapshot(snapshot);
@@ -105,13 +105,13 @@ public sealed partial class SettingsStorageViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ClearCacheAsync()
     {
-        StorageUsageSnapshot snapshot = await _storageService
+        LocalStorageUsageSnapshot snapshot = await _storageService
             .ClearCacheAsync()
             .ConfigureAwait(true);
         this.ApplyStorageSnapshot(snapshot);
     }
 
-    private void ApplyStorageSnapshot(StorageUsageSnapshot snapshot)
+    private void ApplyStorageSnapshot(LocalStorageUsageSnapshot snapshot)
     {
         _lastStorageSnapshot = snapshot;
         this.DriveLabel = snapshot.DriveLabel;

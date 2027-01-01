@@ -142,7 +142,7 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
         do
         {
             CustomerListKey? from = after;
-            CustomerListPage page = await SaveCall
+            CustomerListPage page = await SessionCallGuard
                 .RunAsync(() => _client!.LoadCustomersAsync(request, from), new CustomerListPage(OpStatus.Unavailable, [], null))
                 .ConfigureAwait(true);
 

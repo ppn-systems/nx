@@ -182,7 +182,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         Task firstPage = this.Search.OpenAsync();
         if (preselectedPeerMemberId is { } selected)
         {
-            IReadOnlyDictionary<Guid, string> names = await SaveCall
+            IReadOnlyDictionary<Guid, string> names = await SessionCallGuard
                 .RunAsync(
                     () => _session.ResolveMemberNamesAsync([selected], ct),
                     new Dictionary<Guid, string>())
@@ -215,7 +215,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
             return false;
         }
 
-        (OpStatus status, MemberProfileModel? profile) = await SaveCall
+        (OpStatus status, MemberProfileModel? profile) = await SessionCallGuard
             .RunAsync(
                 () => _session.GetMemberProfileAsync(memberId, ct),
                 (OpStatus.Unavailable, null))
@@ -241,7 +241,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
             return false;
         }
 
-        MemberSearchPage? page = await SaveCall
+        MemberSearchPage? page = await SessionCallGuard
             .RunAsync<MemberSearchPage?>(
                 async () => await _session
                     .SearchOrganizationMembersAsync(profile.Email[..Math.Min(profile.Email.Length, MemberSearch.MaxQueryLength)], null, ct)
@@ -322,11 +322,11 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
                 .CreateChannelAsync(trimmedName, trimmedTopic, isPrivate: !(this.IsPublic && this.CanCreatePublic), initialMemberIds, ct)
                 .ConfigureAwait(true);
         }
-        catch (Exception ex) when (SaveCall.IsFailure(ex))
+        catch (Exception ex) when (SessionCallGuard.IsFailure(ex))
         {
             // No answer: the server may have created the group, and a second try would create another.
-            SaveCall.Record(ex);
-            _ = await SaveCall
+            SessionCallGuard.Record(ex);
+            _ = await SessionCallGuard
                 .RunAsync(
                     async () =>
                     {
@@ -363,7 +363,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         _avatarFile = null;
         this.IsOpen = false;
         this.Search.Close();
-        _ = await SaveCall
+        _ = await SessionCallGuard
             .RunAsync(
                 async () =>
                 {
@@ -418,7 +418,7 @@ public sealed partial class CreateGroupModalViewModel : ObservableObject
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            SaveCall.Record(ex);
+            SessionCallGuard.Record(ex);
             return (created, true);
         }
     }

@@ -15,10 +15,10 @@ namespace Nx.UI.Components.Views.Conversations;
 /// The row of the customer list that says the own receive status and opens its details. It also starts the feature,
 /// whether or not it is shown yet: the permission can come later.
 /// </summary>
-public sealed partial class AgentStatusRowView : UserControl
+public sealed partial class AgentAvailabilityRowView : UserControl
 {
-    /// <summary>Initializes a new <see cref="AgentStatusRowView"/>.</summary>
-    public AgentStatusRowView() => this.InitializeComponent();
+    /// <summary>Initializes a new <see cref="AgentAvailabilityRowView"/>.</summary>
+    public AgentAvailabilityRowView() => this.InitializeComponent();
 
     /// <summary>Whether the list shows no typed search.</summary>
     public static IValueConverter IsNotSearching { get; } = new FuncValueConverter<string?, bool>(string.IsNullOrWhiteSpace);
@@ -56,6 +56,6 @@ public sealed partial class AgentStatusRowView : UserControl
         base.OnDataContextChanged(e);
 
         // Every account the list is given: the start happens once for each, and also while the row is hidden.
-        (this.DataContext as WorkspaceViewModel)?.AgentStatus.StartCommand.Execute(null);
+        (this.DataContext as WorkspaceViewModel)?.AgentAvailability.StartCommand.Execute(null);
     }
 }

@@ -297,7 +297,7 @@ public sealed class SearchRemovalWiringTests
 
         public SidebarMessageSearchViewModel Sidebar => this.Vm.ConversationList.MessageSearch;
 
-        public RoomInChatSearchViewModel InRoom => this.Vm.MessageTimeline.InChatSearch;
+        public RoomMessageSearchViewModel InRoom => this.Vm.MessageTimeline.InChatSearch;
 
         public Guid[] SidebarHits => [.. this.Sidebar.Results.Select(static h => h.MessageId)];
 

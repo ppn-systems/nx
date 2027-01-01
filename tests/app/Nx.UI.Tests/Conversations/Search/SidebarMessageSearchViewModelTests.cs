@@ -379,7 +379,7 @@ public sealed class SidebarMessageSearchViewModelTests
     public async Task SetQuery_Over200Chars_IsCappedAt200()
     {
         Harness h = new();
-        string capped = new('x', RoomInChatSearchViewModel.MaxQueryLength);
+        string capped = new('x', RoomMessageSearchViewModel.MaxQueryLength);
         h.Returns(capped);
 
         h.Vm.SetQuery(new string('x', 300));

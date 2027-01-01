@@ -187,7 +187,7 @@ public sealed partial class AddRoomMembersModalViewModel : ObservableObject
 
         if (_activeRoomId() == roomId)
         {
-            _ = await SaveCall
+            _ = await SessionCallGuard
                 .RunAsync(
                     async () =>
                     {

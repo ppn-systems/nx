@@ -31,7 +31,7 @@ namespace Nx.UI.ViewModels.Workspace.Rooms;
 /// Message search of the details drawer: explicit (Enter / button) search by words, sender and time, keyset paging and
 /// jump-to-message.
 /// </summary>
-public sealed partial class RoomInChatSearchViewModel : ObservableObject
+public sealed partial class RoomMessageSearchViewModel : ObservableObject
 {
     /// <summary>Hits requested per page.</summary>
     public const int PageSize = 30;
@@ -58,7 +58,7 @@ public sealed partial class RoomInChatSearchViewModel : ObservableObject
     private SearchRequest _last;
 
     /// <summary>Creates the search over the active-room context.</summary>
-    public RoomInChatSearchViewModel(
+    public RoomMessageSearchViewModel(
         IWorkspaceSession session,
         LocalizationService localization,
         TimeProvider time,

@@ -241,7 +241,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         this.CancelCommand.NotifyCanExecuteChanged();
         int generation = _generation;
         this.SetNotice(string.Empty);
-        CustomerDealWrite answer = await SaveCall
+        CustomerDealWrite answer = await SessionCallGuard
             .RunAsync(() => write(_client!), new CustomerDealWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(asked.ContactId);
@@ -295,7 +295,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         }
 
         int generation = _generation;
-        CustomerTaskWrite answer = await SaveCall
+        CustomerTaskWrite answer = await SessionCallGuard
             .RunAsync(
                 () => held.ConversationId == Guid.Empty
                     ? _client!.SetContactTaskAsync(held.ContactId, draft)

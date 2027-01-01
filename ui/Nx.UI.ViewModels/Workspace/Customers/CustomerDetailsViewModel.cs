@@ -196,7 +196,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
         int generation = _generation;
         Guid contact = _contactId;
         this.IsSaving = true;
-        CustomerDetailsAnswer answer = await SaveCall
+        CustomerDetailsAnswer answer = await SessionCallGuard
             .RunAsync(() => _book.SaveDetailsAsync(contact, wanted), new CustomerDetailsAnswer(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         if (generation != _generation)
@@ -272,7 +272,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
     {
         int generation = _generation;
         Guid contact = _contactId;
-        CustomerDetailsAnswer answer = await SaveCall
+        CustomerDetailsAnswer answer = await SessionCallGuard
             .RunAsync(() => _book!.LoadDetailsAsync(contact), new CustomerDetailsAnswer(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         if (generation != _generation)
@@ -298,7 +298,7 @@ public sealed partial class CustomerDetailsViewModel : ObservableObject, IDispos
             return;
         }
 
-        CustomerContact read = await SaveCall
+        CustomerContact read = await SessionCallGuard
             .RunAsync(() => _book!.LoadContactAsync(contact), new CustomerContact(OpStatus.Unavailable, string.Empty, string.Empty))
             .ConfigureAwait(true);
         if (generation == _generation && read.Status == OpStatus.Ok)

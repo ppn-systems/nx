@@ -7,10 +7,10 @@ using Xunit;
 namespace Nx.UI.Tests.Protection;
 
 /// <summary>One test per row of the sorting table.</summary>
-public sealed class KeystoreSortingTests
+public sealed class KeystoreFailureClassifierTests
 {
     private static string Sort(KeystoreError error, int apiLevel, bool hasCause = false, int? code = null, bool isTransient = false)
-        => KeystoreSorting.Sort(new KeystoreFault(error, hasCause, code, isTransient), apiLevel).ToString();
+        => KeystoreFailureClassifier.Sort(new KeystoreFault(error, hasCause, code, isTransient), apiLevel).ToString();
 
     [Theory]
     [InlineData(24)]

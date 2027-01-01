@@ -442,9 +442,9 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         }
 
         // Both are asked at once: one does not wait for the other.
-        Task<CustomerDeals> dealsRead = SaveCall
+        Task<CustomerDeals> dealsRead = SessionCallGuard
             .RunAsync(() => _client!.LoadDealsAsync(contact), new CustomerDeals(OpStatus.Unavailable, []));
-        Task<CustomerTasks> tasksRead = SaveCall
+        Task<CustomerTasks> tasksRead = SessionCallGuard
             .RunAsync(() => _client!.LoadTasksAsync(contact), new CustomerTasks(OpStatus.Unavailable, null, []));
         CustomerDeals deals = await dealsRead.ConfigureAwait(true);
         CustomerTasks tasks = await tasksRead.ConfigureAwait(true);
@@ -830,7 +830,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         _ = _busy.Add(contact);
         this.SetNotice(string.Empty);
-        CustomerDealWrite answer = await SaveCall
+        CustomerDealWrite answer = await SessionCallGuard
             .RunAsync(() => write(_client!), new CustomerDealWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(contact);
@@ -882,7 +882,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         _ = _busy.Add(contact);
         this.SetNotice(string.Empty);
-        CustomerTaskWrite answer = await SaveCall
+        CustomerTaskWrite answer = await SessionCallGuard
             .RunAsync(() => write(_client!), new CustomerTaskWrite(OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         _ = _busy.Remove(contact);

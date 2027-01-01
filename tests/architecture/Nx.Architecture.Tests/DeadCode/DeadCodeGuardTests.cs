@@ -38,7 +38,7 @@ public sealed partial class DeadCodeGuardTests
     private static readonly Dictionary<string, string> s_unreferencedAllowList = new(StringComparer.Ordinal)
     {
         ["ui/Nx.UI.Components/Converters/ArgbBrushConverter.cs:ConvertBack"] = "Avalonia IValueConverter.ConvertBack is invoked by the binding engine, never by name.",
-        ["app/Nx.Android/Application.cs:AndroidApplication"] = "Android application class instantiated by the OS through the [Application] manifest entry.",
+        ["app/Nx.Android/AndroidApplication.cs:AndroidApplication"] = "Android application class instantiated by the OS through the [Application] manifest entry.",
         ["app/Nx.Android/MainActivity.cs:MainActivity"] = "Android activity instantiated by the OS through the [Activity] manifest entry.",
     };
 

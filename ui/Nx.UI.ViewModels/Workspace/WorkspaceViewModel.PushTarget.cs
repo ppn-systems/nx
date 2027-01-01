@@ -95,7 +95,7 @@ public sealed partial class WorkspaceViewModel
                 return;
             }
 
-            (OpStatus status, string found) = await SaveCall
+            (OpStatus status, string found) = await SessionCallGuard
                 .RunAsync(() => client.LoadCustomerNameAsync(contactId), (OpStatus.Unavailable, string.Empty))
                 .ConfigureAwait(true);
             if (status != OpStatus.Ok || !this.Navigation.IsCrmSection)

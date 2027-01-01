@@ -29,7 +29,7 @@ namespace Nx.UI.Tests.Rooms.Search;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles hold no unmanaged resources.")]
-public sealed class RoomInChatSearchFilterTests
+public sealed class RoomMessageSearchFilterTests
 {
     private static readonly Guid s_roomId = Guid.Parse("01930000-0000-7000-8000-00000000d5a1");
     private static readonly Guid s_selfId = Guid.Parse("01930000-0000-7000-8000-00000000d5a2");
@@ -68,7 +68,7 @@ public sealed class RoomInChatSearchFilterTests
 
         public ChatMessageItem[]? Rows { get; set; }
 
-        public RoomInChatSearchViewModel Vm { get; }
+        public RoomMessageSearchViewModel Vm { get; }
 
         public Harness()
         {
@@ -109,7 +109,7 @@ public sealed class RoomInChatSearchFilterTests
             MessageJumpCoordinator jump = new(context, _ => Task.CompletedTask, _ => true, (_, _, _) => Task.FromResult((OpStatus.Ok, true)));
             FakeTimeProvider time = new(s_now);
             time.SetLocalTimeZone(s_zone);
-            this.Vm = new RoomInChatSearchViewModel(session, new LocalizationService(), time, context, jump, () => this.Members);
+            this.Vm = new RoomMessageSearchViewModel(session, new LocalizationService(), time, context, jump, () => this.Members);
         }
 
         public Task SearchAsync() => this.Vm.ExecuteCommand.ExecuteAsync(null);
@@ -278,7 +278,7 @@ public sealed class RoomInChatSearchFilterTests
     [Fact]
     public async Task LoadMore_KeepsTheFiltersOfItsSearch()
     {
-        Harness h = new() { Hits = RoomInChatSearchViewModel.PageSize };
+        Harness h = new() { Hits = RoomMessageSearchViewModel.PageSize };
         h.ChooseSender(s_otherId);
         h.ChooseTime(SharedMediaTimeRange.Custom);
         h.Vm.Filters.CustomFrom = new DateTime(2026, 12, 1);

@@ -6,7 +6,7 @@ namespace Nx.UI.Core.Platform.Abstractions;
 /// <summary>
 /// Plays audible cues for incoming message notifications when enabled by user preferences.
 /// </summary>
-public interface INotificationService
+public interface INotificationSoundPlayer
 {
     /// <summary>Plays a brief notification sound cue on supported desktop platforms.</summary>
     void PlayNotificationSound();

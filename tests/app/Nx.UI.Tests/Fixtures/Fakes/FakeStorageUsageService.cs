@@ -18,21 +18,21 @@ public sealed class FakeStorageUsageService(TimeProvider? time = null) : IStorag
     private bool _cacheCleared;
 
     /// <inheritdoc />
-    public Task<StorageUsageSnapshot> MeasureAsync(CancellationToken ct = default)
+    public Task<LocalStorageUsageSnapshot> MeasureAsync(CancellationToken ct = default)
     {
         _ = ct;
         return Task.FromResult(this.BuildSnapshot());
     }
 
     /// <inheritdoc />
-    public Task<StorageUsageSnapshot> ClearCacheAsync(CancellationToken ct = default)
+    public Task<LocalStorageUsageSnapshot> ClearCacheAsync(CancellationToken ct = default)
     {
         _ = ct;
         _cacheCleared = true;
         return Task.FromResult(this.BuildSnapshot());
     }
 
-    private StorageUsageSnapshot BuildSnapshot()
+    private LocalStorageUsageSnapshot BuildSnapshot()
     {
         long mediaBytes = _cacheCleared ? 0L : 742_400_000L;
         const long systemBytes = 52_428_800L;
@@ -41,7 +41,7 @@ public sealed class FakeStorageUsageService(TimeProvider? time = null) : IStorag
         const long capacity = 256L * 1024L * 1024L * 1024L;
         const long free = 68L * 1024L * 1024L * 1024L;
 
-        return new StorageUsageSnapshot
+        return new LocalStorageUsageSnapshot
         {
             DriveLabel = "Local Disk (C:)",
             AppTotalBytes = appTotal,

@@ -327,7 +327,7 @@ public sealed class RequiredPasswordShellTests
             new FakeUserPreferencesStore(),
             new FakeStorageUsageService(_time),
             new FakeStartupRegistrationService(),
-            new FakeNotificationService(),
+            new FakeNotificationSoundPlayer(),
             new FakeScreenCaptureService(),
             new FakeClipboardService(),
             new FakeFilePickerService(),

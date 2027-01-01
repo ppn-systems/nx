@@ -1291,7 +1291,7 @@ public sealed class RestoreEveryAccountShellTests
             _preferences,
             new FakeStorageUsageService(_time),
             new FakeStartupRegistrationService(),
-            new FakeNotificationService(),
+            new FakeNotificationSoundPlayer(),
             new FakeScreenCaptureService(),
             new FakeClipboardService(),
             new FakeFilePickerService(),

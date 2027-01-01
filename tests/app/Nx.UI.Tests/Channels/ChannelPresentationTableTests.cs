@@ -58,7 +58,7 @@ public sealed class ChannelPresentationTableTests
         ReactionPalette palette = ChannelPresentationTable.InternalReactions;
 
         Assert.Same(ChannelPresentationTable.For(ChannelKind.ZaloPersonal).Reactions, palette);
-        foreach (Nx.UI.Core.Messages.ZaloReactionChoice choice in palette.Choices)
+        foreach (Nx.UI.Core.Messages.ReactionChoice choice in palette.Choices)
         {
             Assert.Equal(choice.Emoji, palette.EmojiOf(choice.Reaction));
             Assert.True(palette.TryFromEmoji(choice.Emoji, out Reaction back));

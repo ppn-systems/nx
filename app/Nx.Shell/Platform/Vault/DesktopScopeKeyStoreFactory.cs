@@ -14,7 +14,7 @@ namespace Nx.Shell.Platform.Vault;
 /// A key stored by an earlier build (32 raw bytes or a raw DPAPI blob) is read as before and re-wrapped in place on its first use;
 /// the key value never changes, so the existing database and media cache stay readable.
 /// </summary>
-public static class DesktopScopeKeyStore
+public static class DesktopScopeKeyStoreFactory
 {
     /// <summary>Creates the store for the current platform.</summary>
     /// <returns>The store.</returns>

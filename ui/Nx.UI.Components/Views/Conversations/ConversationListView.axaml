@@ -728,7 +728,7 @@
 
         <!-- Strangers Summary Row + Virtualized Conversation List -->
         <Grid Grid.Row="3" RowDefinitions="Auto,Auto,Auto,*,Auto">
-            <views:AgentStatusRowView Grid.Row="0" />
+            <views:AgentAvailabilityRowView Grid.Row="0" />
 
             <!-- Manager notice: channel accounts that need to be signed in again; never dismissable -->
             <Border Grid.Row="1"

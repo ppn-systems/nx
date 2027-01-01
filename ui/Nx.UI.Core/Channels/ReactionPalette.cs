@@ -11,13 +11,13 @@ namespace Nx.UI.Core.Channels;
 /// <summary>An ordered set of reactions a platform offers, with the glyph mapping used by chips and the picker; reference equality is the palette identity.</summary>
 public sealed class ReactionPalette
 {
-    private readonly ZaloReactionChoice[] _choices;
+    private readonly ReactionChoice[] _choices;
 
     /// <summary>Initializes a palette from <paramref name="choices"/> (copied).</summary>
     /// <param name="choices">The choices in display order.</param>
     /// <exception cref="ArgumentNullException"><paramref name="choices"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException"><paramref name="choices"/> is empty.</exception>
-    public ReactionPalette(IReadOnlyList<ZaloReactionChoice> choices)
+    public ReactionPalette(IReadOnlyList<ReactionChoice> choices)
     {
         ArgumentNullException.ThrowIfNull(choices);
         if (choices.Count == 0)
@@ -25,7 +25,7 @@ public sealed class ReactionPalette
             throw new ArgumentException("A palette needs at least one choice.", nameof(choices));
         }
 
-        this._choices = new ZaloReactionChoice[choices.Count];
+        this._choices = new ReactionChoice[choices.Count];
         for (int i = 0; i < this._choices.Length; i++)
         {
             this._choices[i] = choices[i];
@@ -33,7 +33,7 @@ public sealed class ReactionPalette
     }
 
     /// <summary>Gets the choices in display order.</summary>
-    public IReadOnlyList<ZaloReactionChoice> Choices => this._choices;
+    public IReadOnlyList<ReactionChoice> Choices => this._choices;
 
     /// <summary>Returns the glyph of <paramref name="reaction"/>, or an empty string for <see cref="Reaction.None"/> and undefined values.</summary>
     /// <param name="reaction">The reaction kind.</param>

@@ -297,12 +297,12 @@ public sealed class DisappearingTimelineTests
     {
         Scene scene = await Scene.OpenAsync([Row(100)]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        ChatMessageItem[] page = [.. Enumerable.Range(1, RoomInChatSearchViewModel.PageSize).Select(i => Row(i, endsAfter: 60) with { Body = "báo cáo" })];
+        ChatMessageItem[] page = [.. Enumerable.Range(1, RoomMessageSearchViewModel.PageSize).Select(i => Row(i, endsAfter: 60) with { Body = "báo cáo" })];
         _ = scene.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(
                 Task.FromResult(new MessageSearchPage(OpStatus.Ok, page)),
                 Task.FromResult(new MessageSearchPage(OpStatus.Fault, [])));
-        RoomInChatSearchViewModel search = scene.Vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel search = scene.Vm.MessageTimeline.InChatSearch;
         search.Query = "báo cáo";
         await search.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         await search.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -320,11 +320,11 @@ public sealed class DisappearingTimelineTests
     {
         Scene scene = await Scene.OpenAsync([Row(100)]).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
-        ChatMessageItem[] page = [.. Enumerable.Range(1, RoomInChatSearchViewModel.PageSize).Select(i => Row(i, endsAfter: 60) with { Body = "báo cáo" })];
+        ChatMessageItem[] page = [.. Enumerable.Range(1, RoomMessageSearchViewModel.PageSize).Select(i => Row(i, endsAfter: 60) with { Body = "báo cáo" })];
         TaskCompletionSource<MessageSearchPage> next = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = scene.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, page)), next.Task);
-        RoomInChatSearchViewModel search = scene.Vm.MessageTimeline.InChatSearch;
+        RoomMessageSearchViewModel search = scene.Vm.MessageTimeline.InChatSearch;
         search.Query = "báo cáo";
         await search.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
         Task loading = search.LoadMoreCommand.ExecuteAsync(null);

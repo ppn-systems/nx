@@ -13,7 +13,7 @@ namespace Nx.UI.ViewModels.Workspace;
 /// Runs a call that stores something on the server. A call that does not answer or throws counts as refused, so the
 /// view model shows the saved value and says so, once, next to the control.
 /// </summary>
-internal static class SaveCall
+internal static class SessionCallGuard
 {
     [SuppressMessage("Design", "CA1031", Justification = "Every recoverable failure has the same answer on screen; it is still recorded.")]
     internal static async Task<T> RunAsync<T>(Func<Task<T>> call, T onFailure)

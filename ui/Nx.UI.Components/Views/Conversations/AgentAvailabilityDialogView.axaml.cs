@@ -6,8 +6,8 @@ using Avalonia.Controls;
 namespace Nx.UI.Components.Views.Conversations;
 
 /// <summary>Own receive status and, for supervisors, the live team availability list.</summary>
-public sealed partial class AgentStatusDialogView : UserControl
+public sealed partial class AgentAvailabilityDialogView : UserControl
 {
-    /// <summary>Initializes a new <see cref="AgentStatusDialogView"/>.</summary>
-    public AgentStatusDialogView() => this.InitializeComponent();
+    /// <summary>Initializes a new <see cref="AgentAvailabilityDialogView"/>.</summary>
+    public AgentAvailabilityDialogView() => this.InitializeComponent();
 }
