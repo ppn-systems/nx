@@ -165,6 +165,30 @@ public sealed class DataSubjectExportBuilderTests
         Assert.DoesNotContain(next, f.Store.WrittenSectionReads);
     }
 
+    // Said in every customer export, so a reworded or dropped sentence has to be seen.
+    [Fact]
+    public async Task ContactExport_ManifestSaysWhatIsLeftOut()
+    {
+        Fixture f = new();
+        using MemoryStream buffer = new();
+        _ = await f.Builder.BuildAsync(
+            f.Request with { Kind = DataSubjectRequestKind.ContactExport, SubjectMemberId = null, SubjectContactId = Guid.CreateVersion7() },
+            buffer,
+            DataSubjectPolicy.DefaultExportMaxBytes,
+            CancellationToken.None).ConfigureAwait(true);
+
+        buffer.Position = 0;
+        using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
+        Stream entry = await zip.GetEntry("manifest.json")!.OpenAsync().ConfigureAwait(true);
+        await using (entry.ConfigureAwait(true))
+        {
+            using JsonDocument manifest = await JsonDocument.ParseAsync(entry).ConfigureAwait(true);
+            Assert.Equal(
+                "Messages of group conversations are not included. Members of the organization are not named: \"agent\" stands for any of them. A recalled message is marked and keeps the text the server still holds. Files are listed, not included.",
+                manifest.RootElement.GetProperty("note").GetString());
+        }
+    }
+
     // No writer has to remember the cap: the archive measures itself after each entry.
     [Fact]
     public async Task Archive_EntryOverTheCap_ThrowsAsItIsWritten()

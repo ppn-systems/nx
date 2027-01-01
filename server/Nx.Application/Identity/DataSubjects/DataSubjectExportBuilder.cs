@@ -41,17 +41,20 @@ public sealed class DataSubjectExportBuilder
 
     /// <summary>Writes the export zip for <paramref name="request"/> into <paramref name="destination"/> (seekable, left open).</summary>
     /// <exception cref="DataSubjectExportTooLargeException">The archive exceeded <paramref name="maxBytes"/>.</exception>
-    public Task<DataSubjectExportResult> BuildAsync(DataSubjectRequest request, Stream destination, long maxBytes, CancellationToken ct)
+    public async Task<DataSubjectExportResult> BuildAsync(DataSubjectRequest request, Stream destination, long maxBytes, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(destination);
         if (request.Kind == DataSubjectRequestKind.GroupSenderExport)
         {
-            return new GroupSenderExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct);
+            return await new GroupSenderExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct).ConfigureAwait(false);
         }
 
-        return request.Kind == DataSubjectRequestKind.ContactExport
-            ? new ContactExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct)
-            : new MemberExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct);
+        if (request.Kind == DataSubjectRequestKind.ContactExport)
+        {
+            return await new ContactExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct).ConfigureAwait(false);
+        }
+
+        return await new MemberExportWriter(_reader, _timeProvider).WriteAsync(request, destination, maxBytes, ct).ConfigureAwait(false);
     }
 }
