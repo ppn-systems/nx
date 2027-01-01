@@ -20,6 +20,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Host.Omnichannel;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Relay;
@@ -98,7 +99,7 @@ public sealed class OmnichannelEventRelayLoginTests
             NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
 
         await relay.OnNotificationAsync(
-            OmnichannelEventRelay.CommandResultChannel,
+            NotificationChannels.CommandResult,
             string.Create(CultureInfo.InvariantCulture, $"{this._organization.Value}:{commandId}"),
             CancellationToken.None).ConfigureAwait(true);
     }

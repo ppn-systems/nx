@@ -84,8 +84,8 @@ internal static class InboundEventSql
           AND {AwaitsMedia};
         """;
 
-    internal const string NotifyInboundEvent = """
-        SELECT pg_notify('nx_omni_inbound', e.organization_id::text || ':' || e.id::text)
+    internal const string NotifyInboundEvent = $"""
+        SELECT pg_notify('{NotificationChannels.Inbound}', e.organization_id::text || ':' || e.id::text)
         FROM omni_inbound_event AS e
         WHERE e.organization_id = $1 AND e.id = $2;
         """;

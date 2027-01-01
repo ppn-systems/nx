@@ -21,6 +21,7 @@ using Nx.Contracts.Omnichannel.Linking;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Host.Omnichannel;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Relay;
@@ -67,7 +68,7 @@ public sealed class OmnichannelEventRelayQrLoginTests
             Substitute.For<IContactRealtimeNotifier>(),
             NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
 
-        await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{command.Id}"), CancellationToken.None);
+        await relay.OnNotificationAsync(NotificationChannels.CommandResult, string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{command.Id}"), CancellationToken.None);
 
         await events.Received(1).PublishQrLoginUpdatedAsync(
             organization,

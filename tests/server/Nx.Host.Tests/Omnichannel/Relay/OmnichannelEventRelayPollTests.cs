@@ -38,6 +38,7 @@ using Nx.Handlers.Realtime;
 using Nx.Handlers.Realtime.Notifiers;
 using Nx.Host.Omnichannel;
 using Nx.Host.Tests.Realtime;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Relay;
@@ -101,7 +102,7 @@ public sealed class OmnichannelEventRelayPollTests
         });
 
         await this.Relay().OnNotificationAsync(
-            OmnichannelEventRelay.CommandResultChannel,
+            NotificationChannels.CommandResult,
             string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{commandId}"),
             CancellationToken.None).ConfigureAwait(true);
 
@@ -140,7 +141,7 @@ public sealed class OmnichannelEventRelayPollTests
         _ = _inbox.ListConversationSummariesAsync(_organization, MemberId.Empty, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns([row]);
 
         await this.Relay().OnNotificationAsync(
-            OmnichannelEventRelay.FriendInviteChannel,
+            NotificationChannels.FriendInvite,
             string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{_conversation}:4"),
             CancellationToken.None).ConfigureAwait(true);
 
@@ -156,7 +157,7 @@ public sealed class OmnichannelEventRelayPollTests
         _ = _messages.GetMessageBySeqAsync(_organization, _conversation, 4, Arg.Any<CancellationToken>()).Returns(message);
 
         await this.Relay().OnNotificationAsync(
-            OmnichannelEventRelay.FriendInviteChannel,
+            NotificationChannels.FriendInvite,
             string.Create(CultureInfo.InvariantCulture, $"{OrganizationId.NewVersion7().Value}:{_conversation}:4"),
             CancellationToken.None).ConfigureAwait(true);
 
@@ -186,7 +187,7 @@ public sealed class OmnichannelEventRelayPollTests
 
     private Task NotifyPollAsync(ChannelMessageRecord message)
         => this.Relay().OnNotificationAsync(
-            OmnichannelEventRelay.PollChannel,
+            NotificationChannels.Poll,
             string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{message.ConversationId}:{message.Seq}"),
             CancellationToken.None);
 

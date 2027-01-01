@@ -30,6 +30,7 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Polls;
+using Nx.Infrastructure.Persistence;
 
 namespace Nx.Host.Omnichannel;
 
@@ -41,27 +42,6 @@ namespace Nx.Host.Omnichannel;
 /// </summary>
 internal sealed class OmnichannelEventRelay
 {
-    /// <summary>Notification channel fired when a connector command's state or result changes.</summary>
-    public const string CommandResultChannel = "nx_omni_command_result";
-
-    /// <summary>Notification channel fired when a channel account's state, reason, or name changes.</summary>
-    public const string AccountChannel = "nx_omni_account";
-
-    /// <summary>Notification channel fired when a message's delivery state changes.</summary>
-    public const string DeliveryChannel = "nx_omni_delivery";
-
-    /// <summary>Notification channel fired when the connector writes a conversation marker read from the provider (ids only).</summary>
-    public const string MarkerChangedChannel = "nx_omni_marker_changed";
-
-    /// <summary>Notification channel fired when the connector writes a contact's picture or name (ids only).</summary>
-    public const string ContactChannel = "nx_omni_contact";
-
-    /// <summary>Notification channel fired when a stored poll changes (ids only).</summary>
-    public const string PollChannel = "nx_omni_poll";
-
-    /// <summary>Notification channel fired when a friend request card changes (ids only).</summary>
-    public const string FriendInviteChannel = "nx_omni_friend_invite";
-
     /// <summary>How many organizations are relayed at once.</summary>
     public const int MaxParallelOrganizations = 4;
 
@@ -69,7 +49,7 @@ internal sealed class OmnichannelEventRelay
     public const int MaxWaitingPerChannel = 256;
 
     /// <summary>
-    /// The same limit for <see cref="DeliveryChannel"/>: far higher, because clients do not recover a dropped delivery
+    /// The same limit for <see cref="NotificationChannels.Delivery"/>: far higher, because clients do not recover a dropped delivery
     /// change. Only a pathological backlog reaches it.
     /// </summary>
     public const int MaxWaitingDeliveries = 16384;
@@ -136,7 +116,7 @@ internal sealed class OmnichannelEventRelay
     {
         using OrganizationDispatchQueue queue = new(
             MaxParallelOrganizations,
-            static channel => string.Equals(channel, DeliveryChannel, StringComparison.Ordinal) ? MaxWaitingDeliveries : MaxWaitingPerChannel,
+            static channel => string.Equals(channel, NotificationChannels.Delivery, StringComparison.Ordinal) ? MaxWaitingDeliveries : MaxWaitingPerChannel,
             SlowAfter,
             _time,
             (organizationId, channel, count) => _logger.RelayNotificationsDropped(organizationId.Value, channel, count));
@@ -144,7 +124,7 @@ internal sealed class OmnichannelEventRelay
         {
             await _listener
                 .RunAsync(
-                    [CommandResultChannel, AccountChannel, DeliveryChannel, MarkerChangedChannel, ContactChannel, PollChannel, FriendInviteChannel],
+                    [NotificationChannels.CommandResult, NotificationChannels.Account, NotificationChannels.Delivery, NotificationChannels.MarkerChanged, NotificationChannels.Contact, NotificationChannels.Poll, NotificationChannels.FriendInvite],
                     (channel, payload, token) => this.DispatchAsync(queue, channel, payload, token),
                     static _ => Task.CompletedTask,
                     ct)
@@ -207,41 +187,41 @@ internal sealed class OmnichannelEventRelay
 
         try
         {
-            if (string.Equals(channel, CommandResultChannel, StringComparison.Ordinal)
+            if (string.Equals(channel, NotificationChannels.CommandResult, StringComparison.Ordinal)
                 && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid commandId))
             {
                 await this.RelayCommandResultAsync(organizationId, commandId, ct).ConfigureAwait(false);
             }
-            else if (string.Equals(channel, AccountChannel, StringComparison.Ordinal)
+            else if (string.Equals(channel, NotificationChannels.Account, StringComparison.Ordinal)
                 && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid accountId))
             {
                 await this.RelayAccountAsync(organizationId, accountId, ct).ConfigureAwait(false);
             }
-            else if (string.Equals(channel, DeliveryChannel, StringComparison.Ordinal)
+            else if (string.Equals(channel, NotificationChannels.Delivery, StringComparison.Ordinal)
                 && parts.Length >= 3
                 && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid conversationId)
                 && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long seq))
             {
                 await this.RelayDeliveryAsync(organizationId, conversationId, seq, ct).ConfigureAwait(false);
             }
-            else if (string.Equals(channel, MarkerChangedChannel, StringComparison.Ordinal)
+            else if (string.Equals(channel, NotificationChannels.MarkerChanged, StringComparison.Ordinal)
                 && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid markerConversationId))
             {
                 await this.RelayMarkerAsync(organizationId, markerConversationId, ct).ConfigureAwait(false);
             }
-            else if (string.Equals(channel, ContactChannel, StringComparison.Ordinal)
+            else if (string.Equals(channel, NotificationChannels.Contact, StringComparison.Ordinal)
                 && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid contactId))
             {
                 await this.RelayContactAsync(organizationId, contactId, ct).ConfigureAwait(false);
             }
-            else if (string.Equals(channel, PollChannel, StringComparison.Ordinal)
+            else if (string.Equals(channel, NotificationChannels.Poll, StringComparison.Ordinal)
                 && parts.Length >= 3
                 && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid pollConversationId)
                 && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long pollSeq))
             {
                 await this.RelayPollAsync(organizationId, pollConversationId, pollSeq, ct).ConfigureAwait(false);
             }
-            else if (string.Equals(channel, FriendInviteChannel, StringComparison.Ordinal)
+            else if (string.Equals(channel, NotificationChannels.FriendInvite, StringComparison.Ordinal)
                 && parts.Length >= 3
                 && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid inviteConversationId)
                 && long.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out long inviteSeq))
