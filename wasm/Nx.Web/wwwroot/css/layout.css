@@ -233,4 +233,6 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
 /* The account menu lies open in the bar (see controls.css), so the bar wraps and must not stay over the page. */
 @supports not selector(:popover-open) {
     .nav { position: static; flex-wrap: wrap; }
+    /* The list of what waits and the account's menu lie open too: each takes a line of its own and wraps there. */
+    .alerts, .account { flex: 1 1 100%; min-width: 0; }
 }
