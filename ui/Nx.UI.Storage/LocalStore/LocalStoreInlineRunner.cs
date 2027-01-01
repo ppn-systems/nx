@@ -30,17 +30,25 @@ internal sealed class LocalStoreInlineRunner(Action<Exception> faulted) : LocalS
         lock (_lock)
         {
             ObjectDisposedException.ThrowIf(_completed, typeof(DiskLocalWorkspaceStore));
+            Task<T> done;
             try
             {
-                return body(ct);
+                done = body(ct);
             }
 #pragma warning disable CA1031 // The exception is relayed to the caller through the task, as the queue does.
             catch (Exception ex)
 #pragma warning restore CA1031
             {
-                faulted(ex);
-                return Task.FromException<T>(ex);
+                done = Task.FromException<T>(ex);
             }
+
+            // A body that is an async method hands its exception back in the task instead of throwing it.
+            if (done.Exception?.InnerException is { } error)
+            {
+                faulted(error);
+            }
+
+            return done;
         }
     }
 
