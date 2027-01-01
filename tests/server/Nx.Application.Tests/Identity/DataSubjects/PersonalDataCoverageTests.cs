@@ -85,6 +85,7 @@ public sealed partial class PersonalDataCoverageTests
         Assert.Contains($"probe_table: erase names ProbeSql.Other, which does not mention the table. {Remedy}", problems);
         Assert.Contains($"probe_table: export has no statement, reason or issue. {Remedy}", problems);
         Assert.Contains($"probe_table: retention is open without an issue number. {Remedy}", problems);
+        Assert.Contains($"probe_table: retention is open without saying what is missing. {Remedy}", problems);
         Assert.Contains($"probe_table has more than one row. {Remedy}", problems);
         Assert.Contains($"gone_table has a row and is no table of the schema. {Remedy}", problems);
     }
@@ -141,6 +142,11 @@ public sealed partial class PersonalDataCoverageTests
                 if (cell.OpenIssue is <= 0)
                 {
                     problems.Add($"{row.Table}: {what} is open without an issue number. {Remedy}");
+                }
+
+                if (cell.OpenIssue is not null && string.IsNullOrWhiteSpace(cell.Missing))
+                {
+                    problems.Add($"{row.Table}: {what} is open without saying what is missing. {Remedy}");
                 }
 
                 foreach (RegisteredStatement statement in cell.Statements.Where(s => !mention.IsMatch(s.Sql)))
