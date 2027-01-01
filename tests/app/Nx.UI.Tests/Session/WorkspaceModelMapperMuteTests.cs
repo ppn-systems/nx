@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Rooms;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Xunit;

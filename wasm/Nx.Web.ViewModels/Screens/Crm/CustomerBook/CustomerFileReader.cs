@@ -8,7 +8,7 @@ using System.Linq;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Customers;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.ViewModels.Screens.People.Bulk;
 using Nx.Web.ViewModels.Text;
 

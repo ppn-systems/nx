@@ -13,7 +13,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.Pages.Crm;
 using Nx.Web.ViewModels.Screens.Crm;
 using Xunit;

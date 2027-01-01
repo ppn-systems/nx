@@ -20,6 +20,7 @@ using Nx.UI.Core.Storage;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Text;
 using Nx.UI.Storage;
+using Nx.UI.Storage.LocalStore.ScopeKeys;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Settings;

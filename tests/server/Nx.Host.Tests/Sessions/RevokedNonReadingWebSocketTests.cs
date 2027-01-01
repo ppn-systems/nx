@@ -25,7 +25,7 @@ using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
-using SignInWithPasswordOutcome = Nx.Socket.Identity.SignInWithPasswordOutcome;
+using SignInWithPasswordOutcome = Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome;
 using Xunit;
 
 namespace Nx.Host.Tests.Sessions;

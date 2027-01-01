@@ -31,8 +31,8 @@ using Nx.Host.Tests.Fixtures;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 using Xunit;
 
 namespace Nx.Host.Tests.Protocol;
@@ -383,7 +383,7 @@ public sealed partial class RefusalWebSocketTests : IAsyncLifetime
     private async Task<SocketSession> SignInAsync()
     {
         SocketSession session = await this.ConnectAsync().ConfigureAwait(false);
-        Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
+        Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
             "refusals", "owner@refusals.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
         return session;

@@ -37,7 +37,8 @@ using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Compliance;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Host.Tests.Identity;

@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Members;
 using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens.AuditLog;

@@ -9,8 +9,10 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Contacts;
+using Nx.Socket.Omnichannel.Conversations;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens.Crm;

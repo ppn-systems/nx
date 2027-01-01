@@ -129,7 +129,7 @@ public sealed class StorageUnavailableWebSocketTests : IAsyncLifetime
         try
         {
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
                 "storage-off", "owner@storage.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 

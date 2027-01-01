@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Shell.Services.Rooms;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Rooms;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;

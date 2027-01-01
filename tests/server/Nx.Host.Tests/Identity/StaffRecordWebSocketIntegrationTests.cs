@@ -35,10 +35,11 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Sessions;
+using Nx.Socket.Identity.StaffRecords;
 using Xunit;
-using PeopleCursor = Nx.Socket.Identity.PeopleCursor;
-using PeoplePage = Nx.Socket.Identity.PeoplePage;
+using PeopleCursor = Nx.Socket.Identity.StaffRecords.PeopleCursor;
+using PeoplePage = Nx.Socket.Identity.StaffRecords.PeoplePage;
 
 namespace Nx.Host.Tests.Identity;
 
@@ -190,7 +191,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
                 Assert.Equal((OpStatus.Ok, record), await owner.StaffRecords.MergeAsync(record, 2, twice, 1, stop.Token).ConfigureAwait(true));
                 Assert.Equal((OpStatus.Ok, record), await owner.StaffRecords.EnsureRecordAsync(granted.MemberId, Guid.CreateVersion7(), stop.Token).ConfigureAwait(true));
 
-                (OpStatus listed, Nx.Socket.Identity.PeoplePage? page) = await owner.StaffRecords
+                (OpStatus listed, Nx.Socket.Identity.StaffRecords.PeoplePage? page) = await owner.StaffRecords
                     .ListPeopleAsync(new PeopleQuery(AccountMemberId: granted.MemberId), stop.Token)
                     .ConfigureAwait(true);
                 Assert.Equal(OpStatus.Ok, listed);
@@ -349,7 +350,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
         }
     }
 
-    private static async Task ExerciseFilesAsync(Nx.Socket.Abstractions.IStaffRecordSocketClient records, CancellationToken ct)
+    private static async Task ExerciseFilesAsync(Nx.Socket.Identity.Abstractions.IStaffRecordSocketClient records, CancellationToken ct)
     {
         Guid record = Guid.CreateVersion7();
         Assert.Equal(OpStatus.Ok, await records.CreateAsync(record, "Lê Văn A", string.Empty, ct).ConfigureAwait(false));
@@ -470,7 +471,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
         Assert.InRange(reply.Serialize().Length, 1, (1024 * 1024) - 1);
     }
 
-    private static async Task ExerciseAsync(Nx.Socket.Abstractions.IStaffRecordSocketClient records, Guid member, CancellationToken ct)
+    private static async Task ExerciseAsync(Nx.Socket.Identity.Abstractions.IStaffRecordSocketClient records, Guid member, CancellationToken ct)
     {
         Guid manager = Guid.CreateVersion7();
         Guid id = Guid.CreateVersion7();
@@ -566,7 +567,7 @@ public sealed class StaffRecordWebSocketIntegrationTests : IAsyncLifetime
     }
 
     // Every kind of row at its limit, with text of three bytes a character.
-    private async Task ReadTheLargestAsync(Nx.Socket.Abstractions.IStaffRecordSocketClient records, OrganizationId organization, CancellationToken ct)
+    private async Task ReadTheLargestAsync(Nx.Socket.Identity.Abstractions.IStaffRecordSocketClient records, OrganizationId organization, CancellationToken ct)
     {
         Guid id = Guid.CreateVersion7();
         Assert.Equal(OpStatus.Ok, await records.CreateAsync(id, "Lớn", string.Empty, ct).ConfigureAwait(false));

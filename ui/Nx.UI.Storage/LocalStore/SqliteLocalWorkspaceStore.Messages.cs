@@ -13,6 +13,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Storage.LocalStore.Database;
 
 namespace Nx.UI.Storage.LocalStore;
 

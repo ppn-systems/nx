@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Chat.Abstractions;
 using Nx.UI.Core.Messages.Abstractions;
 
 namespace Nx.Shell.Services.Timeline;

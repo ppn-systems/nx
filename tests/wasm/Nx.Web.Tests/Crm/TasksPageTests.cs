@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.Pages.Crm;
 using Xunit;
 

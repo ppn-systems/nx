@@ -7,8 +7,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Identity.Sessions;
 
 namespace Nx.Web.ViewModels.Screens.People;
 

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.C2S;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Routing;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;
@@ -27,10 +27,10 @@ public sealed class SocketSessionAgentAvailabilityTests
         Guid id = Guid.CreateVersion7();
         AgentAvailabilityWire wire = new() { MemberId = id, Availability = AgentAvailability.Locked, IsOnline = true, Unreplied = 7 };
 
-        Nx.Socket.Omnichannel.AgentAvailabilitySnapshot single = RoutingSocketClient.CopyAgentAvailability(wire);
-        Assert.Equal(new Nx.Socket.Omnichannel.AgentAvailabilitySnapshot(id, AgentAvailability.Locked, true, 7), single);
+        Nx.Socket.Omnichannel.Routing.AgentAvailabilitySnapshot single = RoutingSocketClient.CopyAgentAvailability(wire);
+        Assert.Equal(new Nx.Socket.Omnichannel.Routing.AgentAvailabilitySnapshot(id, AgentAvailability.Locked, true, 7), single);
 
-        Nx.Socket.Omnichannel.AgentAvailabilitySnapshot[] many = RoutingSocketClient.CopyAgentAvailability([wire, null!]);
+        Nx.Socket.Omnichannel.Routing.AgentAvailabilitySnapshot[] many = RoutingSocketClient.CopyAgentAvailability([wire, null!]);
         Assert.Equal(single, Assert.Single(many));
     }
 

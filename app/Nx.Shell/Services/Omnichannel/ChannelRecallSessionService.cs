@@ -9,7 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;

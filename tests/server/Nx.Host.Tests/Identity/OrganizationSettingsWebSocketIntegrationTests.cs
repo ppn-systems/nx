@@ -37,9 +37,12 @@ using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Nx.Server.TestDoubles.Storage;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
+using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Compliance;
+using Nx.Socket.Identity.Organizations;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Host.Tests.Identity;

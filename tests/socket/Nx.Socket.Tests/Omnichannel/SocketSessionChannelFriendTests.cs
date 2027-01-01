@@ -6,7 +6,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Contacts;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

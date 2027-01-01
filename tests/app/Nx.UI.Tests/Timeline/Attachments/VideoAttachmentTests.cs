@@ -13,7 +13,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NSubstitute;
-using Nx.Shell.Platform;
+using Nx.Shell.Platform.Files;
 using Nx.Shell.Services.Storage;
 using Nx.UI.Components.Controls.Messages;
 using Nx.UI.Core.Messages;

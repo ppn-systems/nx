@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Web.Tests.Omnichannel;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Organization;

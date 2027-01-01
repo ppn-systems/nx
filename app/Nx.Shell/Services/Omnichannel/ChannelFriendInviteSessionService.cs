@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Contacts;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Storage.Abstractions;
 

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Rooms;
 using Xunit;
 
 namespace Nx.Socket.Tests.Chat;

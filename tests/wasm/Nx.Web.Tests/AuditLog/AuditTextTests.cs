@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Xml.Linq;
 using Nx.Contracts.Identity.Audit;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Compliance;
 using Nx.Web.ViewModels.Screens.AuditLog;
 using Xunit;
 

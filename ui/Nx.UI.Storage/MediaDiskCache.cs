@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Storage;
 using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Storage.LocalStore.ScopeKeys;
 
 namespace Nx.UI.Storage;
 

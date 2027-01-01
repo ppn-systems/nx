@@ -9,7 +9,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Push;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Members;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Xunit;

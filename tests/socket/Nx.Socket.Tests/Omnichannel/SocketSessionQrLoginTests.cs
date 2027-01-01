@@ -10,7 +10,7 @@ using Nx.Contracts.Omnichannel.Accounts.S2C;
 using Nx.Contracts.Omnichannel.Linking;
 using Nx.Contracts.Omnichannel.Linking.C2S;
 using Nx.Contracts.Omnichannel.Linking.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Accounts;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

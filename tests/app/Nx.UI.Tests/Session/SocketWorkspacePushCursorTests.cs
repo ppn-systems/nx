@@ -11,8 +11,8 @@ using NSubstitute;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
+using Nx.Socket.Connection.Abstractions;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
@@ -142,7 +142,7 @@ public sealed class SocketWorkspacePushCursorTests
         Action<ChatTimelinePush>? captured = null;
         _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => captured = cb));
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
+            .Returns(new Nx.Socket.Omnichannel.Conversations.SyncConversationsOutcome(OpStatus.Forbidden, []));
         pushHandler = p => captured!(p);
         return socket;
     }

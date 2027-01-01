@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Omnichannel.Routing;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Routing;
 
 namespace Nx.Web.ViewModels.Screens.Omnichannel;
 

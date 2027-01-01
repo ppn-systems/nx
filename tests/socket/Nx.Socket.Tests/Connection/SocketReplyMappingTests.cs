@@ -15,11 +15,11 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Storage.S2C;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Contacts;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Members;
+using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Storage;
 using Xunit;
 

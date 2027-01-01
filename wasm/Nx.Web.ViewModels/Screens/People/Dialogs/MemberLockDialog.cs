@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Members;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 

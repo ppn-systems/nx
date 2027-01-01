@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Xunit;
@@ -27,7 +27,7 @@ public sealed class AnnouncementOfflineTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         _ = socket.Announcements.ListMyAnnouncementsAsync(Arg.Any<CancellationToken>())
-            .Returns(_ => Task.FromException<(OpStatus, IReadOnlyList<Nx.Socket.Identity.AnnouncementSnapshot>)>(new TimeoutException()));
+            .Returns(_ => Task.FromException<(OpStatus, IReadOnlyList<Nx.Socket.Identity.Organizations.AnnouncementSnapshot>)>(new TimeoutException()));
         _ = socket.Announcements.DismissAnnouncementAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<OpStatus>(new InvalidOperationException("not connected")));
         SocketWorkspaceSession session = new(Account(), socket);

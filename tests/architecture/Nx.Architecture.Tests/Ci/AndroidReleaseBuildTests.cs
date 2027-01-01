@@ -162,7 +162,7 @@ public sealed partial class AndroidReleaseBuildTests
     [InlineData("brands/Brand.targets", true)]
     [InlineData("scripts/android-emulator-check.sh", true)]
     [InlineData("scripts/android-emulator-signin.py", true)]
-    [InlineData("app/Nx.Shell/Platform/FileSessionTokenVault.cs", true)]
+    [InlineData("app/Nx.Shell/Platform/Vault/FileSessionTokenVault.cs", true)]
     [InlineData("socket/Nx.Socket.Sessions/Protection/SecretEnvelope.cs", true)]
     [InlineData("app/Nx.Shell/Services/Rooms/RoomService.cs", false)]
     [InlineData(".github/workflows/ci.yml", true)]

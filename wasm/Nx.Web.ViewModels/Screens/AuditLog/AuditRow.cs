@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Identity.Audit;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Compliance;
 
 namespace Nx.Web.ViewModels.Screens.AuditLog;
 

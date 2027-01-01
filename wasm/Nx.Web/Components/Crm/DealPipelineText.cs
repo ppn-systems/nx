@@ -4,7 +4,7 @@
 using System;
 using System.Linq;
 using Microsoft.Extensions.Localization;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.ViewModels.Screens.Crm;
 using Nx.Web.ViewModels.Text;
 

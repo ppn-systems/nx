@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 

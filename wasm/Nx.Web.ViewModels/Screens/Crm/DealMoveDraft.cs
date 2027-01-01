@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 
 namespace Nx.Web.ViewModels.Screens.Crm;
 

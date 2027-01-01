@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using NSubstitute;
-using Nx.Shell.Platform;
+using Nx.Shell.Platform.Files;
 using Nx.UI.Components.Services;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;

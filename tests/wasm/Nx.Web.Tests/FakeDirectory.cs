@@ -11,8 +11,8 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Identity.Members;
 using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Text;
 

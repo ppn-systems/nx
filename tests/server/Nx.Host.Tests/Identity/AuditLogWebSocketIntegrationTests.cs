@@ -129,7 +129,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await owner
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await owner
                 .DeviceSessions.SignInWithPasswordAsync("audit-organization", "owner@audit.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
@@ -174,7 +174,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, provStatus);
 
             Assert.True((await member.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await member
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await member
                 .DeviceSessions.SignInWithPasswordAsync("audit-organization", "bob@audit.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);

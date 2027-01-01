@@ -67,7 +67,7 @@ public sealed class MembersRowsTests : CrmHarness
         DomRenderer page = await this.ShowAsync<Members>([AdminPermissions.MemberRead], "members", data =>
         {
             _ = this.Session.Members.ListMembersForAdminAsync(default).ReturnsForAnyArgs(
-                Task.FromResult((Nx.Contracts.Common.OpStatus.Forbidden, (IReadOnlyList<Nx.Socket.Identity.AdminMemberSnapshot>)[])));
+                Task.FromResult((Nx.Contracts.Common.OpStatus.Forbidden, (IReadOnlyList<Nx.Socket.Identity.Members.AdminMemberSnapshot>)[])));
             FakeDirectory.Serve(this.Session.Members, FakeDirectory.Numbered(250));
         }).ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.HasClass("member-search-load-more")).ConfigureAwait(true));

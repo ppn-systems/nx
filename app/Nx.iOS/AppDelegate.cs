@@ -11,6 +11,7 @@ using Nx.iOS.Security;
 using Nx.Shell;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.ContentProtection;
+using Nx.Shell.Platform.Files;
 using Nx.Shell.Push;
 using UIKit;
 using UserNotifications;

@@ -8,8 +8,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Omnichannel.Capabilities;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Omnichannel.Accounts;
 using Nx.Web.ViewModels.Screens.People.Dialogs;
 
 namespace Nx.Web.ViewModels.Screens.Organization;

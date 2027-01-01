@@ -35,7 +35,7 @@ using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Members;
 using Xunit;
 
 namespace Nx.Host.Tests.Identity;
@@ -154,7 +154,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, provStatus);
 
             Assert.True((await alice.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome aliceSignIn = await alice
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome aliceSignIn = await alice
                 .DeviceSessions.SignInWithPasswordAsync("admin-organization", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, aliceSignIn.Status);
@@ -173,7 +173,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(SessionRevokeReason.AccountDisabled, pushedReason);
 
             Assert.True((await retry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome blocked = await retry
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome blocked = await retry
                 .DeviceSessions.SignInWithPasswordAsync("admin-organization", "alice@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(IdentityAuthFailure.AccountDisabled, blocked.Failure);
@@ -310,13 +310,13 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, result.Status);
 
             Assert.True((await oldTry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome oldOutcome = await oldTry
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome oldOutcome = await oldTry
                 .DeviceSessions.SignInWithPasswordAsync("admin-organization", "bob@admin.vn", "Old-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.NotEqual(OpStatus.Ok, oldOutcome.Status);
 
             Assert.True((await newTry.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome newOutcome = await newTry
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome newOutcome = await newTry
                 .DeviceSessions.SignInWithPasswordAsync("admin-organization", "bob@admin.vn", "Reset-Password-456!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, newOutcome.Status);
@@ -344,7 +344,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, provStatus);
 
             Assert.True((await member.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await member
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await member
                 .DeviceSessions.SignInWithPasswordAsync("admin-organization", "carol@admin.vn", "Temp-Password-123!", Guid.NewGuid(), "Phone")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
@@ -450,7 +450,7 @@ public sealed class MemberAdminWebSocketIntegrationTests : IAsyncLifetime
     private static async Task SignInOwnerAsync(SocketSession owner)
     {
         Assert.True((await owner.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
-        Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await owner
+        Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await owner
             .DeviceSessions.SignInWithPasswordAsync("admin-organization", "owner@admin.vn", "Owner-Password-123!", Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);

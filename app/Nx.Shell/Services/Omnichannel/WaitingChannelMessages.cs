@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Messages;
 
 namespace Nx.Shell.Services.Omnichannel;
 

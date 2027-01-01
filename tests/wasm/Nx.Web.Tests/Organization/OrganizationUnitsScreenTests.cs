@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Units;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Organization;
 using Nx.Web.ViewModels.Session;

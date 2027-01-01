@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.ViewModels.Workspace.Composer;
 

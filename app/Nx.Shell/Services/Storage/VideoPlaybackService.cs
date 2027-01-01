@@ -9,8 +9,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
-using Nx.Shell.Platform;
-using Nx.Shell.Platform.Abstractions;
+using Nx.Shell.Platform.Files;
+using Nx.Shell.Platform.Files.Abstractions;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Storage;
 

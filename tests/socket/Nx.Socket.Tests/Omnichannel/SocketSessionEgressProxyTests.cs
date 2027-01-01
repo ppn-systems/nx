@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel.Linking.C2S;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Proxies.C2S;
 using Nx.Contracts.Omnichannel.Proxies.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Accounts;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

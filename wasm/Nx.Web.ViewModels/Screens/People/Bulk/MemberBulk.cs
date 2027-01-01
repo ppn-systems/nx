@@ -11,7 +11,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Web.ViewModels.Screens.Access;
 using Nx.Web.ViewModels.Session;
 

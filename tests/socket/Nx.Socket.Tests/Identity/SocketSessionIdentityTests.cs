@@ -9,7 +9,9 @@ using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Compliance;
+using Nx.Socket.Identity.Organizations;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Socket.Tests.Identity;
