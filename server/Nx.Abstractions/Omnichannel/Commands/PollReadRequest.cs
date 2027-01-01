@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Infrastructure.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Commands;
 
 /// <summary>Request JSON of a <c>ReadConversationPoll</c> connector command: ids only.</summary>
 /// <param name="ProviderPollId">Provider poll id.</param>

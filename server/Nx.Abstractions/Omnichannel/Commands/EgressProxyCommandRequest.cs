@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Infrastructure.Omnichannel;
+namespace Nx.Abstractions.Omnichannel.Commands;
 
 /// <summary>
 /// The proxy a queued connector command refers to: the check of one proxy, or a QR login for a new account. It holds

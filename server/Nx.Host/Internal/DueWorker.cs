@@ -33,7 +33,7 @@ internal abstract class DueWorker<TDue, TFired>(
     // Where the next pass of an organization goes on, after one that stopped on failures.
     private readonly Dictionary<OrganizationId, TDue> _resumeAfter = [];
 
-    public Task RunAsync(CancellationToken ct) => OrganizationLoop.RunAsync(time, this.RunPassAsync, ct);
+    public Task RunAsync(CancellationToken ct) => OrganizationLoop.RunAsync(time, Interval, this.RunPassAsync, ct);
 
     internal Task RunPassAsync(CancellationToken ct)
         => OrganizationLoop.PassAsync(listOrganizations, this.FireDueAsync, this.PassFailed, ct);

@@ -15,4 +15,6 @@
         <ProjectReference Include="..\Nx.Releases\Nx.Releases.csproj" />
     </ItemGroup>
 
+    <Import Project="LocalizationStrings.targets" />
+
 </Project>

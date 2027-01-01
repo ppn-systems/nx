@@ -107,6 +107,32 @@ public sealed class RetentionPurgeServiceTests
         Assert.Equal(3, result.AnnouncementsDeleted);
     }
 
+    // A different count for every kind, so that a field that is missing or filled from another one shows.
+    [Fact]
+    public async Task PurgeOrganization_LogsEveryCounterThatMakesThePassWorthALine()
+    {
+        _ = _retention.TombstoneExpiredMessagesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new TombstoneBatchResult(2, 3));
+        _ = this.QueueObject(_organizationA);
+        _ = _retention.PurgeAuditLogAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(4);
+        _ = _retention.PurgeDeviceSessionsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(5);
+        _ = _retention.PurgeNotificationOutboxAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(6);
+        _ = _retention.PurgeCareFiguresAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(7);
+        _ = _retention.PurgeAnnouncementsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(8);
+        _ = _retention.PurgeConnectorCommandsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(9);
+        _ = _retention.PurgePollActionsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(10);
+        _ = _retention.PurgeInvalidatedPushDevicesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(11);
+
+        _ = await this.Service().PurgeOrganizationAsync(_organizationA, CancellationToken.None).ConfigureAwait(true);
+
+        string completed = Assert.Single(_logger.Messages);
+        Assert.Contains(
+            "Tombstoned=2, ObjectsQueued=3, ObjectsDeleted=1, AuditDeleted=4, SessionsDeleted=5, NotificationsDeleted=6, "
+            + "CareFiguresDeleted=7, AnnouncementsDeleted=8, ConnectorCommandsDeleted=19, PushDevicesDeleted=11.",
+            completed,
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task PurgeOrganization_DeletesOutboxRowsOlderThanSevenDays()
     {
@@ -426,6 +452,7 @@ public sealed class RetentionPurgeServiceTests
         "Announcements",
         "NotificationOutbox",
         "ConnectorCommands",
+        "PollActions",
         "PushDevices",
         "CareFigures",
         "RecalledAttachments",
@@ -610,6 +637,9 @@ public sealed class RetentionPurgeServiceTests
                 break;
             case "ConnectorCommands":
                 _ = _retention.PurgeConnectorCommandsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "PollActions":
+                _ = _retention.PurgePollActionsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
                 break;
             case "PushDevices":
                 _ = _retention.PurgeInvalidatedPushDevicesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
