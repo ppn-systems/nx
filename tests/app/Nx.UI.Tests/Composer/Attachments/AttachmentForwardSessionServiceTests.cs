@@ -83,7 +83,7 @@ public sealed class AttachmentForwardSessionServiceTests
         public Fixture()
         {
             this.Socket = Substitute.For<ISocketSession>();
-            DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+            LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
             this.Transfer = new WorkspaceObjectTransferService(this.Socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), _http));
             this.Service = new AttachmentSessionService(this.Socket.Messages, this.Socket.ChannelMessages, this.Transfer, new ChannelRoomStore(store), store, new FakeWorkspaceSessionState(), TimeProvider.System);
         }

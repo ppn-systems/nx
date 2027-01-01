@@ -43,7 +43,7 @@ public sealed class UnansweredContactsTests
         [.. Enumerable.Range(1, 6).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000000b{i}"))];
 
     private readonly IContactSocketClient _socket = Substitute.For<IContactSocketClient>();
-    private readonly DiskLocalWorkspaceStore _store = MemoryStore.Open("0123456789abcdef");
+    private readonly LocalWorkspaceStore _store = MemoryStore.Open("0123456789abcdef");
 
     [Fact]
     public async Task ARefusedRead_LeavesFriendsBadgeAndMainList_AlsoAfterARestartFromTheStore()
@@ -150,8 +150,8 @@ public sealed class UnansweredContactsTests
     public async Task AWriteFromTheServer_KeepsTheStoredFlag_AndOnlyTheFlagWriteChangesIt(bool database)
     {
         string folder = Directory.CreateTempSubdirectory("nx-stranger-").FullName;
-        DiskLocalWorkspaceStore store = database
-            ? await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder, "store-1")).ConfigureAwait(true)
+        LocalWorkspaceStore store = database
+            ? await LocalWorkspaceStore.OpenOnDiskAsync("0123456789abcdef", Path.Combine(folder, "store-1")).ConfigureAwait(true)
             : _store;
         try
         {
@@ -176,7 +176,7 @@ public sealed class UnansweredContactsTests
         }
         finally
         {
-            if (store is DiskLocalWorkspaceStore disk)
+            if (store is LocalWorkspaceStore disk)
             {
                 await disk.DisposeAsync().ConfigureAwait(true);
                 Directory.Delete(folder, recursive: true);
@@ -227,16 +227,16 @@ public sealed class UnansweredContactsTests
         }
     }
 
-    private static async Task InDatabaseAsync(string path, Func<DiskLocalWorkspaceStore, Task> body)
+    private static async Task InDatabaseAsync(string path, Func<LocalWorkspaceStore, Task> body)
     {
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync("0123456789abcdef", path).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await body(store).ConfigureAwait(true);
         }
     }
 
-    private static async Task<List<Guid>> StrangersAsync(DiskLocalWorkspaceStore store)
+    private static async Task<List<Guid>> StrangersAsync(LocalWorkspaceStore store)
         => [.. (await store.LoadRoomsAsync().ConfigureAwait(true)).Where(static r => r.IsStranger).Select(static r => r.RoomId)];
 
     private static ConversationRoomItem Direct(Guid roomId, Guid peer) => new()

@@ -22,7 +22,7 @@ namespace Nx.UI.Storage.LocalStore;
 /// (<see cref="OpenInMemory(string, TimeProvider?)"/>) it has no folder, log, key or checkpoint, and every call has run
 /// when it returns.
 /// </summary>
-public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
+public sealed partial class LocalWorkspaceStore : ILocalWorkspaceStore
 {
     // Empty for a store in memory.
     private readonly string _folder;
@@ -44,7 +44,7 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
     private long _nextPurgeAtUnixMs;
 
     // No folder is a store in memory.
-    private DiskLocalWorkspaceStore(string scopeKey, string? folder, byte[]? key, LocalStoreSettings settings, StoreSource source, IDisposable? hold)
+    private LocalWorkspaceStore(string scopeKey, string? folder, byte[]? key, LocalStoreSettings settings, StoreSource source, IDisposable? hold)
     {
         this.ScopeKey = scopeKey;
         _isInMemory = folder is null;
@@ -56,7 +56,7 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
         _hold = hold;
         _checkpointTimer = _isInMemory
             ? null
-            : _time.CreateTimer(static state => ((DiskLocalWorkspaceStore)state!).QueueCheckpoint(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+            : _time.CreateTimer(static state => ((LocalWorkspaceStore)state!).QueueCheckpoint(), this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _queue = _isInMemory ? new LocalStoreInlineRunner(this.NoteFailure) : new LocalStoreWorkQueue(scopeKey, this.NoteFailure);
         this.Trimming = this.TrimAsync(_trimStop.Token);
     }
@@ -83,16 +83,16 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
     /// </remarks>
     /// <exception cref="Nalix.Database.Abstractions.Exceptions.DatabaseException">The store cannot be used; nothing was moved or deleted.</exception>
     /// <exception cref="IOException">The folder is busy or the disk is full; nothing was moved or deleted.</exception>
-    public static Task<DiskLocalWorkspaceStore> OpenAsync(
+    public static Task<LocalWorkspaceStore> OpenOnDiskAsync(
         string scopeKey,
         string? storeDirectory = null,
         TimeProvider? time = null,
         byte[]? databaseKey = null,
         string? mediaDirectory = null,
         CancellationToken ct = default)
-        => OpenAsync(scopeKey, storeDirectory, databaseKey, mediaDirectory, new LocalStoreSettings { Time = time ?? TimeProvider.System }, ct);
+        => OpenOnDiskAsync(scopeKey, storeDirectory, databaseKey, mediaDirectory, new LocalStoreSettings { Time = time ?? TimeProvider.System }, ct);
 
-    internal static async Task<DiskLocalWorkspaceStore> OpenAsync(
+    internal static async Task<LocalWorkspaceStore> OpenOnDiskAsync(
         string scopeKey,
         string? storeDirectory,
         byte[]? databaseKey,
@@ -105,14 +105,14 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
         string? media = mediaDirectory ?? (storeDirectory is null ? Path.Combine(ClientStoragePaths.MediaDirectory, scopeKey) : null);
         byte[]? key = (byte[]?)databaseKey?.Clone();
         IDisposable? hold = null;
-        DiskLocalWorkspaceStore? store = null;
+        LocalWorkspaceStore? store = null;
         try
         {
             hold = await StoreRegistry.HoldAsync(folder, ct).ConfigureAwait(false);
 
             // Off the caller's thread: opening reads the disk.
             StoreSource source = await Task.Run(() => StoreOpener.OpenAsync(folder, key, settings, ct), ct).ConfigureAwait(false);
-            store = new DiskLocalWorkspaceStore(scopeKey, folder, key, settings, source, hold);
+            store = new LocalWorkspaceStore(scopeKey, folder, key, settings, source, hold);
             await store.PrepareAsync(media, ct).ConfigureAwait(false);
             return store;
         }
@@ -138,10 +138,10 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
     /// </summary>
     /// <param name="scopeKey">Scope key reported by <see cref="ScopeKey"/>.</param>
     /// <param name="time">Optional clock used for message expiry.</param>
-    public static DiskLocalWorkspaceStore OpenInMemory(string scopeKey = "0000000000000000", TimeProvider? time = null)
+    public static LocalWorkspaceStore OpenInMemory(string scopeKey = "0000000000000000", TimeProvider? time = null)
     {
         LocalStoreSettings settings = new() { Time = time ?? TimeProvider.System };
-        DiskLocalWorkspaceStore store = new(scopeKey, null, null, settings, StoreEngine.BuildInMemory(settings), null);
+        LocalWorkspaceStore store = new(scopeKey, null, null, settings, StoreEngine.BuildInMemory(settings), null);
 
         // As an opening on disk does: the next purge is due a quarter of an hour from now.
         store.PurgeNow();

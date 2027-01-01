@@ -18,7 +18,7 @@ namespace Nx.UI.Storage.LocalStore;
 /// sync asks about hidden messages only down to the oldest stored row. So an old row that comes back afterwards (a sync
 /// or a push brings a change to it) stands alone below the kept block until the next open's trim.
 /// </content>
-public sealed partial class DiskLocalWorkspaceStore
+public sealed partial class LocalWorkspaceStore
 {
     /// <summary>
     /// The confirmed rows (<c>room_seq</c> above 0) a trim leaves in a room. It must stay well above the number of rows

@@ -139,7 +139,7 @@ public sealed class MemberNameTests
     [Fact]
     public async Task OfflineStart_WithNothingRemembered_TakesTheNameFromTheCachedRoomMembers()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertMessagesAsync(s_room, [new StoredMessage(Stored(1, s_lan), 1)]).ConfigureAwait(true);
         await store.ReplaceMembersAsync(s_room, [Member(s_lan, "Lan")]).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
@@ -323,7 +323,7 @@ public sealed class MemberNameTests
     [Fact]
     public async Task StoredPreview_IsNamedFromItsSenderId_WhenTheNameIsLearnt_AlsoWithoutLoadedMessages()
     {
-        DiskLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
         await store.UpsertRoomAsync(Previewing(s_minh)).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         TaskCompletionSource<MemberSearchSnapshot> directory = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -365,7 +365,7 @@ public sealed class MemberNameTests
     [InlineData(true, "Minh: ")]
     public async Task NameLearntWhileTheRoomListLoads_AndTheLoadedPreview_BothSurvive(bool newerMessage, string expected)
     {
-        DiskLocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await StoreWithRoomAsync().ConfigureAwait(true);
         await store.UpsertRoomAsync(Previewing(s_lan)).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         Directory(h);
@@ -474,9 +474,9 @@ public sealed class MemberNameTests
             new FakeFilePickerService(),
             onIncomingNotificationCandidate: message => notified.Add(message.SenderName));
 
-    private static async Task<DiskLocalWorkspaceStore> StoreWithRoomAsync()
+    private static async Task<LocalWorkspaceStore> StoreWithRoomAsync()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(new ConversationRoomItem
         {
             RoomId = s_room,
