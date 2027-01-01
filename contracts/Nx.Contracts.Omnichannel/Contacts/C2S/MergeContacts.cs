@@ -18,7 +18,7 @@ namespace Nx.Contracts.Omnichannel.Contacts.C2S;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class MergeContacts : PacketBase<MergeContacts>, IPacketStaticOpcode, IPacketValidatable
 {
-    /// <summary>Wire-level bound for <see cref="SourceContactIds"/>; must equal <c>InboxService.MaxMergeSources</c>.</summary>
+    /// <summary>Wire-level bound for <see cref="SourceContactIds"/>; must equal <c>ContactService.MaxMergeSources</c>.</summary>
     public const int MaxSourceContactIds = 10;
 
     /// <inheritdoc />

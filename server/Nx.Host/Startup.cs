@@ -130,7 +130,7 @@ internal static class Startup
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(notifiers) : null;
         IDealService? omniDealService = omniDealFactory is not null ? omniDealFactory(notifiers) : null;
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
-        IContactService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
+        IContactService? contactService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
         IFollowUpService? omniFollowUpService = omniFollowUpFactory is not null && identityServices is not null
             ? omniFollowUpFactory(notifiers, identityServices.PermissionResolver)
             : null;
@@ -159,7 +159,7 @@ internal static class Startup
             OmnichannelTags = omniTagService,
             OmnichannelDeals = omniDealService,
             OmnichannelQuickReplies = omniQuickReplyService,
-            OmnichannelInbox = omniInboxService,
+            OmnichannelInbox = contactService,
             OmnichannelFollowUps = omniFollowUpService,
             OmnichannelFriendRequests = omniFriendRequestService,
             OmnichannelFriendInvites = omniFriendInviteFactory?.Invoke(),

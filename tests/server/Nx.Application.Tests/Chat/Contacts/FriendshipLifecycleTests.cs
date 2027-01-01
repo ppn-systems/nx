@@ -31,7 +31,7 @@ using Xunit;
 
 namespace Nx.Application.Tests.Chat.Contacts;
 
-public sealed class ContactRelationshipLifecycleTests
+public sealed class FriendshipLifecycleTests
 {
     private static readonly OrganizationId s_organizationA = new(Guid.Parse("01930000-0000-7000-8000-00000000a001"));
     private static readonly OrganizationId s_organizationB = new(Guid.Parse("01930000-0000-7000-8000-00000000a002"));

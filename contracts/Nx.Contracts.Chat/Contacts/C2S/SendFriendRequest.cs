@@ -18,7 +18,7 @@ namespace Nx.Contracts.Chat.Contacts.C2S;
 [SerializePackable(SerializeLayout.Explicit)]
 public sealed partial class SendFriendRequest : PacketBase<SendFriendRequest>, IPacketStaticOpcode, IPacketValidatable
 {
-    /// <summary>Wire-level bound for <see cref="Greeting"/>; must equal ContactDomainPolicy.MaxGreetingLength plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
+    /// <summary>Wire-level bound for <see cref="Greeting"/>; must equal FriendshipPolicy.MaxGreetingLength plus <c>WireBounds.TextSlack</c> (the service trims before checking).</summary>
     public const int MaxGreeting = 300 + WireBounds.TextSlack;
 
     /// <inheritdoc />
