@@ -1360,6 +1360,7 @@ const LAYOUT_PAGES = {
     'person-contracts': { tall: 'a record has the way back, the missing papers and its tabs before its first row' },
     overview: { tall: 'figures and cards, not a list' },
     'staff-reminders': { tall: 'the heading of the reminders' },
+    'quick-replies': { tall: 'the sentence about replies and the bar, when the list has a row' },
     availability: { tall: 'the caveat and the number of agents ready' },
     announcements: { tall: 'the intro and the running and planned announcements' },
     storage: { tall: 'the use and the limit are figures before the first row' },
