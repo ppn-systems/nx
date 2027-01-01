@@ -50,6 +50,7 @@ public sealed partial class StaffRecordHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission] on the reads: a denial there is answered with MutationResult; StaffRecordService enforces
     // the staff record nodes and answers with the typed reply.
+    [PermissionCheckedByService(Permissions.StaffRecordRead)]
     public ValueTask HandleGetStaffRecordAsync(IPacketContext<GetStaffRecord> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -70,6 +71,7 @@ public sealed partial class StaffRecordHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead, Permissions.StaffRecordReveal)]
     public ValueTask HandleRevealStaffValueAsync(IPacketContext<RevealStaffValue> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -91,6 +93,7 @@ public sealed partial class StaffRecordHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead)]
     public ValueTask HandleGetStaffRetentionAsync(IPacketContext<GetStaffRetention> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -139,6 +142,7 @@ public sealed partial class StaffRecordHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead, Permissions.OrganizationMemberRead)]
     public ValueTask HandleListPeopleAsync(IPacketContext<ListPeople> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -159,6 +163,7 @@ public sealed partial class StaffRecordHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead, Permissions.StaffRecordManage, Permissions.OrganizationMemberRead)]
     public ValueTask HandleEnsureStaffRecordAsync(IPacketContext<EnsureStaffRecord> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -219,6 +224,7 @@ public sealed partial class StaffRecordHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead, Permissions.StaffRecordManage)]
     public ValueTask HandleMergeStaffRecordsAsync(IPacketContext<MergeStaffRecords> context)
     {
         ArgumentNullException.ThrowIfNull(context);

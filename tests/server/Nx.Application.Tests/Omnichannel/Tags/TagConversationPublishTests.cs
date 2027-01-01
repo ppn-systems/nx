@@ -398,7 +398,7 @@ public sealed class TagConversationPublishTests
     {
         private readonly List<LogRecord> _entries = [];
 
-        public IReadOnlyList<LogRecord> Entries => [.. this._entries.Where(static e => e.EventId.Id == 2210)];
+        public IReadOnlyList<LogRecord> Entries => [.. this._entries.Where(static e => e.EventId.Id == 2217)];
 
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull
