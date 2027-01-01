@@ -553,10 +553,12 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         (PostgresIdentityStores store, OrganizationId organization, MemberId admin) = await this.SeedAsync("ds-contact").ConfigureAwait(true);
         ContactSeed seed = await this.SeedContactAsync(organization, admin).ConfigureAwait(true);
         DataSubjectRequest request = await ClaimedContactAsync(store.DataSubjects.Requests, organization, admin, seed.ContactId).ConfigureAwait(true);
+        await this.ExecAsync("UPDATE omni_message SET attachment_removed_at = now(), attachment_removed_by = @m WHERE direction = 1 AND seq = 1", ("m", admin.Value)).ConfigureAwait(true);
 
         DataSubjectRequest done = await new DataSubjectErasureRunner(store.DataSubjects.Requests, store.DataSubjects.State, store.DataSubjects.Erasure, new NoopRealtime(), new FakeTimeProvider(s_now)).RunAsync(request, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(DataSubjectRequestStatus.Completed, done.Status);
+        Assert.True(await this.ScalarAsync<bool>("SELECT attachment_removed_at IS NULL AND attachment_removed_by IS NULL FROM omni_message WHERE direction = 1 AND seq = 1").ConfigureAwait(true));
         Assert.True(await this.ScalarAsync<bool>("SELECT display_name = '' AND display_name_override IS NULL AND provider_display_name = '' AND phone IS NULL AND avatar_object_id IS NULL AND avatar_source_hash IS NULL AND erased_at IS NOT NULL FROM omni_contact WHERE id = @c", ("c", seed.ContactId)).ConfigureAwait(true));
         Assert.True(await this.ScalarAsync<bool>("SELECT display_name = '' AND erased_at IS NOT NULL FROM omni_contact WHERE id = @c", ("c", seed.MergedContactId)).ConfigureAwait(true));
         Assert.True(await this.ScalarAsync<bool>("SELECT display_name = '' AND avatar_url IS NULL AND provider_user_id = 'erased:' || id::text FROM omni_channel_identity WHERE contact_id = @c", ("c", seed.ContactId)).ConfigureAwait(true));

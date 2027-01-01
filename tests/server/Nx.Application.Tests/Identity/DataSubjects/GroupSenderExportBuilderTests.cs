@@ -38,7 +38,7 @@ public sealed class GroupSenderExportBuilderTests
         Fixture f = new();
         Guid attachment = Guid.CreateVersion7();
         Guid groupOne = Guid.CreateVersion7();
-        Guid first = f.Store.SeedGroupMessage(f.Organization, f.Account, true, ProviderId, "Nguyen Van Test", "first body", s_now, attachmentObjectId: attachment, conversationId: groupOne);
+        Guid first = f.Store.SeedGroupMessage(f.Organization, f.Account, true, ProviderId, "Nguyen Van Test", "first body", s_now, attachmentObjectId: attachment, conversationId: groupOne, attachmentRemovedAt: s_now.AddHours(1));
         Guid second = f.Store.SeedGroupMessage(f.Organization, f.Account, true, ProviderId, "Nguyen Van Test", "second body", s_now.AddMinutes(1), recalledAt: s_now.AddMinutes(2));
         _ = f.Store.SeedGroupMessage(f.Organization, f.Account, true, "another-sender", "Another", "someone else", s_now);
         _ = f.Store.SeedGroupMessage(f.Organization, f.Account, false, ProviderId, "Nguyen Van Test", "direct body", s_now);
@@ -76,6 +76,8 @@ public sealed class GroupSenderExportBuilderTests
         JsonElement row = Assert.Single(attachments.RootElement.EnumerateArray());
         Assert.Equal(first, row.GetProperty("messageId").GetGuid());
         Assert.Equal(attachment, row.GetProperty("objectId").GetGuid());
+        Assert.Equal(JsonValueKind.String, row.GetProperty("attachmentRemovedByAdministratorAt").ValueKind);
+        Assert.Equal(JsonValueKind.String, rows[0].GetProperty("attachment").GetProperty("attachmentRemovedByAdministratorAt").ValueKind);
 
         string all = string.Concat(entries.Values);
         foreach (string foreign in new[] { "someone else", "direct body", "other account body", "organization b body" })
