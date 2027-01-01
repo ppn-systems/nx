@@ -111,8 +111,11 @@ public sealed class MemberBulk
     /// <summary>Gets a value indicating whether the run has ended and the result is shown.</summary>
     public bool HasResult => this.Items.Count > 0 && !this.Runner.IsRunning;
 
-    /// <summary>Gets the role chosen in an add or remove dialog.</summary>
+    /// <summary>Gets the role chosen in an add or remove dialog. It is empty until the caller chooses one.</summary>
     public string RoleSlug { get; set; } = string.Empty;
+
+    /// <summary>Gets a value indicating whether the open action still needs a role the caller can give.</summary>
+    public bool NeedsRole => this.Action is BulkAction.AddRole or BulkAction.RemoveRole && !this.IsGivable(this.RoleSlug);
 
     /// <summary>Gets the localization key of why the run could not start, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -173,9 +176,8 @@ public sealed class MemberBulk
 
         this.ErrorKey = null;
         this.Items = [];
-        this.RoleSlug = action is BulkAction.AddRole or BulkAction.RemoveRole
-            ? this.GivableRoles.Select(static r => r.Slug).FirstOrDefault() ?? string.Empty
-            : string.Empty;
+        // Never chosen ahead: the first role one may give can be the owner's.
+        this.RoleSlug = string.Empty;
         this.Action = action;
     }
 
@@ -195,7 +197,8 @@ public sealed class MemberBulk
     /// <summary>Reads the list again, so roles are not replaced from an old copy, then sends one request per account.</summary>
     public async Task ConfirmAsync(CancellationToken ct = default)
     {
-        if (this.Action is not { } action || this.Runner.IsRunning || this.IsPreparing || this.Items.Count > 0)
+        if (this.Action is not { } action || this.Runner.IsRunning || this.IsPreparing || this.Items.Count > 0
+            || (action is BulkAction.AddRole or BulkAction.RemoveRole && this.RoleSlug.Length == 0))
         {
             return;
         }
@@ -222,10 +225,10 @@ public sealed class MemberBulk
             return;
         }
 
-        bool roleGone = action is BulkAction.AddRole or BulkAction.RemoveRole && !this.IsGivable(this.RoleSlug);
+        bool roleGone = this.NeedsRole;
         if (roleGone)
         {
-            this.RoleSlug = this.GivableRoles.Select(static r => r.Slug).FirstOrDefault() ?? string.Empty;
+            this.RoleSlug = string.Empty;
         }
 
         IReadOnlyList<MemberRow> targets = this.Targets;

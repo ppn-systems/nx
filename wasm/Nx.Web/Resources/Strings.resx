@@ -349,6 +349,7 @@
   <data name="Bulk_RemoveRole" xml:space="preserve"><value>Bỏ vai trò</value></data>
   <data name="Bulk_Clear" xml:space="preserve"><value>Bỏ chọn</value></data>
   <data name="Bulk_Role" xml:space="preserve"><value>Vai trò</value></data>
+  <data name="Bulk_ChooseRole" xml:space="preserve"><value>Chọn vai trò…</value></data>
   <data name="Bulk_Run" xml:space="preserve"><value>Thực hiện</value></data>
   <data name="Bulk_Stop" xml:space="preserve"><value>Dừng lại</value></data>
   <data name="Bulk_Stopping" xml:space="preserve"><value>Đang dừng sau yêu cầu hiện tại…</value></data>
