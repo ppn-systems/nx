@@ -69,7 +69,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private readonly Dictionary<Guid, (Guid ContactId, IReadOnlyList<Guid> Assignees, Guid StageId)> _heard = [];
 
     // Contacts with a write under way, here or on the card: neither lets a second one out.
-    private readonly HashSet<Guid> _busy;
+    private readonly CustomerWrites _writes;
 
     private long _pushSequence;
     private int _generation;
@@ -119,9 +119,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerRecordViewModel record,
         Action<Guid, Action<byte[]>> requestAvatar,
         Action<string> late,
-        HashSet<Guid> busy)
+        CustomerWrites writes)
     {
-        _busy = busy;
+        _writes = writes;
         _session = session;
         _client = session.CustomerCareClient;
         _dispatcher = dispatcher;
@@ -158,7 +158,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             localization,
             time,
             () => _permissions().CanAssign,
-            busy,
+            writes,
             this.OnOwnDeal,
             this.OnOwnTask,
             this.Tell,
@@ -826,7 +826,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     internal async Task MoveAsync(CustomerRowViewModel row, Guid stageId)
     {
         if (!this.CanMove || row.IsOld || row.Deal is not { } deal || deal.StageId == stageId
-            || _stages.Find(stageId) is not { IsArchived: false } || !this.TryBegin(row.ContactId, row.Name))
+            || _stages.Find(stageId) is not { IsArchived: false })
         {
             return;
         }
@@ -835,14 +835,22 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         Guid into = _stages.PipelineOf(stageId);
 
         CustomerDeal moved = deal with { StageId = stageId };
-        _moving[row.ContactId] = moved;
-        row.Deal = moved;
-        this.Refit(row);
-        this.AfterRowsChanged();
-        CustomerDealWriteOutcome answer = await SessionCallGuard
-            .RunAsync(() => _client!.MoveDealAsync(deal.DealId, deal.Version, stageId), new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
+        CustomerDealWriteOutcome? answer = await _writes
+            .TryDealAsync(row.ContactId, () => _client!.MoveDealAsync(deal.DealId, deal.Version, stageId), () =>
+            {
+                this.DismissNotice();
+                _moving[row.ContactId] = moved;
+                row.Deal = moved;
+                this.Refit(row);
+                this.AfterRowsChanged();
+            })
             .ConfigureAwait(true);
-        _ = _busy.Remove(row.ContactId);
+        if (answer is null)
+        {
+            this.Tell(row.Name, "CareBusy");
+            return;
+        }
+
         _ = _moving.Remove(row.ContactId);
         if (_disposed)
         {
@@ -851,7 +859,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         if (answer.Status != OpStatus.Ok)
         {
-            this.Tell(row.Name, RefusalKey(answer.Status));
+            this.Tell(row.Name, CustomerWrites.RefusalKey(answer.Status));
         }
         else if (from != into && _stages.Pipeline(into) is { } pipeline)
         {
@@ -917,50 +925,67 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ReopenCardAsync(DealReopenRequest? reopen)
     {
-        if (reopen is not { Card: { IsOld: false } card } || !this.CanMove || !this.TryBegin(card.ContactId, card.Name))
+        if (reopen is not { Card: { IsOld: false } card } || !this.CanMove)
         {
             return;
         }
 
         CustomerDeal closed = card.Deal;
         Guid pipeline = _stages.PipelineOf(closed.StageId);
-        CustomerDealWriteOutcome answer = await SessionCallGuard
-            .RunAsync(() => _client!.ReopenDealAsync(closed.DealId, closed.Version), new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
+
+        // The drop may have named another step of the same pipeline: the deal is moved there under the same mark.
+        CustomerDealWriteOutcome? moved = null;
+        CustomerDealWriteOutcome? answer = await _writes
+            .TryDealAsync(
+                card.ContactId,
+                async () =>
+                {
+                    CustomerDealWriteOutcome reopened = await _client!.ReopenDealAsync(closed.DealId, closed.Version).ConfigureAwait(true);
+                    if (!_disposed && reopened is { Status: OpStatus.Ok, Deal: { } open } && _stages.PipelineOf(open.StageId) == pipeline
+                        && reopen.StageId != Guid.Empty && reopen.StageId != open.StageId)
+                    {
+                        this.OnOwnDeal(open);
+                        moved = await SessionCallGuard
+                            .RunAsync(
+                                () => _client!.MoveDealAsync(open.DealId, open.Version, reopen.StageId),
+                                new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
+                            .ConfigureAwait(true);
+                    }
+
+                    return reopened;
+                },
+                this.DismissNotice)
             .ConfigureAwait(true);
+        if (answer is null)
+        {
+            this.Tell(card.Name, "CareBusy");
+            return;
+        }
+
         if (_disposed)
         {
             return;
         }
 
-        if (answer.Status == OpStatus.Ok && answer.Deal is { } open)
+        if (moved is not null)
+        {
+            if (moved.Deal is { } now)
+            {
+                this.OnOwnDeal(now);
+            }
+
+            if (moved.Status != OpStatus.Ok)
+            {
+                this.Tell(card.Name, "CustomerReopenedNotMoved");
+            }
+        }
+        else if (answer.Status == OpStatus.Ok && answer.Deal is { } open)
         {
             this.OnOwnDeal(open);
             if (_stages.PipelineOf(open.StageId) != pipeline)
             {
                 // Its pipeline was archived: the server put it into the default one, where no step of the drop is.
                 this.Tell(card.Name, "CustomerReopenedElsewhereFormat", _stages.Pipeline(_stages.PipelineOf(open.StageId))?.Name ?? string.Empty);
-            }
-            else if (reopen.StageId != Guid.Empty && reopen.StageId != open.StageId)
-            {
-                CustomerDealWriteOutcome moved = await SessionCallGuard
-                    .RunAsync(
-                        () => _client!.MoveDealAsync(open.DealId, open.Version, reopen.StageId),
-                        new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
-                    .ConfigureAwait(true);
-                if (_disposed)
-                {
-                    return;
-                }
-
-                if (moved.Deal is { } now)
-                {
-                    this.OnOwnDeal(now);
-                }
-
-                if (moved.Status != OpStatus.Ok)
-                {
-                    this.Tell(card.Name, "CustomerReopenedNotMoved");
-                }
             }
         }
         else if (answer.Status == OpStatus.Conflict)
@@ -970,14 +995,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
         else
         {
-            this.Tell(card.Name, RefusalKey(answer.Status));
+            this.Tell(card.Name, CustomerWrites.RefusalKey(answer.Status));
             if (answer.Deal is { } now)
             {
                 this.OnOwnDeal(now);
             }
         }
-
-        _ = _busy.Remove(card.ContactId);
     }
 
     // What a write of this member answered counts as a push: the server may send none to the writer.
@@ -1006,27 +1029,24 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task MoveToAsync(DealMoveRequest? move) => move is null ? Task.CompletedTask : this.MoveAsync(move.Row, move.StageId);
 
-    private static string RefusalKey(OpStatus status) => status switch
-    {
-        OpStatus.Stale or OpStatus.Conflict => "CareStale",
-        OpStatus.Forbidden => "CareForbidden",
-        OpStatus.Ok or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.Invalid or OpStatus.RateLimited
-            or OpStatus.Unavailable or OpStatus.Fault or _ => "CareWriteFailed",
-    };
-
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task FinishAsync(CustomerRowViewModel? row)
     {
-        if (row is not { IsOld: false, NextTask: { } task } || !_permissions().CanHandle || !this.TryBegin(row.ContactId, row.Name))
+        if (row is not { IsOld: false, NextTask: { } task } || !_permissions().CanHandle)
         {
             return;
         }
 
         long since = _pushSequence;
-        CustomerTaskWriteOutcome answer = await SessionCallGuard
-            .RunAsync(() => _client!.FinishTaskAsync(task), new CustomerTaskWriteOutcome(OpStatus.Unavailable, null))
+        CustomerTaskWriteOutcome? answer = await _writes
+            .TryTaskAsync(row.ContactId, () => _client!.FinishTaskAsync(task), this.DismissNotice)
             .ConfigureAwait(true);
-        _ = _busy.Remove(row.ContactId);
+        if (answer is null)
+        {
+            this.Tell(row.Name, "CareBusy");
+            return;
+        }
+
         this.Settle(row.ContactId, row.Name, answer, since);
     }
 
@@ -1055,20 +1075,25 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private async Task RescheduleToAsync(CustomerTaskDraft draft)
     {
         // The row may have left the list since the form opened; the task is still the one to move.
-        if (_rescheduled is not { } held || !this.TryBegin(held.ContactId, held.Name))
+        if (_rescheduled is not { } held)
         {
             return;
         }
 
         long since = _pushSequence;
-        CustomerTaskWriteOutcome answer = await SessionCallGuard
-            .RunAsync(
+        CustomerTaskWriteOutcome? answer = await _writes
+            .TryTaskAsync(
+                held.ContactId,
                 () => held.Task.ConversationId == Guid.Empty
                     ? _client!.SetContactTaskAsync(held.ContactId, draft)
                     : _client!.SetTaskAsync(held.Task.ConversationId, draft),
-                new CustomerTaskWriteOutcome(OpStatus.Unavailable, null))
+                this.DismissNotice)
             .ConfigureAwait(true);
-        _ = _busy.Remove(held.ContactId);
+        if (answer is null)
+        {
+            this.Tell(held.Name, "CareBusy");
+            return;
+        }
 
         // A refused time stays in the form; a form moved to another customer meanwhile is left alone.
         if (answer.Status == OpStatus.Ok && _rescheduled?.ContactId == held.ContactId)
@@ -1078,18 +1103,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         this.Settle(held.ContactId, held.Name, answer, since);
-    }
-
-    private bool TryBegin(Guid contactId, string name)
-    {
-        if (!_busy.Add(contactId))
-        {
-            this.Tell(name, "CareBusy");
-            return false;
-        }
-
-        this.DismissNotice();
-        return true;
     }
 
     // What became of a write: the row takes the server's task, or the refusal is said and the task is read again.
@@ -1102,7 +1115,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         if (answer.Status != OpStatus.Ok)
         {
-            this.Tell(name, RefusalKey(answer.Status));
+            this.Tell(name, CustomerWrites.RefusalKey(answer.Status));
             _ = this.ReadTaskAsync(contactId);
             return;
         }
@@ -1168,7 +1181,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     // A colleague finished or moved the task under the form: saving it would bring the old one back.
     private void CloseStaleForm(Guid contactId, CustomerTask? task)
     {
-        if (_rescheduled is { } held && held.ContactId == contactId && !_busy.Contains(contactId) && this.TaskForm.IsOpen
+        if (_rescheduled is { } held && held.ContactId == contactId && !_writes.IsBusy(contactId) && this.TaskForm.IsOpen
             && (task is null || task.TaskId != held.Task.TaskId || task.Version != held.Task.Version))
         {
             _rescheduled = null;

@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -26,7 +25,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
     private readonly ICustomerCareClient? _client;
     private readonly LocalizationService _loc;
     private readonly Func<bool> _canChooseMember;
-    private readonly HashSet<Guid> _busy;
+    private readonly CustomerWrites _writes;
     private readonly Action<CustomerDeal> _closed;
     private readonly Action<Guid, CustomerTask?> _reminded;
     private readonly Action<string, string> _tell;
@@ -45,7 +44,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         LocalizationService localization,
         TimeProvider time,
         Func<bool> canChooseMember,
-        HashSet<Guid> busy,
+        CustomerWrites writes,
         Action<CustomerDeal> closed,
         Action<Guid, CustomerTask?> reminded,
         Action<string, string> tell,
@@ -54,7 +53,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         _client = session.CustomerCareClient;
         _loc = localization;
         _canChooseMember = canChooseMember;
-        _busy = busy;
+        _writes = writes;
         _closed = closed;
         _reminded = reminded;
         _tell = tell;
@@ -231,20 +230,20 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
             return;
         }
 
-        if (!_busy.Add(asked.ContactId))
+        int generation = _generation;
+        CustomerDealWriteOutcome? answer = await _writes
+            .TryDealAsync(asked.ContactId, () => write(_client!), () =>
+            {
+                _writing = true;
+                this.CancelCommand.NotifyCanExecuteChanged();
+                this.SetNotice(string.Empty);
+            })
+            .ConfigureAwait(true);
+        if (answer is null)
         {
             this.SetNotice("CareBusy");
             return;
         }
-
-        _writing = true;
-        this.CancelCommand.NotifyCanExecuteChanged();
-        int generation = _generation;
-        this.SetNotice(string.Empty);
-        CustomerDealWriteOutcome answer = await SessionCallGuard
-            .RunAsync(() => write(_client!), new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
-            .ConfigureAwait(true);
-        _ = _busy.Remove(asked.ContactId);
 
         // Closed meanwhile, as when the right to read went: the answer is dropped.
         if (generation != _generation)
@@ -275,7 +274,7 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
         if (answer.Status is OpStatus.Stale or OpStatus.Conflict or OpStatus.Forbidden or OpStatus.NotFound)
         {
             this.Close();
-            _tell(asked.Name, answer.Status is OpStatus.Forbidden ? "CareForbidden" : answer.Status is OpStatus.NotFound ? "CareWriteFailed" : "CareStale");
+            _tell(asked.Name, CustomerWrites.RefusalKey(answer.Status));
             if (answer.Deal is { } now)
             {
                 _closed(now);
@@ -289,21 +288,20 @@ public sealed partial class CustomerCloseDealViewModel : ObservableObject
 
     private async Task SaveReminderAsync(CustomerTaskDraft draft)
     {
-        if (_remind is not { } held || !_busy.Add(held.ContactId))
+        if (_remind is not { } held)
         {
             return;
         }
 
         int generation = _generation;
-        CustomerTaskWriteOutcome answer = await SessionCallGuard
-            .RunAsync(
+        CustomerTaskWriteOutcome? answer = await _writes
+            .TryTaskAsync(
+                held.ContactId,
                 () => held.ConversationId == Guid.Empty
                     ? _client!.SetContactTaskAsync(held.ContactId, draft)
-                    : _client!.SetTaskAsync(held.ConversationId, draft),
-                new CustomerTaskWriteOutcome(OpStatus.Unavailable, null))
+                    : _client!.SetTaskAsync(held.ConversationId, draft))
             .ConfigureAwait(true);
-        _ = _busy.Remove(held.ContactId);
-        if (generation != _generation)
+        if (answer is null || generation != _generation)
         {
             return;
         }
