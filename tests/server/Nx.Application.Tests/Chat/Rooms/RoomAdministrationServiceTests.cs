@@ -294,6 +294,25 @@ public sealed class RoomAdministrationServiceTests
         Assert.Equal(expected, status);
     }
 
+    [Fact]
+    public async Task APageWithACursor_OrBehindTheRowCap_IsRefused_AndAPagePastTheEndIsEmpty()
+    {
+        RequestContext admin = this.Administrator();
+
+        async Task<OpStatus> RoomsAsync(int page, int limit, RoomId after = default)
+            => (await _service.ListRoomsAsync(admin, string.Empty, AdministeredRoomKindFilter.Any, AdministeredRoomFilter.None, after, limit, page).ConfigureAwait(false)).Status;
+
+        Assert.Equal(OpStatus.Ok, await RoomsAsync(100, 100).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await RoomsAsync(101, 100).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await RoomsAsync(-1, 10).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await RoomsAsync(1, 10, RoomId.NewVersion7()).ConfigureAwait(true));
+        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members, _, _) = await _service
+            .ListMembersAsync(admin, RoomId.NewVersion7(), string.Empty, MemberId.NewVersion7(), default, 10, page: 1)
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Invalid, status);
+        Assert.Empty(members);
+    }
+
     private static SendMessageCommand Hello(RoomId room) => new() { RoomId = room, ClientMessageId = Guid.CreateVersion7(), Body = "hello" };
 
     private RequestContext Administrator() => this.Context(_organization, _admin, Permissions.ChatRoomAdminister);
