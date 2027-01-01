@@ -18,7 +18,7 @@ public sealed class BrandCatalogStructureTests
 {
     private static readonly string[] s_clientBrandProjects =
     [
-        "Nx.UI.Core",
+        "Nx.Releases",
         "Nx.UI.Components",
         "Nx.Shell",
         "Nx.Desktop",

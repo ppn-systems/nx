@@ -23,7 +23,7 @@ using Nx.Install.Infrastructure.Releases;
 using Nx.Install.Infrastructure.Storage;
 using Nx.Install.Infrastructure.Windows;
 using Nx.Install.Presentation;
-using Nx.UI.Core.Updates;
+using Nx.Releases;
 using Xunit;
 
 namespace Nx.UI.Tests.Updates;

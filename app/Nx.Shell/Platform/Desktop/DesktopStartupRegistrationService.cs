@@ -8,7 +8,7 @@ using System.Security;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Branding;
+using Nx.Releases.Branding;
 using Nx.UI.Core.Platform.Abstractions;
 
 namespace Nx.Shell.Platform.Desktop;

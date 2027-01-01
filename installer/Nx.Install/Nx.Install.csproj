@@ -35,7 +35,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
+        <ProjectReference Include="..\..\ui\Nx.Releases\Nx.Releases.csproj" />
     </ItemGroup>
 
     <Import Project="..\..\brands\Brand.targets" />
