@@ -13,7 +13,7 @@ namespace Nx.UI.Storage.LocalStore;
 
 /// <summary>
 /// The rule that keeps a stored internal room from previewing a message that is gone or says something else now.
-/// Both stores apply it wherever a room or a message is written or removed.
+/// The store applies it wherever a room or a message is written or removed.
 /// </summary>
 internal sealed class StoredRoomPreview
 {

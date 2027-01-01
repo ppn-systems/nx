@@ -39,7 +39,7 @@ public sealed class StoreCheckpointTests : IDisposable
     [InlineData("quote of a message not stored")]
     public async Task RemovedText_IsInNoFileAfterTheCheckpoint(string how)
     {
-        DiskLocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             StoredMessage message = StoreFolder.Message(1, Secret);
@@ -102,7 +102,7 @@ public sealed class StoreCheckpointTests : IDisposable
     [Fact]
     public async Task RemovedTextThatWentToTheSwapFile_IsInNoFileAfterTheCheckpoint()
     {
-        DiskLocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(StoreFolder.Room, [StoreFolder.Message(1, Secret)]).ConfigureAwait(true);
@@ -136,7 +136,7 @@ public sealed class StoreCheckpointTests : IDisposable
     [Fact]
     public async Task ARemoval_WaitsNoLongerThanFifteenMinutes()
     {
-        DiskLocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(StoreFolder.Room, [StoreFolder.Message(1, Secret)]).ConfigureAwait(true);
@@ -164,7 +164,7 @@ public sealed class StoreCheckpointTests : IDisposable
         }
 
         Assert.True(await StoreFolder.AnyFileHoldsAsync(_folder.Path_, Secret).ConfigureAwait(true));
-        DiskLocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             _time.Advance(TimeSpan.FromMinutes(15));
@@ -177,7 +177,7 @@ public sealed class StoreCheckpointTests : IDisposable
     [Fact]
     public async Task ManyWrites_AreFoldedInAfterAQuietMoment_AndFewAreNot()
     {
-        DiskLocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await StoreFolder.FillAsync(store, 100).ConfigureAwait(true);
@@ -195,7 +195,7 @@ public sealed class StoreCheckpointTests : IDisposable
     {
         Guid member = Guid.CreateVersion7();
         const string Name = "Invented Erased Name";
-        DiskLocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(StoreFolder.Room, [StoreFolder.Message(1, "x") with
@@ -211,6 +211,6 @@ public sealed class StoreCheckpointTests : IDisposable
         }
     }
 
-    private Task<DiskLocalWorkspaceStore> OpenPlainAsync()
+    private Task<LocalWorkspaceStore> OpenPlainAsync()
         => _folder.OpenAsync(null, new LocalStoreSettings { Time = _time, CompressSnapshots = false });
 }

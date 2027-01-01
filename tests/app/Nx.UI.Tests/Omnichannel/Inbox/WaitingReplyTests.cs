@@ -270,7 +270,7 @@ public sealed class WaitingReplyTests
     public async Task CachedRow_SaysWhatTheCacheKnows(bool waiting)
     {
         string directory = Path.Combine(Path.GetTempPath(), "nx-waiting-" + Guid.NewGuid().ToString("N"));
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(directory, "store-1")).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync("0123456789abcdef", Path.Combine(directory, "store-1")).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             ChatMessageItem row = new()

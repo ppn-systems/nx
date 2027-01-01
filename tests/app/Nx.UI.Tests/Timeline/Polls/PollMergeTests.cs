@@ -69,7 +69,7 @@ public sealed class PollMergeTests
     public async Task TheLocalStore_KeepsTheChoiceAndItsVersion()
     {
         Guid message = Guid.CreateVersion7();
-        DiskLocalWorkspaceStore store = MemoryStore.Open();
+        LocalWorkspaceStore store = MemoryStore.Open();
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(s_room, [new StoredMessage(Asked(message), 1)]).ConfigureAwait(true);

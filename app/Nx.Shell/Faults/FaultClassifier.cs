@@ -94,8 +94,8 @@ public static class FaultClassifier
     // Sign-out disposes the session and its local store while a command may still be running.
     private static bool IsSessionObject(string objectName)
         => objectName == typeof(SocketSession).FullName
-            || objectName == typeof(DiskLocalWorkspaceStore).FullName
-            || objectName == nameof(DiskLocalWorkspaceStore);
+            || objectName == typeof(LocalWorkspaceStore).FullName
+            || objectName == nameof(LocalWorkspaceStore);
 
     private static bool IsFatal(Exception exception, int depth)
     {

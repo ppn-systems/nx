@@ -43,7 +43,7 @@ public sealed class LocalStoreDuplicateIdTests
         ConversationMemberItem[] input = [.. order.Select(static (o, i) => new ConversationMemberItem { MemberId = s_ids[o], DisplayName = $"{o}-{i}" })];
         string[] expected = [.. Collapse(order).Select(i => input[i].DisplayName)];
         Guid room = Guid.NewGuid();
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             await store.ReplaceMembersAsync(room, input).ConfigureAwait(true);
@@ -60,7 +60,7 @@ public sealed class LocalStoreDuplicateIdTests
         ArgumentNullException.ThrowIfNull(order);
         ConversationLabelItem[] input = [.. order.Select(static (o, i) => new ConversationLabelItem { LabelId = s_ids[o], Name = $"{o}-{i}" })];
         string[] expected = [.. Collapse(order).Select(i => input[i].Name)];
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             await store.ReplaceLabelsAsync(input).ConfigureAwait(true);

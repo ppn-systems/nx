@@ -65,8 +65,8 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
         {
             if (_inner is null)
             {
-                ObjectDisposedException.ThrowIf(_isDisposed, typeof(DiskLocalWorkspaceStore));
-                DiskLocalWorkspaceStore standIn = DiskLocalWorkspaceStore.OpenInMemory(_scopeKey, _time);
+                ObjectDisposedException.ThrowIf(_isDisposed, typeof(LocalWorkspaceStore));
+                LocalWorkspaceStore standIn = LocalWorkspaceStore.OpenInMemory(_scopeKey, _time);
                 standIn.FilesReleased += this.Forward;
                 _inner = standIn;
             }

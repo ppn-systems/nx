@@ -45,10 +45,10 @@ public sealed class StoreOpeningTests : IDisposable
         Assert.Equal(before, _folder.Entries());
 
         // Let go while the opening waits.
-        Task<DiskLocalWorkspaceStore> opening = _folder.OpenAsync(StoreFolder.Key, new LocalStoreSettings { BusyAttempts = 200 });
+        Task<LocalWorkspaceStore> opening = _folder.OpenAsync(StoreFolder.Key, new LocalStoreSettings { BusyAttempts = 200 });
         await other.StandardInput.WriteLineAsync("stop").ConfigureAwait(true);
         await other.StandardInput.FlushAsync().ConfigureAwait(true);
-        DiskLocalWorkspaceStore store = await opening.WaitAsync(s_patience).ConfigureAwait(true);
+        LocalWorkspaceStore store = await opening.WaitAsync(s_patience).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await StoreFolder.AssertDraftAndUnsentAsync(store).ConfigureAwait(true);
@@ -60,20 +60,20 @@ public sealed class StoreOpeningTests : IDisposable
     [Fact]
     public async Task ASecondSignIn_WhileTheEarlierStoreStillCloses_WaitsForIt_AndHasTheStoreOnDisk()
     {
-        DiskLocalWorkspaceStore first = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+        LocalWorkspaceStore first = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
         await StoreFolder.FillAsync(first, 3).ConfigureAwait(true);
         using SemaphoreSlim release = new(0);
         Task held = StoreProbe.QueuedAsync(first, () => Assert.True(release.Wait(s_patience)));
         Task closing = first.DisposeAsync().AsTask();
 
         // One attempt only: waiting for the earlier store does not count as trying a busy folder again.
-        Task<DiskLocalWorkspaceStore> second = _folder.OpenAsync(StoreFolder.Key, new LocalStoreSettings { BusyAttempts = 1 });
+        Task<LocalWorkspaceStore> second = _folder.OpenAsync(StoreFolder.Key, new LocalStoreSettings { BusyAttempts = 1 });
         await Task.Delay(500).ConfigureAwait(true);
         Assert.False(second.IsCompleted);
 
         _ = release.Release();
         await Task.WhenAll(held, closing).WaitAsync(s_patience).ConfigureAwait(true);
-        DiskLocalWorkspaceStore store = await second.WaitAsync(s_patience).ConfigureAwait(true);
+        LocalWorkspaceStore store = await second.WaitAsync(s_patience).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await StoreFolder.AssertDraftAndUnsentAsync(store).ConfigureAwait(true);
@@ -106,7 +106,7 @@ public sealed class StoreOpeningTests : IDisposable
             await writer.WaitForExitAsync().WaitAsync(s_patience).ConfigureAwait(true);
         }
 
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             IReadOnlyList<ChatMessageItem> messages = await store.LoadMessagesAsync(StoreFolder.Room, 400).ConfigureAwait(true);
@@ -164,14 +164,14 @@ public sealed class StoreOpeningTests : IDisposable
                 Exception? refused = await Record.ExceptionAsync(async () =>
                 {
                     // Opening may pass where the file is not needed for it; then it must work.
-                    DiskLocalWorkspaceStore opened = await _folder.OpenAsync(StoreFolder.Key, new LocalStoreSettings { BusyAttempts = 2 }).ConfigureAwait(true);
+                    LocalWorkspaceStore opened = await _folder.OpenAsync(StoreFolder.Key, new LocalStoreSettings { BusyAttempts = 2 }).ConfigureAwait(true);
                     await opened.DisposeAsync().ConfigureAwait(true);
                 }).ConfigureAwait(true);
                 Assert.True(refused is null or IOException or UnauthorizedAccessException, refused?.GetType().Name);
                 Assert.Equal(["store-1"], _folder.Entries());
             }
 
-            DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+            LocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
             await using (store.ConfigureAwait(true))
             {
                 await StoreFolder.AssertDraftAndUnsentAsync(store).ConfigureAwait(true);
@@ -191,7 +191,7 @@ public sealed class StoreOpeningTests : IDisposable
         // The lock file is the open store's own.
         foreach (string kind in s_storeFiles.Where(static k => k != "db.lock"))
         {
-            DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+            LocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
             await using (store.ConfigureAwait(true))
             {
                 // A removal waits, so leaving the app makes a checkpoint.
@@ -210,7 +210,7 @@ public sealed class StoreOpeningTests : IDisposable
             }
 
             Assert.Equal(["store-1"], _folder.Entries());
-            DiskLocalWorkspaceStore next = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+            LocalWorkspaceStore next = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
             await using (next.ConfigureAwait(true))
             {
                 await StoreFolder.AssertDraftAndUnsentAsync(next).ConfigureAwait(true);
@@ -232,7 +232,7 @@ public sealed class StoreOpeningTests : IDisposable
     public async Task AStoredRoom_DoesNotHoldTheCustomersPhoneNumber()
     {
         const string Phone = "0900000000";
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(null).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(null).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertRoomAsync(new ConversationRoomItem

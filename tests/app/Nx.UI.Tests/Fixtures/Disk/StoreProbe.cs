@@ -21,7 +21,7 @@ namespace Nx.UI.Tests.Fixtures.Disk;
 /// </summary>
 internal static class StoreProbe
 {
-    public static Task QueuedAsync(DiskLocalWorkspaceStore store, Action step)
+    public static Task QueuedAsync(LocalWorkspaceStore store, Action step)
         => Queue(store).RunAsync(
             stop =>
             {
@@ -30,11 +30,11 @@ internal static class StoreProbe
             },
             CancellationToken.None);
 
-    public static Task WriteAsync(DiskLocalWorkspaceStore store, Action<StoreWrite> body)
+    public static Task WriteAsync(LocalWorkspaceStore store, Action<StoreWrite> body)
         => QueuedAsync(store, () => _ = Source(store)!.Data.ExecuteTransaction(tx => body(new StoreWrite(tx))));
 
     /// <summary>Every row of one table.</summary>
-    public static async Task<List<TRow>> RowsAsync<TRow>(DiskLocalWorkspaceStore store)
+    public static async Task<List<TRow>> RowsAsync<TRow>(LocalWorkspaceStore store)
         where TRow : struct, IKeyedTableRow<TRow, Guid>
     {
         List<TRow> rows = [];
@@ -54,7 +54,7 @@ internal static class StoreProbe
     /// Adds to <paramref name="counter"/>, from now on, each row of one table that a commit inserts or changes, and with
     /// <paramref name="deletes"/> each row it deletes.
     /// </summary>
-    public static Task CountAsync<TRow>(DiskLocalWorkspaceStore store, RowCounter counter, bool deletes = false)
+    public static Task CountAsync<TRow>(LocalWorkspaceStore store, RowCounter counter, bool deletes = false)
         where TRow : struct, ITableRow<TRow>
         => QueuedAsync(store, () => _ = Source(store)!.Data.Subscriptions.Subscribe<TRow>(
             (_, changes) =>
@@ -69,7 +69,7 @@ internal static class StoreProbe
             }));
 
     /// <summary>Takes the engine from under the store: every later read and write fails.</summary>
-    public static Task UnplugAsync(DiskLocalWorkspaceStore store)
+    public static Task UnplugAsync(LocalWorkspaceStore store)
         => QueuedAsync(store, () =>
         {
             Source(store)!.Dispose();
@@ -77,13 +77,13 @@ internal static class StoreProbe
         });
 
     /// <summary>The engine itself, for a test that looks at it while nothing else runs on the store.</summary>
-    public static DatabaseDataSource Engine(DiskLocalWorkspaceStore store) => Source(store)!.Data;
+    public static DatabaseDataSource Engine(LocalWorkspaceStore store) => Source(store)!.Data;
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_source")]
-    private static extern ref StoreSource? Source(DiskLocalWorkspaceStore store);
+    private static extern ref StoreSource? Source(LocalWorkspaceStore store);
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_queue")]
-    private static extern ref LocalStoreRunner Queue(DiskLocalWorkspaceStore store);
+    private static extern ref LocalStoreRunner Queue(LocalWorkspaceStore store);
 
     internal sealed class RowCounter
     {

@@ -84,7 +84,7 @@ internal sealed class LocalStoreWorkQueue : LocalStoreRunner
         if (!_queue.Writer.TryWrite(Item))
         {
             _ = registration.Unregister();
-            throw new ObjectDisposedException(nameof(DiskLocalWorkspaceStore));
+            throw new ObjectDisposedException(nameof(LocalWorkspaceStore));
         }
 
         return tcs.Task;
