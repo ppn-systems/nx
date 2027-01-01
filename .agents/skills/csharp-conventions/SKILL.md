@@ -64,7 +64,7 @@ Unused private members, unused parameters and production declarations that nothi
 
 ## Logging
 
-- `[LoggerMessage]` declarations live only in each project's `Internal/Logging.cs`, each with an explicit `EventId` that is unique in the repository (`LayerDependencyTests`). Feature logs in `Nx.Application` and `Nx.Host` use `LoggerMessage.Define` in a `*Logging.cs` file; no test checks those ids, so search for the number first.
+- `[LoggerMessage]` declarations live only in each project's `Internal/Logging.cs`, each with an explicit `EventId` that is unique in the repository (`LayerDependencyTests`). Feature logs in `Nx.Application` and `Nx.Host` use `LoggerMessage.Define` in a `*Logging.cs` file. The same test fails on an id repeated across both forms.
 - Satellites never pass an exception object to a log call; log the error type (`SatelliteLogExceptionTests`).
 - A log field holds ids, counts and enum values only. Never message text, file names, phone numbers, emails, names, tokens, cookies, presigned URLs or provider credentials (D17).
 - A deliberate catch-all carries `[SuppressMessage("Design", "CA1031", Justification = "...")]` and logs.

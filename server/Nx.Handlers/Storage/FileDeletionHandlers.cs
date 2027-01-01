@@ -10,7 +10,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Storage;
@@ -39,6 +41,7 @@ public sealed class FileDeletionHandlers
     [PacketTimeout(8_000)]
     // No [RequirePermission] on the typed reply: a denial there is answered with MutationResult; FileDeletionService
     // enforces both rights and answers with the typed reply.
+    [PermissionCheckedByService(Permissions.ComplianceFileRead, Permissions.ComplianceFileDelete)]
     public ValueTask HandleDeleteLibraryFilesAsync(IPacketContext<DeleteLibraryFiles> context)
     {
         ArgumentNullException.ThrowIfNull(context);
