@@ -40,7 +40,7 @@ public sealed class InboundMessageFanOutTests
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _conversationId = Guid.CreateVersion7();
     private readonly IConversationStore _conversations = Substitute.For<IConversationStore>();
-    private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
+    private readonly IChannelMessageStore _messages = Substitute.For<IChannelMessageStore>();
     // One substitute for both notifiers, so that "no call" assertions cover both.
     private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IContactRealtimeNotifier>();
 

@@ -6,7 +6,7 @@ using static Nx.Infrastructure.Persistence.SqlEnumValues;
 namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>Hand-written PostgreSQL statements for message reads.</summary>
-internal static class MessageSql
+internal static class ChannelMessageSql
 {
     private const string MessageColumns = """
         organization_id, conversation_id, seq, id, direction, provider_message_id, client_message_id, sender_member_id,

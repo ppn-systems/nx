@@ -51,7 +51,7 @@ public sealed class ZaloShutdownTests : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
     private readonly CommandStore _commands = new();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private readonly IChannelMessageStateStore _states = Substitute.For<IChannelMessageStateStore>();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IChannelFriendRequestStore _friends = Substitute.For<IChannelFriendRequestStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
@@ -274,7 +274,7 @@ public sealed class ZaloShutdownTests : IDisposable
             leases,
             10);
         ZaloOutboundSender sender = new(
-            Substitute.For<IOutboundJobStore>(), Substitute.For<IMessageActionStore>(), _states, _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+            Substitute.For<IOutboundJobStore>(), Substitute.For<IReactionJobStore>(), _states, _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         using ZaloConnectorSupervisor supervisor = new(
             _accounts, registered, listener, registry, _processor, sender, leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
         Task run = supervisor.RunAsync(_stop.Token);

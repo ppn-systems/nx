@@ -6,7 +6,7 @@ using static Nx.Infrastructure.Persistence.SqlEnumValues;
 namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>Hand-written PostgreSQL statements for reactions and recalls written onto a stored message.</summary>
-internal static class MessageStateSql
+internal static class ChannelMessageStateSql
 {
     // $4 = the customer's reaction (otherwise the agents'). A no-op update does not fire the delivery relay.
     internal const string SetReaction = $"""

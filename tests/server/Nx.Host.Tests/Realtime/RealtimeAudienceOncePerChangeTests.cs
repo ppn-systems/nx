@@ -51,7 +51,7 @@ public sealed class RealtimeAudienceOncePerChangeTests
         Guid conversationId = summary.Conversation.Id;
         this.ArrangeVisibility(account, VisibilityMode.All);
         _ = _conversations.GetConversationSummaryAsync(_organization, MemberId.Empty, conversationId, Arg.Any<CancellationToken>()).Returns(summary);
-        IMessageStore messages = Substitute.For<IMessageStore>();
+        IChannelMessageStore messages = Substitute.For<IChannelMessageStore>();
         _ = messages.GetMessageBySeqAsync(_organization, conversationId, 1, Arg.Any<CancellationToken>()).Returns(this.Message(conversationId));
         RealtimeCollaborators realtime = this.Collaborators(new AudienceResolver(_conversations, _routing));
         InboundMessageFanOut fanOut = new(

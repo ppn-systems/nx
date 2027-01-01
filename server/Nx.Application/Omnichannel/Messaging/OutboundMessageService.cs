@@ -32,7 +32,7 @@ namespace Nx.Application.Omnichannel.Messaging;
 public sealed class OutboundMessageService : IOutboundMessageService
 {
     private readonly IConversationStore _conversations;
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IOutboundMessageStore _outbound;
     private readonly IMediaObjectStore _media;
     private readonly IChannelAccountStore _accounts;
@@ -47,7 +47,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
     /// <summary>Initializes a new <see cref="OutboundMessageService"/>.</summary>
     public OutboundMessageService(
         IConversationStore conversations,
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IOutboundMessageStore outbound,
         IMediaObjectStore media,
         IChannelAccountStore accounts,

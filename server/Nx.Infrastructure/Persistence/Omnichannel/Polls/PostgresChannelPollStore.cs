@@ -13,13 +13,13 @@ using Nx.Domain.Omnichannel.Polls;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel.Polls;
 
-/// <summary>PostgreSQL implementation of <see cref="IOmniPollStore"/>.</summary>
-public sealed class PostgresOmniPollStore : IOmniPollStore
+/// <summary>PostgreSQL implementation of <see cref="IChannelPollStore"/>.</summary>
+public sealed class PostgresChannelPollStore : IChannelPollStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresOmniPollStore"/>.</summary>
-    public PostgresOmniPollStore(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresChannelPollStore"/>.</summary>
+    public PostgresChannelPollStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;

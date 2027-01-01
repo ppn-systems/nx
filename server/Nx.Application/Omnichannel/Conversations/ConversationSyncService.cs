@@ -23,14 +23,14 @@ public sealed class ConversationSyncService : IConversationSyncService
     private const int MaxPageSize = 200;
 
     private readonly IConversationStore _conversations;
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IGroupParticipantStore _participants;
     private readonly CallerAccessGuard _guard;
 
     /// <summary>Initializes a new <see cref="ConversationSyncService"/>.</summary>
     public ConversationSyncService(
         IConversationStore conversations,
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IGroupParticipantStore participants,
         CallerAccessGuard guard)
     {

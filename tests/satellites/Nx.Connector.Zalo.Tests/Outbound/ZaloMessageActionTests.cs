@@ -36,8 +36,8 @@ public sealed class ZaloMessageActionTests : IDisposable
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private readonly IReactionJobStore _actions = Substitute.For<IReactionJobStore>();
+    private readonly IChannelMessageStateStore _states = Substitute.For<IChannelMessageStateStore>();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
@@ -104,8 +104,8 @@ public sealed class ZaloMessageActionTests : IDisposable
     public async Task ReactJob_CallsReactionApiWithMappedType_AndSetsAgentReaction(Reaction reaction, ZaloReactionType expected)
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, reaction);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
+        _ = _actions.GetReactionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ReactionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -117,8 +117,8 @@ public sealed class ZaloMessageActionTests : IDisposable
     public async Task ReactJob_WithNoneReaction_FailsPermanently_WithoutCallingZalo()
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, Reaction.None);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
+        _ = _actions.GetReactionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ReactionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 

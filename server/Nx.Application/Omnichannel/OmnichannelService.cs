@@ -29,7 +29,7 @@ public sealed class OmnichannelService : IOmnichannelService
     private readonly IConversationHistoryService _history;
     private readonly IConversationAssignmentService _workflow;
     private readonly IOutboundMessageService _outbound;
-    private readonly IMessageActionService _actions;
+    private readonly IChannelMessageActionService _actions;
     private readonly IAccessTokenAccountService _tokenAccounts;
     private readonly IConversationMarkerService _markers;
 
@@ -41,7 +41,7 @@ public sealed class OmnichannelService : IOmnichannelService
         IConversationHistoryService history,
         IConversationAssignmentService workflow,
         IOutboundMessageService outbound,
-        IMessageActionService actions,
+        IChannelMessageActionService actions,
         IAccessTokenAccountService tokenAccounts,
         IConversationMarkerService markers)
     {

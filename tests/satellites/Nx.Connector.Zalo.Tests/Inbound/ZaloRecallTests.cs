@@ -605,7 +605,7 @@ public sealed class ZaloRecallTests : IAsyncLifetime
     }
 
     // Answers as scripted, and "not found" after that.
-    private sealed class ScriptedStateStore : IMessageStateStore
+    private sealed class ScriptedStateStore : IChannelMessageStateStore
     {
         private readonly Lock _gate = new();
         private readonly List<(OrganizationId Organization, Guid Account, string Thread, string MessageId)> _calls = [];

@@ -26,7 +26,7 @@ namespace Nx.Application.Omnichannel.Messaging;
 /// Provider-visible omnichannel message actions (reaction, recall, seen). Permissions are re-checked for every
 /// operation. Seen throttle state lives in this instance, so exactly one instance must exist per process.
 /// </summary>
-public sealed class MessageActionService : IMessageActionService
+public sealed class ChannelMessageActionService : IChannelMessageActionService
 {
     /// <summary>Minimum spacing of seen commands per conversation.</summary>
     public static readonly TimeSpan SeenThrottle = TimeSpan.FromSeconds(5);
@@ -36,8 +36,8 @@ public sealed class MessageActionService : IMessageActionService
     private const int MaxThrottleEntries = 20_000;
 
     private readonly IConversationStore _conversations;
-    private readonly IMessageStore _messages;
-    private readonly IMessageActionStore _actions;
+    private readonly IChannelMessageStore _messages;
+    private readonly IReactionJobStore _actions;
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
     private readonly CallerAccessGuard _guard;
@@ -45,11 +45,11 @@ public sealed class MessageActionService : IMessageActionService
 
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _seenSent = new();
 
-    /// <summary>Initializes a new <see cref="MessageActionService"/>.</summary>
-    public MessageActionService(
+    /// <summary>Initializes a new <see cref="ChannelMessageActionService"/>.</summary>
+    public ChannelMessageActionService(
         IConversationStore conversations,
-        IMessageStore messages,
-        IMessageActionStore actions,
+        IChannelMessageStore messages,
+        IReactionJobStore actions,
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
         CallerAccessGuard guard,
@@ -130,7 +130,7 @@ public sealed class MessageActionService : IMessageActionService
             return OpStatus.Invalid;
         }
 
-        EnqueueActionResult? queued = await _actions
+        EnqueueReactionResult? queued = await _actions
             .EnqueueReactionAsync(context.OrganizationId, conversationId, messageId, context.MemberId, reaction, _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
         return queued is null ? OpStatus.NotFound : OpStatus.Ok;

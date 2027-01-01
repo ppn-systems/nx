@@ -94,14 +94,14 @@ public sealed class OmnichannelEventRelayHistoryTests
         OmnichannelEventRelay relay = new(
             Substitute.For<IChannelAccountStore>(),
             this._commands,
-            Substitute.For<IMessageStore>(),
+            Substitute.For<IChannelMessageStore>(),
             Substitute.For<IPostgresNotificationListener>(),
             this._realtime,
             this.AccountEvents,
             Substitute.For<IConversationMarkerStore>(),
             Substitute.For<IInboxStore>(),
             Substitute.For<IContactRealtimeNotifier>(),
-            NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
+            NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
 
         await relay.OnNotificationAsync(
             OmnichannelEventRelay.CommandResultChannel,

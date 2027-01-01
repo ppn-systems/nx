@@ -13,15 +13,15 @@ using Nx.Domain.Omnichannel.Messaging;
 namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IMessageStore"/> for reading omnichannel messages, using hand-written AOT-safe Npgsql commands
+/// PostgreSQL implementation of <see cref="IChannelMessageStore"/> for reading omnichannel messages, using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
-public sealed class PostgresMessageStore : IMessageStore
+public sealed class PostgresChannelMessageStore : IChannelMessageStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresMessageStore"/>.</summary>
-    public PostgresMessageStore(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresChannelMessageStore"/>.</summary>
+    public PostgresChannelMessageStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
@@ -38,7 +38,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetMessage);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetMessage);
             Add(first, organizationId.Value);
             Add(first, messageId);
 
@@ -67,7 +67,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetChangedMessages);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetChangedMessages);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, afterModSeq);
@@ -99,7 +99,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetMessageBySeq);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetMessageBySeq);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, seq);
@@ -127,7 +127,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetLatestInboundProviderMessageId);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetLatestInboundProviderMessageId);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, afterSeq);
@@ -151,7 +151,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetOlderMessages);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetOlderMessages);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, beforeSeq);
@@ -183,7 +183,7 @@ public sealed class PostgresMessageStore : IMessageStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageSql.GetOldestProviderMessageAnchor);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetOldestProviderMessageAnchor);
             Add(first, organizationId.Value);
             Add(first, conversationId);
 

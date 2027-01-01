@@ -14,7 +14,7 @@ namespace Nx.Abstractions.Persistence.Omnichannel.Messaging;
 /// Persistence port for reading omnichannel messages.
 /// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
 /// </summary>
-public interface IMessageStore
+public interface IChannelMessageStore
 {
     /// <summary>Gets one message by id, or <see langword="null"/>.</summary>
     Task<ChannelMessageRecord?> GetMessageAsync(OrganizationId organizationId, Guid messageId, CancellationToken ct = default);

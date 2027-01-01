@@ -79,7 +79,7 @@ internal sealed class OmnichannelEventRelay
 
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IPostgresNotificationListener _listener;
     private readonly IConversationRealtimeNotifier _realtime;
     private readonly IChannelAccountRealtimeNotifier _accountEvents;
@@ -87,14 +87,14 @@ internal sealed class OmnichannelEventRelay
     private readonly IInboxStore _inbox;
     private readonly IContactRealtimeNotifier _contacts;
     private readonly ILogger _logger;
-    private readonly IOmniPollActionStore _pollActions;
+    private readonly IChannelPollActionStore _pollActions;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="OmnichannelEventRelay"/>.</summary>
     public OmnichannelEventRelay(
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IPostgresNotificationListener listener,
         IConversationRealtimeNotifier realtime,
         IChannelAccountRealtimeNotifier accountEvents,
@@ -102,7 +102,7 @@ internal sealed class OmnichannelEventRelay
         IInboxStore inbox,
         IContactRealtimeNotifier contacts,
         ILogger logger,
-        IOmniPollActionStore pollActions,
+        IChannelPollActionStore pollActions,
         TimeProvider? timeProvider = null)
     {
         ArgumentNullException.ThrowIfNull(accounts);

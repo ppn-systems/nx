@@ -52,7 +52,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         IInboundMessageStore inboundMessages,
         IMediaObjectStore media,
         IConversationStore conversations,
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IPostgresNotificationListener listener,
         IConversationRealtimeNotifier realtime,
         IContactRealtimeNotifier contacts,

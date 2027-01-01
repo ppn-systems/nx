@@ -40,7 +40,7 @@ public enum ChannelPollReservationOutcome
 public readonly record struct ChannelPollReservation(ChannelPollReservationOutcome Outcome, string? Refusal = null);
 
 /// <summary>The ledger of votes, ends and creates of channel polls.</summary>
-public interface IOmniPollActionStore
+public interface IChannelPollActionStore
 {
     /// <summary>
     /// Writes the row, its connector command and its audit row in one transaction behind a lock of the account, when no limit,

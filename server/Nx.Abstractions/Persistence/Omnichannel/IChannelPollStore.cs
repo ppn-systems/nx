@@ -10,7 +10,7 @@ using Nx.Domain.Omnichannel.Polls;
 namespace Nx.Abstractions.Persistence.Omnichannel;
 
 /// <summary>Writes what a provider read said about a stored poll. The row itself comes into being with its message.</summary>
-public interface IOmniPollStore
+public interface IChannelPollStore
 {
     /// <summary>
     /// Stores the results of one read. Nothing is written for a poll that is not there under this provider id, for a recalled or

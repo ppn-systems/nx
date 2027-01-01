@@ -14,10 +14,10 @@ namespace Nx.Abstractions.Persistence.Omnichannel.Messaging;
 /// Persistence port for queued reaction actions and their connector dispatch.
 /// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
 /// </summary>
-public interface IMessageActionStore
+public interface IReactionJobStore
 {
     /// <summary>Queues an agent reaction on a message; returns <see langword="null"/> when the message is not in the conversation.</summary>
-    Task<EnqueueActionResult?> EnqueueReactionAsync(
+    Task<EnqueueReactionResult?> EnqueueReactionAsync(
         OrganizationId organizationId,
         Guid conversationId,
         Guid messageId,
@@ -27,8 +27,8 @@ public interface IMessageActionStore
         CancellationToken ct = default);
 
     /// <summary>Gets the target data of a reaction job (connector only), or <see langword="null"/>.</summary>
-    Task<ActionDispatch?> GetActionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+    Task<ReactionDispatch?> GetReactionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
 
     /// <summary>Marks a reaction job as sent without touching the target message.</summary>
-    Task CompleteActionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
+    Task CompleteReactionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default);
 }

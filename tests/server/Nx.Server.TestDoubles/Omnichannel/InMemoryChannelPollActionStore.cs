@@ -17,14 +17,14 @@ using Nx.Domain.Omnichannel.Polls;
 namespace Nx.Server.TestDoubles.Omnichannel;
 
 /// <summary>The ledger of poll acts in memory, with the same rules as the PostgreSQL one; it writes its commands to another store.</summary>
-public sealed class InMemoryOmniPollActionStore : IOmniPollActionStore
+public sealed class InMemoryChannelPollActionStore : IChannelPollActionStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId Organization, Guid Id), ChannelPollActionRecord> _rows = [];
     private readonly IConnectorCommandStore _commands;
     private readonly Dictionary<Guid, (DateTimeOffset UpdatedAt, long? ProviderPollId)> _changes = [];
 
-    public InMemoryOmniPollActionStore(IConnectorCommandStore commands) => _commands = commands;
+    public InMemoryChannelPollActionStore(IConnectorCommandStore commands) => _commands = commands;
 
     /// <summary>The version a reservation compares with; <see langword="null"/> accepts every version.</summary>
     public Func<Guid, long, int?>? PollVersion { get; set; }

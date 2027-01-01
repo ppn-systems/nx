@@ -404,7 +404,7 @@ public sealed class ZaloCallDeadlineTests : IDisposable
         ZaloHistoryCommandHandler history = new(
             _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
         return new ZaloCommandProcessor(
-            _accounts, _commands, Substitute.For<IMessageStateStore>(), _clients, _api, _protector, Substitute.For<IZaloRuntimeController>(), _time, NullLogger.Instance, history, _sessions);
+            _accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _clients, _api, _protector, Substitute.For<IZaloRuntimeController>(), _time, NullLogger.Instance, history, _sessions);
     }
 
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json)

@@ -383,7 +383,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task RetiredAccount_HasNoJobClaimed()
     {
-        ZaloOutboundSender sender = new(_jobs, Substitute.For<IMessageActionStore>(), Substitute.For<IMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), Substitute.For<IZaloSessionProvider>(), _api, _time, TimeSpan.Zero, _logger, mayDeliver: static _ => false);
+        ZaloOutboundSender sender = new(_jobs, Substitute.For<IReactionJobStore>(), Substitute.For<IChannelMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), Substitute.For<IZaloSessionProvider>(), _api, _time, TimeSpan.Zero, _logger, mayDeliver: static _ => false);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -632,7 +632,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     }
 
     private ZaloOutboundSender Sender(ZaloRuntimeRegistry registry)
-        => new(_jobs, Substitute.For<IMessageActionStore>(), Substitute.For<IMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, _logger, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
+        => new(_jobs, Substitute.For<IReactionJobStore>(), Substitute.For<IChannelMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, _logger, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
 
     private static List<string> Paths(TestProxy server)
         => [.. server.Requests.Where(static r => !r.StartsWith("CONNECT ", StringComparison.Ordinal)).Select(static r => r[r.LastIndexOf('/')..])];
@@ -790,7 +790,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
         ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
-        ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
+        ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
         if (outbound is null)
         {
             _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([]);

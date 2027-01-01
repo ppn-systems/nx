@@ -12,15 +12,15 @@ using Nx.Domain.Identifiers;
 namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IMessageStateStore"/> for recall (customer undo) and reaction state of stored messages, using hand-written AOT-safe Npgsql commands
+/// PostgreSQL implementation of <see cref="IChannelMessageStateStore"/> for recall (customer undo) and reaction state of stored messages, using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
-public sealed class PostgresMessageStateStore : IMessageStateStore
+public sealed class PostgresChannelMessageStateStore : IChannelMessageStateStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresMessageStateStore"/>.</summary>
-    public PostgresMessageStateStore(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresChannelMessageStateStore"/>.</summary>
+    public PostgresChannelMessageStateStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
@@ -35,7 +35,7 @@ public sealed class PostgresMessageStateStore : IMessageStateStore
         CancellationToken ct = default)
         => OmnichannelSessionQueries.ExecuteFlagAsync(
             _dataSource,
-            MessageStateSql.SetReaction,
+            ChannelMessageStateSql.SetReaction,
             organizationId,
             ct,
             messageId,
@@ -52,7 +52,7 @@ public sealed class PostgresMessageStateStore : IMessageStateStore
         CancellationToken ct = default)
         => OmnichannelSessionQueries.ExecuteFlagAsync(
             _dataSource,
-            MessageStateSql.MarkRecalledByProviderId,
+            ChannelMessageStateSql.MarkRecalledByProviderId,
             organizationId,
             ct,
             channelAccountId,
@@ -76,7 +76,7 @@ public sealed class PostgresMessageStateStore : IMessageStateStore
 
         bool recalled = await OmnichannelSessionQueries.ExecuteFlagAsync(
             _dataSource,
-            MessageStateSql.FindRecalledByProviderId,
+            ChannelMessageStateSql.FindRecalledByProviderId,
             organizationId,
             ct,
             channelAccountId,

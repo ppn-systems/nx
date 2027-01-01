@@ -103,8 +103,8 @@ public sealed class ZaloGroupOutboundTests : ZaloOutboundFixture
             Reaction = Reaction.Heart,
         };
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.MessageId, thread, "msg-1", "cli-1", Reaction.Heart, kind));
+        _ = _actions.GetReactionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ReactionDispatch(job.MessageId, thread, "msg-1", "cli-1", Reaction.Heart, kind));
         ZaloThreadType expected = ZaloThreadTypes.ForConversation(kind == ChannelConversationKind.Group);
         ZaloThreadType other = ZaloThreadTypes.ForConversation(kind != ChannelConversationKind.Group);
 
@@ -112,7 +112,7 @@ public sealed class ZaloGroupOutboundTests : ZaloOutboundFixture
 
         _ = _api.Received(1).AddReactionAsync(Arg.Any<ZaloSession>(), thread, expected, "msg-1", "cli-1", Arg.Any<ZaloReactionType>(), Arg.Any<CancellationToken>());
         _ = _api.DidNotReceive().AddReactionAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), other, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ZaloReactionType>(), Arg.Any<CancellationToken>());
-        _ = _actions.Received(1).CompleteActionJobAsync(_organization, job.Id, Arg.Any<CancellationToken>());
+        _ = _actions.Received(1).CompleteReactionJobAsync(_organization, job.Id, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -133,8 +133,8 @@ public sealed class ZaloGroupOutboundTests : ZaloOutboundFixture
     {
         OutboundJobRecord job = NewJob(_organization, _account) with { Kind = OutboundJobKind.React, Reaction = Reaction.Heart };
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.MessageId, GroupThread, "msg-1", "cli-1", Reaction.Heart, (ChannelConversationKind)9));
+        _ = _actions.GetReactionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ReactionDispatch(job.MessageId, GroupThread, "msg-1", "cli-1", Reaction.Heart, (ChannelConversationKind)9));
 
         await this.Sender().ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 

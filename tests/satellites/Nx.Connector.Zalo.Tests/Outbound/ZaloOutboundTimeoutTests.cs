@@ -93,8 +93,8 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
             default:
                 OutboundJobRecord action = job with { Kind = OutboundJobKind.React };
                 _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([action]);
-                _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-                    .Returns(new ActionDispatch(job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
+                _ = _actions.GetReactionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+                    .Returns(new ReactionDispatch(job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
                 _ = _api.AddReactionAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<ZaloReactionType>(), Arg.Any<CancellationToken>())
                     .Returns(c => HangVoidAsync(began, c.Arg<CancellationToken>()));
                 break;
@@ -107,7 +107,7 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
 
         _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "send_outcome_unknown", null, Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
-        _ = _actions.DidNotReceiveWithAnyArgs().CompleteActionJobAsync(default, default, default);
+        _ = _actions.DidNotReceiveWithAnyArgs().CompleteReactionJobAsync(default, default, default);
     }
 
     [Fact]

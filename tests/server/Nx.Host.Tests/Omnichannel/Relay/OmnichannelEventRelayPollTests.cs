@@ -49,7 +49,7 @@ public sealed class OmnichannelEventRelayPollTests
     private readonly MemberId _requester = MemberId.NewVersion7();
     private readonly Guid _conversation = Guid.CreateVersion7();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
-    private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
+    private readonly IChannelMessageStore _messages = Substitute.For<IChannelMessageStore>();
     // One substitute for both notifiers, so that "no call" assertions cover both.
     private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IChannelAccountRealtimeNotifier>();
     private readonly IInboxStore _inbox = Substitute.For<IInboxStore>();
@@ -205,6 +205,6 @@ public sealed class OmnichannelEventRelayPollTests
             Substitute.For<IConversationMarkerStore>(),
             _inbox,
             Substitute.For<IContactRealtimeNotifier>(),
-            logger, Substitute.For<IOmniPollActionStore>());
+            logger, Substitute.For<IChannelPollActionStore>());
     }
 }

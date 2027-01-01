@@ -32,7 +32,7 @@ using Xunit;
 namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>Quote, recall, reaction, typing and seen rules of <see cref="OmnichannelService"/>.</summary>
-public sealed class OmnichannelMessageActionServiceTests
+public sealed class ChannelMessageActionServiceTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000e001"));
     private static readonly MemberId s_agent = new(Guid.Parse("01930000-0000-7000-8000-00000000e101"));
@@ -159,7 +159,7 @@ public sealed class OmnichannelMessageActionServiceTests
         _ = Assert.Single(_store.Commands);
 
         ChannelMessageRecord third = this.SeedMessage(MessageDirection.Inbound, null, DeliveryState.None);
-        _time.Advance(MessageActionService.SeenThrottle);
+        _time.Advance(ChannelMessageActionService.SeenThrottle);
         Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(Handle(s_agent), s_conversationId, third.Seq).ConfigureAwait(true));
         Assert.Equal(2, _store.Commands.Count);
         Assert.Contains(_store.Commands, c => c.ResultJson.Contains(third.ProviderMessageId!, StringComparison.Ordinal));

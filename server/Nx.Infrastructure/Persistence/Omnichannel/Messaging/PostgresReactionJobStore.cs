@@ -14,22 +14,22 @@ using Nx.Domain.Omnichannel.Messaging;
 namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IMessageActionStore"/> for queued reaction actions, using hand-written AOT-safe Npgsql commands
+/// PostgreSQL implementation of <see cref="IReactionJobStore"/> for queued reaction actions, using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
-public sealed class PostgresMessageActionStore : IMessageActionStore
+public sealed class PostgresReactionJobStore : IReactionJobStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresMessageActionStore"/>.</summary>
-    public PostgresMessageActionStore(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresReactionJobStore"/>.</summary>
+    public PostgresReactionJobStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;
     }
 
     /// <inheritdoc />
-    public async Task<EnqueueActionResult?> EnqueueReactionAsync(
+    public async Task<EnqueueReactionResult?> EnqueueReactionAsync(
         OrganizationId organizationId,
         Guid conversationId,
         Guid messageId,
@@ -45,7 +45,7 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
         {
             Guid jobId = Guid.CreateVersion7();
             object? inserted;
-            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageActionSql.InsertReactionJob);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ReactionJobSql.InsertReactionJob);
             Add(first, organizationId.Value);
             Add(first, conversationId);
             Add(first, jobId);
@@ -56,19 +56,19 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
             inserted = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
 
             await session.CommitAsync(ct).ConfigureAwait(false);
-            return inserted is Guid ? new EnqueueActionResult(true, jobId) : null;
+            return inserted is Guid ? new EnqueueReactionResult(true, jobId) : null;
         }
     }
 
     /// <inheritdoc />
-    public async Task<ActionDispatch?> GetActionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+    public async Task<ReactionDispatch?> GetReactionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
     {
         OrganizationDbSession session = await OrganizationDbSession
             .OpenDeferredAsync(_dataSource, organizationId, ct)
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = session.CreateFirstCommand(MessageActionSql.GetActionDispatch);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(ReactionJobSql.GetActionDispatch);
             Add(first, organizationId.Value);
             Add(first, jobId);
 
@@ -80,7 +80,7 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
                     return null;
                 }
 
-                return new ActionDispatch(
+                return new ReactionDispatch(
                     reader.GetGuid(0),
                     reader.GetString(1),
                     reader.GetString(2),
@@ -92,8 +92,8 @@ public sealed class PostgresMessageActionStore : IMessageActionStore
     }
 
     /// <inheritdoc />
-    public async Task CompleteActionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
-        => _ = await OmnichannelSessionQueries.ExecuteFlagAsync(_dataSource, MessageActionSql.CompleteActionJob, organizationId, ct, jobId).ConfigureAwait(false);
+    public async Task CompleteReactionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+        => _ = await OmnichannelSessionQueries.ExecuteFlagAsync(_dataSource, ReactionJobSql.CompleteActionJob, organizationId, ct, jobId).ConfigureAwait(false);
 
     private static void Add(NpgsqlBatchCommand cmd, object? value)
         => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);

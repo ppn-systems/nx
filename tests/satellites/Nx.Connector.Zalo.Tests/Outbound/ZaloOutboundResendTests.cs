@@ -72,8 +72,8 @@ public sealed class ZaloOutboundResendTests
             .Returns(new OutboundDispatch(account, job.MessageId, "thread-9", "xin chào", null));
         ZaloOutboundSender sender = new(
             jobs,
-            Substitute.For<IMessageActionStore>(),
-            Substitute.For<IMessageStateStore>(),
+            Substitute.For<IReactionJobStore>(),
+            Substitute.For<IChannelMessageStateStore>(),
             accounts,
             Substitute.For<IMediaObjectStore>(),
             sessions,

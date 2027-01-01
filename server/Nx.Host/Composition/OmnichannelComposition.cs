@@ -57,13 +57,13 @@ internal static class OmnichannelComposition
             InboundEvents = new PostgresInboundEventStore(dataSource),
             InboundMessages = new PostgresInboundMessageStore(dataSource),
             Conversations = new PostgresConversationStore(dataSource),
-            Messages = new PostgresMessageStore(dataSource),
+            Messages = new PostgresChannelMessageStore(dataSource),
             OutboundMessages = new PostgresOutboundMessageStore(dataSource),
-            MessageActions = new PostgresMessageActionStore(dataSource),
+            MessageActions = new PostgresReactionJobStore(dataSource),
             Media = new PostgresMediaObjectStore(dataSource),
             Markers = new PostgresConversationMarkerStore(dataSource),
             GroupParticipants = new PostgresGroupParticipantStore(dataSource),
-            PollActions = new PostgresOmniPollActionStore(dataSource),
+            PollActions = new PostgresChannelPollActionStore(dataSource),
         };
     }
 
@@ -231,7 +231,7 @@ internal static class OmnichannelComposition
             logger,
             stores.GroupParticipants,
             time);
-        MessageActionService actions = new(
+        ChannelMessageActionService actions = new(
             stores.Conversations,
             stores.Messages,
             stores.MessageActions,

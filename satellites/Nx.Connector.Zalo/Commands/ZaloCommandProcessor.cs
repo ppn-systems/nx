@@ -50,7 +50,7 @@ internal sealed class ZaloCommandProcessor
     public ZaloCommandProcessor(
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
-        IMessageStateStore states,
+        IChannelMessageStateStore states,
         IZaloClientFactory clients,
         IZaloSessionApi api,
         SessionMaterialProtector protector,

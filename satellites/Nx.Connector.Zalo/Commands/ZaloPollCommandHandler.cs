@@ -40,7 +40,7 @@ internal sealed class ZaloPollCommandHandler
 
     private const long LastMillisecondTime = 253_402_300_799_999;
 
-    private readonly IOmniPollStore _polls;
+    private readonly IChannelPollStore _polls;
     private readonly ZaloCommandResultWriter _results;
     private readonly IZaloSessionApi _api;
     private readonly IZaloSessionProvider? _sessions;
@@ -52,7 +52,7 @@ internal sealed class ZaloPollCommandHandler
 
     public ZaloPollCommandHandler(
         IConnectorCommandStore commands,
-        IOmniPollStore polls,
+        IChannelPollStore polls,
         IZaloSessionApi api,
         IZaloSessionProvider? sessions,
         ZaloMarkerAccountThrottle throttle,

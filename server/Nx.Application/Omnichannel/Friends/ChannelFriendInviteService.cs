@@ -36,7 +36,7 @@ namespace Nx.Application.Omnichannel.Friends;
 /// </summary>
 public sealed class ChannelFriendInviteService : IChannelFriendInviteService
 {
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelFriendRequestStore _friends;
     private readonly IChannelFriendInviteStore _invites;
@@ -48,7 +48,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
 
     /// <summary>Initializes a new <see cref="ChannelFriendInviteService"/>.</summary>
     public ChannelFriendInviteService(
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IChannelAccountStore accounts,
         IChannelFriendRequestStore friends,
         IChannelFriendInviteStore invites,

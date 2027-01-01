@@ -43,8 +43,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
     private readonly IInboundEventStore _inboundEvents = Substitute.For<IInboundEventStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private readonly IReactionJobStore _actions = Substitute.For<IReactionJobStore>();
+    private readonly IChannelMessageStateStore _states = Substitute.For<IChannelMessageStateStore>();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();

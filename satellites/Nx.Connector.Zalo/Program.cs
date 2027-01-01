@@ -74,8 +74,8 @@ public static class Program
             PostgresConnectorCommandStore connectorCommands = new(dataSource);
             PostgresInboundEventStore inboundEvents = new(dataSource);
             PostgresOutboundJobStore outboundJobs = new(dataSource);
-            PostgresMessageActionStore messageActions = new(dataSource);
-            PostgresMessageStateStore messageStates = new(dataSource);
+            PostgresReactionJobStore messageActions = new(dataSource);
+            PostgresChannelMessageStateStore messageStates = new(dataSource);
             PostgresMediaObjectStore mediaObjects = new(dataSource);
             PostgresContactAvatarStore contactAvatars = new(dataSource);
             using SessionMaterialProtector protector = new(options.SecretKey);
@@ -107,10 +107,10 @@ public static class Program
                 PostgresChannelFriendRequestStore friendRequests = new(dataSource);
                 ZaloMarkerAccountThrottle providerThrottle = new();
                 ZaloHistoryCommandHandler history = new(connectorCommands, services.SessionApi, registry, inbound, providerThrottle, options.HistoryLoadEnabled, options.CallTimeout, TimeProvider.System, logger);
-                PostgresOmniPollStore pollStore = new(dataSource);
+                PostgresChannelPollStore pollStore = new(dataSource);
                 ZaloPollTurns pollTurns = new();
                 ZaloPollCommandHandler polls = new(connectorCommands, pollStore, services.SessionApi, registry, providerThrottle, options.CallTimeout, TimeProvider.System, logger, pollTurns);
-                ZaloPollActionCommandHandler pollActions = new(connectorCommands, pollStore, new PostgresOmniPollActionStore(dataSource), services.SessionApi, registry, providerThrottle, pollTurns, options.CallTimeout, TimeProvider.System, logger);
+                ZaloPollActionCommandHandler pollActions = new(connectorCommands, pollStore, new PostgresChannelPollActionStore(dataSource), services.SessionApi, registry, providerThrottle, pollTurns, options.CallTimeout, TimeProvider.System, logger);
                 ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout, proxies, egressProxies, polls, pollActions, new PostgresChannelFriendInviteStore(dataSource));
                 ZaloOutboundSender sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
                 ZaloConversationMarkerFlusher? markers = null;

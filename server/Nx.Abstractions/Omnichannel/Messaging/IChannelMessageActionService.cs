@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 namespace Nx.Abstractions.Omnichannel.Messaging;
 
 /// <summary>Provider-visible message actions and read position: reaction and mark-read.</summary>
-public interface IMessageActionService
+public interface IChannelMessageActionService
 {
     /// <summary>Applies the caller's reaction to a message through the provider.</summary>
     Task<OpStatus> ReactMessageAsync(

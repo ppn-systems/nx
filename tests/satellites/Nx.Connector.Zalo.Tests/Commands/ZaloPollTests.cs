@@ -35,7 +35,7 @@ public sealed class ZaloPollTests
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
-    private readonly IOmniPollStore _polls = Substitute.For<IOmniPollStore>();
+    private readonly IChannelPollStore _polls = Substitute.For<IChannelPollStore>();
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly ZaloMarkerAccountThrottle _throttle = new();

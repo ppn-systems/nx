@@ -34,7 +34,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         "A deal could not be opened OrganizationId={OrganizationId}, ConversationId={ConversationId}, SqlState={SqlState}.");
 
     private readonly IConversationStore _conversations;
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IConversationRealtimeNotifier _realtime;
     private readonly IContactRealtimeNotifier _contacts;
     private readonly IDealRealtimeNotifier _deals;
@@ -45,7 +45,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
     /// <summary>Initializes a new <see cref="InboundMessageFanOut"/>.</summary>
     public InboundMessageFanOut(
         IConversationStore conversations,
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IConversationRealtimeNotifier realtime,
         IContactRealtimeNotifier contacts,
         IDealRealtimeNotifier deals,

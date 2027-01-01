@@ -287,7 +287,7 @@ public sealed partial class SqlTenantIsolationGuardTests
             (typeof(ConversationSql), nameof(ConversationSql.GetConversationSummary)),
             (typeof(ConversationSql), nameof(ConversationSql.MarkConversationRead)),
             (typeof(ConversationSql), nameof(ConversationSql.SetConversationAssignees)),
-            (typeof(MessageSql), nameof(MessageSql.GetMessageBySeq)),
+            (typeof(ChannelMessageSql), nameof(ChannelMessageSql.GetMessageBySeq)),
         ];
 
         foreach ((Type owner, string name) in inboxStatements)

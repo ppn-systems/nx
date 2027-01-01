@@ -26,7 +26,7 @@ public enum RecallByProviderIdResult
 /// Persistence port for applying recall and reaction state to stored messages.
 /// Every tenant method takes <see cref="OrganizationId"/> first and runs under forced row-level security.
 /// </summary>
-public interface IMessageStateStore
+public interface IChannelMessageStateStore
 {
     /// <summary>Sets the customer's or the agents' reaction; returns <see langword="false"/> when nothing changed.</summary>
     Task<bool> SetReactionAsync(

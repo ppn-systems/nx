@@ -18,13 +18,13 @@ using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel.Polls;
 
-/// <summary>PostgreSQL implementation of <see cref="IOmniPollActionStore"/>.</summary>
-public sealed class PostgresOmniPollActionStore : IOmniPollActionStore
+/// <summary>PostgreSQL implementation of <see cref="IChannelPollActionStore"/>.</summary>
+public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresOmniPollActionStore"/>.</summary>
-    public PostgresOmniPollActionStore(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresChannelPollActionStore"/>.</summary>
+    public PostgresChannelPollActionStore(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;

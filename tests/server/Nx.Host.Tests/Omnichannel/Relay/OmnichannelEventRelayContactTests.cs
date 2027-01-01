@@ -92,14 +92,14 @@ public sealed class OmnichannelEventRelayContactTests
         => new(
             Substitute.For<IChannelAccountStore>(),
             Substitute.For<IConnectorCommandStore>(),
-            Substitute.For<IMessageStore>(),
+            Substitute.For<IChannelMessageStore>(),
             listener ?? Substitute.For<IPostgresNotificationListener>(),
             Substitute.For<IConversationRealtimeNotifier>(),
             Substitute.For<IChannelAccountRealtimeNotifier>(),
             Substitute.For<IConversationMarkerStore>(),
             _inbox,
             _contacts,
-            NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
+            NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
 
     private string Payload() => string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{_contactId}");
 }

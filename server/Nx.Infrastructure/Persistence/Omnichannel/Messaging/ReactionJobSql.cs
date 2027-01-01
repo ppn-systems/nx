@@ -6,7 +6,7 @@ using static Nx.Infrastructure.Persistence.SqlEnumValues;
 namespace Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 
 /// <summary>Hand-written PostgreSQL statements for reaction jobs.</summary>
-internal static class MessageActionSql
+internal static class ReactionJobSql
 {
     internal const string InsertReactionJob = $"""
         INSERT INTO omni_outbound_job (

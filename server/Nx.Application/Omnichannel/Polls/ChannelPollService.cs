@@ -45,10 +45,10 @@ public sealed class ChannelPollService : IChannelPollService
 
     private const int MaxGateEntries = 20_000;
 
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
-    private readonly IOmniPollActionStore _actions;
+    private readonly IChannelPollActionStore _actions;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelPollSettings _settings;
     private readonly TimeProvider _time;
@@ -59,10 +59,10 @@ public sealed class ChannelPollService : IChannelPollService
 
     /// <summary>Initializes a new <see cref="ChannelPollService"/>.</summary>
     public ChannelPollService(
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
-        IOmniPollActionStore actions,
+        IChannelPollActionStore actions,
         CallerAccessGuard guard,
         ChannelPollSettings settings,
         TimeProvider time)

@@ -78,14 +78,14 @@ public sealed class OmnichannelEventRelayMarkerTests
         _ = listener
             .RunAsync(Arg.Do<IReadOnlyList<string>>(c => channels = [.. c]), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
-        OmnichannelEventRelay relay = new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), listener, _realtime, this.AccountEvents, _markers, Substitute.For<IInboxStore>(), Substitute.For<IContactRealtimeNotifier>(), NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
+        OmnichannelEventRelay relay = new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IChannelMessageStore>(), listener, _realtime, this.AccountEvents, _markers, Substitute.For<IInboxStore>(), Substitute.For<IContactRealtimeNotifier>(), NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
         await relay.RunAsync(CancellationToken.None);
         Assert.NotNull(channels);
         Assert.Contains(OmnichannelEventRelay.MarkerChangedChannel, channels);
     }
 
     private OmnichannelEventRelay Relay()
-        => new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IMessageStore>(), Substitute.For<IPostgresNotificationListener>(), _realtime, this.AccountEvents, _markers, Substitute.For<IInboxStore>(), Substitute.For<IContactRealtimeNotifier>(), NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
+        => new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IChannelMessageStore>(), Substitute.For<IPostgresNotificationListener>(), _realtime, this.AccountEvents, _markers, Substitute.For<IInboxStore>(), Substitute.For<IContactRealtimeNotifier>(), NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
 
     private string Payload() => string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{_conversation}");
 }

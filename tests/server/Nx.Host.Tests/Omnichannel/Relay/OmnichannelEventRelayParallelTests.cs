@@ -35,7 +35,7 @@ public sealed class OmnichannelEventRelayParallelTests
 {
     private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(10);
 
-    private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
+    private readonly IChannelMessageStore _messages = Substitute.For<IChannelMessageStore>();
     private readonly Channel<(OrganizationId Organization, long Seq)> _started = Channel.CreateUnbounded<(OrganizationId, long)>();
     private readonly ConcurrentDictionary<(OrganizationId, long), TaskCompletionSource<ChannelMessageRecord?>> _reads = new();
     private readonly Guid _conversation = Guid.CreateVersion7();
@@ -225,7 +225,7 @@ public sealed class OmnichannelEventRelayParallelTests
             _markers,
             Substitute.For<IInboxStore>(),
             Substitute.For<IContactRealtimeNotifier>(),
-            _log, Substitute.For<IOmniPollActionStore>(),
+            _log, Substitute.For<IChannelPollActionStore>(),
             new FakeTimeProvider());
         return new RunningRelay(relay, listening.Task, _reads);
     }

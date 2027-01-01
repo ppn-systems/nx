@@ -245,7 +245,7 @@ public sealed class OmnichannelClaimRecoveryStoreIntegrationTests : IAsyncLifeti
         Seeded s = await this.SeedConversationAsync("actions").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAndClaimAsync(s).ConfigureAwait(true);
         await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
-        EnqueueActionResult react = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueReactionResult react = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true);
         _ = Assert.Single(claimed);
         Assert.True(await _stores.OutboundJobs.MarkOutboundSendStartedAsync(s.Organization, react.JobId).ConfigureAwait(true));

@@ -303,14 +303,14 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
 
     [Fact]
     public async Task GetActionDispatch_OtherOrganization_ReturnsNull()
-        => Assert.Null(await _stores.MessageActions.GetActionDispatchAsync(_organizationB, _job).ConfigureAwait(true));
+        => Assert.Null(await _stores.MessageActions.GetReactionDispatchAsync(_organizationB, _job).ConfigureAwait(true));
 
     [Fact]
     public async Task EnqueueReaction_OtherOrganizationMessage_ReturnsNullAndEnqueuesNothing()
     {
         long before = await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_outbound_job;").ConfigureAwait(true);
 
-        EnqueueActionResult? result = await _stores.MessageActions.EnqueueReactionAsync(_organizationB, _conversation, _message, MemberId.NewVersion7(), Reaction.Like, DateTimeOffset.UtcNow).ConfigureAwait(true);
+        EnqueueReactionResult? result = await _stores.MessageActions.EnqueueReactionAsync(_organizationB, _conversation, _message, MemberId.NewVersion7(), Reaction.Like, DateTimeOffset.UtcNow).ConfigureAwait(true);
 
         Assert.Null(result);
         Assert.Equal(before, await _harness.AdminScalarAsync<long>("SELECT count(*) FROM omni_outbound_job;").ConfigureAwait(true));

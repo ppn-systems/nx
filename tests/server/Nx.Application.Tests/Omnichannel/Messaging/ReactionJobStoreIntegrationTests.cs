@@ -24,7 +24,7 @@ namespace Nx.Application.Tests.Omnichannel.Messaging;
 
 /// <summary>The store operations behind quote, recall, reactions and cli ids (real PostgreSQL, forced RLS).</summary>
 [Trait("Category", "Integration")]
-public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifetime
+public sealed class ReactionJobStoreIntegrationTests : IAsyncLifetime
 {
     private readonly PostgresTestDatabase _postgres = new();
 
@@ -173,11 +173,11 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAsync(s, null).ConfigureAwait(true);
         await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
 
-        EnqueueActionResult first = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueReactionResult first = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
         Assert.True(first.Created);
         Assert.Null(await _stores.MessageActions.EnqueueReactionAsync(s.Organization, Guid.CreateVersion7(), reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true));
 
-        ActionDispatch action = (await _stores.MessageActions.GetActionDispatchAsync(s.Organization, first.JobId).ConfigureAwait(true))!;
+        ReactionDispatch action = (await _stores.MessageActions.GetReactionDispatchAsync(s.Organization, first.JobId).ConfigureAwait(true))!;
         Assert.Equal("prov-out-1", action.ProviderMessageId);
         Assert.Equal("cli-out-1", action.ProviderCliMessageId);
         Assert.Equal(reply.MessageId, action.MessageId);
@@ -185,7 +185,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         // The send job lookup is unaffected by the reaction job on the same message.
         Assert.Equal(sendJob.Id, (await _stores.OutboundMessages.AppendOutboundMessageAsync(s.Organization, s.ConversationId, (await _stores.Messages.GetMessageAsync(s.Organization, reply.MessageId).ConfigureAwait(true))!.ClientMessageId!.Value, MemberId.NewVersion7(), "x", null, null, false, []).ConfigureAwait(true))!.Value.JobId);
 
-        await _stores.MessageActions.CompleteActionJobAsync(s.Organization, first.JobId).ConfigureAwait(true);
+        await _stores.MessageActions.CompleteReactionJobAsync(s.Organization, first.JobId).ConfigureAwait(true);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
         Seeded s = await this.SeedConversationAsync("failreact").ConfigureAwait(true);
         (AppendOutboundResult reply, OutboundJobRecord sendJob) = await this.ReplyAsync(s, null).ConfigureAwait(true);
         await _stores!.OutboundJobs.CompleteOutboundJobAsync(s.Organization, sendJob.Id, "prov-out-1", "cli-out-1").ConfigureAwait(true);
-        EnqueueActionResult reaction = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueReactionResult reaction = (await _stores.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, reply.MessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
 
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true);
         _ = Assert.Single(claimed, j => j.Id == reaction.JobId);
@@ -210,7 +210,7 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     public async Task ClaimedReactionJob_CarriesItsKindAndItsReaction()
     {
         Seeded s = await this.SeedConversationAsync("claimreact").ConfigureAwait(true);
-        EnqueueActionResult queued = (await _stores!.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, s.InboundMessageId, MemberId.NewVersion7(), Reaction.Wow, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        EnqueueReactionResult queued = (await _stores!.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, s.InboundMessageId, MemberId.NewVersion7(), Reaction.Wow, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
 
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true);
 
@@ -223,8 +223,8 @@ public sealed class OmnichannelMessageActionStoreIntegrationTests : IAsyncLifeti
     public async Task ReactionUpdate_FiresDeliveryNotify_AndANoOpDoesNot()
     {
         Seeded s = await this.SeedConversationAsync("react").ConfigureAwait(true);
-        EnqueueActionResult job = (await _stores!.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, s.InboundMessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
-        ActionDispatch action = (await _stores.MessageActions.GetActionDispatchAsync(s.Organization, job.JobId).ConfigureAwait(true))!;
+        EnqueueReactionResult job = (await _stores!.MessageActions.EnqueueReactionAsync(s.Organization, s.ConversationId, s.InboundMessageId, MemberId.NewVersion7(), Reaction.Heart, DateTimeOffset.UtcNow).ConfigureAwait(true))!.Value;
+        ReactionDispatch action = (await _stores.MessageActions.GetReactionDispatchAsync(s.Organization, job.JobId).ConfigureAwait(true))!;
         Assert.Equal(Reaction.Heart, action.Reaction);
 
         NpgsqlConnection listener = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);

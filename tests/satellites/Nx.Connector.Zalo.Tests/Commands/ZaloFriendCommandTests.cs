@@ -715,7 +715,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
         return new ZaloCommandProcessor(
             Substitute.For<IChannelAccountStore>(),
             _commands,
-            Substitute.For<IMessageStateStore>(),
+            Substitute.For<IChannelMessageStateStore>(),
             Substitute.For<IZaloClientFactory>(),
             _api,
             _protector,

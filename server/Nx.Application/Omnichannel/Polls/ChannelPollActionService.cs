@@ -35,9 +35,9 @@ namespace Nx.Application.Omnichannel.Polls;
 /// </summary>
 public sealed class ChannelPollActionService : IChannelPollActionService
 {
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
-    private readonly IOmniPollActionStore _actions;
+    private readonly IChannelPollActionStore _actions;
     private readonly IIdentityAuditWriter _audit;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelPollSettings _settings;
@@ -45,9 +45,9 @@ public sealed class ChannelPollActionService : IChannelPollActionService
 
     /// <summary>Initializes a new <see cref="ChannelPollActionService"/>.</summary>
     public ChannelPollActionService(
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IChannelAccountStore accounts,
-        IOmniPollActionStore actions,
+        IChannelPollActionStore actions,
         IIdentityAuditWriter audit,
         CallerAccessGuard guard,
         ChannelPollSettings settings,

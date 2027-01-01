@@ -25,8 +25,8 @@ internal sealed class ZaloOutboundSender
 
     public ZaloOutboundSender(
         IOutboundJobStore jobs,
-        IMessageActionStore actions,
-        IMessageStateStore states,
+        IReactionJobStore actions,
+        IChannelMessageStateStore states,
         IChannelAccountStore accounts,
         IMediaObjectStore media,
         IZaloSessionProvider sessions,

@@ -43,7 +43,7 @@ public sealed class InboundEventProcessorTests
     private readonly IInboundMessageStore _inboundMessages = Substitute.For<IInboundMessageStore>();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IConversationStore _conversations = Substitute.For<IConversationStore>();
-    private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
+    private readonly IChannelMessageStore _messages = Substitute.For<IChannelMessageStore>();
     // One substitute for both notifiers, so that "no call" assertions cover both.
     private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IContactRealtimeNotifier>();
 

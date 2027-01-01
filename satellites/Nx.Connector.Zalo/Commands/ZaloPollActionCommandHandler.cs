@@ -34,8 +34,8 @@ namespace Nx.Connector.Zalo.Commands;
 /// </summary>
 internal sealed class ZaloPollActionCommandHandler
 {
-    private readonly IOmniPollStore _polls;
-    private readonly IOmniPollActionStore _actions;
+    private readonly IChannelPollStore _polls;
+    private readonly IChannelPollActionStore _actions;
     private readonly ZaloCommandResultWriter _results;
     private readonly IZaloSessionApi _api;
     private readonly IZaloSessionProvider? _sessions;
@@ -47,8 +47,8 @@ internal sealed class ZaloPollActionCommandHandler
 
     public ZaloPollActionCommandHandler(
         IConnectorCommandStore commands,
-        IOmniPollStore polls,
-        IOmniPollActionStore actions,
+        IChannelPollStore polls,
+        IChannelPollActionStore actions,
         IZaloSessionApi api,
         IZaloSessionProvider? sessions,
         ZaloMarkerAccountThrottle throttle,
