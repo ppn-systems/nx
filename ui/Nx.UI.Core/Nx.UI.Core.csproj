@@ -17,5 +17,6 @@
     </ItemGroup>
 
     <Import Project="..\..\brands\Brand.targets" />
+    <Import Project="LocalizationStrings.targets" />
 
 </Project>
