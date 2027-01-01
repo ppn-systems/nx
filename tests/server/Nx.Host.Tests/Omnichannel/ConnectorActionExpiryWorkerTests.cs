@@ -74,6 +74,32 @@ public sealed class ConnectorActionExpiryWorkerTests
         Assert.Contains("Action=poll_action", Assert.Single(_logger.Entries), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Run_PassesAtStart_AndThenEveryInterval()
+    {
+        using CancellationTokenSource stop = new();
+
+        Task run = this.Create().RunAsync(stop.Token);
+
+        _ = await _pollActions.Received(1).ExpireAsync(s_first, null, Arg.Any<DateTimeOffset>(), _time.GetUtcNow(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _pollActions.ClearReceivedCalls();
+        _time.Advance(TimeSpan.FromSeconds(14));
+        Assert.Empty(_pollActions.ReceivedCalls());
+
+        TaskCompletionSource secondPass = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = _pollActions.ExpireAsync(s_second, Arg.Any<Guid?>(), Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _ = secondPass.TrySetResult();
+                return Task.FromResult(0);
+            });
+        _time.Advance(TimeSpan.FromSeconds(1));
+        await secondPass.Task.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        await stop.CancelAsync().ConfigureAwait(true);
+        await run.ConfigureAwait(true);
+    }
+
     private ConnectorActionExpiryWorker Create()
         => new(
             static _ => Task.FromResult<IReadOnlyList<OrganizationId>>([s_first, s_second]),

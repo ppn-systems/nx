@@ -27,22 +27,7 @@ internal sealed class ConnectorActionExpiryWorker(
     TimeSpan interval,
     ILogger logger)
 {
-    // Its own timer, because OrganizationLoop.RunAsync has a fixed interval.
-    public async Task RunAsync(CancellationToken ct)
-    {
-        try
-        {
-            using PeriodicTimer timer = new(interval, time);
-            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
-            {
-                await this.RunPassAsync(ct).ConfigureAwait(false);
-            }
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Shutdown requested.
-        }
-    }
+    public Task RunAsync(CancellationToken ct) => OrganizationLoop.RunAsync(time, interval, this.RunPassAsync, ct);
 
     internal Task RunPassAsync(CancellationToken ct)
         => OrganizationLoop.PassAsync(listOrganizations, this.ExpireAsync, logger.ConnectorActionPassFailed, ct);
