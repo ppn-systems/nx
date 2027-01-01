@@ -27,6 +27,7 @@ public sealed partial class StaffRecordHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead)]
     public ValueTask HandleCountStaffRemindersAsync(IPacketContext<CountStaffReminders> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -46,6 +47,7 @@ public sealed partial class StaffRecordHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(60, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead)]
     public ValueTask HandleListStaffRemindersAsync(IPacketContext<ListStaffReminders> context)
     {
         ArgumentNullException.ThrowIfNull(context);

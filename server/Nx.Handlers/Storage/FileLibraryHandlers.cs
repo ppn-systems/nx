@@ -11,7 +11,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Storage;
@@ -42,6 +44,7 @@ public sealed class FileLibraryHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission] on the typed replies: a denial there is answered with MutationResult; FileLibraryService
     // enforces compliance.file.read and answers with the typed reply.
+    [PermissionCheckedByService(Permissions.ComplianceFileRead)]
     public ValueTask HandleListLibraryFilesAsync(IPacketContext<ListLibraryFiles> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -61,6 +64,7 @@ public sealed class FileLibraryHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(1, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.ComplianceFileRead)]
     public ValueTask HandleRequestLibraryFiguresAsync(IPacketContext<RequestLibraryFigures> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -80,6 +84,7 @@ public sealed class FileLibraryHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(2, 5)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.ComplianceFileRead)]
     public ValueTask HandleRequestLibraryLinksAsync(IPacketContext<RequestLibraryLinks> context)
     {
         ArgumentNullException.ThrowIfNull(context);

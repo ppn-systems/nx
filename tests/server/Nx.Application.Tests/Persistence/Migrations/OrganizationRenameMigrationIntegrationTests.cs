@@ -92,8 +92,17 @@ public sealed class OrganizationRenameMigrationIntegrationTests : IAsyncLifetime
         Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM pg_indexes WHERE schemaname = 'public' AND indexname ~ '(^|_)org(_|$)'").ConfigureAwait(true));
         // contype 'n' is left out: PostgreSQL 18 names these NOT NULL rows itself, no script writes such a name.
         Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace WHERE n.nspname = 'public' AND c.contype <> 'n' AND c.conname ~ '(^|_)org(_|$)'").ConfigureAwait(true));
+        // Every tenant table has its isolation policy: one for each table with organization_id and forced row security.
+        long tenantTables = await this.ScalarAsync(
+            """
+            SELECT count(*) FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'organization_id' AND NOT a.attisdropped
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND c.relforcerowsecurity
+            """).ConfigureAwait(true);
+        Assert.True(tenantTables > 0, "No tenant table found.");
         Assert.Equal(
-            73L, // includes omni_friend_invite (migration 0068), omni_poll_action (migration 0067), omni_poll (migration 0066), staff_record_reminder (migration 0065), staff_record_file (migration 0063), omni_deal_pipeline and omni_deal_pipeline_member (migration 0061), staff_record and its six tables (migration 0062), omni_follow_up (migration 0056), omni_deal tables (migration 0055), local_data_key_share (migration 0052), poll and poll_vote (migration 0049), announcement and announcement_receipt (migration 0042), omni_answered_wait and omni_care_count (migration 0038), omni_egress_proxy (migration 0036), omni_change_counter and omni_message_change (migration 0033), omni_channel_friend_request (migration 0026), omni_conversation_marker and omni_conversation_marker_push (migration 0027), omni_message_mention (migration 0029)
+            tenantTables,
             await this.ScalarAsync("SELECT count(*) FROM pg_policies WHERE policyname LIKE 'nx\\_%\\_organization\\_isolation'").ConfigureAwait(true));
         Assert.Equal(
             2L,
