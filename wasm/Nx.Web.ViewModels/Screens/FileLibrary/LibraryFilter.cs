@@ -24,18 +24,11 @@ public sealed record LibraryFilter
         (LibraryPlace.Unused, "unused"),
     ];
 
-    // The list is narrowed to one sender or one place at most: one pair says which, so that two cannot stand together.
-    private Narrow _narrow;
-    private Guid _id;
-
-    private enum Narrow
-    {
-        None,
-        Sender,
-        Room,
-        Conversation,
-        Contact,
-    }
+    // A member and a room narrow the list together; a customer conversation or a contact stands alone.
+    private readonly Guid _sender;
+    private readonly Guid _room;
+    private readonly Guid _conversation;
+    private readonly Guid _contact;
 
     /// <summary>The kind of file, or any.</summary>
     public LibraryFileKind Kind { get; init; }
@@ -55,34 +48,60 @@ public sealed record LibraryFilter
     /// <summary>At least this many MB; 0 for any size.</summary>
     public int MinMegabytes { get; init; }
 
-    /// <summary>Only files of this member. Setting it drops the room, the conversation and the contact.</summary>
+    /// <summary>Only files of this member, in the chosen room if there is one. It drops the conversation and the contact.</summary>
     public Guid SenderId
     {
-        get => this.Held(Narrow.Sender);
-        init => this.Hold(Narrow.Sender, value);
+        get => _sender;
+        init
+        {
+            _sender = value;
+            if (value != Guid.Empty)
+            {
+                _conversation = _contact = Guid.Empty;
+            }
+        }
     }
 
-    /// <summary>Only files of this room. Setting it drops the member, the conversation and the contact.</summary>
+    /// <summary>Only files of this room, of the chosen member if there is one. It drops the conversation and the contact.</summary>
     public Guid RoomId
     {
-        get => this.Held(Narrow.Room);
-        init => this.Hold(Narrow.Room, value);
+        get => _room;
+        init
+        {
+            _room = value;
+            if (value != Guid.Empty)
+            {
+                _conversation = _contact = Guid.Empty;
+            }
+        }
     }
 
-    /// <summary>Only files of this customer conversation. Setting it drops the member, the room and the contact.</summary>
+    /// <summary>Only files of this customer conversation. It drops the member, the room and the contact.</summary>
     public Guid ConversationId
     {
-        get => this.Held(Narrow.Conversation);
-        init => this.Hold(Narrow.Conversation, value);
+        get => _conversation;
+        init
+        {
+            _conversation = value;
+            if (value != Guid.Empty)
+            {
+                _sender = _room = _contact = Guid.Empty;
+            }
+        }
     }
 
-    /// <summary>
-    /// Only what this contact sent in direct conversations. Setting it drops the member, the room and the conversation.
-    /// </summary>
+    /// <summary>Only what this contact sent in direct conversations. It drops the member, the room and the conversation.</summary>
     public Guid ContactId
     {
-        get => this.Held(Narrow.Contact);
-        init => this.Hold(Narrow.Contact, value);
+        get => _contact;
+        init
+        {
+            _contact = value;
+            if (value != Guid.Empty)
+            {
+                _sender = _room = _conversation = Guid.Empty;
+            }
+        }
     }
 
     /// <summary>Whether the first day is after the last.</summary>
@@ -95,7 +114,8 @@ public sealed record LibraryFilter
     public int Count
         => (this.Kind != LibraryFileKind.Any ? 1 : 0) + (this.Place != LibraryPlace.Any ? 1 : 0)
             + (this.Sort != LibrarySort.Newest ? 1 : 0) + (this.From is not null ? 1 : 0) + (this.To is not null ? 1 : 0)
-            + (this.MinMegabytes > 0 ? 1 : 0) + (_narrow != Narrow.None ? 1 : 0);
+            + (this.MinMegabytes > 0 ? 1 : 0) + (this.SenderId != Guid.Empty ? 1 : 0) + (this.RoomId != Guid.Empty ? 1 : 0)
+            + (this.ConversationId != Guid.Empty ? 1 : 0) + (this.ContactId != Guid.Empty ? 1 : 0);
 
     /// <summary>
     /// This filter narrowed to a row of the figures' senders, or null for a row that names nobody. A contact narrows to what
@@ -123,7 +143,10 @@ public sealed record LibraryFilter
             : null;
     }
 
-    /// <summary>Reads the filter from the page's address; what it does not know is left out.</summary>
+    /// <summary>
+    /// Reads the filter from the page's address; what it does not know is left out. Of ids that exclude each other, the one
+    /// that stands later in the address wins.
+    /// </summary>
     public static LibraryFilter FromAddress(string address)
     {
         ArgumentNullException.ThrowIfNull(address);
@@ -240,21 +263,6 @@ public sealed record LibraryFilter
     }
 
     private static Guid Id(string text) => Guid.TryParse(text, out Guid id) ? id : Guid.Empty;
-
-    private Guid Held(Narrow by) => _narrow == by ? _id : Guid.Empty;
-
-    // An empty id takes away only its own narrowing.
-    private void Hold(Narrow by, Guid id)
-    {
-        if (id != Guid.Empty)
-        {
-            (_narrow, _id) = (by, id);
-        }
-        else if (_narrow == by)
-        {
-            (_narrow, _id) = (Narrow.None, Guid.Empty);
-        }
-    }
 
     private static long StartOf(DateOnly day, TimeZoneInfo zone)
     {

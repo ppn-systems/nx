@@ -472,6 +472,31 @@ public sealed class FileLibraryPageTests : CrmHarness
         Guid Only(string which) => which == word ? id : Guid.Empty;
     }
 
+    [Theory]
+    [InlineData("act-sender", "act-place")]
+    [InlineData("act-place", "act-sender")]
+    public async Task AMemberAndAChannel_AreChosenTogether_EachWithItsChip(string first, string second)
+    {
+        Guid member = Guid.CreateVersion7();
+        Guid room = Guid.CreateVersion7();
+        _first = [LibraryData.File()];
+        DomRenderer page = await this.OpenAsync(
+            [Right],
+            figures: LibraryData.Figures(
+                [new LibrarySenderSnapshot(member, Sender, false, false, false, 1, 1)],
+                [new LibraryPlaceSnapshot(room, LibraryPlace.Channel, Room, false, false, false, 1, 1)])).ConfigureAwait(true);
+
+        foreach (string rows in new[] { first, second })
+        {
+            await page.ClickAsync((await page.NodesAsync().ConfigureAwait(true)).First(n => n.HasClass(rows))).ConfigureAwait(true);
+        }
+
+        Assert.EndsWith($"/files?sender={member:D}&room={room:D}", this.Navigation.Uri, StringComparison.Ordinal);
+        Assert.Equal((member, room), (_queries[^1].SenderMemberId, _queries[^1].RoomId));
+        Assert.StartsWith(Sender, (await page.ByIdAsync("files-chip-sender").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.StartsWith(Room, (await page.ByIdAsync("files-chip-room").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task APlaceOrSenderTheListCannotBeNarrowedTo_IsNotPressable()
     {

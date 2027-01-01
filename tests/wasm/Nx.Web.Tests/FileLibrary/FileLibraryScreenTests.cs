@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -34,63 +35,59 @@ public sealed class FileLibraryScreenTests
             To = new DateOnly(2026, 3, 10),
             MinMegabytes = 5,
             SenderId = Guid.CreateVersion7(),
+            RoomId = Guid.CreateVersion7(),
         };
 
         string address = filter.ToAddress();
 
         Assert.StartsWith("files?kind=document&where=customers&sort=biggest&from=2026-03-01&to=2026-03-10&min=5&sender=", address, StringComparison.Ordinal);
         Assert.Equal(filter, LibraryFilter.FromAddress(address));
-        Assert.Equal(7, filter.Count);
+        Assert.Equal(8, filter.Count);
         Assert.Equal("files", new LibraryFilter().ToAddress());
         Assert.Equal(new LibraryFilter(), LibraryFilter.FromAddress("files?kind=nope&from=yesterday&sender=Minh&other"));
     }
 
+    // What is set, in order, and what stands then.
     [Theory]
-    [InlineData("sender")]
-    [InlineData("room")]
-    [InlineData("conversation")]
-    [InlineData("contact")]
-    public void OfTheFourPlaceAndSenderFilters_OnlyTheOneSetLastStands(string last)
+    [InlineData("sender,room", "sender,room")]
+    [InlineData("room,sender", "sender,room")]
+    [InlineData("sender,room,conversation", "conversation")]
+    [InlineData("sender,room,contact", "contact")]
+    [InlineData("conversation,contact", "contact")]
+    [InlineData("contact,conversation", "conversation")]
+    [InlineData("conversation,sender", "sender")]
+    [InlineData("contact,room", "room")]
+    [InlineData("contact,sender,room", "sender,room")]
+    public void AMemberAndARoomStandTogether_AConversationOrAContactStandsAlone(string set, string stands)
     {
-        Guid id = Guid.CreateVersion7();
-        LibraryFilter all = new()
-        {
-            SenderId = Guid.CreateVersion7(),
-            RoomId = Guid.CreateVersion7(),
-            ConversationId = Guid.CreateVersion7(),
-            ContactId = Guid.CreateVersion7(),
-        };
+        ArgumentNullException.ThrowIfNull(set);
+        ArgumentNullException.ThrowIfNull(stands);
+        string[] names = ["sender", "room", "conversation", "contact"];
+        Guid[] ids = [.. names.Select(static _ => Guid.CreateVersion7())];
 
-        LibraryFilter filter = last switch
-        {
-            "sender" => all with { SenderId = id },
-            "room" => all with { RoomId = id },
-            "conversation" => all with { ConversationId = id },
-            _ => all with { ContactId = id },
-        };
+        // The same order in an address typed by hand: the later of two that exclude each other wins.
+        LibraryFilter filter = LibraryFilter.FromAddress(
+            "files?" + string.Join('&', set.Split(',').Select(name => name + "=" + Id(name).ToString("D"))));
 
+        Guid[] expected = [.. names.Select(name => stands.Split(',').Contains(name) ? Id(name) : Guid.Empty)];
         LibraryQuery query = filter.ToQuery(TimeZoneInfo.Utc, null);
-        Assert.Equal(
-            (Only("sender"), Only("room"), Only("conversation"), Only("contact")),
-            (query.SenderMemberId, query.RoomId, query.ConversationId, query.SenderContactId));
-        Assert.Equal("files?" + last + "=" + id.ToString("D"), filter.ToAddress());
+        Guid[] asked = [query.SenderMemberId, query.RoomId, query.ConversationId, query.SenderContactId];
+        Assert.Equal(expected.AsEnumerable(), asked);
+        Assert.Equal("files?" + string.Join('&', stands.Split(',').Select(name => name + "=" + Id(name).ToString("D"))), filter.ToAddress());
         Assert.Equal(filter, LibraryFilter.FromAddress(filter.ToAddress()));
-        Assert.Equal(1, filter.Count);
-        // Taking away another one leaves it; taking away itself leaves nothing.
-        Assert.Equal(filter, last == "room" ? filter with { SenderId = Guid.Empty } : filter with { RoomId = Guid.Empty });
+        Assert.Equal(stands.Split(',').Length, filter.Count);
 
-        Guid Only(string which) => which == last ? id : Guid.Empty;
+        Guid Id(string name) => ids[Array.IndexOf(names, name)];
     }
 
     [Fact]
-    public void AnAddressWithTwoOfThem_KeepsOne()
+    public void TakingOneAway_LeavesTheOthers()
     {
-        Guid first = Guid.CreateVersion7();
-        Guid second = Guid.CreateVersion7();
+        LibraryFilter both = new() { SenderId = Guid.CreateVersion7(), RoomId = Guid.CreateVersion7() };
 
-        LibraryFilter filter = LibraryFilter.FromAddress($"files?room={first:D}&contact={second:D}");
-
-        Assert.Equal(new LibraryFilter { ContactId = second }, filter);
+        Assert.Equal(new LibraryFilter { RoomId = both.RoomId }, both with { SenderId = Guid.Empty });
+        Assert.Equal(new LibraryFilter { SenderId = both.SenderId }, both with { RoomId = Guid.Empty });
+        Assert.Equal(both, both with { ConversationId = Guid.Empty, ContactId = Guid.Empty });
     }
 
     [Fact]
