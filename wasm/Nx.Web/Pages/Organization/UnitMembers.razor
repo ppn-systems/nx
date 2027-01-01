@@ -1,7 +1,9 @@
 @page "/units/{UnitId:guid}"
 @inherits ReconnectingPage
 @inject ToastService Toasts
+@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
+@using Microsoft.AspNetCore.Components.Routing
 
 <a class="back-link" href="units">@L["UnitMembers_Back"]</a>
 <div class="page-header">
@@ -19,7 +21,7 @@
         <div class="field field--search">
             <label class="field__label visually-hidden" for="unit-members-filter">@L["Members_Filter"]</label>
             <div class="search">
-                <input id="unit-members-filter" type="search" placeholder="@L["Members_Filter"]" @bind="_screen.Query" @bind:event="oninput" />
+                <input id="unit-members-filter" type="search" placeholder="@L["Members_Filter"]" @bind="_screen.Query" @bind:event="oninput" @bind:after="Restart" />
             </div>
         </div>
     </Search>
@@ -44,14 +46,18 @@ else
         <p class="notice notice--info" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_Saved"].Value, result.Added, result.Removed)</p>
     }
 
+    IReadOnlyList<MemberRow> assigned = _screen.Assigned;
+    // Removing, saving or a search can leave the page past the end: the last page with rows is shown.
+    int memberPage = _members.Fit(assigned.Count);
+
     <h2 class="section-title">@L["UnitMembers_Assigned"]</h2>
     <div class="table-wrap">
         <table class="grid" id="unit-members-assigned">
             <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr></thead>
             <tbody>
-                @foreach (var m in _screen.Assigned)
+                @foreach (var m in assigned.Skip(_members.Skip).Take(_members.Size))
                 {
-                    <tr>
+                    <tr @key="m.MemberId">
                         <td class="cell-name">@Name(m)</td>
                         <td data-label="@L["Members_Email"]">@m.Email</td>
                         <td class="actions">
@@ -64,24 +70,33 @@ else
                 }
             </tbody>
         </table>
-        <ListState IsEmpty="_screen.Assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]"
-                   IsFiltered="_screen.Query.Trim().Length > 0" OnClear="() => _screen.Query = string.Empty" />
+        <ListState IsEmpty="assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]"
+                   IsFiltered="FreeText" OnClear="ClearSearch" />
+        <Pager Form="Pager.Kind.Numbers" ListId="unit-members-assigned" Page="memberPage" Size="_members.Size" Total="assigned.Count"
+               One="@L["Noun_Person"]" Many="@L["Noun_People"]" Href="@(FreeText ? null : page => _members.Write(Address, page: page))"
+               PageChanged="TurnMembers" SizeChanged="ResizeMembers" />
     </div>
     @if (_screen.HasUnreadNames)
     {
-        <button id="unit-members-names" type="button" class="@("btn btn--secondary btn--sm" + (_screen.IsNaming ? " is-loading" : string.Empty))" disabled="@_screen.IsNaming" @onclick="() => _screen.LoadMoreNamesAsync()">@L["UnitMembers_LoadNames"]</button>
+        <Pager ButtonId="unit-members-names" ButtonClass="btn--sm" MoreText="@L["UnitMembers_LoadNames"]" IsLoading="_screen.IsNaming" OnMore="() => _screen.LoadMoreNamesAsync()" />
     }
 
     @if (_screen.CanSearch)
     {
+        IReadOnlyList<MemberRow> candidates = _screen.Candidates;
+        // Numbers only where the browser holds everybody; what a search found is drawn a part at a time.
+        bool numbered = _screen.Search is null;
+        int candidatePage = numbered ? _candidates.Fit(candidates.Count) : 1;
+        IEnumerable<MemberRow> drawn = numbered ? candidates.Skip(_candidates.Skip).Take(_candidates.Size) : candidates.Take(_drawn);
+
         <h2 class="section-title">@L["UnitMembers_Add"]</h2>
         <div class="table-wrap">
             <table class="grid" id="unit-members-candidates">
                 <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr></thead>
                 <tbody>
-                    @foreach (var m in _screen.Candidates)
+                    @foreach (var m in drawn)
                     {
-                        <tr>
+                        <tr @key="m.MemberId">
                             <td class="cell-name">@Name(m)</td>
                             <td data-label="@L["Members_Email"]">@m.Email</td>
                             <td class="actions">
@@ -92,11 +107,25 @@ else
                 </tbody>
             </table>
             <ListState IsEmpty="_screen.ShowsCandidatesEmpty" EmptyText="@L[_screen.CandidatesEmptyKey]"
-                       IsFiltered="_screen.Query.Trim().Length > 0" OnClear="() => _screen.Query = string.Empty" />
+                       IsFiltered="FreeText" OnClear="ClearSearch" />
+            @if (numbered)
+            {
+                <Pager Form="Pager.Kind.Numbers" ListId="unit-members-candidates" Page="candidatePage" Size="_candidates.Size" Total="candidates.Count"
+                       One="@L["Noun_Person"]" Many="@L["Noun_People"]" PageChanged="_candidates.Turn" SizeChanged="_candidates.Resize" />
+            }
         </div>
         @if (_screen.Search is { } search)
         {
-            <MemberSearchStatus Search="search" />
+            bool undrawn = candidates.Count > _drawn;
+            if (undrawn)
+            {
+                <Pager ButtonId="unit-members-more" MoreText="@L["Members_ShowMore"]" OnMore="() => _drawn += PageState.DefaultSize" />
+            }
+            @* The server's next part waits until what is here is drawn. *@
+            if (!undrawn || search.IsLoading || search.ErrorKey is not null)
+            {
+                <MemberSearchStatus Search="search" />
+            }
         }
     }
 }
@@ -106,6 +135,11 @@ else
     public Guid UnitId { get; set; }
 
     private OrganizationUnitMembersScreen _screen = default!;
+
+    // The members' page stands in the address; the people to add keep theirs here.
+    private readonly PageState _members = new();
+    private readonly PageState _candidates = new();
+    private int _drawn = PageState.DefaultSize;
 
     private string Name(MemberRow member) => member.DisplayName.Length > 0 ? member.DisplayName : L["UnitMembers_Unnamed"].Value;
 
@@ -121,7 +155,59 @@ else
             () => Session.Members,
             Session.Can);
         _screen.Changed += OnScreenChanged;
+        _members.Read(Address);
+        Nav.LocationChanged += OnLocationChanged;
         await _screen.LoadAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        // The address says the page shown, also after a page past the end was left. Before the lists are there
+        // nothing is known about the end.
+        if (_screen.HasLoaded && !_screen.IsLoading && IsHere(Address) && _members.Write(Address, FreeText) is { } wanted && wanted != Address)
+        {
+            Nav.NavigateTo(wanted, replace: true);
+        }
+    }
+
+    private string Address => Nav.ToBaseRelativePath(Nav.Uri);
+
+    private bool FreeText => _screen.Query.Trim().Length > 0;
+
+    private bool IsHere(string address)
+        => string.Equals(address.Split('?', '#')[0].TrimEnd('/'), "units/" + UnitId.ToString(), StringComparison.OrdinalIgnoreCase);
+
+    // Only the page changes: the unit is not loaded again, so the draft stays.
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        string address = Nav.ToBaseRelativePath(e.Location);
+        if (IsHere(address))
+        {
+            _members.Read(address, FreeText);
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void TurnMembers(int page)
+    {
+        _members.Turn(page);
+        Nav.NavigateTo(_members.Write(Address, FreeText));
+    }
+
+    private void ResizeMembers(int size) => _members.Resize(size);
+
+    private void Restart()
+    {
+        _members.Restart();
+        _candidates.Restart();
+        _drawn = PageState.DefaultSize;
+    }
+
+    private void ClearSearch()
+    {
+        _screen.Query = string.Empty;
+        Restart();
     }
 
     protected override string BusyKey => "unit-members";
@@ -143,6 +229,7 @@ else
     {
         if (disposing)
         {
+            Nav.LocationChanged -= OnLocationChanged;
             _screen.Changed -= OnScreenChanged;
             _screen.Dispose();
         }
