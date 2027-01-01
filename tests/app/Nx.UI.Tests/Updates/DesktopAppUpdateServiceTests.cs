@@ -755,6 +755,35 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SubscriberThatThrowsWhenADownloadStarts_LeavesItFailedAndNotDownloading()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _service.SnapshotChanged += ThrowOnDownloading;
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.DownloadUpdateAsync(CancellationToken.None)).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.Failed, _service.Current.Status);
+        Assert.Equal("subscriber", _service.Current.ErrorMessage);
+        Assert.Empty(_channel.ArchiveRequests);
+
+        // The button that checks is back, and the next press downloads.
+        _service.SnapshotChanged -= ThrowOnDownloading;
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+
+        static void ThrowOnDownloading(AppUpdateSnapshot snapshot)
+        {
+            if (snapshot.Status == AppUpdateStatus.Downloading)
+            {
+                throw new InvalidOperationException("subscriber");
+            }
+        }
+    }
+
+    [Fact]
     public void Change_RunsUnderTheLockSoThatNothingComesBetweenReadingAndSetting()
     {
         ProbeService service = new(_client);

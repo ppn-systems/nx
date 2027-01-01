@@ -15,7 +15,7 @@ public enum AppUpdateStatus
     /// <summary>The installed client matches or exceeds the latest published release.</summary>
     UpToDate = 2,
 
-    /// <summary>A newer release is available to download or open.</summary>
+    /// <summary>A newer release is out.</summary>
     Available = 3,
 
     /// <summary>Downloading and verifying the update package.</summary>
