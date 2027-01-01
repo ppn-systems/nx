@@ -445,7 +445,7 @@
   <data name="Audit_Target" xml:space="preserve"><value>Affected member</value></data>
   <data name="Audit_From" xml:space="preserve"><value>From</value></data>
   <data name="Audit_To" xml:space="preserve"><value>To</value></data>
-  <data name="Audit_Any" xml:space="preserve"><value>Any</value></data>
+  <data name="Audit_Any" xml:space="preserve"><value>Any action</value></data>
   <data name="Audit_Apply" xml:space="preserve"><value>Filter</value></data>
   <data name="Audit_Time" xml:space="preserve"><value>Time</value></data>
   <data name="Audit_What" xml:space="preserve"><value>What happened</value></data>

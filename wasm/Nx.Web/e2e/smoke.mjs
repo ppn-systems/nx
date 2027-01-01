@@ -1363,6 +1363,11 @@ const LAYOUT_PAGES = {
     storage: { tall: `${FRAME}; the use and the limit are figures before the first row` },
     audit: { tall: `${FRAME}, then the bar` },
     sessions: { tall: FRAME },
+    'quick-replies': { tall: `${FRAME}, then the sentence about replies and the bar` },
+    proxies: { tall: `${FRAME}, then the sentence about proxies` },
+    'data-requests': { tall: FRAME },
+    room: { tall: `${FRAME}, then the way back, the facts of the room and the field that adds a member` },
+    account: { tall: `${FRAME}; an account has the way back and its cards before its first table` },
     statistics: { tall: `${FRAME}, then the help, the bar and the figures` },
     tasks: { tall: `${FRAME}, then the heading of the first list` },
     'deal-stages': { tall: `${FRAME}, then the intro and the head of the pipeline` },
@@ -1378,7 +1383,8 @@ async function layoutShot(page, name, width) {
     if (!process.env.NX_SMOKE_SHOTS) { return; }
     const dir = `${process.env.NX_SMOKE_SHOTS}/layout`;
     mkdirSync(dir, { recursive: true });
-    const save = suffix => page.screenshot({ path: `${dir}/${name}-${width}${suffix}.png`, fullPage: true });
+    // A change of colours fades in; the picture waits for it.
+    const save = async suffix => { await sleep(400); await page.screenshot({ path: `${dir}/${name}-${width}${suffix}.png`, fullPage: true }); };
     await save('');
     if (name !== 'audit') { return; }
     await page.emulateMedia({ colorScheme: 'dark' });

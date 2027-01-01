@@ -445,7 +445,7 @@
   <data name="Audit_Target" xml:space="preserve"><value>Thành viên bị tác động</value></data>
   <data name="Audit_From" xml:space="preserve"><value>Từ ngày</value></data>
   <data name="Audit_To" xml:space="preserve"><value>Đến ngày</value></data>
-  <data name="Audit_Any" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Audit_Any" xml:space="preserve"><value>Mọi hành động</value></data>
   <data name="Audit_Apply" xml:space="preserve"><value>Lọc</value></data>
   <data name="Audit_Time" xml:space="preserve"><value>Thời gian</value></data>
   <data name="Audit_What" xml:space="preserve"><value>Nội dung</value></data>

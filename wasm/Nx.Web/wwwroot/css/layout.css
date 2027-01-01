@@ -91,7 +91,7 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
     .content { padding-top: var(--space-4); }
     /* The strip names the page: its title stays for the screen reader, and takes focus as before. */
     .content--named > .page-header > h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .content--named > .page-header:has(> h1:only-child) { margin: 0; }
+    .content--named > .page-header:has(> h1:only-child) { min-height: 0; margin: 0; }
     .content--named > .page-header > .page-header__actions { margin-left: auto; }
     /* The title and the add button share a line. */
     .page-header:has(> .page-header__actions > .btn--add:only-child) { flex-wrap: nowrap; align-items: flex-start; }

@@ -137,8 +137,8 @@ table.grid td :is(.badge, a, span) + .badge { margin-left: var(--space-2); }
     table.grid tbody tr + tr td { border-top: 0; }
     table.grid tbody tr:hover td { background: transparent; }
     table.grid tbody td:is(td, :first-child, :last-child) { padding: 0; }
-    table.grid td[data-label] { display: grid; grid-template-columns: minmax(96px, min(36%, 220px)) minmax(0, 1fr); column-gap: var(--space-3); margin-top: var(--space-1); overflow-wrap: anywhere; }
-    table.grid td[data-label]::before { content: attr(data-label); grid-column: 1; grid-row: 1; color: var(--text-secondary); font-size: var(--text-label); }
+    table.grid td[data-label] { display: grid; grid-template-columns: minmax(96px, min(42%, 220px)) minmax(0, 1fr); column-gap: var(--space-3); margin-top: var(--space-1); overflow-wrap: anywhere; }
+    table.grid td[data-label]::before { content: attr(data-label); grid-column: 1; grid-row: 1; color: var(--text-secondary); font-size: var(--text-label); white-space: normal; }
     table.grid td[data-label] > * { grid-column: 2; justify-self: start; min-width: 0; }
     table.grid td.cell-num { text-align: left; }
     /* A badge that says a whole sentence takes a second line rather than being cut at the card edge. */
@@ -169,6 +169,9 @@ table.grid td :is(.badge, a, span) + .badge { margin-left: var(--space-2); }
     .toolbar__quick { flex: 1 1 0; min-width: 0; }
     .toolbar__quick > * { flex: 1 1 0; min-width: 0; }
     .toolbar select { width: 100%; }
+    /* Buttons at the far end do not fit beside the search of a narrow phone: they take the line under it. */
+    .toolbar:has(> .toolbar__end > .btn) { flex-wrap: wrap; }
+    .toolbar:has(> .toolbar__end > .btn) > .field--search { flex-basis: 180px; }
     .filter-panel__phone { display: flex; flex-direction: column; gap: var(--space-3); margin-bottom: var(--space-4); }
     .filter-panel__phone select { width: 100%; }
     .menu.filter-panel { width: 100%; max-height: 85vh; padding-bottom: env(safe-area-inset-bottom); }
