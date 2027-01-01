@@ -91,6 +91,7 @@ public sealed class AnnouncementHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: OrganizationScopeMiddleware would answer with MutationResult; the service enforces
     // organization.announcement.manage and the reply carries Status = Forbidden.
+    [PermissionCheckedByService(Permissions.OrganizationAnnouncementManage)]
     public ValueTask HandleListAnnouncementsAsync(IPacketContext<ListAnnouncements> context)
     {
         ArgumentNullException.ThrowIfNull(context);

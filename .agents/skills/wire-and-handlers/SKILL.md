@@ -40,7 +40,7 @@ Run after any wire change: `tests/contracts/Nx.Contracts.Tests`, `tests/server/N
 |:--|:--|:--|
 | `wire-manifest.v1.txt` | every packet, one line each, sorted by opcode | by hand; the failing assertion prints expected and actual |
 | `wire-dto-manifest.v1.txt` | nested DTOs and every public enum of a contracts assembly | by hand; adding an enum value changes it |
-| `c2s-bounds.v1.txt` | the bound of every C2S string and array | run the bounds test with `NX_WRITE_C2S_BOUNDS_GOLDEN=1`, then set `ExpectedBoundedFieldCount` in `C2SBoundsTests` to the new line count |
+| `c2s-bounds.v1.txt` | the bound of every C2S string and array | run the bounds test with `NX_WRITE_C2S_BOUNDS_GOLDEN=1` |
 
 Review the golden diff like code: it is the wire change.
 
@@ -56,8 +56,8 @@ Review the golden diff like code: it is the wire change.
 ## Handler rules
 
 - Shape: `[PacketHandler("Nx.<Module>.<Area>")] public sealed class XHandlers` with an `internal` constructor and one public method per opcode taking `IPacketContext<TPacket>`.
-- Each method carries `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption(true)]`, `[PacketRateLimit]` and `[PacketTimeout]`. Only the first two are test-enforced; a missing encryption, rate-limit or timeout attribute is silent, so copy a neighbouring handler and check all five.
-- Fine-grained permission: `[RequirePermission(Permissions.<Node>)]`, or an entry with a reason in `s_handlersWithoutRbacNode` of `WireHandlerParityTests` when the service checks instead. A denial is a `FAIL` directive for every reply shape; the socket session returns it as the status of a mutation and throws `RequestRejectedException` for a typed request.
+- Each method carries `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption(true)]`, `[PacketRateLimit]` and `[PacketTimeout]`. `WireHandlerParityTests` enforces all five.
+- Fine-grained permission: `[RequirePermission(Permissions.<Node>)]`. When the service checks instead and refuses in a typed reply, `[PermissionCheckedByService(Permissions.<Node>, ...)]`, which enforces nothing and no test compares with the service, so change it with the service. Anything else needs an entry with a reason in `s_handlersWithoutRbacNode` of `WireHandlerParityTests`. A denial is a `FAIL` directive for every reply shape; the socket session returns it as the status of a mutation and throws `RequestRejectedException` for a typed request.
 - Reply through `PacketReplies` (`ExecuteAuthenticatedMutationAsync`, `ExecuteAuthenticatedReplyAsync`). Copy what you need out of `context.Packet` first and pass `static` lambdas: packet and context return to the pool when the handler returns. One request, exactly one reply. An expected failure is an `OpStatus`, not an exception.
 - A handler method and a middleware's `InvokeAsync` allocate nothing themselves (`NALIX037`): a copy of a packet or result array, or a wire object, is made in a wire mapper (`server/Nx.Handlers/Internal`) or a private static helper. Do not rent or cache it: it outlives the pooled packet.
 - Unsolicited pushes go through the notifier classes in `server/Nx.Handlers/Realtime/Notifiers` to a named group. Group names come only from `RealtimeGroupNames` and always contain the organization id. Never broadcast to every connection.

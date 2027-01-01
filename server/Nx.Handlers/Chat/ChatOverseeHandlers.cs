@@ -12,7 +12,9 @@ using Nx.Contracts.Chat.Oversee.C2S;
 using Nx.Contracts.Chat.Oversee.S2C;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Chat;
@@ -48,6 +50,7 @@ public sealed class ChatOverseeHandlers
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "A failed audited read must reply OpStatus.Fault with an empty payload, never a partial result.")]
+    [PermissionCheckedByService(Permissions.ComplianceOverseeRead)]
     public ValueTask HandleListOverseeRoomsAsync(IPacketContext<ListOverseeRooms> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -96,6 +99,7 @@ public sealed class ChatOverseeHandlers
         "Design",
         "CA1031:Do not catch general exception types",
         Justification = "A failed audited read must reply OpStatus.Fault with an empty payload, never a partial result.")]
+    [PermissionCheckedByService(Permissions.ComplianceOverseeRead)]
     public ValueTask HandleReadOverseeRoomHistoryAsync(IPacketContext<ReadOverseeRoomHistory> context)
     {
         ArgumentNullException.ThrowIfNull(context);

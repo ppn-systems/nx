@@ -5,7 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Common;
@@ -212,6 +214,30 @@ public sealed partial class CustomerListViewModelTests
         this._time.Advance(TimeSpan.FromSeconds(1));
 
         Assert.Equal(["Hoa"], OnScreen(vm));
+    });
+
+    [Fact]
+    public Task ANameAnsweredAfterTheRightWent_IsNotKept_AndIsAskedAgain() => this.RunAsync(async vm =>
+    {
+        TaskCompletionSource hold = new();
+        this._care.HoldNames = hold;
+        this._care.Customers.Clear();
+        this._care.Customers.Add(Entry("Lan", ChannelVmFixture.Contact, assignee: s_colleague));
+        this._care.Names[s_colleague] = "Tên cũ";
+        Show(vm);
+
+        this.Withdraw();
+        hold.SetResult();
+        await Task.Yield();
+        this._care.Names[s_colleague] = "Tên mới";
+        OmnichannelPermissionSet again = OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]);
+        _ = this._session.OmnichannelPermissions.Returns(again);
+        this._session.OmnichannelPermissionsChanged += Raise.Event<Action<OmnichannelPermissionSet>>(again);
+        Show(vm);
+        await Task.Yield();
+
+        Assert.Equal(2, this._care.Calls.Count(static c => c.StartsWith("names ", StringComparison.Ordinal)));
+        Assert.EndsWith("Giao cho Tên mới", Assert.Single(vm.Customers.Rows).AccessibleName, StringComparison.Ordinal);
     });
 
     private static string[] OnScreen(WorkspaceViewModel vm) => [.. vm.Customers.List.Screen.Shown.Select(static r => r.Name)];

@@ -40,8 +40,27 @@ public sealed class DeadMemberGuardTests
         HashSet<string> unread = new(PropertyReadScanner.FindUnread(ProductionTypes(), none, DeadMemberAllowList.AllowsByRule), StringComparer.Ordinal);
         HashSet<string> unnamed = new(EnumMemberScanner.FindUnnamed(ProductionEnums(), ProductionSources(), none), StringComparer.Ordinal);
 
-        Assert.DoesNotContain(DeadMemberAllowList.Properties.Keys, key => !unread.Contains(key));
-        Assert.DoesNotContain(DeadMemberAllowList.EnumMembers.Keys, key => !unnamed.Contains(key));
+        Assert.DoesNotContain(DeadMemberAllowList.Properties.Keys, key => !Names(unread, key));
+        Assert.DoesNotContain(DeadMemberAllowList.EnumMembers.Keys, key => !Names(unnamed, key));
+    }
+
+    [Fact]
+    public void AShortKey_CoversTheOneTypeOfThatName_AndIsRefusedForTwo()
+    {
+        Dictionary<string, string> none = [];
+        Dictionary<string, string> allow = new(StringComparer.Ordinal) { ["Twin.Unread"] = "reason" };
+        Type[] one = [typeof(First.Twin)];
+        Type[] two = [typeof(First.Twin), typeof(Second.Twin)];
+
+        _ = Assert.Single(PropertyReadScanner.FindUnread(one, none));
+        Assert.Empty(PropertyReadScanner.FindUnread(one, allow));
+
+        ArgumentException refused = Assert.Throws<ArgumentException>(() => PropertyReadScanner.FindUnread(two, allow));
+        Assert.Contains("write the full name", refused.Message, StringComparison.Ordinal);
+
+        string full = typeof(First.Twin).FullName!.Replace('+', '.') + ".Unread";
+        Dictionary<string, string> byFullName = new(StringComparer.Ordinal) { [full] = "reason" };
+        Assert.Equal([typeof(Second.Twin).FullName!.Replace('+', '.') + ".Unread"], PropertyReadScanner.FindUnread(two, byFullName));
     }
 
     [Fact]
@@ -70,8 +89,15 @@ public sealed class DeadMemberGuardTests
     [InlineData(typeof(Domain.Identifiers.RoleId), "IsEmpty", true)]
     [InlineData(typeof(Domain.Identifiers.RoleId), "Value", false)]
     [InlineData(typeof(Abstractions.Context.RequestContext), "DeviceId", true)]
-    [InlineData(typeof(UI.Core.Localization.LocalizationService), "PipelineColor0", true)]
-    [InlineData(typeof(UI.Core.Localization.LocalizationService), "WindowTitle", false)]
+    [InlineData(typeof(Socket.Omnichannel.Customers.DealWriteOutcome), "IsOk", true)]
+    [InlineData(typeof(Socket.Identity.Compliance.AuditLogPage), "IsOk", true)]
+    [InlineData(typeof(Socket.Omnichannel.Customers.DealWriteOutcome), "Status", false)]
+    [InlineData(typeof(Socket.Identity.PagedTotal), "IsOk", false)]
+    [InlineData(typeof(Abstractions.Omnichannel.BulkTagOutcome), "IsOk", false)]
+    [InlineData(typeof(Domain.Push.PushDeviceRecord), "CreatedAt", true)]
+    [InlineData(typeof(Domain.Push.PushDeviceRecord), "UpdatedAt", true)]
+    [InlineData(typeof(Domain.Push.PushDeviceRecord), "InvalidatedAt", false)]
+    [InlineData(typeof(Domain.Identity.Audit.AuditLogEntry), "CreatedAt", false)]
     public void AllowList_RulesCoverOnlyWhatTheyName(Type type, string property, bool allowed)
     {
         ArgumentNullException.ThrowIfNull(type);
@@ -92,9 +118,15 @@ public sealed class DeadMemberGuardTests
         Dictionary<string, string> allow = new(StringComparer.Ordinal) { [full + ".Planted"] = "reason" };
         Assert.Empty(EnumMemberScanner.FindUnnamed([typeof(PlantedKind)], sources, allow));
 
+        Dictionary<string, string> shortKey = new(StringComparer.Ordinal) { ["PlantedKind.Planted"] = "reason" };
+        Assert.Empty(EnumMemberScanner.FindUnnamed([typeof(PlantedKind)], sources, shortKey));
+
         Dictionary<string, string> blank = new(StringComparer.Ordinal) { [full + ".Planted"] = " " };
         _ = Assert.Throws<ArgumentException>(() => EnumMemberScanner.FindUnnamed([typeof(PlantedKind)], sources, blank));
     }
+
+    private static bool Names(HashSet<string> found, string key)
+        => found.Contains(key) || found.Any(name => name.EndsWith("." + key, StringComparison.Ordinal));
 
     // Every production project but those RepositoryLayout cannot reference: the Sidecar and the mobile heads.
     private static List<Type> ProductionTypes() => [.. RepositoryLayout.Assemblies.SelectMany(static a => a.Assembly.GetTypes())];
@@ -123,6 +155,22 @@ public sealed class DeadMemberGuardTests
     private interface IPlanted
     {
         int ThroughInterface { get; }
+    }
+
+    private static class First
+    {
+        public static class Twin
+        {
+            public static int Unread { get; set; }
+        }
+    }
+
+    private static class Second
+    {
+        public static class Twin
+        {
+            public static int Unread { get; set; }
+        }
     }
 
     private sealed class Planted
