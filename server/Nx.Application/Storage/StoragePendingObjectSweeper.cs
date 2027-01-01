@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Storage;
 using Nx.Application.Internal;
 using Nx.Domain.Identifiers;
@@ -21,6 +22,7 @@ namespace Nx.Application.Storage;
 public sealed class StoragePendingObjectSweeper
 {
     private readonly IStorageObjectStore _store;
+    private readonly IOrganizationDirectory _organizations;
     private readonly IStoredObjectClient _inspector;
     private readonly TimeProvider _time;
     private readonly TimeSpan _interval;
@@ -31,6 +33,7 @@ public sealed class StoragePendingObjectSweeper
     /// <summary>Initializes a new <see cref="StoragePendingObjectSweeper"/>.</summary>
     public StoragePendingObjectSweeper(
         IStorageObjectStore store,
+        IOrganizationDirectory organizations,
         IStoredObjectClient inspector,
         TimeProvider time,
         TimeSpan interval,
@@ -39,6 +42,7 @@ public sealed class StoragePendingObjectSweeper
         ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(organizations);
         ArgumentNullException.ThrowIfNull(inspector);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -47,6 +51,7 @@ public sealed class StoragePendingObjectSweeper
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
 
         _store = store;
+        _organizations = organizations;
         _inspector = inspector;
         _time = time;
         _interval = interval;
@@ -90,7 +95,7 @@ public sealed class StoragePendingObjectSweeper
         Justification = "One organization failing must not block the others.")]
     public async Task SweepAsync(CancellationToken ct)
     {
-        IReadOnlyList<OrganizationId> organizations = await _store.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<OrganizationId> organizations = await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
         DateTimeOffset cutoff = _time.GetUtcNow() - _retention;
         for (int i = 0; i < organizations.Count; i++)
         {

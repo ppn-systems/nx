@@ -9,6 +9,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -176,7 +177,7 @@ public sealed class PostgresStoragePendingSweepIntegrationTests : IAsyncLifetime
         (OrganizationId organizationA, _) = await this.SeedOrganizationAsync("ids-a").ConfigureAwait(true);
         (OrganizationId organizationB, _) = await this.SeedOrganizationAsync("ids-b").ConfigureAwait(true);
 
-        IReadOnlyList<OrganizationId> ids = await _store!.ListOrganizationIdsAsync().ConfigureAwait(true);
+        IReadOnlyList<OrganizationId> ids = await new PostgresOrganizationDirectory(_runtimeDataSource!).ListOrganizationIdsAsync().ConfigureAwait(true);
 
         Assert.Contains(organizationA, ids);
         Assert.Contains(organizationB, ids);

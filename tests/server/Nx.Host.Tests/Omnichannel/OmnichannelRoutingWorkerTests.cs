@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Omnichannel.Routing;
-using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Domain.Identifiers;
 using Nx.Host.Omnichannel;
 using Xunit;
@@ -24,11 +24,11 @@ public sealed class OmnichannelRoutingWorkerTests
     [Fact]
     public async Task Sweep_WhenOneOrganizationFails_StillDrainsTheQueueOfTheNext()
     {
-        IChannelRegistryStore registry = Substitute.For<IChannelRegistryStore>();
-        _ = registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([s_first, s_second]));
+        IOrganizationDirectory organizations = Substitute.For<IOrganizationDirectory>();
+        _ = organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([s_first, s_second]));
         IRoutingService routing = Substitute.For<IRoutingService>();
         _ = routing.DrainQueueAsync(s_first, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("store down"));
-        OmnichannelRoutingWorker worker = new(registry, routing, TimeProvider.System, TimeSpan.FromSeconds(15), NullLogger.Instance);
+        OmnichannelRoutingWorker worker = new(organizations, routing, TimeProvider.System, TimeSpan.FromSeconds(15), NullLogger.Instance);
 
         await worker.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 

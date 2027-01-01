@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
@@ -47,6 +48,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IEgressProxyStore _proxies = Substitute.For<IEgressProxyStore>();
     private readonly IChannelRegistryStore _channelRegistry = Substitute.For<IChannelRegistryStore>();
+    private readonly IOrganizationDirectory _organizations = Substitute.For<IOrganizationDirectory>();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
@@ -786,7 +788,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
 
     private ZaloConnectorSupervisor Supervisor(ZaloRuntimeRegistry registry, ZaloOutboundDelivery? outbound = null)
     {
-        _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
+        _ = _organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
         ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
@@ -797,6 +799,6 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         }
 
         ZaloOutboundDelivery sender = outbound ?? this.Sender(registry);
-        return new ZaloConnectorSupervisor(_accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), registry, processor, sender, _leases, TimeSpan.FromMinutes(1), _time, _logger, null, null, _proxies);
+        return new ZaloConnectorSupervisor(_accounts, _channelRegistry, _organizations, Substitute.For<IPostgresNotificationListener>(), registry, processor, sender, _leases, TimeSpan.FromMinutes(1), _time, _logger, null, null, _proxies);
     }
 }

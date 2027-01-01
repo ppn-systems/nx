@@ -27,6 +27,7 @@ using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -372,8 +373,8 @@ public sealed class MessengerInboundIntegrationTests : IAsyncLifetime
 
     private OmnichannelInboundWorker CreateWorker(ILogger logger)
         => new(
-            _stores!.Registry,
-            _stores.InboundEvents,
+            new PostgresOrganizationDirectory(_runtimeDataSource!),
+            _stores!.InboundEvents,
             _stores.InboundMessages,
             _stores.Media,
             _stores.Conversations,

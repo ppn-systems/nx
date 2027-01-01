@@ -30,7 +30,7 @@ public sealed class StorageQueueRoundTripTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
 
     private StoragePendingObjectSweeper Sweeper(IStorageObjectStore? store = null)
-        => new(store ?? _store, _inspector, _time, TimeSpan.FromMinutes(10), StorageDomainPolicy.PendingUploadRetention, 100, NullLogger.Instance);
+        => new(store ?? _store, _store, _inspector, _time, TimeSpan.FromMinutes(10), StorageDomainPolicy.PendingUploadRetention, 100, NullLogger.Instance);
 
     private RetentionPurgeService Purger()
         => new(
@@ -212,9 +212,6 @@ public sealed class StorageQueueRoundTripTests
 
         public Task<AttachmentSendFacts?> GetAttachmentSendFactsAsync(OrganizationId organizationId, StorageObjectId objectId, MemberId senderId, Guid clientMessageId, CancellationToken ct = default)
             => inner.GetAttachmentSendFactsAsync(organizationId, objectId, senderId, clientMessageId, ct);
-
-        public Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
-            => inner.ListOrganizationIdsAsync(ct);
 
         public Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, int limit, CancellationToken ct = default)
             => inner.ListExpiredPendingObjectsAsync(organizationId, createdBeforeUtc, limit, ct);

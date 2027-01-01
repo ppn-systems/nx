@@ -83,9 +83,6 @@ public interface IStorageObjectStore
         System.Guid clientMessageId,
         CancellationToken ct = default);
 
-    /// <summary>Lists every organization identifier (global registry read; used only by the pending-object sweep).</summary>
-    Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default);
-
     /// <summary>Lists pending objects of <paramref name="organizationId"/> created before <paramref name="createdBeforeUtc"/>.</summary>
     Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(
         OrganizationId organizationId,

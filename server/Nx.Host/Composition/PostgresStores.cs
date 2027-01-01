@@ -29,6 +29,9 @@ internal sealed record PostgresStores
     /// <summary>Gets the storage object store.</summary>
     public required PostgresStorageObjectStore StorageObjects { get; init; }
 
+    /// <summary>Gets the list of organizations.</summary>
+    public required PostgresOrganizationDirectory OrganizationDirectory { get; init; }
+
     /// <summary>Gets the storage sums and limit store.</summary>
     public required PostgresStorageUsageStore StorageUsage { get; init; }
 
@@ -91,6 +94,7 @@ internal sealed record PostgresStores
             Members = identity.Members,
             Chat = chat,
             StorageObjects = storageObjects,
+            OrganizationDirectory = new PostgresOrganizationDirectory(dataSource),
             StorageUsage = new PostgresStorageUsageStore(dataSource),
             Library = new PostgresFileLibraryStore(dataSource),
             FileDeletion = new PostgresFileDeletionStore(dataSource),

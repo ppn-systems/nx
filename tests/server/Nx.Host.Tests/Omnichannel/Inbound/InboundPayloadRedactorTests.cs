@@ -13,7 +13,7 @@ using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
-using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
@@ -187,12 +187,12 @@ public sealed class InboundPayloadRedactorTests
     [Fact]
     public async Task Worker_Sweep_CallsTheRedactorForEveryOrganization()
     {
-        IChannelRegistryStore registry = Substitute.For<IChannelRegistryStore>();
-        _ = registry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
+        IOrganizationDirectory organizations = Substitute.For<IOrganizationDirectory>();
+        _ = organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA, this._organizationB]));
         _ = this._events.ClaimInboundEventsAsync(Arg.Any<OrganizationId>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<Nx.Domain.Omnichannel.Inbound.InboundEventRecord>>([]));
         using OmnichannelInboundWorker worker = new(
-            registry,
+            organizations,
             this._events,
             Substitute.For<IInboundMessageStore>(),
             Substitute.For<IMediaObjectStore>(),

@@ -8,6 +8,10 @@ namespace Nx.Infrastructure.Persistence.Identity;
 /// <summary>Organizations.</summary>
 internal static class OrganizationSql
 {
+    public const string ListOrganizationIds = """
+        SELECT id FROM organization ORDER BY id;
+        """;
+
     public const string UpsertOrganization =
         """
         INSERT INTO organization (

@@ -159,7 +159,7 @@ public sealed class PushWorkerResilienceTests
     {
         FakePushStore store = new() { ExpireResult = 3 };
         CapturingLogger logger = new();
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), new FakeTimeProvider(DateTimeOffset.UnixEpoch), logger);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), new FakeTimeProvider(DateTimeOffset.UnixEpoch), logger);
 
         _ = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
 
@@ -197,7 +197,7 @@ public sealed class PushWorkerResilienceTests
         FakePushStore store = new();
         store.ClaimScript[Samples.Organization.Value] = new Queue<IReadOnlyList<PushJob>>([jobs]);
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
 
         using CancellationTokenSource stop = new();
         Task pass = worker.ProcessOrganizationAsync(Samples.Organization, stop.Token);
@@ -242,7 +242,7 @@ public sealed class PushWorkerResilienceTests
         List<PushJob> jobs = [.. Job(Samples.Organization, PushWorker.MaxSendsPerOrganization, "held"), Job(Samples.Organization, 1, "queued")[0]];
         FakePushStore store = new();
         store.ClaimScript[Samples.Organization.Value] = new Queue<IReadOnlyList<PushJob>>([jobs]);
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), new FakeTimeProvider(DateTimeOffset.UnixEpoch), NullLogger.Instance);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(sender), new FakeTimeProvider(DateTimeOffset.UnixEpoch), NullLogger.Instance);
 
         using CancellationTokenSource stop = new();
         Task pass = worker.ProcessOrganizationAsync(Samples.Organization, stop.Token);
@@ -309,7 +309,7 @@ public sealed class PushWorkerResilienceTests
         store.ClaimScript[s_organizationA.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationA, 1)]);
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         CapturingLogger logger = new();
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), time, logger);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), time, logger);
         using CancellationTokenSource stop = new();
 
         Task pass = worker.ProcessOrganizationAsync(s_organizationA, stop.Token);
@@ -432,7 +432,7 @@ public sealed class PushWorkerResilienceTests
             }
         };
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
         worker.Enqueue(s_organizationA);
@@ -474,6 +474,7 @@ public sealed class PushWorkerResilienceTests
         }
 
         PushWorker worker = new(
+            store,
             store,
             new BlockingListener(),
             NewDispatcher(sender),
@@ -573,6 +574,7 @@ public sealed class PushWorkerResilienceTests
 
     private static PushWorker NewWorker(FakePushStore store, IPostgresNotificationListener listener, int maxParallelOrganizations = PushWorker.MaxParallelOrganizations)
         => new(
+            store,
             store,
             listener,
             NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))),

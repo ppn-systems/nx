@@ -26,6 +26,7 @@ using Nx.Host.Omnichannel;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -164,8 +165,8 @@ public sealed class OmnichannelInboundMediaTests : IAsyncLifetime
 
     private OmnichannelInboundWorker CreateWorker()
         => new(
-            _stores!.Registry,
-            _stores.InboundEvents,
+            new PostgresOrganizationDirectory(_runtimeDataSource!),
+            _stores!.InboundEvents,
             _stores.InboundMessages,
             _stores.Media,
             _stores.Conversations,

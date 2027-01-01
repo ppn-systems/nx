@@ -293,7 +293,7 @@ internal static class IdentityComposition
 
     private static async Task WarnWhenNobodyCanSignInAsync(PostgresStores stores, ILogger logger, string missing, CancellationToken ct)
     {
-        IReadOnlyList<OrganizationId> organizations = await stores.StorageObjects.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+        IReadOnlyList<OrganizationId> organizations = await stores.OrganizationDirectory.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
         if (organizations.Count == 0)
         {
             logger.BootstrapSkippedWithoutOrganization(missing);

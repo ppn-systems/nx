@@ -582,7 +582,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Guid abandoned = await this.UploadAsync(owner, record).ConfigureAwait(true);
         await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         PostgresStorageObjectStore objects = new(_runtime);
-        StoragePendingObjectSweeper sweeper = new(objects, _inspector, _time, TimeSpan.FromMinutes(1), StorageDomainPolicy.PendingUploadRetention, 100, _log);
+        StoragePendingObjectSweeper sweeper = new(objects, new PostgresOrganizationDirectory(_runtime), _inspector, _time, TimeSpan.FromMinutes(1), StorageDomainPolicy.PendingUploadRetention, 100, _log);
         Task<long> Rows() => this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{abandoned}'");
 
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
