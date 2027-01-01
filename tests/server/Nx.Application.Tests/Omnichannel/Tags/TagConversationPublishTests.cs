@@ -421,7 +421,7 @@ public sealed class TagConversationPublishTests
         public Task<IReadOnlyList<TagRecord>> ListAsync(OrganizationId organizationId, bool includeArchived, CancellationToken ct = default)
             => inner.ListAsync(organizationId, includeArchived, ct);
 
-        public Task<TagUpsertResult> UpsertAsync(OrganizationId organizationId, Guid tagId, string name, uint colorArgb, MemberId by, int maxActive, DateTimeOffset now, AuditLogEntry? audit = null, CancellationToken ct = default)
+        public Task<TagWriteResult> UpsertAsync(OrganizationId organizationId, Guid tagId, string name, uint colorArgb, MemberId by, int maxActive, DateTimeOffset now, AuditLogEntry? audit = null, CancellationToken ct = default)
             => inner.UpsertAsync(organizationId, tagId, name, colorArgb, by, maxActive, now, audit, ct);
 
         public Task<TagWriteStatus> SetArchivedAsync(OrganizationId organizationId, Guid tagId, bool archived, int maxActive, DateTimeOffset now, AuditLogEntry? audit = null, CancellationToken ct = default)

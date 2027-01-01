@@ -83,14 +83,14 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
         OrganizationId organization = await this.SeedOrganizationAsync("tags").ConfigureAwait(true);
         MemberId by = MemberId.NewVersion7();
 
-        TagUpsertResult created = await _tags!.UpsertAsync(organization, Guid.Empty, "Khách VIP", 0xFFFF0000, by, 200, At(0)).ConfigureAwait(true);
+        TagWriteResult created = await _tags!.UpsertAsync(organization, Guid.Empty, "Khách VIP", 0xFFFF0000, by, 200, At(0)).ConfigureAwait(true);
         Assert.Equal(TagWriteStatus.Ok, created.Status);
         Assert.Equal(0xFFFF0000u, created.Tag!.ColorArgb);
 
         Assert.Equal(TagWriteStatus.Conflict, (await _tags.UpsertAsync(organization, Guid.Empty, "khach vip", 1, by, 200, At(1)).ConfigureAwait(true)).Status);
         Assert.Equal(TagWriteStatus.Conflict, (await _tags.UpsertAsync(organization, Guid.Empty, "KHÁCH VIP", 1, by, 200, At(1)).ConfigureAwait(true)).Status);
 
-        TagUpsertResult renamed = await _tags.UpsertAsync(organization, created.Tag.Id, "Khách thân thiết", 0xFF00FF00, by, 200, At(2)).ConfigureAwait(true);
+        TagWriteResult renamed = await _tags.UpsertAsync(organization, created.Tag.Id, "Khách thân thiết", 0xFF00FF00, by, 200, At(2)).ConfigureAwait(true);
         Assert.Equal("Khách thân thiết", renamed.Tag!.Name);
         Assert.Equal(TagWriteStatus.NotFound, (await _tags.UpsertAsync(organization, Guid.CreateVersion7(), "Ghost", 0, by, 200, At(2)).ConfigureAwait(true)).Status);
 
@@ -98,7 +98,7 @@ public sealed class TagStoreIntegrationTests : IAsyncLifetime
         Assert.Empty(await _tags.ListAsync(organization, false).ConfigureAwait(true));
         Assert.True(Assert.Single(await _tags.ListAsync(organization, true).ConfigureAwait(true)).Archived);
 
-        TagUpsertResult reused = await _tags.UpsertAsync(organization, Guid.Empty, "khach than thiet", 0, by, 200, At(4)).ConfigureAwait(true);
+        TagWriteResult reused = await _tags.UpsertAsync(organization, Guid.Empty, "khach than thiet", 0, by, 200, At(4)).ConfigureAwait(true);
         Assert.Equal(TagWriteStatus.Ok, reused.Status);
         Assert.Equal(TagWriteStatus.Conflict, await _tags.SetArchivedAsync(organization, created.Tag.Id, false, 200, At(5)).ConfigureAwait(true));
         Assert.Equal(TagWriteStatus.NotFound, await _tags.SetArchivedAsync(organization, Guid.CreateVersion7(), true, 200, At(5)).ConfigureAwait(true));

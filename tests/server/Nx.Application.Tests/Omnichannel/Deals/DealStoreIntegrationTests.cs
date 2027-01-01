@@ -582,7 +582,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
     private static AuditLogEntry Audit(OrganizationId organization)
         => AuditLogEntry.Create(organization, s_agent, AuditAction.DealStagesChanged, s_now);
 
-    private Task<DealStageUpsertResult> UpsertAsync(Guid stageId, string name, uint color = 1)
+    private Task<DealStageWriteResult> UpsertAsync(Guid stageId, string name, uint color = 1)
         => this.Stages.UpsertAsync(_organization, Actor(), stageId, Guid.Empty, name, color, s_now, Audit(_organization));
 
     // Stops the archive just before it commits, at its audit row, with its steps locked; starts the other write and lets go.

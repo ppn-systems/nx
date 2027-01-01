@@ -33,7 +33,7 @@ public interface ITagStore
     /// active tags and enforces <paramref name="maxActive"/> when a new active tag is added. <paramref name="audit"/>
     /// is written in the same transaction, targeting the tag, unless an existing tag already had these values.
     /// </summary>
-    Task<TagUpsertResult> UpsertAsync(
+    Task<TagWriteResult> UpsertAsync(
         OrganizationId organizationId,
         Guid tagId,
         string name,

@@ -238,7 +238,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
     }
 
     /// <inheritdoc />
-    public Task<DealStageUpsertResult> UpsertAsync(
+    public Task<DealStageWriteResult> UpsertAsync(
         OrganizationId organizationId,
         DealActor actor,
         Guid stageId,
@@ -256,7 +256,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
             int index = stages.FindIndex(s => s.Id == stageId);
             if (stageId != Guid.Empty && index < 0)
             {
-                return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty));
+                return Task.FromResult(new DealStageWriteResult(DealStageWriteStatus.NotFound, Guid.Empty));
             }
 
             Guid wanted = index >= 0 ? stages[index].PipelineId : pipelineId;
@@ -264,17 +264,17 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
                 .FirstOrDefault(p => !p.Archived && (wanted == Guid.Empty ? p.IsDefault : p.Id == wanted));
             if (pipeline is null)
             {
-                return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty));
+                return Task.FromResult(new DealStageWriteResult(DealStageWriteStatus.NotFound, Guid.Empty));
             }
 
             if (!actor.MayChange(pipeline.OwnerMemberId))
             {
-                return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.Forbidden, Guid.Empty));
+                return Task.FromResult(new DealStageWriteResult(DealStageWriteStatus.Forbidden, Guid.Empty));
             }
 
             if (stages.Any(s => !s.Archived && s.PipelineId == pipeline.Id && s.Id != stageId && InMemoryTagStore.Fold(s.Name) == InMemoryTagStore.Fold(name)))
             {
-                return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.NameConflict, Guid.Empty));
+                return Task.FromResult(new DealStageWriteResult(DealStageWriteStatus.NameConflict, Guid.Empty));
             }
 
             if (index < 0)
@@ -282,7 +282,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
                 int active = stages.Count(s => !s.Archived && s.PipelineId == pipeline.Id);
                 if (active >= DealRules.MaxActiveStages)
                 {
-                    return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.LimitReached, Guid.Empty));
+                    return Task.FromResult(new DealStageWriteResult(DealStageWriteStatus.LimitReached, Guid.Empty));
                 }
 
                 stageId = Guid.CreateVersion7();
@@ -294,7 +294,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
             }
 
             this.Audits.Add(audit with { TargetId = stageId });
-            return Task.FromResult(new DealStageUpsertResult(DealStageWriteStatus.Ok, stageId));
+            return Task.FromResult(new DealStageWriteResult(DealStageWriteStatus.Ok, stageId));
         }
     }
 
@@ -401,7 +401,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
     }
 
     /// <inheritdoc />
-    public Task<DealPipelineUpsertResult> UpsertAsync(
+    public Task<DealPipelineWriteResult> UpsertAsync(
         OrganizationId organizationId,
         DealActor actor,
         DealPipelineDraft draft,
@@ -417,13 +417,13 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
             int index = pipelines.FindIndex(p => p.Id == draft.PipelineId);
             if (draft.PipelineId != Guid.Empty && index < 0)
             {
-                return Task.FromResult(new DealPipelineUpsertResult(DealPipelineWriteStatus.NotFound, Guid.Empty));
+                return Task.FromResult(new DealPipelineWriteResult(DealPipelineWriteStatus.NotFound, Guid.Empty));
             }
 
             Guid owner = index >= 0 ? pipelines[index].OwnerMemberId : draft.Personal ? actor.MemberId : Guid.Empty;
             if (!actor.MayChange(owner))
             {
-                return Task.FromResult(new DealPipelineUpsertResult(DealPipelineWriteStatus.Forbidden, Guid.Empty));
+                return Task.FromResult(new DealPipelineWriteResult(DealPipelineWriteStatus.Forbidden, Guid.Empty));
             }
 
             bool forEverybody = owner == Guid.Empty && draft.ForEverybody;
@@ -448,7 +448,7 @@ public sealed class InMemoryDealStore : IDealStore, IDealStageStore, IDealPipeli
             }
 
             this.Audits.Add(audit with { TargetId = changed.Id });
-            return Task.FromResult(new DealPipelineUpsertResult(DealPipelineWriteStatus.Ok, changed.Id));
+            return Task.FromResult(new DealPipelineWriteResult(DealPipelineWriteStatus.Ok, changed.Id));
         }
     }
 

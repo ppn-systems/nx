@@ -460,12 +460,12 @@ public sealed class OmnichannelDeferredSessionAdoptionIntegrationTests : IAsyncL
         }).ConfigureAwait(false);
 
         PostgresTagStore seedTags = new(runtime);
-        TagUpsertResult tag = await seedTags.UpsertAsync(_organizationA, Guid.Empty, "vip", 0xFF00AA00u, _memberA, 100, now).ConfigureAwait(false);
+        TagWriteResult tag = await seedTags.UpsertAsync(_organizationA, Guid.Empty, "vip", 0xFF00AA00u, _memberA, 100, now).ConfigureAwait(false);
         Assert.Equal(TagWriteStatus.Ok, tag.Status);
         _ = tag.Tag!.Id;
 
         PostgresQuickReplyStore seedReplies = new(runtime);
-        QuickReplyUpsertResult reply = await seedReplies.UpsertAsync(
+        QuickReplyWriteResult reply = await seedReplies.UpsertAsync(
             _organizationA,
             new QuickReplyRecord
             {

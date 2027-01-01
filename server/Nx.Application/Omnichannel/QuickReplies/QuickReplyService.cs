@@ -155,7 +155,7 @@ public sealed class QuickReplyService : IQuickReplyService
         AuditLogEntry? audit = personal
             ? null
             : Audit(context, id == Guid.Empty ? AuditAction.QuickReplyCreated : AuditAction.QuickReplyChanged, id, now);
-        QuickReplyUpsertResult result = await _quickReplies
+        QuickReplyWriteResult result = await _quickReplies
             .UpsertAsync(
                 context.OrganizationId,
                 record,

@@ -51,7 +51,7 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
         }
     }
 
-    public Task<QuickReplyUpsertResult> UpsertAsync(
+    public Task<QuickReplyWriteResult> UpsertAsync(
         OrganizationId organizationId,
         QuickReplyRecord quickReply,
         MemberId by,
@@ -68,7 +68,7 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
             bool creating = quickReply.Id == Guid.Empty;
             if (!creating && !_replies.ContainsKey((organizationId, quickReply.Id)))
             {
-                return Task.FromResult(new QuickReplyUpsertResult(QuickReplyWriteStatus.NotFound, null));
+                return Task.FromResult(new QuickReplyWriteResult(QuickReplyWriteStatus.NotFound, null));
             }
 
             IEnumerable<QuickReplyRecord> sameScope = _replies
@@ -77,12 +77,12 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
                 .Where(r => r.Scope == quickReply.Scope && (!personal || r.OwnerMemberId == quickReply.OwnerMemberId));
             if (sameScope.Any(r => r.Id != quickReply.Id && r.Shortcut == quickReply.Shortcut))
             {
-                return Task.FromResult(new QuickReplyUpsertResult(QuickReplyWriteStatus.Conflict, null));
+                return Task.FromResult(new QuickReplyWriteResult(QuickReplyWriteStatus.Conflict, null));
             }
 
             if (creating && sameScope.Count() >= (personal ? maxPersonal : maxOrganization))
             {
-                return Task.FromResult(new QuickReplyUpsertResult(QuickReplyWriteStatus.LimitReached, null));
+                return Task.FromResult(new QuickReplyWriteResult(QuickReplyWriteStatus.LimitReached, null));
             }
 
             QuickReplyRecord stored = quickReply with
@@ -97,7 +97,7 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
                 _ = _audit?.AppendAsync(organizationId, audit with { TargetId = stored.Id }, ct);
             }
 
-            return Task.FromResult(new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, stored));
+            return Task.FromResult(new QuickReplyWriteResult(QuickReplyWriteStatus.Ok, stored));
         }
     }
 

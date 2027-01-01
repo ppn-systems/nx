@@ -43,7 +43,7 @@ public sealed class PostgresTagStore : ITagStore
     }
 
     /// <inheritdoc />
-    public async Task<TagUpsertResult> UpsertAsync(
+    public async Task<TagWriteResult> UpsertAsync(
         OrganizationId organizationId,
         Guid tagId,
         string name,
@@ -66,7 +66,7 @@ public sealed class PostgresTagStore : ITagStore
                 {
                     if (await CountActiveAsync(session, organizationId, ct).ConfigureAwait(false) >= maxActive)
                     {
-                        return new TagUpsertResult(TagWriteStatus.LimitReached, null);
+                        return new TagWriteResult(TagWriteStatus.LimitReached, null);
                     }
 
                     using NpgsqlCommand insert = new(TagSql.InsertTag, session.Connection, session.Transaction);
@@ -84,7 +84,7 @@ public sealed class PostgresTagStore : ITagStore
                     TagRecord? current = await GetLockedAsync(session, organizationId, tagId, ct).ConfigureAwait(false);
                     if (current is null)
                     {
-                        return new TagUpsertResult(TagWriteStatus.NotFound, null);
+                        return new TagWriteResult(TagWriteStatus.NotFound, null);
                     }
 
                     using NpgsqlCommand update = new(TagSql.UpdateTag, session.Connection, session.Transaction);
@@ -101,11 +101,11 @@ public sealed class PostgresTagStore : ITagStore
                 }
 
                 await session.CommitAsync(ct).ConfigureAwait(false);
-                return new TagUpsertResult(TagWriteStatus.Ok, stored);
+                return new TagWriteResult(TagWriteStatus.Ok, stored);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
             {
-                return new TagUpsertResult(TagWriteStatus.Conflict, null);
+                return new TagWriteResult(TagWriteStatus.Conflict, null);
             }
         }
     }

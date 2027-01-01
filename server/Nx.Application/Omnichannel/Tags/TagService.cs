@@ -110,7 +110,7 @@ public sealed class TagService : ITagService
 
         DateTimeOffset now = _time.GetUtcNow();
         AuditLogEntry audit = Audit(context, tagId == Guid.Empty ? AuditAction.TagCreated : AuditAction.TagChanged, tagId, now);
-        TagUpsertResult result = await _tags
+        TagWriteResult result = await _tags
             .UpsertAsync(context.OrganizationId, tagId, trimmed, colorArgb, context.MemberId, MaxActiveTags, now, audit, ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);

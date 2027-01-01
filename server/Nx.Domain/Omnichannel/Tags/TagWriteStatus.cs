@@ -22,4 +22,4 @@ public enum TagWriteStatus
 /// <summary>Result of creating or updating a tag.</summary>
 /// <param name="Status">Write outcome.</param>
 /// <param name="Tag">The stored tag when <paramref name="Status"/> is <see cref="TagWriteStatus.Ok"/>.</param>
-public readonly record struct TagUpsertResult(TagWriteStatus Status, TagRecord? Tag);
+public readonly record struct TagWriteResult(TagWriteStatus Status, TagRecord? Tag);

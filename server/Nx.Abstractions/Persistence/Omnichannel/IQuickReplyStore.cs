@@ -30,7 +30,7 @@ public interface IQuickReplyStore
     /// <paramref name="quickReply"/> was deleted or queued for deletion, nothing is stored and the status is
     /// <see cref="QuickReplyWriteStatus.AttachmentUnavailable"/>.
     /// </summary>
-    Task<QuickReplyUpsertResult> UpsertAsync(
+    Task<QuickReplyWriteResult> UpsertAsync(
         OrganizationId organizationId,
         QuickReplyRecord quickReply,
         MemberId by,

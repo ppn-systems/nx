@@ -187,7 +187,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
 
         for (int attempt = 0; attempt < 2; attempt++)
         {
-            QuickReplyUpsertResult result = await _replies
+            QuickReplyWriteResult result = await _replies
                 .UpsertAsync(_organization, changes[field], _actor, 500, 200, s_now, this.Entry(AuditAction.QuickReplyChanged, AuditTargetKind.QuickReply, created.Id))
                 .ConfigureAwait(true);
             Assert.Equal(QuickReplyWriteStatus.Ok, result.Status);
@@ -346,7 +346,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
     // Version 7 ids made in the same millisecond have no order, so each entry of a test gets its own millisecond.
     private Guid NextId() => Guid.CreateVersion7(s_now.AddMilliseconds(++_entries));
 
-    private Task<TagUpsertResult> UpsertTagAsync(Guid tagId, string name, uint color, AuditAction action)
+    private Task<TagWriteResult> UpsertTagAsync(Guid tagId, string name, uint color, AuditAction action)
         => _tags.UpsertAsync(_organization, tagId, name, color, _actor, 200, s_now, this.Entry(action, AuditTargetKind.Tag, tagId));
 
     private Task<TagWriteStatus> ArchiveTagAsync(Guid tagId, bool archived)
@@ -358,7 +358,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
             s_now,
             this.Entry(archived ? AuditAction.TagArchived : AuditAction.TagRestored, AuditTargetKind.Tag, tagId));
 
-    private Task<QuickReplyUpsertResult> UpsertReplyAsync(Guid id, string title, AuditAction action, string shortcut = "chao")
+    private Task<QuickReplyWriteResult> UpsertReplyAsync(Guid id, string title, AuditAction action, string shortcut = "chao")
         => _replies.UpsertAsync(_organization, Reply(id, shortcut, title), _actor, 500, 200, s_now, this.Entry(action, AuditTargetKind.QuickReply, id));
 
     private Task<bool> DeleteReplyAsync(Guid id)

@@ -114,7 +114,7 @@ public sealed class DealService : IDealService
         }
 
         DateTimeOffset now = _time.GetUtcNow();
-        DealStageUpsertResult result = await _stages
+        DealStageWriteResult result = await _stages
             .UpsertAsync(context.OrganizationId, Actor(context), stageId, pipelineId, trimmed, colorArgb, now, Audit(context, stageId, now), ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);
@@ -223,7 +223,7 @@ public sealed class DealService : IDealService
         }
 
         DateTimeOffset now = _time.GetUtcNow();
-        DealPipelineUpsertResult result = await _pipelines
+        DealPipelineWriteResult result = await _pipelines
             .UpsertAsync(context.OrganizationId, Actor(context), draft with { Name = name }, now, PipelineAudit(context, draft.PipelineId, now), ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);

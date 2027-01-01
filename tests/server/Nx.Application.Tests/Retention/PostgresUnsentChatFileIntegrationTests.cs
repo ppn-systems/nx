@@ -315,7 +315,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
             using NpgsqlCommand queue = new($"UPDATE storage_object SET status = {PendingDelete} WHERE id = '{file}';", sweep, transaction);
             _ = await queue.ExecuteNonQueryAsync().ConfigureAwait(true);
 
-            Task<QuickReplyUpsertResult> edit = new PostgresQuickReplyStore(_runtime!)
+            Task<QuickReplyWriteResult> edit = new PostgresQuickReplyStore(_runtime!)
                 .UpsertAsync(s.Organization, Reply("one", [file], reply.Id), new MemberId(s.Member), 500, 200, s_uploaded);
             await this.WaitForLockWaitersAsync(1, edit).ConfigureAwait(true);
             await transaction.CommitAsync().ConfigureAwait(true);
@@ -333,7 +333,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid sent = await this.SeedFileAsync(s).ConfigureAwait(true);
         Guid own = await this.SeedFileAsync(s).ConfigureAwait(true);
         QuickReplyRecord personal = Reply("mine", [sent, own]) with { Scope = QuickReplyScope.Personal, OwnerMemberId = s.Member };
-        QuickReplyUpsertResult saved = await new PostgresQuickReplyStore(_runtime!)
+        QuickReplyWriteResult saved = await new PostgresQuickReplyStore(_runtime!)
             .UpsertAsync(s.Organization, personal, new MemberId(s.Member), 500, 200, s_uploaded)
             .ConfigureAwait(true);
         Assert.Equal(QuickReplyWriteStatus.Ok, saved.Status);
@@ -655,7 +655,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
 
             case Writer.QuickReply:
             default:
-                QuickReplyUpsertResult reply = await new PostgresQuickReplyStore(source)
+                QuickReplyWriteResult reply = await new PostgresQuickReplyStore(source)
                     .UpsertAsync(s.Organization, Reply(shortcut, [file]), new MemberId(s.Member), 500, 200, s_uploaded)
                     .ConfigureAwait(false);
                 Assert.Contains(reply.Status, new[] { QuickReplyWriteStatus.Ok, QuickReplyWriteStatus.AttachmentUnavailable });
@@ -676,7 +676,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
 
     private async Task<QuickReplyRecord> SaveReplyAsync(Seeded s, string shortcut, IReadOnlyList<Guid> files, Guid id = default)
     {
-        QuickReplyUpsertResult saved = await new PostgresQuickReplyStore(_runtime!)
+        QuickReplyWriteResult saved = await new PostgresQuickReplyStore(_runtime!)
             .UpsertAsync(s.Organization, Reply(shortcut, files, id), new MemberId(s.Member), 500, 200, s_uploaded)
             .ConfigureAwait(false);
         return Assert.IsType<QuickReplyRecord>(saved.QuickReply);
