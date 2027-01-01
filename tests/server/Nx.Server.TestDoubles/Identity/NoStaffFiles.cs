@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 
 namespace Nx.Server.TestDoubles.Identity;
 

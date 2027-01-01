@@ -11,7 +11,7 @@ using Nalix.Abstractions.Networking.Packets;
 using NSubstitute;
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Proxies.C2S;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Omnichannel;
 using Nx.Handlers.Security;
 using Nx.Host.Tests.Realtime;

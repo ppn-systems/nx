@@ -10,7 +10,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Polls;
 

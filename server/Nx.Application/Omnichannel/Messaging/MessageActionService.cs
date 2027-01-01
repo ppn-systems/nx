@@ -15,7 +15,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;

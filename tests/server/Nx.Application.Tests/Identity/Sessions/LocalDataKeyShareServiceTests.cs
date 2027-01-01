@@ -9,7 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Identity;
-using Nx.Application.Identity;
+using Nx.Application.Identity.Sessions;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Xunit;

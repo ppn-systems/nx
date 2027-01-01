@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 
 namespace Nx.Abstractions.Storage;
 

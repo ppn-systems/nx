@@ -12,12 +12,16 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.Sessions;
 
 namespace Nx.Infrastructure.Persistence.Identity;
 
 /// <summary>
-/// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Identity</c> records.
+/// Maps <see cref="NpgsqlDataReader"/> rows into records of <c>Nx.Domain.Identity</c> and its sub-namespaces.
 /// </summary>
 internal static class IdentityDataReaderMapper
 {

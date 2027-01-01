@@ -12,12 +12,12 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 using Nx.Infrastructure.Persistence.Omnichannel.Deals;
 using Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
 

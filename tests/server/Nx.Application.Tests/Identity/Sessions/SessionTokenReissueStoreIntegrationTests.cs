@@ -5,11 +5,13 @@ using System;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Primitives;
 using Npgsql;
-using Nx.Application.Identity;
+using Nx.Application.Identity.Sessions;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Sessions;

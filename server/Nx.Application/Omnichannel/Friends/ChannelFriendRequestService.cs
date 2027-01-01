@@ -19,8 +19,9 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.Domain.Identity;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
 

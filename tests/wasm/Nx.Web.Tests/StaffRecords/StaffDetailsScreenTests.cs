@@ -9,7 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.StaffRecords;
 using Nx.Socket.Abstractions;
 using Nx.Socket.Identity;
 using Nx.Web.ViewModels.Screens.StaffRecords;

@@ -2,19 +2,21 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using NSubstitute;
+using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Realtime;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
-using Nx.Application.Identity;
+using Nx.Application.Identity.Organizations;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Organizations;

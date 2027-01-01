@@ -23,7 +23,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbound;
 using Nx.Domain.Omnichannel.Inbox;

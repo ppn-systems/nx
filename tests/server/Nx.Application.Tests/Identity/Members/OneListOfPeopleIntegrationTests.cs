@@ -14,9 +14,12 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Npgsql;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
+using Nx.Abstractions.Identity.Members;
+using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Identity;
+using Nx.Application.Identity.Members;
+using Nx.Application.Identity.StaffRecords;
 using Nx.Application.Tests.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -24,11 +27,17 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.StaffRecords;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Audit;
+using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Roles;
+using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
@@ -521,7 +530,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(true);
             await using (transaction.ConfigureAwait(true))
             {
-                Type sql = typeof(PostgresStaffRecordStore).Assembly.GetType("Nx.Infrastructure.Persistence.Identity.OrganizationRoleSql", throwOnError: true)!;
+                Type sql = typeof(PostgresStaffRecordStore).Assembly.GetType("Nx.Infrastructure.Persistence.Identity.Roles.OrganizationRoleSql", throwOnError: true)!;
                 string lockSql = (string)sql.GetField("LockPermissionWrites", BindingFlags.Static | BindingFlags.Public)!.GetRawConstantValue()!;
                 using (NpgsqlCommand take = new(lockSql, holder, transaction))
                 {
@@ -778,7 +787,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         await this.BulkAsync(organization, 5000).ConfigureAwait(true);
         await this.ExecAsync($"INSERT INTO staff_retention (organization_id, months) VALUES ('{organization.Id.Value}', 12); ANALYZE").ConfigureAwait(true);
 
-        Type type = typeof(PostgresStaffRecordStore).Assembly.GetType("Nx.Infrastructure.Persistence.Identity.StaffRecordSql", throwOnError: true)!;
+        Type type = typeof(PostgresStaffRecordStore).Assembly.GetType("Nx.Infrastructure.Persistence.Identity.StaffRecords.StaffRecordSql", throwOnError: true)!;
         string sql = (string)type.GetField("ListPeople", BindingFlags.Static | BindingFlags.NonPublic)!.GetRawConstantValue()!;
         (string Name, string Search, int SignIn, bool Middle)[] reads =
         [

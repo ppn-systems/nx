@@ -14,7 +14,8 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Customers;
 
 namespace Nx.Application.Omnichannel.Customers;

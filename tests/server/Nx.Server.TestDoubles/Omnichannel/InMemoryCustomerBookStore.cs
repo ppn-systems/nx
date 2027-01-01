@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Customers;
 
 namespace Nx.Server.TestDoubles.Omnichannel;

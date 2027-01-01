@@ -15,7 +15,7 @@ using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 
 namespace Nx.Infrastructure.Persistence.Chat;

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
 using Xunit;
 

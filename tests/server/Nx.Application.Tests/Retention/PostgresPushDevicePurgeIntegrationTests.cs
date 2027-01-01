@@ -15,7 +15,7 @@ using Nx.Application.Retention;
 using Nx.Application.Tests.Push;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Push;
 using Nx.Domain.Retention;
 using Nx.Infrastructure.Migrations;

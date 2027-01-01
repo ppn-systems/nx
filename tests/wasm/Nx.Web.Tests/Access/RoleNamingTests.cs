@@ -8,7 +8,7 @@ using System.Xml.Linq;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Web.ViewModels.Screens.Access;
 using Nx.Web.ViewModels.Screens.AuditLog;
 using Nx.Web.ViewModels.Screens.People.Bulk;

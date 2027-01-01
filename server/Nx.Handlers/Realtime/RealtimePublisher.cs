@@ -17,7 +17,7 @@ using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Realtime.Notifiers;
 using Nx.Handlers.Session;
 

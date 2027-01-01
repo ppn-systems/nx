@@ -64,8 +64,8 @@ public sealed class DeadMemberGuardTests
     }
 
     [Theory]
-    [InlineData(typeof(Domain.Identity.AuditLogEntry), "OrganizationId", true)]
-    [InlineData(typeof(Domain.Identity.AuditLogEntry), "ActorMemberId", false)]
+    [InlineData(typeof(Domain.Identity.Audit.AuditLogEntry), "OrganizationId", true)]
+    [InlineData(typeof(Domain.Identity.Audit.AuditLogEntry), "ActorMemberId", false)]
     [InlineData(typeof(PlantedRecord), "OrganizationId", false)]
     [InlineData(typeof(Domain.Identifiers.RoleId), "IsEmpty", true)]
     [InlineData(typeof(Domain.Identifiers.RoleId), "Value", false)]

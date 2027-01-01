@@ -3,7 +3,7 @@
 
 using System;
 using System.Globalization;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 
 namespace Nx.Host.Configuration;
 

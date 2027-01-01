@@ -18,7 +18,7 @@ using Nalix.Abstractions.Networking.Datagrams;
 using Nalix.Runtime.Groups;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Realtime;
 using Nx.Handlers.Session;
 using NSubstitute;

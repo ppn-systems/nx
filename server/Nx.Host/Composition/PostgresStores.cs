@@ -4,6 +4,7 @@
 using Npgsql;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Members;
 using Nx.Infrastructure.Persistence.Omnichannel;
 using Nx.Infrastructure.Persistence.Omnichannel.Deals;
 using Nx.Infrastructure.Persistence.Omnichannel.FollowUps;

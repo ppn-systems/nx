@@ -4,7 +4,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Application.Identity;
+using Nx.Application.Identity.Sessions;
 
 namespace Nx.Host.Sessions;
 

@@ -21,7 +21,7 @@ using Nx.Domain.Omnichannel.Polls;
 namespace Nx.Infrastructure.Persistence.Omnichannel;
 
 /// <summary>
-/// Maps <see cref="NpgsqlDataReader"/> rows into <c>Nx.Domain.Omnichannel</c> records.
+/// Maps <see cref="NpgsqlDataReader"/> rows into records of the sub-namespaces of <c>Nx.Domain.Omnichannel</c>.
 /// Column order matches the column constants of the <c>*Sql</c> class whose statement it reads.
 /// </summary>
 internal static class OmnichannelDataReaderMapper

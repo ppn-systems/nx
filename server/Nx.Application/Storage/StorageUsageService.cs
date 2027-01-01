@@ -11,7 +11,7 @@ using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
 namespace Nx.Application.Storage;
 

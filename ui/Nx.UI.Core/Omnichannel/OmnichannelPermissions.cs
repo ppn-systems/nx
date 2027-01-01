@@ -7,7 +7,7 @@ using System.Collections.Generic;
 namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>
-/// Omnichannel permission node names. Duplicated from <c>server/Nx.Domain/Identity/Permissions.cs</c>
+/// Omnichannel permission node names. Duplicated from <c>server/Nx.Domain/Identity/Roles/Permissions.cs</c>
 /// (lines 90-102): the client cannot reference <c>server/</c>.
 /// </summary>
 public static class OmnichannelPermissions
@@ -29,7 +29,7 @@ public static class OmnichannelPermissions
 
     /// <summary>
     /// Look up users by phone and send or withdraw friend requests. Duplicated from
-    /// <c>server/Nx.Domain/Identity/Permissions.cs</c>; explicit-only on the server (never implied by a wildcard).
+    /// <c>server/Nx.Domain/Identity/Roles/Permissions.cs</c>; explicit-only on the server (never implied by a wildcard).
     /// </summary>
     public const string FriendRequestSend = "omnichannel.friend_request.send";
 }

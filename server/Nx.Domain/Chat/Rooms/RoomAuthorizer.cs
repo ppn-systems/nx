@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
 namespace Nx.Domain.Chat.Rooms;
 

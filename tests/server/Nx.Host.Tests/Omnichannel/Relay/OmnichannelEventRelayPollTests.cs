@@ -27,7 +27,7 @@ using Nx.Contracts.Omnichannel.Polls;
 using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Friends;

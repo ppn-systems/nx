@@ -12,10 +12,15 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Members;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Roles;
+using Nx.Domain.Identity.Sessions;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity.Members;
 using Nx.Server.TestDoubles;
 using Xunit;
 

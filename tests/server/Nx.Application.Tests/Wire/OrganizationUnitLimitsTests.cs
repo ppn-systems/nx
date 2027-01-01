@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Identity.Units.C2S;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
 using Xunit;
 
 namespace Nx.Application.Tests.Wire;

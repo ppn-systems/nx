@@ -12,7 +12,7 @@ using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Audit.C2S;
 using Nx.Contracts.Identity.Audit.S2C;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
 

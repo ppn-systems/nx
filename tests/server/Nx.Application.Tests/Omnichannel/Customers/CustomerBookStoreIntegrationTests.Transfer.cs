@@ -9,7 +9,7 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Customers;
 using Nx.Infrastructure.Persistence.Omnichannel.Customers;
 using Xunit;

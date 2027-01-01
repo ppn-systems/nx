@@ -10,14 +10,14 @@ using NSubstitute;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Chat.Rooms;
-using Nx.Application.Identity;
+using Nx.Application.Identity.Organizations;
 using Nx.Application.Tests.Identity.Organizations;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 

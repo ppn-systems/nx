@@ -9,13 +9,17 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Identity;
-using Nx.Application.Identity;
+using Nx.Abstractions.Identity.Organizations;
+using Nx.Abstractions.Identity.Sessions;
+using Nx.Application.Identity.Members;
+using Nx.Application.Identity.Organizations;
+using Nx.Application.Identity.Roles;
+using Nx.Application.Identity.Sessions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Identity;
 using Nx.Handlers.Session;
 using Nx.Host.Composition;
@@ -429,7 +433,7 @@ public sealed class ResumeStormWebSocketIntegrationTests : IAsyncLifetime
             }
         }
 
-        public Task<Nx.Abstractions.Identity.SignInWithPasswordOutcome> SignInWithPasswordAsync(SignInWithPasswordCommand command, CancellationToken ct = default)
+        public Task<Nx.Abstractions.Identity.Sessions.SignInWithPasswordOutcome> SignInWithPasswordAsync(SignInWithPasswordCommand command, CancellationToken ct = default)
             => this.Inner.SignInWithPasswordAsync(command, ct);
 
         public Task SignOutAsync(RequestContext context, bool allDevices, CancellationToken ct = default)

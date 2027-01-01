@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nalix.Abstractions.Security;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Friends;
 using Xunit;
 

@@ -6,7 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
+using Nx.Domain.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Sessions.SignIn;

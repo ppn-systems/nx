@@ -30,7 +30,7 @@ Two gates per handler (see `wire-and-handlers` for the attributes): the coarse N
 
 Adding a permission node touches:
 
-1. `server/Nx.Domain/Identity/Permissions.cs`: the constant and the set of all nodes in the same file.
+1. `server/Nx.Domain/Identity/Roles/Permissions.cs`: the constant and the set of all nodes in the same file.
 2. `SystemRoleCatalog`: which system roles get it. Only system roles are re-synced; custom roles are never touched.
 3. `wasm/Nx.Web.ViewModels/Session/AdminPermissions.cs`, when the portal shows or hides something by it.
 4. `wasm/Nx.Web.ViewModels/Screens/Access/PermissionCatalog.cs` and its `Perm_*` texts in both portal resx files, for every new node (`PermissionCatalogTests`).

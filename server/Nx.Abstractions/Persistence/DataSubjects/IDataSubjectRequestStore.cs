@@ -6,7 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.DataSubjects;
 using Nx.Domain.Storage;
 
 namespace Nx.Abstractions.Persistence.DataSubjects;

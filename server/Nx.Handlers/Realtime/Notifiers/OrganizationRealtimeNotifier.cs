@@ -11,7 +11,7 @@ using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Realtime;
 using Nx.Contracts.Identity.Settings.S2C;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Organizations;
 
 namespace Nx.Handlers.Realtime.Notifiers;
 

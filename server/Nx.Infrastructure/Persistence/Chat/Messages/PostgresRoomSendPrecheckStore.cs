@@ -13,7 +13,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Members;
 
 namespace Nx.Infrastructure.Persistence.Chat.Messages;
 

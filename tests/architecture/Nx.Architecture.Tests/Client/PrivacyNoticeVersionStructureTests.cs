@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.DataSubjects;
 using Nx.UI.Core.SignIn;
 using Nx.Web.ViewModels.Session;
 using Xunit;

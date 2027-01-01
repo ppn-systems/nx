@@ -4,7 +4,7 @@
 using System.IO;
 using Nalix.Abstractions.Security;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Roles;

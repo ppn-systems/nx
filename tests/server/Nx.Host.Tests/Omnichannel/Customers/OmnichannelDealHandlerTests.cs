@@ -8,7 +8,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Deals.S2C;
-using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Omnichannel;

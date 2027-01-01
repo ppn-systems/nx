@@ -12,6 +12,7 @@ using Nx.Abstractions.Realtime;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
+using Nx.Domain.Identity.Roles;
 
 namespace Nx.Application.Identity;
 

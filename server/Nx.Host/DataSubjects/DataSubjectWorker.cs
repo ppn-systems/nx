@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Storage;
-using Nx.Application.Identity;
+using Nx.Application.Identity.DataSubjects;
 using Nx.Domain.Identifiers;
 using Nx.Host.Configuration;
 
