@@ -5,7 +5,7 @@ using System;
 using System.Threading;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using Nx.Shell.Platform.ContentProtection.Abstractions.Abstractions;
+using Nx.Shell.Platform.ContentProtection.Abstractions;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Platform.Abstractions;
 

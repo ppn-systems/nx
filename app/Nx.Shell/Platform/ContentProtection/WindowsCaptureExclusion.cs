@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Shell.Platform.ContentProtection.Abstractions.Abstractions;
+using Nx.Shell.Platform.ContentProtection.Abstractions;
 using Nx.UI.Core.Platform;
 
 namespace Nx.Shell.Platform.ContentProtection;

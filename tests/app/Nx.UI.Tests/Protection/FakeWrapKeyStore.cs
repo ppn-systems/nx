@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Security.Cryptography;
-using Nx.Shell.Platform.Protection.Abstractions.Abstractions;
+using Nx.Shell.Platform.Protection.Abstractions;
 using Nx.Socket.Sessions.Protection;
 
 namespace Nx.UI.Tests.Protection;

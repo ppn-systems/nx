@@ -3,7 +3,7 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using Nx.Shell.Platform.Protection.Abstractions.Abstractions;
+using Nx.Shell.Platform.Protection.Abstractions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 

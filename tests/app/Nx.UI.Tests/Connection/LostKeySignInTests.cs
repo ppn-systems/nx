@@ -16,7 +16,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Shell.Platform.Protection;
-using Nx.Shell.Platform.Protection.Abstractions.Abstractions;
+using Nx.Shell.Platform.Protection.Abstractions;
 using Nx.Shell.Platform.Vault;
 using Nx.Shell.Services.Connection;
 using Nx.Socket.Connection;
