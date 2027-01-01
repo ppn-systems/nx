@@ -127,8 +127,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     memberId,
                     renamed.RoomId,
                     RoomListChangeKind.MetadataUpdated,
-                    ct: token),
-                CancellationToken.None).ConfigureAwait(false);
+                    ct: token)).ConfigureAwait(false);
         }
 
         return (OpStatus.Ok, renamed.UnitId, renamed.RoomId);
@@ -171,8 +170,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                         outcome.RoomId,
                         RoomListChangeKind.RoomDeleted,
                         ct: token).ConfigureAwait(false);
-                },
-                CancellationToken.None).ConfigureAwait(false);
+                }).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
@@ -260,8 +258,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                             outcome.RoomId,
                             RoomListChangeKind.Left,
                             ct: token).ConfigureAwait(false);
-                    },
-                    CancellationToken.None).ConfigureAwait(false);
+                    }).ConfigureAwait(false);
             }
 
             foreach (MemberId memberId in outcome.RoomAddedMemberIds)
@@ -296,8 +293,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                             outcome.RoomId,
                             RoomListChangeKind.Joined,
                             ct: token).ConfigureAwait(false);
-                    },
-                    CancellationToken.None).ConfigureAwait(false);
+                    }).ConfigureAwait(false);
             }
 
             // One event however many members the command moved.
@@ -317,8 +313,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     token => _notifier.PublishContactsChangedAsync(
                         context.OrganizationId,
                         invitation.InviteeId,
-                        token),
-                    CancellationToken.None).ConfigureAwait(false);
+                        token)).ConfigureAwait(false);
             }
 
             return (OpStatus.Ok, outcome.Added, outcome.Removed);
@@ -344,21 +339,9 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         return true;
     }
 
-    private async Task SafeAsync(
-        OrganizationId organizationId,
-        Guid unitId,
-        MemberId memberId,
-        Func<CancellationToken, Task> action,
-        CancellationToken ct)
-    {
-        try
-        {
-            await action(ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Commit first, then fan out best effort: correctness comes from SyncRooms. Ids only, no names.
-            _logger.OrganizationUnitRealtimeFanOutFailed(ex, organizationId.Value, unitId, memberId.Value);
-        }
-    }
+    // Commit first, then fan out best effort: correctness comes from SyncRooms. Ids only, no names.
+    private Task SafeAsync(OrganizationId organizationId, Guid unitId, MemberId memberId, Func<CancellationToken, Task> action)
+        => AfterCommit.PublishAsync(
+            action,
+            ex => _logger.OrganizationUnitRealtimeFanOutFailed(ex, organizationId.Value, unitId, memberId.Value));
 }

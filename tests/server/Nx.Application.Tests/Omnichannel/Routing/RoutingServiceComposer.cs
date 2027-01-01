@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
+using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Server.TestDoubles.Omnichannel;
 
@@ -26,7 +27,7 @@ internal static class RoutingServiceComposer
         IConversationRealtimeNotifier? conversations = null)
     {
         ILogger<RoutingService> logger = NullLogger<RoutingService>.Instance;
-        RoutingEventPublisher events = new(store, conversations ?? realtime, realtime, logger);
+        RoutingEventPublisher events = new(new ConversationEventPublisher(store, conversations ?? realtime, logger), realtime, logger);
 
         RoutingEngine engine = new(store, routing, routing, routing, routing, members, presence, events, logger);
         RoutingSettingsService settings = new(store, routing, members, events);

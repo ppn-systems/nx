@@ -232,10 +232,10 @@ public sealed class OutboundMessageService : IOutboundMessageService
                 return Failed(claimed == OpStatus.Conflict ? OpStatus.Forbidden : claimed);
             }
 
-            await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversation.Id, ct).ConfigureAwait(false);
+            await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversation.Id).ConfigureAwait(false);
             if (replaced is not null)
             {
-                await _publisher.PublishConversationRemovedAsync(context.OrganizationId, conversation.Id, replaced, ct).ConfigureAwait(false);
+                await _publisher.PublishConversationRemovedAsync(context.OrganizationId, conversation.Id, replaced).ConfigureAwait(false);
             }
         }
 
@@ -362,8 +362,8 @@ public sealed class OutboundMessageService : IOutboundMessageService
         // Commit first, fan out second, and only when this call created the row (exactly-once effects).
         if (result.Created)
         {
-            await _publisher.PublishMessageAsync(context.OrganizationId, message, ct).ConfigureAwait(false);
-            await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+            await _publisher.PublishMessageAsync(context.OrganizationId, message).ConfigureAwait(false);
+            await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversationId).ConfigureAwait(false);
         }
 
         return new AppendMessageResult(OpStatus.Ok, message.Id, message.Seq, message.CreatedAt.ToUnixTimeMilliseconds());

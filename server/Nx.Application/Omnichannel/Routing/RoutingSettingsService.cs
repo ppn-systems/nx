@@ -116,7 +116,7 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
             return OpStatus.NotFound;
         }
 
-        await _events.PublishSettingsChangedAsync(context.OrganizationId, command.Settings.ChannelAccountId, ct).ConfigureAwait(false);
+        await _events.PublishSettingsChangedAsync(context.OrganizationId, command.Settings.ChannelAccountId).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -138,7 +138,7 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
         }
 
         await _settings.ResetCycleAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
-        await _events.PublishSettingsChangedAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
+        await _events.PublishSettingsChangedAsync(context.OrganizationId, channelAccountId).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 }

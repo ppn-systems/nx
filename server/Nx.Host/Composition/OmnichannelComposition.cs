@@ -257,7 +257,7 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
         ILogger<RoutingService> logger = loggerFactory.CreateLogger<RoutingService>();
-        RoutingEventPublisher events = new(stores.Conversations, realtime, routingRealtime, logger);
+        RoutingEventPublisher events = new(new ConversationEventPublisher(stores.Conversations, realtime, logger), routingRealtime, logger);
 
         RoutingEngine engine = new(
             stores.Conversations,

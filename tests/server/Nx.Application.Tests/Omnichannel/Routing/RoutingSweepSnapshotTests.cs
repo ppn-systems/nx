@@ -15,6 +15,7 @@ using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Routing;
+using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -194,7 +195,7 @@ public sealed class RoutingSweepSnapshotTests
             this.Presence = new FakePresence();
             ILogger<RoutingService> logger = NullLogger<RoutingService>.Instance;
             RecordingOmnichannelRealtimeNotifier realtime = new();
-            RoutingEventPublisher events = new(this.Store, realtime, realtime, logger);
+            RoutingEventPublisher events = new(new ConversationEventPublisher(this.Store, realtime, logger), realtime, logger);
             this.Conversations = new CountingConversations(this.Store);
             this.Engine = new RoutingEngine(this.Conversations, this.Settings, this.Availability, this.Routing, this.Routing, this.Members, this.Presence, events, logger);
             this.Service = new AgentAvailabilityService(this.Store, this.Settings, this.Availability, this.Members, this.Presence, this.Engine, events);

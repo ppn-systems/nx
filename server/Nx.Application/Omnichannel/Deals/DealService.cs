@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +13,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Deals;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Access;
+using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Deals;
@@ -121,7 +121,7 @@ public sealed class DealService : IDealService
         OpStatus status = MapStatus(result.Status);
         if (status == OpStatus.Ok)
         {
-            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            await this.PublishStagesAsync(context.OrganizationId).ConfigureAwait(false);
         }
 
         return new DealStageUpsertOutcome(status, status == OpStatus.Ok ? result.StageId : Guid.Empty);
@@ -152,7 +152,7 @@ public sealed class DealService : IDealService
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
-            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            await this.PublishStagesAsync(context.OrganizationId).ConfigureAwait(false);
         }
 
         return status;
@@ -180,7 +180,7 @@ public sealed class DealService : IDealService
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
-            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            await this.PublishStagesAsync(context.OrganizationId).ConfigureAwait(false);
         }
 
         return status;
@@ -230,7 +230,7 @@ public sealed class DealService : IDealService
         OpStatus status = MapStatus(result.Status);
         if (status == OpStatus.Ok)
         {
-            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            await this.PublishStagesAsync(context.OrganizationId).ConfigureAwait(false);
         }
 
         return new DealPipelineUpsertOutcome(status, status == OpStatus.Ok ? result.PipelineId : Guid.Empty);
@@ -261,7 +261,7 @@ public sealed class DealService : IDealService
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
-            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            await this.PublishStagesAsync(context.OrganizationId).ConfigureAwait(false);
         }
 
         return status;
@@ -289,7 +289,7 @@ public sealed class DealService : IDealService
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
-            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            await this.PublishStagesAsync(context.OrganizationId).ConfigureAwait(false);
         }
 
         return status;
@@ -315,7 +315,7 @@ public sealed class DealService : IDealService
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
-            await this.PublishStagesAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            await this.PublishStagesAsync(context.OrganizationId).ConfigureAwait(false);
         }
 
         return status;
@@ -372,7 +372,7 @@ public sealed class DealService : IDealService
         DealWriteResult result = await _deals
             .OpenAsync(context.OrganizationId, contactId, conversationId, pipelineId, Actor(context), _time.GetUtcNow(), ct)
             .ConfigureAwait(false);
-        return await this.CompleteAsync(context.OrganizationId, result, conversationsChanged: true, ct).ConfigureAwait(false);
+        return await this.CompleteAsync(context.OrganizationId, result, conversationsChanged: true).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -545,39 +545,30 @@ public sealed class DealService : IDealService
         }
 
         DealWriteResult result = await write(context.OrganizationId, _time.GetUtcNow()).ConfigureAwait(false);
-        return await this.CompleteAsync(context.OrganizationId, result, conversationsChanged, ct).ConfigureAwait(false);
+        return await this.CompleteAsync(context.OrganizationId, result, conversationsChanged).ConfigureAwait(false);
     }
 
     private async Task<DealMutationResult> CompleteAsync(
         OrganizationId organizationId,
         DealWriteResult result,
-        bool conversationsChanged,
-        CancellationToken ct)
+        bool conversationsChanged)
     {
         if (result is { Status: DealWriteStatus.Ok, Deal: { } deal })
         {
             await DealPublishing
-                .PublishAsync(_inbox, _realtime, _logger, organizationId, deal.ContactId, [deal], conversationsChanged, ct)
+                .PublishAsync(_inbox, _realtime, _logger, organizationId, deal.ContactId, [deal], conversationsChanged)
                 .ConfigureAwait(false);
         }
 
         return new DealMutationResult(MapStatus(result.Status), result.Deal);
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge by listing the steps again.")]
-    private async Task PublishStagesAsync(OrganizationId organizationId, CancellationToken ct)
-    {
-        try
-        {
-            DealStageSet stages = await _stages.ListEveryAsync(organizationId, _time.GetUtcNow(), ct).ConfigureAwait(false);
-            await _realtime.PublishDealStagesChangedAsync(organizationId, stages, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            s_stagePublishFailed(_logger, organizationId.Value, ex);
-        }
-    }
+    private Task PublishStagesAsync(OrganizationId organizationId)
+        => AfterCommit.PublishAsync(
+            async ct =>
+            {
+                DealStageSet stages = await _stages.ListEveryAsync(organizationId, _time.GetUtcNow(), ct).ConfigureAwait(false);
+                await _realtime.PublishDealStagesChangedAsync(organizationId, stages, ct).ConfigureAwait(false);
+            },
+            ex => s_stagePublishFailed(_logger, organizationId.Value, ex));
 }

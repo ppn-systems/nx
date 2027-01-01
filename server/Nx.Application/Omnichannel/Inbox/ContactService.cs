@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +13,7 @@ using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Access;
+using Nx.Application.Internal;
 using Nx.Application.Omnichannel.Deals;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -168,7 +168,7 @@ public sealed class ContactService : IContactService
         }
 
         _logger.ContactUpdated(context.OrganizationId.Value, updated.Id);
-        await this.PublishContactAsync(context.OrganizationId, updated, ct).ConfigureAwait(false);
+        await this.PublishContactAsync(context.OrganizationId, updated).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -215,54 +215,38 @@ public sealed class ContactService : IContactService
         }
 
         s_contactsMerged(_logger, context.OrganizationId.Value, survivor.Id, outcome.MergedContactIds.Count, null);
-        await this.PublishMergedAsync(context.OrganizationId, survivor, outcome, ct).ConfigureAwait(false);
+        await this.PublishMergedAsync(context.OrganizationId, survivor, outcome).ConfigureAwait(false);
         // Every row of the survivor, not only the moved ones: an open deal that moved changes the step they all show.
         await DealPublishing
-            .PublishAsync(_inbox, _deals, _logger, context.OrganizationId, survivor.Id, outcome.ChangedDeals ?? [], conversationsChanged: true, ct)
+            .PublishAsync(_inbox, _deals, _logger, context.OrganizationId, survivor.Id, outcome.ChangedDeals ?? [], conversationsChanged: true)
             .ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through GetContact and the sync operations.")]
-    private async Task PublishMergedAsync(OrganizationId organizationId, ContactProfile survivor, MergeContactsOutcome outcome, CancellationToken ct)
-    {
-        try
-        {
-            // A follow-up that moved or was cancelled changes the rows of the survivor's own conversations too.
-            IReadOnlyList<ConversationSummary> rows = await _inbox
-                .ListConversationSummariesAsync(organizationId, MemberId.Empty, outcome.FollowUpsChanged ? survivor.ConversationIds : outcome.MovedConversationIds, ct)
-                .ConfigureAwait(false);
-            await _realtime.PublishChannelContactChangedAsync(organizationId, survivor, rows, ct).ConfigureAwait(false);
-            if (outcome.FollowUpsChanged)
+    private Task PublishMergedAsync(OrganizationId organizationId, ContactProfile survivor, MergeContactsOutcome outcome)
+        => AfterCommit.PublishAsync(
+            async ct =>
             {
-                await _followUps.PublishFollowUpChangedAsync(organizationId, survivor.Id, outcome.OpenFollowUp, rows, survivor.CreatedByMemberId, ct).ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            _logger.PublishFailed(ex, organizationId.Value, survivor.Id);
-        }
-    }
+                // A follow-up that moved or was cancelled changes the rows of the survivor's own conversations too.
+                IReadOnlyList<ConversationSummary> rows = await _inbox
+                    .ListConversationSummariesAsync(organizationId, MemberId.Empty, outcome.FollowUpsChanged ? survivor.ConversationIds : outcome.MovedConversationIds, ct)
+                    .ConfigureAwait(false);
+                await _realtime.PublishChannelContactChangedAsync(organizationId, survivor, rows, ct).ConfigureAwait(false);
+                if (outcome.FollowUpsChanged)
+                {
+                    await _followUps.PublishFollowUpChangedAsync(organizationId, survivor.Id, outcome.OpenFollowUp, rows, survivor.CreatedByMemberId, ct).ConfigureAwait(false);
+                }
+            },
+            ex => _logger.PublishFailed(ex, organizationId.Value, survivor.Id));
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through GetContact and the sync operations.")]
-    private async Task PublishContactAsync(OrganizationId organizationId, ContactProfile profile, CancellationToken ct)
-    {
-        try
-        {
-            IReadOnlyList<ConversationSummary> rows = await _inbox
-                .ListConversationSummariesAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct)
-                .ConfigureAwait(false);
-            await _realtime.PublishChannelContactChangedAsync(organizationId, profile, rows, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            _logger.PublishFailed(ex, organizationId.Value, profile.Id);
-        }
-    }
+    private Task PublishContactAsync(OrganizationId organizationId, ContactProfile profile)
+        => AfterCommit.PublishAsync(
+            async ct =>
+            {
+                IReadOnlyList<ConversationSummary> rows = await _inbox
+                    .ListConversationSummariesAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct)
+                    .ConfigureAwait(false);
+                await _realtime.PublishChannelContactChangedAsync(organizationId, profile, rows, ct).ConfigureAwait(false);
+            },
+            ex => _logger.PublishFailed(ex, organizationId.Value, profile.Id));
 }

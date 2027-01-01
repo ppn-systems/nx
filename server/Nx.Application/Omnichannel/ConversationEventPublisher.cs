@@ -3,12 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
+using Nx.Application.Internal;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Messaging;
 
@@ -34,63 +33,30 @@ public sealed class ConversationEventPublisher
     }
 
     /// <summary>Publishes a new message to the conversation audience; failures are logged, never thrown.</summary>
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
-    public async Task PublishMessageAsync(OrganizationId organizationId, ChannelMessageRecord message, CancellationToken ct)
+    public Task PublishMessageAsync(OrganizationId organizationId, ChannelMessageRecord message)
     {
         ArgumentNullException.ThrowIfNull(message);
 
-        try
-        {
-            await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            _logger.RealtimePublishFailed(ex, organizationId.Value, message.ConversationId);
-        }
+        return AfterCommit.PublishAsync(
+            ct => _realtime.PublishChannelMessageAsync(organizationId, message, ct),
+            ex => _logger.RealtimePublishFailed(ex, organizationId.Value, message.ConversationId));
     }
 
     /// <summary>Publishes the current conversation summary to the conversation audience; failures are logged, never thrown.</summary>
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
-    public async Task PublishConversationChangedAsync(OrganizationId organizationId, Guid conversationId, CancellationToken ct)
-    {
-        try
-        {
-            await ConversationSummaryPublishing.PublishChangedAsync(_conversations, _realtime, organizationId, conversationId, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            _logger.RealtimePublishFailed(ex, organizationId.Value, conversationId);
-        }
-    }
+    public Task PublishConversationChangedAsync(OrganizationId organizationId, Guid conversationId)
+        => AfterCommit.PublishAsync(
+            ct => ConversationSummaryPublishing.PublishChangedAsync(_conversations, _realtime, organizationId, conversationId, ct),
+            ex => _logger.RealtimePublishFailed(ex, organizationId.Value, conversationId));
 
     /// <summary>
     /// Tells the members who lost the conversation when its assignees were replaced; failures are logged, never thrown.
     /// </summary>
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
-    public async Task PublishConversationRemovedAsync(
+    public Task PublishConversationRemovedAsync(
         OrganizationId organizationId,
         Guid conversationId,
-        IReadOnlyList<Guid> replacedAssigneeMemberIds,
-        CancellationToken ct)
-    {
-        try
-        {
-            await ConversationRemovalPublishing
-                .PublishAsync(_conversations, _realtime, organizationId, conversationId, replacedAssigneeMemberIds, ct)
-                .ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            _logger.RealtimePublishFailed(ex, organizationId.Value, conversationId);
-        }
-    }
+        IReadOnlyList<Guid> replacedAssigneeMemberIds)
+        => AfterCommit.PublishAsync(
+            ct => ConversationRemovalPublishing.PublishAsync(
+                _conversations, _realtime, organizationId, conversationId, replacedAssigneeMemberIds, ct),
+            ex => _logger.RealtimePublishFailed(ex, organizationId.Value, conversationId));
 }

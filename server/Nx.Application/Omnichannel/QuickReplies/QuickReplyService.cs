@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,6 +13,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
 using Nx.Application.Access;
+using Nx.Application.Internal;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -181,7 +181,7 @@ public sealed class QuickReplyService : IQuickReplyService
             return new QuickReplyUpsertOutcome(status, Guid.Empty);
         }
 
-        await this.PublishAsync(context, command.Scope, ct).ConfigureAwait(false);
+        await this.PublishAsync(context, command.Scope).ConfigureAwait(false);
         return new QuickReplyUpsertOutcome(OpStatus.Ok, result.QuickReply.Id);
     }
 
@@ -218,7 +218,7 @@ public sealed class QuickReplyService : IQuickReplyService
             return OpStatus.NotFound;
         }
 
-        await this.PublishAsync(context, existing.Scope, ct).ConfigureAwait(false);
+        await this.PublishAsync(context, existing.Scope).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -273,20 +273,9 @@ public sealed class QuickReplyService : IQuickReplyService
         return OpStatus.Ok;
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through ListQuickReplies.")]
-    private async Task PublishAsync(RequestContext context, QuickReplyScope scope, CancellationToken ct)
-    {
-        try
-        {
-            MemberId? owner = scope == QuickReplyScope.Personal ? context.MemberId : null;
-            await _realtime.PublishQuickRepliesChangedAsync(context.OrganizationId, scope, owner, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            _logger.QuickReplyPublishFailed(ex, context.OrganizationId.Value, context.MemberId.Value);
-        }
-    }
+    private Task PublishAsync(RequestContext context, QuickReplyScope scope)
+        => AfterCommit.PublishAsync(
+            ct => _realtime.PublishQuickRepliesChangedAsync(
+                context.OrganizationId, scope, scope == QuickReplyScope.Personal ? context.MemberId : null, ct),
+            ex => _logger.QuickReplyPublishFailed(ex, context.OrganizationId.Value, context.MemberId.Value));
 }

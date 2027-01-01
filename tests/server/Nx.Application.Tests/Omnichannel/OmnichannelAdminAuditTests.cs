@@ -11,6 +11,7 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Routing;
+using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.QuickReplies;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Omnichannel.Tags;
@@ -237,7 +238,7 @@ public sealed class OmnichannelAdminAuditTests
         await this.SeedMembersAsync().ConfigureAwait(false);
         InMemoryRoutingStore routing = new(_store, _time, _identity);
         NoPresence presence = new();
-        RoutingEventPublisher events = new(_store, _realtime, _realtime, NullLogger<RoutingService>.Instance);
+        RoutingEventPublisher events = new(new ConversationEventPublisher(_store, _realtime, NullLogger<RoutingService>.Instance), _realtime, NullLogger<RoutingService>.Instance);
         RoutingEngine engine = new(_store, routing, routing, routing, routing, _identity, presence, events, NullLogger<RoutingService>.Instance);
         return new AgentAvailabilityService(_store, routing, routing, _identity, presence, engine, events, _time);
     }

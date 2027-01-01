@@ -179,7 +179,8 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
                 detailJson: AuditDetail.AvailabilityState((int)availability));
         await _availability.SetAvailabilityAsync(context.OrganizationId, target, availability, context.MemberId, audit, ct).ConfigureAwait(false);
 
-        IReadOnlyList<AgentLoad> loads = await _availability.GetLoadsAsync(context.OrganizationId, [target.Value], ct).ConfigureAwait(false);
+        // Committed: the read for the event is not cancelled with the request, or nobody would be told.
+        IReadOnlyList<AgentLoad> loads = await _availability.GetLoadsAsync(context.OrganizationId, [target.Value], CancellationToken.None).ConfigureAwait(false);
         Dictionary<Guid, AgentAvailability> statuses = new() { [target.Value] = availability };
         Dictionary<Guid, AgentLoad> loadByMember = [];
         for (int i = 0; i < loads.Count; i++)
@@ -189,8 +190,7 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
 
         await _events.PublishAvailabilityChangedAsync(
             context.OrganizationId,
-            this.BuildRow(context.OrganizationId, target.Value, statuses, loadByMember),
-            ct).ConfigureAwait(false);
+            this.BuildRow(context.OrganizationId, target.Value, statuses, loadByMember)).ConfigureAwait(false);
 
         // An agent coming back may unblock queued conversations.
         if (availability == AgentAvailability.Available)

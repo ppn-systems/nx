@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -16,6 +15,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Access;
+using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -403,25 +403,16 @@ public sealed class FollowUpService : IFollowUpService
         return latest?.Conversation.Id ?? preferred;
     }
 
-    // Committed: the publish is not cancelled with the request.
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; a client that misses it reads GetFollowUps, or the conversation sync while the row is in its newest page.")]
-    private async Task PublishChangedAsync(OrganizationId organizationId, FollowUpWrite write)
-    {
-        try
-        {
-            ContactProfile? contact = await _inbox.GetContactAsync(organizationId, write.ContactId, CancellationToken.None).ConfigureAwait(false);
-            IReadOnlyList<ConversationSummary> rows = contact is null
-                ? []
-                : await _inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, contact.ConversationIds, CancellationToken.None).ConfigureAwait(false);
-            await _realtime
-                .PublishFollowUpChangedAsync(organizationId, write.ContactId, write.Open, rows, contact?.CreatedByMemberId ?? Guid.Empty, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            s_publishFailed(_logger, organizationId.Value, write.ContactId, ex);
-        }
-    }
+    private Task PublishChangedAsync(OrganizationId organizationId, FollowUpWrite write)
+        => AfterCommit.PublishAsync(
+            async ct =>
+            {
+                ContactProfile? contact = await _inbox.GetContactAsync(organizationId, write.ContactId, ct).ConfigureAwait(false);
+                IReadOnlyList<ConversationSummary> rows = contact is null
+                    ? []
+                    : await _inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct).ConfigureAwait(false);
+                await _realtime
+                    .PublishFollowUpChangedAsync(organizationId, write.ContactId, write.Open, rows, contact?.CreatedByMemberId ?? Guid.Empty, ct).ConfigureAwait(false);
+            },
+            ex => s_publishFailed(_logger, organizationId.Value, write.ContactId, ex));
 }
