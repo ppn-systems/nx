@@ -31,6 +31,7 @@
 .alerts__button { border-color: transparent; background: var(--warning-soft); color: var(--warning); }
 .alerts__button:hover { border-color: var(--warning); background: var(--warning-soft); }
 .alerts .menu__item { white-space: normal; }
+.alerts .field__help { display: block; margin: 0; }
 .btn__glyph--bell { --glyph: url(../img/icon-bell.svg); }
 .alerts + .account { margin-left: 0; }
 

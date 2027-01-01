@@ -40,7 +40,10 @@ public sealed class FrameTests : CrmHarness
 
         string expected = (channels + reminders).ToString(CultureInfo.InvariantCulture);
         Assert.Equal(expected, (await page.ByIdAsync("alerts-count").ConfigureAwait(true)).Text);
-        Assert.Equal("status", (await page.ByIdAsync("alerts-count").ConfigureAwait(true)).Attribute("role"));
+        // The change is said by the region alone; a role on the number too would say it twice.
+        Assert.Null((await page.ByIdAsync("alerts-count").ConfigureAwait(true)).Attribute("role"));
+        Assert.Equal("status", (await page.ByIdAsync("alerts-live").ConfigureAwait(true)).Attribute("role"));
+        Assert.Equal("Nav_Alerts_Announce", (await page.ByIdAsync("alerts-live").ConfigureAwait(true)).Text);
         Assert.Equal(channels > 0, nodes.Any(static n => n.Attribute("id") == "relogin-notice"));
         Assert.Equal(reminders > 0, nodes.Any(static n => n.Attribute("id") == "reminder-notice"));
 
@@ -61,6 +64,8 @@ public sealed class FrameTests : CrmHarness
         DomRenderer page = await this.OpenAsync([.. s_both, AdminPermissions.MemberRead], path, channels, 0).ConfigureAwait(true);
 
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "alerts-button").ConfigureAwait(true));
+        // The region stays where the button is left out, so coming back says nothing anew.
+        Assert.Equal(channels > 0 ? "Nav_Alerts_Announce" : string.Empty, (await page.ByIdAsync("alerts-live").ConfigureAwait(true)).Text);
     }
 
     [Theory]

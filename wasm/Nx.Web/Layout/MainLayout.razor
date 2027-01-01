@@ -99,18 +99,26 @@
                 {
                     <nav class="strip" aria-label="@L[shown.LabelKey]">@PageLinks(shown, path, alerts)</nav>
                 }
+                @* A closed list tells a screen reader nothing, so a change of the number is said here, once: the region stays
+                   when the button is not drawn, and its words change only with the number. *@
+                <span id="alerts-live" class="visually-hidden" role="status">@(alerts.Total > 0 ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Nav_Alerts_Announce"].Value, alerts.Total) : string.Empty)</span>
                 @* The overview says the same in its first block. *@
                 @if (alerts.Total > 0 && path != "overview")
                 {
                     <div class="alerts">
                         <button id="alerts-button" type="button" class="btn btn--secondary btn--sm alerts__button menu__trigger" popovertarget="alerts-menu">
                             <span class="btn__glyph btn__glyph--bell" aria-hidden="true"></span>
-                            <span><span id="alerts-count" role="status">@NavAlerts.Text(alerts.Total)</span> <span class="alerts__words">@L["Nav_Alerts_Words"]</span></span>
+                            <span><span id="alerts-count">@NavAlerts.Text(alerts.Total)</span> <span class="alerts__words">@L["Nav_Alerts_Words"]</span></span>
                         </button>
                         <div id="alerts-menu" class="menu" popover>
                             @if (alerts.Channels > 0)
                             {
-                                <a id="relogin-notice" class="menu__item" href="channels">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ChannelNotice"].Value, alerts.Channels)</a>
+                                <a id="relogin-notice" class="menu__item" href="channels">
+                                    <span>
+                                        @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Layout_ChannelNotice"].Value, alerts.Channels)
+                                        <span class="field__help">@L["Layout_ChannelNotice_Consequence"]</span>
+                                    </span>
+                                </a>
                             }
                             @if (alerts.Reminders > 0)
                             {

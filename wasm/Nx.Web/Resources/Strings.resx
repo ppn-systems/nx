@@ -600,8 +600,10 @@
   <data name="Routing_AvailabilityFailed" xml:space="preserve"><value>Chưa biết được ai đang nhận khách.</value></data>
   <data name="Nav_Channels" xml:space="preserve"><value>Tài khoản kênh</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Tài khoản kênh cần xử lý</value></data>
+  <data name="Nav_Alerts_Announce" xml:space="preserve"><value>{0} mục cần xem</value></data>
   <data name="Nav_Alerts_Words" xml:space="preserve"><value>mục cần xem</value></data>
-  <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} tài khoản kênh cần được xử lý. Tin nhắn với khách qua các tài khoản này có thể không gửi hoặc không nhận được.</value></data>
+  <data name="Layout_ChannelNotice" xml:space="preserve"><value>{0} tài khoản kênh cần được xử lý</value></data>
+  <data name="Layout_ChannelNotice_Consequence" xml:space="preserve"><value>Tin nhắn với khách qua các tài khoản này có thể không gửi hoặc không nhận được.</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Thêm tài khoản Zalo</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Channels_Col_State" xml:space="preserve"><value>Trạng thái</value></data>

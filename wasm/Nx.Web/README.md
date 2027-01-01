@@ -193,6 +193,9 @@ the page. Below 1280 px the bar scrolls away with the page. A member with one ar
 navigation at every width. Every page starts on the same left edge. The legal links are in the account menu (and on the
 sign-in pages).
 
+**What is announced.** The number of the button is said to a screen reader once per change by a visually hidden polite region
+(`#alerts-live`) that stays on every page; the button itself carries no live role.
+
 **What waits.** One yellow button in the bar (`.alerts`) replaces the strips that stood over the pages: its list names the
 channel accounts that need attention (`#relogin-notice`) and the staff matters that are over (`#reminder-notice`), and
 each line leads to its page. It is not drawn while nothing waits, nor on the overview, which says the same.

@@ -4682,9 +4682,19 @@ async function frameFlow(browser, base, watch) {
                         return a.closest('.area-pages') ? r.right > bar.right + 0.5
                             : a.hasAttribute('aria-current') && (r.left < bar.right - 0.5 || r.right > window.innerWidth + 0.5);
                     };
+                    // What the line itself owes in return: it stays beside the rail, inside the page, and holds the present
+                    // page's link whole.
+                    const line = [...document.querySelectorAll('.strip')].find(e => e.checkVisibility());
+                    const lineOut = [];
+                    if (line) {
+                        const box = line.getBoundingClientRect();
+                        if (box.left < bar.right - 0.5 || box.right > window.innerWidth + 0.5) { lineOut.push('the line runs out of the page'); }
+                        const present = line.querySelector('a[aria-current]')?.getBoundingClientRect();
+                        if (present && (present.left < box.left - 0.5 || present.right > box.right + 0.5)) { lineOut.push('the present link is not whole in the line'); }
+                    }
                     return {
-                        cut: links.filter(a => a.getBoundingClientRect().width === 0 || outside(a) || a.scrollWidth > a.clientWidth)
-                            .map(a => a.textContent.trim()),
+                        cut: [...lineOut, ...links.filter(a => a.getBoundingClientRect().width === 0 || outside(a) || a.scrollWidth > a.clientWidth)
+                            .map(a => a.textContent.trim())],
                         full: bar.top === 0 && bar.left === 0 && Math.round(bar.height) === window.innerHeight,
                         covered: document.querySelector('.content').getBoundingClientRect().left < bar.right - 0.5,
                         tables: [...document.querySelectorAll('.table-wrap')].filter(w => w.offsetParent && w.scrollWidth > w.clientWidth)
@@ -5753,7 +5763,7 @@ async function main() {
             await page.keyboard.press('Escape');
             // The red numbers a person sees, at each of the three widths: none may be drawn twice.
             const wide = page.viewportSize();
-            for (const width of [1280, 1000, 390]) {
+            for (const width of [1440, 1000, 390]) {
                 await page.setViewportSize({ width, height: 768 });
                 const seen = await page.locator('.nav__badge').evaluateAll(badges => badges.filter(b => b.checkVisibility()).map(b => Number(b.textContent)));
                 check(`at ${width} px the red numbers seen add up to the number of the button`, seen.reduce((sum, n) => sum + n, 0) === 1, seen.join(', '));
