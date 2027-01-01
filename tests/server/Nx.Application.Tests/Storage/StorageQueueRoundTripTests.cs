@@ -29,7 +29,7 @@ public sealed class StorageQueueRoundTripTests
     private readonly FakeStoredObjectClient _inspector = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
 
-    private StoragePendingObjectSweeper Sweeper(IStorageObjectStore? store = null)
+    private StoragePendingObjectSweeper Sweeper(IStorageObjectDeletionQueue? store = null)
         => new(store ?? _store, _store, _inspector, _time, TimeSpan.FromMinutes(10), StorageDomainPolicy.PendingUploadRetention, 100, NullLogger.Instance);
 
     private RetentionPurgeService Purger()
@@ -196,23 +196,8 @@ public sealed class StorageQueueRoundTripTests
         Assert.NotNull(await _store.GetObjectAsync(_organization, live.Id).ConfigureAwait(true));
     }
 
-    private sealed class CommitBeforeClaimStore(IStorageObjectStore inner, StorageObjectRecord item) : IStorageObjectStore
+    private sealed class CommitBeforeClaimStore(InMemoryStorageObjectStore inner, StorageObjectRecord item) : IStorageObjectDeletionQueue
     {
-        public Task CreatePendingObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
-            => inner.CreatePendingObjectAsync(organizationId, record, ct);
-
-        public Task<StorageObjectRecord?> GetObjectAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
-            => inner.GetObjectAsync(organizationId, objectId, ct);
-
-        public Task<bool> CommitObjectAsync(OrganizationId organizationId, StorageObjectId objectId, MemberId uploaderId, DateTimeOffset committedAtUtc, CancellationToken ct = default)
-            => inner.CommitObjectAsync(organizationId, objectId, uploaderId, committedAtUtc, ct);
-
-        public Task<bool> CloneCommittedObjectAsync(OrganizationId organizationId, StorageObjectId sourceObjectId, StorageObjectId cloneObjectId, RoomId destinationRoomId, MemberId uploaderId, DateTimeOffset nowUtc, CancellationToken ct = default)
-            => inner.CloneCommittedObjectAsync(organizationId, sourceObjectId, cloneObjectId, destinationRoomId, uploaderId, nowUtc, ct);
-
-        public Task<AttachmentSendFacts?> GetAttachmentSendFactsAsync(OrganizationId organizationId, StorageObjectId objectId, MemberId senderId, Guid clientMessageId, CancellationToken ct = default)
-            => inner.GetAttachmentSendFactsAsync(organizationId, objectId, senderId, clientMessageId, ct);
-
         public Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, int limit, CancellationToken ct = default)
             => inner.ListExpiredPendingObjectsAsync(organizationId, createdBeforeUtc, limit, ct);
 

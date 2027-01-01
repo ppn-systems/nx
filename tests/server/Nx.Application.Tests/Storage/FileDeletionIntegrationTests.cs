@@ -716,7 +716,7 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
     private Task PurgeAsync(Organization organization, FakeStoredObjectClient blobs, DateTimeOffset now)
         => new RetentionPurgeService(
                 new PostgresRetentionStore(_db.Runtime),
-                new PostgresStorageObjectStore(_db.Runtime),
+                new PostgresStorageObjectDeletionQueue(_db.Runtime),
                 blobs,
                 new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
                 new FakeTimeProvider(now),

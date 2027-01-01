@@ -17,7 +17,7 @@ namespace Nx.Server.TestDoubles.Storage;
 /// <summary>
 /// Thread-safe, organization-isolated in-memory implementation of <see cref="IStorageObjectStore"/> for tests.
 /// </summary>
-public sealed class InMemoryStorageObjectStore : IStorageObjectStore, IOrganizationDirectory
+public sealed class InMemoryStorageObjectStore : IStorageObjectStore, IStorageObjectDeletionQueue, IOrganizationDirectory
 {
     private readonly Lock _gate = new();
     private int _claimStatements;

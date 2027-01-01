@@ -462,7 +462,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     private RetentionPurgeService Service(TimeProvider time)
         => new(
             new PostgresRetentionStore(_runtime!),
-            new PostgresStorageObjectStore(_runtime!),
+            new PostgresStorageObjectDeletionQueue(_runtime!),
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             time,

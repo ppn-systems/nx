@@ -274,7 +274,7 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
     private RetentionPurgeService Service()
         => new(
             new PostgresRetentionStore(_db.Runtime),
-            new PostgresStorageObjectStore(_db.Runtime),
+            new PostgresStorageObjectDeletionQueue(_db.Runtime),
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _db.Time,

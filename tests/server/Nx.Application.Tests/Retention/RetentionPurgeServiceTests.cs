@@ -493,7 +493,7 @@ public sealed class RetentionPurgeServiceTests
     [Fact]
     public async Task QueuedObjectStepFailing_RunsEveryOtherStep_AndNamesTheStep()
     {
-        IStorageObjectStore objects = Substitute.For<IStorageObjectStore>();
+        IStorageObjectDeletionQueue objects = Substitute.For<IStorageObjectDeletionQueue>();
         _ = objects.ListObjectsPendingDeletionAsync(Arg.Any<OrganizationId>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new TimeoutException(Body));
         this.GiveOneClearedRoom();

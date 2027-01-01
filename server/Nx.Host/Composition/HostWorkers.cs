@@ -120,7 +120,7 @@ internal sealed class HostWorkers : IDisposable
         Task storageSweepTask = storage.Inspector is null or UnavailableStoredObjectClient
             ? Task.CompletedTask
             : new StoragePendingObjectSweeper(
-                stores.StorageObjects,
+                stores.StorageObjectDeletions,
                 stores.OrganizationDirectory,
                 storage.Inspector,
                 TimeProvider.System,
@@ -133,7 +133,7 @@ internal sealed class HostWorkers : IDisposable
             : new RetentionPurgeWorker(
                 new RetentionPurgeService(
                     new PostgresRetentionStore(dataSource),
-                    stores.StorageObjects,
+                    stores.StorageObjectDeletions,
                     storage.Inspector is null or UnavailableStoredObjectClient ? null : storage.Inspector,
                     new GlobalRetentionPolicyProvider(options.Retention.ToPolicy()),
                     TimeProvider.System,

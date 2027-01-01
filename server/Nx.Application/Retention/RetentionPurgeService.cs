@@ -191,7 +191,7 @@ public sealed class RetentionPurgeService
     private const int ObjectBatchMultiplier = 5;
 
     private readonly IRetentionStore _retention;
-    private readonly IStorageObjectStore _objects;
+    private readonly IStorageObjectDeletionQueue _objects;
     private readonly IStoredObjectClient? _inspector;
     private readonly IRetentionPolicyProvider _policies;
     private readonly TimeProvider _time;
@@ -202,7 +202,7 @@ public sealed class RetentionPurgeService
     /// <summary>Initializes a new <see cref="RetentionPurgeService"/>; a <see langword="null"/> <paramref name="inspector"/> defers object deletion.</summary>
     public RetentionPurgeService(
         IRetentionStore retention,
-        IStorageObjectStore objects,
+        IStorageObjectDeletionQueue objects,
         IStoredObjectClient? inspector,
         IRetentionPolicyProvider policies,
         TimeProvider time,

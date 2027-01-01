@@ -176,24 +176,9 @@ public sealed class StoragePendingObjectSweeperTests
         Assert.NotNull(await _store.GetObjectAsync(organizationB, b.Id).ConfigureAwait(true));
     }
 
-    private sealed class ThrowingStore(Nx.Abstractions.Persistence.Storage.IStorageObjectStore inner, OrganizationId failing, Exception? staffFailure = null)
-        : Nx.Abstractions.Persistence.Storage.IStorageObjectStore
+    private sealed class ThrowingStore(IStorageObjectDeletionQueue inner, OrganizationId failing, Exception? staffFailure = null)
+        : IStorageObjectDeletionQueue
     {
-        public Task CreatePendingObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
-            => inner.CreatePendingObjectAsync(organizationId, record, ct);
-
-        public Task<StorageObjectRecord?> GetObjectAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
-            => inner.GetObjectAsync(organizationId, objectId, ct);
-
-        public Task<bool> CommitObjectAsync(OrganizationId organizationId, StorageObjectId objectId, MemberId uploaderId, DateTimeOffset committedAtUtc, CancellationToken ct = default)
-            => inner.CommitObjectAsync(organizationId, objectId, uploaderId, committedAtUtc, ct);
-
-        public Task<bool> CloneCommittedObjectAsync(OrganizationId organizationId, StorageObjectId sourceObjectId, StorageObjectId cloneObjectId, RoomId destinationRoomId, MemberId uploaderId, DateTimeOffset nowUtc, CancellationToken ct = default)
-            => inner.CloneCommittedObjectAsync(organizationId, sourceObjectId, cloneObjectId, destinationRoomId, uploaderId, nowUtc, ct);
-
-        public Task<AttachmentSendFacts?> GetAttachmentSendFactsAsync(OrganizationId organizationId, StorageObjectId objectId, MemberId senderId, Guid clientMessageId, CancellationToken ct = default)
-            => inner.GetAttachmentSendFactsAsync(organizationId, objectId, senderId, clientMessageId, ct);
-
         public Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, int limit, CancellationToken ct = default)
             => organizationId == failing
                 ? throw new InvalidOperationException("simulated organization failure")
@@ -220,24 +205,9 @@ public sealed class StoragePendingObjectSweeperTests
             => inner.RecordObjectDeletionFailuresAsync(organizationId, retries, ct);
     }
 
-    private sealed class CommitBeforeDeleteStore(Nx.Abstractions.Persistence.Storage.IStorageObjectStore inner, StorageObjectRecord item)
-        : Nx.Abstractions.Persistence.Storage.IStorageObjectStore
+    private sealed class CommitBeforeDeleteStore(InMemoryStorageObjectStore inner, StorageObjectRecord item)
+        : IStorageObjectDeletionQueue
     {
-        public Task CreatePendingObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
-            => inner.CreatePendingObjectAsync(organizationId, record, ct);
-
-        public Task<StorageObjectRecord?> GetObjectAsync(OrganizationId organizationId, StorageObjectId objectId, CancellationToken ct = default)
-            => inner.GetObjectAsync(organizationId, objectId, ct);
-
-        public Task<bool> CommitObjectAsync(OrganizationId organizationId, StorageObjectId objectId, MemberId uploaderId, DateTimeOffset committedAtUtc, CancellationToken ct = default)
-            => inner.CommitObjectAsync(organizationId, objectId, uploaderId, committedAtUtc, ct);
-
-        public Task<bool> CloneCommittedObjectAsync(OrganizationId organizationId, StorageObjectId sourceObjectId, StorageObjectId cloneObjectId, RoomId destinationRoomId, MemberId uploaderId, DateTimeOffset nowUtc, CancellationToken ct = default)
-            => inner.CloneCommittedObjectAsync(organizationId, sourceObjectId, cloneObjectId, destinationRoomId, uploaderId, nowUtc, ct);
-
-        public Task<AttachmentSendFacts?> GetAttachmentSendFactsAsync(OrganizationId organizationId, StorageObjectId objectId, MemberId senderId, Guid clientMessageId, CancellationToken ct = default)
-            => inner.GetAttachmentSendFactsAsync(organizationId, objectId, senderId, clientMessageId, ct);
-
         public Task<IReadOnlyList<PendingObjectRef>> ListExpiredPendingObjectsAsync(OrganizationId organizationId, DateTimeOffset createdBeforeUtc, int limit, CancellationToken ct = default)
             => inner.ListExpiredPendingObjectsAsync(organizationId, createdBeforeUtc, limit, ct);
 
