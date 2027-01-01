@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Identity.Members;
@@ -150,7 +151,32 @@ public sealed record PeopleQuery(
     PeopleSignInFilter SignIn = PeopleSignInFilter.All,
     Guid RecordId = default,
     Guid AccountMemberId = default,
-    PeopleCursor? After = null);
+    PeopleCursor? After = null)
+{
+    /// <summary>The page by number, from 1; 0 reads by cursor.</summary>
+    public int Page { get; init; }
+
+    /// <summary>Most rows of a page, at most 100; 0 for the usual 50.</summary>
+    public int Limit { get; init; }
+
+    /// <summary>The order of numbered pages.</summary>
+    public PeopleSort Sort { get; init; }
+
+    /// <summary>Largest first, on numbered pages.</summary>
+    public bool Descending { get; init; }
+
+    /// <summary>Only this department; empty for all.</summary>
+    public string Department { get; init; } = string.Empty;
+
+    /// <summary>Only accounts that hold this role; empty for all.</summary>
+    public Guid RoleId { get; init; }
+
+    /// <summary>These accounts (at most 100) and nothing else; empty for the list.</summary>
+    public IReadOnlyList<Guid> AccountIds { get; init; } = [];
+
+    /// <summary>Never prints the search text, the department or a name.</summary>
+    public override string ToString() => nameof(PeopleQuery);
+}
 
 /// <summary>Where a page of people ended.</summary>
 public sealed record PeopleCursor(string Name, Guid RecordId, Guid AccountId);
@@ -173,10 +199,21 @@ public sealed record PersonRow(
     int ContractExpiry,
     StaffMissingFields Missing,
     AdminMemberSnapshot? Account,
-    Guid AccountAvatarObjectId = default);
+    Guid AccountAvatarObjectId = default)
+{
+    /// <summary>Day work began as <c>yyyymmdd</c>; 0 for none.</summary>
+    public int StartDate { get; init; }
+}
 
 /// <summary>One page of people; <see cref="Next"/> is null on the last one.</summary>
-public sealed record PeoplePage(StaffProtectionState Protection, IReadOnlyList<PersonRow> People, PeopleCursor? Next);
+public sealed record PeoplePage(StaffProtectionState Protection, IReadOnlyList<PersonRow> People, PeopleCursor? Next)
+{
+    /// <summary>How many people match, on a numbered page.</summary>
+    public PagedTotal Total { get; init; }
+
+    /// <summary>The departments of the records, the most used first, on a numbered page of a reader of records.</summary>
+    public IReadOnlyList<string> Departments { get; init; } = [];
+}
 
 /// <summary>The account to make for a person who has a record.</summary>
 public sealed record SignInGrant(

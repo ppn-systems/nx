@@ -2095,6 +2095,7 @@ index | CREATE INDEX ix_audit_log_organization_at ON public.audit_log USING btre
 index | CREATE INDEX ix_audit_log_target_member ON public.audit_log USING btree (organization_id, target_member_id, id DESC)
 index | CREATE INDEX ix_conversation_label_member_sort ON public.conversation_label USING btree (organization_id, member_id, sort_order, name)
 index | CREATE INDEX ix_conversation_room_label_by_room ON public.conversation_room_label USING btree (organization_id, member_id, room_id)
+index | CREATE INDEX ix_device_session_member ON public.device_session USING btree (organization_id, member_id)
 index | CREATE INDEX ix_device_session_retention ON public.device_session USING btree (organization_id, absolute_expires_at)
 index | CREATE INDEX ix_device_session_token_lookup_session ON public.device_session_token_lookup USING btree (organization_id, session_id)
 index | CREATE INDEX ix_dsr_due ON public.data_subject_request USING btree (organization_id, status, next_attempt_at)

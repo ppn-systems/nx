@@ -8,7 +8,6 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
@@ -52,9 +51,9 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         Assert.Equal(original, await File.ReadAllBytesAsync(this.KeyFile + ".lost-key").ConfigureAwait(true));
     }
 
-    // A killed app leaves a write-ahead log with the newest drafts and unsent messages.
+    // A killed app leaves a log with the newest drafts and unsent messages inside the store folder.
     [Fact]
-    public async Task SetAsideUnreadable_TakesTheWriteAheadLogWithItsDatabase()
+    public async Task SetAsideUnreadable_TakesTheStoreFolderWithAllItsFiles()
     {
         _ = await this.WriteKeyAsync().ConfigureAwait(true);
         FileScopeKeyStore store = Unlocked(new FileScopeKeyStore(
@@ -62,18 +61,19 @@ public sealed class FileScopeKeyStoreTests : IDisposable
             protect: static key => key,
             unprotect: static _ => throw new CryptographicException("bad"),
             retryDelay: static (_, _) => Task.CompletedTask));
-        string database = store.GetWorkspaceDatabasePath(ScopeKey);
-        foreach (string suffix in new[] { string.Empty, "-wal", "-shm" })
+        string folder = store.GetStoreDirectory(ScopeKey);
+        _ = Directory.CreateDirectory(folder);
+        foreach (string file in new[] { "db.vault", "wal_00000000000000000001.seg" })
         {
-            await File.WriteAllTextAsync(database + suffix, "data" + suffix).ConfigureAwait(true);
+            await File.WriteAllTextAsync(Path.Combine(folder, file), "data " + file).ConfigureAwait(true);
         }
 
         await store.SetAsideUnreadableAsync(ScopeKey).ConfigureAwait(true);
 
-        foreach (string suffix in new[] { string.Empty, "-wal", "-shm" })
+        Assert.False(Directory.Exists(folder));
+        foreach (string file in new[] { "db.vault", "wal_00000000000000000001.seg" })
         {
-            Assert.False(File.Exists(database + suffix));
-            Assert.Equal("data" + suffix, await File.ReadAllTextAsync(database + suffix + ".lost-key").ConfigureAwait(true));
+            Assert.Equal("data " + file, await File.ReadAllTextAsync(Path.Combine(folder + ".lost-key", file)).ConfigureAwait(true));
         }
     }
 
@@ -338,8 +338,8 @@ public sealed class FileScopeKeyStoreTests : IDisposable
     public async Task Rewrap_LegacyKey_KeepsKeyValue_AndExistingEncryptedDatabaseStillOpens()
     {
         byte[] legacyKey = await this.WriteKeyAsync().ConfigureAwait(true);
-        string dbPath = Path.Combine(_temp.Path, ScopeKey, "workspace.db");
-        SqliteLocalWorkspaceStore db = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: legacyKey).ConfigureAwait(true);
+        string dbPath = Path.Combine(_temp.Path, ScopeKey, "store-1");
+        DiskLocalWorkspaceStore db = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: legacyKey).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
             await db.UpsertRoomAsync(new ConversationRoomItem
@@ -352,7 +352,6 @@ public sealed class FileScopeKeyStoreTests : IDisposable
             }).ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         Assert.Equal(32, new FileInfo(this.KeyFile).Length);
         FileScopeKeyStore store = this.Rewrapping(new FakeProtector());
 
@@ -364,13 +363,11 @@ public sealed class FileScopeKeyStoreTests : IDisposable
         byte[] onDisk = await File.ReadAllBytesAsync(this.KeyFile).ConfigureAwait(true);
         Assert.NotEqual(32, onDisk.Length);
         Assert.Equal(0x89, onDisk[0]);
-        SqliteLocalWorkspaceStore reopened = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: after).ConfigureAwait(true);
+        DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, dbPath, databaseKey: after).ConfigureAwait(true);
         await using (reopened.ConfigureAwait(true))
         {
             Assert.Equal(["Rewrap-Room"], (await reopened.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.Title));
         }
-
-        SqliteConnection.ClearAllPools();
     }
 
     [Fact]

@@ -65,4 +65,8 @@ public sealed partial class PersonRowWire
     /// <summary>Picture the account's member set of themselves; empty for none or no account.</summary>
     [SerializeOrder(12)]
     public Guid AccountAvatarObjectId { get; set; }
+
+    /// <summary>Day work began as <c>yyyymmdd</c>; <c>0</c> for none.</summary>
+    [SerializeOrder(13)]
+    public int StartDate { get; set; }
 }

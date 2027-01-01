@@ -181,7 +181,7 @@ public sealed class MemberAdminInterruptedDisconnectTests
                 : (await _service.ResetPasswordAsync(_owner, _target, NewPassword, ct).ConfigureAwait(false)).Status;
 
         public Task<IReadOnlyList<AuditLogListItem>> AuditsAsync(AuditAction action)
-            => _identity.ListAuditLogAsync(_owner.OrganizationId, new AuditLogQuery { Action = action, Limit = 50 });
+            => _identity.ListAuditEntriesAsync(_owner.OrganizationId, new AuditLogQuery { Actions = [action], Limit = 50 });
     }
 
     private sealed class CommitHookStore(IMemberAdministrationStore inner) : IMemberAdministrationStore

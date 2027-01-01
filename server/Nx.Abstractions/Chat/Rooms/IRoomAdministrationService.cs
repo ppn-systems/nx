@@ -9,6 +9,7 @@ using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat.Rooms;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Chat.Rooms;
@@ -19,28 +20,35 @@ namespace Nx.Abstractions.Chat.Rooms;
 /// </summary>
 public interface IRoomAdministrationService
 {
-    /// <summary>A keyset page of public and private channels.</summary>
-    Task<(OpStatus Status, IReadOnlyList<AdministeredRoomRecord> Rooms, bool HasMore)> ListRoomsAsync(
+    /// <summary>
+    /// A page of public and private channels: a keyset page after <paramref name="afterRoomId"/>, or page number
+    /// <paramref name="page"/> in the order asked, with how many match.
+    /// </summary>
+    Task<(OpStatus Status, IReadOnlyList<AdministeredRoomRecord> Rooms, bool HasMore, PageTotal Total)> ListRoomsAsync(
         RequestContext context,
         string query,
         AdministeredRoomKindFilter kind,
         AdministeredRoomFilter filter,
         RoomId afterRoomId,
         int limit,
+        int page = 0,
+        AdministeredRoomSort sort = AdministeredRoomSort.Name,
+        bool descending = false,
         CancellationToken ct = default);
 
     /// <summary>
-    /// A keyset page of one channel's members whose name matches <paramref name="query"/>, owners first, then
+    /// A page, by cursor or by number, of one channel's members whose name matches <paramref name="query"/>, owners first, then
     /// moderators, then by folded name. <paramref name="afterMemberId"/> and <paramref name="afterRole"/> are the last
-    /// row of the page before.
+    /// row of the page before; a numbered page takes neither and comes with the total.
     /// </summary>
-    Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore)> ListMembersAsync(
+    Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, bool HasMore, PageTotal Total)> ListMembersAsync(
         RequestContext context,
         RoomId roomId,
         string query,
         MemberId afterMemberId,
         RoomMemberRole afterRole,
         int limit,
+        int page = 0,
         CancellationToken ct = default);
 
     /// <summary>Appoints a member as owner or makes them a plain member.</summary>

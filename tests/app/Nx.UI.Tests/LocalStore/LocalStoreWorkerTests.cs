@@ -8,7 +8,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
@@ -28,52 +27,48 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     private static readonly DateTimeOffset s_t0 = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
 
     private readonly TempFolder _temp = new("nx-wk-");
-    private readonly List<SqliteLocalWorkspaceStore> _stores = [];
+    private readonly List<DiskLocalWorkspaceStore> _stores = [];
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
-        foreach (SqliteLocalWorkspaceStore store in this._stores)
+        foreach (DiskLocalWorkspaceStore store in this._stores)
         {
             await store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
 
     [Fact]
-    public async Task Calls_FromSynchronizationContext_DoNotRunSqliteOnThatContext()
+    public async Task Calls_FromSynchronizationContext_DoNotRunTheEngineOnThatContext()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         using SingleThreadContext context = new();
+        using SemaphoreSlim release = new(0);
         ConversationRoomItem room = Room("ctx", s_t0);
 
-        // Another connection holds the write lock. SQLite run on the calling thread would sit inside the call until it
-        // gave up; on the worker, the call returns at once and the caller stays free to release the lock.
-        using SqliteConnection blocker = new($"Data Source={this.DbPath};Pooling=False");
-        await blocker.OpenAsync().ConfigureAwait(true);
+        // The store's thread is held. Engine work run on the calling thread would finish inside the call; on the worker,
+        // the call returns at once and the caller stays free.
+        Task held = StoreProbe.QueuedAsync(store, () => Assert.True(release.Wait(TimeSpan.FromSeconds(30))));
 
-        (bool doneWhileLocked, int before, int after, int count) = await context.RunAsync(async () =>
+        (bool doneWhileHeld, int before, int after, int count) = await context.RunAsync(async () =>
         {
             int beforeId = Environment.CurrentManagedThreadId;
-            using SqliteCommand command = blocker.CreateCommand();
-            command.CommandText = "BEGIN IMMEDIATE";
-            _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
             Task write = store.UpsertRoomAsync(room);
             bool done = write.IsCompleted;
-            command.CommandText = "COMMIT";
-            _ = await command.ExecuteNonQueryAsync().ConfigureAwait(true);
+            _ = release.Release();
             await write.ConfigureAwait(true);
             int afterId = Environment.CurrentManagedThreadId;
             IReadOnlyList<ConversationRoomItem> rooms = await store.LoadRoomsAsync().ConfigureAwait(true);
             return (done, beforeId, afterId, rooms.Count);
         }).ConfigureAwait(true);
 
-        Assert.False(doneWhileLocked);
+        await held.ConfigureAwait(true);
+        Assert.False(doneWhileHeld);
         Assert.Equal(context.ThreadId, before);
         Assert.Equal(context.ThreadId, after);
         Assert.Equal(1, count);
@@ -82,7 +77,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     [Fact]
     public async Task ConcurrentWrites_PreserveCallOrder()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         Guid roomId = Guid.NewGuid();
         Guid reusedId = Guid.NewGuid();
         List<Task> tasks = [];
@@ -108,9 +103,9 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Cancellation_BeforeStart_DoesNotTouchSqlite()
+    public async Task Cancellation_BeforeStart_DoesNotTouchTheStore()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         using CancellationTokenSource cts = new();
         await cts.CancelAsync().ConfigureAwait(true);
 
@@ -125,7 +120,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     [Fact]
     public async Task Cancellation_WhileQueued_CompletesAsCancelledAndIsSkipped()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         List<Task> busy = [];
         for (int i = 0; i < 50; i++)
         {
@@ -146,7 +141,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     [Fact]
     public async Task DisposeAsync_DrainsQueuedWrites_ThenRejectsNewWork()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         List<Task> writes = [];
         for (int i = 0; i < 100; i++)
         {
@@ -158,22 +153,22 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
 
         _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await store.UpsertRoomAsync(Room("late", s_t0)).ConfigureAwait(true)).ConfigureAwait(true);
 
-        SqliteLocalWorkspaceStore reopened = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore reopened = await this.OpenAsync().ConfigureAwait(true);
         Assert.Equal(100, (await reopened.LoadRoomsAsync().ConfigureAwait(true)).Count);
     }
 
     [Fact]
-    public async Task DisposeAsync_KeepsDatabaseFileOnDisk()
+    public async Task DisposeAsync_KeepsTheStoreOnDisk()
     {
-        SqliteLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         await store.UpsertRoomAsync(Room("keep", s_t0)).ConfigureAwait(true);
         await store.DisposeAsync().ConfigureAwait(true);
-        Assert.True(File.Exists(this.DbPath));
+        Assert.True(Directory.Exists(this.DbPath));
     }
 
-    private async Task<SqliteLocalWorkspaceStore> OpenAsync()
+    private async Task<DiskLocalWorkspaceStore> OpenAsync()
     {
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
         this._stores.Add(store);
         return store;
     }

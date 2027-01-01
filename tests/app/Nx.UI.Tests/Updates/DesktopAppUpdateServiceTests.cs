@@ -211,7 +211,8 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
         await check!.ConfigureAwait(true);
 
-        Assert.Equal(1, _channel.ManifestRequests);
+        // The check that offered it and the press's own question; the check during the download asked nothing.
+        Assert.Equal(2, _channel.ManifestRequests);
         Assert.DoesNotContain(_snapshots, static s => s.Status == AppUpdateStatus.Checking);
     }
 
@@ -227,7 +228,7 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
 
         Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
         Assert.True(_service.Current.IsMandatory);
-        Assert.Equal(1, _channel.ManifestRequests);
+        Assert.Equal(2, _channel.ManifestRequests);
     }
 
     [Fact]
@@ -430,6 +431,175 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
         Assert.True(_service.Current.IsMandatory);
     }
 
+    [Fact]
+    public async Task Press_TakesTheReleaseTheChannelHasByThen_AndNeverAsksForTheOfferedOne()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _channel.Publish("100.0.0");
+        string newest = _channel.Address;
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+        Assert.Equal("100.0.0", _service.Current.AvailableVersion);
+        Assert.Equal([newest], _channel.ArchiveRequests);
+    }
+
+    [Theory]
+    [InlineData("unreachable")]
+    [InlineData("unreadable")]
+    [InlineData("older")]
+    [InlineData("no artifact for this device")]
+    public async Task PressThatLearnsNothingNewer_TakesTheOfferedRelease_WithoutAnError(string answer)
+    {
+        _channel.Publish("99.0.0");
+        string offered = _channel.Address;
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        switch (answer)
+        {
+            case "unreachable":
+                _channel.ManifestJson = null;
+                break;
+            case "unreadable":
+                _channel.ManifestJson = "<html>";
+                break;
+            case "older":
+                _channel.Publish("98.0.0");
+                break;
+            default:
+                _channel.Publish("100.0.0", targets: ["android-apk"]);
+                break;
+        }
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+        Assert.Equal("99.0.0", _service.Current.AvailableVersion);
+        Assert.Equal([offered], _channel.ArchiveRequests);
+        Assert.All(_snapshots, static s => Assert.Null(s.ErrorMessage));
+    }
+
+    [Fact]
+    public async Task ChannelThatDoesNotAnswerAPress_IsLeftAfterFiveSeconds()
+    {
+        ManualTimeProvider clock = new();
+        DesktopAppUpdateService service = new(httpClient: _client, timeProvider: clock, stagingDirOverride: _temp.Path);
+        _channel.Publish("99.0.0");
+        string offered = _channel.Address;
+        await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
+        _channel.Publish("100.0.0");
+        _channel.Silent = true;
+
+        Task download = service.DownloadUpdateAsync(CancellationToken.None);
+        clock.Advance(TimeSpan.FromMilliseconds(4999));
+        Assert.False(download.IsCompleted);
+        Assert.Empty(_channel.ArchiveRequests);
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        await download.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, service.Current.Status);
+        Assert.Equal("99.0.0", service.Current.AvailableVersion);
+        Assert.Equal([offered], _channel.ArchiveRequests);
+    }
+
+    [Fact]
+    public async Task PressCancelledWhileItAsks_EndsLikeACancelledDownload()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _channel.Silent = true;
+        using CancellationTokenSource cancelled = new();
+
+        Task download = _service.DownloadUpdateAsync(cancelled.Token);
+        await cancelled.CancelAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => download.WaitAsync(TimeSpan.FromSeconds(30))).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.Available, _service.Current.Status);
+        Assert.Empty(_channel.ArchiveRequests);
+    }
+
+    [Theory]
+    [InlineData(true, "100.0.0")]
+    [InlineData(false, "99.0.0")]
+    public async Task PressTakesANewerReleaseOnlyWithTheReleaseKeysSignature(bool releaseKey, string taken)
+    {
+        using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        using ECDsa other = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        DesktopAppUpdateService service = new(
+            httpClient: _client,
+            stagingDirOverride: _temp.Path,
+            releasePublicKeyOverride: Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
+        _channel.Publish("99.0.0", signWith: key);
+        string offered = _channel.Address;
+        await service.CheckForUpdatesAsync(userInitiated: true, CancellationToken.None).ConfigureAwait(true);
+        _channel.Publish("100.0.0", signWith: releaseKey ? key : other);
+        string newest = _channel.Address;
+
+        await service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, service.Current.Status);
+        Assert.Equal(taken, service.Current.AvailableVersion);
+        Assert.Equal([releaseKey ? newest : offered], _channel.ArchiveRequests);
+    }
+
+    [Fact]
+    public async Task SecondPressWhileTheFirstAsks_StartsNothing()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        TaskCompletionSource answer = new();
+        _channel.BeforeManifest = () => answer.Task;
+
+        Task first = _service.DownloadUpdateAsync(CancellationToken.None);
+        Task second = _service.DownloadUpdateAsync(CancellationToken.None);
+        Assert.True(second.IsCompletedSuccessfully);
+        answer.SetResult();
+        await first.ConfigureAwait(true);
+
+        Assert.Equal(2, _channel.ManifestRequests);
+        _ = Assert.Single(_channel.ArchiveRequests);
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+    }
+
+    [Fact]
+    public async Task MandatoryMark_SurvivesTheNewerReleaseAPressTakes()
+    {
+        _channel.Publish("99.0.0", minimum: "99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        Assert.True(_service.Current.IsMandatory);
+        _channel.Publish("100.0.0");
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+
+        Assert.Equal("100.0.0", _service.Current.AvailableVersion);
+        Assert.True(_service.Current.IsMandatory);
+    }
+
+    // The check was sent before the press and answers after it, with what the channel held then.
+    [Fact]
+    public async Task CheckThatEndsAfterAFailedPress_DoesNotBringBackTheOlderRelease()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        TaskCompletionSource answer = new();
+        _channel.BeforeManifest = async () =>
+        {
+            await answer.Task.ConfigureAwait(false);
+            _channel.Publish("99.0.0");
+        };
+        Task check = this.CheckAsync(userInitiated: false);
+        _channel.Publish("100.0.0", sha256: new string('a', 64));
+
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        answer.SetResult();
+        await check.ConfigureAwait(true);
+
+        Assert.Equal("100.0.0", _service.Current.AvailableVersion);
+        Assert.Equal(AppUpdateStatus.Failed, _service.Current.Status);
+    }
+
     [Theory]
     [InlineData(true, false, false, "beside")]
     [InlineData(false, true, true, "own")]
@@ -585,6 +755,35 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SubscriberThatThrowsWhenADownloadStarts_LeavesItFailedAndNotDownloading()
+    {
+        _channel.Publish("99.0.0");
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        _service.SnapshotChanged += ThrowOnDownloading;
+
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.DownloadUpdateAsync(CancellationToken.None)).ConfigureAwait(true);
+
+        Assert.Equal(AppUpdateStatus.Failed, _service.Current.Status);
+        Assert.Equal("subscriber", _service.Current.ErrorMessage);
+        Assert.Empty(_channel.ArchiveRequests);
+
+        // The button that checks is back, and the next press downloads.
+        _service.SnapshotChanged -= ThrowOnDownloading;
+        await this.CheckAsync(userInitiated: true).ConfigureAwait(true);
+        await _service.DownloadUpdateAsync(CancellationToken.None).ConfigureAwait(true);
+        Assert.Equal(AppUpdateStatus.ReadyToInstall, _service.Current.Status);
+
+        static void ThrowOnDownloading(AppUpdateSnapshot snapshot)
+        {
+            if (snapshot.Status == AppUpdateStatus.Downloading)
+            {
+                throw new InvalidOperationException("subscriber");
+            }
+        }
+    }
+
+    [Fact]
     public void Change_RunsUnderTheLockSoThatNothingComesBetweenReadingAndSetting()
     {
         ProbeService service = new(_client);
@@ -637,7 +836,21 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
 
         public Task ArchiveHeld { get; set; } = Task.CompletedTask;
 
-        public void Publish(string version, string? sha256 = null, string? minimum = null)
+        /// <summary>The address of every archive asked for.</summary>
+        public List<string> ArchiveRequests { get; } = [];
+
+        /// <summary>While set, a request for the manifest gets no answer.</summary>
+        public bool Silent { get; set; }
+
+        /// <summary>The archive's address of the release published last.</summary>
+        public string Address { get; private set; } = string.Empty;
+
+        public void Publish(
+            string version,
+            string? sha256 = null,
+            string? minimum = null,
+            ECDsa? signWith = null,
+            string[]? targets = null)
         {
             string fileName = $"service-test-{Guid.NewGuid():N}.zip";
             ReleaseArtifactEntry artifact = new()
@@ -654,15 +867,28 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
                 Version = version,
                 MinimumSupportedVersion = minimum ?? string.Empty,
             };
-            manifest.Artifacts["win-x64"] = artifact;
-            manifest.Artifacts["win-arm64"] = artifact;
+            foreach (string target in targets ?? ["win-x64", "win-arm64"])
+            {
+                manifest.Artifacts[target] = artifact;
+            }
+
+            if (signWith is not null)
+            {
+                manifest.Signature = Convert.ToBase64String(signWith.SignData(
+                    ReleaseManifestVerifier.ComputeCanonicalPayloadBytes(manifest),
+                    HashAlgorithmName.SHA256,
+                    DSASignatureFormat.Rfc3279DerSequence));
+            }
+
             this.ManifestJson = JsonSerializer.Serialize(manifest, ReleaseChannelManifestJsonContext.Default.ReleaseChannelManifest);
+            this.Address = artifact.Url;
         }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri!.AbsolutePath.EndsWith(".zip", StringComparison.Ordinal))
             {
+                this.ArchiveRequests.Add(request.RequestUri.AbsoluteUri);
                 await this.ArchiveHeld.ConfigureAwait(false);
                 using ArtifactServer server = new(Archive);
                 using HttpMessageInvoker invoker = new(this.ArchiveServer ?? server, disposeHandler: false);
@@ -670,6 +896,11 @@ public sealed class DesktopAppUpdateServiceTests : IDisposable
             }
 
             this.ManifestRequests++;
+            if (this.Silent)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(false);
+            }
+
             if (this.BeforeManifest is { } before)
             {
                 this.BeforeManifest = null;

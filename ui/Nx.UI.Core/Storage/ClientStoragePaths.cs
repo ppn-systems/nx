@@ -38,19 +38,28 @@ public static partial class ClientStoragePaths
     public static string ScopesDirectory => Path.Combine(AppDataRootDirectory, "scopes");
 
     /// <summary>
-    /// Gets the path to the per-scope local workspace database (<c>scopes/&lt;scopeKey&gt;/workspace.db</c>).
+    /// The folder of the local store in an account's folder. The number is the file format: a later version that cannot
+    /// read it takes the next number.
     /// </summary>
+    public const string StoreFolderName = "store-1";
+
+    /// <summary>Gets the folder of an account (<c>scopes/&lt;scopeKey&gt;</c>).</summary>
     /// <param name="scopeKey">A 16-character lowercase hex scope key.</param>
     /// <exception cref="ArgumentException">Thrown when the key is not 16 lowercase hex characters (blocks path traversal).</exception>
-    public static string GetWorkspaceDatabasePath(string scopeKey)
+    public static string GetScopeDirectory(string scopeKey)
     {
         if (scopeKey is null || !ScopeKeyPattern().IsMatch(scopeKey))
         {
             throw new ArgumentException("Scope key must be 16 lowercase hex characters.", nameof(scopeKey));
         }
 
-        return Path.Combine(ScopesDirectory, scopeKey, "workspace.db");
+        return Path.Combine(ScopesDirectory, scopeKey);
     }
+
+    /// <summary>Gets the folder of the local store of an account (<c>scopes/&lt;scopeKey&gt;/store-1</c>).</summary>
+    /// <param name="scopeKey">A 16-character lowercase hex scope key.</param>
+    /// <exception cref="ArgumentException">Thrown when the key is not 16 lowercase hex characters (blocks path traversal).</exception>
+    public static string GetStoreDirectory(string scopeKey) => Path.Combine(GetScopeDirectory(scopeKey), StoreFolderName);
 
     /// <summary>
     /// Gets the path to the per-scope privacy notice acknowledgement record (<c>scopes/&lt;scopeKey&gt;/privacy_ack.json</c>).

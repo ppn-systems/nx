@@ -126,12 +126,12 @@ public sealed record ConversationRoomItem
     public string AssigneeName { get; init; } = string.Empty;
 
     /// <summary>Unified omnichannel contact identifier, or <see cref="Guid.Empty"/>.</summary>
-    // Persisted name in the local SQLite cache (LocalStoreSchema v1); do not change.
+    // Persisted name in the local store; do not change.
     [JsonPropertyName("OmniContactId")]
     public Guid ChannelContactId { get; init; }
 
     /// <summary>Channel account the omnichannel conversation belongs to, or <see cref="Guid.Empty"/>.</summary>
-    // Persisted name in the local SQLite cache (LocalStoreSchema v1); do not change.
+    // Persisted name in the local store; do not change.
     [JsonPropertyName("OmniChannelAccountId")]
     public Guid ChannelAccountId { get; init; }
 
@@ -163,7 +163,11 @@ public sealed record ConversationRoomItem
     [JsonIgnore]
     public DateTimeOffset? TaskDueUtc { get; init; }
 
-    /// <summary>Customer phone or external handle (omnichannel).</summary>
+    /// <summary>
+    /// Customer phone or external handle (omnichannel). Personal data: never written to the local cache; after a start it
+    /// is there once the customer's details are loaded.
+    /// </summary>
+    [JsonIgnore]
     public string CustomerHandle { get; init; } = string.Empty;
 
     /// <summary>

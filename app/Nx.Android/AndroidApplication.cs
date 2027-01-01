@@ -10,7 +10,6 @@ using Avalonia.Android;
 using Nx.Android.Files;
 using Nx.Android.Push;
 using Nx.Android.Security;
-using Nx.Android.Updates;
 using Nx.Shell;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Files;
@@ -18,6 +17,7 @@ using Nx.Shell.Platform.Protection;
 using Nx.Shell.Push;
 using Nx.Shell.Updates;
 using Nx.UI.Core.Branding;
+using Nx.UI.Core.Updates;
 
 namespace Nx.Android;
 
@@ -48,7 +48,7 @@ public sealed class AndroidApplication : AvaloniaAndroidApplication<ShellApplica
         PhoneFileHandoffHost.Handoff = new AndroidFileHandoff(this, static () => MainActivity.Resumed);
         // The session list names the phone by maker and model, never by a name its owner typed.
         PhoneDeviceNameHost.Name = PhoneDeviceName.ForAndroid(Build.Manufacturer, Build.Model);
-        AppUpdateHost.Service = new AndroidAppUpdateService(this);
+        AppUpdateHost.Service = new PhoneAppUpdateService();
         return base.CustomizeAppBuilder(builder).WithInterFont();
     }
 }

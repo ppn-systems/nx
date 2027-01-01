@@ -3219,14 +3219,14 @@
   <data name="SettingsUpdateRestartButton" xml:space="preserve">
     <value>Install &amp; restart</value>
   </data>
-  <data name="SettingsUpdateOpenDownloadButton" xml:space="preserve">
-    <value>Open download</value>
-  </data>
   <data name="SettingsUpdateFailedFormat" xml:space="preserve">
     <value>Update failed: {0}</value>
   </data>
   <data name="SettingsUpdateSetupMissing" xml:space="preserve">
     <value>The setup file is missing. Install again from the MSI file.</value>
+  </data>
+  <data name="SettingsUpdateCheckFailed" xml:space="preserve">
+    <value>Could not check for updates</value>
   </data>
   <data name="UpdateBannerAvailableFormat" xml:space="preserve">
     <value>Version {0} is available</value>
@@ -3236,6 +3236,12 @@
   </data>
   <data name="UpdateBannerReady" xml:space="preserve">
     <value>Update is ready to install</value>
+  </data>
+  <data name="UpdateBannerPhoneAvailableFormat" xml:space="preserve">
+    <value>Version {0} is available</value>
+  </data>
+  <data name="UpdateBannerPhoneMandatoryFormat" xml:space="preserve">
+    <value>Version {0} is available. Update the app to stay compatible with the server</value>
   </data>
   <data name="OverseeLoadMore" xml:space="preserve">
     <value>Load more rooms</value>

@@ -5,7 +5,9 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Domain.Common;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.StaffRecords;
 
@@ -134,7 +136,31 @@ public sealed record PeopleQuery(
     Guid AfterRecordId,
     Guid AfterAccountId)
 {
-    /// <summary>Never prints the search text or the cursor name.</summary>
+    /// <summary>Most accounts named in one request.</summary>
+    public const int MaxAccountIds = 100;
+
+    /// <summary>The page by number, from 1; 0 reads by cursor.</summary>
+    public int Page { get; init; }
+
+    /// <summary>Most rows of a page; 0 for the usual 50.</summary>
+    public int Limit { get; init; }
+
+    /// <summary>The order of numbered pages.</summary>
+    public PeopleSort Sort { get; init; }
+
+    /// <summary>Largest first.</summary>
+    public bool Descending { get; init; }
+
+    /// <summary>Only this department; empty for all. Never logged.</summary>
+    public string Department { get; init; } = string.Empty;
+
+    /// <summary>Only accounts that hold this role; empty for all.</summary>
+    public Guid RoleId { get; init; }
+
+    /// <summary>These accounts and nothing else; empty for the list.</summary>
+    public IReadOnlyList<Guid> AccountIds { get; init; } = [];
+
+    /// <summary>Never prints the search text, the department or the cursor name.</summary>
     public override string ToString() => $"{nameof(PeopleQuery)} {this.SignIn}";
 }
 
@@ -146,6 +172,12 @@ public sealed record PeopleOutcome(
     IReadOnlyList<AdminMemberRow> Accounts,
     bool HasMore)
 {
+    /// <summary>How many people match, on a numbered page.</summary>
+    public PageTotal Total { get; init; }
+
+    /// <summary>The departments of the records, on a numbered page.</summary>
+    public IReadOnlyList<string> Departments { get; init; } = [];
+
     /// <summary>A refusal.</summary>
     public static PeopleOutcome Refused(OpStatus status) => new(status, StaffProtectionState.Unknown, [], [], false);
 }

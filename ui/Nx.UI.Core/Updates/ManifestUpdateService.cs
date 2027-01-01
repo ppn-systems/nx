@@ -13,18 +13,33 @@ using Nx.UI.Core.Updates.Abstractions;
 
 namespace Nx.UI.Core.Updates;
 
-/// <summary>The update check every platform shares; a head adds how it downloads and applies what was found.</summary>
+/// <summary>The update check every platform shares; a subclass adds how it downloads and applies what was found.</summary>
 public abstract class ManifestUpdateService : IAppUpdateService
 {
+    // How long a press waits for the channel before it takes the release already offered.
+    private static readonly TimeSpan s_questionLimit = TimeSpan.FromSeconds(5);
+
     private readonly Lock _gate = new();
     private readonly Queue<AppUpdateSnapshot> _unraised = new();
+    private readonly TimeProvider _clock;
+    private readonly string _publicKey;
     private AppUpdateSnapshot _current = AppUpdateSnapshot.Initial(ClientBrand.BuildVersion);
+    private int _presses;
     private bool _protocolMismatch;
     private bool _raising;
 
     /// <summary>Initializes the shared check.</summary>
-    protected ManifestUpdateService(HttpClient? httpClient) =>
+    /// <param name="httpClient">The client to use, or <see langword="null"/> for one of its own.</param>
+    /// <param name="timeProvider">The clock that limits the question a press asks.</param>
+    /// <param name="releasePublicKeyOverride">Another key than the brand's; it cannot switch verification off.</param>
+    protected ManifestUpdateService(HttpClient? httpClient, TimeProvider? timeProvider = null, string? releasePublicKeyOverride = null)
+    {
         this.HttpClient = httpClient ?? new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
+        _clock = timeProvider ?? TimeProvider.System;
+        _publicKey = string.IsNullOrWhiteSpace(releasePublicKeyOverride)
+            ? ClientBrand.ReleasePublicKeySpkiBase64
+            : releasePublicKeyOverride;
+    }
 
     /// <inheritdoc />
     public AppUpdateSnapshot Current
@@ -47,18 +62,32 @@ public abstract class ManifestUpdateService : IAppUpdateService
     /// <summary>Whether this platform installs a downloaded release by itself.</summary>
     protected virtual bool CanAutoInstall => false;
 
+    /// <summary>
+    /// Whether this platform only tells that a newer version is out. It then needs no artifact, keeps an offered version
+    /// on screen while it checks again, and shows no reason for a failed check, which can name an address.
+    /// </summary>
+    protected virtual bool AnnouncesOnly => false;
+
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Update check failures must surface as status snapshots without crashing the client.")]
     public async Task CheckForUpdatesAsync(bool userInitiated, CancellationToken cancellationToken)
     {
-        AppUpdateSnapshot previous = this.Current;
+        AppUpdateSnapshot previous;
+        int presses;
+        lock (_gate)
+        {
+            previous = _current;
+            presses = _presses;
+        }
+
         if (previous.Status is AppUpdateStatus.Checking or AppUpdateStatus.Downloading)
         {
             return;
         }
 
         // A check in the background leaves an offered or downloaded release on screen.
-        bool mayReplace = userInitiated || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
+        bool mayReplace = (userInitiated && !this.AnnouncesOnly)
+            || previous.Status is AppUpdateStatus.Idle or AppUpdateStatus.UpToDate or AppUpdateStatus.Failed;
         if (mayReplace)
         {
             bool started = false;
@@ -77,13 +106,7 @@ public abstract class ManifestUpdateService : IAppUpdateService
         bool nothingPublished = false;
         try
         {
-            (ReleaseChannelManifest? manifest, string? error) = await ReleaseManifestClient
-                .FetchVerifiedManifestAsync(
-                    this.HttpClient,
-                    ClientBrand.ReleaseBaseUrl,
-                    ClientBrand.Slug,
-                    ClientBrand.ReleasePublicKeySpkiBase64,
-                    cancellationToken)
+            (ReleaseChannelManifest? manifest, string? error) = await this.FetchManifestAsync(cancellationToken)
                 .ConfigureAwait(false);
             if (manifest is not null)
             {
@@ -93,11 +116,12 @@ public abstract class ManifestUpdateService : IAppUpdateService
                     // Publish holds the lock here, so a wire mismatch reported while the check ran is seen.
                     AppUpdateSnapshot found = ReleaseDecision.Evaluate(
                         manifest,
-                        artifact,
+                        this.AnnouncesOnly || artifact is not null,
                         ClientBrand.BuildVersion,
                         _protocolMismatch,
                         this.CanAutoInstall);
-                    if (DownloadOvertook(current, previous))
+                    // The member pressed while this check ran: what the press took keeps its place.
+                    if (presses != _presses)
                     {
                         return found.IsMandatory && !current.IsMandatory ? current with { IsMandatory = true } : current;
                     }
@@ -148,15 +172,11 @@ public abstract class ManifestUpdateService : IAppUpdateService
                 AppUpdateStatus ended = !userInitiated ? AppUpdateStatus.Idle
                     : nothingPublished && !_protocolMismatch ? AppUpdateStatus.UpToDate
                     : AppUpdateStatus.Failed;
-                return previous with { Status = ended, ErrorMessage = ended == AppUpdateStatus.Failed ? failure : null };
+                string? reason = ended == AppUpdateStatus.Failed && !this.AnnouncesOnly ? failure : null;
+                return previous with { Status = ended, ErrorMessage = reason };
             });
         }
     }
-
-    // A download the check did not start from keeps its place, whatever the check found.
-    private static bool DownloadOvertook(AppUpdateSnapshot current, AppUpdateSnapshot previous) =>
-        current.Status == AppUpdateStatus.Downloading
-        || (current.Status == AppUpdateStatus.ReadyToInstall && previous.Status != AppUpdateStatus.ReadyToInstall);
 
     /// <inheritdoc />
     public abstract Task DownloadUpdateAsync(CancellationToken cancellationToken);
@@ -181,6 +201,57 @@ public abstract class ManifestUpdateService : IAppUpdateService
         if (!offered)
         {
             _ = this.CheckForUpdatesAsync(userInitiated: false, CancellationToken.None);
+        }
+    }
+
+    /// <summary>
+    /// Downloads with <paramref name="download"/> after asking the channel once more: the offer can be hours old, so a
+    /// newer release is adopted first. Nothing happens without an offer, or while a download is running.
+    /// </summary>
+    /// <param name="download">
+    /// Takes the adopted release. The snapshot is <see cref="AppUpdateStatus.Downloading"/> when it is called, and it
+    /// publishes how it ended.
+    /// </param>
+    /// <param name="cancellationToken">Ends the press; the release is offered again.</param>
+    protected async Task DownloadNewestAsync(Func<CancellationToken, Task> download, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(download);
+        bool started = false;
+        try
+        {
+            // Inside the try: publishing raises SnapshotChanged, and a subscriber can throw.
+            this.Publish(current =>
+            {
+                if (current.AvailableVersion is null || current.Status == AppUpdateStatus.Downloading)
+                {
+                    return current;
+                }
+
+                started = true;
+                _presses++;
+                return current with { Status = AppUpdateStatus.Downloading, DownloadProgress = 0d, ErrorMessage = null };
+            });
+            if (!started)
+            {
+                return;
+            }
+
+            await this.AskForANewerOfferAsync(cancellationToken).ConfigureAwait(false);
+            await download(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            this.Publish(current => current.Status == AppUpdateStatus.Downloading
+                ? current with { Status = AppUpdateStatus.Available, DownloadProgress = 0d }
+                : current);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            this.Publish(current => current.Status == AppUpdateStatus.Downloading
+                ? current with { Status = AppUpdateStatus.Failed, DownloadProgress = 0d, ErrorMessage = ex.Message }
+                : current);
+            throw;
         }
     }
 
@@ -228,6 +299,57 @@ public abstract class ManifestUpdateService : IAppUpdateService
         }
 
         this.RaiseInOrder();
+    }
+
+    private Task<(ReleaseChannelManifest? Manifest, string? Error)> FetchManifestAsync(CancellationToken cancellationToken) =>
+        ReleaseManifestClient.FetchVerifiedManifestAsync(
+            this.HttpClient,
+            ClientBrand.ReleaseBaseUrl,
+            ClientBrand.Slug,
+            _publicKey,
+            cancellationToken);
+
+    // Adopts the channel's release when it is newer than the offered one. Anything else, a failure too, leaves the offer
+    // as it is and says nothing.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Without an answer the offered release is taken; only the caller's cancellation ends the press.")]
+    private async Task AskForANewerOfferAsync(CancellationToken cancellationToken)
+    {
+        ReleaseChannelManifest? manifest;
+        ReleaseArtifactEntry? artifact;
+        try
+        {
+            using CancellationTokenSource limit = new(s_questionLimit, _clock);
+            using CancellationTokenSource either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+            (manifest, _) = await this.FetchManifestAsync(either.Token).ConfigureAwait(false);
+            artifact = manifest is null ? null : this.SelectArtifact(manifest);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (manifest is null || artifact is null || !ReleaseVersion.TryParse(manifest.Version, out ReleaseVersion asked))
+        {
+            return;
+        }
+
+        this.Publish(current =>
+        {
+            if (!ReleaseVersion.TryParse(current.AvailableVersion, out ReleaseVersion offered) || !(asked > offered))
+            {
+                return current;
+            }
+
+            AppUpdateSnapshot found = ReleaseDecision.Evaluate(
+                manifest,
+                isForThisDevice: true,
+                ClientBrand.BuildVersion,
+                _protocolMismatch,
+                this.CanAutoInstall);
+            AppUpdateSnapshot adopted = this.Adopt(manifest, artifact, current, found);
+            return adopted with { Status = current.Status, IsMandatory = current.IsMandatory || adopted.IsMandatory };
+        });
     }
 
     private void RaiseInOrder()

@@ -3,9 +3,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Primitives;
@@ -15,6 +15,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.DataSubjects;
@@ -920,7 +921,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         }
     }
 
-    public Task<IReadOnlyList<AuditLogListItem>> ListAuditLogAsync(
+    public Task<AuditLogPage> ListAuditLogAsync(
         OrganizationId organizationId,
         AuditLogQuery query,
         CancellationToken ct = default)
@@ -931,16 +932,18 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
         {
             int limit = Math.Clamp(query.Limit, 1, 101);
             List<AuditLogListItem> result = [];
-            foreach (AuditLogEntry a in _audits
+            List<AuditLogEntry> matching = [.. _audits
                 .Where(a => a.OrganizationId == organizationId
                     && (query.ActorMemberId is null || a.ActorMemberId == query.ActorMemberId)
-                    && (query.Action == AuditAction.None || a.Action == query.Action)
+                    && (query.Actions.Count == 0 || query.Actions.Contains(a.Action))
                     && (query.TargetMemberId is null || a.TargetMemberId == query.TargetMemberId)
                     && (query.FromUtc is null || a.CreatedAt >= query.FromUtc)
-                    && (query.ToUtc is null || a.CreatedAt < query.ToUtc)
-                    && (query.BeforeId is null || CompareUuid(a.Id, query.BeforeId.Value) < 0))
-                .OrderByDescending(static a => a.Id, Comparer<Guid>.Create(CompareUuid))
-                .Take(limit))
+                    && (query.ToUtc is null || a.CreatedAt < query.ToUtc))
+                .OrderByDescending(static a => a.Id, Comparer<Guid>.Create(CompareUuid))];
+            IEnumerable<AuditLogEntry> page = query.AfterId is { } after
+                ? matching.Where(a => CompareUuid(a.Id, after) > 0).TakeLast(limit)
+                : matching.Where(a => query.BeforeId is null || CompareUuid(a.Id, query.BeforeId.Value) < 0).Take(limit);
+            foreach (AuditLogEntry a in page)
             {
                 result.Add(new AuditLogListItem
                 {
@@ -950,7 +953,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 });
             }
 
-            return Task.FromResult<IReadOnlyList<AuditLogListItem>>(result);
+            return Task.FromResult(new AuditLogPage(result, PageTotal.Of(matching.Count, query.CountCap)));
         }
     }
 

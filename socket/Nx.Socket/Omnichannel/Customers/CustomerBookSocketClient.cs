@@ -157,6 +157,7 @@ internal sealed class CustomerBookSocketClient : ICustomerBookSocketClient
         req.AfterPosition = after?.Position ?? 0;
         req.AfterName = after?.Name ?? string.Empty;
         req.Limit = query.Limit;
+        req.Page = query.Page;
     }
 
     internal static void PopulateCreate(CreateCustomer req, NewCustomerDraft customer)

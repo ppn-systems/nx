@@ -198,7 +198,10 @@ def check_files(when):
     while True:
         paths = files()
         names = [os.path.basename(path) for path in paths]
-        missing = [name for name in ("sessions.bin", "db.key", "workspace.db") if name not in names]
+        missing = [name for name in ("sessions.bin", "db.key") if name not in names]
+        # The store is a folder; its vault is there from the first opening.
+        if not any(path.endswith("/store-1/db.vault") for path in paths):
+            missing.append("store-1/db.vault")
         lost = [name for name in names if "lost-key" in name]
         if not missing and not lost:
             return
@@ -270,7 +273,7 @@ def accept_notice():
 def close_update_banner():
     """A newer version in the release channel puts a banner over the top row of the list."""
     seen = nodes()
-    if any("Mở trang tải xuống" in (n[1], n[2]) for n in seen):
+    if any(text.startswith("Đã có phiên bản ") for n in seen for text in (n[1], n[2])):
         tap("Đóng")
 
 

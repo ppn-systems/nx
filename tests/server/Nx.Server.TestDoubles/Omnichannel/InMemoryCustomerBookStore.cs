@@ -20,6 +20,9 @@ namespace Nx.Server.TestDoubles.Omnichannel;
 /// </summary>
 public sealed class InMemoryCustomerBookStore : ICustomerBookStore
 {
+    /// <summary>The offsets asked for, one for each list.</summary>
+    public List<int> Offsets { get; } = [];
+
     /// <summary>Gets the page reads, in order.</summary>
     public List<(OrganizationId Organization, CustomerBookScope Scope, CustomerBookQuery Query, CustomerBookCursor? After, int Limit)> Lists { get; } = [];
 
@@ -63,8 +66,10 @@ public sealed class InMemoryCustomerBookStore : ICustomerBookStore
         CustomerBookQuery query,
         CustomerBookCursor? after,
         int limit,
+        int offset = 0,
         CancellationToken ct = default)
     {
+        this.Offsets.Add(offset);
         this.Lists.Add((organizationId, scope, query, after, limit));
         this.OnList?.Invoke();
         return Task.FromResult(this.Page);

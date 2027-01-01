@@ -450,7 +450,8 @@ internal static class OmnichannelWireMapper
             packet.AfterContactId,
             packet.AfterPosition,
             packet.Limit,
-            packet.AfterName);
+            packet.AfterName,
+            packet.Page);
     }
 
     // An export keeps its own place, so no cursor and no page size are read.

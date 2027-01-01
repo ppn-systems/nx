@@ -150,6 +150,13 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
         req.AfterName = query.After?.Name ?? string.Empty;
         req.AfterRecordId = query.After?.RecordId ?? Guid.Empty;
         req.AfterAccountId = query.After?.AccountId ?? Guid.Empty;
+        req.Page = query.Page;
+        req.Limit = query.Limit;
+        req.Sort = query.Sort;
+        req.Descending = query.Descending;
+        req.Department = Text(query.Department);
+        req.RoleId = query.RoleId;
+        req.AccountIds = [.. query.AccountIds];
     }
 
     internal static void Populate(GiveSignIn req, Guid recordId, long version, SignInGrant grant)
@@ -187,12 +194,21 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 p.ContractExpiry,
                 p.Missing,
                 accounts.GetValueOrDefault(p.AccountMemberId),
-                p.AccountAvatarObjectId)),
+                p.AccountAvatarObjectId)
+            {
+                StartDate = p.StartDate,
+            }),
         ];
         return (reply.Status, new PeoplePage(
             reply.Protection,
             people,
-            reply.HasMore ? new PeopleCursor(reply.NextName, reply.NextRecordId, reply.NextAccountId) : null));
+            reply.HasMore && (reply.NextRecordId != Guid.Empty || reply.NextAccountId != Guid.Empty)
+                ? new PeopleCursor(reply.NextName, reply.NextRecordId, reply.NextAccountId)
+                : null)
+        {
+            Total = new PagedTotal(reply.Total, reply.TotalIsMore),
+            Departments = reply.Departments,
+        });
     }
 
     /// <inheritdoc />

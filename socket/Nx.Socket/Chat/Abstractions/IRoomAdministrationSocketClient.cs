@@ -39,6 +39,31 @@ public interface IRoomAdministrationSocketClient
         int limit = 50,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Lists numbered page <paramref name="page"/> (from 1) of the channels in the order of <paramref name="sort"/>, with
+    /// the total of every channel that matches.
+    /// </summary>
+    Task<AdministeredRoomsOutcome> ListRoomsPageAsync(
+        string query,
+        AdministeredRoomKindFilter kind,
+        AdministeredRoomFilter filter,
+        int page,
+        AdministeredRoomSort sort = default,
+        bool descending = false,
+        int limit = 50,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Lists numbered page <paramref name="page"/> (from 1) of one channel's members whose name matches
+    /// <paramref name="query"/>, owners first, then by name, with their total.
+    /// </summary>
+    Task<AdministeredRoomMembersOutcome> ListMembersPageAsync(
+        Guid roomId,
+        string query,
+        int page,
+        int limit = 50,
+        CancellationToken ct = default);
+
     /// <summary>Appoints a member of the room as owner, or makes an owner a plain member.</summary>
     Task<OpStatus> SetRoleAsync(Guid roomId, Guid memberId, RoomMemberRole role, CancellationToken ct = default);
 

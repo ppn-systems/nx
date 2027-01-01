@@ -646,7 +646,7 @@ public sealed class MemberAdminServiceTests
         }
 
         public Task<IReadOnlyList<AuditLogListItem>> AuditsAsync(AuditAction action)
-            => this.Store.ListAuditLogAsync(this.Owner.OrganizationId, new AuditLogQuery { Action = action, Limit = 50 });
+            => this.Store.ListAuditEntriesAsync(this.Owner.OrganizationId, new AuditLogQuery { Actions = [action], Limit = 50 });
     }
 
     private sealed class RecordingRealtimeControl : ISessionRealtimeControl

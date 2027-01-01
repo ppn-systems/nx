@@ -33,6 +33,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
+using Nx.Domain.Common;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -273,11 +274,12 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
         Guid room = Guid.CreateVersion7();
         Guid after = Guid.CreateVersion7();
         Guid found = Guid.CreateVersion7();
-        _ = this._administration.ListMembersAsync(default!, default, default!, default, default, default, default)
-            .ReturnsForAnyArgs(Task.FromResult<(OpStatus, IReadOnlyList<RoomMemberSummaryRecord>, bool)>((
+        _ = this._administration.ListMembersAsync(default!, default, default!, default, default, default, default, default)
+            .ReturnsForAnyArgs(Task.FromResult<(OpStatus, IReadOnlyList<RoomMemberSummaryRecord>, bool, PageTotal)>((
                 OpStatus.Ok,
                 [new RoomMemberSummaryRecord { MemberId = new MemberId(found), DisplayName = "Mai", Role = RoomMemberRole.Moderator, JoinedAt = _time.GetUtcNow() }],
-                true)));
+                true,
+                default)));
         SocketSession owner = this.CreateClient();
         try
         {
@@ -290,7 +292,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal((OpStatus.Ok, true), (page.Status, page.HasMore));
             Assert.Equal((found, "Mai", RoomMemberRole.Moderator), (page.Members[0].MemberId, page.Members[0].DisplayName, page.Members[0].Role));
             _ = await this._administration.Received(1)
-                .ListMembersAsync(Arg.Any<RequestContext>(), new RoomId(room), atMax, new MemberId(after), RoomMemberRole.Moderator, 25, Arg.Any<CancellationToken>())
+                .ListMembersAsync(Arg.Any<RequestContext>(), new RoomId(room), atMax, new MemberId(after), RoomMemberRole.Moderator, 25, 0, Arg.Any<CancellationToken>())
                 .ConfigureAwait(true);
 
             using CancellationTokenSource cts = new(TimeSpan.FromSeconds(3));

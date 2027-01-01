@@ -15,6 +15,7 @@ using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
+using Nx.Domain.Common;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Customers;
@@ -67,7 +68,9 @@ public sealed partial class CustomerBookService : ICustomerBookService
             return new CustomerBookResult(gate, null, null);
         }
 
-        if (!TryReadQuery(request, out CustomerBookQuery? query))
+        bool hasCursor = request.AfterContactId != Guid.Empty || request.AfterPosition != 0 || !string.IsNullOrEmpty(request.AfterName);
+        if (!PageWindow.TryCreate(request.Page, request.Limit, hasCursor, out PageWindow window)
+            || !TryReadQuery(request, out CustomerBookQuery? query))
         {
             return new CustomerBookResult(OpStatus.Invalid, null, null);
         }
@@ -77,10 +80,14 @@ public sealed partial class CustomerBookService : ICustomerBookService
             ? null
             : new CustomerBookCursor(request.AfterContactId, request.AfterPosition, request.AfterName ?? string.Empty);
         CustomerBookPage page = await _book
-            .ListAsync(context.OrganizationId, scope, query, after, CustomerBookRules.ClampLimit(request.Limit), ct)
+            .ListAsync(context.OrganizationId, scope, query, after, window.IsNumbered ? window.Limit : CustomerBookRules.ClampLimit(window.Limit), window.Offset, ct)
             .ConfigureAwait(false);
-        CustomerBookCount? count = after is null
-            ? await _book.CountAsync(context.OrganizationId, scope, query, CustomerBookRules.CountCap, ct).ConfigureAwait(false)
+
+        // A numbered page counts every time and further; by cursor the first page alone, as far as before.
+        CustomerBookCount? count = window.IsNumbered || after is null
+            ? await _book
+                .CountAsync(context.OrganizationId, scope, query, window.IsNumbered ? PageTotal.Cap : CustomerBookRules.CountCap, ct)
+                .ConfigureAwait(false)
             : null;
         return new CustomerBookResult(OpStatus.Ok, page, count);
     }

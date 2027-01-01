@@ -5,6 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Paging;
 
 namespace Nx.Contracts.Chat.Administration.S2C;
 
@@ -14,7 +15,7 @@ namespace Nx.Contracts.Chat.Administration.S2C;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListAdministeredRoomsReply : PacketBase<ListAdministeredRoomsReply>, IPacketStaticOpcode
+public sealed partial class ListAdministeredRoomsReply : PacketBase<ListAdministeredRoomsReply>, IPacketStaticOpcode, IPagedReply
 {
     /// <inheritdoc />
     public static ushort StaticOpCode => ChatOpCode.ListAdministeredRoomsReply;
@@ -30,4 +31,12 @@ public sealed partial class ListAdministeredRoomsReply : PacketBase<ListAdminist
     /// <summary>Whether more channels follow.</summary>
     [SerializeOrder(2)]
     public bool HasMore { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(3)]
+    public int Total { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(4)]
+    public bool TotalIsMore { get; set; }
 }

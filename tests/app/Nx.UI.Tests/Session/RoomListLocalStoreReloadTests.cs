@@ -38,13 +38,13 @@ public sealed class RoomListLocalStoreReloadTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AListAskedForEarlier_DoesNotUndoWhatWasWrittenMeanwhile(bool sqlite)
+    public async Task AListAskedForEarlier_DoesNotUndoWhatWasWrittenMeanwhile(bool onDisk)
     {
         DirectoryInfo folder = Directory.CreateTempSubdirectory("nx-rooms-");
         try
         {
-            ILocalWorkspaceStore store = sqlite
-                ? await SqliteLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder.FullName, "store.db")).ConfigureAwait(true)
+            ILocalWorkspaceStore store = onDisk
+                ? await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(folder.FullName, "store.db")).ConfigureAwait(true)
                 : new InMemoryLocalWorkspaceStore("0123456789abcdef");
             await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);
             await store.ReplaceRoomListAsync([Room(s_kept, "a"), Room(s_removed, "b"), Room(s_changed, "c")]).ConfigureAwait(true);
@@ -63,7 +63,6 @@ public sealed class RoomListLocalStoreReloadTests
         }
         finally
         {
-            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             folder.Delete(recursive: true);
         }
     }

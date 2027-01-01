@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
@@ -251,6 +252,45 @@ public sealed partial class CustomerBookServiceTests
         Assert.Equal((OpStatus.Conflict, Guid.Empty), (hidden.Status, hidden.ContactId));
         Assert.Equal((OpStatus.Conflict, s_unseen), (assigned.Status, assigned.ContactId));
         Assert.Equal((OpStatus.Conflict, s_own), (visible.Status, visible.ContactId));
+    }
+
+    [Fact]
+    public async Task ANumberedPage_AsksForItsOffset_AndEveryPageIsCounted()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        RequestContext reader = Context(s_member, Permissions.OmnichannelConversationRead);
+        _store.Page = new CustomerBookPage([], false, 0);
+        _store.Count = new CustomerBookCount(1_234, false);
+
+        CustomerBookResult third = await _service.ListAsync(reader, Request() with { Page = 3, Limit = 25 }).ConfigureAwait(true);
+        CustomerBookResult last = await _service.ListAsync(reader, Request() with { Page = 100, Limit = 500 }).ConfigureAwait(true);
+
+        Assert.Equal((OpStatus.Ok, new CustomerBookCount(1_234, false)), (third.Status, third.Count));
+        Assert.Equal((OpStatus.Ok, new CustomerBookCount(1_234, false)), (last.Status, last.Count));
+        Assert.Equal([50, 9_900], _store.Offsets);
+        Assert.Equal([25, 100], _store.Lists.Select(static l => l.Limit));
+    }
+
+    [Fact]
+    public async Task APageWithACursor_OrBehindTheRowCap_IsRefused()
+    {
+        await this.SeedAsync().ConfigureAwait(true);
+        RequestContext reader = Context(s_member, Permissions.OmnichannelConversationRead);
+        CustomerBookRequest[] refused =
+        [
+            Request() with { Page = 1, AfterContactId = Guid.CreateVersion7() },
+            Request() with { Page = 1, AfterPosition = 1 },
+            Request() with { Page = 1, AfterName = "a" },
+            Request() with { Page = 101, Limit = 100 },
+            Request() with { Page = -1 },
+        ];
+
+        foreach (CustomerBookRequest request in refused)
+        {
+            Assert.Equal(OpStatus.Invalid, (await _service.ListAsync(reader, request).ConfigureAwait(true)).Status);
+        }
+
+        Assert.Empty(_store.Lists);
     }
 
     private static (OpStatus, CustomerDetails?) Outcome(CustomerDetailsResult result) => (result.Status, result.Details);

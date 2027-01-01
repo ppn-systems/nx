@@ -96,7 +96,7 @@ public sealed class AuditLogDetailTests
     private static async Task<AuditLogListItem> NewestAsync(InMemoryIdentityStore store, OrganizationId organizationId, AuditAction action)
     {
         IReadOnlyList<AuditLogListItem> rows = await store
-            .ListAuditLogAsync(organizationId, new AuditLogQuery { Action = action, Limit = 10 })
+            .ListAuditEntriesAsync(organizationId, new AuditLogQuery { Actions = [action], Limit = 10 })
             .ConfigureAwait(true);
         Assert.NotEmpty(rows);
         return rows[0];

@@ -9,6 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Storage;
 using Nx.Application.Storage;
@@ -507,11 +508,11 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         PostgresAuditLogReader audit = new(_runtime);
 
         IReadOnlyList<AuditLogListItem> without = await audit
-            .ListAuditLogAsync(a.Id, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
+            .ListAuditEntriesAsync(a.Id, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
         IReadOnlyList<AuditLogListItem> holding = await audit
-            .ListAuditLogAsync(a.Id, new AuditLogQuery { Limit = 50, ShowFileLibrary = true }).ConfigureAwait(true);
+            .ListAuditEntriesAsync(a.Id, new AuditLogQuery { Limit = 50, ShowFileLibrary = true }).ConfigureAwait(true);
         IReadOnlyList<AuditLogListItem> byTarget = await audit
-            .ListAuditLogAsync(a.Id, new AuditLogQuery { Limit = 50, TargetMemberId = new MemberId(a.Actor) }).ConfigureAwait(true);
+            .ListAuditEntriesAsync(a.Id, new AuditLogQuery { Limit = 50, TargetMemberId = new MemberId(a.Actor) }).ConfigureAwait(true);
 
         Assert.Equal(2, without.Count);
         Assert.All(without, static row =>

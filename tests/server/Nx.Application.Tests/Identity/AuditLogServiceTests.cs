@@ -11,6 +11,7 @@ using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Roles;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
@@ -28,7 +29,7 @@ public sealed class AuditLogServiceTests
         StubReader reader = new(5);
         AuditLogService service = new(reader);
 
-        (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore) = await service
+        (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore, _) = await service
             .ListAsync(BuildContext(SystemRoleCatalog.MemberSlug), new AuditLogQuery { Limit = 10 })
             .ConfigureAwait(true);
 
@@ -43,7 +44,7 @@ public sealed class AuditLogServiceTests
     {
         AuditLogService service = new(new StubReader(5));
 
-        (OpStatus status, _, _) = await service
+        (OpStatus status, _, _, _) = await service
             .ListAsync(
                 BuildContext(SystemRoleCatalog.OwnerSlug),
                 new AuditLogQuery { Limit = 10, FromUtc = s_now, ToUtc = s_now })
@@ -59,7 +60,7 @@ public sealed class AuditLogServiceTests
         AuditLogService service = new(reader);
         RequestContext ctx = BuildContext(SystemRoleCatalog.OwnerSlug);
 
-        (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore) = await service
+        (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore, _) = await service
             .ListAsync(ctx, new AuditLogQuery { Limit = 2 })
             .ConfigureAwait(true);
 
@@ -68,7 +69,7 @@ public sealed class AuditLogServiceTests
         Assert.True(hasMore);
         Assert.Equal(3, reader.LastLimit);
 
-        (_, IReadOnlyList<AuditLogListItem> all, bool noMore) = await service
+        (_, IReadOnlyList<AuditLogListItem> all, bool noMore, _) = await service
             .ListAsync(ctx, new AuditLogQuery { Limit = 3 })
             .ConfigureAwait(true);
 
@@ -113,7 +114,7 @@ public sealed class AuditLogServiceTests
 
         public int LastLimit { get; private set; }
 
-        public Task<IReadOnlyList<AuditLogListItem>> ListAuditLogAsync(
+        public Task<AuditLogPage> ListAuditLogAsync(
             OrganizationId organizationId,
             AuditLogQuery query,
             CancellationToken ct = default)
@@ -129,7 +130,7 @@ public sealed class AuditLogServiceTests
                 });
             }
 
-            return Task.FromResult<IReadOnlyList<AuditLogListItem>>(items);
+            return Task.FromResult(new AuditLogPage(items, PageTotal.Of(_rows)));
         }
     }
 }

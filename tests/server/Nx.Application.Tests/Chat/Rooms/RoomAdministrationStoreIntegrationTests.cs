@@ -17,6 +17,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
+using Nx.Domain.Common;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -497,6 +498,7 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
                 _ = explain.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = cursor });
                 _ = explain.Parameters.AddWithValue((short)1);
                 _ = explain.Parameters.AddWithValue(51L);
+                _ = explain.Parameters.AddWithValue(0L);
                 using JsonDocument plan = JsonDocument.Parse((string)(await explain.ExecuteScalarAsync().ConfigureAwait(true))!);
 
                 List<JsonElement> scans = [.. ScansOf(plan.RootElement[0].GetProperty("Plan"), "room_member")];
@@ -507,6 +509,78 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
                 Assert.True(read <= 5000, plan.RootElement.GetRawText());
             }
         }
+    }
+
+    [Theory]
+    [InlineData(AdministeredRoomSort.Name, false)]
+    [InlineData(AdministeredRoomSort.Name, true)]
+    [InlineData(AdministeredRoomSort.Members, false)]
+    [InlineData(AdministeredRoomSort.Members, true)]
+    [InlineData(AdministeredRoomSort.LastActivity, false)]
+    [InlineData(AdministeredRoomSort.LastActivity, true)]
+    public async Task NumberedRoomPages_ShowEveryChannelOnceInOrder_WithTheTotal(AdministeredRoomSort sort, bool descending)
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("admp", 4).ConfigureAwait(true);
+        (OrganizationId other, List<MemberId> others) = await _db.SeedOrganizationAsync("admq", 2).ConfigureAwait(true);
+        _ = await _db.CreateChannelAsync(other, RoomKind.PublicChannel, others[0], [others[0]]).ConfigureAwait(true);
+        List<(RoomId Id, string Name, int Members, int Day)> seeded = [];
+        for (int i = 0; i < 14; i++)
+        {
+            int size = 1 + (i % 3);
+            RoomId room = await _db.CreateChannelAsync(organization, RoomKind.PrivateChannel, members[0], [.. members.Take(size)]).ConfigureAwait(true);
+            string name = i % 2 == 0 ? "kenhaa" : "kenhbb";
+            await this.RenameAsync(room, name).ConfigureAwait(true);
+            await _db.ExecAdminAsync($"UPDATE room SET created_at = timestamptz '2026-01-01 00:00:00Z' + make_interval(days => {i % 4}) WHERE id = '{room.Value}'").ConfigureAwait(true);
+            seeded.Add((room, name, size, i % 4));
+        }
+
+        IOrderedEnumerable<(RoomId Id, string Name, int Members, int Day)> expected = sort switch
+        {
+            AdministeredRoomSort.Members => descending ? seeded.OrderByDescending(static r => r.Members) : seeded.OrderBy(static r => r.Members),
+            AdministeredRoomSort.LastActivity => descending ? seeded.OrderByDescending(static r => r.Day) : seeded.OrderBy(static r => r.Day),
+            AdministeredRoomSort.Name => descending ? seeded.OrderByDescending(static r => r.Name, StringComparer.Ordinal) : seeded.OrderBy(static r => r.Name, StringComparer.Ordinal),
+            _ => throw new ArgumentOutOfRangeException(nameof(sort)),
+        };
+        IEnumerable<RoomId> order = expected
+            .ThenBy(static r => r.Name, sort == AdministeredRoomSort.Name && descending ? Comparer<string>.Create(static (a, b) => 0) : StringComparer.Ordinal)
+            .ThenBy(static r => r.Id.Value.ToString(), StringComparer.Ordinal)
+            .Select(static r => r.Id);
+        List<RoomId> listed = [];
+        for (int offset = 0; offset < seeded.Count; offset += 3)
+        {
+            AdministeredRoomPage page = await _store.ListRoomsAsync(organization, this.Numbered(offset, 3) with { Sort = sort, Descending = descending }).ConfigureAwait(true);
+            listed.AddRange(page.Rooms.Take(3).Select(static r => r.RoomId));
+            Assert.Equal(new PageTotal(seeded.Count, false), page.Total);
+        }
+
+        Assert.Equal(order, listed);
+        AdministeredRoomPage past = await _store.ListRoomsAsync(organization, this.Numbered(99, 3)).ConfigureAwait(true);
+        Assert.Empty(past.Rooms);
+        Assert.Equal(new PageTotal(seeded.Count, false), past.Total);
+        Assert.Equal(new PageTotal(5, true), (await _store.ListRoomsAsync(organization, this.Numbered(0, 3) with { CountCap = 5 }).ConfigureAwait(true)).Total);
+    }
+
+    [Fact]
+    public async Task NumberedMemberPages_HoldEveryMemberOnce_WithTheTotal()
+    {
+        (OrganizationId organization, List<MemberId> members) = await _db.SeedOrganizationAsync("admn", 9).ConfigureAwait(true);
+        RoomId room = await this.RoomOfAsync(
+            organization,
+            [.. members.Select((m, i) => (m, i % 2 == 0 ? "An" : "Binh", i < 2 ? RoomMemberRole.Owner : RoomMemberRole.Member))]).ConfigureAwait(true);
+
+        IReadOnlyList<RoomMemberSummaryRecord> all = await this.MembersAsync(organization, room, members[0]).ConfigureAwait(true);
+        List<MemberId> paged = [];
+        for (int offset = 0; offset < all.Count; offset += 4)
+        {
+            (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> rows, PageTotal total) = await _store
+                .ListMembersAsync(organization, room, members[0], string.Empty, MemberId.Empty, default, 4, _db.Now, offset)
+                .ConfigureAwait(true);
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Equal(new PageTotal(all.Count, false), total);
+            paged.AddRange(rows.Take(4).Select(static r => r.MemberId));
+        }
+
+        Assert.Equal(all.Select(static r => r.MemberId), paged);
     }
 
     private static IEnumerable<JsonElement> ScansOf(JsonElement node, string relation)
@@ -546,23 +620,26 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
         RoomMemberSummaryRecord? after = null,
         int limit = 50)
     {
-        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> rows) = await _store
+        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> rows, _) = await _store
             .ListMembersAsync(organization, room, actor, text, after?.MemberId ?? MemberId.Empty, after?.Role ?? default, limit, _db.Now)
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, status);
         return rows;
     }
 
+    private AdministeredRoomQuery Numbered(int offset, int size)
+        => new(string.Empty, AdministeredRoomKindFilter.Any, AdministeredRoomFilter.None, RoomId.Empty, size, _db.Now.AddDays(-90)) { Numbered = true, Offset = offset };
+
     private Task RenameAsync(RoomId room, string name)
         => _db.ExecAdminAsync($"UPDATE room SET name = '{name}' WHERE id = '{room.Value}'");
 
-    private Task<IReadOnlyList<AdministeredRoomRecord>> ListAsync(
+    private async Task<IReadOnlyList<AdministeredRoomRecord>> ListAsync(
         OrganizationId organization,
         string name = "",
         AdministeredRoomKindFilter kind = AdministeredRoomKindFilter.Any,
         AdministeredRoomFilter filter = AdministeredRoomFilter.None,
         RoomId after = default)
-        => _store.ListRoomsAsync(organization, new AdministeredRoomQuery(name, kind, filter, after, 50, _db.Now.AddDays(-90)));
+        => (await _store.ListRoomsAsync(organization, new AdministeredRoomQuery(name, kind, filter, after, 50, _db.Now.AddDays(-90))).ConfigureAwait(false)).Rooms;
 
     private async Task<List<RoomId>> IdsAsync(
         OrganizationId organization,

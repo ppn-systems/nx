@@ -1,26 +1,34 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Diagnostics.CodeAnalysis;
+using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common.Paging;
 using Nx.Contracts.Common.Wire;
+using Nx.Contracts.Identity.People;
 
 namespace Nx.Contracts.Identity.StaffRecords.C2S;
 
-/// <summary>Lists the people of the organization, 50 a page, by name: every staff record, with its account, and every account without one.</summary>
+/// <summary>Lists the people of the organization by cursor, 50 a page, by name, or by page number in a chosen order: every staff record, with its account, and every account without one.</summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListPeople : PacketBase<ListPeople>, IPacketStaticOpcode, IPacketValidatable
+public sealed partial class ListPeople : PacketBase<ListPeople>, IPacketStaticOpcode, IPacketValidatable, IPagedRequest
 {
     /// <summary>Wire-level bound for <see cref="Search"/>.</summary>
     public const int MaxSearch = 200 + WireBounds.TextSlack;
 
     /// <summary>Wire-level bound for <see cref="AfterName"/>.</summary>
     public const int MaxAfterName = 512;
+
+    /// <summary>Wire-level bound for <see cref="Department"/>.</summary>
+    public const int MaxDepartment = MaxSearch;
+
+    /// <summary>Most accounts a request may name.</summary>
+    public const int MaxAccountIds = 100;
 
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.ListPeople;
@@ -70,6 +78,34 @@ public sealed partial class ListPeople : PacketBase<ListPeople>, IPacketStaticOp
     public Guid AfterAccountId { get; set; }
 
     /// <inheritdoc />
+    [SerializeOrder(11)]
+    public int Page { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(12)]
+    public int Limit { get; set; }
+
+    /// <summary>The order of numbered pages; by cursor only <see cref="PeopleSort.Name"/>.</summary>
+    [SerializeOrder(13)]
+    public PeopleSort Sort { get; set; }
+
+    /// <summary>Largest first; by cursor only <see langword="false"/>.</summary>
+    [SerializeOrder(14)]
+    public bool Descending { get; set; }
+
+    /// <summary>Only people of this department, compared apart from case and outer spaces; empty for all.</summary>
+    [SerializeOrder(15)]
+    public string Department { get; set; } = string.Empty;
+
+    /// <summary>Only accounts that hold this role now; <see cref="Guid.Empty"/> for all.</summary>
+    [SerializeOrder(16)]
+    public Guid RoleId { get; set; }
+
+    /// <summary>These accounts, by name, and nothing else; empty for the list.</summary>
+    [SerializeOrder(17)]
+    public Guid[] AccountIds { get; set; } = [];
+
+    /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)
     {
         if (!WireBounds.Within(this.Search, MaxSearch))
@@ -81,6 +117,18 @@ public sealed partial class ListPeople : PacketBase<ListPeople>, IPacketStaticOp
         if (!WireBounds.Within(this.AfterName, MaxAfterName))
         {
             failureReason = "AfterName exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.Department, MaxDepartment))
+        {
+            failureReason = "Department exceeds the wire bound.";
+            return false;
+        }
+
+        if (!WireBounds.Within(this.AccountIds, MaxAccountIds))
+        {
+            failureReason = "AccountIds exceeds the wire bound.";
             return false;
         }
 

@@ -66,11 +66,13 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 
 ## Local data
 
-- **Signing out, switching server or removing a server never deletes local data** (owner rule). Only the session token goes. Database, keys and media cache stay. Deleting local data needs an owner decision; do not add a "clean up for privacy" step.
+- **Signing out, switching server or removing a server never deletes local data** (owner rule). Only the session token goes. Store, keys and media cache stay. Deleting local data needs an owner decision; do not add a "clean up for privacy" step. The one exception: at start the files of earlier store formats (`workspace.db*`, `store-<smaller number>`) are deleted (`OldStoreSweep`).
 - **The data opens only with the server's value** (owner rule, D17). Never open a store, the media cache or a key without it, never write the value or the data key anywhere, and never show a closed account's conversations, people or counts. After 15 minutes without a connection the account closes (`AppShellViewModel.OfflineCloseAfter`): drafts and kept messages are written first. No answer and a refusal move and delete nothing. State that must survive a close goes into the store or into the shell's copy taken before the close; a session that implements `ILocalDataWorkspaceSession` is attached only once its data is open.
 - **A lost OS wrap key is permanent**: never delete what it protected, never make a key over it. Only a sign-in by hand renames it aside first. A locked or unreachable store is temporary: "try again later", write nothing, stay signed in. An empty libsecret lookup alone never means "no key". `docs/client-secret-storage.md` is the reference.
 - Folder names come from `ServerScopeKey`; a path never contains an e-mail or a name.
-- The local database schema changes by appending a step in `LocalStoreSchema`. Never edit an existing step. A database newer than the app is refused.
+- The local store is Nalix.Database (`ui/Nx.UI.Storage/LocalStore`), referenced by that project only. Rows are a `Guid` key, the columns a search needs and the JSON of `LocalStoreJsonContext`. Table types change under the engine's schema upgrade; a change it cannot make needs the next `ClientStoragePaths.StoreFolderName`, and the fixture `tests/app/Nx.UI.Tests/LocalStore/Files/store-1.zip` fails when a package update cannot read today's files.
+- All engine calls run on the store's ordered queue. A removed row leaves the disk only at a checkpoint (`CheckpointSchedule`): call `NoteRemoval` or `NoteErasure` in a write that removes text or a person.
+- `Build()` is tried first. `OpenRescue` runs only on a set-aside copy, never on the live folder. A busy file, no access, a full disk, a newer format or a missing key moves and deletes nothing; never one `catch` for these and damage.
 - No cache outlives its scope: no static cache, no view model shared between servers.
 - Group participant names and looked-up phone numbers are never written to the local store or to a log (structure tests guard this).
 
@@ -88,5 +90,6 @@ The client shows only the fixed title and body the server sent; a push never car
 ## Mobile heads
 
 - `app/Nx.Android` needs the Android workload; CI builds it on Linux when client code changes. `app/Nx.iOS` needs macOS and is built by the workflow `iOS app` (`ios.yml`) alone, by hand or weekly, which also starts it in a simulator; no PR check builds it (guide: `docs/deploy/ios.md`). In a cloud session the Android head compiles once the workload and an Android SDK are installed; the iOS head does not: say so when you change it. Keep shared logic in `app/Nx.Shell` or `ui/`, where it is compiled and tested.
+- A phone only says which newer version is out (owner decision, prompt 835): `PhoneAppUpdateService`, set by both heads. Nothing on a phone downloads or opens it: no link, button or address. The version is the only thing an iPhone or Android build compares, so a released build needs `-p:Version`.
 - On Android, never ask a Java object for an interface with `as`, `is` or a C# cast: it can give null for what is there (every member signed in again after each closing). Use `JavaCast<T>()`.
 - The Android head is released trimmed and AOT compiled, from the Release settings of `Nx.Android.csproj`, and only after it has started in an emulator (`scripts/android-emulator-check.sh`); the workflow `Apps` also publishes the desktop head with Native AOT. Nothing publishes the iOS head. Do not set `InvariantGlobalization` on any head: Vietnamese casing and collation need the culture data.

@@ -1,24 +1,25 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Diagnostics.CodeAnalysis;
+using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Common.Paging;
 using Nx.Contracts.Common.Wire;
 
 namespace Nx.Contracts.Chat.Administration.C2S;
 
 /// <summary>
-/// Requests one keyset page of the members of a channel, for administration: owners first, then moderators, then
+/// Requests one page, by cursor or by number, of the members of a channel, for administration: owners first, then moderators, then
 /// members, each by name without accents or case.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListAdministeredRoomMembers : PacketBase<ListAdministeredRoomMembers>, IPacketStaticOpcode, IPacketValidatable
+public sealed partial class ListAdministeredRoomMembers : PacketBase<ListAdministeredRoomMembers>, IPacketStaticOpcode, IPacketValidatable, IPagedRequest
 {
     /// <summary>Wire-level bound for <see cref="Query"/>.</summary>
     public const int MaxQuery = 128;
@@ -34,7 +35,7 @@ public sealed partial class ListAdministeredRoomMembers : PacketBase<ListAdminis
     [SerializeOrder(1)]
     public Guid AfterMemberId { get; set; }
 
-    /// <summary>Page size (server clamps it).</summary>
+    /// <inheritdoc />
     [SerializeOrder(2)]
     public int Limit { get; set; }
 
@@ -48,6 +49,10 @@ public sealed partial class ListAdministeredRoomMembers : PacketBase<ListAdminis
     /// </summary>
     [SerializeOrder(4)]
     public RoomMemberRole AfterRole { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(5)]
+    public int Page { get; set; }
 
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)

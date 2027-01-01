@@ -999,7 +999,7 @@ public sealed class ChannelFriendRequestServiceTests
     private async Task<AuditLogEntry[]> AuditsAsync(AuditAction action, OrganizationId? organization = null)
     {
         IReadOnlyList<AuditLogListItem> items = await _identity
-            .ListAuditLogAsync(organization ?? s_organizationA, new AuditLogQuery { Action = action, Limit = 100 })
+            .ListAuditEntriesAsync(organization ?? s_organizationA, new AuditLogQuery { Actions = [action], Limit = 100 })
             .ConfigureAwait(false);
         return [.. items.Select(static i => i.Entry)];
     }

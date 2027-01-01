@@ -5,7 +5,6 @@ using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using NSubstitute;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
@@ -18,19 +17,19 @@ internal sealed class DraftDisk : IDisposable
 {
     private readonly DirectoryInfo _directory;
 
-    private DraftDisk(DirectoryInfo directory, SqliteLocalWorkspaceStore store)
+    private DraftDisk(DirectoryInfo directory, DiskLocalWorkspaceStore store)
     {
         _directory = directory;
         this.Store = store;
     }
 
-    public SqliteLocalWorkspaceStore Store { get; }
+    public DiskLocalWorkspaceStore Store { get; }
 
     public static async Task<DraftDisk> OpenAsync()
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("nx-drafts-");
-        SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore
-            .OpenAsync("0123456789abcdef", Path.Combine(directory.FullName, "workspace.db")).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
+            .OpenAsync("0123456789abcdef", Path.Combine(directory.FullName, "store-1")).ConfigureAwait(true);
         return new DraftDisk(directory, store);
     }
 
@@ -42,9 +41,5 @@ internal sealed class DraftDisk : IDisposable
     }
 
     // The store is disposed by the caller, before this.
-    public void Dispose()
-    {
-        SqliteConnection.ClearAllPools();
-        _directory.Delete(true);
-    }
+    public void Dispose() => _directory.Delete(true);
 }

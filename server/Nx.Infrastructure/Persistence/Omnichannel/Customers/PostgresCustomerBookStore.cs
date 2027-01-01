@@ -38,11 +38,13 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         CustomerBookQuery query,
         CustomerBookCursor? after,
         int limit,
+        int offset = 0,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(scope);
         ArgumentNullException.ThrowIfNull(query);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
 
         OrganizationDbSession session = await OrganizationDbSession.OpenReadAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
@@ -50,10 +52,11 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
             NpgsqlBatchCommand command = session.CreateFirstCommand(StatementFor(query.Order, query.Ascending));
             AddFilters(command, organizationId, scope, query);
             // One more than the page says whether another one follows.
-            Add(command, limit + 1);
+            Add(command, offset + limit + 1);
             Add(command, after?.ContactId);
             Add(command, after is not null && InSecondSegment(query, after.Position));
             Add(command, query.Order == CustomerBookOrder.Name ? after?.Name : ValueOf(query.Order, after));
+            Add(command, offset);
 
             List<CustomerBookRow> rows = [];
             List<string> names = [];

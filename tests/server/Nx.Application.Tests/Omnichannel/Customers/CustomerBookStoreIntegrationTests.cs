@@ -607,6 +607,40 @@ public sealed partial class CustomerBookStoreIntegrationTests : IAsyncLifetime
             tenant.Member,
             s_now);
 
+    [Fact]
+    public async Task NumberedPagesOfANarrowView_HoldTheCustomersItCounts_AndNoOthers()
+    {
+        Tenant tenant = await this.SeedTenantAsync("numbered").ConfigureAwait(true);
+        Tenant other = await this.SeedTenantAsync("elsewhere").ConfigureAwait(true);
+        Guid agent = await this.SeedMemberAsync(tenant).ConfigureAwait(true);
+        for (int i = 0; i < 23; i++)
+        {
+            Guid contact = await this.SeedContactAsync(tenant, i % 2 == 0 ? "Lê An" : "Lê Bình", null, s_now.AddDays(-1)).ConfigureAwait(true);
+            _ = await this.SeedConversationAsync(tenant, contact, tenant.Account, i % 3 == 0 ? [tenant.Member] : [agent]).ConfigureAwait(true);
+        }
+
+        _ = await this.SeedContactAsync(other, "Lê An", null, s_now.AddDays(-1)).ConfigureAwait(true);
+        CustomerBookScope narrow = new(agent, SeesEveryContact: false);
+        CustomerBookQuery query = new() { Order = CustomerBookOrder.Name, Ascending = true };
+
+        List<Guid> byCursor = await this.PageAllAsync(tenant, narrow, query, 4).ConfigureAwait(true);
+        List<Guid> byPage = [];
+        for (int offset = 0; ; offset += 4)
+        {
+            CustomerBookPage page = await _store!.ListAsync(tenant.Id, narrow, query, null, 4, offset).ConfigureAwait(true);
+            byPage.AddRange(page.Customers.Select(static c => c.ContactId));
+            if (!page.HasMore)
+            {
+                break;
+            }
+        }
+
+        Assert.Equal(15, byCursor.Count);
+        Assert.Equal(byCursor, byPage);
+        Assert.Equal(new CustomerBookCount(15, false), await _store!.CountAsync(tenant.Id, narrow, query, CustomerBookRules.CountCap).ConfigureAwait(true));
+        Assert.Empty((await _store.ListAsync(tenant.Id, narrow, query, null, 4, 100).ConfigureAwait(true)).Customers);
+    }
+
     private static string Sql(DateTimeOffset time) => time.ToString("yyyy-MM-dd HH:mm:ss.ffffffK", CultureInfo.InvariantCulture);
 
     private static string? Folded(string name)

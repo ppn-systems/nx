@@ -12,6 +12,7 @@ using Nx.Contracts.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Audit.C2S;
 using Nx.Contracts.Identity.Audit.S2C;
+using Nx.Domain.Common;
 using Nx.Domain.Identity.Audit;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Session;
@@ -49,7 +50,7 @@ public sealed class AuditLogHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         ListAuditLog packet = context.Packet;
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAuditLog, ListAuditLogReply, (IAuditLogService Service, ListAuditLog Packet), (OpStatus Status, AuditEntryWire[] Entries, bool HasMore)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListAuditLog, ListAuditLogReply, (IAuditLogService Service, ListAuditLog Packet), (OpStatus Status, AuditEntryWire[] Entries, bool HasMore, PageTotal Total)>(
             context,
             this._registry,
             (this._auditLogService, packet),
@@ -57,25 +58,29 @@ public sealed class AuditLogHandlers
             {
                 if (!IdentityWireMapper.TryToAuditLogQuery(state.Packet, out AuditLogQuery query))
                 {
-                    return (OpStatus.Invalid, [], false);
+                    return (OpStatus.Invalid, [], false, default);
                 }
 
-                (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore) = await state.Service
+                (OpStatus status, IReadOnlyList<AuditLogListItem> items, bool hasMore, PageTotal total) = await state.Service
                     .ListAsync(rc, query, ct)
                     .ConfigureAwait(false);
-                return (status, IdentityWireMapper.ToWireAuditEntries(items), hasMore);
+                return (status, IdentityWireMapper.ToWireAuditEntries(items), hasMore, total);
             },
             static (reply, res) =>
             {
                 reply.Status = res.Status;
                 reply.Entries = res.Entries;
                 reply.HasMore = res.HasMore;
+                reply.Total = res.Total.Total;
+                reply.TotalIsMore = res.Total.IsMore;
             },
             static (reply, _) =>
             {
                 reply.Status = OpStatus.Unauthorized;
                 reply.Entries = [];
                 reply.HasMore = false;
+                reply.Total = 0;
+                reply.TotalIsMore = false;
             });
     }
 

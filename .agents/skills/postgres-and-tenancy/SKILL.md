@@ -23,7 +23,7 @@ Isolation has three layers, and a change must keep all three: the `organization_
 - A statement that rightly has no `organization_id` (the `organization` table itself, a lookup before sign-in, a sweep that lists organizations) gets an entry with a written reason in the allow-lists of `SqlTenantIsolationGuardTests`. Some statement families may never be allow-listed; the test says which.
 - Every tenant store call runs inside `OrganizationDbSession`, which pins the organization for row-level security until the transaction ends: an explicit transaction, or with `OpenReadAsync`, for a read that is one batch, the implicit one of that batch, which commits by itself, so such a batch must only read (no test enforces this). The organization id comes from the authenticated `RequestContext`, never from a packet field.
 - Background work that covers many organizations lists their ids with one allow-listed statement and then opens one tenant session per organization. It never runs one statement across organizations.
-- Page by key or sequence, never by `OFFSET`. Readers are hand-written over `NpgsqlDataReader`.
+- Page by key or sequence, never by `OFFSET`. One exception: the numbered lists of the portal, through `PageWindow`, inside the first 10,000 rows (`chat-rules` keeps its own rule for messages). Their total is counted with the same conditions as their rows, never a shorter set, and never with `count(*) OVER ()`. Readers are hand-written over `NpgsqlDataReader`.
 
 ## The trap in tests
 

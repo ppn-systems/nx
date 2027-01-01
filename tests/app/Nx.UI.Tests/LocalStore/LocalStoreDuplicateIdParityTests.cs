@@ -7,7 +7,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Storage.LocalStore;
@@ -33,12 +32,12 @@ public sealed class LocalStoreDuplicateIdParityTests : IAsyncLifetime
 
     private readonly TempFolder _temp = new("nx-ws-");
 
-    private SqliteLocalWorkspaceStore? _store;
+    private DiskLocalWorkspaceStore? _store;
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public async Task InitializeAsync()
-        => this._store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        => this._store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
 
     public async Task DisposeAsync()
     {
@@ -47,7 +46,6 @@ public sealed class LocalStoreDuplicateIdParityTests : IAsyncLifetime
             await this._store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
 

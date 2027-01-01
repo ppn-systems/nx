@@ -26,6 +26,13 @@ public interface IComplianceSocketClient
         CancellationToken ct = default);
 
     /// <summary>
+    /// Reads one page of the organization audit log, newest first, with how many entries match: of one of
+    /// <see cref="AuditLogFilter.Actions"/>, older than <see cref="AuditLogFilter.BeforeId"/> or directly newer than
+    /// <see cref="AuditLogFilter.AfterId"/>.
+    /// </summary>
+    Task<AuditLogPage> ReadAuditLogAsync(AuditLogFilter filter, CancellationToken ct = default);
+
+    /// <summary>
     /// Creates a data-subject request: export (<paramref name="kind"/> 1) or member erasure (2) for <paramref name="targetMemberId"/>,
     /// or customer-contact erasure (3) for <paramref name="targetContactId"/>. <paramref name="confirmation"/> is the typed
     /// confirmation for erasure kinds and is never stored by the client.

@@ -506,7 +506,7 @@ public sealed class DataSubjectServiceTests
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.StartsWith("https://objects.test/", url, StringComparison.Ordinal);
-        IReadOnlyList<AuditLogListItem> audits = await f.Store.ListAuditLogAsync(f.Owner.OrganizationId, new AuditLogQuery { Action = AuditAction.DataSubjectExportDownloaded, Limit = 10 }).ConfigureAwait(true);
+        IReadOnlyList<AuditLogListItem> audits = await f.Store.ListAuditEntriesAsync(f.Owner.OrganizationId, new AuditLogQuery { Actions = [AuditAction.DataSubjectExportDownloaded], Limit = 10 }).ConfigureAwait(true);
         _ = Assert.Single(audits);
     }
 
@@ -550,7 +550,7 @@ public sealed class DataSubjectServiceTests
         Assert.Empty(otherUrl);
         Assert.Equal(OpStatus.Ok, requester);
         Assert.NotEmpty(url);
-        IReadOnlyList<AuditLogListItem> audits = await f.Store.ListAuditLogAsync(f.Owner.OrganizationId, new AuditLogQuery { Action = AuditAction.DataSubjectExportDownloaded, Limit = 10 }).ConfigureAwait(true);
+        IReadOnlyList<AuditLogListItem> audits = await f.Store.ListAuditEntriesAsync(f.Owner.OrganizationId, new AuditLogQuery { Actions = [AuditAction.DataSubjectExportDownloaded], Limit = 10 }).ConfigureAwait(true);
         _ = Assert.Single(audits);
     }
 

@@ -49,6 +49,9 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
 
     private readonly Func<string, string, ISocketSession> _socketFactory;
 
+    // The stores on this device that are open now.
+    private readonly ConcurrentDictionary<DiskLocalWorkspaceStore, byte> _openStores = new();
+
     /// <summary>Initializes a new <see cref="ServerConnectionGateway"/>.</summary>
     public ServerConnectionGateway(
         IKnownHostStore knownHosts,
@@ -545,9 +548,10 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 key = await _scopeKeyStore.GetOrCreateDatabaseKeyAsync(scopeKey, ct).ConfigureAwait(false);
             }
 
-            SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore
-                .OpenAsync(scopeKey, files?.GetWorkspaceDatabasePath(scopeKey), databaseKey: key, ct: ct)
+            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
+                .OpenAsync(scopeKey, files?.GetStoreDirectory(scopeKey), databaseKey: key, mediaDirectory: files?.GetMediaDirectory(scopeKey), ct: ct)
                 .ConfigureAwait(false);
+            this.Follow(store);
             return new OpenedLocalData(store, lease);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -568,6 +572,23 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
             }
         }
     }
+
+    private void Follow(DiskLocalWorkspaceStore store)
+    {
+        _openStores[store] = 0;
+        _ = store.Closed.ContinueWith(
+            _ => _openStores.TryRemove(store, out byte _),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// The app leaves the front or ends: each open store folds its log in when a removal waits or much was written. A
+    /// store tries a failed checkpoint again by itself, so the task does not fail.
+    /// </summary>
+    public Task CheckpointOpenStoresAsync()
+        => Task.WhenAll(_openStores.Keys.Select(static store => store.CheckpointWhenLeftAsync()));
 
     private static ClientPlatform ResolveClientPlatform()
         => OperatingSystem.IsWindows() ? ClientPlatform.Windows

@@ -52,7 +52,7 @@ publish/
 # Allow DLLs in library folder
 !library/*.dll
 
-# Local runtime SQLite databases
+# Local runtime database files
 *.db
 *.db-wal
 *.db-shm

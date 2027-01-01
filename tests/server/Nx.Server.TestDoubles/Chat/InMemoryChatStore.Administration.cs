@@ -14,6 +14,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Members;
 
@@ -22,7 +23,7 @@ namespace Nx.Server.TestDoubles.Chat;
 /// <summary>Channel administration: the same policy and effects as the PostgreSQL store, without the audit log.</summary>
 public sealed partial class InMemoryChatStore : IRoomAdministrationStore
 {
-    public async Task<IReadOnlyList<AdministeredRoomRecord>> ListRoomsAsync(
+    public async Task<AdministeredRoomPage> ListRoomsAsync(
         OrganizationId organizationId,
         AdministeredRoomQuery query,
         CancellationToken ct = default)
@@ -86,11 +87,11 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
             });
         }
 
-        int start = query.AfterRoomId.IsEmpty ? 0 : rooms.FindIndex(r => r.RoomId == query.AfterRoomId) + 1;
-        return [.. rooms.Skip(start).Take(query.Limit + 1)];
+        int start = query.Numbered ? query.Offset : query.AfterRoomId.IsEmpty ? 0 : rooms.FindIndex(r => r.RoomId == query.AfterRoomId) + 1;
+        return new AdministeredRoomPage([.. rooms.Skip(start).Take(query.Limit + 1)], query.Numbered ? PageTotal.Of(rooms.Count, query.CountCap) : default);
     }
 
-    public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members)> ListMembersAsync(
+    public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, PageTotal Total)> ListMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId actorId,
@@ -99,6 +100,7 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
         RoomMemberRole afterRole,
         int limit,
         DateTimeOffset nowUtc,
+        int? offset = null,
         CancellationToken ct = default)
     {
         OpStatus access;
@@ -109,7 +111,7 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
 
         if (access != OpStatus.Ok)
         {
-            return (access, []);
+            return (access, [], default);
         }
 
         // The room store's double makes names up; a search needs the real ones.
@@ -125,19 +127,19 @@ public sealed partial class InMemoryChatStore : IRoomAdministrationStore
             : await _memberDirectory.GetMemberAsync(organizationId, afterMemberId, ct).ConfigureAwait(false);
         if (!afterMemberId.IsEmpty && last is null)
         {
-            return (OpStatus.Ok, []);
+            return (OpStatus.Ok, [], default);
         }
 
         (int, string, Guid) after = last is null ? default : (-(int)afterRole, Fold(last.DisplayName), afterMemberId.Value);
-        return (OpStatus.Ok,
+        List<RoomMemberSummaryRecord> matching =
         [
             .. members
                 .Select(static m => (Member: m, Key: (-(int)m.Role, Name: Fold(m.DisplayName), m.MemberId.Value)))
                 .Where(m => m.Key.Name.Contains(Fold(nameQuery), StringComparison.Ordinal) && (last is null || m.Key.CompareTo(after) > 0))
                 .OrderBy(static m => m.Key)
-                .Select(static m => m.Member)
-                .Take(limit + 1),
-        ]);
+                .Select(static m => m.Member),
+        ];
+        return (OpStatus.Ok, [.. matching.Skip(offset ?? 0).Take(limit + 1)], offset is null ? default : PageTotal.Of(matching.Count));
     }
 
     public Task<AdministeredRoomChange> SetRoleAsync(
