@@ -608,6 +608,21 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         Assert.Contains("proxy_not_found", _results[^1].Json, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("null")]
+    public async Task CheckProxyCommand_ThatCannotBeRead_SaysProxyNotFound_AndReadsNoProxy(string payload)
+    {
+        _commands.When(c => c.UpdateConnectorCommandAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<ConnectorCommandState>(), Arg.Any<string>(), Arg.Any<CancellationToken>()))
+            .Do(c => _results.Add(new ConnectorCommandResultPayloadView(c.ArgAt<ConnectorCommandState>(2), c.ArgAt<string>(3))));
+        ZaloProxyCheckCommandHandler handler = new(_proxyFactory, new ZaloCommandResultWriter(_commands, _logger));
+
+        await handler.RunAsync(this.CheckCommand(Guid.CreateVersion7()) with { PayloadJson = payload }, default).ConfigureAwait(true);
+
+        Assert.Contains("proxy_not_found", _results[^1].Json, StringComparison.Ordinal);
+        Assert.Empty(_proxies.ReceivedCalls());
+    }
+
     private ConnectorCommandRecord CheckCommand(Guid proxyId)
         => this.LoginCommand(null, proxyId) with { Kind = ConnectorCommandKind.CheckProxy };
 
