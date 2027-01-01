@@ -37,7 +37,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 ## Sending
 
 - The client creates one client message id per logical message and reuses it on every retry. The server looks it up before taking the lock and, on a unique violation, returns the original reply. A retry never creates a second row.
-- Commit, then publish. Events go out after the transaction commits, through the per-room serial dispatcher, and not to the sending connection. Never publish from inside a store. Realtime delivery is best effort; correctness comes from sync.
+- Commit, then publish. Events go out after the transaction commits, through the per-room serial dispatcher, and not to the sending connection. Never publish from inside a store. Realtime delivery is best effort; correctness comes from sync. What follows a commit is not cancelled with the request: pass `CancellationToken.None`, as the room services do (omnichannel and identity services use `AfterCommit.PublishAsync`).
 - Typing and presence are never stored.
 
 ## Sync
