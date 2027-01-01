@@ -4,7 +4,6 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Common;
@@ -32,9 +31,8 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
     private readonly Func<OmnichannelPermissionSet> _permissions;
     private readonly IDisposable? _changed;
     private readonly IDisposable? _due;
-    private readonly CancellationTokenSource _end = new();
+    private readonly DelayedCall _wait;
     private int _generation;
-    private bool _waiting;
     private int _count;
     private bool _disposed;
 
@@ -50,6 +48,7 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
+        _wait = new DelayedCall(time, dispatcher.Post);
         _permissions = permissions;
         _changed = _client?.SubscribeTaskChanged((_, _) => _dispatcher.Post(this.Ask));
         _due = _client?.SubscribeTaskDue(_ => _dispatcher.Post(this.Ask));
@@ -95,41 +94,18 @@ public sealed partial class CustomerDueBadge : ObservableObject, IDisposable
         _changed?.Dispose();
         _due?.Dispose();
         _loc.LocaleChanged -= this.ShowTexts;
-        _end.Cancel();
-        _end.Dispose();
+        _wait.Dispose();
     }
 
     // Many pushes in a row are one read.
     private void Ask()
     {
-        if (_disposed || _waiting)
+        if (_disposed || _wait.IsWaiting)
         {
             return;
         }
 
-        _waiting = true;
-        _ = this.WaitAsync(_end.Token);
-    }
-
-    private async Task WaitAsync(CancellationToken end)
-    {
-        try
-        {
-            await Task.Delay(s_gap, _time, end).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        _dispatcher.Post(() =>
-        {
-            _waiting = false;
-            if (!_disposed)
-            {
-                this.Reload();
-            }
-        });
+        _wait.Start(s_gap, this.Reload);
     }
 
     // The server's "mine" also holds the customers assigned to the member, so only the member's own tasks are counted.
