@@ -3,6 +3,7 @@
 
 using System;
 using Nx.UI.Storage.LocalStore.Database;
+using System.Threading;
 using System.Threading.Tasks;
 using System.ComponentModel;
 using System.IO;
@@ -18,12 +19,15 @@ using Nx.Shell.Platform;
 using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Platform.Desktop;
 using Nx.Shell.Platform.Files;
+using Nx.Shell.Platform.Protection;
 using Nx.Shell.Platform.Vault;
 using Nx.Shell.Push;
 using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Storage;
 using Nx.Shell.Theme;
 using Nx.Shell.Updates;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Components.Windows;
@@ -33,6 +37,7 @@ using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Storage;
 using Nx.UI.Core.Updates.Abstractions;
 using Nx.UI.Storage;
+using Nx.UI.Storage.LocalStore.ScopeKeys;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Storage.Privacy;
 using Nx.UI.Storage.Trust;
@@ -67,7 +72,7 @@ public sealed class ShellApplication : Application
         if (!isInFront)
         {
             // A phone may end the app without a word: what was removed leaves the disk now.
-            _ = _gateway?.CheckpointOpenStoresAsync();
+            _ = _gateway?.LocalData.CheckpointOpenStoresAsync();
         }
     }
 
@@ -97,8 +102,8 @@ public sealed class ShellApplication : Application
         UIDispatcher dispatcher = new();
         LocalizationService localization = new();
         JsonFileKnownHostStore knownHosts = new();
-        FileSessionTokenVault vault = SessionTokenVaultFactory.Create();
-        ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: ScopeKeyStoreFactory.Create(), sessionVault: vault);
+        ISessionTokenVault vault = SessionTokenVaultFactory.Create();
+        ServerConnectionGateway gateway = CreateGateway(knownHosts, vault, ScopeKeyStoreFactory.Create(), localization);
         _gateway = gateway;
 
         // What an earlier version left of its local data goes; nothing of it is read again.
@@ -178,7 +183,7 @@ public sealed class ShellApplication : Application
                 hasTray: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
                 this.TryGetFeature<IActivatableLifetime>(),
                 DesktopHost.Instance,
-                gateway.CheckpointOpenStoresAsync);
+                gateway.LocalData.CheckpointOpenStoresAsync);
             _mainWindow.Opened += (_, _) => ContentProtectionHost.Reapply();
             AppForegroundBinder.BindWindow(_mainWindow, this.SetAppInFront);
             DesktopShell.Place(desktop, _mainWindow, _shellViewModel, DesktopHost.StartsInTray);
@@ -213,6 +218,26 @@ public sealed class ShellApplication : Application
         AppShellViewModel shell = _shellViewModel;
         PushTapRelay.Shared.Connect(dispatcher, target => _ = shell.OpenPushTargetAsync(target));
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// The gateway with what hangs on its parts: a damaged list of known servers is rebuilt from the vault's pins, and a
+    /// sign-in by hand first sets aside what a lost key protected.
+    /// </summary>
+    internal static ServerConnectionGateway CreateGateway(
+        JsonFileKnownHostStore knownHosts,
+        ISessionTokenVault vault,
+        FileScopeKeyStore? scopeKeys,
+        LocalizationService? localization = null,
+        TimeProvider? time = null,
+        Func<string, string, ISocketSession>? socketFactory = null)
+    {
+        Func<bool, CancellationToken, Task>? prepareVault = vault is FileSessionTokenVault file
+            ? (databaseOpen, ct) => LostKeyRecovery.RunAsync(file, scopeKeys, databaseOpen, ct)
+            : null;
+        ServerConnectionGateway gateway = new(knownHosts, socketFactory ?? ServerConnectionGateway.CreateSocket, time, localization, scopeKeys, vault, prepareVault);
+        knownHosts.ReadConfirmedPins = gateway.ReadConfirmedPinsAsync;
+        return gateway;
     }
 
     /// <summary>The root view over <paramref name="shell"/>, following the on-screen keyboard for as long as the process.</summary>

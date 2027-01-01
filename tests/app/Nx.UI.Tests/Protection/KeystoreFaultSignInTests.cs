@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Shell;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
@@ -251,12 +252,12 @@ public sealed class KeystoreFaultSignInTests : IDisposable
             plain => protector.Protect(plain, SecretPurpose.SessionVault),
             stored => protector.Unprotect(stored, SecretPurpose.SessionVault, out _),
             retryDelay: static _ => { });
-        return new ServerConnectionGateway(
+        return ShellApplication.CreateGateway(
             new JsonFileKnownHostStore(_temp.File("known_hosts.json")),
-            (_, _) => _socket,
-            new FakeTimeProvider(),
-            scopeKeyStore: scopeKeys,
-            sessionVault: vault);
+            vault,
+            scopeKeys,
+            time: new FakeTimeProvider(),
+            socketFactory: (_, _) => _socket);
     }
 
     private async Task<string> SignInAsync(ServerConnectionGateway gateway)

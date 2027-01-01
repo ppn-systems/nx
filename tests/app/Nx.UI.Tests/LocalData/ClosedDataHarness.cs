@@ -11,6 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Shell;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
@@ -158,9 +159,12 @@ internal sealed class ClosedDataHarness : IDisposable
 
     // As one process: the vault and the key files are read again from disk.
     public ServerConnectionGateway Gateway()
-        => new(
+        => ShellApplication.CreateGateway(
             new JsonFileKnownHostStore(Path.Combine(this.Root, "known_hosts.json")),
-            (_, _) =>
+            new FileSessionTokenVault(Path.Combine(this.Root, "sessions.bin"), retryDelay: static _ => { }),
+            this.Keys(),
+            time: this.Time,
+            socketFactory: (_, _) =>
             {
                 if (this.FactoryFaults > 0)
                 {
@@ -170,10 +174,7 @@ internal sealed class ClosedDataHarness : IDisposable
 
                 this.SessionsMade++;
                 return this.Socket;
-            },
-            this.Time,
-            scopeKeyStore: this.Keys(),
-            sessionVault: new FileSessionTokenVault(Path.Combine(this.Root, "sessions.bin"), retryDelay: static _ => { }));
+            });
 
     // Wired as ShellApplication wires it: the gateway is also what releases a session that is gone.
     public AppShellViewModel Shell(IUIDispatcher? dispatcher = null)
