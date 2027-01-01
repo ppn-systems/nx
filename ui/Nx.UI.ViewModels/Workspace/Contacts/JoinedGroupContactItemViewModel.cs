@@ -59,32 +59,60 @@ public sealed partial class JoinedGroupContactItemViewModel : ObservableObject
     public Guid RoomId { get; }
 
     /// <summary>Group display name.</summary>
-    public string Title { get; }
+    [ObservableProperty]
+    public partial string Title { get; private set; }
 
     /// <summary>Formatted member count subtitle.</summary>
-    public string MemberCountText { get; }
+    [ObservableProperty]
+    public partial string MemberCountText { get; private set; }
 
     /// <summary>Avatar initials fallback.</summary>
-    public string Initials { get; }
+    [ObservableProperty]
+    public partial string Initials { get; private set; }
 
     /// <summary>Avatar palette index.</summary>
-    public int ColorIndex { get; }
+    [ObservableProperty]
+    public partial int ColorIndex { get; private set; }
 
     /// <summary>Cached avatar image bytes.</summary>
     [ObservableProperty]
     public partial byte[]? AvatarBytes { get; set; }
 
     /// <summary>True when this group has an assigned personal label.</summary>
-    public bool HasLabel { get; }
+    [ObservableProperty]
+    public partial bool HasLabel { get; private set; }
 
     /// <summary>Color index of the primary assigned label.</summary>
-    public int PrimaryLabelColorIndex { get; }
+    [ObservableProperty]
+    public partial int PrimaryLabelColorIndex { get; private set; }
 
     /// <summary>Name of the primary assigned label.</summary>
-    public string PrimaryLabelName { get; }
+    [ObservableProperty]
+    public partial string PrimaryLabelName { get; private set; }
 
     /// <summary>False for the room of a class, campus or team, which the server lets nobody leave.</summary>
-    public bool CanLeave { get; }
+    [ObservableProperty]
+    public partial bool CanLeave { get; private set; }
+
+    // Which picture the bytes are of.
+    internal Guid AvatarObjectId { get; set; }
+
+    // What the room says now; only what differs is raised.
+    internal void Take(string title, string memberCountText, int colorIndex, bool hasLabel, int labelColorIndex, string labelName, bool canLeave)
+    {
+        if (!string.Equals(this.Title, title, StringComparison.Ordinal))
+        {
+            this.Title = title;
+            this.Initials = VietnameseTextFolder.ExtractInitials(title);
+        }
+
+        this.MemberCountText = memberCountText;
+        this.ColorIndex = colorIndex;
+        this.HasLabel = hasLabel;
+        this.PrimaryLabelColorIndex = labelColorIndex;
+        this.PrimaryLabelName = labelName;
+        this.CanLeave = canLeave;
+    }
 
     /// <summary>Opens this group conversation.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]

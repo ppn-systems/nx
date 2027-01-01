@@ -24,6 +24,7 @@ namespace Nx.UI.Components.Views.Customers.Pipelines;
 public partial class ClosedDealsColumnView : UserControl
 {
     private readonly CardDrag _drag;
+    private ListBoxItem? _menuRow;
 
     /// <summary>Creates the view.</summary>
     public ClosedDealsColumnView()
@@ -34,6 +35,7 @@ public partial class ClosedDealsColumnView : UserControl
         CardList.AddHandler(KeyDownEvent, this.OnListKeyDown, RoutingStrategies.Tunnel);
         CardList.AddHandler(HoldingEvent, this.OnHolding, RoutingStrategies.Bubble, handledEventsToo: true);
         CardList.AddHandler(ContextRequestedEvent, this.OnContextRequested);
+        CardList.ContainerClearing += this.OnCardCleared;
         _drag = new CardDrag(this, CardList, _ => this.Workspace is { Customers.CanMove: true }, this.Drop);
     }
 
@@ -124,6 +126,16 @@ public partial class ClosedDealsColumnView : UserControl
         }
     }
 
+    // A menu is of the card it was opened for, not of the next one its row shows.
+    private void OnCardCleared(object? sender, ContainerClearingEventArgs e)
+    {
+        if (ReferenceEquals(e.Container, _menuRow))
+        {
+            _menuRow = null;
+            this.CardMenu?.Close();
+        }
+    }
+
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
         => e.Handled = this.ShowMenu(ItemOf(e.Source));
 
@@ -153,6 +165,7 @@ public partial class ClosedDealsColumnView : UserControl
 
         this.CardMenu?.Close();
         this.CardMenu = new ContextMenu { ItemsSource = entries };
+        _menuRow = item;
         this.CardMenu.Open(item);
         return true;
     }

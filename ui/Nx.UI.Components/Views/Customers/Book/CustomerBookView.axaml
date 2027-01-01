@@ -195,12 +195,12 @@
                                IsVisible="{Binding CustomerBook.Screen.IsSkeleton}" />
         <customerViews:AgedRows x:Name="BookAgedRows" Grid.Row="3" IsOld="{Binding CustomerBook.Screen.IsOld}"
                                 IsVisible="{Binding !CustomerBook.Screen.IsSkeleton}">
-        <ListBox x:Name="BookRows" ItemsSource="{Binding CustomerBook.Screen.Shown}" SelectionMode="Single" Background="Transparent"
+        <lists:RowListBox x:Name="BookRows" ItemsSource="{Binding CustomerBook.Screen.Shown}" SelectionMode="Single" Background="Transparent"
                  BorderThickness="0" Padding="6,4" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutoScrollToSelectedItem="False"
                  AutomationProperties.Name="{Binding CustomerBook.TableName}">
             <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <VirtualizingStackPanel CacheLength="0.5" />
+                    <lists:RowStackPanel CacheLength="0.5" />
                 </ItemsPanelTemplate>
             </ListBox.ItemsPanel>
             <ListBox.ItemTemplate>
@@ -253,7 +253,7 @@
                     </Border>
                 </DataTemplate>
             </ListBox.ItemTemplate>
-        </ListBox>
+        </lists:RowListBox>
         </customerViews:AgedRows>
 
         <StackPanel x:Name="BookStates" Grid.Row="3" IsHitTestVisible="False" VerticalAlignment="Center" Margin="24,0" Spacing="6">

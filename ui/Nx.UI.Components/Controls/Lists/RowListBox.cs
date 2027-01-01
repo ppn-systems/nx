@@ -6,9 +6,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
@@ -17,10 +19,14 @@ namespace Nx.UI.Components.Controls.Lists;
 /// <summary>
 /// A list whose rows are built once, one kind of row for one kind of item, and change only their data context after
 /// that; for a <see cref="RowStackPanel"/>. A row that is given back holds nothing of the item it showed: not its text
-/// or picture, not a selection, an open menu or a finger that is still down.
+/// or picture, not a selection, an open menu or a finger that is still down. With <see cref="IsPlain"/> the rows are
+/// not chosen, and stand in the scroll area around the list.
 /// </summary>
 public sealed class RowListBox : ListBox
 {
+    /// <summary>Identifies the <see cref="IsPlain"/> property.</summary>
+    public static readonly StyledProperty<bool> IsPlainProperty = AvaloniaProperty.Register<RowListBox, bool>(nameof(IsPlain));
+
     private static readonly object s_incoming = new();
     private static readonly object s_outgoing = new();
     private static readonly object s_note = new();
@@ -38,8 +44,54 @@ public sealed class RowListBox : ListBox
         this.AddHandler(PointerReleasedEvent, this.OnAnyReleased, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
+    /// <summary>
+    /// True for rows that only show their content, as those of a plain items control: none is chosen, marked under the
+    /// pointer or read as an entry of a list, Tab walks through all of them in the order of the items, and the list has
+    /// no scroll viewer of its own, so the one around it moves them.
+    /// </summary>
+    public bool IsPlain
+    {
+        get => this.GetValue(IsPlainProperty);
+        set => this.SetValue(IsPlainProperty, value);
+    }
+
     /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(ListBox);
+
+    /// <inheritdoc />
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        base.OnPropertyChanged(change);
+        if (change.Property == IsPlainProperty && this.IsPlain)
+        {
+            this.Template = new FuncControlTemplate<RowListBox>(static (list, scope) =>
+            {
+                ItemsPresenter presenter = new()
+                {
+                    Name = "PART_ItemsPresenter",
+                    [!ItemsPresenter.ItemsPanelProperty] = list[!ItemsPanelProperty],
+                };
+                scope.Register(presenter.Name, presenter);
+                return presenter;
+            });
+            KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Continue);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override Control CreateContainerForItemOverride(object? item, int index, object? recycleKey)
+        => this.IsPlain ? new PlainRow() : base.CreateContainerForItemOverride(item, index, recycleKey);
+
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        // The arrows and the keys that choose are those of the buttons in the rows.
+        if (!this.IsPlain)
+        {
+            base.OnKeyDown(e);
+        }
+    }
 
     /// <inheritdoc />
     protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey)
@@ -67,7 +119,7 @@ public sealed class RowListBox : ListBox
 
         // The list marks hidden rows as not selected too; kept, that mark would deselect the item the row shows next.
         container.ClearValue(IsSelectedProperty);
-        if (container is ListBoxItem { Content: null } row)
+        if (container is ContentControl { Content: null } row)
         {
             row.ContentTemplate = null;
             row.Content = (this.ItemTemplate ?? this.FindDataTemplate(item))?.Build(item);
@@ -129,5 +181,17 @@ public sealed class RowListBox : ListBox
         {
             ToolTip.SetIsOpen(part, false);
         }
+    }
+
+    // A row of a plain list: it holds its content, and is neither chosen nor focused.
+    private sealed class PlainRow : ContentControl
+    {
+        public PlainRow()
+        {
+            this.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+            this.VerticalContentAlignment = VerticalAlignment.Stretch;
+        }
+
+        protected override Type StyleKeyOverride => typeof(ContentControl);
     }
 }

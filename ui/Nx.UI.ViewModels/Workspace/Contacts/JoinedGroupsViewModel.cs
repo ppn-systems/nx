@@ -25,6 +25,9 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
     private readonly Func<Guid, Task> _onOpenGroupRoom;
     private readonly Func<Guid, Task> _onLeaveGroupRoom;
 
+    // One item for each group the member is in, kept while they are in it.
+    private Dictionary<Guid, JoinedGroupContactItemViewModel> _items = [];
+
     internal JoinedGroupsViewModel(
         LocalizationService localization,
         ContactLabelLookup labels,
@@ -133,6 +136,7 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
         bool sortByName = this.IsGroupsSortByName;
         List<(ConversationRoomItem Room, string NameKey)> groups = [];
         int totalGroups = 0;
+        Dictionary<Guid, JoinedGroupContactItemViewModel> kept = new(_items.Count);
         for (int i = 0; i < rooms.Count; i++)
         {
             ConversationRoomItem r = rooms[i];
@@ -143,6 +147,11 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
             }
 
             totalGroups++;
+            if (_items.TryGetValue(r.RoomId, out JoinedGroupContactItemViewModel? known))
+            {
+                kept[r.RoomId] = known;
+            }
+
             if (labelRoomFilter is not null && !labelRoomFilter.Contains(r.RoomId))
             {
                 continue;
@@ -157,6 +166,7 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
         }
 
         this.TotalGroupsCount = totalGroups;
+        _items = kept;
 
         groups.Sort((a, b) => sortByName
             ? string.Compare(a.NameKey, b.NameKey, StringComparison.OrdinalIgnoreCase)
@@ -167,30 +177,61 @@ public sealed partial class JoinedGroupsViewModel : ObservableObject
         {
             ConversationRoomItem g = groups[i].Room;
             bool hasLabel = ContactLabelLookup.TryFindPrimaryLabel(g.RoomId, labels, out int labelColor, out string labelName);
-            JoinedGroupContactItemViewModel groupItem = new(
-                g.RoomId,
-                g.Title,
-                _loc.FormatMemberCount(g.MemberCount),
-                g.AvatarColorIndex,
-                g.AvatarBytes ?? _avatars.TryGetCached(g.AvatarObjectId),
-                hasLabel,
-                labelColor,
-                labelName,
-                g.ManagedUnitKind == OrganizationUnitKind.None,
-                _loc,
-                _onOpenGroupRoom,
-                _onLeaveGroupRoom);
-            if (groupItem.AvatarBytes is null)
+            string memberCount = _loc.FormatMemberCount(g.MemberCount);
+            bool canLeave = g.ManagedUnitKind == OrganizationUnitKind.None;
+            if (!_items.TryGetValue(g.RoomId, out JoinedGroupContactItemViewModel? groupItem))
             {
-                _avatars.RequestInto(g.AvatarObjectId, b => groupItem.AvatarBytes = b);
+                groupItem = new(
+                    g.RoomId,
+                    g.Title,
+                    memberCount,
+                    g.AvatarColorIndex,
+                    avatarBytes: null,
+                    hasLabel,
+                    labelColor,
+                    labelName,
+                    canLeave,
+                    _loc,
+                    _onOpenGroupRoom,
+                    _onLeaveGroupRoom);
+                _items[g.RoomId] = groupItem;
+            }
+            else
+            {
+                groupItem.Take(g.Title, memberCount, g.AvatarColorIndex, hasLabel, labelColor, labelName, canLeave);
             }
 
+            this.TakePicture(groupItem, g);
             items.Add(groupItem);
         }
 
-        this.JoinedGroups.ReplaceAll(items);
+        ContactRowSync.Apply(this.JoinedGroups, items, static group => group.RoomId);
         this.OnPropertyChanged(nameof(this.HasNoFilteredGroups));
         this.OnPropertyChanged(nameof(this.HasNoGroups));
         this.OnPropertyChanged(nameof(this.IsNothingFound));
+    }
+
+    // The picture the group has now; one that is not known yet is asked for at every rebuild until it is.
+    private void TakePicture(JoinedGroupContactItemViewModel item, ConversationRoomItem room)
+    {
+        Guid picture = room.AvatarObjectId;
+        if (item.AvatarObjectId != picture)
+        {
+            item.AvatarObjectId = picture;
+            item.AvatarBytes = null;
+        }
+
+        item.AvatarBytes ??= room.AvatarBytes ?? _avatars.TryGetCached(picture);
+        if (item.AvatarBytes is null)
+        {
+            _avatars.RequestInto(picture, bytes =>
+            {
+                // The group may have another picture by the time this one arrives.
+                if (item.AvatarObjectId == picture)
+                {
+                    item.AvatarBytes = bytes;
+                }
+            });
+        }
     }
 }

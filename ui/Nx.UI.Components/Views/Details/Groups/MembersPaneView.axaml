@@ -4,6 +4,7 @@
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.Members;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              x:Class="Nx.UI.Components.Views.Details.Groups.MembersPaneView"
              x:DataType="vm:WorkspaceViewModel">
     <StackPanel Spacing="10" Margin="14,12">
@@ -22,8 +23,13 @@
         </Button>
 
         <TextBlock Text="{Binding Room.RoomMembers.Notice.Text}" IsVisible="{Binding Room.RoomMembers.Notice.HasText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
-        <ItemsControl ItemsSource="{Binding Room.RoomMembers.Entries}">
-            <ItemsControl.ItemTemplate>
+        <lists:RowListBox IsPlain="True" ItemsSource="{Binding Room.RoomMembers.Entries}">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <lists:RowStackPanel CacheLength="0.5" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="rooms:RoomMemberEntryViewModel">
                     <Grid ColumnDefinitions="Auto,10,*,Auto" Margin="0,5">
                         <controls:AvatarBadgeControl Grid.Column="0"
@@ -73,7 +79,7 @@
                         </Button>
                     </Grid>
                 </DataTemplate>
-            </ItemsControl.ItemTemplate>
-        </ItemsControl>
+            </ListBox.ItemTemplate>
+        </lists:RowListBox>
     </StackPanel>
 </UserControl>

@@ -326,10 +326,8 @@ public sealed partial class FriendsListViewModel : ObservableObject
             groups.Add(new ContactAlphaGroupViewModel(currentLetter, currentBucket));
         }
 
-        if (!RowsEqual(rows, this.FriendRows))
-        {
-            this.FriendRows.ReplaceAll(rows);
-        }
+        // A friend who changed is another item at the same key, and one header stands for one letter.
+        ContactRowSync.Apply(this.FriendRows, rows, static row => row is FriendContactItemViewModel friend ? friend.MemberId : row);
 
         if (!GroupsEqual(groups, this.FriendGroups))
         {
@@ -401,24 +399,6 @@ public sealed partial class FriendsListViewModel : ObservableObject
         }
 
         return created;
-    }
-
-    private static bool RowsEqual(List<ContactListRowViewModel> next, ObservableRangeList<ContactListRowViewModel> current)
-    {
-        if (next.Count != current.Count)
-        {
-            return false;
-        }
-
-        for (int i = 0; i < next.Count; i++)
-        {
-            if (!ReferenceEquals(next[i], current[i]))
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     private static bool GroupsEqual(List<ContactAlphaGroupViewModel> next, ObservableRangeList<ContactAlphaGroupViewModel> current)

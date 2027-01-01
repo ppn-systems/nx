@@ -70,14 +70,14 @@
                                    Fill="{DynamicResource Nx.Skeleton}" IsVisible="{Binding Screen.IsSkeleton, FallbackValue=False}" />
             <customerViews:AgedRows x:Name="CardRows" Grid.Row="1" IsOld="{Binding Screen.IsOld, FallbackValue=False}"
                                     IsVisible="{Binding !Screen.IsSkeleton, FallbackValue=True}">
-            <ListBox x:Name="CardList"
+            <lists:RowListBox x:Name="CardList"
                      ItemsSource="{Binding Screen.Shown}"
                      SelectionMode="Single" Background="Transparent" BorderThickness="0" Padding="6,4,6,8"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      AutoScrollToSelectedItem="False">
                 <ListBox.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <VirtualizingStackPanel CacheLength="0.5" />
+                        <lists:RowStackPanel CacheLength="0.5" />
                     </ItemsPanelTemplate>
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
@@ -124,7 +124,7 @@
                         </Border>
                     </DataTemplate>
                 </ListBox.ItemTemplate>
-            </ListBox>
+            </lists:RowListBox>
             </customerViews:AgedRows>
         </Grid>
     </Border>

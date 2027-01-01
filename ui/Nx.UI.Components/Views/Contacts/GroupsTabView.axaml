@@ -5,6 +5,7 @@
              xmlns:core="clr-namespace:Nx.UI.Core.Rooms;assembly=Nx.UI.Core"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:lists="clr-namespace:Nx.UI.Components.Controls.Lists"
              x:Class="Nx.UI.Components.Views.Contacts.GroupsTabView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
@@ -162,8 +163,13 @@
                            HorizontalAlignment="Center"
                            Foreground="{DynamicResource Nx.TextMuted}" />
 
-                <ItemsControl ItemsSource="{Binding Contacts.Groups.JoinedGroups}">
-                    <ItemsControl.ItemTemplate>
+                <lists:RowListBox IsPlain="True" ItemsSource="{Binding Contacts.Groups.JoinedGroups}">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <lists:RowStackPanel CacheLength="0.5" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="contacts:JoinedGroupContactItemViewModel">
                             <Border Classes="groupRow" CornerRadius="{DynamicResource Nx.RadiusMedium}" Padding="8,9" Background="Transparent">
                                 <Grid ColumnDefinitions="*,Auto">
@@ -256,8 +262,8 @@
                                 </Grid>
                             </Border>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    </ListBox.ItemTemplate>
+                </lists:RowListBox>
             </StackPanel>
         </ScrollViewer>
     </Grid>
