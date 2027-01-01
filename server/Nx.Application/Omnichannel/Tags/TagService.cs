@@ -21,6 +21,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Application.Omnichannel.Tags;
@@ -309,7 +310,7 @@ public sealed class TagService : ITagService
             .ListVisibleConversationIdsAsync(
                 context.OrganizationId,
                 context.MemberId,
-                applyVisibility: !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign),
+                applyVisibility: !context.Permissions.SeesEveryConversation(),
                 conversationIds,
                 ct)
             .ConfigureAwait(false);

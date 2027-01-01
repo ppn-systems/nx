@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Nx.Contracts.Omnichannel.Routing;
+using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Routing;
 using Xunit;
 
@@ -62,5 +64,18 @@ public sealed class RoutingDomainTests
         Assert.Equal(ownVisible, VisibilityPolicy.CanSee(mode, canSeeAll, [s_a], s_a));
         Assert.Equal(mode == VisibilityMode.All, VisibilityPolicy.CanSee(mode, canSeeAll, [s_b], s_a));
         Assert.True(VisibilityPolicy.CanSee(VisibilityMode.AssignedOnly, canSeeAll: true, [s_b], s_a));
+    }
+
+    [Theory]
+    [InlineData(SystemRoleCatalog.OwnerSlug, true)]
+    [InlineData(SystemRoleCatalog.SupervisorSlug, true)]
+    [InlineData(SystemRoleCatalog.OmniAgentSlug, false)]
+    [InlineData(SystemRoleCatalog.MemberSlug, false)]
+    public void SeesEveryConversation_OnlyWhoeverMayAssign(string role, bool sees)
+    {
+        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(
+            [.. SystemRoleCatalog.CreateSystemRoles(OrganizationId.NewVersion7(), DateTimeOffset.UnixEpoch).Where(r => r.Slug == role)]);
+
+        Assert.Equal(sees, permissions.SeesEveryConversation());
     }
 }

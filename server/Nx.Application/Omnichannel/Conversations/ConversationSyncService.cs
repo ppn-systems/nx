@@ -13,6 +13,7 @@ using Nx.Contracts.Common;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.Conversations;
 
@@ -59,7 +60,7 @@ public sealed class ConversationSyncService : IConversationSyncService
                 context.OrganizationId,
                 context.MemberId,
                 ClampPage(limit),
-                _guard.AppliesVisibility(context),
+                !context.Permissions.SeesEveryConversation(),
                 ct)
             .ConfigureAwait(false);
         return new SyncConversationsResult(OpStatus.Ok, conversations);

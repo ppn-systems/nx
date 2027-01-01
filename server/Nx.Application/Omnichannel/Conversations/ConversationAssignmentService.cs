@@ -60,7 +60,7 @@ public sealed class ConversationAssignmentService : IConversationAssignmentServi
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
 
-        bool mayAssign = CallerAccessGuard.HasAssign(context);
+        bool mayAssign = CallerAccessGuard.MayAssign(context);
         OpStatus gate = await _guard
             .RequirePermissionAsync(context, mayAssign ? Permissions.OmnichannelConversationAssign : Permissions.OmnichannelConversationRead, ct)
             .ConfigureAwait(false);

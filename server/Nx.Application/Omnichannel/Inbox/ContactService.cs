@@ -21,6 +21,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.Inbox;
 
@@ -112,7 +113,7 @@ public sealed class ContactService : IContactService
             return new PhoneDuplicatesResult(open.Status, []);
         }
 
-        bool applyVisibility = !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+        bool applyVisibility = !context.Permissions.SeesEveryConversation();
         IReadOnlyList<PhoneDuplicate> duplicates = await _inbox
             .ListPhoneDuplicatesAsync(context.OrganizationId, context.MemberId, applyVisibility, contact.Id, MaxMergeSources, ct)
             .ConfigureAwait(false);

@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
@@ -35,15 +34,8 @@ public sealed class CallerAccessGuard
         _conversations = conversations;
     }
 
-    /// <summary>Whether the caller must be restricted by the routing visibility policy: every caller without the assign permission.</summary>
-    [SuppressMessage(
-        "Performance",
-        "CA1822:Mark members as static",
-        Justification = "Instance member kept so the visibility decision stays on the guard that owns the routing policy; the call site is outside this change.")]
-    public bool AppliesVisibility(RequestContext context) => !HasAssign(context);
-
-    /// <summary>Whether the caller holds the assign permission.</summary>
-    public static bool HasAssign(RequestContext context)
+    /// <summary>Whether the caller may assign conversations, and so act on one that is assigned to somebody else.</summary>
+    public static bool MayAssign(RequestContext context)
         => context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign);
 
     /// <summary>Whether the caller is one of the conversation assignees.</summary>
@@ -81,7 +73,7 @@ public sealed class CallerAccessGuard
     /// <summary>Whether the caller may see the conversation with the given id; a missing conversation is reported by the store call itself.</summary>
     public async Task<bool> CanSeeConversationAsync(RequestContext context, Guid conversationId, CancellationToken ct)
     {
-        if (HasAssign(context))
+        if (context.Permissions.SeesEveryConversation())
         {
             return true;
         }
@@ -94,5 +86,5 @@ public sealed class CallerAccessGuard
     }
 
     private static bool CanSee(RequestContext context, RoutedConversation routed)
-        => VisibilityPolicy.CanSee(routed.Visibility, HasAssign(context), routed.Conversation.AssigneeMemberIds, context.MemberId.Value);
+        => VisibilityPolicy.CanSee(routed.Visibility, context.Permissions.SeesEveryConversation(), routed.Conversation.AssigneeMemberIds, context.MemberId.Value);
 }

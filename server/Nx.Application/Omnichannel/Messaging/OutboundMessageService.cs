@@ -122,7 +122,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         ConversationRecord conversation = routed.Conversation;
 
         // Everything that can reject the send runs before the claim; the claim is the first side effect.
-        bool needsClaim = !CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context);
+        bool needsClaim = !CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.MayAssign(context);
         if (needsClaim)
         {
             // Self-claim inbox: the first agent who replies to an unassigned conversation becomes its assignee.

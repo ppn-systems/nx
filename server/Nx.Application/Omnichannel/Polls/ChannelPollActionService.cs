@@ -137,7 +137,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
         }
 
         // A poll made on the phone has no creator in Nx: only somebody who may assign ends it.
-        if (poll.CreatedByMemberId != context.MemberId.Value && !CallerAccessGuard.HasAssign(context))
+        if (poll.CreatedByMemberId != context.MemberId.Value && !CallerAccessGuard.MayAssign(context))
         {
             return OpStatus.Forbidden;
         }
@@ -231,7 +231,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
             return (null, OpStatus.NotFound);
         }
 
-        if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
+        if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.MayAssign(context))
         {
             return (null, OpStatus.Forbidden);
         }

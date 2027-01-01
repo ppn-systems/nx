@@ -83,7 +83,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
 
     private async Task<OpStatus> DecideAsync(RequestContext context, Guid conversationId, ConversationMarkerChange change, CancellationToken ct)
     {
-        bool mayAssign = CallerAccessGuard.HasAssign(context);
+        bool mayAssign = CallerAccessGuard.MayAssign(context);
         OpStatus gate = await _guard
             .RequirePermissionAsync(context, mayAssign ? Permissions.OmnichannelConversationAssign : Permissions.OmnichannelConversationRead, ct)
             .ConfigureAwait(false);

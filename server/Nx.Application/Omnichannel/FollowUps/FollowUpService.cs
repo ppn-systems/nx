@@ -25,6 +25,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.FollowUps;
 
@@ -337,7 +338,7 @@ public sealed class FollowUpService : IFollowUpService
 
     // Who a follow-up without a conversation can be for: the one rule of who sees such a contact.
     private static bool SeesWithoutConversation(ContactProfile contact, Guid memberId, EffectivePermissionSet permissions)
-        => contact.CreatedByMemberId == memberId || permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+        => contact.CreatedByMemberId == memberId || permissions.SeesEveryConversation();
 
     // The newest direct conversation of the contact that the member sees, else its newest direct one; null for a group.
     private async Task<Guid?> NewestDirectAsync(
@@ -357,7 +358,7 @@ public sealed class FollowUpService : IFollowUpService
             return null;
         }
 
-        if (permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        if (permissions.SeesEveryConversation())
         {
             return direct[0].Conversation.Id;
         }
@@ -379,7 +380,7 @@ public sealed class FollowUpService : IFollowUpService
         EffectivePermissionSet permissions,
         CancellationToken ct)
     {
-        if (permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        if (permissions.SeesEveryConversation())
         {
             return preferred;
         }

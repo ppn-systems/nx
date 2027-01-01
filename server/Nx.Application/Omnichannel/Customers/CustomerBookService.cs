@@ -21,6 +21,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Customers;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.Customers;
 
@@ -76,7 +77,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
             return new CustomerBookResult(OpStatus.Invalid, null, null);
         }
 
-        CustomerBookScope scope = new(context.MemberId.Value, context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign));
+        CustomerBookScope scope = new(context.MemberId.Value, context.Permissions.SeesEveryConversation());
         CustomerBookCursor? after = request.AfterContactId == Guid.Empty
             ? null
             : new CustomerBookCursor(request.AfterContactId, request.AfterPosition, request.AfterName ?? string.Empty);

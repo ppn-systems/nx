@@ -471,8 +471,8 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         bool tell = permissions is not null
             && permissions.HasPermission(Permissions.OmnichannelConversationRead)
             && (direct
-                ? VisibilityPolicy.CanSee(visibility, permissions.HasPermission(Permissions.OmnichannelConversationAssign), assignees, followUp.MemberId)
-                : seesContact || permissions.HasPermission(Permissions.OmnichannelConversationAssign));
+                ? VisibilityPolicy.CanSee(visibility, permissions.SeesEveryConversation(), assignees, followUp.MemberId)
+                : seesContact || permissions.SeesEveryConversation());
         return (tell, hasDevice);
     }
 
