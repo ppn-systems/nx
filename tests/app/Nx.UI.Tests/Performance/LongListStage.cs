@@ -76,6 +76,10 @@ internal sealed class LongListStage
             && (_kind != "closed" || l.FindAncestorOfType<ClosedDealsColumnView>() is not null))
         .OrderByDescending(static l => l.ItemCount).First();
 
+    private bool HasRows => this.View.GetVisualDescendants().OfType<RowListBox>()
+        .Any(l => l.IsEffectivelyVisible && l.GetRealizedContainers().Any()
+            && (_kind != "closed" || l.FindAncestorOfType<ClosedDealsColumnView>() is not null));
+
     public RowStackPanel Panel => this.List.GetVisualDescendants().OfType<RowStackPanel>().Single();
 
     // The list's own, or the one around a list that has none.
@@ -161,10 +165,14 @@ internal sealed class LongListStage
                     {
                         stage.Pump();
                         Populate(kind, workspace);
-                        for (int i = 0; i < 10; i++)
+                        // The rows come after what the screen loads.
+                        using (CancellationTokenSource bound = new(TimeSpan.FromSeconds(30)))
                         {
-                            await Task.Delay(10).ConfigureAwait(true);
-                            stage.Pump();
+                            while (!stage.HasRows)
+                            {
+                                await Task.Delay(5, bound.Token).ConfigureAwait(true);
+                                stage.Pump();
+                            }
                         }
 
                         await test(stage).ConfigureAwait(true);

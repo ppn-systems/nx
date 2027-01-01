@@ -255,6 +255,40 @@ public sealed class LongListRowHeadlessTests
             await Task.CompletedTask.ConfigureAwait(true);
         });
 
+    // The controls of a dialog above and below its scroll area: focusing one scrolls nothing, so the rows next to it
+    // are not built by that.
+    [Theory]
+    [InlineData("candidates")]
+    [InlineData("share")]
+    public Task TabFromOutsideTheScrollArea_EntersAtTheFirstItem_AndShiftTabAtTheLast(string kind)
+        => LongListStage.ShowAsync(kind, 390, async stage =>
+        {
+            RowListBox list = stage.List;
+            int last = list.ItemCount - 1;
+            ScrollViewer scroll = stage.Scroll;
+            Visual[] all = [.. stage.View.GetVisualDescendants()];
+            bool Outside(Visual c) => c is InputElement { Focusable: true, IsEffectivelyVisible: true, IsEffectivelyEnabled: true }
+                && c != scroll && !scroll.IsVisualAncestorOf(c);
+            InputElement before = (InputElement)all.TakeWhile(c => c != scroll).Last(Outside);
+            InputElement after = (InputElement)all.SkipWhile(c => c != scroll).First(Outside);
+
+            scroll.Offset = scroll.Offset.WithY(scroll.Extent.Height);
+            stage.Pump();
+            Assert.Null(list.ContainerFromIndex(0));
+            Assert.True(before.Focus(NavigationMethod.Tab));
+            Press(stage, PhysicalKey.Tab, RawInputModifiers.None);
+            Assert.Equal(0, IndexOfFocus(stage));
+
+            Assert.True(before.Focus(NavigationMethod.Tab));
+            scroll.Offset = default;
+            stage.Pump();
+            Assert.Null(list.ContainerFromIndex(last));
+            Assert.True(after.Focus(NavigationMethod.Tab));
+            Press(stage, PhysicalKey.Tab, RawInputModifiers.Shift);
+            Assert.Equal(last, IndexOfFocus(stage));
+            await Task.CompletedTask.ConfigureAwait(true);
+        });
+
     [Theory]
     [InlineData("friends", 390)]
     [InlineData("column", 390)]

@@ -42,8 +42,7 @@ public sealed class LongListReuseHeadlessTests
             int warm = trees.Count;
             stage.Sweep(trees);
 
-            // Friends have a second, small kind of row: the letter above a group of them.
-            Assert.InRange(trees.Count, 1, kind == "friends" ? 80 : 40);
+            Assert.InRange(trees.Count, 1, 40);
             Assert.InRange(trees.Count - warm, 0, 2);
             Assert.True(stage.List.GetRealizedContainers().Count() <= 40);
             await Task.CompletedTask.ConfigureAwait(true);
@@ -68,33 +67,66 @@ public sealed class LongListReuseHeadlessTests
         {
             RowListBox list = stage.List;
             RowStackPanel panel = stage.Panel;
-            IList items = (IList)list.ItemsSource!;
-            HashSet<string> secrets = OfOneRow(list);
-            Assert.NotEmpty(secrets);
-
-            switch (how)
+            HashSet<string> secrets;
+            if (how is "removed" or "account")
             {
-                case "scrolled":
-                    stage.Scroll.Offset = stage.Scroll.Offset.WithY(stage.Scroll.Extent.Height);
-                    break;
-                case "removed":
+                IList items = (IList)list.ItemsSource!;
+                secrets = OfOneRow(list);
+                if (how == "removed")
+                {
                     // Some stay, so that the rows are pooled rather than dropped with the last of them.
                     while (items.Count > 2)
                     {
                         items.RemoveAt(0);
                     }
+                }
+                else
+                {
+                    // Another account's items take the list, as when the screen is bound to it.
+                    list.ItemsSource = items.Cast<object>().TakeLast(2).ToArray();
+                }
 
-                    break;
-                default:
-                    // Another account's screen takes the view.
-                    stage.View.DataContext = null;
-                    break;
+                stage.Pump();
+            }
+            else
+            {
+                // Down a few screens, less than one at a time, so that rows are given other items on the way.
+                for (int i = 0; i < 12; i++)
+                {
+                    stage.Scroll.Offset = stage.Scroll.Offset.WithY(stage.Scroll.Offset.Y + 280);
+                    stage.Pump();
+                }
+
+                // A lower window, as with a keyboard that opens: rows leave the view and no item takes them.
+                secrets = OfOneRow(list);
+                stage.Window.Height = 420;
+                stage.Pump();
+                for (int i = 0; i < 3; i++)
+                {
+                    stage.Scroll.Offset = stage.Scroll.Offset.WithY(stage.Scroll.Offset.Y + 280);
+                    stage.Pump();
+                }
+
+                if (how == "locked")
+                {
+                    // What the shell does with every workspace when it locks.
+                    stage.Workspace.SetCustomerBookLocked(true);
+                    stage.Pump();
+                }
+
+                secrets.ExceptWith(list.GetRealizedContainers().SelectMany(Words));
             }
 
-            stage.Pump();
-            stage.Pump();
+            Assert.NotEmpty(secrets);
+            Control[] pooled = [.. panel.Children.Where(static c => !c.IsVisible)];
 
-            Assert.All(panel.Children.Where(static c => !c.IsVisible), static row =>
+            // A lock that empties a list of its own accord drops its rows with it.
+            if (how != "locked" || list.ItemCount > 0)
+            {
+                Assert.NotEmpty(pooled);
+            }
+
+            Assert.All(pooled, static row =>
             {
                 Assert.Null(row.DataContext);
                 Assert.DoesNotContain(row.GetVisualDescendants().OfType<Image>(), static i => i.Source is not null);
@@ -102,8 +134,7 @@ public sealed class LongListReuseHeadlessTests
             });
 
             // A header's letter is no one's: everything else a row said is gone from every row, shown or not.
-            string[] said = [.. panel.Children.SelectMany(Words).Where(w => secrets.Contains(w))];
-            Assert.Empty(said);
+            Assert.DoesNotContain(panel.Children.SelectMany(Words), secrets.Contains);
             await Task.CompletedTask.ConfigureAwait(true);
         });
 
@@ -162,6 +193,7 @@ public sealed class LongListReuseHeadlessTests
                 data.Add(kind, "scrolled");
                 data.Add(kind, "removed");
                 data.Add(kind, "account");
+                data.Add(kind, "locked");
             }
 
             return data;

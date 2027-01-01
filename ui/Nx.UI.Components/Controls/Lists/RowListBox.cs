@@ -11,6 +11,7 @@ using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
@@ -84,6 +85,22 @@ public sealed class RowListBox : ListBox
         => this.IsPlain ? new PlainRow() : base.CreateContainerForItemOverride(item, index, recycleKey);
 
     /// <inheritdoc />
+    // A plain list is entered by Tab at its first item and by Shift+Tab at its last, as when every row was built: the
+    // framework enters at the first or the last row that is built, which may be neither.
+    protected override void OnGotFocus(FocusChangedEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnGotFocus(e);
+        if (this.IsPlain && e.NavigationMethod == NavigationMethod.Tab && e.OldFocusedElement is Visual from
+            && !this.IsVisualAncestorOf(from) && TopLevel.GetTopLevel(from) == TopLevel.GetTopLevel(this))
+        {
+            object? entered = e.Source;
+            bool backwards = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+            Dispatcher.UIThread.Post(() => this.EnterAtEnd(entered, backwards));
+        }
+    }
+
+    /// <inheritdoc />
     protected override void OnKeyDown(KeyEventArgs e)
     {
         // The arrows and the keys that choose are those of the buttons in the rows.
@@ -153,6 +170,34 @@ public sealed class RowListBox : ListBox
         // Set, not cleared: a cleared one is inherited from the list.
         element.DataContext = null;
         element.ClearValue(IsSelectedProperty);
+    }
+
+    private void EnterAtEnd(object? entered, bool backwards)
+    {
+        // The focus may have gone on since.
+        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() != entered)
+        {
+            return;
+        }
+
+        // A row may have nothing to focus, as that of a colleague who is in the room already.
+        int step = backwards ? -1 : 1;
+        for (int index = backwards ? this.ItemCount - 1 : 0; index >= 0 && index < this.ItemCount; index += step)
+        {
+            this.ScrollIntoView(index);
+            if (this.ContainerFromIndex(index) is not { } row)
+            {
+                return;
+            }
+
+            IEnumerable<InputElement> parts = row.GetVisualDescendants().OfType<InputElement>()
+                .Where(static p => p.Focusable && p.IsEffectivelyVisible && p.IsEffectivelyEnabled && KeyboardNavigation.GetIsTabStop(p));
+            if ((backwards ? parts.LastOrDefault() : parts.FirstOrDefault()) is { } part)
+            {
+                _ = part.Focus(NavigationMethod.Tab, backwards ? KeyModifiers.Shift : KeyModifiers.None);
+                return;
+            }
+        }
     }
 
     private void OnAnyPressed(object? sender, PointerPressedEventArgs e)
