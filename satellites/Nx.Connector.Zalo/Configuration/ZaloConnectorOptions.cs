@@ -88,7 +88,7 @@ internal sealed class ZaloConnectorOptions
             SecretKey = key,
             ChannelProxyKey = lookup(ProxyKeyVariable) is { Length: > 0 } proxyKey ? proxyKey : null,
             Environment = lookup("NX_ENVIRONMENT") is { Length: > 0 } environment ? environment : "production",
-            SweepInterval = TimeSpan.FromSeconds(reader.ReadRange("NX_ZALO_SWEEP_SECONDS", 30, 1, MaxSweepSeconds)),
+            SweepInterval = TimeSpan.FromSeconds(reader.ReadLong("NX_ZALO_SWEEP_SECONDS", 30, 1, MaxSweepSeconds)),
             MaxAccounts = reader.ReadInt("NX_ZALO_MAX_ACCOUNTS", 50, 1),
             SendMinInterval = TimeSpan.FromMilliseconds(reader.ReadInt("NX_ZALO_SEND_MIN_INTERVAL_MS", 1500, 0)),
             CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),

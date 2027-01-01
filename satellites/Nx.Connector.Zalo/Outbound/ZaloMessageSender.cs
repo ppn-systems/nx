@@ -302,7 +302,7 @@ internal sealed class ZaloMessageSender : IMessageSender
     /// The file name sent to Zalo: the sanitised stem of the stored name plus an extension forced from the sniffed type, because
     /// Zalo.Net chooses photo versus file delivery from the extension alone. The stored name is never logged.
     /// </summary>
-    internal static string ProviderFileName(string storedName, string sniffedContentType) => MediaFileName.Forced(storedName, sniffedContentType);
+    internal static string ProviderFileName(string storedName, string sniffedContentType) => MediaFileName.WithSniffedExtension(storedName, sniffedContentType);
 
     // React jobs reference the TARGET message; failures never touch the target message's delivery state.
     private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, OutboundAttempt attempt, CancellationToken ct)

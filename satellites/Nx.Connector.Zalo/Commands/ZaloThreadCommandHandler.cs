@@ -53,7 +53,7 @@ internal sealed class ZaloThreadCommandHandler
     }
 
     // Seen is best-effort: an expired command makes no provider call and a failure is never retried.
-    public async Task SeenAsync(ConnectorCommandRecord command, CancellationToken ct)
+    public async Task MarkSeenAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
         if (command.ExpiresAt <= _time.GetUtcNow())
         {

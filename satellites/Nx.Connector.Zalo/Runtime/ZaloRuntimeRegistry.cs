@@ -115,7 +115,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     }
 
     /// <summary>The account's proxy gave a send no way to Zalo: see <see cref="ZaloAccountRuntime.RefuseProxy"/>.</summary>
-    public void ProxyRefused(Guid channelAccountId)
+    public void RefuseProxy(Guid channelAccountId)
     {
         if (_entries.TryGetValue(channelAccountId, out Entry? entry))
         {
@@ -180,7 +180,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
 
             if (proxy is { } current)
             {
-                restart.ProxyChangedTo(current);
+                restart.ClearDelayOnProxyChange(current);
             }
 
             return _services.Time.GetUtcNow() >= restart.NotBefore

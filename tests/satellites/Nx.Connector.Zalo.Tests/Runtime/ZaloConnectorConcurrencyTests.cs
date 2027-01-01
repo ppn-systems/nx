@@ -123,7 +123,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _jobs.DidNotReceiveWithAnyArgs().CompleteOutboundJobAsync(default, default, default!, default!, default);
 
         _ = gate.Release.TrySetResult();
-        await _supervisor!.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor!.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
         await this.StopListenerAsync(run).ConfigureAwait(true);
 
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, jobId, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -146,7 +146,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         Assert.False(gate.Release.Task.IsCompleted);
         _ = _commandStore.Received().ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());
         _ = gate.Release.TrySetResult();
-        await _supervisor!.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor!.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
         await this.StopListenerAsync(run).ConfigureAwait(true);
     }
 
@@ -188,7 +188,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         Assert.False(releaseA.Task.IsCompleted);
         _ = _jobs.DidNotReceive().CompleteOutboundJobAsync(_organization, jobA, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         _ = releaseA.TrySetResult();
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, jobA, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -228,15 +228,15 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
             });
         await this.StartRuntimesAsync().ConfigureAwait(true);
 
-        _supervisor!.Dispatcher.Signal(_organization, _accountA, CancellationToken.None);
+        _supervisor!.OutboundPump.Signal(_organization, _accountA, CancellationToken.None);
         await gate.Began.Task.WaitAsync(s_wait).ConfigureAwait(true);
         for (int i = 0; i < 4; i++)
         {
-            _supervisor.Dispatcher.Signal(_organization, _accountA, CancellationToken.None);
+            _supervisor.OutboundPump.Signal(_organization, _accountA, CancellationToken.None);
         }
 
         _ = gate.Release.TrySetResult();
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         Assert.Equal(1, maxActive);
         Assert.Equal(2, claims);
@@ -266,14 +266,14 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         await this.StartRuntimesAsync().ConfigureAwait(true);
         DateTimeOffset start = _time.GetUtcNow();
 
-        _supervisor!.Dispatcher.Signal(_organization, _accountA, CancellationToken.None);
+        _supervisor!.OutboundPump.Signal(_organization, _accountA, CancellationToken.None);
         // The clock moves only once the second job's slot timer exists; a timer created later would be due too late.
         await _time.TimerCreated.WaitAsync(s_wait).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromMilliseconds(1400));
         _ = Assert.Single(sendTimes);
         _time.Advance(TimeSpan.FromMilliseconds(100));
         await secondSent.Task.WaitAsync(s_wait).ConfigureAwait(true);
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         DateTimeOffset[] times = [.. sendTimes];
         Assert.Equal(2, times.Length);
@@ -302,16 +302,16 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _accountB, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns(Jobs(b1), Jobs());
         await this.StartRuntimesAsync().ConfigureAwait(true);
 
-        _supervisor!.Dispatcher.Signal(_organization, _accountA, CancellationToken.None);
+        _supervisor!.OutboundPump.Signal(_organization, _accountA, CancellationToken.None);
         // A is now waiting for its second slot.
         await _time.TimerCreated.WaitAsync(s_wait).ConfigureAwait(true);
-        _supervisor.Dispatcher.Signal(_organization, _accountB, CancellationToken.None);
+        _supervisor.OutboundPump.Signal(_organization, _accountB, CancellationToken.None);
         await bDone.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
         // The fake clock never moved: A's second job is still waiting for its slot.
         _ = _jobs.DidNotReceive().CompleteOutboundJobAsync(_organization, a2.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         _time.Advance(s_spacing);
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, a2.Id, Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
@@ -355,9 +355,9 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
             });
         await this.StartRuntimesAsync().ConfigureAwait(true);
 
-        _supervisor!.Dispatcher.Signal(_organization, _accountA, CancellationToken.None);
-        _supervisor.Dispatcher.Signal(_organization, _accountB, CancellationToken.None);
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        _supervisor!.OutboundPump.Signal(_organization, _accountA, CancellationToken.None);
+        _supervisor.OutboundPump.Signal(_organization, _accountB, CancellationToken.None);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         Assert.Equal(6, calls.Count);
         foreach ((string thread, ZaloSession session) in calls)

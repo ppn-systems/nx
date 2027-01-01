@@ -373,7 +373,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
         await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
 
-        registry.ProxyRefused(_account);
+        registry.RefuseProxy(_account);
         await ProxyTestKit.WaitUntilAsync(() => !registry.IsManaged(_account)).ConfigureAwait(true);
 
         _ = Assert.Single(_logger.Lines, static line => line.Contains("lost its connection", StringComparison.Ordinal));
@@ -632,7 +632,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     }
 
     private ZaloOutboundDelivery Sender(ZaloRuntimeRegistry registry)
-        => new(_jobs, Substitute.For<IReactionJobStore>(), Substitute.For<IChannelMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, _logger, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
+        => new(_jobs, Substitute.For<IReactionJobStore>(), Substitute.For<IChannelMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, _logger, mayDeliver: registry.CanSend, proxyRefused: registry.RefuseProxy);
 
     private static List<string> Paths(TestProxy server)
         => [.. server.Requests.Where(static r => !r.StartsWith("CONNECT ", StringComparison.Ordinal)).Select(static r => r[r.LastIndexOf('/')..])];

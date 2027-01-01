@@ -281,7 +281,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             .Returns([NewJob(_organization, _account)]);
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         Assert.True(_registry.IsManaged(_account));
         _ = _jobs.DidNotReceive().ClaimOutboundJobsAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>());
@@ -314,7 +314,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _accounts.ClearReceivedCalls();
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         _ = _accounts.DidNotReceiveWithAnyArgs().ListChannelAccountsAsync(default, default);
         _ = _accounts.DidNotReceiveWithAnyArgs().GetChannelAccountAsync(default, default, default);
@@ -456,7 +456,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     private async Task WaitUntilSettledAsync()
     {
         await _listening.Task.WaitAsync(s_wait).ConfigureAwait(true);
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
     }
 
     // Outbound jobs are claimed only once the runtime has a session and has stored the account as active.
@@ -520,7 +520,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _jobs.ClearReceivedCalls();
 
         await _supervisor.SweepAsync(default).ConfigureAwait(true);
-        await _supervisor.Dispatcher.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+        await _supervisor.OutboundPump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         _ = _accounts.Received(1).MarkChannelAccountsServedAsync(_organization, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
         _ = _channelRegistry.Received(1).ListOrganizationIdsAsync(Arg.Any<CancellationToken>());

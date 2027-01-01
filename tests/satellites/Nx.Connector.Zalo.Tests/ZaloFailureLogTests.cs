@@ -60,7 +60,7 @@ public sealed class ZaloFailureLogTests
             kind,
             JsonSerializer.Serialize(new { threadId = "t-1", kind = (byte)ChannelConversationKind.Direct, msgId = "m-1", cliMsgId = "c-1" }));
 
-        await (kind == ConnectorCommandKind.Seen ? handler.SeenAsync(command, default) : handler.RecallAsync(command, default)).ConfigureAwait(true);
+        await (kind == ConnectorCommandKind.Seen ? handler.MarkSeenAsync(command, default) : handler.RecallAsync(command, default)).ConfigureAwait(true);
 
         this.AssertProviderFailure("HttpRequestException");
     }

@@ -115,7 +115,7 @@ public sealed class MediaRehoster
 
         StorageObjectId objectId = StorageObjectId.NewVersion7();
         string fileName = request.FileName.Length > 0 ? request.FileName : MediaFileName.DefaultFor(contentType);
-        (int width, int height) = MediaSniffer.TryGetDimensions(download.Bytes, contentType);
+        (int width, int height) = MediaSniffer.ReadDimensions(download.Bytes, contentType);
         StorageObjectRecord record = StorageDomainPolicy.NewCommittedOmniMedia(
             request.OrganizationId, objectId, fileName, contentType, download.Bytes.Length, width, height, _time.GetUtcNow());
         MediaRehostResult stored = new(MediaDownloadFailure.None, IsTransient: false, objectId.Value, contentType, download.Bytes.Length, fileName);

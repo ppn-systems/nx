@@ -88,7 +88,7 @@ internal sealed class ZaloRestartState
     public EgressProxyBinding? Proxy { get; set; }
 
     /// <summary>A changed proxy is a new way to connect, not a repeat of the fault: its first try does not wait.</summary>
-    public void ProxyChangedTo(EgressProxyBinding current)
+    public void ClearDelayOnProxyChange(EgressProxyBinding current)
     {
         if (this.Proxy is { } last && last != current)
         {

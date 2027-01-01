@@ -45,7 +45,7 @@ public sealed class EnvironmentReader
     }
 
     /// <summary>Reads a non-negative integer between <paramref name="minimum"/> and <paramref name="maximum"/>; <paramref name="fallback"/> when unset.</summary>
-    public long ReadRange(string name, long fallback, long minimum, long maximum)
+    public long ReadLong(string name, long fallback, long minimum, long maximum)
     {
         if (_lookup(name) is not { Length: > 0 } text)
         {

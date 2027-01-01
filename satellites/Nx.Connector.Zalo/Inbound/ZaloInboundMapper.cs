@@ -115,7 +115,7 @@ internal sealed class ZaloInboundMapper
             GroupMemberCount: group?.MemberCount ?? 0,
             SenderId: isGroup && !voter ? message.UidFrom ?? string.Empty : string.Empty,
             SenderName: isGroup && !voter ? message.DisplayName ?? string.Empty : string.Empty,
-            QuotedMessageId: voter ? string.Empty : ZaloQuote.MessageId(message.RawJson),
+            QuotedMessageId: voter ? string.Empty : ZaloQuote.ReadMessageId(message.RawJson),
             Poll: classified.Poll);
     }
 

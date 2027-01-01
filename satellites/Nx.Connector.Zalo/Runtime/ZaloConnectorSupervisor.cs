@@ -105,7 +105,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
-    internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
+    internal AccountPassPump<OrganizationId> OutboundPump => _dispatcher;
 
     internal AccountPassPump<OrganizationId>? MarkerPump => _markerPump;
 

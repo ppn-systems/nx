@@ -18,7 +18,7 @@ internal static class ZaloQuote
     /// Gets the provider id of the quoted message, or an empty string when the frame has no usable quote. A frame that cannot be read
     /// is a frame without a quote: the message that holds it is stored either way.
     /// </summary>
-    public static string MessageId(string? rawJson)
+    public static string ReadMessageId(string? rawJson)
     {
         // Most messages quote nothing, and their frame is not parsed a second time.
         if (rawJson is null || !rawJson.Contains("\"quote\"", StringComparison.Ordinal))

@@ -48,10 +48,10 @@ internal sealed class MessengerMediaOptions
         return new MessengerMediaOptions
         {
             S3 = S3BlobStoreSettings.Load(lookup, static message => new ConnectorConfigurationException(message))!,
-            MaxBytes = reader.ReadRange("NX_MESSENGER_MEDIA_MAX_BYTES", DefaultMaxBytes, 1, DefaultMaxBytes),
+            MaxBytes = reader.ReadLong("NX_MESSENGER_MEDIA_MAX_BYTES", DefaultMaxBytes, 1, DefaultMaxBytes),
             HostSuffixes = suffixes,
-            DownloadTimeout = TimeSpan.FromSeconds(reader.ReadRange("NX_MESSENGER_MEDIA_TIMEOUT_SECONDS", 30, 1, 60)),
-            Concurrency = (int)reader.ReadRange("NX_MESSENGER_MEDIA_CONCURRENCY", 2, 1, 4),
+            DownloadTimeout = TimeSpan.FromSeconds(reader.ReadLong("NX_MESSENGER_MEDIA_TIMEOUT_SECONDS", 30, 1, 60)),
+            Concurrency = (int)reader.ReadLong("NX_MESSENGER_MEDIA_CONCURRENCY", 2, 1, 4),
         };
     }
 

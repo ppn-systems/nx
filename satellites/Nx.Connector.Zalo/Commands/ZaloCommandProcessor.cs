@@ -209,7 +209,7 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.CancelLogin => _login.CancelAsync(command),
             ConnectorCommandKind.DisconnectAccount => _account.DisconnectAsync(command, ct),
             ConnectorCommandKind.ReconnectAccount => _account.ReconnectAsync(command, ct),
-            ConnectorCommandKind.Seen => _thread.SeenAsync(command, ct),
+            ConnectorCommandKind.Seen => _thread.MarkSeenAsync(command, ct),
             ConnectorCommandKind.Recall => _thread.RecallAsync(command, ct),
             ConnectorCommandKind.CheckProxy => _proxyCheck.RunAsync(command, ct),
             ConnectorCommandKind.LoadOlderHistory => _history.RunAsync(command, ct),
