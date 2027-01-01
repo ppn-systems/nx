@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
@@ -33,6 +34,26 @@ public sealed class OmnichannelGroupWireMapperTests
 
         Assert.Equal("u-7", wire.SenderProviderUserId);
         Assert.Equal("Lan", wire.SenderDisplayName);
+    }
+
+    [Fact]
+    public void ToWire_Message_SaysThatItsFileWasRemoved_AndNothingForARecalledOne()
+    {
+        ChannelMessageRecord removed = new()
+        {
+            OrganizationId = s_organization,
+            ConversationId = Guid.CreateVersion7(),
+            Id = Guid.CreateVersion7(),
+            Direction = MessageDirection.Inbound,
+            AttachmentObjectId = Guid.CreateVersion7(),
+            RemovedFile = RemovedFileKind.Picture,
+        };
+
+        ChannelMessageWire wire = OmnichannelWireMapper.ToWire(removed);
+        ChannelMessageWire recalled = OmnichannelWireMapper.ToWire(removed with { RecalledAt = DateTimeOffset.UnixEpoch });
+
+        Assert.Equal((RemovedFileKind.Picture, removed.AttachmentObjectId.Value), (wire.RemovedFile, wire.AttachmentObjectId));
+        Assert.Equal(RemovedFileKind.None, recalled.RemovedFile);
     }
 
     [Theory]

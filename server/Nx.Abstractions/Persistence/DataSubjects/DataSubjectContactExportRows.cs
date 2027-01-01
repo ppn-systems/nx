@@ -59,7 +59,8 @@ public sealed record DataSubjectExportContactAttachment(
     Guid? ObjectId,
     string FileName,
     string ContentType,
-    long SizeBytes);
+    long SizeBytes,
+    DateTimeOffset? AttachmentRemovedAt = null);
 
 /// <summary>A tag on a conversation with the customer.</summary>
 public sealed record DataSubjectExportContactTag(Guid ConversationId, string Name, DateTimeOffset AddedAt);

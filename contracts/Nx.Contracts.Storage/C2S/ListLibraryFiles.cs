@@ -62,4 +62,15 @@ public sealed partial class ListLibraryFiles : PacketBase<ListLibraryFiles>, IPa
     /// <summary>Rows asked for; 0 for the usual page.</summary>
     [SerializeOrder(10)]
     public int Limit { get; set; }
+
+    /// <summary>Only this customer conversation; empty for every one. Not with a room, a member or a contact.</summary>
+    [SerializeOrder(11)]
+    public Guid ConversationId { get; set; }
+
+    /// <summary>
+    /// Only what this contact sent in direct conversations; empty for everybody. Not with a room, a member or a
+    /// conversation.
+    /// </summary>
+    [SerializeOrder(12)]
+    public Guid SenderContactId { get; set; }
 }

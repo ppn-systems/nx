@@ -114,7 +114,9 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         JsonElement note = Assert.Single(await RowsAsync(zip, "internal-notes-0001.json").ConfigureAwait(true));
         Assert.Equal("prefers mornings", note.GetProperty("body").GetString());
         Assert.Equal("agent", note.GetProperty("from").GetString());
-        Assert.Equal("quote.pdf", Assert.Single(await RowsAsync(zip, "attachments.json").ConfigureAwait(true)).GetProperty("fileName").GetString());
+        JsonElement attachment = Assert.Single(await RowsAsync(zip, "attachments.json").ConfigureAwait(true));
+        Assert.Equal("quote.pdf", attachment.GetProperty("fileName").GetString());
+        Assert.Equal(JsonValueKind.String, attachment.GetProperty("attachmentRemovedByAdministratorAt").ValueKind);
         Assert.Equal("Important", Assert.Single(await RowsAsync(zip, "tags.json").ConfigureAwait(true)).GetProperty("name").GetString());
         Assert.Equal("Quoted", Assert.Single(await RowsAsync(zip, "deals.json").ConfigureAwait(true)).GetProperty("step").GetString());
         Assert.Equal("call back", Assert.Single(await RowsAsync(zip, "follow-ups.json").ConfigureAwait(true)).GetProperty("note").GetString());
@@ -497,7 +499,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         await this.AddMessageAsync(seed, group, 1, 1, "in the group").ConfigureAwait(false);
         await this.AddMessageAsync(seed, theirs, 1, 1, "somebody else writes").ConfigureAwait(false);
         await this.ExecAsync("UPDATE omni_message SET recalled_at = now() WHERE conversation_id = @c AND seq = 3", ("c", zalo)).ConfigureAwait(false);
-        await this.ExecAsync("UPDATE omni_message SET attachment_file_name = 'quote.pdf', attachment_content_type = 'application/pdf', attachment_size_bytes = 9 WHERE conversation_id = @c AND seq = 2", ("c", zalo)).ConfigureAwait(false);
+        await this.ExecAsync("UPDATE omni_message SET attachment_file_name = 'quote.pdf', attachment_content_type = 'application/pdf', attachment_size_bytes = 9, attachment_removed_at = now() WHERE conversation_id = @c AND seq = 2", ("c", zalo)).ConfigureAwait(false);
 
         Guid tag = Guid.CreateVersion7();
         Guid stage = Guid.CreateVersion7();

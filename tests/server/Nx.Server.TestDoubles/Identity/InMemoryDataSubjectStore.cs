@@ -82,7 +82,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         Guid? AttachmentObjectId,
         DateTimeOffset CreatedAt,
         DateTimeOffset? RecalledAt,
-        IReadOnlyList<string> PollOptions);
+        IReadOnlyList<string> PollOptions,
+        DateTimeOffset? AttachmentRemovedAt = null);
 
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ContactId), Guid> _mergedContacts = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ContactId), ContactExportSeed> _contactExports = [];
@@ -1033,7 +1034,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
                     m.AttachmentObjectId is null ? string.Empty : "attachment.bin",
                     m.AttachmentObjectId is null ? string.Empty : "application/octet-stream",
                     m.AttachmentObjectId is null ? 0 : 10,
-                    m.PollOptions))];
+                    m.PollOptions,
+                    m.AttachmentRemovedAt))];
             return Task.FromResult(page);
         }
     }
@@ -1154,7 +1156,8 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
         Guid? attachmentObjectId = null,
         Guid? conversationId = null,
         DateTimeOffset? recalledAt = null,
-        IReadOnlyList<string>? pollOptions = null)
+        IReadOnlyList<string>? pollOptions = null,
+        DateTimeOffset? attachmentRemovedAt = null)
     {
         lock (_gate)
         {
@@ -1164,7 +1167,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             long seq = _groupConversationSeq.TryGetValue(conversation, out long last) ? last + 1 : 1;
             _groupConversationSeq[conversation] = seq;
             Guid id = Guid.CreateVersion7();
-            _groupMessages.Add(new GroupMessageRow(organizationId, channelAccountId, isGroup, conversation, seq, id, providerUserId, displayName, body, attachmentObjectId, createdAt, recalledAt, pollOptions ?? []));
+            _groupMessages.Add(new GroupMessageRow(organizationId, channelAccountId, isGroup, conversation, seq, id, providerUserId, displayName, body, attachmentObjectId, createdAt, recalledAt, pollOptions ?? [], attachmentRemovedAt));
             return id;
         }
     }

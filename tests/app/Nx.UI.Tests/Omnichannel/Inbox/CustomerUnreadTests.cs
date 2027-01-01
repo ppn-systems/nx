@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -30,6 +31,7 @@ using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel.Inbox;
@@ -150,6 +152,63 @@ public sealed class CustomerUnreadTests
             Assert.Equal((2, 2), await w.UnreadAsync().ConfigureAwait(true));
         }
     }
+
+    // A change to an old message can reach a device that never held it, as a push it did not see before.
+    [SingleThreadFact]
+    public async Task AMessageThatLostItsFile_IsNotNews()
+    {
+        Workspace w = await Workspace.StartAsync(Conversation(5, 5)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            w.Harness.PushChannelMessage(WithoutItsFile(6, modSeq: 9));
+
+            Assert.Equal((0, 0), await w.UnreadAsync().ConfigureAwait(true));
+            Assert.Empty(w.Candidates);
+        }
+    }
+
+    [SingleThreadFact]
+    public async Task AMessageThatLostItsFile_SaysSo_AndAnOlderPushDoesNotBringTheFileBack()
+    {
+        Workspace w = await Workspace.OpenAsync(Conversation(5, 5)).ConfigureAwait(true);
+        await using (w.ConfigureAwait(true))
+        {
+            ChannelMessageSnapshot withFile = Message(6, Author.Customer) with
+            {
+                AttachmentObjectId = s_contact,
+                AttachmentFileName = "anh-gia.png",
+                AttachmentContentType = "image/png",
+                AttachmentSizeBytes = 10,
+                ModSeq = 7,
+            };
+            w.Harness.PushChannelMessage(withFile);
+            Assert.NotNull(Assert.Single(w.Rows).Attachment);
+
+            w.Harness.PushChannelMessage(WithoutItsFile(6, modSeq: 9));
+            w.Harness.PushChannelMessage(withFile);
+
+            MessageEntryViewModel row = Assert.Single(w.Rows);
+            Assert.True(row.IsFileRemoved);
+            Assert.Equal(new LocalizationService().Get("PictureRemovedByAdministrator"), row.RemovedFileText);
+            Assert.Null(row.Attachment);
+            Assert.Contains("noi dung", row.AccessibleSummary, StringComparison.Ordinal);
+        }
+    }
+
+    // The object id is what the local store deletes its cached copy by.
+    [Fact]
+    public void MapMessage_OfARemovedFile_GivesNoAttachment_AndKeepsTheObjectToForget()
+    {
+        ConversationRoomItem room = new() { RoomId = s_room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer, Title = "Khách" };
+
+        ChatMessageItem item = OmnichannelModelMapper.MapMessage(WithoutItsFile(6, modSeq: 9), room, SessionHarness.Me, "Tôi", new Dictionary<Guid, string>(), new LocalizationService());
+
+        Assert.Equal((RemovedFileKind.Picture, s_contact), (item.RemovedFile, item.RemovedFileObjectId));
+        Assert.Null(item.Attachment);
+    }
+
+    private static ChannelMessageSnapshot WithoutItsFile(long seq, long modSeq)
+        => Message(seq, Author.Customer) with { AttachmentObjectId = s_contact, ModSeq = modSeq, RemovedFile = RemovedFileKind.Picture };
 
     [SingleThreadTheory]
     [InlineData(ChannelKind.ZaloPersonal, Author.Me, false, 0)]
@@ -450,6 +509,8 @@ public sealed class CustomerUnreadTests
         public SessionHarness Harness { get; }
 
         public FakeTimeProvider Time { get; } = new();
+
+        public IEnumerable<MessageEntryViewModel> Rows => _vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>();
 
         public int RowUnread => _vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).UnreadCount;
 

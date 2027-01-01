@@ -28,7 +28,7 @@ public static class AuditDetail
         "row", "change", "value", "leavingDate", "termMonths", "fileId", "fileKind", "filesContract", "filesIdCardFront",
         "filesIdCardBack", "filesDegree", "filesCv", "filesDecision", "filesHealthCertificate", "filesOther",
         "reminder", "hiddenUntil", "conversationId", "messageId", "pollAct", "pollLimit",
-        "sort", "placeKind", "mediaKind", "senderId", "roomId", "fromUnixMs", "toUnixMs", "minSizeBytes", "fromDirect", "objectId",
+        "sort", "placeKind", "mediaKind", "senderId", "roomId", "contactId", "fromUnixMs", "toUnixMs", "minSizeBytes", "fromDirect", "objectId",
         "objectIds", "refusedCount", "fileLimit", "sizeBytes",
     ];
     private static readonly string[] s_hiddenKeys = ["channelAccountId"];

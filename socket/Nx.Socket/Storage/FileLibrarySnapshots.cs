@@ -26,6 +26,12 @@ public sealed record LibraryQuery
     /// <summary>Only this room.</summary>
     public Guid RoomId { get; init; }
 
+    /// <summary>Only this customer conversation.</summary>
+    public Guid ConversationId { get; init; }
+
+    /// <summary>Only what this contact sent in direct conversations.</summary>
+    public Guid SenderContactId { get; init; }
+
     /// <summary>Stored at or after.</summary>
     public long FromUnixMs { get; init; }
 

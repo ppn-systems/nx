@@ -3,6 +3,7 @@
 
 using System;
 using Nalix.Abstractions.Serialization;
+using Nx.Contracts.Chat.Messages;
 
 namespace Nx.Contracts.Omnichannel.Messages;
 
@@ -107,4 +108,11 @@ public sealed partial class ChannelMessageWire
     /// <summary>The message's friend request; <see cref="ChannelFriendInviteWire.HasInvite"/> is false for any other message.</summary>
     [SerializeOrder(22)]
     public ChannelFriendInviteWire FriendInvite { get; set; } = new();
+
+    /// <summary>
+    /// What an administrator removed from the message. When it is not <see cref="RemovedFileKind.None"/>, no name, type or
+    /// size is sent; <see cref="AttachmentObjectId"/> is, so that a device drops its copy.
+    /// </summary>
+    [SerializeOrder(23)]
+    public RemovedFileKind RemovedFile { get; set; }
 }

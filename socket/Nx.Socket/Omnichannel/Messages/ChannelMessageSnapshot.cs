@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Omnichannel.Contacts;
 
@@ -33,6 +34,7 @@ namespace Nx.Socket.Omnichannel.Messages;
 /// <param name="FailureReason">Wire field of the same name.</param>
 /// <param name="Poll">The provider poll the message is, or <see langword="null"/>.</param>
 /// <param name="FriendInvite">The friend request card the message is, or <see langword="null"/>.</param>
+/// <param name="RemovedFile">What an administrator removed from the message.</param>
 public sealed record ChannelMessageSnapshot(
     Guid MessageId,
     Guid ConversationId,
@@ -56,4 +58,5 @@ public sealed record ChannelMessageSnapshot(
     long ModSeq = 0,
     DeliveryFailureReason FailureReason = DeliveryFailureReason.None,
     ChannelPollSnapshot? Poll = null,
-    ChannelFriendInviteSnapshot? FriendInvite = null);
+    ChannelFriendInviteSnapshot? FriendInvite = null,
+    RemovedFileKind RemovedFile = RemovedFileKind.None);

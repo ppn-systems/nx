@@ -6,7 +6,7 @@ using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Storage;
 
-/// <summary>The deletion of files of chat messages.</summary>
+/// <summary>The deletion of files of messages, of chat rooms and of customer conversations.</summary>
 internal static class FileDeletionSql
 {
     // A message m of the room r that can still be seen and still shows its file; each statement adds its own expiry test.
@@ -21,6 +21,52 @@ internal static class FileDeletionSql
                EXISTS (SELECT 1 FROM message AS a WHERE a.organization_id = $1 AND a.attachment_object_id = o.id)
         FROM storage_object AS o
         WHERE o.organization_id = $1 AND o.id = $2;
+        """;
+
+    // $1 organization, $2 object.
+    internal const string IsHeldByQuickReply = """
+        SELECT EXISTS (SELECT 1 FROM omni_quick_reply AS q
+                       WHERE q.organization_id = $1 AND q.attachment_object_ids @> ARRAY[$2::uuid]);
+        """;
+
+    // The customer messages that still show the file, recalled ones too. $1 organization, $2 object.
+    internal const string ListCustomerHolders = """
+        SELECT m.id, m.conversation_id, m.sender_member_id, u.erased_at IS NOT NULL, m.recalled_at IS NULL, m.delivery_state
+        FROM omni_message AS m
+        LEFT JOIN member AS u ON u.organization_id = $1 AND u.id = m.sender_member_id
+        WHERE m.organization_id = $1 AND m.attachment_object_id = $2 AND m.attachment_removed_at IS NULL
+        ORDER BY m.conversation_id, m.seq;
+        """;
+
+    // The same rows, locked. Not FOR UPDATE: a send that quotes the picture takes a key share of its row. $1 organization,
+    // $2 object.
+    internal const string LockCustomerHolders = """
+        SELECT m.id, m.conversation_id, m.sender_member_id, m.recalled_at IS NULL, m.delivery_state
+        FROM omni_message AS m
+        WHERE m.organization_id = $1 AND m.attachment_object_id = $2 AND m.attachment_removed_at IS NULL
+        ORDER BY m.conversation_id, m.seq
+        FOR NO KEY UPDATE OF m;
+        """;
+
+    // Also a message stored since the lock, which the caller then refuses. $1 organization, $2 object, $3 now, $4 member.
+    internal const string RemoveCustomerMessageFiles = """
+        UPDATE omni_message
+        SET attachment_removed_at = $3,
+            attachment_removed_by = $4
+        WHERE organization_id = $1 AND attachment_object_id = $2 AND attachment_removed_at IS NULL
+        RETURNING id;
+        """;
+
+    // A file of a customer conversation, uploaded by an agent or received; never one a room message holds. $3 now.
+    internal const string RetireCustomerObject = $"""
+        UPDATE storage_object AS o
+        SET status = {StorageObjectStatusRecalled},
+            purge_requested_at = $3::timestamptz
+        WHERE o.organization_id = $1 AND o.id = $2
+          AND o.purpose IN ({StorageObjectPurposeChatAttachment}, {StorageObjectPurposeOmniMedia})
+          AND o.status = {StorageObjectStatusCommitted}
+          AND NOT EXISTS (SELECT 1 FROM message AS a WHERE a.organization_id = $1 AND a.attachment_object_id = o.id)
+        RETURNING o.object_key, o.size_bytes;
         """;
 
     // $1 organization, $2 object, $3 now, $4 room.

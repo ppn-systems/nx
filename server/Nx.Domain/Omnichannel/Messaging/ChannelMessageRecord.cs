@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Friends;
@@ -89,4 +90,10 @@ public sealed record ChannelMessageRecord
 
     /// <summary>The friend request the message carries, or <see langword="null"/>.</summary>
     public ChannelFriendInviteRecord? FriendInvite { get; init; }
+
+    /// <summary>
+    /// What an administrator removed from the message. When it is not <see cref="RemovedFileKind.None"/>, the name, type
+    /// and size are empty and <see cref="AttachmentObjectId"/> stays, so that a device can drop its copy.
+    /// </summary>
+    public RemovedFileKind RemovedFile { get; init; }
 }

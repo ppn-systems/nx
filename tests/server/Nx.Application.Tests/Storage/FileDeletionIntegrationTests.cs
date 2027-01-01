@@ -15,6 +15,7 @@ using Npgsql;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat.Messages;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat.Messages;
@@ -39,9 +40,11 @@ using Nx.Domain.Retention;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.Identity.Roles;
+using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles.Chat;
+using Nx.Server.TestDoubles.Omnichannel;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -49,12 +52,13 @@ namespace Nx.Application.Tests.Storage;
 
 /// <summary>Deleting files of chat messages over PostgreSQL: what goes, what stays, who may, and what is written and pushed.</summary>
 [Trait("Category", "Integration")]
-public sealed class FileDeletionIntegrationTests : IAsyncLifetime
+public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
 {
     private const long Size = 10;
 
     private readonly RecordingPushes _pushes = new();
     private readonly List<OrganizationId> _forgotten = [];
+    private readonly RecordingOmnichannelRealtimeNotifier _channelPushes = new();
 
     private SendPathHarness _db = null!;
 
@@ -688,7 +692,11 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
             CancellationToken.None);
     }
 
-    private FileDeletionService Service(TimeProvider? time = null, Action<OrganizationId>? forget = null, IFileDeletionStore? store = null)
+    private FileDeletionService Service(
+        TimeProvider? time = null,
+        Action<OrganizationId>? forget = null,
+        IFileDeletionStore? store = null,
+        IChannelMessageStore? channelMessages = null)
     {
         PostgresMemberRoleBatchStore batch = new(_db.Runtime);
         return new FileDeletionService(
@@ -697,6 +705,8 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
             _db.Identity.Members,
             new MemberPermissionResolver(_db.Identity.Roles, batch, _db.Identity.Members, new NoSessions(), _db.Time),
             _pushes,
+            channelMessages ?? new PostgresChannelMessageStore(_db.Runtime),
+            _channelPushes,
             forget ?? _forgotten.Add,
             time ?? _db.Time,
             NullLogger.Instance);
@@ -823,6 +833,13 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
 
         public Task<FileRemovalSum> SumFreedAsync(OrganizationId organizationId, IReadOnlyList<string> objectKeys, CancellationToken ct = default)
             => this.FailsSum ? throw new StoreFault() : inner.SumFreedAsync(organizationId, objectKeys, ct);
+
+        public Task<CustomerFileRemovalResult> RemoveFromConversationsAsync(
+            OrganizationId organizationId,
+            CustomerFileRemoval removal,
+            Func<CustomerFileHolder, long, AuditLogEntry> audit,
+            CancellationToken ct = default)
+            => inner.RemoveFromConversationsAsync(organizationId, removal, audit, ct);
     }
 
     private sealed class NoLinks : IStorageLinkIssuer

@@ -639,7 +639,9 @@ internal sealed class RoomList : IRoomMuteStore
         // ModSeq equals its RoomSeq until something mutates it), which covers out-of-order delivery. An edit, recall or reaction push of an
         // older message that was never cached is still inserted by sequence, but never raises unread or a notification candidate.
         // A negative RoomSeq is older history prepended on demand (never new): it raises nothing, whatever its ModSeq is.
+        // A row whose file an administrator removed is an old one that changed.
         bool isGenuinelyNew = isUnknown
+            && message.RemovedFile == RemovedFileKind.None
             && message.RoomSeq >= 0
             && (roomIdx < 0 || message.RoomSeq == 0 || message.RoomSeq > _rooms[roomIdx].LastSeq || message.ModSeq <= message.RoomSeq);
 

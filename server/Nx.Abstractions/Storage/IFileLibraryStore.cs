@@ -30,6 +30,12 @@ public sealed record LibraryListFilter
     /// <summary>Only this room.</summary>
     public Guid RoomId { get; init; }
 
+    /// <summary>Only this customer conversation; with it no room, sender or contact.</summary>
+    public Guid ConversationId { get; init; }
+
+    /// <summary>Only what this contact sent in direct conversations; with it no room, sender or conversation.</summary>
+    public Guid SenderContactId { get; init; }
+
     /// <summary>Stored at or after.</summary>
     public DateTimeOffset? FromUtc { get; init; }
 

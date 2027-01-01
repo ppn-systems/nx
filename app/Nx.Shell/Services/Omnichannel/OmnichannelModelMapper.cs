@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Socket.Omnichannel.Conversations;
@@ -171,7 +172,9 @@ internal static class OmnichannelModelMapper
             QuoteReply = m.QuotedMessageId == Guid.Empty
                 ? null
                 : new QuoteReplyPreview(m.QuotedMessageId, loc?.Get("QuoteOriginalAuthorFallback") ?? string.Empty, string.Empty),
-            Attachment = m.AttachmentObjectId == Guid.Empty || m.IsRecalled
+            RemovedFile = m.IsRecalled ? RemovedFileKind.None : m.RemovedFile,
+            RemovedFileObjectId = m.IsRecalled || m.RemovedFile == RemovedFileKind.None ? Guid.Empty : m.AttachmentObjectId,
+            Attachment = m.AttachmentObjectId == Guid.Empty || m.IsRecalled || m.RemovedFile != RemovedFileKind.None
                 ? null
                 : ChatAttachmentPreview.Create(
                     m.AttachmentObjectId,

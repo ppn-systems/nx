@@ -303,6 +303,14 @@ internal sealed class GroupSenderExportWriter
         w.WriteString("fileName", m.AttachmentFileName);
         w.WriteString("contentType", m.AttachmentContentType);
         w.WriteNumber("sizeBytes", m.AttachmentSizeBytes);
+        if (m.AttachmentRemovedAt is { } removed)
+        {
+            w.WriteString("attachmentRemovedByAdministratorAt", Iso(removed));
+        }
+        else
+        {
+            w.WriteNull("attachmentRemovedByAdministratorAt");
+        }
     }
 
     private static void WriteMessage(Utf8JsonWriter w, DataSubjectExportGroupMessage m)

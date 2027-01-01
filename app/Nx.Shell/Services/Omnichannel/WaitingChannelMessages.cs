@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Nx.Contracts.Chat.Messages;
 using Nx.Socket.Omnichannel.Messages;
 
 namespace Nx.Shell.Services.Omnichannel;
@@ -90,7 +91,7 @@ internal sealed class WaitingChannelMessages(TimeProvider time)
     // A row placed before the stored history has no positive sequence and was never news. It is judged by that and not by
     // its date, because a wrong clock of this device would silence a real first message.
     private bool IsSilent(ChannelMessageSnapshot message, long since)
-        => message.IsRecalled || message.Seq <= 0 || time.GetElapsedTime(since) > NewsFor;
+        => message.IsRecalled || message.RemovedFile != RemovedFileKind.None || message.Seq <= 0 || time.GetElapsedTime(since) > NewsFor;
 
     public void Forget(Guid conversationId) => _ = _conversations.Remove(conversationId);
 

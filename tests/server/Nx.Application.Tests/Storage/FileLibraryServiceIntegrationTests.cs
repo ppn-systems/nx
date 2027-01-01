@@ -524,6 +524,132 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Assert.Empty(byTarget);
     }
 
+    [Theory]
+    [InlineData(LibrarySort.Newest)]
+    [InlineData(LibrarySort.Biggest)]
+    public async Task ByConversationAndByContact_ItPagesWithoutGapOrRepeat_AndStaysInsideTheOrganization(LibrarySort sort)
+    {
+        Library a = await this.SeedAsync().ConfigureAwait(true);
+        Library b = await this.SeedAsync().ConfigureAwait(true);
+        (Guid one, Guid contact) = await this.DirectConversationOfAsync(a).ConfigureAwait(true);
+        Guid second = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"""
+            INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id)
+              VALUES ('{a.Id.Value}', '{second}', 2, 'Other page', 1, '{a.Actor}');
+            INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind)
+              VALUES ('{a.Id.Value}', '{second}', '{second}', '{contact}', 'three', 1, {(int)ChannelConversationKind.Direct});
+            """).ConfigureAwait(true);
+        Guid[] received =
+        [
+            await this.CustomerFileAsync(a, one, 2, 1, 10).ConfigureAwait(true),
+            await this.CustomerFileAsync(a, one, 3, 1, 30).ConfigureAwait(true),
+            await this.CustomerFileAsync(a, one, 4, 1, 30).ConfigureAwait(true),
+        ];
+        Guid sentByAnAgent = await this.CustomerFileAsync(a, one, 5, 2, 20).ConfigureAwait(true);
+        Guid inTheOtherConversation = await this.CustomerFileAsync(a, second, 1, 1, 40).ConfigureAwait(true);
+        Guid removed = await this.CustomerFileAsync(a, one, 6, 1, 50).ConfigureAwait(true);
+        // The row shows the first message that holds the file, so the other conversation does not list it.
+        await this.ExecAsync(
+            $"""
+            SET session_replication_role = replica;
+            INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, attachment_object_id, delivery_state, created_at)
+              VALUES ('{a.Id.Value}', '{second}', 20, gen_random_uuid(), 1, '{received[0]}', 1, now() + interval '1 minute');
+            SET session_replication_role = DEFAULT;
+            """).ConfigureAwait(true);
+        FileLibraryService service = this.Service();
+        RequestContext caller = Caller(a, "reader");
+        long before = (await service.GetFiguresAsync(caller).ConfigureAwait(true)).Figures!.Totals.Sum(static t => t.SizeBytes);
+        await this.ExecAsync($"UPDATE omni_message SET attachment_removed_at = now() WHERE attachment_object_id = '{removed}'").ConfigureAwait(true);
+
+        LibraryListFilter byConversation = Filter() with { Sort = sort, Limit = 1, ConversationId = one };
+        LibraryListFilter byContact = Filter() with { Sort = sort, Limit = 1, SenderContactId = contact };
+
+        Assert.Equal(
+            received.Append(sentByAnAgent).Append(a.Customer).Order(),
+            (await this.PagesAsync(service, caller, byConversation).ConfigureAwait(true)).Order());
+        Assert.Equal(
+            received.Append(inTheOtherConversation).Append(a.Customer).Order(),
+            (await this.PagesAsync(service, caller, byContact).ConfigureAwait(true)).Order());
+        Assert.Equal(
+            [inTheOtherConversation],
+            await this.PagesAsync(service, caller, byConversation with { ConversationId = second }).ConfigureAwait(true));
+        Assert.Empty(await this.PagesAsync(service, Caller(b, "reader"), byConversation).ConfigureAwait(true));
+        Assert.Empty(await this.PagesAsync(service, Caller(b, "reader"), byContact).ConfigureAwait(true));
+        Assert.DoesNotContain(removed, (await this.RowsAsync(service, caller).ConfigureAwait(true)).Keys);
+        Assert.Equal(before - 50, (await this.Service().GetFiguresAsync(caller).ConfigureAwait(true)).Figures!.Totals.Sum(static t => t.SizeBytes));
+    }
+
+    [Theory]
+    [InlineData("conversation", "room")]
+    [InlineData("conversation", "sender")]
+    [InlineData("conversation", "contact")]
+    [InlineData("contact", "room")]
+    [InlineData("contact", "sender")]
+    public async Task TheConversationAndContactFiltersStandAlone(string one, string other)
+    {
+        Library a = await this.SeedAsync().ConfigureAwait(true);
+        LibraryListFilter filter = With(With(Filter(), one, a), other, a);
+
+        LibraryListOutcome outcome = await this.Service().ListAsync(Caller(a, "reader"), filter).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Invalid, outcome.Status);
+        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
+
+        static LibraryListFilter With(LibraryListFilter filter, string which, Library library)
+            => which switch
+            {
+                "room" => filter with { RoomId = library.PublicRoom },
+                "sender" => filter with { SenderId = library.Actor },
+                "contact" => filter with { SenderContactId = Guid.CreateVersion7() },
+                _ => filter with { ConversationId = library.GroupConversation },
+            };
+    }
+
+    private async Task<List<Guid>> PagesAsync(FileLibraryService service, RequestContext caller, LibraryListFilter filter)
+    {
+        List<Guid> seen = [];
+        while (true)
+        {
+            LibraryListOutcome page = await service.ListAsync(caller, filter).ConfigureAwait(false);
+            Assert.Equal(OpStatus.Ok, page.Status);
+            if (page.Items.Count == 0)
+            {
+                return seen;
+            }
+
+            Assert.DoesNotContain(page.Items[^1].ObjectId, seen);
+            seen.AddRange(page.Items.Select(static r => r.ObjectId));
+            filter = filter with { AfterObjectId = page.Items[^1].ObjectId, AfterSizeBytes = page.Items[^1].SizeBytes };
+            if (!page.HasMore)
+            {
+                return seen;
+            }
+        }
+    }
+
+    private async Task<(Guid Conversation, Guid Contact)> DirectConversationOfAsync(Library a)
+    {
+        string where = $"FROM omni_conversation WHERE organization_id = '{a.Id.Value}' AND provider_thread_id = 'one'";
+        return (await this.ScalarAsync<Guid>($"SELECT id {where}").ConfigureAwait(false),
+            await this.ScalarAsync<Guid>($"SELECT contact_id {where}").ConfigureAwait(false));
+    }
+
+    private async Task<Guid> CustomerFileAsync(Library a, Guid conversation, int seq, int direction, int size)
+    {
+        Guid file = Guid.CreateVersion7();
+        await this.ExecAsync(
+            $"""
+            SET session_replication_role = replica;
+            INSERT INTO storage_object (organization_id, id, purpose, object_key, original_file_name, content_type, size_bytes, status)
+              VALUES ('{a.Id.Value}', '{file}', {(int)StorageObjectPurpose.OmniMedia}, '{file:N}', 'invented.png', 'image/png', {size}, 2);
+            INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, delivery_state)
+              VALUES ('{a.Id.Value}', '{conversation}', {seq + 1}, gen_random_uuid(), {direction}, '{file}', 'invented.png', 'image/png', {size}, 1);
+            SET session_replication_role = DEFAULT;
+            """).ConfigureAwait(false);
+        return file;
+    }
+
     private static LibraryListFilter Filter() => new() { Sort = LibrarySort.Newest, Limit = 100 };
 
     private static async Task<OpStatus> LinkAsync(FileLibraryService service, RequestContext context, Guid id, LibraryLinkIntent intent)
