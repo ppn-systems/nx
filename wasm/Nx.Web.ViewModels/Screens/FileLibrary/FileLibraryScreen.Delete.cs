@@ -14,7 +14,12 @@ using Nx.Web.ViewModels.Session;
 namespace Nx.Web.ViewModels.Screens.FileLibrary;
 
 /// <summary>What the member is asked to confirm: the files as they were on the page when "delete" was pressed.</summary>
-public sealed record LibraryDeletionRequest(IReadOnlyList<Guid> Files, long Bytes, int PrivateCount, bool FromDetail);
+/// <param name="Files">The files.</param>
+/// <param name="Bytes">Their size together.</param>
+/// <param name="PrivateCount">How many are of private channels and 1-1 messages.</param>
+/// <param name="HasCustomerFiles">Whether some are of customer conversations, whose platform keeps its own copy.</param>
+/// <param name="FromDetail">Whether the open file asked.</param>
+public sealed record LibraryDeletionRequest(IReadOnlyList<Guid> Files, long Bytes, int PrivateCount, bool HasCustomerFiles, bool FromDetail);
 
 // Choosing files and deleting them. Only with both rights; without the second one nothing here does anything.
 public sealed partial class FileLibraryScreen
@@ -152,6 +157,7 @@ public sealed partial class FileLibraryScreen
             [.. files.Select(static f => f.ObjectId)],
             files.Sum(static f => f.SizeBytes),
             files.Count(static f => f.Place == LibraryPlace.Direct || f.PlaceIsPrivate),
+            files.Any(static f => f.Place == LibraryPlace.Customer),
             fromDetail);
         this.Changed?.Invoke();
     }

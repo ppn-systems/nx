@@ -110,6 +110,7 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
             reply.Status,
             [.. reply.Items.Select(static f => new LibraryFileSnapshot(
                 f.ObjectId,
+                f.MessageId,
                 f.Place,
                 f.Kind,
                 f.PlaceName,

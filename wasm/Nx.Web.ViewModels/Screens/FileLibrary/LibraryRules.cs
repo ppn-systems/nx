@@ -42,13 +42,15 @@ public static class LibraryRules
     }
 
     /// <summary>
-    /// Whether the page offers to delete <paramref name="file"/>: the files of messages in chat rooms. The server still
-    /// decides for each file, by rank and hold.
+    /// Whether the page offers to delete <paramref name="file"/>: the files of messages, in chat rooms and in customer
+    /// conversations. A contact's picture and a quick reply's file count as files of customers too, but no message holds
+    /// them. The server still decides for each file, by rank, hold and quick replies.
     /// </summary>
     public static bool CanDeleteHere(LibraryFileSnapshot file)
     {
         ArgumentNullException.ThrowIfNull(file);
-        return file.Place is LibraryPlace.Channel or LibraryPlace.Direct;
+        return file.Place is LibraryPlace.Channel or LibraryPlace.Direct
+            || (file.Place == LibraryPlace.Customer && file.MessageId != Guid.Empty);
     }
 
     /// <summary>Whether the card loads its picture by itself.</summary>

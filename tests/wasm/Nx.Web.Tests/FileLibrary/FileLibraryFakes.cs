@@ -172,9 +172,11 @@ internal static class LibraryData
         bool mayOpen = true,
         bool groupMember = false,
         bool elsewhere = false,
+        bool? inMessage = null,
         Guid id = default)
         => new(
             id == Guid.Empty ? Guid.CreateVersion7() : id,
+            inMessage ?? place is LibraryPlace.Channel or LibraryPlace.Direct or LibraryPlace.Customer ? Guid.CreateVersion7() : Guid.Empty,
             place,
             kind,
             placeName,

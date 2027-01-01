@@ -25,8 +25,8 @@
     else if (_screen is { CanRead: true } screen)
     {
         <p id="files-recorded" class="field__help">@L["Files_Recorded"]</p>
-        <LibraryFigures Screen="screen" OnSender="id => Go(screen.Filter with { SenderId = id })" OnRoom="id => Go(screen.Filter with { RoomId = id })" />
-        <LibraryFilters Filter="screen.Filter" SenderName="SenderChip(screen)" RoomName="RoomChip(screen)" OnChange="Go" />
+        <LibraryFigures Screen="screen" OnNarrow="Go" />
+        <LibraryFilters Filter="screen.Filter" SenderName="@SenderChip(screen)" RoomName="@RoomChip(screen)" ConversationName="@ConversationChip(screen)" ContactName="@ContactChip(screen)" OnChange="Go" />
 
         @if (!screen.IsSetUp)
         {
@@ -246,4 +246,13 @@
 
     private string? RoomChip(FileLibraryScreen screen)
         => screen.Figures?.Places.FirstOrDefault(p => p.PlaceId == screen.Filter.RoomId) is { } place ? LibraryText.Place(L, place) : null;
+
+    // A conversation's name is that of its row among the places; a group may be in the figures only as its members.
+    private string? ConversationChip(FileLibraryScreen screen)
+        => screen.Figures?.Places.FirstOrDefault(p => p.PlaceId == screen.Filter.ConversationId) is { } place ? LibraryText.Place(L, place)
+            : screen.Figures?.Senders.FirstOrDefault(s => s.IsGroupMember && s.Id == screen.Filter.ConversationId) is { } members ? LibraryText.Sender(L, members)
+            : null;
+
+    private string? ContactChip(FileLibraryScreen screen)
+        => screen.Figures?.Senders.FirstOrDefault(s => s.Id == screen.Filter.ContactId) is { } contact ? LibraryText.Sender(L, contact) : null;
 }

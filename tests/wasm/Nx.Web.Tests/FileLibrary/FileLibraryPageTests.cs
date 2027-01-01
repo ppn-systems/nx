@@ -160,27 +160,40 @@ public sealed class FileLibraryPageTests : CrmHarness
     [Fact]
     public async Task NoNameOfAFileAPersonOrAPlace_GoesIntoTheAddress_AToast_OrACallIntoTheBrowser()
     {
+        const string Customer = "Khách Thử Riêng";
         LibraryFileSnapshot file = LibraryData.File(name: Name, sender: Sender, placeName: Room);
         _first = [file];
         DomRenderer page = await this.OpenAsync(
             [Right],
             figures: LibraryData.Figures(
-                [new LibrarySenderSnapshot(Guid.CreateVersion7(), Sender, false, false, false, 2, 10)],
-                [new LibraryPlaceSnapshot(Guid.CreateVersion7(), LibraryPlace.Channel, Room, false, false, false, 2, 10)])).ConfigureAwait(true);
+                [
+                    new LibrarySenderSnapshot(Guid.CreateVersion7(), Sender, false, false, false, 2, 10),
+                    new LibrarySenderSnapshot(Guid.CreateVersion7(), Customer, false, true, false, 2, 10),
+                ],
+                [
+                    new LibraryPlaceSnapshot(Guid.CreateVersion7(), LibraryPlace.Channel, Room, false, false, false, 2, 10),
+                    new LibraryPlaceSnapshot(Guid.CreateVersion7(), LibraryPlace.Customer, Customer, false, false, false, 2, 10),
+                ])).ConfigureAwait(true);
 
-        await page.ClickAsync(await page.FindAsync(static n => n.HasClass("act-sender")).ConfigureAwait(true) ?? throw new InvalidOperationException()).ConfigureAwait(true);
-        await page.ClickAsync(await page.FindAsync(static n => n.HasClass("act-place")).ConfigureAwait(true) ?? throw new InvalidOperationException()).ConfigureAwait(true);
+        foreach ((string rows, int row) in new[] { ("act-sender", 0), ("act-place", 0), ("act-sender", 1), ("act-place", 1) })
+        {
+            await page.ClickAsync((await page.NodesAsync().ConfigureAwait(true)).Where(n => n.HasClass(rows)).ElementAt(row)).ConfigureAwait(true);
+        }
+
         await page.ClickAsync(await CardAsync(page, file).ConfigureAwait(true)).ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("files-download").ConfigureAwait(true)).ConfigureAwait(true);
 
         _ = Assert.Single(this.LibraryScript.Saves);
-        Assert.Equal(2, this.Navigation.Visited.Count);
+        Assert.Equal(4, this.Navigation.Visited.Count);
+        string titles = string.Join('\n', (await page.NodesAsync().ConfigureAwait(true)).Select(static n => n.Attribute("title")));
+        Assert.DoesNotContain(Customer, titles, StringComparison.Ordinal);
         string outside = string.Join(
             '\n',
             this.Navigation.Visited.Append(this.Navigation.Uri).Concat(this.Js.Calls.Select(static c => c.Arguments)).Concat(this.Toasts));
         Assert.DoesNotContain(Name, outside, StringComparison.Ordinal);
         Assert.DoesNotContain(Sender, outside, StringComparison.Ordinal);
         Assert.DoesNotContain(Room, outside, StringComparison.Ordinal);
+        Assert.DoesNotContain(Customer, outside, StringComparison.Ordinal);
         Assert.DoesNotContain("sig=secret", outside, StringComparison.Ordinal);
     }
 
@@ -416,19 +429,59 @@ public sealed class FileLibraryPageTests : CrmHarness
         _ = await CardAsync(page, file).ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData("act-sender", 0, "sender", "files-chip-sender")]
+    [InlineData("act-sender", 1, "contact", "files-chip-contact")]
+    [InlineData("act-sender", 2, "conversation", "files-chip-conversation")]
+    [InlineData("act-place", 0, "room", "files-chip-room")]
+    [InlineData("act-place", 1, "conversation", "files-chip-conversation")]
+    public async Task EachKindOfRow_SetsItsFilter_ByIdOnly_WithAChipThatTakesItAway(string rows, int row, string word, string chip)
+    {
+        Guid[] senders = [Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7()];
+        Guid[] places = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        _first = [LibraryData.File()];
+        DomRenderer page = await this.OpenAsync(
+            [Right],
+            figures: LibraryData.Figures(
+                [
+                    new LibrarySenderSnapshot(senders[0], Sender, false, false, false, 1, 1),
+                    new LibrarySenderSnapshot(senders[1], "Khách Thử", false, true, false, 1, 1),
+                    new LibrarySenderSnapshot(senders[2], string.Empty, false, false, true, 1, 1),
+                ],
+                [
+                    new LibraryPlaceSnapshot(places[0], LibraryPlace.Channel, Room, false, false, false, 1, 1),
+                    new LibraryPlaceSnapshot(places[1], LibraryPlace.Customer, "Trò chuyện thử", false, false, false, 1, 1),
+                ])).ConfigureAwait(true);
+        Guid id = (rows == "act-sender" ? senders : places)[row];
+
+        DomNode pressed = (await page.NodesAsync().ConfigureAwait(true)).Where(n => n.HasClass(rows)).ElementAt(row);
+        await page.ClickAsync(pressed).ConfigureAwait(true);
+
+        Assert.EndsWith("/files?" + word + "=" + id.ToString("D"), this.Navigation.Uri, StringComparison.Ordinal);
+        LibraryQuery query = _queries[^1];
+        Assert.Equal(
+            (Only("sender"), Only("room"), Only("conversation"), Only("contact")),
+            (query.SenderMemberId, query.RoomId, query.ConversationId, query.SenderContactId));
+        DomNode shown = await page.ByIdAsync(chip).ConfigureAwait(true);
+        Assert.StartsWith(pressed.Text, shown.Text, StringComparison.Ordinal);
+
+        await page.ClickAsync(shown).ConfigureAwait(true);
+
+        Assert.EndsWith("/files", this.Navigation.Uri, StringComparison.Ordinal);
+
+        Guid Only(string which) => which == word ? id : Guid.Empty;
+    }
+
     [Fact]
     public async Task APlaceOrSenderTheListCannotBeNarrowedTo_IsNotPressable()
     {
         DomRenderer page = await this.OpenAsync(
             [Right],
             figures: LibraryData.Figures(
-                [
-                    new LibrarySenderSnapshot(Guid.Empty, string.Empty, false, false, true, 1, 1),
-                    new LibrarySenderSnapshot(Guid.CreateVersion7(), "Khách Thử", false, true, false, 1, 1),
-                ],
+                [new LibrarySenderSnapshot(Guid.Empty, string.Empty, false, false, true, 1, 1)],
                 [
                     new LibraryPlaceSnapshot(Guid.Empty, LibraryPlace.Channel, string.Empty, true, false, false, 1, 1),
-                    new LibraryPlaceSnapshot(Guid.CreateVersion7(), LibraryPlace.Customer, "Khách Thử", false, false, false, 1, 1),
+                    new LibraryPlaceSnapshot(Guid.CreateVersion7(), LibraryPlace.Profile, "Khác", false, false, false, 1, 1),
                     new LibraryPlaceSnapshot(Guid.Empty, LibraryPlace.Direct, string.Empty, false, false, false, 1, 1),
                 ])).ConfigureAwait(true);
 

@@ -80,6 +80,10 @@
                         <span>@L["Files_Delete_Copies"]</span>
                     </label>
                     <p class="field__help">@L["Files_Delete_Truth"]</p>
+                    @if (request.HasCustomerFiles)
+                    {
+                        <p id="files-delete-platform" class="field__help">@L["Files_Delete_Platform"]</p>
+                    }
                     @if (Screen.MustTypeNumber)
                     {
                         <div class="field">
