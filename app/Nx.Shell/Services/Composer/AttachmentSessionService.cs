@@ -103,13 +103,18 @@ internal sealed class AttachmentSessionService
             return refusal with { IsRefusalTransient = SendRefusal.IsTransient(rejection), MentionedMemberIds = mentionIds, MentionAll = mentionAll };
         }
 
-        ChatMessageItem built = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false);
-        return built with
+        ChatMessageItem built = this.Build(roomId, clientMessageId, effectiveBody, quoteReply, objectId, file, ack.IsOk, ack.MessageId, ack.RoomSeq, ack.CreatedAtUnixMs, isChannel: false) with
         {
             IsRefusalTransient = !ack.IsOk && SendRefusal.IsTransient(ack.Status),
             MentionedMemberIds = mentionIds,
             MentionAll = mentionAll,
         };
+        if (ack.IsOk)
+        {
+            await _recorder.CacheAsync(built, ct).ConfigureAwait(false);
+        }
+
+        return built;
     }
 
     public async Task<ChatMessageItem> ForwardAsync(
@@ -161,7 +166,13 @@ internal sealed class AttachmentSessionService
             answer?.MessageId ?? Guid.Empty,
             answer?.RoomSeq ?? 0,
             answer?.CreatedAtUnixMs ?? 0);
-        return row with { Attachment = clone, IsRefusalTransient = transient };
+        row = row with { Attachment = clone, IsRefusalTransient = transient };
+        if (answer is { IsOk: true })
+        {
+            await _recorder.CacheAsync(row, ct).ConfigureAwait(false);
+        }
+
+        return row;
     }
 
     private async Task<ChatMessageItem> SendToCustomerAsync(
