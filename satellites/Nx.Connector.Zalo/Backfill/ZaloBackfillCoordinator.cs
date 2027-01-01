@@ -15,8 +15,9 @@ using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Nx.Satellites.Runtime;
+using Nx.Connector.Zalo.Runtime;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Backfill;
 
 /// <summary>
 /// Runs at most one bounded history backfill pass per account at a time. A request made while a pass is running,

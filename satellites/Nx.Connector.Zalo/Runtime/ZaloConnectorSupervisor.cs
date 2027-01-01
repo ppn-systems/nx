@@ -19,6 +19,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Satellites.Runtime;
 using Nx.Satellites.Runtime.Commands;
 using Nx.Satellites.Runtime.Hosting;
+using Nx.Connector.Zalo.Markers;
 
 namespace Nx.Connector.Zalo.Runtime;
 

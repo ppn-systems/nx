@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using Nx.Connector.Zalo.Runtime;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -16,6 +15,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Nx.Satellites.TestDoubles;
+using Nx.Connector.Zalo.Backfill;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 

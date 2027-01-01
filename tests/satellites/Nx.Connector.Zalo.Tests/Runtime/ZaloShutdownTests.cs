@@ -30,6 +30,7 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Friends;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Markers;
 using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;

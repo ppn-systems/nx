@@ -29,6 +29,7 @@ using Nx.Satellites.Media;
 using Nx.Satellites.Runtime;
 using Nx.Satellites.Runtime.Commands;
 using Nx.Satellites.Runtime.Hosting;
+using Nx.Connector.Zalo.Markers;
 
 namespace Nx.Connector.Zalo;
 

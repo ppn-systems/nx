@@ -23,6 +23,7 @@ using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Nx.Satellites.Runtime;
+using Nx.Connector.Zalo.Backfill;
 
 namespace Nx.Connector.Zalo.Runtime;
 

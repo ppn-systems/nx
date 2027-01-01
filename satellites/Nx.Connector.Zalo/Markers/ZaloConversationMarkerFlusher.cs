@@ -23,8 +23,9 @@ using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Connector.Zalo.Runtime;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Markers;
 
 /// <summary>
 /// Flushes pending conversation marker intents (pin, mute, manual unread) of one account to Zalo. State calls are idempotent, so a

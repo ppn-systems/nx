@@ -7,7 +7,7 @@ using System.Net;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Backfill;
 
 /// <summary>How a failed history fetch is handled.</summary>
 internal enum ZaloBackfillFailure

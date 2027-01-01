@@ -17,8 +17,9 @@ using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Runtime;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Markers;
 
 /// <summary>
 /// Pulls the pin, mute and manual-unread markers of one account from Zalo into Nx: on the first pass after a (re)connect and then
