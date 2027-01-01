@@ -176,14 +176,14 @@ public sealed class RoomStatePrependedRowsTests
     [Fact]
     public async Task LocalStore_OrdersNegativeSeqAscending_AndHighestSeqIgnoresThem()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await using (store.ConfigureAwait(true))
         {
             await this.CheckStoreAsync(store).ConfigureAwait(true);
         }
     }
 
-    private async Task CheckStoreAsync(DiskLocalWorkspaceStore store)
+    private async Task CheckStoreAsync(LocalWorkspaceStore store)
     {
         await store.UpsertMessagesAsync(s_room, [Stored(-2), Stored(-1)], CancellationToken.None).ConfigureAwait(true);
 

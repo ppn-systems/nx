@@ -172,7 +172,7 @@ public sealed class ChannelReactionSessionServiceTests
 
     private sealed class Fixture
     {
-        private Fixture(IChannelMessageSocketClient socket, ChannelRoomStore rooms, DiskLocalWorkspaceStore store)
+        private Fixture(IChannelMessageSocketClient socket, ChannelRoomStore rooms, LocalWorkspaceStore store)
         {
             this.Socket = socket;
             this.Rooms = rooms;
@@ -184,7 +184,7 @@ public sealed class ChannelReactionSessionServiceTests
 
         public ChannelRoomStore Rooms { get; }
 
-        public DiskLocalWorkspaceStore Store { get; }
+        public LocalWorkspaceStore Store { get; }
 
         public ChannelReactionSessionService Service { get; }
 
@@ -197,7 +197,7 @@ public sealed class ChannelReactionSessionServiceTests
             bool registerRoom = true,
             MessageDeliveryState state = MessageDeliveryState.Sent)
         {
-            DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+            LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
             ChannelRoomStore rooms = new(store);
             if (registerRoom)
             {

@@ -36,7 +36,7 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
     public async Task Room_RoundTrips_IsGroupAndMemberCount()
     {
         Guid roomId = Guid.NewGuid();
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "a", "store-1")).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, Path.Combine(_temp.Path, "a", "store-1")).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertRoomAsync(
@@ -91,7 +91,7 @@ public sealed class GroupConversationLocalStoreTests : IAsyncLifetime
         Assert.DoesNotContain("SenderProviderUserId", json, StringComparison.Ordinal);
         Assert.DoesNotContain("provider-secret-id", json, StringComparison.Ordinal);
 
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_temp.Path, "b", "store-1")).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, Path.Combine(_temp.Path, "b", "store-1")).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(roomId, [new StoredMessage(item, 0)]).ConfigureAwait(true);

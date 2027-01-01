@@ -32,8 +32,8 @@ internal static class StoreChild
         }
 
         using StreamReader input = new(Console.OpenStandardInput());
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
-            .OpenAsync(StoreFolder.Scope, folder, databaseKey: mode == Remove ? null : StoreFolder.Key).ConfigureAwait(false);
+        LocalWorkspaceStore store = await LocalWorkspaceStore
+            .OpenOnDiskAsync(StoreFolder.Scope, folder, databaseKey: mode == Remove ? null : StoreFolder.Key).ConfigureAwait(false);
         await using (store.ConfigureAwait(false))
         {
             if (mode == Write)

@@ -63,14 +63,14 @@ public sealed class ChannelFriendInviteSessionServiceTests
         string directory = Path.Combine(Path.GetTempPath(), "nx-friend-invite-" + Guid.NewGuid().ToString("N"));
         _ = Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "cache.db");
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
         try
         {
             // A restart: the database is closed and opened again.
             await body(store, async () =>
             {
                 await store.DisposeAsync().ConfigureAwait(true);
-                store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+                store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
                 return store;
             }).ConfigureAwait(true);
         }
@@ -164,7 +164,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
         string path = Path.Combine(directory.FullName, "cache.db");
         try
         {
-            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             await using (store.ConfigureAwait(true))
             {
                 await store.UpsertMessagesAsync(s_room, [Held(null)]).ConfigureAwait(true);
@@ -179,7 +179,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
                 }).ConfigureAwait(true);
             }
 
-            store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             await using (store.ConfigureAwait(true))
             {
                 Assert.Null(await StoredAsync(store).ConfigureAwait(true));
@@ -216,7 +216,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
     [Fact]
     public async Task AnAnswer_IsOnePacket_AndWhatItBringsIsStored()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(s_room, [Held(ChannelFriendInviteSessionService.Map(Snapshot(ChannelFriendInviteState.Waiting)))]).ConfigureAwait(true);
@@ -238,7 +238,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
     [Fact]
     public async Task APacketThatIsNeverAnswered_ReadsAsAFault_AndIsNotSentAgain()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
             IChannelFriendSocketClient socket = Substitute.For<IChannelFriendSocketClient>();

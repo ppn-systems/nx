@@ -26,13 +26,13 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
 
     private readonly StoreProbe.RowCounter _written = new();
 
-    private DiskLocalWorkspaceStore? _store;
+    private LocalWorkspaceStore? _store;
 
     private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public async Task InitializeAsync()
     {
-        this._store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        this._store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
         await StoreProbe.CountAsync<MemberListRow>(this._store, _written, deletes: true).ConfigureAwait(true);
         await StoreProbe.CountAsync<LabelRow>(this._store, _written, deletes: true).ConfigureAwait(true);
     }
@@ -50,7 +50,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_IdenticalRepeat_WritesNothing()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         List<ConversationMemberItem> members = [Member("a"), Member("b"), Member("c")];
         await store.ReplaceMembersAsync(room, members).ConfigureAwait(true);
@@ -65,7 +65,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_OneMemberChanged_WritesTheRoomsList()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         List<ConversationMemberItem> members = [Member("a"), Member("b"), Member("c")];
         await store.ReplaceMembersAsync(room, members).ConfigureAwait(true);
@@ -81,7 +81,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_Reordered_WritesTheRoomsListAndLoadsInNewOrder()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         List<ConversationMemberItem> members = [Member("a"), Member("b"), Member("c")];
         await store.ReplaceMembersAsync(room, members).ConfigureAwait(true);
@@ -97,7 +97,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_RemovedMember_WritesTheRoomsList()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         List<ConversationMemberItem> members = [Member("a"), Member("b"), Member("c")];
         await store.ReplaceMembersAsync(room, members).ConfigureAwait(true);
@@ -113,7 +113,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_EmptyList_ClearsRoom_AndOtherRoomUntouched()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room1 = Guid.NewGuid();
         Guid room2 = Guid.NewGuid();
         await store.ReplaceMembersAsync(room1, [Member("a"), Member("b")]).ConfigureAwait(true);
@@ -132,7 +132,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_StripsAvatarBytes_AndRoundTripsFields()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ConversationMemberItem input = Member("a") with
         {
@@ -154,7 +154,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceLabels_IdenticalRepeat_WritesNothing()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         List<ConversationLabelItem> labels = [Label("a"), Label("b"), Label("c")];
         await store.ReplaceLabelsAsync(labels).ConfigureAwait(true);
         long baseline = _written.Count;
@@ -168,7 +168,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceLabels_OneChanged_WritesExactlyOneRow()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         List<ConversationLabelItem> labels = [Label("a"), Label("b"), Label("c")];
         await store.ReplaceLabelsAsync(labels).ConfigureAwait(true);
         long baseline = _written.Count;
@@ -183,7 +183,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceLabels_RemovedLabel_DeletesOnlyThatRow()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         List<ConversationLabelItem> labels = [Label("a"), Label("b"), Label("c")];
         await store.ReplaceLabelsAsync(labels).ConfigureAwait(true);
         long baseline = _written.Count;
@@ -198,7 +198,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceLabels_Reordered_WritesOnlyMovedRowsAndLoadsInNewOrder()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         List<ConversationLabelItem> labels = [Label("a"), Label("b"), Label("c")];
         await store.ReplaceLabelsAsync(labels).ConfigureAwait(true);
         long baseline = _written.Count;
@@ -213,7 +213,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_DuplicateIds_ThenRepeat_WritesNothing()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ConversationMemberItem a1 = Member("a1");
         ConversationMemberItem b = Member("b");
@@ -229,7 +229,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceLabels_DuplicateIds_ThenRepeat_WritesNothing()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         ConversationLabelItem a1 = Label("a1");
         ConversationLabelItem b = Label("b");
         ConversationLabelItem a2 = a1 with { Name = "a2" };

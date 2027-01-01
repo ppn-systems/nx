@@ -108,7 +108,7 @@ public sealed class LocalStoreMessageEndTests : IAsyncLifetime
             store = await this.ReopenAsync(store).ConfigureAwait(true);
             Assert.Equal(
                 [lasting.MessageId],
-                (await StoreProbe.RowsAsync<MessageRow>((DiskLocalWorkspaceStore)store).ConfigureAwait(true)).Select(static r => r.Id));
+                (await StoreProbe.RowsAsync<MessageRow>((LocalWorkspaceStore)store).ConfigureAwait(true)).Select(static r => r.Id));
         }
 
         Assert.Equal([lasting.MessageId], (await store.LoadMessagesAsync(s_room, 50).ConfigureAwait(true)).Select(static m => m.MessageId));
@@ -172,7 +172,7 @@ public sealed class LocalStoreMessageEndTests : IAsyncLifetime
     private async Task<ILocalWorkspaceStore> OpenAsync(bool disk)
     {
         ILocalWorkspaceStore store = disk
-            ? await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, _time).ConfigureAwait(true)
+            ? await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath, _time).ConfigureAwait(true)
             : MemoryStore.Open(ScopeKey, _time);
         _stores.Add(store);
         return store;

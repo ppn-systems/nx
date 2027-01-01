@@ -27,8 +27,8 @@ internal sealed class TestDisk
     public LocalStoreSettings SettingsAt(TimeProvider time)
         => new() { Time = time, Device = folder => new Device(this, new FileSystemStorageDevice(folder, restrictFilePermissions: true)) };
 
-    public Task<DiskLocalWorkspaceStore> OpenAsync(string scopeKey, string folder, byte[]? key = null)
-        => DiskLocalWorkspaceStore.OpenAsync(scopeKey, folder, key, mediaDirectory: null, this.Settings);
+    public Task<LocalWorkspaceStore> OpenAsync(string scopeKey, string folder, byte[]? key = null)
+        => LocalWorkspaceStore.OpenOnDiskAsync(scopeKey, folder, key, mediaDirectory: null, this.Settings);
 
     /// <summary>The disk fills at once, whatever the store has queued.</summary>
     public void FillNow() => _largest = RoomLeft;
@@ -38,11 +38,11 @@ internal sealed class TestDisk
     public void FreeNow() => _largest = int.MaxValue;
 
     // After what the store has queued.
-    public Task FillAsync(DiskLocalWorkspaceStore store) => StoreProbe.QueuedAsync(store, this.FillNow);
+    public Task FillAsync(LocalWorkspaceStore store) => StoreProbe.QueuedAsync(store, this.FillNow);
 
-    public Task RefuseAsync(DiskLocalWorkspaceStore store) => StoreProbe.QueuedAsync(store, this.RefuseNow);
+    public Task RefuseAsync(LocalWorkspaceStore store) => StoreProbe.QueuedAsync(store, this.RefuseNow);
 
-    public Task FreeAsync(DiskLocalWorkspaceStore store) => StoreProbe.QueuedAsync(store, this.FreeNow);
+    public Task FreeAsync(LocalWorkspaceStore store) => StoreProbe.QueuedAsync(store, this.FreeNow);
 
     private static IOException NoRoom()
         => new("There is no room on the disk.", OperatingSystem.IsWindows() ? unchecked((int)0x80070070) : 28);

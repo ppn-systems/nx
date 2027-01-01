@@ -23,7 +23,7 @@ public sealed partial class UnansweredSendTests
     [SingleThreadFact]
     public async Task TheCaptionOfAFileTooBigToKeep_IsOfferedAfterARestart_AndNeverSentAsTheMessage()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(
             async h =>
             {
@@ -56,7 +56,7 @@ public sealed partial class UnansweredSendTests
     [SingleThreadFact]
     public async Task AFileTooBigToKeep_ThatWasSent_LeavesNothingOnDisk()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(
             async h =>
             {
