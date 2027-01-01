@@ -103,6 +103,23 @@ public sealed class BaselineSchemaMigrationTests
             "Nx.Infrastructure.Migrations.Scripts.0051_message_search_text.sql", "Nx.Infrastructure.Migrations.Scripts.0052_local_data_key_share.sql", "Nx.Infrastructure.Migrations.Scripts.0053_room_cleared_for_all.sql", "Nx.Infrastructure.Migrations.Scripts.0054_unused_indexes_media_notice.sql", "Nx.Infrastructure.Migrations.Scripts.0055_deals.sql", "Nx.Infrastructure.Migrations.Scripts.0056_follow_ups.sql", "Nx.Infrastructure.Migrations.Scripts.0057_conversation_contact_index.sql", "Nx.Infrastructure.Migrations.Scripts.0058_contact_export_requests.sql", "Nx.Infrastructure.Migrations.Scripts.0059_customer_book.sql", "Nx.Infrastructure.Migrations.Scripts.0060_care_without_conversation.sql", "Nx.Infrastructure.Migrations.Scripts.0061_deal_pipelines.sql", "Nx.Infrastructure.Migrations.Scripts.0062_staff_records.sql", "Nx.Infrastructure.Migrations.Scripts.0063_staff_record_files.sql", "Nx.Infrastructure.Migrations.Scripts.0064_staff_record_email.sql", "Nx.Infrastructure.Migrations.Scripts.0065_staff_record_reminders.sql", "Nx.Infrastructure.Migrations.Scripts.0066_omni_poll.sql", "Nx.Infrastructure.Migrations.Scripts.0067_omni_poll_action.sql", "Nx.Infrastructure.Migrations.Scripts.0068_omni_friend_invite.sql", "Nx.Infrastructure.Migrations.Scripts.0069_message_file_removal.sql", "Nx.Infrastructure.Migrations.Scripts.0070_file_library_indexes.sql", "Nx.Infrastructure.Migrations.Scripts.0071_customer_file_removal.sql", "Nx.Infrastructure.Migrations.Scripts.0072_device_session_member_index.sql"], sqlResources);
     }
 
+    // The runner applies scripts in name order, so two scripts of one number would have an order nobody chose.
+    [Fact]
+    public void EmbeddedMigrations_HaveUniqueNumbersAndLowerCaseNames()
+    {
+        const string ScriptResourcePrefix = "Nx.Infrastructure.Migrations.Scripts.";
+        string[] names =
+        [
+            .. typeof(SqlMigrationRunner).Assembly.GetManifestResourceNames()
+                .Where(static name => name.EndsWith(".sql", StringComparison.OrdinalIgnoreCase))
+                .Select(static name => name[ScriptResourcePrefix.Length..]),
+        ];
+
+        Assert.NotEmpty(names);
+        Assert.All(names, static name => Assert.Matches("^[0-9]{4}_[a-z0-9]+(_[a-z0-9]+)*\\.sql$", name));
+        Assert.Empty(names.GroupBy(static name => name[..4], StringComparer.Ordinal).Where(static g => g.Count() > 1).Select(static g => string.Join(" and ", g)));
+    }
+
     [Fact]
     public void Baseline_EveryTable_IsCreatedIdempotentlyWithForcedRls()
     {

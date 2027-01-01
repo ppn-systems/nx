@@ -13,7 +13,9 @@ using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.DataSubjects.C2S;
 using Nx.Contracts.Identity.DataSubjects.S2C;
 using Nx.Domain.Identity.DataSubjects;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Identity;
@@ -45,6 +47,7 @@ public sealed class DataSubjectHandlers
     [PacketRateLimit(10, 60)]
     [PacketTimeout(5_000)]
     // No [RequirePermission]: the service returns Forbidden so the typed reply carries Status.
+    [PermissionCheckedByService(Permissions.ComplianceExport, Permissions.ComplianceErase)]
     public ValueTask HandleCreateDataSubjectRequestAsync(IPacketContext<CreateDataSubjectRequest> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -85,6 +88,7 @@ public sealed class DataSubjectHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.ComplianceExport, Permissions.ComplianceErase)]
     public ValueTask HandleListDataSubjectRequestsAsync(IPacketContext<ListDataSubjectRequests> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -120,6 +124,7 @@ public sealed class DataSubjectHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(10, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.ComplianceExport)]
     public ValueTask HandleGetDataSubjectExportDownloadAsync(IPacketContext<GetDataSubjectExportDownload> context)
     {
         ArgumentNullException.ThrowIfNull(context);
