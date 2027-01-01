@@ -468,7 +468,7 @@
   "Nx.UI.Tests.Workspace.WorkspaceDetailsWiringTests": 0.05,
   "Nx.UI.Tests.Workspace.WorkspaceDrawerAndToolsWiringTests": 0.39,
   "Nx.UI.Tests.Workspace.Loading.WorkspaceLoadStateTests": 0.15,
-  "Nx.UI.Tests.Workspace.WorkspaceModalWiringTests": 0.1,
+  "Nx.UI.Tests.Workspace.WorkspaceDialogWiringTests": 0.1,
   "Nx.UI.Tests.Workspace.Notifications.WorkspaceMuteExpiryTests": 0.23,
   "Nx.UI.Tests.Workspace.Notifications.WorkspaceNotificationCandidateTests": 1.36,
   "Nx.UI.Tests.Workspace.WorkspaceOverseeTests": 0.86,

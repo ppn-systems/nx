@@ -353,7 +353,7 @@ public sealed class SharedMediaItemMenuTests
     }
 
     [Fact]
-    public async Task Forward_OpensTheShareModal_UnlessBlocked()
+    public async Task Forward_OpensTheShareDialog_UnlessBlocked()
     {
         Host h = await Host.CreateAsync();
         await using (h.ConfigureAwait(true))

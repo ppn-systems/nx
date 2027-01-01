@@ -33,10 +33,10 @@ public sealed class RoomDisappearingDialogHeadlessTests
     [Fact]
     public async Task DetailsPane_ShowsOneRow_WithTitleAndCurrentValue_AndNoChips()
     {
-        await RunAsync((vm, details, modal, fake) =>
+        await RunAsync((vm, details, dialog, fake) =>
         {
             _ = fake;
-            _ = modal;
+            _ = dialog;
             Button row = RowButton(details, vm);
             List<string?> texts = [.. row.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)];
             Assert.Contains(vm.L.DisappearingMessagesLabel, texts);
@@ -49,21 +49,21 @@ public sealed class RoomDisappearingDialogHeadlessTests
     }
 
     [Fact]
-    public async Task Row_OpensModalWithCurrentValueChecked_CancelSendsNothing()
+    public async Task Row_OpensDialogWithCurrentValueChecked_CancelSendsNothing()
     {
-        await RunAsync(async (vm, details, modal, fake) =>
+        await RunAsync(async (vm, details, dialog, fake) =>
         {
             _ = fake;
             RowButton(details, vm).Command!.Execute(null);
             Pump();
 
             Assert.True(vm.Room.RoomActions.Disappearing.IsOpen);
-            List<RadioButton> radios = [.. modal.GetVisualDescendants().OfType<RadioButton>()];
+            List<RadioButton> radios = [.. dialog.GetVisualDescendants().OfType<RadioButton>()];
             Assert.Equal(4, radios.Count);
             RadioButton checkedRadio = Assert.Single(radios, r => r.IsChecked == true);
             Assert.Equal(vm.Room.RoomActions.DisappearingText, checkedRadio.Content);
 
-            Button cancel = modal.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.L.CancelButton));
+            Button cancel = dialog.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.L.CancelButton));
             cancel.Command!.Execute(null);
             Pump();
 
@@ -76,19 +76,19 @@ public sealed class RoomDisappearingDialogHeadlessTests
     [Fact]
     public async Task SelectingAnotherRadio_ThenConfirm_SendsOnceWithThatValue()
     {
-        await RunAsync(async (vm, details, modal, fake) =>
+        await RunAsync(async (vm, details, dialog, fake) =>
         {
             _ = details;
             vm.Room.RoomActions.Disappearing.OpenCommand.Execute(null);
             Pump();
             DisappearingOptionViewModel target = vm.Room.RoomActions.Disappearing.Options.First(o => o.Seconds == 86400 && !o.IsSelected);
-            RadioButton radio = modal.GetVisualDescendants().OfType<RadioButton>().First(r => ReferenceEquals(r.DataContext, target));
+            RadioButton radio = dialog.GetVisualDescendants().OfType<RadioButton>().First(r => ReferenceEquals(r.DataContext, target));
             radio.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Pump();
             Assert.Equal(86400, vm.Room.RoomActions.Disappearing.SelectedSeconds);
             Assert.Equal(0, (await StoredAsync(fake, vm).ConfigureAwait(true)).DisappearingSeconds);
 
-            Button confirm = modal.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.L.ConfirmAcceptButton));
+            Button confirm = dialog.GetVisualDescendants().OfType<Button>().First(b => b.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.L.ConfirmAcceptButton));
             await vm.Room.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
             _ = confirm;
             Pump();
@@ -131,16 +131,16 @@ public sealed class RoomDisappearingDialogHeadlessTests
                         ConversationRoomItem room = rooms.First(r => r.Section == WorkspaceSection.InternalChat && r.Kind != ConversationKind.Direct);
                         await vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
                         ConversationDetailsView details = new() { DataContext = vm };
-                        RoomDisappearingDialogView modal = new() { DataContext = vm.Room.RoomActions.Disappearing };
+                        RoomDisappearingDialogView dialog = new() { DataContext = vm.Room.RoomActions.Disappearing };
                         Grid host = new();
                         host.Children.Add(details);
-                        host.Children.Add(modal);
+                        host.Children.Add(dialog);
                         Window window = HeadlessWindows.Track(new Window { Width = 420, Height = 900, Content = host });
                         window.Show();
                         try
                         {
                             Pump();
-                            await body(vm, details, modal, fake).ConfigureAwait(true);
+                            await body(vm, details, dialog, fake).ConfigureAwait(true);
                         }
                         finally
                         {

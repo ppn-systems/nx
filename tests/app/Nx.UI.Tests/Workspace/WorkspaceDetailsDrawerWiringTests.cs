@@ -211,7 +211,7 @@ public sealed class WorkspaceDetailsDrawerWiringTests
     }
 
     [Fact]
-    public async Task PhotoViewer_ShareFromTheViewer_OpensTheShareModalForThatMessage()
+    public async Task PhotoViewer_ShareFromTheViewer_OpensTheShareDialogForThatMessage()
     {
         await RunWorkspaceAsync(async (vm, _) =>
         {

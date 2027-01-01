@@ -147,15 +147,15 @@ public sealed class QuickReplyExpansionTests
         {
             MessageEntryViewModel row = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First();
             row.ShareCommand.Execute(null);
-            ShareMessageDialogViewModel modal = ws.MessageTimeline.ShareDialog;
-            modal.FilteredTargets.First(t => t.RoomId == zalo).IsSelected = true;
-            modal.DescriptionText = "Gửi {{contact.name}}";
+            ShareMessageDialogViewModel dialog = ws.MessageTimeline.ShareDialog;
+            dialog.FilteredTargets.First(t => t.RoomId == zalo).IsSelected = true;
+            dialog.DescriptionText = "Gửi {{contact.name}}";
             int before = Sent(ws);
 
-            await modal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await dialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.True(modal.IsOpen);
-            Assert.Equal("Gửi {{contact.name}}", modal.DescriptionText);
+            Assert.True(dialog.IsOpen);
+            Assert.Equal("Gửi {{contact.name}}", dialog.DescriptionText);
             Assert.Equal(before, Sent(ws));
         });
 

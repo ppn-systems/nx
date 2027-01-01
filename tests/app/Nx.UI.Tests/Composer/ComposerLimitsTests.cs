@@ -133,7 +133,7 @@ public sealed class ComposerLimitsTests
     }
 
     [Fact]
-    public async Task AddRoomMembersModal_SelectionOverBound_IsBlocked()
+    public async Task AddRoomMembersDialog_SelectionOverBound_IsBlocked()
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
         Guid self = Guid.NewGuid();

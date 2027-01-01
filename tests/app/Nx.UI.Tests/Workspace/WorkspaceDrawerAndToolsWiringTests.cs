@@ -134,7 +134,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     }
 
     [Fact]
-    public async Task MessageDetails_TimelineEntryViewDetails_OpensTheModalForTheMessage()
+    public async Task MessageDetails_TimelineEntryViewDetails_OpensTheDialogForTheMessage()
     {
         await RunWorkspaceAsync((vm, _, _) =>
         {
@@ -261,7 +261,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     }
 
     [Fact]
-    public async Task MuteAndEditProfileModals_ReadTheActiveRoomThroughTheContext()
+    public async Task MuteAndEditProfileDialogs_ReadTheActiveRoomThroughTheContext()
     {
         await RunWorkspaceAsync(async (vm, _, _) =>
         {

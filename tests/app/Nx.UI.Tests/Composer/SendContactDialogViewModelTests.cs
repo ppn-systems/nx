@@ -91,7 +91,7 @@ public sealed class SendContactDialogViewModelTests
     }
 
     [Fact]
-    public async Task Close_HidesTheModal()
+    public async Task Close_HidesTheDialog()
     {
         Harness h = new(Member(s_a, "An", "Agent"));
         await h.Vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -102,7 +102,7 @@ public sealed class SendContactDialogViewModelTests
     }
 
     [Fact]
-    public async Task Candidate_Start_ClosesModalAndPostsCardWithSubtitle()
+    public async Task Candidate_Start_ClosesDialogAndPostsCardWithSubtitle()
     {
         Harness h = new(Member(s_a, "An", "Agent"));
         await h.Vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);

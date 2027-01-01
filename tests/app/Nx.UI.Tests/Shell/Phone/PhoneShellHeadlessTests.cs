@@ -202,14 +202,14 @@ public sealed class PhoneShellHeadlessTests
 
             s.Shell.OpenMobileSettingsMenuCommand.Execute(null);
             s.Pump();
-            Measure(s, Modal(s), "menu", faults);
+            Measure(s, Dialog(s), "menu", faults);
             foreach (SettingsSection section in (SettingsSection[])[
                 SettingsSection.General, SettingsSection.AccountSecurity, SettingsSection.Privacy,
                 SettingsSection.Notification, SettingsSection.Message, SettingsSection.Utilities,
                 SettingsSection.Sync, SettingsSection.Theme, SettingsSection.Performance])
             {
                 Open(s, section);
-                Measure(s, Modal(s), section.ToString(), faults);
+                Measure(s, Dialog(s), section.ToString(), faults);
             }
 
             s.Shell.Settings.Close();
@@ -315,7 +315,7 @@ public sealed class PhoneShellHeadlessTests
         return Assert.IsType<ISolidColorBrush>(brush, exactMatch: false).Color;
     }
 
-    private static Control Modal(PhoneKeyboardScene s)
+    private static Control Dialog(PhoneKeyboardScene s)
         => s.View.GetVisualDescendants().OfType<SettingsDialogView>().Single();
 
     private static void Measure(PhoneKeyboardScene s, Visual root, string screen, List<string> faults)

@@ -76,7 +76,7 @@ public sealed partial class QuickBoardDialogViewModel : ObservableObject
 
     /// <summary>True for a reminder, false for a note.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ModalTitle))]
+    [NotifyPropertyChangedFor(nameof(DialogTitle))]
     public partial bool IsReminder { get; set; }
 
     /// <summary>Item title input.</summary>
@@ -88,7 +88,7 @@ public sealed partial class QuickBoardDialogViewModel : ObservableObject
     public partial string Content { get; set; } = string.Empty;
 
     /// <summary>Localized dialog heading for the current kind.</summary>
-    public string ModalTitle => this.IsReminder ? _loc.BoardQuickReminderTitle : _loc.BoardQuickNoteTitle;
+    public string DialogTitle => this.IsReminder ? _loc.BoardQuickReminderTitle : _loc.BoardQuickNoteTitle;
 
     /// <summary>Opens the dialog as a reminder form.</summary>
     [RelayCommand]

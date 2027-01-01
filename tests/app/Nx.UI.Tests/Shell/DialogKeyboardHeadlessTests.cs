@@ -478,7 +478,7 @@ public sealed class DialogKeyboardHeadlessTests
             scene.Pump();
 
             Control target = onHeading
-                ? root.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == reminder.ModalTitle)
+                ? root.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == reminder.DialogTitle)
                 : root.Child!;
             Point at = target.TranslatePoint(new Point(4, 4), scene.Window)!.Value;
             scene.Click(at, touch);

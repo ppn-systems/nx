@@ -121,17 +121,17 @@ public sealed class GroupConversationComposerTests
     public void ShareDialog_OffersZaloGroupRoom_ButNotAFacebookGroupRoom()
     {
         LocalizationService loc = new();
-        ShareMessageDialogViewModel modal = new(loc, static (_, _, _) => Task.CompletedTask);
+        ShareMessageDialogViewModel dialog = new(loc, static (_, _, _) => Task.CompletedTask);
         ConversationRoomItem direct = Room("Khách", isGroup: false);
         ConversationRoomItem zaloGroup = Room("Nhóm lớp", isGroup: true);
         ConversationRoomItem facebookGroup = Room("Nhóm FB", isGroup: true, ChannelKind.FacebookPage);
         ChatMessageItem source = ChannelRecallMenuTimelineTests.Own();
 
-        modal.Open(source, [direct, zaloGroup, facebookGroup], []);
+        dialog.Open(source, [direct, zaloGroup, facebookGroup], []);
 
-        Assert.Contains(modal.FilteredTargets, t => t.RoomId == direct.RoomId);
-        Assert.Contains(modal.FilteredTargets, t => t.RoomId == zaloGroup.RoomId);
-        Assert.DoesNotContain(modal.FilteredTargets, t => t.RoomId == facebookGroup.RoomId);
+        Assert.Contains(dialog.FilteredTargets, t => t.RoomId == direct.RoomId);
+        Assert.Contains(dialog.FilteredTargets, t => t.RoomId == zaloGroup.RoomId);
+        Assert.DoesNotContain(dialog.FilteredTargets, t => t.RoomId == facebookGroup.RoomId);
     }
 
     [Fact]

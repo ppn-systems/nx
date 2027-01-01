@@ -114,7 +114,7 @@ public sealed class QuickBoardDialogViewModelTests
         Assert.True(h.Vm.IsReminder);
         Assert.Equal(string.Empty, h.Vm.Title);
         Assert.Equal(string.Empty, h.Vm.Content);
-        Assert.Equal(h.Loc.BoardQuickReminderTitle, h.Vm.ModalTitle);
+        Assert.Equal(h.Loc.BoardQuickReminderTitle, h.Vm.DialogTitle);
     }
 
     [Fact]
@@ -130,11 +130,11 @@ public sealed class QuickBoardDialogViewModelTests
         Assert.True(h.Vm.IsOpen);
         Assert.False(h.Vm.IsReminder);
         Assert.Equal(string.Empty, h.Vm.Title);
-        Assert.Equal(h.Loc.BoardQuickNoteTitle, h.Vm.ModalTitle);
+        Assert.Equal(h.Loc.BoardQuickNoteTitle, h.Vm.DialogTitle);
     }
 
     [Fact]
-    public void ModalTitle_FollowsIsReminder_AndRaisesPropertyChanged()
+    public void DialogTitle_FollowsIsReminder_AndRaisesPropertyChanged()
     {
         Harness h = new();
         List<string?> raised = [];
@@ -142,12 +142,12 @@ public sealed class QuickBoardDialogViewModelTests
 
         h.Vm.IsReminder = true;
 
-        Assert.Contains(nameof(QuickBoardDialogViewModel.ModalTitle), raised);
-        Assert.Equal(h.Loc.BoardQuickReminderTitle, h.Vm.ModalTitle);
+        Assert.Contains(nameof(QuickBoardDialogViewModel.DialogTitle), raised);
+        Assert.Equal(h.Loc.BoardQuickReminderTitle, h.Vm.DialogTitle);
     }
 
     [Fact]
-    public void Close_HidesTheModal()
+    public void Close_HidesTheDialog()
     {
         Harness h = new();
         h.Vm.OpenNoteCommand.Execute(null);

@@ -76,12 +76,12 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     public bool IsOrganizationScoped { get; }
 
     /// <summary>Localized Manage Labels dialog title for the active scope.</summary>
-    public string ModalTitle => this.IsOrganizationScoped
+    public string DialogTitle => this.IsOrganizationScoped
         ? _loc.ManageOrganizationLabelsModalTitle
         : _loc.ManageLabelsModalTitle;
 
     /// <summary>Localized Manage Labels dialog subtitle for the active scope.</summary>
-    public string ModalSubtitle => this.IsOrganizationScoped
+    public string DialogSubtitle => this.IsOrganizationScoped
         ? _loc.OrganizationLabelsSubtitle
         : _loc.YourLabelsSubtitle;
 
@@ -252,8 +252,8 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
     /// <summary>Refreshes localized computed properties when the app locale changes.</summary>
     public void NotifyLocaleChanged()
     {
-        this.OnPropertyChanged(nameof(this.ModalTitle));
-        this.OnPropertyChanged(nameof(this.ModalSubtitle));
+        this.OnPropertyChanged(nameof(this.DialogTitle));
+        this.OnPropertyChanged(nameof(this.DialogSubtitle));
         this.OnPropertyChanged(nameof(this.ManageButtonLabel));
         this.OnPropertyChanged(nameof(this.EditorTitle));
         this.OnPropertyChanged(nameof(this.SubmitButtonText));

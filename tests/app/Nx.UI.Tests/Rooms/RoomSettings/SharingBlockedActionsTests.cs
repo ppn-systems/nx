@@ -128,7 +128,7 @@ public sealed class SharingBlockedActionsTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task OpenShareModal_ActiveRoomBlocked_DoesNotOpen(int seq)
+    public async Task OpenShareDialog_ActiveRoomBlocked_DoesNotOpen(int seq)
     {
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))

@@ -392,14 +392,14 @@ public sealed class FriendInviteCardTests
         Scene scene = await OpenAsync([Asking(Invite())]).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            ChannelFriendRequestDialogViewModel modal = scene.Harness.Vm.CustomerInfo.ChannelFriendRequestDialog;
-            Assert.False(modal.CanOpen);
+            ChannelFriendRequestDialogViewModel dialog = scene.Harness.Vm.CustomerInfo.ChannelFriendRequestDialog;
+            Assert.False(dialog.CanOpen);
 
             int raised = 0;
-            modal.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(modal.CanOpen) ? 1 : 0;
+            dialog.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(dialog.CanOpen) ? 1 : 0;
             scene.Push(Invite(ChannelFriendInviteState.Declined));
 
-            Assert.True(modal.CanOpen);
+            Assert.True(dialog.CanOpen);
             Assert.True(raised > 0);
         }
     }

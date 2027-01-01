@@ -1155,7 +1155,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     public event Action<TimelineEntryViewModel>? ScrollToEntryRequested;
 
     /// <summary>Multi-destination message forwarding / share dialog controller.</summary>
-    public ShareMessageDialogViewModel ShareDialog => _forwarder.Modal;
+    public ShareMessageDialogViewModel ShareDialog => _forwarder.Dialog;
 
     /// <summary>Gets the older-history strip state of the active conversation.</summary>
     public ConversationHistoryViewModel History { get; }

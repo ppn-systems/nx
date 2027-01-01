@@ -13,7 +13,7 @@ using static Nx.UI.Tests.Fixtures.FakeWorkspace.FakeWorkspaceHarness;
 
 namespace Nx.UI.Tests.Workspace;
 
-public sealed class WorkspaceModalWiringTests
+public sealed class WorkspaceDialogWiringTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
@@ -85,7 +85,7 @@ public sealed class WorkspaceModalWiringTests
     }
 
     [Fact]
-    public async Task NewDirectChat_StartChatClosesModalAndSelectsThatRoom()
+    public async Task NewDirectChat_StartChatClosesDialogAndSelectsThatRoom()
     {
         await RunAsync(s_now, async (vm, _, _) =>
         {

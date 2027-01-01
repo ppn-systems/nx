@@ -25,7 +25,7 @@
                         Padding="18,14">
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Grid.Column="0"
-                                   Text="{Binding ModalTitle}"
+                                   Text="{Binding DialogTitle}"
                                    FontSize="16"
                                    FontWeight="Bold"
                                    VerticalAlignment="Center"
@@ -46,7 +46,7 @@
 
                 <ScrollViewer Grid.Row="1" Padding="18,14,18,18" VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="10">
-                        <TextBlock Text="{Binding ModalSubtitle}"
+                        <TextBlock Text="{Binding DialogSubtitle}"
                                    FontSize="12.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource Nx.TextSecondary}" />

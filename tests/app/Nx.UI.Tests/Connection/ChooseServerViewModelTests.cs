@@ -42,7 +42,7 @@ public sealed class ChooseServerViewModelTests
             ServerUrlInput = "chat.ppnsystems.vn",
         };
 
-        // 1. Unknown host -> opens confirmation modal with clean hostname & grouped verification code; rejecting does NOT pin.
+        // 1. Unknown host -> opens confirmation dialog with clean hostname & grouped verification code; rejecting does NOT pin.
         await vm.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.True(vm.IsTofuPromptOpen);
@@ -72,7 +72,7 @@ public sealed class ChooseServerViewModelTests
         vm.ChangeServerCommand.Execute(null);
         Assert.False(vm.HasPinnedServer);
 
-        // 3. Second probe on pinned host skips TOFU modal.
+        // 3. Second probe on pinned host skips TOFU dialog.
         await vm.ProbeServerCommand.ExecuteAsync(null).ConfigureAwait(true);
         Assert.False(vm.IsTofuPromptOpen);
         Assert.True(vm.HasPinnedServer);

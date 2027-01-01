@@ -103,7 +103,7 @@ public sealed class EditRoomProfileDialogViewModelTests
     };
 
     [Fact]
-    public void Open_CopiesRoomFieldsAndSnapshotAndShowsModal()
+    public void Open_CopiesRoomFieldsAndSnapshotAndShowsDialog()
     {
         Harness h = new();
         byte[] bytes = [9, 8];
@@ -347,7 +347,7 @@ public sealed class EditRoomProfileDialogViewModelTests
     }
 
     [Fact]
-    public void Close_HidesModal()
+    public void Close_HidesDialog()
     {
         Harness h = new();
         h.Vm.Open(NewRoom(), null, "KC", 1);

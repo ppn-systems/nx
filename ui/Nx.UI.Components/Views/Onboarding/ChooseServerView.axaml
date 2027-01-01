@@ -478,7 +478,7 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- First-Time Server Confirmation Modal -->
+        <!-- First-Time Server Confirmation Dialog -->
         <controls:KeptPart IsShown="{Binding IsTofuPromptOpen}">
             <DataTemplate x:DataType="vm:ChooseServerViewModel">
             <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding RejectTofuCommand}">
@@ -506,7 +506,7 @@
                                        Foreground="{DynamicResource Nx.TextPrimary}" />
                         </StackPanel>
 
-                        <TextBlock Text="{Binding TofuModalDescription}"
+                        <TextBlock Text="{Binding TofuDialogDescription}"
                                    FontSize="13"
                                    TextWrapping="Wrap"
                                    LineHeight="20"

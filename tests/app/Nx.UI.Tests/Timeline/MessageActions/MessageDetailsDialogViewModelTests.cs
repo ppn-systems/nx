@@ -105,7 +105,7 @@ public sealed class MessageDetailsDialogViewModelTests
     }
 
     [Fact]
-    public void Close_HidesTheModalAndKeepsTheFields()
+    public void Close_HidesTheDialogAndKeepsTheFields()
     {
         MessageDetailsDialogViewModel vm = new(new LocalizationService(), _ => "Team");
         vm.Show(Message());
