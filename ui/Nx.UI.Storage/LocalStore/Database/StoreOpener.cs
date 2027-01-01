@@ -85,6 +85,7 @@ internal static class StoreOpener
             return;
         }
 
+        CloseAbandonedFiles();
         try
         {
             if (Directory.Exists(folder + DamagedSuffix))
@@ -101,6 +102,14 @@ internal static class StoreOpener
         {
             throw new InvalidDataException("The damaged store could not be set aside.", ex);
         }
+    }
+
+    // An engine that refuses a damaged store while opening it leaves files of the folder open, and Windows does not rename
+    // a folder with an open file. Nothing refers to them any more: their finalizers close them.
+    private static void CloseAbandonedFiles()
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
     }
 
     // A failure to write into the new store is thrown, and the set-aside folder waits for the next opening.
@@ -122,6 +131,7 @@ internal static class StoreOpener
         catch (DatabaseException)
         {
             whole = false;
+            CloseAbandonedFiles();
         }
 
         _ = into.Data.ExecuteTransaction(tx =>

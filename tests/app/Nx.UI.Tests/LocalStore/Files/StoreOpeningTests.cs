@@ -25,6 +25,8 @@ public sealed class StoreOpeningTests : IDisposable
 {
     private static readonly TimeSpan s_patience = TimeSpan.FromSeconds(60);
 
+    private static readonly string[] s_storeFiles = ["db.vault", "db.lock", "wal_*.seg", "wal_*.idx", "snap_*.dat"];
+
     private readonly StoreFolder _folder = new();
 
     public void Dispose() => _folder.Dispose();
@@ -147,10 +149,12 @@ public sealed class StoreOpeningTests : IDisposable
         }
 
         await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
-        foreach (string file in Directory.GetFiles(_folder.Path_))
+        foreach (string kind in s_storeFiles)
         {
-            using (FileStream held = new(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            // Looked up each time: an opening may replace files of the one before.
+            foreach (string file in Directory.GetFiles(_folder.Path_, kind))
             {
+                using FileStream held = new(file, FileMode.Open, FileAccess.Read, FileShare.None);
                 Exception? refused = await Record.ExceptionAsync(async () =>
                 {
                     // Opening may pass where the file is not needed for it; then it must work.
@@ -158,9 +162,9 @@ public sealed class StoreOpeningTests : IDisposable
                     await opened.DisposeAsync().ConfigureAwait(true);
                 }).ConfigureAwait(true);
                 Assert.True(refused is null or IOException or UnauthorizedAccessException, refused?.GetType().Name);
+                Assert.Equal(["store-1"], _folder.Entries());
             }
 
-            Assert.Equal(["store-1"], _folder.Entries());
             DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
             await using (store.ConfigureAwait(true))
             {
@@ -178,8 +182,8 @@ public sealed class StoreOpeningTests : IDisposable
         }
 
         await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
-        string[] files = [.. Directory.GetFiles(_folder.Path_).Select(static f => Path.GetFileName(f)!)];
-        foreach (string name in files)
+        // The lock file is the open store's own.
+        foreach (string kind in s_storeFiles.Where(static k => k != "db.lock"))
         {
             DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
             await using (store.ConfigureAwait(true))
@@ -187,10 +191,16 @@ public sealed class StoreOpeningTests : IDisposable
                 // A removal waits, so leaving the app makes a checkpoint.
                 await store.UpsertMessagesAsync(StoreFolder.Room, [StoreFolder.Message(1000, "gone")]).ConfigureAwait(true);
                 await store.DeleteMessageAsync(StoreFolder.Room, StoreFolder.Id(1000)).ConfigureAwait(true);
-                string file = Path.Combine(_folder.Path_, name);
-                using FileStream? held = File.Exists(file) ? new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite) : null;
-
-                await store.CheckpointWhenLeftAsync().ConfigureAwait(true);
+                List<FileStream> held = [.. Directory.GetFiles(_folder.Path_, kind)
+                    .Select(static f => new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))];
+                try
+                {
+                    await store.CheckpointWhenLeftAsync().ConfigureAwait(true);
+                }
+                finally
+                {
+                    held.ForEach(static h => h.Dispose());
+                }
             }
 
             Assert.Equal(["store-1"], _folder.Entries());
