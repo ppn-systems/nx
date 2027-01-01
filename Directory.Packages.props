@@ -6,24 +6,24 @@
 
     <!-- Nalix -->
     <ItemGroup>
-        <PackageVersion Include="Nalix.Abstractions" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Codec" Version="14.4.7" />
+        <PackageVersion Include="Nalix.Abstractions" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Codec" Version="14.4.8" />
         <!-- The client's local store (scopes/<account>/store-1). The number is the file format: a later package that cannot
              read it needs the next number (ClientStoragePaths.StoreFolderName). -->
         <PackageVersion Include="Nalix.Database" Version="14.4.12" />
-        <PackageVersion Include="Nalix.Environment" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Framework" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Hosting" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Network" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Runtime" Version="14.4.7" />
-        <PackageVersion Include="Nalix.SDK" Version="14.4.7" />
+        <PackageVersion Include="Nalix.Environment" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Framework" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Hosting" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Network" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Runtime" Version="14.4.8" />
+        <PackageVersion Include="Nalix.SDK" Version="14.4.8" />
     </ItemGroup>
 
     <!-- Microsoft Extensions & Data -->
     <ItemGroup>
         <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
         <PackageVersion Include="Microsoft.Extensions.Logging.Console" Version="10.0.16" />
-        <PackageVersion Include="Npgsql" Version="10.0.3" />
+        <PackageVersion Include="Npgsql" Version="10.0.4" />
         <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     </ItemGroup>
 
@@ -41,7 +41,7 @@
 
     <!-- Storage -->
     <ItemGroup>
-        <PackageVersion Include="AWSSDK.S3" Version="4.1.100.1" />
+        <PackageVersion Include="AWSSDK.S3" Version="4.1.100.3" />
     </ItemGroup>
 
     <!-- Android push (FCM token source; net10.0-android36.0) -->
@@ -54,15 +54,15 @@
 
     <!-- Avalonia 12 & MVVM -->
     <ItemGroup>
-        <PackageVersion Include="Avalonia" Version="12.1.6" />
+        <PackageVersion Include="Avalonia" Version="12.2.2" />
         <PackageVersion Include="Avalonia.Android" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Desktop" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
         <PackageVersion Include="Avalonia.Headless" Version="12.1.6" />
         <PackageVersion Include="Avalonia.Labs.Notifications" Version="12.2.0" />
         <PackageVersion Include="Avalonia.iOS" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Skia" Version="12.1.6" />
-        <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+        <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
+        <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
         <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     </ItemGroup>
 
