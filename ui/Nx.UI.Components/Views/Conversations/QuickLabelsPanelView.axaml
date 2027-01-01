@@ -48,7 +48,7 @@
                     IsVisible="{Binding Room.QuickLabels.Manager.CanManage}" />
             <Button x:Name="ManageRoomLabelsButton"
                     behaviors:MenuBehavior.ClosesOnChoice="True"
-                    Command="{Binding Room.QuickLabels.Manager.OpenManageModalCommand}"
+                    Command="{Binding Room.QuickLabels.Manager.OpenManageDialogCommand}"
                     IsVisible="{Binding Room.QuickLabels.Manager.CanManage}"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Left"

@@ -762,10 +762,10 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         duplicate => this.DuplicateOpened?.Invoke(duplicate) ?? Task.CompletedTask,
         this.OmnichannelMerge);
 
-    /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
+    /// <summary>Phone lookup and friend request dialog of the omnichannel conversation drawer.</summary>
+    public ChannelFriendRequestDialogViewModel ChannelFriendRequestDialog => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
 
-    private ChannelFriendRequestModalViewModel? _friendRequestModal;
+    private ChannelFriendRequestDialogViewModel? _friendRequestModal;
 
     /// <summary>Gets the export of the open customer's personal data.</summary>
     public CustomerExportViewModel Export => _export ??= new(_session, _loc, () => _cache.FindRoom(_room.ActiveRoomId));

@@ -29,7 +29,7 @@ using static Nx.UI.Tests.Fixtures.FakeWorkspace.FakeWorkspaceHarness;
 
 namespace Nx.UI.Tests.Workspace;
 
-/// <summary>Facade-level wiring of the composer-tool modals, the message-details modal and the details-drawer collaborators.</summary>
+/// <summary>Facade-level wiring of the composer-tool dialogs, the message-details dialog and the details-drawer collaborators.</summary>
 [SuppressMessage(
     "Reliability",
     "CA2000:Dispose objects before losing scope",
@@ -42,7 +42,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
         => RunAsync(s_now, body);
 
     [Fact]
-    public async Task QuickBoardModal_Confirm_PostsTheSummaryThroughTheFacadeSendGuard()
+    public async Task QuickBoardDialog_Confirm_PostsTheSummaryThroughTheFacadeSendGuard()
     {
         PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
         IWorkspaceSession session = scene.Session;
@@ -75,10 +75,10 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
         WorkspaceViewModel vm = scene.Vm;
         await using (vm.ConfigureAwait(true))
         {
-            vm.MessageComposer.QuickBoardModal.OpenNoteCommand.Execute(null);
-            Assert.True(vm.MessageComposer.QuickBoardModal.IsOpen);
-            vm.MessageComposer.QuickBoardModal.Title = "Nhắc";
-            await vm.MessageComposer.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageComposer.QuickBoardDialog.OpenNoteCommand.Execute(null);
+            Assert.True(vm.MessageComposer.QuickBoardDialog.IsOpen);
+            vm.MessageComposer.QuickBoardDialog.Title = "Nhắc";
+            await vm.MessageComposer.QuickBoardDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1).UpsertRoomBoardItemAsync(
                 Guid.Empty, PostingRestrictionScene.RoomId, RoomBoardItemKind.Note, "Nhắc", string.Empty, null, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -91,9 +91,9 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
 
             takeTheRightWhileStoring = true;
             session.ClearReceivedCalls();
-            vm.MessageComposer.QuickBoardModal.OpenNoteCommand.Execute(null);
-            vm.MessageComposer.QuickBoardModal.Title = "Ghi chú";
-            await vm.MessageComposer.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.MessageComposer.QuickBoardDialog.OpenNoteCommand.Execute(null);
+            vm.MessageComposer.QuickBoardDialog.Title = "Ghi chú";
+            await vm.MessageComposer.QuickBoardDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.ReceivedWithAnyArgs(1).UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ConfigureAwait(true);
             _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
@@ -101,7 +101,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     }
 
     [Fact]
-    public async Task SendContactModal_Pick_PostsTheCardThroughTheFacadeSendGuard()
+    public async Task SendContactDialog_Pick_PostsTheCardThroughTheFacadeSendGuard()
     {
         Guid colleague = Guid.Parse("01930000-0000-7000-8000-00000000e701");
         PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
@@ -109,20 +109,20 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
         WorkspaceViewModel vm = scene.Vm;
         await using (vm.ConfigureAwait(true))
         {
-            await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(vm.MessageComposer.SendContactModal.IsOpen);
-            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactModal.Candidates[0];
+            await vm.MessageComposer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(vm.MessageComposer.SendContactDialog.IsOpen);
+            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactDialog.Candidates[0];
             scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
             await card.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.False(vm.MessageComposer.SendContactModal.IsOpen);
+            Assert.False(vm.MessageComposer.SendContactDialog.IsOpen);
             _ = await scene.Session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         }
 
         await RunWorkspaceAsync(async (chat, _, loc) =>
         {
-            await chat.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            DirectoryMemberItemViewModel candidate = chat.MessageComposer.SendContactModal.Candidates[0];
+            await chat.MessageComposer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            DirectoryMemberItemViewModel candidate = chat.MessageComposer.SendContactDialog.Candidates[0];
             int before = chat.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Count();
 
             await candidate.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -243,17 +243,17 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     }
 
     [Fact]
-    public async Task AddMembersModal_Confirm_RefreshesTheMemberEntriesAndCountThroughRoomMembers()
+    public async Task AddMembersDialog_Confirm_RefreshesTheMemberEntriesAndCountThroughRoomMembers()
     {
         await RunWorkspaceAsync(async (vm, _, loc) =>
         {
             await CreateOwnedGroupAsync(vm).ConfigureAwait(true);
             int before = vm.Room.RoomMembers.Entries.Count;
 
-            await vm.Room.AddMembersModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            AddMemberCandidateViewModel candidate = vm.Room.AddMembersModal.Candidates.First(static c => c.CanSelect);
+            await vm.Room.AddMembersDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            AddMemberCandidateViewModel candidate = vm.Room.AddMembersDialog.Candidates.First(static c => c.CanSelect);
             candidate.IsSelected = true;
-            await vm.Room.AddMembersModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.AddMembersDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.Equal(before + 1, vm.Room.RoomMembers.Entries.Count);
             Assert.Equal(loc.FormatMemberCount(vm.Room.RoomMembers.Entries.Count), vm.Room.RoomMembers.CountText);
@@ -270,13 +270,13 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             await vm.SelectRoomAsync(groups[1].RoomId).ConfigureAwait(true);
 
             await vm.HeaderEditOrProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(vm.Room.EditRoomProfileModal.IsOpen);
-            Assert.Equal(groups[1].Title, vm.Room.EditRoomProfileModal.Name);
+            Assert.True(vm.Room.EditRoomProfileDialog.IsOpen);
+            Assert.Equal(groups[1].Title, vm.Room.EditRoomProfileDialog.Name);
 
-            vm.Room.EditRoomProfileModal.CloseCommand.Execute(null);
-            await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(vm.Room.MuteModal.IsOpen);
-            await vm.Room.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.Room.EditRoomProfileDialog.CloseCommand.Execute(null);
+            await vm.Room.MuteDialog.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(vm.Room.MuteDialog.IsOpen);
+            await vm.Room.MuteDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.True(((IActiveRoomContext)vm.Room).ActiveRoom!.IsMuted);
             Assert.Equal(groups[1].RoomId, vm.Room.ActiveRoomId);

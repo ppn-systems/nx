@@ -147,7 +147,7 @@ public sealed class QuickReplyExpansionTests
         {
             MessageEntryViewModel row = ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().First();
             row.ShareCommand.Execute(null);
-            ShareMessageModalViewModel modal = ws.MessageTimeline.ShareModal;
+            ShareMessageDialogViewModel modal = ws.MessageTimeline.ShareDialog;
             modal.FilteredTargets.First(t => t.RoomId == zalo).IsSelected = true;
             modal.DescriptionText = "Gửi {{contact.name}}";
             int before = Sent(ws);

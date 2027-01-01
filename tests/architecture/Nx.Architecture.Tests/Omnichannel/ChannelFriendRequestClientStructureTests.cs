@@ -21,7 +21,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         "ChannelFriendSocketClient.cs",
         "IChannelFriendRequestClient.cs",
         "ChannelFriendRequestSessionService.cs",
-        "ChannelFriendRequestModalViewModel.cs",
+        "ChannelFriendRequestDialogViewModel.cs",
     ];
 
     // Find-by-phone is manual and one at a time (no sweeps): a new caller anywhere in client code must be reviewed.
@@ -31,7 +31,7 @@ public sealed partial class ChannelFriendRequestClientStructureTests
         string[] allowed =
         [
             "ui/Nx.UI.Core/Omnichannel/Abstractions/IChannelFriendRequestClient.cs",
-            "ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestModalViewModel.cs",
+            "ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestDialogViewModel.cs",
             "app/Nx.Shell/Services/Omnichannel/ChannelFriendRequestSessionService.cs",
         ];
         List<string> offenders = [];

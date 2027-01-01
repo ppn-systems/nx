@@ -422,7 +422,7 @@ public sealed class ComposerDropHeadlessTests : IDisposable
                                     shell.Settings.IsOpen = true;
                                     break;
                                 default:
-                                    workspace.Room.MuteModal.IsOpen = true;
+                                    workspace.Room.MuteDialog.IsOpen = true;
                                     break;
                             }
 
@@ -433,7 +433,7 @@ public sealed class ComposerDropHeadlessTests : IDisposable
                             // Files are added in the order they came, so the covered one would be there before it.
                             shell.IsWorkspaceLocked = false;
                             shell.Settings.IsOpen = false;
-                            workspace.Room.MuteModal.IsOpen = false;
+                            workspace.Room.MuteDialog.IsOpen = false;
                             Harness.PumpJobs();
                             DropHere(uncovered);
                             ObservableRangeList<PendingAttachmentItemViewModel> pending = workspace.MessageComposer.Attachments.PendingAttachments;

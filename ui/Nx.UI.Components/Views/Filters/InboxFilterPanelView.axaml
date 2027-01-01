@@ -118,7 +118,7 @@
                     <TextBlock x:Name="InboxTagNotice" Text="{Binding ConversationList.Inbox.TagNotice}"
                                IsVisible="{Binding ConversationList.Inbox.HasTagNotice}" AutomationProperties.LiveSetting="Polite"
                                FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.Danger}" />
-                    <Button x:Name="InboxManageTagsButton" Classes="row" Padding="0,5,8,5" Command="{Binding ConversationList.OmnichannelLabels.OpenManageModalCommand}"
+                    <Button x:Name="InboxManageTagsButton" Classes="row" Padding="0,5,8,5" Command="{Binding ConversationList.OmnichannelLabels.OpenManageDialogCommand}"
                             IsVisible="{Binding ConversationList.OmnichannelLabels.CanManage}"
                             Foreground="{DynamicResource Nx.Accent}" AutomationProperties.Name="{Binding ConversationList.OmnichannelLabels.ManageButtonLabel}">
                         <TextBlock Text="{Binding ConversationList.OmnichannelLabels.ManageButtonLabel}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />

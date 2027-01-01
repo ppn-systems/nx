@@ -61,10 +61,10 @@ internal sealed class MessageForwarder : IDisposable
         _notice = notice;
         _dispatcher = dispatcher;
         _taken = new ComposerSender.TakenRooms(session, cache);
-        this.Modal = new ShareMessageModalViewModel(loc, this.ForwardAsync);
+        this.Modal = new ShareMessageDialogViewModel(loc, this.ForwardAsync);
     }
 
-    public ShareMessageModalViewModel Modal { get; }
+    public ShareMessageDialogViewModel Modal { get; }
 
     /// <summary>Opens the share dialog for <paramref name="message"/> unless its room blocks sharing.</summary>
     public void Open(ChatMessageItem message)

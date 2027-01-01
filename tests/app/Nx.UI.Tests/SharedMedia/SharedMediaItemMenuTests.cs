@@ -360,15 +360,15 @@ public sealed class SharedMediaItemMenuTests
         {
             SharedMediaEntryViewModel pdf = h.Vm.MessageTimeline.SharedMedia.Files[0];
             pdf.ForwardCommand.Execute(null);
-            Assert.True(h.Vm.MessageTimeline.ShareModal.IsOpen);
-            h.Vm.MessageTimeline.ShareModal.CloseCommand.Execute(null);
-            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
+            Assert.True(h.Vm.MessageTimeline.ShareDialog.IsOpen);
+            h.Vm.MessageTimeline.ShareDialog.CloseCommand.Execute(null);
+            Assert.False(h.Vm.MessageTimeline.ShareDialog.IsOpen);
 
             h.Vm.Room.CanManageActiveRoom = true;
             await h.Vm.Room.RoomActions.SharingBlocked.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
             pdf.ForwardCommand.Execute(null);
-            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareDialog.IsOpen);
         }
     }
 
@@ -430,7 +430,7 @@ public sealed class SharedMediaItemMenuTests
 
             Assert.Empty(h.TextsSource);
             Assert.Empty(h.ImagesSource);
-            Assert.False(h.Vm.MessageTimeline.ShareModal.IsOpen);
+            Assert.False(h.Vm.MessageTimeline.ShareDialog.IsOpen);
             Assert.Empty(h.PickerSource.RevealedFiles);
         }
     }

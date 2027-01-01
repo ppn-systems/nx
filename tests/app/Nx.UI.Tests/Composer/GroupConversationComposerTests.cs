@@ -118,10 +118,10 @@ public sealed class GroupConversationComposerTests
     }
 
     [Fact]
-    public void ShareModal_OffersZaloGroupRoom_ButNotAFacebookGroupRoom()
+    public void ShareDialog_OffersZaloGroupRoom_ButNotAFacebookGroupRoom()
     {
         LocalizationService loc = new();
-        ShareMessageModalViewModel modal = new(loc, static (_, _, _) => Task.CompletedTask);
+        ShareMessageDialogViewModel modal = new(loc, static (_, _, _) => Task.CompletedTask);
         ConversationRoomItem direct = Room("Khách", isGroup: false);
         ConversationRoomItem zaloGroup = Room("Nhóm lớp", isGroup: true);
         ConversationRoomItem facebookGroup = Room("Nhóm FB", isGroup: true, ChannelKind.FacebookPage);

@@ -166,7 +166,7 @@ public sealed class InboxFilterHeadlessTests
 
             // Manage tags opens its dialog and the panel makes way.
             stage.Press(stage.In<Button>(panel, "InboxManageTagsButton"));
-            Assert.True(stage.Scene.Workspace.ConversationList.OmnichannelLabels.IsModalOpen);
+            Assert.True(stage.Scene.Workspace.ConversationList.OmnichannelLabels.IsDialogOpen);
             Assert.False(stage.Named<Button>("InboxFilterButton").Flyout!.IsOpen);
             await Task.CompletedTask.ConfigureAwait(true);
         }, scene => _ = scene.Session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>())

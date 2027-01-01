@@ -392,7 +392,7 @@ public sealed class FriendInviteCardTests
         Scene scene = await OpenAsync([Asking(Invite())]).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            ChannelFriendRequestModalViewModel modal = scene.Harness.Vm.CustomerInfo.ChannelFriendRequestModal;
+            ChannelFriendRequestDialogViewModel modal = scene.Harness.Vm.CustomerInfo.ChannelFriendRequestDialog;
             Assert.False(modal.CanOpen);
 
             int raised = 0;

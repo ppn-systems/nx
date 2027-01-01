@@ -13,7 +13,7 @@ namespace Nx.UI.ViewModels.Workspace.Omnichannel.Contacts;
 
 /// <summary>
 /// Bounded poll of one friend request. The window is measured with the time provider, never with a counter, and the
-/// wait is cancellable so closing the modal ends the poll.
+/// wait is cancellable so closing the dialog ends the poll.
 /// </summary>
 /// <remarks>Public so the test assembly can reach it without <c>InternalsVisibleTo</c>; not part of the app's API surface.</remarks>
 public static class ChannelFriendRequestPoller

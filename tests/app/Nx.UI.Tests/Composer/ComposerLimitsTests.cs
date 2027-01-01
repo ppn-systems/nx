@@ -144,7 +144,7 @@ public sealed class ComposerLimitsTests
         }
 
         DirectoryStub.Answers(session, directory);
-        AddRoomMembersModalViewModel vm = new(session, new LocalizationService(), () => true, Guid.NewGuid, static id => new ConversationRoomItem { RoomId = id, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" }, () => self, () => [], _ => Task.CompletedTask);
+        AddRoomMembersDialogViewModel vm = new(session, new LocalizationService(), () => true, Guid.NewGuid, static id => new ConversationRoomItem { RoomId = id, Section = WorkspaceSection.InternalChat, Kind = ConversationKind.PublicChannel, Title = "Team" }, () => self, () => [], _ => Task.CompletedTask);
 
         await vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
         for (int i = 0; i < ComposerLimits.MaxMembersPerRequest; i++)
@@ -165,7 +165,7 @@ public sealed class ComposerLimitsTests
     }
 
     [Fact]
-    public async Task CreateGroupModal_SelectionOverBound_IsBlocked()
+    public async Task CreateGroupDialog_SelectionOverBound_IsBlocked()
     {
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
         Guid self = Guid.NewGuid();
@@ -177,7 +177,7 @@ public sealed class ComposerLimitsTests
 
         DirectoryStub.Answers(session, directory);
         _ = session.Account.Returns(new FakeWorkspaceSession().Account);
-        CreateGroupModalViewModel vm = new(session, new LocalizationService(), () => self, _ => Task.FromResult<PickedMediaFile?>(null), _ => { }, (_, _) => Task.CompletedTask, _ => Task.CompletedTask);
+        CreateGroupDialogViewModel vm = new(session, new LocalizationService(), () => self, _ => Task.FromResult<PickedMediaFile?>(null), _ => { }, (_, _) => Task.CompletedTask, _ => Task.CompletedTask);
 
         await vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
         vm.Name = "Group";
@@ -238,12 +238,12 @@ public sealed class ComposerLimitsTests
         string views = RepositoryFiles.PathOf("ui/Nx.UI.Components/Views");
         (string File, string Binding, string Const)[] bound =
         [
-            ("Rooms/EditRoomProfileModalView.axaml", "Text=\"{Binding Name, Mode=TwoWay}\"", nameof(ComposerLimits.RoomName)),
-            ("Rooms/EditRoomProfileModalView.axaml", "Text=\"{Binding Topic, Mode=TwoWay}\"", nameof(ComposerLimits.RoomTopic)),
-            ("Profile/ProfileModalView.axaml", "Text=\"{Binding Form.EditDisplayName}\"", nameof(ComposerLimits.DisplayName)),
-            ("Profile/ProfileModalView.axaml", "Text=\"{Binding Form.EditBioDescription}\"", nameof(ComposerLimits.BioDescription)),
-            ("Profile/ProfileModalView.axaml", "Text=\"{Binding Form.EditPhoneNumber}\"", nameof(ComposerLimits.PhoneNumber)),
-            ("Conversations/ManageLabelsModalView.axaml", "Text=\"{Binding DraftName, Mode=TwoWay}\"", nameof(ComposerLimits.LabelName)),
+            ("Rooms/EditRoomProfileDialogView.axaml", "Text=\"{Binding Name, Mode=TwoWay}\"", nameof(ComposerLimits.RoomName)),
+            ("Rooms/EditRoomProfileDialogView.axaml", "Text=\"{Binding Topic, Mode=TwoWay}\"", nameof(ComposerLimits.RoomTopic)),
+            ("Profile/ProfileDialogView.axaml", "Text=\"{Binding Form.EditDisplayName}\"", nameof(ComposerLimits.DisplayName)),
+            ("Profile/ProfileDialogView.axaml", "Text=\"{Binding Form.EditBioDescription}\"", nameof(ComposerLimits.BioDescription)),
+            ("Profile/ProfileDialogView.axaml", "Text=\"{Binding Form.EditPhoneNumber}\"", nameof(ComposerLimits.PhoneNumber)),
+            ("Conversations/ManageLabelsDialogView.axaml", "Text=\"{Binding DraftName, Mode=TwoWay}\"", nameof(ComposerLimits.LabelName)),
             ("Details/Groups/BoardPaneView.axaml", "Text=\"{Binding Room.Board.NewItemTitle, Mode=TwoWay}\"", nameof(ComposerLimits.BoardTitle)),
             ("Details/Groups/BoardPaneView.axaml", "Text=\"{Binding Room.Board.NewItemContent, Mode=TwoWay}\"", nameof(ComposerLimits.BoardContent)),
             ("Details/SearchInChatPaneView.axaml", "Text=\"{Binding MessageTimeline.InChatSearch.Query, Mode=TwoWay}\"", nameof(ComposerLimits.SearchQuery)),

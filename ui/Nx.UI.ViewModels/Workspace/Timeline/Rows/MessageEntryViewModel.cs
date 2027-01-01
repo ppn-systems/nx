@@ -467,7 +467,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>Pins or unpins this message.</summary>
     public IRelayCommand TogglePinCommand { get; }
 
-    /// <summary>Opens the Share/Forward modal for this message.</summary>
+    /// <summary>Opens the Share/Forward dialog for this message.</summary>
     public IRelayCommand ShareCommand { get; }
 
     /// <summary>Copies the message body text to the clipboard.</summary>
@@ -476,7 +476,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>Toggles the local starred marker on this message.</summary>
     public IRelayCommand ToggleStarCommand { get; }
 
-    /// <summary>Opens the Message Details modal for this message.</summary>
+    /// <summary>Opens the Message Details dialog for this message.</summary>
     public IRelayCommand ViewDetailsCommand { get; }
 
     /// <summary>Removes this message locally for the current user.</summary>
@@ -488,7 +488,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>Opens the recall confirmation for this message; null when not recallable.</summary>
     public IRelayCommand? RecallMessageCommand { get; }
 
-    /// <summary>Opens the sender's profile modal.</summary>
+    /// <summary>Opens the sender's profile dialog.</summary>
     public IRelayCommand? OpenSenderProfileCommand { get; }
 
     /// <summary>Downloads the attached file or image.</summary>

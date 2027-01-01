@@ -59,6 +59,6 @@ public sealed partial class GroupWelcomeEntryViewModel : TimelineEntryViewModel
     /// <summary>The card's words as a screen reader says them; the invitation is a button of its own.</summary>
     public string AccessibleName { get; }
 
-    /// <summary>Optional command that opens the Add Members modal.</summary>
+    /// <summary>Optional command that opens the Add Members dialog.</summary>
     public IRelayCommand? InviteCommand { get; }
 }

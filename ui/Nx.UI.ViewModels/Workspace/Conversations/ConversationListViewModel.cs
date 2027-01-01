@@ -135,7 +135,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
 
     private void OnLabelsDialogChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ConversationLabelManagerViewModel.IsModalOpen))
+        if (e.PropertyName == nameof(ConversationLabelManagerViewModel.IsDialogOpen))
         {
             this.OnPropertyChanged(nameof(this.DialogLabels));
         }
@@ -622,7 +622,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
     /// of its conversation from outside the inbox.
     /// </summary>
     public ConversationLabelManagerViewModel DialogLabels
-        => this.OmnichannelLabels.IsModalOpen ? this.OmnichannelLabels : this.Labels;
+        => this.OmnichannelLabels.IsDialogOpen ? this.OmnichannelLabels : this.Labels;
 
     /// <summary>Message hits of the main sidebar search box.</summary>
     public SidebarMessageSearchViewModel MessageSearch { get; }

@@ -222,11 +222,11 @@ public sealed class WorkspaceDetailsDrawerWiringTests
             ];
             images[^1].OpenImagePreviewCommand!.Execute(null);
             Assert.True(vm.MessageTimeline.PhotoViewer.IsOpen);
-            Assert.False(vm.MessageTimeline.ShareModal.IsOpen);
+            Assert.False(vm.MessageTimeline.ShareDialog.IsOpen);
 
             vm.MessageTimeline.PhotoViewer.SharePhotoCommand.Execute(null);
 
-            Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
+            Assert.True(vm.MessageTimeline.ShareDialog.IsOpen);
         }).ConfigureAwait(true);
     }
 

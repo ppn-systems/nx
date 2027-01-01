@@ -40,7 +40,7 @@ public sealed class ProfileStoredChangeTests
     public async Task UploadThenEditThenSave_SendsTheNewPicture(bool cover, bool savedBeforeTheAnswer)
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         Task upload = (cover ? vm.Changes.UploadCoverCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null);
         vm.BeginEditCommand.Execute(null);
         vm.Form.EditDisplayName = "Renamed";
@@ -76,7 +76,7 @@ public sealed class ProfileStoredChangeTests
     public async Task SaveThenCancelThenUpload_KeepsTheSavedName(bool cover, bool uploadedBeforeTheAnswer)
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
         vm.Form.EditDisplayName = "Renamed";
         Task save = vm.Changes.SaveEditCommand.ExecuteAsync(null);
@@ -110,7 +110,7 @@ public sealed class ProfileStoredChangeTests
     public async Task ClosedAndReopenedWhileAChangeIsPending_TheNextSaveKeepsIt(bool upload)
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         Task change;
         if (upload)
         {
@@ -144,7 +144,7 @@ public sealed class ProfileStoredChangeTests
     public async Task AnAccountChange_DropsTheFailuresOfTheLastAccount()
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         Task first = vm.Changes.UploadAvatarCommand.ExecuteAsync(null);
         vm.CloseCommand.Execute(null);
         await server.AnswerNextAsync(OpStatus.Forbidden).ConfigureAwait(true);
@@ -173,7 +173,7 @@ public sealed class ProfileStoredChangeTests
         picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
         _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs((OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
         _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
-        ProfileModalViewModel vm = new(loc, picker, () => session, () => account);
+        ProfileDialogViewModel vm = new(loc, picker, () => session, () => account);
         await vm.OpenOwnProfileAsync().ConfigureAwait(true);
 
         await (cover ? vm.Changes.UploadCoverCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null).ConfigureAwait(true);
@@ -188,7 +188,7 @@ public sealed class ProfileStoredChangeTests
 
         public required MemberProfileModel Stored { get; set; }
 
-        public required ProfileModalViewModel Dialog { get; init; }
+        public required ProfileDialogViewModel Dialog { get; init; }
 
         public static async Task<Server> StartAsync()
         {
@@ -202,7 +202,7 @@ public sealed class ProfileStoredChangeTests
 
             Server server = new()
             {
-                Dialog = new ProfileModalViewModel(new LocalizationService(), picker, () => session, () => account),
+                Dialog = new ProfileDialogViewModel(new LocalizationService(), picker, () => session, () => account),
                 Stored = new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me", AvatarObjectId = s_oldPicture, CoverObjectId = s_oldPicture },
             };
             _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));

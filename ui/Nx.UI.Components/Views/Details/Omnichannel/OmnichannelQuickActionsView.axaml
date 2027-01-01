@@ -8,7 +8,7 @@
         <!-- One line at every width of the pane: the buttons share what a narrow one has. -->
         <UniformGrid HorizontalAlignment="Center"
                      Rows="1">
-            <Button Command="{Binding Room.MuteModal.OpenOrUnmuteCommand}"
+            <Button Command="{Binding Room.MuteDialog.OpenOrUnmuteCommand}"
                     IsVisible="{Binding Room.ActiveRoomOffersMarkers}"
                     IsEnabled="{Binding Room.CanSetActiveRoomMarkers}"
                     MaxWidth="72"
@@ -97,8 +97,8 @@
                 </StackPanel>
             </Button>
 
-            <Button Command="{Binding CustomerInfo.ChannelFriendRequestModal.OpenCommand}"
-                    IsVisible="{Binding CustomerInfo.ChannelFriendRequestModal.CanOpen}"
+            <Button Command="{Binding CustomerInfo.ChannelFriendRequestDialog.OpenCommand}"
+                    IsVisible="{Binding CustomerInfo.ChannelFriendRequestDialog.CanOpen}"
                     MaxWidth="72"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"

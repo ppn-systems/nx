@@ -4,7 +4,7 @@
 namespace Nx.UI.ViewModels.Workspace.Timeline.Forwarding;
 
 /// <summary>
-/// Filter tab inside the Forward / Share message modal.
+/// Filter tab inside the Forward / Share message dialog.
 /// </summary>
 public enum ShareTargetFilterTab : byte
 {

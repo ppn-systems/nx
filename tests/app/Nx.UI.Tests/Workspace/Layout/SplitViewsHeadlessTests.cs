@@ -136,14 +136,14 @@ public sealed class SplitViewsHeadlessTests
         await RunAsync((shell, view, window) =>
         {
             WorkspaceViewModel vm = shell.ActiveWorkspace!;
-            vm.CreateGroupModal.IsOpen = true;
-            vm.NewDirectChatModal.IsOpen = true;
+            vm.CreateGroupDialog.IsOpen = true;
+            vm.NewDirectChatDialog.IsOpen = true;
             Settle();
             CreateGroupDialogView group = Assert.Single(view.GetVisualDescendants().OfType<CreateGroupDialogView>());
             NewDirectChatDialogView direct = Assert.Single(view.GetVisualDescendants().OfType<NewDirectChatDialogView>());
-            vm.CreateGroupModal.Name = "bound-name";
-            vm.CreateGroupModal.Topic = "bound-topic";
-            vm.NewDirectChatModal.Greeting = "bound-greeting";
+            vm.CreateGroupDialog.Name = "bound-name";
+            vm.CreateGroupDialog.Topic = "bound-topic";
+            vm.NewDirectChatDialog.Greeting = "bound-greeting";
             Settle();
 
             Assert.Equal(ComposerLimits.RoomName, MaxLengthOf(group, "bound-name"));

@@ -282,14 +282,14 @@ public sealed class PostingRestrictionTests
             scene.Row().ShareCommand!.Execute(null);
             Assert.Equal(
                 [PostingRestrictionScene.RoomId, PostingRestrictionScene.OtherRoomId],
-                scene.Vm.MessageTimeline.ShareModal.FilteredTargets.Select(static t => t.RoomId).Order());
+                scene.Vm.MessageTimeline.ShareDialog.FilteredTargets.Select(static t => t.RoomId).Order());
 
             scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
             scene.Row().ShareCommand!.Execute(null);
 
             Assert.Equal(
                 [PostingRestrictionScene.OtherRoomId],
-                scene.Vm.MessageTimeline.ShareModal.FilteredTargets.Select(static t => t.RoomId));
+                scene.Vm.MessageTimeline.ShareDialog.FilteredTargets.Select(static t => t.RoomId));
         }
     }
 
@@ -336,19 +336,19 @@ public sealed class PostingRestrictionTests
         {
             MessageComposerViewModel composer = scene.Vm.MessageComposer;
             composer.OpenCreatePollCommand.Execute(null);
-            await composer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(composer.PollModal.IsOpen);
-            Assert.True(composer.SendContactModal.IsOpen);
-            composer.QuickBoardModal.OpenNoteCommand.Execute(null);
-            Assert.True(composer.QuickBoardModal.IsOpen);
+            await composer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(composer.PollDialog.IsOpen);
+            Assert.True(composer.SendContactDialog.IsOpen);
+            composer.QuickBoardDialog.OpenNoteCommand.Execute(null);
+            Assert.True(composer.QuickBoardDialog.IsOpen);
 
             scene.Push(PostingRestrictionScene.Room(PostingRestrictionScene.RoomId, maySend: false));
 
-            Assert.False(composer.PollModal.IsOpen);
-            Assert.False(composer.SendContactModal.IsOpen);
-            Assert.False(composer.QuickBoardModal.IsOpen);
+            Assert.False(composer.PollDialog.IsOpen);
+            Assert.False(composer.SendContactDialog.IsOpen);
+            Assert.False(composer.QuickBoardDialog.IsOpen);
             composer.OpenCreatePollCommand.Execute(null);
-            Assert.False(composer.PollModal.IsOpen);
+            Assert.False(composer.PollDialog.IsOpen);
         }
     }
 

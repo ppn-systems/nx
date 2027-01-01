@@ -132,19 +132,19 @@ public sealed class CustomerAccessTests
             {
                 await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
                 await vm.SelectRoomAsync(s_customer).ConfigureAwait(true);
-                vm.MessageTimeline.ShareModal.IsOpen = true;
+                vm.MessageTimeline.ShareDialog.IsOpen = true;
                 vm.MessageTimeline.MessageDetails.IsOpen = true;
                 vm.CustomerInfo.OmnichannelMerge.IsOpen = true;
-                vm.CustomerInfo.ChannelFriendRequestModal.IsOpen = true;
+                vm.CustomerInfo.ChannelFriendRequestDialog.IsOpen = true;
                 vm.ConversationList.MessageSearch.Results.Add(
                     new SidebarMessageHitViewModel(s_customer, Guid.NewGuid(), 1, "Khách", "Khách", default!, string.Empty, static (_, _, _) => { }));
 
                 h.PushMemberPermissions();
 
-                Assert.False(vm.MessageTimeline.ShareModal.IsOpen);
+                Assert.False(vm.MessageTimeline.ShareDialog.IsOpen);
                 Assert.False(vm.MessageTimeline.MessageDetails.IsOpen);
                 Assert.False(vm.CustomerInfo.OmnichannelMerge.IsOpen);
-                Assert.False(vm.CustomerInfo.ChannelFriendRequestModal.IsOpen);
+                Assert.False(vm.CustomerInfo.ChannelFriendRequestDialog.IsOpen);
                 Assert.Empty(vm.ConversationList.MessageSearch.Results);
                 Assert.Empty(vm.ConversationList.Conversations);
             }
@@ -848,11 +848,11 @@ public sealed class CustomerAccessTests
         Assert.Single(vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()).ShareCommand.Execute(null);
         foreach (Guid target in targets)
         {
-            vm.MessageTimeline.ShareModal.FilteredTargets.Single(t => t.RoomId == target).IsSelected = true;
+            vm.MessageTimeline.ShareDialog.FilteredTargets.Single(t => t.RoomId == target).IsSelected = true;
         }
 
-        vm.MessageTimeline.ShareModal.DescriptionText = note;
-        return vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null);
+        vm.MessageTimeline.ShareDialog.DescriptionText = note;
+        return vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null);
     }
 
     [SingleThreadFact]

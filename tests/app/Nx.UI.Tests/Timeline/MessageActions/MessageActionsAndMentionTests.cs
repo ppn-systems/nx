@@ -100,7 +100,7 @@ public sealed class MessageActionsAndMentionTests
                 Assert.NotNull(starredEntry);
                 Assert.True(starredEntry.IsStarred);
 
-                // 4. ViewDetailsCommand -> opens Message Details modal
+                // 4. ViewDetailsCommand -> opens Message Details dialog
                 Assert.NotNull(starredEntry.ViewDetailsCommand);
                 starredEntry.ViewDetailsCommand.Execute(null);
                 Assert.True(ws.MessageTimeline.MessageDetails.IsOpen);
@@ -108,7 +108,7 @@ public sealed class MessageActionsAndMentionTests
                 ws.MessageTimeline.MessageDetails.CloseCommand.Execute(null);
                 Assert.False(ws.MessageTimeline.MessageDetails.IsOpen);
 
-                // 5. ShareCommand -> opens ShareModal, forwards message + description into target DM room
+                // 5. ShareCommand -> opens ShareDialog, forwards message + description into target DM room
                 Guid groupRoomId = ws.Room.ActiveRoomId;
                 Guid dmRoomId = ws.ConversationList.Conversations.First(static c => c.Kind == ConversationKind.Direct).RoomId;
                 await ws.SelectRoomAsync(dmRoomId).ConfigureAwait(true);
@@ -116,13 +116,13 @@ public sealed class MessageActionsAndMentionTests
 
                 Assert.NotNull(starredEntry.ShareCommand);
                 starredEntry.ShareCommand.Execute(null);
-                Assert.True(ws.MessageTimeline.ShareModal.IsOpen);
+                Assert.True(ws.MessageTimeline.ShareDialog.IsOpen);
 
-                ShareTargetItemViewModel dmTarget = ws.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == dmRoomId);
+                ShareTargetItemViewModel dmTarget = ws.MessageTimeline.ShareDialog.FilteredTargets.First(t => t.RoomId == dmRoomId);
                 dmTarget.IsSelected = true;
-                ws.MessageTimeline.ShareModal.DescriptionText = "Gửi anh xem qua nhé";
-                await ws.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.False(ws.MessageTimeline.ShareModal.IsOpen);
+                ws.MessageTimeline.ShareDialog.DescriptionText = "Gửi anh xem qua nhé";
+                await ws.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.False(ws.MessageTimeline.ShareDialog.IsOpen);
 
                 await ws.SelectRoomAsync(dmRoomId).ConfigureAwait(true);
                 MessageEntryViewModel[] dmMessages = [.. ws.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];

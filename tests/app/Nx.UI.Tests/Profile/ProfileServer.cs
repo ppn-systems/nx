@@ -60,9 +60,9 @@ internal sealed class ProfileServer
 
     public (int Day, int Month, int Year) Birthday => (this.Stored.BirthDay, this.Stored.BirthMonth, this.Stored.BirthYear);
 
-    public async Task<ProfileModalViewModel> OpenOwnAsync()
+    public async Task<ProfileDialogViewModel> OpenOwnAsync()
     {
-        ProfileModalViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => _session, () => _account, time: this.Time);
+        ProfileDialogViewModel vm = new(new LocalizationService(), new FakeFilePickerService(), () => _session, () => _account, time: this.Time);
         await vm.OpenOwnProfileAsync().ConfigureAwait(true);
         return vm;
     }

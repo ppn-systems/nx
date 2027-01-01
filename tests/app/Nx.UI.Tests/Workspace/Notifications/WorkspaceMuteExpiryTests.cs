@@ -87,9 +87,9 @@ public sealed class WorkspaceMuteExpiryTests
         NotifyLevelWorkspaceHarness h = await StartAsync(Active(s_now.AddMinutes(-1))).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            await h.Vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.Room.MuteDialog.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.True(h.Vm.Room.MuteModal.IsOpen);
+            Assert.True(h.Vm.Room.MuteDialog.IsOpen);
             _ = await h.Session.DidNotReceive().SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), 0L, Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }

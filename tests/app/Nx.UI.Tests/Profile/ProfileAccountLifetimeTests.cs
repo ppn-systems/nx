@@ -66,7 +66,7 @@ public sealed class ProfileAccountLifetimeTests
             ProfileAccount account = new(Old, "Old");
             await shell.AttachSessionAsync(other.Probe.Session).ConfigureAwait(true);
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
-            ProfileModalViewModel vm = shell.Profile;
+            ProfileDialogViewModel vm = shell.Profile;
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);
             vm.BeginEditCommand.Execute(null);
             Assert.Equal("Old", vm.Form.EditDisplayName);
@@ -165,7 +165,7 @@ public sealed class ProfileAccountLifetimeTests
         {
             ProfileAccount account = new(Old, "Old");
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
-            ProfileModalViewModel vm = shell.Profile;
+            ProfileDialogViewModel vm = shell.Profile;
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);
             vm.BeginEditCommand.Execute(null);
             TaskCompletionSource<OpStatus> answer = new();
@@ -217,7 +217,7 @@ public sealed class ProfileAccountLifetimeTests
             ProfileAccount account = new(Old, "Old");
             await shell.AttachSessionAsync(other.Probe.Session).ConfigureAwait(true);
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
-            ProfileModalViewModel vm = shell.Profile;
+            ProfileDialogViewModel vm = shell.Profile;
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);
             vm.BeginEditCommand.Execute(null);
             TaskCompletionSource<OpStatus> first = new();
@@ -286,7 +286,7 @@ public sealed class ProfileAccountLifetimeTests
                 OpStatus.Ok,
                 (MemberProfileModel?)new MemberProfileModel { MemberId = colleague, DisplayName = "Colleague", AvatarBytes = [9] })));
             await shell.AttachSessionAsync(account.Probe.Session).ConfigureAwait(true);
-            ProfileModalViewModel vm = shell.Profile;
+            ProfileDialogViewModel vm = shell.Profile;
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);
             vm.BeginEditCommand.Execute(null);
             TaskCompletionSource<OpStatus> answer = new();
@@ -319,7 +319,7 @@ public sealed class ProfileAccountLifetimeTests
         Assert.Fail("The account is not on the rail.");
     }
 
-    private static void AssertShowsNothing(ProfileModalViewModel vm)
+    private static void AssertShowsNothing(ProfileDialogViewModel vm)
     {
         Assert.False(vm.IsOpen);
         Assert.False(vm.IsEditing);

@@ -266,7 +266,7 @@ public sealed class PollCardTests
 
             Row(vm).ShareCommand.Execute(null);
 
-            Assert.False(vm.MessageTimeline.ShareModal.IsOpen);
+            Assert.False(vm.MessageTimeline.ShareDialog.IsOpen);
         }
     }
 
@@ -319,7 +319,7 @@ public sealed class PollCardTests
             WorkspaceViewModel vm = host.Workspace;
             CreatePollDialogView dialog = new() { DataContext = vm };
             host.Window.Content = dialog;
-            vm.MessageComposer.PollModal.Open();
+            vm.MessageComposer.PollDialog.Open();
             host.Pump();
             TextBox[] boxes = [.. dialog.GetVisualDescendants().OfType<TextBox>()];
             boxes[0].Text = "Ăn gì?";
@@ -343,7 +343,7 @@ public sealed class PollCardTests
             Assert.True(sent.Anonymous);
             // The clock of the room is fixed; "in one day" is counted from it.
             Assert.Equal(s_now.AddDays(1), sent.ClosesAtUtc);
-            Assert.False(vm.MessageComposer.PollModal.IsOpen);
+            Assert.False(vm.MessageComposer.PollDialog.IsOpen);
         }).ConfigureAwait(true);
     }
 

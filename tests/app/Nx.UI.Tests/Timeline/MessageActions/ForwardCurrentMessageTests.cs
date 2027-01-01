@@ -620,7 +620,7 @@ public sealed class ForwardCurrentMessageTests
 
         public Action? AfterFirstSend { get; set; }
 
-        public ShareMessageModalViewModel Modal => this.Vm.MessageTimeline.ShareModal;
+        public ShareMessageDialogViewModel Modal => this.Vm.MessageTimeline.ShareDialog;
 
         public MessageEntryViewModel Entry
             => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == s_message);

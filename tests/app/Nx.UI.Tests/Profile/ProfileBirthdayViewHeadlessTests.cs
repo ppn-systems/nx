@@ -27,8 +27,8 @@ public sealed class ProfileBirthdayViewHeadlessTests
             async () =>
             {
                 ProfileServer server = new();
-                ProfileModalViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
-                ProfileModalView view = new() { DataContext = vm };
+                ProfileDialogViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
+                ProfileDialogView view = new() { DataContext = vm };
                 Window window = new() { Width = 600, Height = 800, Content = view, Styles = { new FluentTheme() } };
                 window.Show();
                 try

@@ -109,7 +109,7 @@ public sealed class FailureReasonDeliveryTests
             foreach (MessageFailureReason reason in reasons)
             {
                 (WorkspaceViewModel workspace, MessageEntryViewModel row) = await ProjectAsync(AppLocale.Vietnamese, state, reason, section).ConfigureAwait(true);
-                MessageDetailsModalViewModel details = workspace.MessageTimeline.MessageDetails;
+                MessageDetailsDialogViewModel details = workspace.MessageTimeline.MessageDetails;
 
                 details.Show(row.Message);
 
@@ -132,7 +132,7 @@ public sealed class FailureReasonDeliveryTests
     public async Task AMessageOfSomebodyElse_HasNoDeliveryState(WorkspaceSection section, MessageDeliveryState state)
     {
         (WorkspaceViewModel workspace, MessageEntryViewModel row) = await ProjectAsync(AppLocale.Vietnamese, state, MessageFailureReason.None, section, mine: false).ConfigureAwait(true);
-        MessageDetailsModalViewModel details = workspace.MessageTimeline.MessageDetails;
+        MessageDetailsDialogViewModel details = workspace.MessageTimeline.MessageDetails;
 
         details.Show(row.Message);
 
@@ -146,7 +146,7 @@ public sealed class FailureReasonDeliveryTests
     {
         (WorkspaceViewModel workspace, MessageEntryViewModel row) = await ProjectAsync(
             AppLocale.Vietnamese, MessageDeliveryState.Failed, MessageFailureReason.Throttled, mine: false).ConfigureAwait(true);
-        MessageDetailsModalViewModel details = workspace.MessageTimeline.MessageDetails;
+        MessageDetailsDialogViewModel details = workspace.MessageTimeline.MessageDetails;
 
         details.Show(row.Message);
 

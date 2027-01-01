@@ -124,7 +124,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             _loc,
             _sender.SendBodyAsync,
             this.InsertEmojiIntoComposer);
-        this.PollModal = new CreatePollModalViewModel(
+        this.PollDialog = new CreatePollDialogViewModel(
             _loc,
             time,
             this.BindPollSend);
@@ -140,7 +140,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             () => _omnichannel.ClearError(OmnichannelAction.QuickReplyDelete, Guid.Empty),
             status => _omnichannel.Fail(OmnichannelAction.QuickReplyDelete, Guid.Empty, status),
             this.PreviewQuickReply);
-        this.QuickBoardModal = new QuickBoardModalViewModel(
+        this.QuickBoardDialog = new QuickBoardDialogViewModel(
             _session,
             _loc,
             time,
@@ -150,7 +150,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             () => this.Panels.IsMobileToolsOpen = false,
             roomId => _room.Board.ReloadAsync(roomId),
             () => this.BindDialogSend(tellRefusal: false));
-        this.SendContactModal = new SendContactModalViewModel(
+        this.SendContactDialog = new SendContactDialogViewModel(
             _session,
             _loc,
             () => this.IsComposerVisible && this.OffersContactCard,
@@ -223,8 +223,8 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Tabbed Sticker &amp; Emoji picker controller for the composer.</summary>
     public ComposerEmojiPickerViewModel StickerEmojiPicker { get; }
 
-    /// <summary>Create Poll modal controller.</summary>
-    public CreatePollModalViewModel PollModal { get; }
+    /// <summary>Create Poll dialog controller.</summary>
+    public CreatePollDialogViewModel PollDialog { get; }
 
     /// <summary>Quick-reply library: toolbar flyout list, search and create/edit/delete editor.</summary>
     public QuickReplyLibraryViewModel QuickReplyLibrary { get; }
@@ -239,11 +239,11 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             && !this.Attachments.HasPendingAttachment
             && !this.IsSendBlocked;
 
-    /// <summary>Quick Reminder/Note composer-tool modal.</summary>
-    public QuickBoardModalViewModel QuickBoardModal { get; }
+    /// <summary>Quick Reminder/Note composer-tool dialog.</summary>
+    public QuickBoardDialogViewModel QuickBoardDialog { get; }
 
-    /// <summary>Send Contact Card composer-tool modal.</summary>
-    public SendContactModalViewModel SendContactModal { get; }
+    /// <summary>Send Contact Card composer-tool dialog.</summary>
+    public SendContactDialogViewModel SendContactDialog { get; }
 
     /// <summary>Composer input text.</summary>
     [ObservableProperty]
@@ -465,7 +465,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Stops the typing indicator and keeps the draft of the room that is about to be left.</summary>
     internal void LeaveActiveRoom()
     {
-        this.QuickBoardModal.Notice.Clear();
+        this.QuickBoardDialog.Notice.Clear();
         this.Typing.Stop();
         this.Drafts.SaveActive();
     }
@@ -596,9 +596,9 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             this.Typing.Stop();
             this.Panels.CloseAll();
-            this.PollModal.CloseCommand.Execute(null);
-            this.SendContactModal.CloseCommand.Execute(null);
-            this.QuickBoardModal.CloseCommand.Execute(null);
+            this.PollDialog.CloseCommand.Execute(null);
+            this.SendContactDialog.CloseCommand.Execute(null);
+            this.QuickBoardDialog.CloseCommand.Execute(null);
             this.ClipboardLink.SuggestedClipboardLink = string.Empty;
         }
     }
@@ -692,13 +692,13 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         if (!_room.IsOmnichannelRoom)
         {
             this.Panels.IsMobileToolsOpen = false;
-            this.PollModal.Open();
+            this.PollDialog.Open();
         }
         else if (this.ChannelPollRoom is { } group)
         {
             this.Panels.IsMobileToolsOpen = false;
             Guid roomId = group.RoomId;
-            this.PollModal.OpenForChannel(
+            this.PollDialog.OpenForChannel(
                 poll => _session.CreateChannelPollAsync(roomId, poll),
                 _loc.Get(ChannelPresentationTable.For(group.ExternalChannel).NameKey),
                 text => this.DialogSendRefused?.Invoke(text));

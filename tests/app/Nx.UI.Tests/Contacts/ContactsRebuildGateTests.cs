@@ -101,9 +101,9 @@ public sealed class ContactsRebuildGateTests
             Guid active = h.Vm.Room.ActiveRoomId;
             Assert.Contains(h.Vm.Contacts.Groups.JoinedGroups, g => g.RoomId == active);
             await h.Vm.HeaderEditOrProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(h.Vm.Room.EditRoomProfileModal.IsOpen);
-            h.Vm.Room.EditRoomProfileModal.Name = "Ten moi rat dac biet";
-            await h.Vm.Room.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(h.Vm.Room.EditRoomProfileDialog.IsOpen);
+            h.Vm.Room.EditRoomProfileDialog.Name = "Ten moi rat dac biet";
+            await h.Vm.Room.EditRoomProfileDialog.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(counter.Count >= 1);
             bool found = false;
             for (int i = 0; i < h.Vm.Contacts.Groups.JoinedGroups.Count; i++)

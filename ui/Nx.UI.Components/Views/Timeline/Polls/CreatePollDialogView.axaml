@@ -57,8 +57,8 @@
         </Style>
     </UserControl.Styles>
     <Border x:Name="PollBackdrop"
-            DataContext="{Binding MessageComposer.PollModal}"
-            x:DataType="composer:CreatePollModalViewModel"
+            DataContext="{Binding MessageComposer.PollDialog}"
+            x:DataType="composer:CreatePollDialogViewModel"
             IsVisible="{Binding IsOpen, FallbackValue=False}"
             Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" behaviors:DialogBehavior.Confirm="{Binding ConfirmCreateCommand}">
         <Border x:Name="PollCard"

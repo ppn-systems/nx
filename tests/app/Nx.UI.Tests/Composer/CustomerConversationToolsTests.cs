@@ -108,12 +108,12 @@ public sealed class CustomerConversationToolsTests
             Assert.True(composer.OffersPollTool);
 
             composer.OpenCreatePollCommand.Execute(null);
-            Assert.True(composer.PollModal.IsOpen);
-            Assert.True(composer.PollModal.IsChannel);
-            composer.PollModal.Question = "Ăn gì?";
-            composer.PollModal.Options[0].Text = "Phở";
-            composer.PollModal.Options[1].Text = "Bún";
-            await composer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(composer.PollDialog.IsOpen);
+            Assert.True(composer.PollDialog.IsChannel);
+            composer.PollDialog.Question = "Ăn gì?";
+            composer.PollDialog.Options[0].Text = "Phở";
+            composer.PollDialog.Options[1].Text = "Bún";
+            await composer.PollDialog.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1)
                 .CreateChannelPollAsync(ChannelVmFixture.Room, Arg.Is<NewChannelPoll>(static p => p.Question == "Ăn gì?" && p.Options.Count == 2), Arg.Any<CancellationToken>())
@@ -124,9 +124,9 @@ public sealed class CustomerConversationToolsTests
     private static async Task OpenAllAsync(MessageComposerViewModel composer)
     {
         composer.OpenCreatePollCommand.Execute(null);
-        composer.QuickBoardModal.OpenReminderCommand.Execute(null);
-        composer.QuickBoardModal.OpenNoteCommand.Execute(null);
-        await composer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+        composer.QuickBoardDialog.OpenReminderCommand.Execute(null);
+        composer.QuickBoardDialog.OpenNoteCommand.Execute(null);
+        await composer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
     }
 
     [Fact]
@@ -140,18 +140,18 @@ public sealed class CustomerConversationToolsTests
 
             await OpenAllAsync(composer).ConfigureAwait(true);
 
-            Assert.False(composer.PollModal.IsOpen);
-            Assert.False(composer.QuickBoardModal.IsOpen);
-            Assert.False(composer.SendContactModal.IsOpen);
+            Assert.False(composer.PollDialog.IsOpen);
+            Assert.False(composer.QuickBoardDialog.IsOpen);
+            Assert.False(composer.SendContactDialog.IsOpen);
             _ = await session.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
 
             composer.SetInternalNoteModeCommand.Execute(null);
             await OpenAllAsync(composer).ConfigureAwait(true);
 
-            Assert.False(composer.PollModal.IsOpen);
-            Assert.False(composer.QuickBoardModal.IsOpen);
-            Assert.True(composer.SendContactModal.IsOpen);
-            await composer.SendContactModal.Candidates.Single().StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.False(composer.PollDialog.IsOpen);
+            Assert.False(composer.QuickBoardDialog.IsOpen);
+            Assert.True(composer.SendContactDialog.IsOpen);
+            await composer.SendContactDialog.Candidates.Single().StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             object?[] sent = Assert.Single(
                 session.ReceivedCalls(),
@@ -171,14 +171,14 @@ public sealed class CustomerConversationToolsTests
             MessageComposerViewModel composer = vm.MessageComposer;
 
             composer.OpenCreatePollCommand.Execute(null);
-            Assert.True(composer.PollModal.IsOpen);
-            composer.QuickBoardModal.OpenReminderCommand.Execute(null);
-            Assert.True(composer.QuickBoardModal.IsOpen);
-            composer.QuickBoardModal.CloseCommand.Execute(null);
-            composer.QuickBoardModal.OpenNoteCommand.Execute(null);
-            Assert.True(composer.QuickBoardModal.IsOpen);
-            await composer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(composer.SendContactModal.IsOpen);
+            Assert.True(composer.PollDialog.IsOpen);
+            composer.QuickBoardDialog.OpenReminderCommand.Execute(null);
+            Assert.True(composer.QuickBoardDialog.IsOpen);
+            composer.QuickBoardDialog.CloseCommand.Execute(null);
+            composer.QuickBoardDialog.OpenNoteCommand.Execute(null);
+            Assert.True(composer.QuickBoardDialog.IsOpen);
+            await composer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(composer.SendContactDialog.IsOpen);
         }
     }
 

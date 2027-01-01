@@ -246,7 +246,7 @@
                                     </StackPanel>
                                 </Button>
 
-                                <!-- Settings Modal -->
+                                <!-- Settings Dialog -->
                                 <Button Command="{Binding OpenSettingsSectionCommand}"
                                         CommandParameter="{x:Static core:SettingsSection.General}"
                                         HorizontalAlignment="Stretch"

@@ -248,7 +248,7 @@ public sealed class SaveFailureTests
     {
         List<ConversationRoomItem> applied = [];
         FakeActiveRoomContext room = NewContext();
-        MuteConversationModalViewModel vm = new(FailingSession(timesOut), new LocalizationService(), new FakeTimeProvider(), room, room.Find, applied.Add);
+        MuteConversationDialogViewModel vm = new(FailingSession(timesOut), new LocalizationService(), new FakeTimeProvider(), room, room.Find, applied.Add);
         await vm.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         await vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -264,7 +264,7 @@ public sealed class SaveFailureTests
     public async Task RoomProfile_ThatIsNotSaved_KeepsTheDialogOpen(bool timesOut)
     {
         int applied = 0;
-        EditRoomProfileModalViewModel vm = new(
+        EditRoomProfileDialogViewModel vm = new(
             FailingSession(timesOut),
             new LocalizationService(),
             NewContext().Find,
@@ -344,7 +344,7 @@ public sealed class SaveFailureTests
 
         public int Reloads { get; private set; }
 
-        public CreateGroupModalViewModel Vm { get; }
+        public CreateGroupDialogViewModel Vm { get; }
 
         public GroupHarness()
         {
@@ -352,7 +352,7 @@ public sealed class SaveFailureTests
             _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewRoom()));
             _ = this.Session.Account.Returns(new FakeWorkspaceSession().Account);
-            this.Vm = new CreateGroupModalViewModel(
+            this.Vm = new CreateGroupDialogViewModel(
                 this.Session,
                 new LocalizationService(),
                 static () => s_self,
@@ -459,7 +459,7 @@ public sealed class SaveFailureTests
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
         _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(answer.Task);
-        EditRoomProfileModalViewModel profile = new(session, new LocalizationService(), room.Find, static _ => Task.FromResult<PickedMediaFile?>(null), static (_, _) => { });
+        EditRoomProfileDialogViewModel profile = new(session, new LocalizationService(), room.Find, static _ => Task.FromResult<PickedMediaFile?>(null), static (_, _) => { });
         profile.Open(NewRoom(), null, "T", 0);
         Task second = profile.SaveCommand.ExecuteAsync(null);
         profile.CloseCommand.Execute(null);
@@ -625,13 +625,13 @@ public sealed class SaveFailureTests
         Assert.True(condition());
     }
 
-    private static async Task<ProfileModalViewModel> OpenProfileAsync(Func<Guid, Task> startChat, Func<Guid, Task<OpStatus>> addFriend)
+    private static async Task<ProfileDialogViewModel> OpenProfileAsync(Func<Guid, Task> startChat, Func<Guid, Task<OpStatus>> addFriend)
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         Guid colleague = Guid.CreateVersion7();
         _ = session.GetMemberProfileAsync(colleague, Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, new MemberProfileModel { MemberId = colleague, DisplayName = "Anna" }));
-        ProfileModalViewModel vm = new(
+        ProfileDialogViewModel vm = new(
             new LocalizationService(),
             new FakeFilePickerService(),
             () => session,
@@ -649,7 +649,7 @@ public sealed class SaveFailureTests
     public async Task Profile_WhoseChatDoesNotOpen_StaysOpen(bool timesOut)
     {
         Exception failure = timesOut ? new TimeoutException() : new InvalidOperationException("refused");
-        ProfileModalViewModel vm = await OpenProfileAsync(_ => Task.FromException(failure), static _ => Task.FromResult(OpStatus.Ok)).ConfigureAwait(true);
+        ProfileDialogViewModel vm = await OpenProfileAsync(_ => Task.FromException(failure), static _ => Task.FromResult(OpStatus.Ok)).ConfigureAwait(true);
 
         await vm.Actions.SendMessageToMemberCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -662,7 +662,7 @@ public sealed class SaveFailureTests
     [InlineData(true)]
     public async Task Profile_FriendRequestThatFails_IsNotShownAsSent(bool timesOut)
     {
-        ProfileModalViewModel vm = await OpenProfileAsync(
+        ProfileDialogViewModel vm = await OpenProfileAsync(
             static _ => Task.CompletedTask,
             _ => timesOut ? Task.FromException<OpStatus>(new TimeoutException()) : Task.FromResult(OpStatus.Forbidden)).ConfigureAwait(true);
 

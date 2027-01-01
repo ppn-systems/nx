@@ -41,15 +41,15 @@ public sealed class WorkspaceModalWiringTests
 
             await vm.HeaderEditOrProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.True(vm.Room.EditRoomProfileModal.IsOpen);
-            Assert.Equal(channel.Title, vm.Room.EditRoomProfileModal.Name);
-            Assert.Equal(vm.Room.ActiveRoomInitials, vm.Room.EditRoomProfileModal.Initials);
-            Assert.Equal(vm.Room.ActiveRoomColorIndex, vm.Room.EditRoomProfileModal.ColorIndex);
+            Assert.True(vm.Room.EditRoomProfileDialog.IsOpen);
+            Assert.Equal(channel.Title, vm.Room.EditRoomProfileDialog.Name);
+            Assert.Equal(vm.Room.ActiveRoomInitials, vm.Room.EditRoomProfileDialog.Initials);
+            Assert.Equal(vm.Room.ActiveRoomColorIndex, vm.Room.EditRoomProfileDialog.ColorIndex);
 
-            vm.Room.EditRoomProfileModal.Name = "Đội Phát Triển";
-            await vm.Room.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            vm.Room.EditRoomProfileDialog.Name = "Đội Phát Triển";
+            await vm.Room.EditRoomProfileDialog.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.False(vm.Room.EditRoomProfileModal.IsOpen);
+            Assert.False(vm.Room.EditRoomProfileDialog.IsOpen);
             Assert.Equal("Đội Phát Triển", vm.Room.ActiveRoomTitle);
             Assert.Equal(VietnameseTextFolder.ExtractInitials("Đội Phát Triển"), vm.Room.ActiveRoomInitials);
             // The sidebar refreshes items in place (RefreshConversationList keeps Title of an unchanged sequence),
@@ -69,14 +69,14 @@ public sealed class WorkspaceModalWiringTests
             Assert.NotNull(direct);
             await vm.SelectRoomAsync(channel.RoomId).ConfigureAwait(true);
             await vm.HeaderEditOrProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
-            vm.Room.EditRoomProfileModal.Name = "Đội Phát Triển";
+            vm.Room.EditRoomProfileDialog.Name = "Đội Phát Triển";
 
             await vm.SelectRoomAsync(direct.RoomId).ConfigureAwait(true);
             string title = vm.Room.ActiveRoomTitle;
-            Assert.True(vm.Room.EditRoomProfileModal.IsOpen);
-            await vm.Room.EditRoomProfileModal.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(vm.Room.EditRoomProfileDialog.IsOpen);
+            await vm.Room.EditRoomProfileDialog.SaveCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.False(vm.Room.EditRoomProfileModal.IsOpen);
+            Assert.False(vm.Room.EditRoomProfileDialog.IsOpen);
             Assert.Equal(direct.RoomId, vm.Room.ActiveRoomId);
             Assert.Equal(title, vm.Room.ActiveRoomTitle);
             await vm.SelectRoomAsync(channel.RoomId).ConfigureAwait(true);
@@ -89,14 +89,14 @@ public sealed class WorkspaceModalWiringTests
     {
         await RunAsync(s_now, async (vm, _, _) =>
         {
-            await vm.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(vm.NewDirectChatModal.IsOpen);
-            Assert.NotEmpty(vm.NewDirectChatModal.Colleagues);
+            await vm.NewDirectChatDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(vm.NewDirectChatDialog.IsOpen);
+            Assert.NotEmpty(vm.NewDirectChatDialog.Colleagues);
 
-            DirectoryMemberItemViewModel colleague = vm.NewDirectChatModal.Colleagues[0];
+            DirectoryMemberItemViewModel colleague = vm.NewDirectChatDialog.Colleagues[0];
             await colleague.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.False(vm.NewDirectChatModal.IsOpen);
+            Assert.False(vm.NewDirectChatDialog.IsOpen);
             Assert.NotEqual(Guid.Empty, vm.Room.ActiveRoomId);
             Assert.Contains(vm.ConversationList.Conversations, c => c.RoomId == vm.Room.ActiveRoomId && c.Kind == ConversationKind.Direct);
         }).ConfigureAwait(true);
@@ -113,7 +113,7 @@ public sealed class WorkspaceModalWiringTests
 
             await vm.CreateGroupWithPeerCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            Assert.True(vm.CreateGroupModal.IsOpen);
+            Assert.True(vm.CreateGroupDialog.IsOpen);
             Guid peerMemberId = Guid.Empty;
             foreach (ConversationRoomItem room in await session.LoadRoomsAsync().ConfigureAwait(true))
             {
@@ -125,11 +125,11 @@ public sealed class WorkspaceModalWiringTests
 
             Assert.NotEqual(Guid.Empty, peerMemberId);
             AddMemberCandidateViewModel? peer = null;
-            for (int i = 0; i < vm.CreateGroupModal.Candidates.Count; i++)
+            for (int i = 0; i < vm.CreateGroupDialog.Candidates.Count; i++)
             {
-                if (vm.CreateGroupModal.Candidates[i].MemberId == peerMemberId)
+                if (vm.CreateGroupDialog.Candidates[i].MemberId == peerMemberId)
                 {
-                    peer = vm.CreateGroupModal.Candidates[i];
+                    peer = vm.CreateGroupDialog.Candidates[i];
                 }
             }
 

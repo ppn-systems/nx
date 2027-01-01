@@ -109,13 +109,13 @@ public sealed class BrowseGroupsHeadlessTests
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
         _ = session.Account.Returns(fake.Account);
         WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), time);
-        await workspace.BrowseGroupsModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-        workspace.BrowseGroupsModal.SearchQuery = "club";
+        await workspace.BrowseGroupsDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+        workspace.BrowseGroupsDialog.SearchQuery = "club";
         session.ClearReceivedCalls();
 
         await workspace.DisposeAsync().ConfigureAwait(true);
         time.Advance(MemberSearch.Debounce);
-        await workspace.BrowseGroupsModal.Settled.ConfigureAwait(true);
+        await workspace.BrowseGroupsDialog.Settled.ConfigureAwait(true);
 
         _ = await session.DidNotReceive().ListPublicChannelsAsync(Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
@@ -132,13 +132,13 @@ public sealed class BrowseGroupsHeadlessTests
                 await using (shell.ConfigureAwait(true))
                 {
                     WorkspaceViewModel workspace = shell.ActiveWorkspace!;
-                    await workspace.BrowseGroupsModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                    await workspace.BrowseGroupsDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                    await workspace.BrowseGroupsModal.SelectCommand
-                        .ExecuteAsync(workspace.BrowseGroupsModal.Groups.Single(g => g.RoomId == s_club))
+                    await workspace.BrowseGroupsDialog.SelectCommand
+                        .ExecuteAsync(workspace.BrowseGroupsDialog.Groups.Single(g => g.RoomId == s_club))
                         .ConfigureAwait(true);
 
-                    Assert.False(workspace.BrowseGroupsModal.IsOpen);
+                    Assert.False(workspace.BrowseGroupsDialog.IsOpen);
                     Assert.Equal(s_club, workspace.Room.ActiveRoomId);
                 }
 

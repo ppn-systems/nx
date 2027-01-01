@@ -10,7 +10,7 @@ using Nx.UI.Core.Text.Search;
 namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
 /// <summary>
-/// Candidate organization colleague row inside the Add Members modal.
+/// Candidate organization colleague row inside the Add Members dialog.
 /// </summary>
 public sealed partial class AddMemberCandidateViewModel : ObservableObject
 {

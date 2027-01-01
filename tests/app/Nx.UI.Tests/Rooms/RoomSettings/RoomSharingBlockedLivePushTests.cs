@@ -72,10 +72,10 @@ public sealed class RoomSharingBlockedLivePushTests
             await using (vm.ConfigureAwait(true))
             {
                 await vm.InitializeAsync().ConfigureAwait(true);
-                await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                vm.CreateGroupModal.Candidates[0].IsSelected = true;
-                vm.CreateGroupModal.Name = "Nhóm kiểm thử";
-                await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                await vm.CreateGroupDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.CreateGroupDialog.Candidates[0].IsSelected = true;
+                vm.CreateGroupDialog.Name = "Nhóm kiểm thử";
+                await vm.CreateGroupDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.NotNull(vm.ConversationList.SelectedConversation);
 
                 // The caller is not a room moderator; only the organization flag can enable the toggle.

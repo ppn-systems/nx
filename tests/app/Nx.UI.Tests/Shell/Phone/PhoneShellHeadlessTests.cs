@@ -218,12 +218,12 @@ public sealed class PhoneShellHeadlessTests
             Measure(s, s.Named<Border>("SignOutQuestion"), "sign out", faults);
             s.Shell.CancelSignOutCommand.Execute(null);
 
-            s.Vm.CreateGroupModal.IsOpen = true;
+            s.Vm.CreateGroupDialog.IsOpen = true;
             s.Pump();
             Measure(s, s.View.GetVisualDescendants().OfType<CreateGroupDialogView>().Single(), "group", faults);
-            s.Vm.CreateGroupModal.IsOpen = false;
+            s.Vm.CreateGroupDialog.IsOpen = false;
 
-            _ = s.Vm.NewDirectChatModal.OpenCommand.ExecuteAsync(null);
+            _ = s.Vm.NewDirectChatDialog.OpenCommand.ExecuteAsync(null);
             s.Pump();
             Measure(s, s.View.GetVisualDescendants().OfType<NewDirectChatDialogView>().Single(), "new chat", faults);
 
@@ -316,7 +316,7 @@ public sealed class PhoneShellHeadlessTests
     }
 
     private static Control Modal(PhoneKeyboardScene s)
-        => s.View.GetVisualDescendants().OfType<SettingsModalView>().Single();
+        => s.View.GetVisualDescendants().OfType<SettingsDialogView>().Single();
 
     private static void Measure(PhoneKeyboardScene s, Visual root, string screen, List<string> faults)
     {

@@ -60,17 +60,17 @@ public sealed class CustomerConversationToolsHeadlessTests
                         host.Pump();
                         if (compact)
                         {
-                            Assert.Equal(roomTools, Tile(host, composer.QuickBoardModal.OpenReminderCommand).IsEffectivelyVisible);
+                            Assert.Equal(roomTools, Tile(host, composer.QuickBoardDialog.OpenReminderCommand).IsEffectivelyVisible);
                             Assert.Equal(roomTools, Tile(host, composer.OpenCreatePollCommand).IsEffectivelyVisible);
-                            Assert.Equal(roomTools, Tile(host, composer.QuickBoardModal.OpenNoteCommand).IsEffectivelyVisible);
-                            Assert.Equal(contactCard, Tile(host, composer.SendContactModal.OpenCommand).IsEffectivelyVisible);
+                            Assert.Equal(roomTools, Tile(host, composer.QuickBoardDialog.OpenNoteCommand).IsEffectivelyVisible);
+                            Assert.Equal(contactCard, Tile(host, composer.SendContactDialog.OpenCommand).IsEffectivelyVisible);
                         }
                         else
                         {
                             Button[] toolbar = [.. host.View.GetVisualDescendants().OfType<ComposerToolbarView>().Single()
                                 .GetVisualDescendants().OfType<Button>()];
                             Assert.Equal(roomTools, toolbar.Single(b => AutomationProperties.GetName(b) == vm.L.ComposerMoreToolsTooltip).IsEffectivelyVisible);
-                            Assert.Equal(contactCard, toolbar.Single(b => ReferenceEquals(b.Command, composer.SendContactModal.OpenCommand)).IsEffectivelyVisible);
+                            Assert.Equal(contactCard, toolbar.Single(b => ReferenceEquals(b.Command, composer.SendContactDialog.OpenCommand)).IsEffectivelyVisible);
                         }
                     }
 

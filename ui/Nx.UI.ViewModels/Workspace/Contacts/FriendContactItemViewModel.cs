@@ -74,7 +74,7 @@ public sealed partial class FriendContactItemViewModel : ContactListRowViewModel
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task OpenChatAsync() => _onOpenChat(this.MemberId);
 
-    /// <summary>Opens this friend's profile modal.</summary>
+    /// <summary>Opens this friend's profile dialog.</summary>
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task ViewProfileAsync() => _onViewProfile(this.MemberId);
 

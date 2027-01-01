@@ -50,12 +50,12 @@ public sealed class ForwardAttachmentTests
             // Timeline Share button path.
             h.Entry(1).ShareCommand!.Execute(null);
             h.Select(s_roomB);
-            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            // Media-panel context-menu path ends in the same modal.
+            // Media-panel context-menu path ends in the same dialog.
             h.Vm.MessageTimeline.SharedMedia.Files.First().ForwardCommand.Execute(null);
             h.Select(s_roomB);
-            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.Received(2).ForwardAttachmentMessageAsync(
                 s_roomB, Arg.Any<Guid>(), Arg.Is<ChatAttachmentPreview>(a => a.ObjectId == s_fileObject), Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -72,7 +72,7 @@ public sealed class ForwardAttachmentTests
         {
             h.Entry(1).ShareCommand!.Execute(null);
             h.Select(s_roomB);
-            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.Received(1).ForwardAttachmentMessageAsync(
                 s_roomB, Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), "see this", Arg.Any<CancellationToken>());
@@ -88,16 +88,16 @@ public sealed class ForwardAttachmentTests
         await using (h.Vm.ConfigureAwait(true))
         {
             h.Entry(1).ShareCommand!.Execute(null);
-            ShareTargetItemViewModel? omni = h.Vm.MessageTimeline.ShareModal.FilteredTargets.FirstOrDefault(t => t.RoomId == s_roomOmni);
+            ShareTargetItemViewModel? omni = h.Vm.MessageTimeline.ShareDialog.FilteredTargets.FirstOrDefault(t => t.RoomId == s_roomOmni);
             if (omni is null)
             {
-                // The modal never offers an omnichannel destination: nothing can be forwarded there at all.
-                Assert.DoesNotContain(h.Vm.MessageTimeline.ShareModal.FilteredTargets, t => t.RoomId == s_roomOmni);
+                // The dialog never offers an omnichannel destination: nothing can be forwarded there at all.
+                Assert.DoesNotContain(h.Vm.MessageTimeline.ShareDialog.FilteredTargets, t => t.RoomId == s_roomOmni);
                 return;
             }
 
             omni.IsSelected = true;
-            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.DidNotReceive().ForwardAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -112,10 +112,10 @@ public sealed class ForwardAttachmentTests
         Harness h = await Harness.CreateAsync(blocked: true).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.MessageTimeline.ShareModal.Open(h.Message(1), [.. h.Rooms], []);
+            h.Vm.MessageTimeline.ShareDialog.Open(h.Message(1), [.. h.Rooms], []);
             h.Select(s_roomB);
 
-            await h.Vm.MessageTimeline.ShareModal.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = h.Session.DidNotReceive().ForwardAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<ChatAttachmentPreview>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
@@ -175,7 +175,7 @@ public sealed class ForwardAttachmentTests
         }
 
         public void Select(Guid roomId)
-            => this.Vm.MessageTimeline.ShareModal.FilteredTargets.First(t => t.RoomId == roomId).IsSelected = true;
+            => this.Vm.MessageTimeline.ShareDialog.FilteredTargets.First(t => t.RoomId == roomId).IsSelected = true;
 
         public static async Task<Harness> CreateAsync(bool blocked)
         {

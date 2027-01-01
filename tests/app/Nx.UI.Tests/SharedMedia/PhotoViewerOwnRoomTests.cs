@@ -101,8 +101,8 @@ public sealed class PhotoViewerOwnRoomTests
 
         Viewer(vm).SharePhotoCommand.Execute(null);
 
-        Assert.True(vm.MessageTimeline.ShareModal.IsOpen);
-        Assert.Contains("first picture", vm.MessageTimeline.ShareModal.SourcePreviewText, StringComparison.Ordinal);
+        Assert.True(vm.MessageTimeline.ShareDialog.IsOpen);
+        Assert.Contains("first picture", vm.MessageTimeline.ShareDialog.SourcePreviewText, StringComparison.Ordinal);
     }
 
     [SingleThreadFact]
@@ -229,7 +229,7 @@ public sealed class PhotoViewerOwnRoomTests
 
         Viewer(vm).SharePhotoCommand.Execute(null);
 
-        Assert.False(vm.MessageTimeline.ShareModal.IsOpen);
+        Assert.False(vm.MessageTimeline.ShareDialog.IsOpen);
         Assert.Equal(new LocalizationService().AttachmentUnavailableNotice, Viewer(vm).Notice.Text);
     }
 

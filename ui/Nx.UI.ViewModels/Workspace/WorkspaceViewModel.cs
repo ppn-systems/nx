@@ -389,9 +389,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.ManagementSaved += updated => _refresher!.ApplyRoomManagementSaved(updated);
         this.Room.HistoryCleared += room => _refresher!.ApplyRoomHistoryCleared(room);
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
-        this.CreateGroupModal = new CreateGroupModalViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync(), _time);
-        this.BrowseGroupsModal = new BrowseGroupsModalViewModel(_session, _loc, _ => _loader!.ReloadFromPushAsync(), this.OpenBrowsedGroupAsync, _time);
-        this.NewDirectChatModal = new NewDirectChatModalViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatModal!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync(), _time);
+        this.CreateGroupDialog = new CreateGroupDialogViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync(), _time);
+        this.BrowseGroupsDialog = new BrowseGroupsDialogViewModel(_session, _loc, _ => _loader!.ReloadFromPushAsync(), this.OpenBrowsedGroupAsync, _time);
+        this.NewDirectChatDialog = new NewDirectChatDialogViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatDialog!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync(), _time);
         this.ForwardLateNotices();
         _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice, this.CustomerInfo);
         _opener = new RoomOpener(_session, _cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.CustomerInfo, this.ConversationList);
@@ -423,7 +423,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _opener,
             _closer,
             this.Room.RoomActions,
-            () => this.NewDirectChatModal.IsOpen = false);
+            () => this.NewDirectChatDialog.IsOpen = false);
         this.WireDangerConfirmation();
         this.WireOversee();
         _roomEvents = new RoomSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, _closer, _contactConversations);
@@ -529,14 +529,14 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     /// <summary>Agent receive status of the signed-in member and the supervisor team view.</summary>
     public AgentAvailabilityViewModel AgentAvailability => field ??= new(_session, _dispatcher);
 
-    /// <summary>Create Group modal: invite-only group with selected colleagues and optional avatar.</summary>
-    public CreateGroupModalViewModel CreateGroupModal { get; }
+    /// <summary>Create Group dialog: invite-only group with selected colleagues and optional avatar.</summary>
+    public CreateGroupDialogViewModel CreateGroupDialog { get; }
 
     /// <summary>Finds and joins public groups.</summary>
-    public BrowseGroupsModalViewModel BrowseGroupsModal { get; }
+    public BrowseGroupsDialogViewModel BrowseGroupsDialog { get; }
 
     /// <summary>New 1-1 Direct Chat colleague picker with friend-request actions.</summary>
-    public NewDirectChatModalViewModel NewDirectChatModal { get; }
+    public NewDirectChatDialogViewModel NewDirectChatDialog { get; }
 
     /// <summary>Intra-organization Contacts, Joined Groups, Friend Requests &amp; Group Invitations controller.</summary>
     public ContactsViewModel Contacts { get; }
@@ -636,7 +636,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Announcements.Dispose();
         this.DeviceSessions.Dispose();
         this.Contacts.Close();
-        this.BrowseGroupsModal.CloseCommand.Execute(null);
+        this.BrowseGroupsDialog.CloseCommand.Execute(null);
         // A search still pending or running must not ask the server, or show anything, after sign-out.
         this.ConversationList.MessageSearch.Reset();
         this.MessageTimeline.InChatSearch.Reset();
@@ -801,13 +801,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         [
             this.Room.RoomActions.Confirmation.Notice,
             this.Room.RoomMembers.Notice,
-            this.Room.AddMembersModal.Notice,
+            this.Room.AddMembersDialog.Notice,
             this.Room.Board.Notice,
             this.Room.QuickLabels.Notice,
             this.Room.Relationship.Notice,
-            this.MessageComposer.QuickBoardModal.Notice,
-            this.NewDirectChatModal.Notice,
-            this.BrowseGroupsModal.Notice,
+            this.MessageComposer.QuickBoardDialog.Notice,
+            this.NewDirectChatDialog.Notice,
+            this.BrowseGroupsDialog.Notice,
             this.ConversationList.Notice,
             this.ConversationList.Labels.FormNotice,
             this.ConversationList.Labels.ListNotice,
@@ -866,7 +866,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.ConversationList.MarkContactsInputsApplied();
         this.RefreshConversationList();
         this.Room.Relationship.Refresh();
-        this.NewDirectChatModal.Refresh();
+        this.NewDirectChatDialog.Refresh();
     }
 
     [RelayCommand]
@@ -931,7 +931,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
         if (this.Room.CanEditActiveRoomInfo)
         {
-            this.Room.EditRoomProfileModal.Open(room, this.Room.ActiveRoomAvatarBytes, this.Room.ActiveRoomInitials, this.Room.ActiveRoomColorIndex);
+            this.Room.EditRoomProfileDialog.Open(room, this.Room.ActiveRoomAvatarBytes, this.Room.ActiveRoomInitials, this.Room.ActiveRoomColorIndex);
         }
     }
 
@@ -950,7 +950,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private Task CreateGroupWithPeerAsync()
     {
         Guid? peer = _cache.FindRoom(this.Room.ActiveRoomId) is { PeerMemberId: Guid peerId } && peerId != Guid.Empty ? peerId : null;
-        return this.CreateGroupModal.OpenWithPreselectedAsync(peer, CancellationToken.None);
+        return this.CreateGroupDialog.OpenWithPreselectedAsync(peer, CancellationToken.None);
     }
 
     /// <summary>Updates compact-layout mode and resets mobile-only overlays when returning to desktop width.</summary>
