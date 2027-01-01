@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.Routing;
@@ -325,7 +326,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
         Assert.All(foreign, static r => Assert.Empty(r.TargetMemberDisplayName));
         PostgresAuditLogReader superuser = new(_adminDataSource!);
         Assert.All(
-            await superuser.ListAuditLogAsync(other, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true),
+            await superuser.ListAuditEntriesAsync(other, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true),
             static r => Assert.Empty(r.TargetMemberDisplayName));
     }
 
@@ -393,7 +394,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
     private async Task<AuditLogListItem[]> RowsAsync(OrganizationId organization)
     {
         IReadOnlyList<AuditLogListItem> rows = await _audit
-            .ListAuditLogAsync(organization, new AuditLogQuery { Limit = 50 })
+            .ListAuditEntriesAsync(organization, new AuditLogQuery { Limit = 50 })
             .ConfigureAwait(false);
         return [.. rows.Reverse()];
     }

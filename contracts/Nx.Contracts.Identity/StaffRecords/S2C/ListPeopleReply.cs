@@ -6,6 +6,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Paging;
 using Nx.Contracts.Identity.Members;
 
 namespace Nx.Contracts.Identity.StaffRecords.S2C;
@@ -14,7 +15,7 @@ namespace Nx.Contracts.Identity.StaffRecords.S2C;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListPeopleReply : PacketBase<ListPeopleReply>, IPacketStaticOpcode
+public sealed partial class ListPeopleReply : PacketBase<ListPeopleReply>, IPacketStaticOpcode, IPagedReply
 {
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.ListPeopleReply;
@@ -50,4 +51,19 @@ public sealed partial class ListPeopleReply : PacketBase<ListPeopleReply>, IPack
     /// <summary>Cursor of the next page.</summary>
     [SerializeOrder(7)]
     public Guid NextAccountId { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(8)]
+    public int Total { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(9)]
+    public bool TotalIsMore { get; set; }
+
+    /// <summary>
+    /// On numbered pages, the departments of the records the caller may read, the most used first; at most 200. Empty by cursor
+    /// and for a caller who reads accounts only.
+    /// </summary>
+    [SerializeOrder(10)]
+    public string[] Departments { get; set; } = [];
 }

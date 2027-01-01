@@ -3,12 +3,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Identity.Audit;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 
@@ -30,7 +32,7 @@ public sealed class PostgresAuditLogReader : IAuditLogReader
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<AuditLogListItem>> ListAuditLogAsync(
+    public async Task<AuditLogPage> ListAuditLogAsync(
         OrganizationId organizationId,
         AuditLogQuery query,
         CancellationToken ct = default)
@@ -38,28 +40,26 @@ public sealed class PostgresAuditLogReader : IAuditLogReader
         ArgumentNullException.ThrowIfNull(query);
 
         int clampedLimit = Math.Clamp(query.Limit, 1, 101);
-        OrganizationDbSession db = await OrganizationDbSession.OpenDeferredAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        short[] actions = [.. query.Actions.Select(static action => (short)action)];
+        OrganizationDbSession db = await OrganizationDbSession.OpenReadAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            NpgsqlBatchCommand first = db.CreateFirstCommand(AuditLogSql.ListAuditLog);
-            _ = first.Parameters.AddWithValue(organizationId.Value);
-            _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.ActorMemberId is { } actor ? actor.Value : DBNull.Value });
-            _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = (short)query.Action });
-            _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.TargetMemberId is { } target ? target.Value : DBNull.Value });
-            _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = query.FromUtc is { } from ? from.UtcDateTime : DBNull.Value });
-            _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = query.ToUtc is { } to ? to.UtcDateTime : DBNull.Value });
-            _ = first.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.BeforeId is { } before ? before : DBNull.Value });
-            _ = first.Parameters.AddWithValue(clampedLimit);
-            _ = first.Parameters.AddWithValue((short)AuditTargetKind.Role);
-            _ = first.Parameters.AddWithValue((short)AuditTargetKind.OrganizationUnit);
-            _ = first.Parameters.AddWithValue((short)AuditTargetKind.Tag);
-            _ = first.Parameters.AddWithValue((short)AuditTargetKind.QuickReply);
-            _ = first.Parameters.AddWithValue(query.ShowStaffRecords);
-            _ = first.Parameters.AddWithValue((short)AuditTargetKind.StaffRecord);
-            _ = first.Parameters.AddWithValue((short)AuditAction.StaffRecordChanged);
-            _ = first.Parameters.AddWithValue(query.ShowFileLibrary);
+            NpgsqlBatchCommand rows = db.CreateFirstCommand(query.AfterId is null ? AuditLogSql.ListAuditLog : AuditLogSql.ListAuditLogNewer);
+            AddFilters(rows.Parameters, organizationId, query, actions);
+            _ = rows.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = (query.AfterId ?? query.BeforeId) is { } cursor ? cursor : DBNull.Value });
+            _ = rows.Parameters.AddWithValue(clampedLimit);
+            _ = rows.Parameters.AddWithValue((short)AuditTargetKind.Role);
+            _ = rows.Parameters.AddWithValue((short)AuditTargetKind.OrganizationUnit);
+            _ = rows.Parameters.AddWithValue((short)AuditTargetKind.Tag);
+            _ = rows.Parameters.AddWithValue((short)AuditTargetKind.QuickReply);
+            _ = rows.Parameters.AddWithValue((short)AuditTargetKind.StaffRecord);
+
+            NpgsqlBatchCommand count = db.AddToFirstBatch(AuditLogSql.CountAuditLog);
+            AddFilters(count.Parameters, organizationId, query, actions);
+            _ = count.Parameters.AddWithValue((long)query.CountCap + 1);
 
             List<AuditLogListItem> items = [];
+            long counted = 0;
             NpgsqlDataReader reader = await db.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -67,9 +67,33 @@ public sealed class PostgresAuditLogReader : IAuditLogReader
                 {
                     items.Add(await IdentityDataReaderMapper.ReadAuditLogListItemAsync(reader, ct).ConfigureAwait(false));
                 }
+
+                if (await reader.NextResultAsync(ct).ConfigureAwait(false) && await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    counted = reader.GetInt64(0);
+                }
             }
 
-            return items;
+            if (query.AfterId is not null)
+            {
+                items.Reverse();
+            }
+
+            return new AuditLogPage(items, PageTotal.Of(counted, query.CountCap));
         }
+    }
+
+    // $1 to $9 of both statements.
+    private static void AddFilters(NpgsqlParameterCollection parameters, OrganizationId organizationId, AuditLogQuery query, short[] actions)
+    {
+        _ = parameters.AddWithValue(organizationId.Value);
+        _ = parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.ActorMemberId is { } actor ? actor.Value : DBNull.Value });
+        _ = parameters.AddWithValue(actions);
+        _ = parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = query.TargetMemberId is { } target ? target.Value : DBNull.Value });
+        _ = parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = query.FromUtc is { } from ? from.UtcDateTime : DBNull.Value });
+        _ = parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = query.ToUtc is { } to ? to.UtcDateTime : DBNull.Value });
+        _ = parameters.AddWithValue(query.ShowStaffRecords);
+        _ = parameters.AddWithValue((short)AuditAction.StaffRecordChanged);
+        _ = parameters.AddWithValue(query.ShowFileLibrary);
     }
 }

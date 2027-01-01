@@ -1,22 +1,23 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Diagnostics.CodeAnalysis;
+using System;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
+using Nx.Contracts.Common.Paging;
 using Nx.Contracts.Common.Wire;
 
 namespace Nx.Contracts.Chat.Administration.C2S;
 
 /// <summary>
-/// Requests one keyset page of the organization's channels for administration. Direct rooms are never listed.
+/// Requests one page, by cursor or by number, of the organization's channels for administration. Direct rooms are never listed.
 /// </summary>
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListAdministeredRooms : PacketBase<ListAdministeredRooms>, IPacketStaticOpcode, IPacketValidatable
+public sealed partial class ListAdministeredRooms : PacketBase<ListAdministeredRooms>, IPacketStaticOpcode, IPacketValidatable, IPagedRequest
 {
     /// <summary>Wire-level bound for <see cref="Query"/>.</summary>
     public const int MaxQuery = 128;
@@ -40,9 +41,21 @@ public sealed partial class ListAdministeredRooms : PacketBase<ListAdministeredR
     [SerializeOrder(3)]
     public Guid AfterRoomId { get; set; }
 
-    /// <summary>Page size (server clamps it).</summary>
+    /// <inheritdoc />
     [SerializeOrder(4)]
     public int Limit { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(5)]
+    public int Page { get; set; }
+
+    /// <summary>The order of numbered pages; by cursor only <see cref="AdministeredRoomSort.Name"/>.</summary>
+    [SerializeOrder(6)]
+    public AdministeredRoomSort Sort { get; set; }
+
+    /// <summary>Largest first; by cursor only <see langword="false"/>.</summary>
+    [SerializeOrder(7)]
+    public bool Descending { get; set; }
 
     /// <inheritdoc />
     public bool Validate([NotNullWhen(false)] out string? failureReason)

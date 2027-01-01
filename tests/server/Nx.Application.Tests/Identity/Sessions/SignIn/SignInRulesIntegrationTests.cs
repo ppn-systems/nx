@@ -652,7 +652,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
     private async Task<List<AuditLogEntry>> AuditsAsync(Organization tenant, AuditAction action)
     {
         IReadOnlyList<AuditLogListItem> rows = await _stores.Audit
-            .ListAuditLogAsync(tenant.Id, new AuditLogQuery { Action = action, Limit = 50 })
+            .ListAuditEntriesAsync(tenant.Id, new AuditLogQuery { Actions = [action], Limit = 50 })
             .ConfigureAwait(false);
         return [.. rows.Select(static r => r.Entry)];
     }

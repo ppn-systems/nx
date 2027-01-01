@@ -20,6 +20,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
+using Nx.Domain.Common;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
@@ -107,7 +108,7 @@ public sealed class RoomAdministrationServiceTests
 
         if (action == "list")
         {
-            (OpStatus status, IReadOnlyList<AdministeredRoomRecord> rooms, _) = await this.ListAsync(context).ConfigureAwait(true);
+            (OpStatus status, IReadOnlyList<AdministeredRoomRecord> rooms, _, _) = await this.ListAsync(context).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, status);
             Assert.Empty(rooms);
             return;
@@ -128,7 +129,7 @@ public sealed class RoomAdministrationServiceTests
 
         if (action == "list")
         {
-            (_, IReadOnlyList<AdministeredRoomRecord> rooms, _) = await this.ListAsync(this.Administrator()).ConfigureAwait(true);
+            (_, IReadOnlyList<AdministeredRoomRecord> rooms, _, _) = await this.ListAsync(this.Administrator()).ConfigureAwait(true);
             Assert.Empty(rooms);
             return;
         }
@@ -201,7 +202,7 @@ public sealed class RoomAdministrationServiceTests
     {
         RoomId room = this.SeedRoom(RoomKind.PublicChannel);
         RequestContext admin = this.Administrator();
-        (_, IReadOnlyList<AdministeredRoomRecord> before, _) = await this.ListAsync(admin, AdministeredRoomFilter.WithoutOwner).ConfigureAwait(true);
+        (_, IReadOnlyList<AdministeredRoomRecord> before, _, _) = await this.ListAsync(admin, AdministeredRoomFilter.WithoutOwner).ConfigureAwait(true);
         Assert.Empty(before);
 
         OpStatus status = remove
@@ -209,7 +210,7 @@ public sealed class RoomAdministrationServiceTests
             : await _service.SetRoleAsync(admin, room, _owner, RoomMemberRole.Member).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
-        (_, IReadOnlyList<AdministeredRoomRecord> after, _) = await this.ListAsync(admin, AdministeredRoomFilter.WithoutOwner).ConfigureAwait(true);
+        (_, IReadOnlyList<AdministeredRoomRecord> after, _, _) = await this.ListAsync(admin, AdministeredRoomFilter.WithoutOwner).ConfigureAwait(true);
         Assert.Equal(room, Assert.Single(after).RoomId);
     }
 
@@ -270,7 +271,7 @@ public sealed class RoomAdministrationServiceTests
     {
         RoomId room = this.SeedRoom(RoomKind.PublicChannel);
 
-        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members, _) = await _service
+        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members, _, _) = await _service
             .ListMembersAsync(this.Administrator(), room, "  own ", MemberId.Empty, default, 50).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
@@ -287,17 +288,36 @@ public sealed class RoomAdministrationServiceTests
     {
         RoomId room = this.SeedRoom(RoomKind.PublicChannel);
 
-        (OpStatus status, _, _) = await _service
+        (OpStatus status, _, _, _) = await _service
             .ListMembersAsync(this.Administrator(), room, string.Empty, _member, (RoomMemberRole)role, 50).ConfigureAwait(true);
 
         Assert.Equal(expected, status);
+    }
+
+    [Fact]
+    public async Task APageWithACursor_OrBehindTheRowCap_IsRefused_AndAPagePastTheEndIsEmpty()
+    {
+        RequestContext admin = this.Administrator();
+
+        async Task<OpStatus> RoomsAsync(int page, int limit, RoomId after = default)
+            => (await _service.ListRoomsAsync(admin, string.Empty, AdministeredRoomKindFilter.Any, AdministeredRoomFilter.None, after, limit, page).ConfigureAwait(false)).Status;
+
+        Assert.Equal(OpStatus.Ok, await RoomsAsync(100, 100).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await RoomsAsync(101, 100).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await RoomsAsync(-1, 10).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await RoomsAsync(1, 10, RoomId.NewVersion7()).ConfigureAwait(true));
+        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> members, _, _) = await _service
+            .ListMembersAsync(admin, RoomId.NewVersion7(), string.Empty, MemberId.NewVersion7(), default, 10, page: 1)
+            .ConfigureAwait(true);
+        Assert.Equal(OpStatus.Invalid, status);
+        Assert.Empty(members);
     }
 
     private static SendMessageCommand Hello(RoomId room) => new() { RoomId = room, ClientMessageId = Guid.CreateVersion7(), Body = "hello" };
 
     private RequestContext Administrator() => this.Context(_organization, _admin, Permissions.ChatRoomAdminister);
 
-    private Task<(OpStatus Status, IReadOnlyList<AdministeredRoomRecord> Rooms, bool HasMore)> ListAsync(
+    private Task<(OpStatus Status, IReadOnlyList<AdministeredRoomRecord> Rooms, bool HasMore, PageTotal Total)> ListAsync(
         RequestContext context,
         AdministeredRoomFilter filter = AdministeredRoomFilter.None)
         => _service.ListRoomsAsync(context, string.Empty, AdministeredRoomKindFilter.Any, filter, RoomId.Empty, 50);

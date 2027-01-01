@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
 using Npgsql;
+using Nx.Server.TestDoubles.Identity;
 using Nx.Application.Identity.Sessions;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -234,7 +235,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
 
         // Organization A cannot read, revoke, or see audit logs for Organization B's session.
         Assert.Null(await store.Sessions.GetDeviceSessionAsync(organizationA, sessionBId).ConfigureAwait(true));
-        IReadOnlyList<AuditLogListItem> organizationAAudits = await store.Audit.ListAuditLogAsync(organizationA, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
+        IReadOnlyList<AuditLogListItem> organizationAAudits = await store.Audit.ListAuditEntriesAsync(organizationA, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
         Assert.DoesNotContain(organizationAAudits, a => a.Entry.TargetMemberId == memberB);
         bool crossRevoke = await store.Sessions.RevokeDeviceSessionAsync(
             organizationA,
@@ -265,7 +266,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         _ = Assert.NotNull(await store.Sessions.ResolveSessionByTokenHashAsync(hashB1).ConfigureAwait(true));
         _ = Assert.NotNull(await store.Sessions.ResolveSessionByTokenHashAsync(hashB2).ConfigureAwait(true));
 
-        IReadOnlyList<AuditLogListItem> organizationBAudits = await store.Audit.ListAuditLogAsync(organizationB, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
+        IReadOnlyList<AuditLogListItem> organizationBAudits = await store.Audit.ListAuditEntriesAsync(organizationB, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);
         Assert.Equal(2, organizationBAudits.Count);
     }
 

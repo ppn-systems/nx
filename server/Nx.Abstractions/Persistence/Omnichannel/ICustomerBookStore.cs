@@ -18,13 +18,17 @@ namespace Nx.Abstractions.Persistence.Omnichannel;
 /// </summary>
 public interface ICustomerBookStore
 {
-    /// <summary>Reads at most <paramref name="limit"/> customers after <paramref name="after"/>, in the order of the query.</summary>
+    /// <summary>
+    /// Reads at most <paramref name="limit"/> customers after <paramref name="after"/>, or after the first
+    /// <paramref name="offset"/> rows of a numbered page, in the order of the query.
+    /// </summary>
     Task<CustomerBookPage> ListAsync(
         OrganizationId organizationId,
         CustomerBookScope scope,
         CustomerBookQuery query,
         CustomerBookCursor? after,
         int limit,
+        int offset = 0,
         CancellationToken ct = default);
 
     /// <summary>Counts the customers that match, up to <paramref name="cap"/>.</summary>

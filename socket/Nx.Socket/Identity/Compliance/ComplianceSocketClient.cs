@@ -66,6 +66,16 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
             ct);
     }
 
+    /// <summary>Reads one page of the organization audit log with its total.</summary>
+    public Task<AuditLogPage> ReadAuditLogAsync(AuditLogFilter filter, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        return _channel.RequestPooledAsync<ListAuditLog, ListAuditLogReply, AuditLogPage>(
+            packet => PopulateListAuditLog(packet, filter),
+            static reply => new AuditLogPage(reply.Status, CopyAuditEntries(reply.Entries), reply.HasMore, new PagedTotal(reply.Total, reply.TotalIsMore)),
+            ct);
+    }
+
     /// <summary>Creates a data-subject request.</summary>
     public Task<(OpStatus Status, Guid RequestId)> CreateDataSubjectRequestAsync(
         DataSubjectRequestKind kind,
@@ -174,11 +184,12 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
     internal static void PopulateListAuditLog(ListAuditLog packet, AuditLogFilter filter)
     {
         packet.ActorMemberId = filter.ActorMemberId;
-        packet.Action = filter.Action;
+        packet.Actions = filter.Actions.Count > 0 ? [.. filter.Actions] : filter.Action == AuditAction.None ? [] : [filter.Action];
         packet.TargetMemberId = filter.TargetMemberId;
         packet.FromUnixMs = filter.FromUnixMs;
         packet.ToUnixMs = filter.ToUnixMs;
         packet.BeforeId = filter.BeforeId;
+        packet.AfterId = filter.AfterId;
         packet.Limit = filter.Limit;
     }
 

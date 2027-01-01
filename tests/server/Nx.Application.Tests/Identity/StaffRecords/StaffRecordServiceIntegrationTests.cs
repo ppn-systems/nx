@@ -103,10 +103,19 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         StaffRecordService service = this.Service();
         Guid record = await this.CreateAsync(organization, service).ConfigureAwait(true);
         RequestContext caller = Caller(organization, who);
+        await this.ExecAsync($"UPDATE member SET status = 2 WHERE id = '{organization.Member}'").ConfigureAwait(true);
 
         static OpStatus Expected(bool allowed) => allowed ? OpStatus.Ok : OpStatus.Forbidden;
 
-        Assert.Equal(Expected(read), (await service.ListPeopleAsync(caller, Query()).ConfigureAwait(true)).Status);
+        // A system role reads the accounts; a role of staff nodes alone holds neither that right nor, without "read", this one.
+        PeopleOutcome people = await service.ListPeopleAsync(caller, Query()).ConfigureAwait(true);
+        Assert.Equal(Expected(read || !who.StartsWith("hr:", StringComparison.Ordinal)), people.Status);
+        if (!read && people.Status == OpStatus.Ok)
+        {
+            Assert.NotEmpty(people.Rows);
+            Assert.All(people.Rows, static row => Assert.Equal(Guid.Empty, row.RecordId));
+        }
+
         Assert.Equal(Expected(read), (await service.GetAsync(caller, record).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(read), (await service.GetRetentionAsync(caller).ConfigureAwait(true)).Status);
         Assert.Equal(Expected(manage), await service.CreateAsync(caller, Guid.CreateVersion7(), "B", string.Empty).ConfigureAwait(true));

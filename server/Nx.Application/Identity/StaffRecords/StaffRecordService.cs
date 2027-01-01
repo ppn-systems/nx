@@ -15,7 +15,9 @@ using Nx.Application.Identity.Members;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Domain.Common;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
@@ -105,40 +107,56 @@ public sealed partial class StaffRecordService : IStaffRecordService
     public async Task<PeopleOutcome> ListPeopleAsync(RequestContext context, PeopleQuery query, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (!MayRead(context))
+
+        // What the caller sees of accounts: what the member search shows with the read node, and everything with the right
+        // to the administrative list. Without the node for records the answer holds accounts alone.
+        bool readsRecords = MayRead(context);
+        bool readsMembers = context.Permissions.HasPermission(Permissions.OrganizationMemberRead);
+        if (!readsRecords && !readsMembers)
         {
             return PeopleOutcome.Refused(OpStatus.Forbidden);
         }
 
-        // What the caller sees of accounts: what the member search shows with the read node, and everything with the right
-        // to the administrative list.
-        bool readsMembers = context.Permissions.HasPermission(Permissions.OrganizationMemberRead);
         bool administers = readsMembers
             && (context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate)
                 || context.Permissions.HasPermission(Permissions.OrganizationMemberDisable));
 
-        if (!StaffRecordPolicy.TryNormalizeText(query.Search, StaffRecordPolicy.MaxText, multiline: false, out string search)
+        bool hasCursor = query.AfterName.Length > 0 || query.AfterRecordId != Guid.Empty || query.AfterAccountId != Guid.Empty;
+        if (!PageWindow.TryCreate(query.Page, query.Limit, hasCursor, out PageWindow window)
+            || !StaffRecordPolicy.TryNormalizeText(query.Search, StaffRecordPolicy.MaxText, multiline: false, out string search)
+            || !StaffRecordPolicy.TryNormalizeText(query.Department, StaffRecordPolicy.MaxText, multiline: false, out string department)
             || !Enum.IsDefined(query.Employment)
             || !Enum.IsDefined(query.SignIn)
+            || !Enum.IsDefined(query.Sort)
+            || (!window.IsNumbered && (query.Sort != PeopleSort.Name || query.Descending))
             || query.ContractExpiringDays is < 0 or > StaffRecordPolicy.MaxExpiringDays
             || query.AfterName.Contains('\0', StringComparison.Ordinal)
-            || (query.RecordId != Guid.Empty && query.AccountMemberId != Guid.Empty))
+            || (query.RecordId != Guid.Empty && query.AccountMemberId != Guid.Empty)
+            || (query.AccountIds.Count > 0 && !AsksForTheAccountsAlone(query, search, department, hasCursor)))
         {
             return PeopleOutcome.Refused(OpStatus.Invalid);
         }
 
-        // Refused rather than answered with nobody: an empty page would say that nobody matches.
-        if (query.SignIn is not (PeopleSignInFilter.All or PeopleSignInFilter.NoSignIn)
-            && (!administers
-                || (query.SignIn == PeopleSignInFilter.Elevated && !context.Permissions.HasPermission(Permissions.OrganizationRoleRead))))
+        // Refused rather than answered with nobody, or without the filter: either answer would be taken for the one asked.
+        if ((query.SignIn is not (PeopleSignInFilter.All or PeopleSignInFilter.NoSignIn)
+                && (!administers
+                    || (query.SignIn == PeopleSignInFilter.Elevated && !context.Permissions.HasPermission(Permissions.OrganizationRoleRead))))
+            || (query.RoleId != Guid.Empty && (!administers || !context.Permissions.HasPermission(Permissions.OrganizationRoleRead)))
+            || (query.Sort == PeopleSort.LastSignIn && !administers)
+            || (!readsRecords && AsksAboutRecords(query, department)))
         {
             return PeopleOutcome.Refused(OpStatus.Forbidden);
         }
 
         bool one = query.RecordId != Guid.Empty || query.AccountMemberId != Guid.Empty;
+        bool named = query.AccountIds.Count > 0;
         PeopleCursor? after = one || (query.AfterRecordId == Guid.Empty && query.AfterAccountId == Guid.Empty)
             ? null
             : new PeopleCursor(query.AfterName, query.AfterRecordId, query.AfterRecordId == Guid.Empty ? query.AfterAccountId : Guid.Empty);
+        int size = window.IsNumbered
+            ? window.Limit
+            : named ? PeopleQuery.MaxAccountIds
+            : query.Limit <= 0 ? StaffRecordPolicy.PageSize : Math.Min(query.Limit, PageWindow.MaxLimit);
         DateTimeOffset now = _time.GetUtcNow();
         PeopleFilter filter = new(
             one ? string.Empty : search,
@@ -156,10 +174,58 @@ public sealed partial class StaffRecordService : IStaffRecordService
             WithAccounts: administers,
             DateOnly.FromDateTime(now.UtcDateTime),
             now,
-            StaffRecordPolicy.PageSize);
+            size)
+        {
+            AccountsOnly = !readsRecords,
+            Department = one ? string.Empty : department,
+            RoleId = one ? Guid.Empty : query.RoleId,
+            AccountIds = named ? [.. query.AccountIds.Distinct()] : [],
+            Numbered = window.IsNumbered,
+            Offset = window.Offset,
+            Sort = query.Sort,
+            Descending = query.Descending,
+        };
         PeoplePage page = await _store.ListPeopleAsync(context.OrganizationId, filter, ct).ConfigureAwait(false);
-        return new PeopleOutcome(OpStatus.Ok, this.Protection(context, page.KeyCheck), page.Rows, page.Accounts, page.HasMore);
+        return new PeopleOutcome(
+            OpStatus.Ok,
+            readsRecords ? this.Protection(context, page.KeyCheck) : StaffProtectionState.Unknown,
+            page.Rows,
+            page.Accounts,
+            page.HasMore)
+        {
+            Total = page.Total,
+            Departments = page.Departments,
+        };
     }
+
+    // Named accounts come with nothing else: no filter, page, cursor, order or single id.
+    private static bool AsksForTheAccountsAlone(PeopleQuery query, string search, string department, bool hasCursor)
+        => query.AccountIds.Count <= PeopleQuery.MaxAccountIds
+            && search.Length == 0
+            && department.Length == 0
+            && query.Employment == StaffEmploymentFilter.All
+            && !query.MissingOnly
+            && query.ContractExpiringDays == 0
+            && !query.RetentionOverOnly
+            && query.SignIn == PeopleSignInFilter.All
+            && query.RoleId == Guid.Empty
+            && query.RecordId == Guid.Empty
+            && query.AccountMemberId == Guid.Empty
+            && query.Page == 0
+            && query.Sort == PeopleSort.Name
+            && !query.Descending
+            && !hasCursor;
+
+    private static bool AsksAboutRecords(PeopleQuery query, string department)
+        => query.MissingOnly
+            || query.ContractExpiringDays != 0
+            || query.RetentionOverOnly
+            || query.Employment != StaffEmploymentFilter.All
+            || query.SignIn == PeopleSignInFilter.NoSignIn
+            || query.RecordId != Guid.Empty
+            || query.AfterRecordId != Guid.Empty
+            || department.Length > 0
+            || query.Sort is PeopleSort.Department or PeopleSort.StartDate;
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, Guid RecordId)> EnsureAsync(

@@ -60,99 +60,196 @@ internal static class StaffRecordSql
         '%' || replace(replace(replace(lower(nx_unaccent($2::text)), '\', '\\'), '%', '\%'), '_', '\_') || '%' ESCAPE '\'
         """;
 
-    // The sign-in choice of $13 on the account m, with exactly the rules of the portal; $14 is now, $20 the priority of the
+    // The sign-in choice of $9 on the account m, with exactly the rules of the portal; $10 is now, $16 the priority of the
     // administrator tier. Times are compared to the millisecond, as the portal receives them. Without an account m is null
     // and only "all" and "no sign-in" keep the row.
     private const string SignInExpression = $"""
-        ($13::smallint = {PeopleSignInFilterAll}
-         OR ($13::smallint = {PeopleSignInFilterNoSignIn} AND m.id IS NULL)
-         OR ($13::smallint = {PeopleSignInFilterLocked} AND m.status = {MemberStatusDisabled})
-         OR ($13::smallint = {PeopleSignInFilterNotYetIn} AND m.status <> {MemberStatusDisabled}
+        ($9::smallint = {PeopleSignInFilterAll}
+         OR ($9::smallint = {PeopleSignInFilterNoSignIn} AND m.id IS NULL)
+         OR ($9::smallint = {PeopleSignInFilterLocked} AND m.status = {MemberStatusDisabled})
+         OR ($9::smallint = {PeopleSignInFilterNotYetIn} AND m.status <> {MemberStatusDisabled}
              AND (m.must_change_password
                   OR GREATEST(m.last_seen_at, (SELECT max(s.last_seen_at) FROM device_session s
                                                WHERE s.organization_id = $1 AND s.member_id = m.id)) IS NULL))
-         OR ($13::smallint IN ({PeopleSignInFilterUnseen30Days}, {PeopleSignInFilterUnseen90Days}) AND m.status <> {MemberStatusDisabled}
+         OR ($9::smallint IN ({PeopleSignInFilterUnseen30Days}, {PeopleSignInFilterUnseen90Days}) AND m.status <> {MemberStatusDisabled}
              AND NOT EXISTS (SELECT 1 FROM device_session s
                              WHERE s.organization_id = $1 AND s.member_id = m.id AND s.revoked_at IS NULL
-                               AND s.idle_expires_at > $14 AND s.absolute_expires_at > $14)
+                               AND s.idle_expires_at > $10 AND s.absolute_expires_at > $10)
              AND date_trunc('milliseconds', GREATEST(m.last_seen_at, (SELECT max(s.last_seen_at) FROM device_session s
                                                                       WHERE s.organization_id = $1 AND s.member_id = m.id)))
-                 < date_trunc('milliseconds', $14::timestamptz)
-                   - make_interval(hours => CASE WHEN $13::smallint = {PeopleSignInFilterUnseen30Days} THEN 720 ELSE 2160 END))
-         OR ($13::smallint = {PeopleSignInFilterRoleEnding} AND EXISTS (
+                 < date_trunc('milliseconds', $10::timestamptz)
+                   - make_interval(hours => CASE WHEN $9::smallint = {PeopleSignInFilterUnseen30Days} THEN 720 ELSE 2160 END))
+         OR ($9::smallint = {PeopleSignInFilterRoleEnding} AND EXISTS (
                  SELECT 1 FROM member_role mr
                  WHERE mr.organization_id = $1 AND mr.member_id = m.id
-                   AND date_trunc('milliseconds', mr.expires_at) > date_trunc('milliseconds', $14::timestamptz)
-                   AND date_trunc('milliseconds', mr.expires_at) <= date_trunc('milliseconds', $14::timestamptz) + make_interval(hours => 168)))
-         OR ($13::smallint = {PeopleSignInFilterElevated} AND EXISTS (
+                   AND date_trunc('milliseconds', mr.expires_at) > date_trunc('milliseconds', $10::timestamptz)
+                   AND date_trunc('milliseconds', mr.expires_at) <= date_trunc('milliseconds', $10::timestamptz) + make_interval(hours => 168)))
+         OR ($9::smallint = {PeopleSignInFilterElevated} AND EXISTS (
                  SELECT 1 FROM member_role mr
                  JOIN organization_role o ON o.organization_id = $1 AND o.id = mr.role_id
                  WHERE mr.organization_id = $1 AND mr.member_id = m.id
-                   AND (mr.expires_at IS NULL OR mr.expires_at > $14) AND o.priority >= $20)))
+                   AND (mr.expires_at IS NULL OR mr.expires_at > $10) AND o.priority >= $16)))
         """;
 
-    // One page of people by name: the records, with their account, and the accounts without one. Each leg takes the cursor
-    // and its own limit. At one name and id a record comes before an account.
-    // $2 search, $3 working only, $4 today, $5 left only, $6 after name, $7 after record, $8 after account (both null on the
-    // first page), $9 missing only, $10 expiring days, $11 retention over only, $12 rows to read, $13 sign-in choice,
-    // $14 now, $15 accounts without a record too, $16 only active ones, $17 the caller sees e-mails, $18 one record,
-    // $19 one account, $20 administrator priority.
+    // A role held now, by the account m.
+    private const string RoleExpression = """
+        ($19::uuid IS NULL OR EXISTS (
+             SELECT 1 FROM member_role held
+             WHERE held.organization_id = $1 AND held.member_id = m.id AND held.role_id = $19
+               AND (held.expires_at IS NULL OR held.expires_at > $10)))
+        """;
+
+    // The two legs of the list of people: the records, with their account, and the accounts without one. The cursor page,
+    // the numbered page and the count share every condition, so that a total is of exactly the rows the pages hold.
+    // $1 organization, $2 search, $3 working only, $4 today, $5 left only, $6 missing only, $7 expiring days, $8 retention
+    // over only, $9 sign-in choice, $10 now, $11 accounts without a record too, $12 only active ones, $13 the caller sees
+    // e-mails, $14 one record, $15 one account, $16 administrator priority, $17 accounts only, those with a record too and
+    // nothing of any record, $18 department, $19 role, $20 named accounts (null = no list; with it, as without the
+    // administrative right, a locked account is not there).
+    private const string RecordMatches = $"""
+        r.organization_id = $1 AND NOT $17::boolean
+          AND ($14::uuid IS NULL OR r.id = $14)
+          AND ($15::uuid IS NULL OR r.member_id = $15)
+          AND ($2::text = '' OR r.search_folded LIKE {SearchPattern}
+               OR lower(nx_unaccent(r.email)) LIKE {SearchPattern}
+               OR m.name_search LIKE {SearchPattern}
+               OR ($13::boolean AND lower(nx_unaccent(m.email_normalized)) LIKE {SearchPattern}))
+          AND (NOT $3::boolean OR NOT ({LeftExpression}))
+          AND (NOT $5::boolean OR {LeftExpression})
+          AND (NOT $6::boolean OR {MissingExpression} <> 0)
+          AND ($7::int = 0 OR ({ContractExpiryExpression} <= $4::date + $7::int AND NOT ({LeftExpression})))
+          AND (NOT $8::boolean OR {TermOverExpression})
+          AND {SignInExpression}
+          AND ($18::text = '' OR lower(btrim(r.department)) = lower(btrim($18::text)))
+          AND {RoleExpression}
+          AND ($20::uuid[] IS NULL OR (m.id = ANY ($20) AND (NOT $12::boolean OR m.status = {MemberStatusActive})))
+        """;
+
+    private const string AccountMatches = $"""
+        m.organization_id = $1 AND m.erased_at IS NULL AND $11::boolean
+          AND $14::uuid IS NULL
+          AND ($15::uuid IS NULL OR m.id = $15)
+          AND ($17::boolean OR NOT EXISTS (SELECT 1 FROM staff_record x WHERE x.organization_id = $1 AND x.member_id = m.id))
+          AND (NOT $12::boolean OR m.status = {MemberStatusActive})
+          AND NOT $5::boolean AND NOT $8::boolean AND $7::int = 0 AND $18::text = ''
+          AND ($2::text = '' OR m.name_search LIKE {SearchPattern}
+               OR ($13::boolean AND lower(nx_unaccent(m.email_normalized)) LIKE {SearchPattern}))
+          AND {SignInExpression}
+          AND {RoleExpression}
+          AND ($20::uuid[] IS NULL OR m.id = ANY ($20))
+        """;
+
+    // The rows of a page, from the ids chosen first. Nothing of a record is read for an id without one.
+    private const string PeopleColumns = $"""
+        SELECT p.record_id, p.member_id, COALESCE(r.name, m.display_name), p.sort_name,
+               CASE WHEN r.id IS NULL THEN '' ELSE COALESCE(m.display_name, '') END,
+               CASE WHEN $13::boolean THEN COALESCE(m.email_normalized, '') ELSE '' END,
+               COALESCE(r.email, ''), COALESCE(r.employee_code, ''), COALESCE(r.position, ''), COALESCE(r.department, ''),
+               r.leaving_date,
+               {ContractExpiryExpression} AS contract_expiry,
+               CASE WHEN r.id IS NULL THEN NULL ELSE {MissingExpression} END AS missing,
+               m.avatar_object_id, r.start_date
+        FROM page p
+        CROSS JOIN (SELECT $4::date AS today) d
+        LEFT JOIN staff_record r ON r.organization_id = $1 AND r.id = p.record_id
+        LEFT JOIN member m ON m.organization_id = $1 AND m.id = p.member_id
+        """;
+
+    // People by name after a cursor. Each leg takes the cursor and its own limit; at one name and id a record comes before
+    // an account. $21 after name, $22 after record, $23 after account (both null on the first page), $24 rows to read.
     internal const string ListPeople = $"""
         WITH page AS (
             (SELECT 0 AS leg, r.id AS record_id, m.id AS member_id, r.name_folded AS sort_name, r.id AS sort_id
              FROM staff_record r
              CROSS JOIN (SELECT $4::date AS today) d
              LEFT JOIN member m ON m.organization_id = $1 AND m.id = r.member_id AND m.erased_at IS NULL
-             WHERE r.organization_id = $1
-               AND ($18::uuid IS NULL OR r.id = $18)
-               AND ($19::uuid IS NULL OR r.member_id = $19)
-               AND ($2::text = '' OR r.search_folded LIKE {SearchPattern}
-                    OR lower(nx_unaccent(r.email)) LIKE {SearchPattern}
-                    OR m.name_search LIKE {SearchPattern}
-                    OR ($17::boolean AND lower(nx_unaccent(m.email_normalized)) LIKE {SearchPattern}))
-               AND (NOT $3::boolean OR NOT ({LeftExpression}))
-               AND (NOT $5::boolean OR {LeftExpression})
-               AND (NOT $9::boolean OR {MissingExpression} <> 0)
-               AND ($10::int = 0 OR ({ContractExpiryExpression} <= $4::date + $10::int
-                                     AND NOT ({LeftExpression})))
-               AND (NOT $11::boolean OR {TermOverExpression})
-               AND {SignInExpression}
-               AND (COALESCE($7::uuid, $8::uuid) IS NULL OR (r.name_folded, r.id) > ($6::text, COALESCE($7::uuid, $8::uuid)))
+             WHERE {RecordMatches}
+               AND (COALESCE($22::uuid, $23::uuid) IS NULL OR (r.name_folded, r.id) > ($21::text, COALESCE($22::uuid, $23::uuid)))
              ORDER BY r.name_folded, r.id
-             LIMIT $12)
+             LIMIT $24)
             UNION ALL
             (SELECT 1, NULL::uuid, m.id, m.name_search, m.id
              FROM member m
-             WHERE m.organization_id = $1 AND m.erased_at IS NULL AND $15::boolean
-               AND $18::uuid IS NULL
-               AND ($19::uuid IS NULL OR m.id = $19)
-               AND NOT EXISTS (SELECT 1 FROM staff_record x WHERE x.organization_id = $1 AND x.member_id = m.id)
-               AND (NOT $16::boolean OR m.status = {MemberStatusActive})
-               AND NOT $5::boolean AND NOT $11::boolean AND $10::int = 0
-               AND ($2::text = '' OR m.name_search LIKE {SearchPattern}
-                    OR ($17::boolean AND lower(nx_unaccent(m.email_normalized)) LIKE {SearchPattern}))
-               AND {SignInExpression}
-               AND (COALESCE($7::uuid, $8::uuid) IS NULL
-                    OR CASE WHEN $7::uuid IS NOT NULL THEN (m.name_search, m.id) >= ($6::text, $7::uuid)
-                            ELSE (m.name_search, m.id) > ($6::text, $8::uuid) END)
+             WHERE {AccountMatches}
+               AND (COALESCE($22::uuid, $23::uuid) IS NULL
+                    OR CASE WHEN $22::uuid IS NOT NULL THEN (m.name_search, m.id) >= ($21::text, $22::uuid)
+                            ELSE (m.name_search, m.id) > ($21::text, $23::uuid) END)
              ORDER BY m.name_search, m.id
-             LIMIT $12)
+             LIMIT $24)
             ORDER BY sort_name, sort_id, leg
-            LIMIT $12
+            LIMIT $24
         )
-        SELECT p.record_id, p.member_id, COALESCE(r.name, m.display_name), p.sort_name,
-               CASE WHEN r.id IS NULL THEN '' ELSE COALESCE(m.display_name, '') END,
-               CASE WHEN $17::boolean THEN COALESCE(m.email_normalized, '') ELSE '' END,
-               COALESCE(r.email, ''), COALESCE(r.employee_code, ''), COALESCE(r.position, ''), COALESCE(r.department, ''),
-               r.leaving_date,
-               {ContractExpiryExpression} AS contract_expiry,
-               CASE WHEN r.id IS NULL THEN NULL ELSE {MissingExpression} END AS missing,
-               m.avatar_object_id
-        FROM page p
-        CROSS JOIN (SELECT $4::date AS today) d
-        LEFT JOIN staff_record r ON r.organization_id = $1 AND r.id = p.record_id
-        LEFT JOIN member m ON m.organization_id = $1 AND m.id = p.member_id
+        {PeopleColumns}
         ORDER BY p.sort_name, p.sort_id, p.leg;
+        """;
+
+    // One numbered page: both legs in full, ordered, then cut, so that the page is of the two together. $21 rows up to the
+    // end of the page and one more, $22 rows before it, $23 by department, $24 by start date, $25 by last sign-in (none of
+    // the three: by name), $26 largest first. Empty values come last both ways. The last sign-in is read once, grouped by
+    // member, and only for that order; it is the moment the row of the account shows.
+    internal const string ListPeopleNumbered = $"""
+        WITH seen AS MATERIALIZED (
+            SELECT s.member_id, max(s.last_seen_at) AS last_seen_at
+            FROM device_session s
+            WHERE s.organization_id = $1 AND $25::boolean
+            GROUP BY s.member_id
+        ), matched AS (
+            SELECT 0 AS leg, r.id AS record_id, m.id AS member_id, r.name_folded AS sort_name, r.id AS sort_id,
+                   NULLIF(lower(nx_unaccent(btrim(r.department))), '') AS department_key, r.start_date,
+                   date_trunc('milliseconds', GREATEST(m.last_seen_at, seen.last_seen_at)) AS signed_in_at
+            FROM staff_record r
+            CROSS JOIN (SELECT $4::date AS today) d
+            LEFT JOIN member m ON m.organization_id = $1 AND m.id = r.member_id AND m.erased_at IS NULL
+            LEFT JOIN seen ON seen.member_id = m.id
+            WHERE {RecordMatches}
+            UNION ALL
+            SELECT 1, NULL::uuid, m.id, m.name_search, m.id, NULL::text, NULL::date,
+                   date_trunc('milliseconds', GREATEST(m.last_seen_at, seen.last_seen_at))
+            FROM member m
+            LEFT JOIN seen ON seen.member_id = m.id
+            WHERE {AccountMatches}
+        ), page AS (
+            SELECT leg, record_id, member_id, sort_name, sort_id,
+                   row_number() OVER (ORDER BY
+                       CASE WHEN $23::boolean AND NOT $26::boolean THEN department_key END ASC NULLS LAST,
+                       CASE WHEN $23::boolean AND $26::boolean THEN department_key END DESC NULLS LAST,
+                       CASE WHEN $24::boolean AND NOT $26::boolean THEN start_date END ASC NULLS LAST,
+                       CASE WHEN $24::boolean AND $26::boolean THEN start_date END DESC NULLS LAST,
+                       CASE WHEN $25::boolean AND NOT $26::boolean THEN signed_in_at END ASC NULLS LAST,
+                       CASE WHEN $25::boolean AND $26::boolean THEN signed_in_at END DESC NULLS LAST,
+                       CASE WHEN $26::boolean AND NOT ($23::boolean OR $24::boolean OR $25::boolean) THEN sort_name END DESC,
+                       sort_name, sort_id, leg) AS place
+            FROM matched
+            ORDER BY place
+            LIMIT ($21 - $22::integer) OFFSET $22
+        )
+        {PeopleColumns}
+        ORDER BY p.place;
+        """;
+
+    // $21 how far to count, one behind the cap.
+    internal const string CountPeople = $"""
+        SELECT count(*)
+        FROM (SELECT 1
+              FROM staff_record r
+              CROSS JOIN (SELECT $4::date AS today) d
+              LEFT JOIN member m ON m.organization_id = $1 AND m.id = r.member_id AND m.erased_at IS NULL
+              WHERE {RecordMatches}
+              UNION ALL
+              SELECT 1
+              FROM member m
+              WHERE {AccountMatches}
+              LIMIT $21) AS counted;
+        """;
+
+    // The departments of the records, the most used first; spellings that differ in case or outer spaces are one.
+    internal const string ListDepartments = """
+        SELECT min(btrim(department))
+        FROM staff_record
+        WHERE organization_id = $1 AND btrim(department) <> ''
+        GROUP BY lower(btrim(department))
+        ORDER BY count(*) DESC, lower(btrim(department))
+        LIMIT 200;
         """;
 
     // $3 today.

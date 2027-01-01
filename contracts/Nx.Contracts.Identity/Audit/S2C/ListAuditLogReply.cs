@@ -5,6 +5,7 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Serialization;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
+using Nx.Contracts.Common.Paging;
 
 namespace Nx.Contracts.Identity.Audit.S2C;
 
@@ -14,7 +15,7 @@ namespace Nx.Contracts.Identity.Audit.S2C;
 [Packet]
 [GenerateFormatter]
 [SerializePackable(SerializeLayout.Explicit)]
-public sealed partial class ListAuditLogReply : PacketBase<ListAuditLogReply>, IPacketStaticOpcode
+public sealed partial class ListAuditLogReply : PacketBase<ListAuditLogReply>, IPacketStaticOpcode, IPagedReply
 {
     /// <inheritdoc />
     public static ushort StaticOpCode => IdentityOpCode.ListAuditLogReply;
@@ -27,7 +28,15 @@ public sealed partial class ListAuditLogReply : PacketBase<ListAuditLogReply>, I
     [SerializeOrder(1)]
     public AuditEntryWire[] Entries { get; set; } = [];
 
-    /// <summary>True when older entries exist beyond this page.</summary>
+    /// <summary>True when more entries exist beyond this page in the direction asked: older ones, or with <c>AfterId</c> newer ones.</summary>
     [SerializeOrder(2)]
     public bool HasMore { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(3)]
+    public int Total { get; set; }
+
+    /// <inheritdoc />
+    [SerializeOrder(4)]
+    public bool TotalIsMore { get; set; }
 }
