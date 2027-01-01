@@ -26,6 +26,7 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Host.Omnichannel;
 using Nx.Host.Tests.Fixtures;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Relay;
@@ -150,7 +151,7 @@ public sealed class OmnichannelEventRelayParallelTests
             Assert.Equal(seq, (await this.NextStartedAsync().ConfigureAwait(true)).Seq);
         }
 
-        this.AssertOneDropLogged(organization, OmnichannelEventRelay.DeliveryChannel, Over);
+        this.AssertOneDropLogged(organization, NotificationChannels.Delivery, Over);
     }
 
     [Fact]
@@ -185,7 +186,7 @@ public sealed class OmnichannelEventRelayParallelTests
             Assert.Equal(conversation, await read.Reader.ReadAsync().AsTask().WaitAsync(s_timeout).ConfigureAwait(true));
         }
 
-        this.AssertOneDropLogged(organization, OmnichannelEventRelay.MarkerChangedChannel, Over);
+        this.AssertOneDropLogged(organization, NotificationChannels.MarkerChanged, Over);
     }
 
     private void AssertOneDropLogged(OrganizationId organization, string channel, int count)
@@ -249,12 +250,12 @@ public sealed class OmnichannelEventRelayParallelTests
 
         public Task NotifyAsync(OrganizationId organization, Guid conversation, long seq)
             => this.SendAsync(
-                OmnichannelEventRelay.DeliveryChannel,
+                NotificationChannels.Delivery,
                 string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{conversation}:{seq}"));
 
         public Task NotifyMarkerAsync(OrganizationId organization, Guid conversation)
             => this.SendAsync(
-                OmnichannelEventRelay.MarkerChangedChannel,
+                NotificationChannels.MarkerChanged,
                 string.Create(CultureInfo.InvariantCulture, $"{organization.Value}:{conversation}"));
 
         // The listener awaits the callback: it must return although the read behind it is still blocked.

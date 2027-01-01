@@ -7,10 +7,10 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Internal;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime;
 
@@ -37,7 +37,7 @@ internal sealed class ZaloCommandResultWriter
             command.OrganizationId,
             command.Id,
             state,
-            JsonSerializer.Serialize(result, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload),
+            JsonSerializer.Serialize(result, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload),
             ct);
 
     // Terminal results never carry the QR image.

@@ -14,8 +14,8 @@ using Nx.Web.ViewModels.Session;
 namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>
-/// How much is due, for the whole app: the number of the menu, the notice of the shell and the lines of the overview.
-/// One instance serves the portal. It holds figures only, never a name, and drops them when there is no connection or no
+/// What is over and what is due, for the whole app: what is over is the red number of the menu and the notice of the
+/// shell, what is due the lines of the overview. One instance serves the portal. It holds figures only, never a name, and drops them when there is no connection or no
 /// right. It reads again after a write that can change them, and every hour.
 /// </summary>
 public sealed class StaffReminderWatch : IDisposable
@@ -76,9 +76,6 @@ public sealed class StaffReminderWatch : IDisposable
 
     /// <summary>Gets a value indicating whether the member decides on terms that are over.</summary>
     public bool CanDecide => AdminRights.CanManageStaffRecords(_can) && _isAdmin();
-
-    /// <summary>Gets the number of the menu: everything due and not hidden; 0 also while it is not known.</summary>
-    public int Count => this.Summary?.Kinds.Sum(static k => k.Due) ?? 0;
 
     /// <summary>Gets how many items are hidden now.</summary>
     public int Hidden => this.Summary?.Kinds.Sum(static k => k.Hidden) ?? 0;

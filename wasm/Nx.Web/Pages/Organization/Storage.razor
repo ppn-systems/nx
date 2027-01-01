@@ -7,16 +7,23 @@
 @using Nx.Contracts.Storage
 @using Nx.Web.ViewModels.Text
 
-<div class="page-header">
-    <h1>@L["Nav_Storage"]</h1>
-</div>
+<FoldGroup>
+<Head Context="foldAll">
+    <div class="page-header">
+        <h1>@L["Nav_Storage"]</h1>
+        @if (foldAll is not null)
+        {
+            <div class="page-header__actions">@foldAll</div>
+        }
+    </div>
+</Head>
+<ChildContent>
 
 <div class="stack">
 @if (Session.Can(AdminPermissions.FileLibraryRead))
 {
     <p><a id="storage-library" href="files?sort=biggest">@L["Storage_Library"]</a></p>
 }
-<FoldGroup>
 @if (_screen.Usage is { } usage && _screen.Level is { } level)
 {
     @if (_screen.LoadErrorKey is not null)
@@ -136,8 +143,9 @@ else
         <ListState IsLoading="_screen.LoadErrorKey is null" SkeletonRows="3" ErrorKey="@_screen.LoadErrorKey" OnRetry="ReloadAsync" />
     </div>
 }
-</FoldGroup>
 </div>
+</ChildContent>
+</FoldGroup>
 
 @code {
     private static readonly (string Key, string Label)[] s_views =

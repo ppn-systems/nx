@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 
-namespace Nx.Infrastructure.Omnichannel;
+namespace Nx.Infrastructure.Persistence;
 
 /// <summary>
 /// Holds one dedicated PostgreSQL connection and takes session-level advisory locks on it, so that one named

@@ -20,7 +20,7 @@ A prompt is executed by an unattended session that cannot ask you anything. It h
    - wire contracts and their golden files (`contracts/`, `tests/contracts/Nx.Contracts.Tests/*.txt`);
    - migrations and the tests pinned to the migration set (`postgres-and-tenancy`);
    - composition roots: `server/Nx.Host/Startup.cs`, `server/Nx.Host/Program.cs`, `app/Nx.Shell/ShellApplication.cs`, `wasm/Nx.Web/Program.cs`;
-   - localization: `ui/Nx.UI.Core/Resources/Strings*.resx`, `ui/Nx.UI.Core/Localization/LocalizationService.Strings.cs`, `wasm/Nx.Web/Resources/Strings*.resx`;
+   - localization: `ui/Nx.UI.Core/Resources/Strings*.resx`, `wasm/Nx.Web/Resources/Strings*.resx`;
    - build and CI configuration: `Directory.*.props`, `.editorconfig`, `Nx.sln`, `**/*.slnx`, `.github/workflows/`.
 3. **Find the declared paths with a method, not from memory.** Two thirds of all blockers so far were a path the prompt did not declare. For the planned change, walk this list and declare what applies:
    - the "files that change together" lists of the area skills (`wire-and-handlers`, `postgres-and-tenancy`, `identity-and-privacy`, `omnichannel`, `avalonia-client`, `admin-portal`, `deploy-and-ci`);

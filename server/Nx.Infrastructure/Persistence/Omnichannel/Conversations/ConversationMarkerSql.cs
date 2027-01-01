@@ -107,7 +107,7 @@ internal static class ConversationMarkerSql
 
     // The restored row is announced in the same statement, ids only; PostgreSQL delivers it at commit. A stale intent version
     // deletes nothing, so it restores and announces nothing.
-    internal const string Revert = """
+    internal const string Revert = $"""
         WITH reverted AS (
             DELETE FROM omni_conversation_marker_push
             WHERE organization_id = $1 AND conversation_id = $2 AND kind = $3::smallint AND intent_version = $4
@@ -121,6 +121,6 @@ internal static class ConversationMarkerSql
         FROM reverted AS r
         WHERE m.organization_id = $1 AND m.conversation_id = r.conversation_id
         RETURNING m.organization_id, m.conversation_id)
-        SELECT pg_notify('nx_omni_marker_changed', organization_id::text || ':' || conversation_id::text) FROM restored;
+        SELECT pg_notify('{NotificationChannels.MarkerChanged}', organization_id::text || ':' || conversation_id::text) FROM restored;
         """;
 }

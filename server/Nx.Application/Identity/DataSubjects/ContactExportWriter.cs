@@ -3,9 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -18,6 +16,7 @@ using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.DataSubjects;
+using static Nx.Application.Identity.DataSubjects.ExportArchive;
 
 namespace Nx.Application.Identity.DataSubjects;
 
@@ -30,8 +29,6 @@ namespace Nx.Application.Identity.DataSubjects;
 /// </summary>
 internal sealed class ContactExportWriter
 {
-    private const int ReadBatch = 2000;
-
     // How often a file is made again because a merge changed the customer meanwhile, before the request is tried later.
     private const int MaxBuilds = 3;
 
@@ -108,287 +105,89 @@ internal sealed class ContactExportWriter
             conversationIds[i] = conversations[i].ConversationId;
         }
 
-        List<(string Name, long Count, int Files)> sections = [];
         long messages;
-        ZipArchive zip = new(destination, ZipArchiveMode.Create, leaveOpen: true);
-        await using (zip.ConfigureAwait(false))
+        ExportArchive archive = new(destination, maxBytes, countsSingleFiles: true);
+        await using (archive.ConfigureAwait(false))
         {
-            await WriteListAsync(zip, "contacts", contacts, WriteContact, sections, ct).ConfigureAwait(false);
+            await archive.WriteListAsync("contacts.json", "contacts", contacts, WriteContact, note: null, ct).ConfigureAwait(false);
             IReadOnlyList<DataSubjectExportContactIdentity> identities = await _reader
                 .ListExportContactIdentitiesAsync(organization, contactIds, ct).ConfigureAwait(false);
-            await WriteListAsync(zip, "identities", identities, WriteIdentity, sections, ct).ConfigureAwait(false);
-            await WriteListAsync(zip, "conversations", conversations, WriteConversation, sections, ct).ConfigureAwait(false);
-            CheckSize(destination, maxBytes);
+            await archive.WriteListAsync("identities.json", "identities", identities, WriteIdentity, note: null, ct).ConfigureAwait(false);
+            await archive.WriteListAsync("conversations.json", "conversations", conversations, WriteConversation, note: null, ct).ConfigureAwait(false);
 
-            messages = await this.WriteMessagesAsync(zip, "messages", organization, conversationIds, internalNotes: false, destination, maxBytes, sections, ct).ConfigureAwait(false);
-            _ = await this.WriteMessagesAsync(zip, "internal-notes", organization, conversationIds, internalNotes: true, destination, maxBytes, sections, ct).ConfigureAwait(false);
+            messages = await archive.WriteMessageFilesAsync(
+                "messages",
+                (Conversation: Guid.Empty, Seq: 0L),
+                after => _reader.ListExportContactMessagesAsync(organization, conversationIds, internalNotes: false, after.Conversation, after.Seq, ReadBatch, ct),
+                static m => (m.ConversationId, m.Seq),
+                WriteMessage,
+                ct).ConfigureAwait(false);
+            _ = await archive.WriteMessageFilesAsync(
+                "internal-notes",
+                (Conversation: Guid.Empty, Seq: 0L),
+                after => _reader.ListExportContactMessagesAsync(organization, conversationIds, internalNotes: true, after.Conversation, after.Seq, ReadBatch, ct),
+                static m => (m.ConversationId, m.Seq),
+                WriteMessage,
+                ct).ConfigureAwait(false);
 
-            await WritePagedAsync(
-                zip,
+            await archive.WritePagedAsync(
+                "attachments.json",
                 "attachments",
                 (Conversation: Guid.Empty, Seq: 0L),
                 after => _reader.ListExportContactAttachmentsAsync(organization, conversationIds, after.Conversation, after.Seq, ReadBatch, ct),
                 static a => (a.ConversationId, a.Seq),
+                include: null,
                 WriteAttachment,
-                destination,
-                maxBytes,
-                sections,
                 ct).ConfigureAwait(false);
 
             IReadOnlyList<DataSubjectExportContactTag> tags = await _reader
                 .ListExportContactTagsAsync(organization, conversationIds, ct).ConfigureAwait(false);
-            await WriteListAsync(zip, "tags", tags, WriteTag, sections, ct).ConfigureAwait(false);
+            await archive.WriteListAsync("tags.json", "tags", tags, WriteTag, note: null, ct).ConfigureAwait(false);
 
-            await WritePagedAsync(
-                zip,
+            await archive.WritePagedAsync(
+                "deals.json",
                 "deals",
                 Guid.Empty,
                 after => _reader.ListExportContactDealsAsync(organization, contactIds, after, ReadBatch, ct),
                 static d => d.DealId,
+                include: null,
                 WriteDeal,
-                destination,
-                maxBytes,
-                sections,
                 ct).ConfigureAwait(false);
-            await WritePagedAsync(
-                zip,
+            await archive.WritePagedAsync(
+                "follow-ups.json",
                 "follow-ups",
                 Guid.Empty,
                 after => _reader.ListExportContactFollowUpsAsync(organization, contactIds, after, ReadBatch, ct),
                 static f => f.FollowUpId,
+                include: null,
                 WriteFollowUp,
-                destination,
-                maxBytes,
-                sections,
                 ct).ConfigureAwait(false);
-            await WritePagedAsync(
-                zip,
+            await archive.WritePagedAsync(
+                "friend-requests.json",
                 "friend-requests",
                 (Conversation: Guid.Empty, Seq: 0L),
                 after => _reader.ListExportContactFriendRequestsAsync(organization, conversationIds, after.Conversation, after.Seq, ReadBatch, ct),
                 static f => (f.ConversationId, f.Seq),
+                include: null,
                 WriteFriendRequest,
-                destination,
-                maxBytes,
-                sections,
                 ct).ConfigureAwait(false);
 
-            DateTimeOffset generatedAt = _timeProvider.GetUtcNow();
-            await WriteEntryAsync(
-                zip,
-                "manifest.json",
-                w =>
-                {
-                    w.WriteStartObject();
-                    w.WriteNumber("schemaVersion", 1);
-                    w.WriteString("requestId", request.Id.ToString("N", CultureInfo.InvariantCulture));
-                    w.WriteString("contactId", contacts.Count > 0 ? contacts[0].ContactId : subject);
-                    w.WriteString("generatedAt", Iso(generatedAt));
-                    w.WriteString("note", LeftOutNote);
-                    w.WriteStartObject("sections");
-                    foreach ((string name, long count, int files) in sections)
-                    {
-                        w.WriteStartObject(name);
-                        w.WriteNumber("count", count);
-                        w.WriteNumber("files", files);
-                        w.WriteBoolean("complete", true);
-                        w.WriteEndObject();
-                    }
-
-                    w.WriteEndObject();
-                    w.WriteEndObject();
-                },
+            await archive.WriteManifestAsync(
+                request.Id,
+                w => w.WriteString("contactId", contacts.Count > 0 ? contacts[0].ContactId : subject),
+                _timeProvider.GetUtcNow(),
+                LeftOutNote,
                 ct).ConfigureAwait(false);
         }
 
         return messages;
     }
 
-    // Messages and notes: keyset pages, files of at most MessagesPerFile objects.
-    private async Task<long> WriteMessagesAsync(
-        ZipArchive zip,
-        string name,
-        OrganizationId organization,
-        Guid[] conversationIds,
-        bool internalNotes,
-        Stream destination,
-        long maxBytes,
-        List<(string Name, long Count, int Files)> sections,
-        CancellationToken ct)
-    {
-        Guid afterConversation = Guid.Empty;
-        long afterSeq = 0;
-        long count = 0;
-        int files = 0;
-        List<DataSubjectExportContactMessage> file = [];
-        while (true)
-        {
-            IReadOnlyList<DataSubjectExportContactMessage> batch = await _reader
-                .ListExportContactMessagesAsync(organization, conversationIds, internalNotes, afterConversation, afterSeq, ReadBatch, ct)
-                .ConfigureAwait(false);
-            bool last = batch.Count < ReadBatch;
-            for (int i = 0; i < batch.Count; i++)
-            {
-                file.Add(batch[i]);
-                if (file.Count == DataSubjectExportBuilder.MessagesPerFile)
-                {
-                    await WriteFileAsync().ConfigureAwait(false);
-                }
-            }
-
-            if (last)
-            {
-                break;
-            }
-
-            afterConversation = batch[^1].ConversationId;
-            afterSeq = batch[^1].Seq;
-            ct.ThrowIfCancellationRequested();
-        }
-
-        if (file.Count > 0 || files == 0)
-        {
-            await WriteFileAsync().ConfigureAwait(false);
-        }
-
-        sections.Add((name, count, files));
-        return count;
-
-        async Task WriteFileAsync()
-        {
-            files++;
-            count += file.Count;
-            string entry = string.Create(CultureInfo.InvariantCulture, $"{name}-{files:D4}.json");
-            await WriteEntryAsync(zip, entry, w => WriteArray(w, file, WriteMessage), ct).ConfigureAwait(false);
-            file.Clear();
-            CheckSize(destination, maxBytes);
-        }
-    }
-
-    private static async Task WriteListAsync<T>(
-        ZipArchive zip,
-        string name,
-        IReadOnlyList<T> rows,
-        Action<Utf8JsonWriter, T> write,
-        List<(string Name, long Count, int Files)> sections,
-        CancellationToken ct)
-    {
-        await WriteEntryAsync(zip, name + ".json", w => WriteArray(w, rows, write), ct).ConfigureAwait(false);
-        sections.Add((name, rows.Count, 1));
-    }
-
-    // One entry written page by page, so that no more than a page is held.
-    private static async Task WritePagedAsync<T, TCursor>(
-        ZipArchive zip,
-        string name,
-        TCursor start,
-        Func<TCursor, Task<IReadOnlyList<T>>> read,
-        Func<T, TCursor> cursor,
-        Action<Utf8JsonWriter, T> write,
-        Stream destination,
-        long maxBytes,
-        List<(string Name, long Count, int Files)> sections,
-        CancellationToken ct)
-    {
-        long count = 0;
-        ZipArchiveEntry entry = zip.CreateEntry(name + ".json", CompressionLevel.Optimal);
-        Stream stream = await entry.OpenAsync(ct).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
-        {
-            Utf8JsonWriter writer = new(stream);
-            await using (writer.ConfigureAwait(false))
-            {
-                writer.WriteStartArray();
-                TCursor after = start;
-                while (true)
-                {
-                    IReadOnlyList<T> batch = await read(after).ConfigureAwait(false);
-                    for (int i = 0; i < batch.Count; i++)
-                    {
-                        write(writer, batch[i]);
-                    }
-
-                    count += batch.Count;
-                    await writer.FlushAsync(ct).ConfigureAwait(false);
-                    CheckSize(destination, maxBytes);
-                    if (batch.Count < ReadBatch)
-                    {
-                        break;
-                    }
-
-                    after = cursor(batch[^1]);
-                    ct.ThrowIfCancellationRequested();
-                }
-
-                writer.WriteEndArray();
-                await writer.FlushAsync(ct).ConfigureAwait(false);
-            }
-        }
-
-        sections.Add((name, count, 1));
-    }
-
-    private static async Task WriteEntryAsync(ZipArchive zip, string name, Action<Utf8JsonWriter> write, CancellationToken ct)
-    {
-        ZipArchiveEntry entry = zip.CreateEntry(name, CompressionLevel.Optimal);
-        Stream stream = await entry.OpenAsync(ct).ConfigureAwait(false);
-        await using (stream.ConfigureAwait(false))
-        {
-            Utf8JsonWriter writer = new(stream);
-            await using (writer.ConfigureAwait(false))
-            {
-                write(writer);
-                await writer.FlushAsync(ct).ConfigureAwait(false);
-            }
-        }
-    }
-
-    private static void WriteArray<T>(Utf8JsonWriter w, IReadOnlyList<T> rows, Action<Utf8JsonWriter, T> write)
-    {
-        w.WriteStartArray();
-        for (int i = 0; i < rows.Count; i++)
-        {
-            write(w, rows[i]);
-        }
-
-        w.WriteEndArray();
-    }
-
-    private static void CheckSize(Stream destination, long maxBytes)
-    {
-        if (destination.CanSeek && destination.Length > maxBytes)
-        {
-            throw new DataSubjectExportTooLargeException();
-        }
-    }
-
-    private static string Iso(DateTimeOffset value)
-        => value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'", CultureInfo.InvariantCulture);
-
-    private static void WriteDate(Utf8JsonWriter w, string name, DateTimeOffset? value)
-    {
-        if (value is { } date)
-        {
-            w.WriteString(name, Iso(date));
-        }
-        else
-        {
-            w.WriteNull(name);
-        }
-    }
-
     private static void WriteContact(Utf8JsonWriter w, DataSubjectExportContact c)
     {
         w.WriteStartObject();
         w.WriteString("contactId", c.ContactId);
-        if (c.MergedIntoId is { } merged)
-        {
-            w.WriteString("mergedInto", merged);
-        }
-        else
-        {
-            w.WriteNull("mergedInto");
-        }
+        WriteNullableGuid(w, "mergedInto", c.MergedIntoId);
 
         w.WriteString("name", c.DisplayName);
         w.WriteString("nameGivenByOrganization", c.NameGivenByOrganization);
@@ -425,7 +224,7 @@ internal sealed class ContactExportWriter
         w.WriteString("contactId", c.ContactId);
         w.WriteString("channel", ((ChannelKind)c.ChannelKind).ToString());
         w.WriteString("startedAt", Iso(c.StartedAt));
-        WriteDate(w, "lastMessageAt", c.LastMessageAt);
+        WriteNullableDate(w, "lastMessageAt", c.LastMessageAt);
         w.WriteEndObject();
     }
 
@@ -439,7 +238,7 @@ internal sealed class ContactExportWriter
         w.WriteString("direction", direction.ToString());
         w.WriteString("from", direction == MessageDirection.Inbound ? "customer" : "agent");
         w.WriteString("createdAt", Iso(m.CreatedAt));
-        WriteDate(w, "recalledAt", m.RecalledAt);
+        WriteNullableDate(w, "recalledAt", m.RecalledAt);
         w.WriteString("body", m.Body);
         w.WriteString("customerReaction", ((Reaction)m.CustomerReaction).ToString());
         w.WriteEndObject();
@@ -450,19 +249,12 @@ internal sealed class ContactExportWriter
         w.WriteStartObject();
         w.WriteString("messageId", a.MessageId);
         w.WriteString("conversationId", a.ConversationId);
-        if (a.ObjectId is { } id)
-        {
-            w.WriteString("objectId", id);
-        }
-        else
-        {
-            w.WriteNull("objectId");
-        }
+        WriteNullableGuid(w, "objectId", a.ObjectId);
 
         w.WriteString("fileName", a.FileName);
         w.WriteString("contentType", a.ContentType);
         w.WriteNumber("sizeBytes", a.SizeBytes);
-        WriteDate(w, "attachmentRemovedByAdministratorAt", a.AttachmentRemovedAt);
+        WriteNullableDate(w, "attachmentRemovedByAdministratorAt", a.AttachmentRemovedAt);
         w.WriteEndObject();
     }
 
@@ -504,7 +296,7 @@ internal sealed class ContactExportWriter
         w.WriteString("lostReason", ((DealLostReason)d.LostReason).ToString());
         w.WriteString("openedAt", Iso(d.OpenedAt));
         w.WriteString("changedAt", Iso(d.ChangedAt));
-        WriteDate(w, "closedAt", d.ClosedAt);
+        WriteNullableDate(w, "closedAt", d.ClosedAt);
         w.WriteEndObject();
     }
 
@@ -514,7 +306,7 @@ internal sealed class ContactExportWriter
         w.WriteString("conversationId", f.ConversationId);
         w.WriteString("state", ((ChannelFriendInviteState)f.State).ToString());
         w.WriteString("requestedAt", Iso(f.RequestedAt));
-        WriteDate(w, "closedAt", f.ClosedAt);
+        WriteNullableDate(w, "closedAt", f.ClosedAt);
         w.WriteEndObject();
     }
 
@@ -528,9 +320,9 @@ internal sealed class ContactExportWriter
         w.WriteString("note", f.Note);
         w.WriteString("dueAt", Iso(f.DueAt));
         w.WriteString("createdAt", Iso(f.CreatedAt));
-        WriteDate(w, "remindedAt", f.RemindedAt);
-        WriteDate(w, "doneAt", f.DoneAt);
-        WriteDate(w, "cancelledAt", f.CancelledAt);
+        WriteNullableDate(w, "remindedAt", f.RemindedAt);
+        WriteNullableDate(w, "doneAt", f.DoneAt);
+        WriteNullableDate(w, "cancelledAt", f.CancelledAt);
         w.WriteEndObject();
     }
 }

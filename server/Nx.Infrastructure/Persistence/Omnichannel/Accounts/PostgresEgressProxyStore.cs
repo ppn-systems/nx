@@ -297,7 +297,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
                 (short)command.Kind,
                 (short)command.State,
                 command.RequestedByMemberId.Value,
-                command.ResultJson,
+                command.PayloadJson,
                 command.CreatedAt.ToUniversalTime(),
                 command.ExpiresAt.ToUniversalTime()))
             {

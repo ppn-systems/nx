@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
+using Nx.Infrastructure.Persistence;
 using Nx.Satellites.Runtime;
 using Nx.Satellites.Runtime.Hosting;
 
@@ -27,10 +28,6 @@ namespace Nx.Connector.Zalo.Runtime;
 /// </summary>
 internal sealed class ZaloConnectorSupervisor : IDisposable
 {
-    public const string CommandChannel = "nx_omni_command";
-    public const string OutboundChannel = "nx_omni_outbound";
-    public const string MarkerChannel = "nx_omni_marker";
-
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelRegistryStore _channelRegistry;
     private readonly IPostgresNotificationListener _listener;
@@ -116,7 +113,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     {
         ConnectorRunLoop runLoop = new(
             _listener,
-            _markerPump is null ? [CommandChannel, OutboundChannel] : [CommandChannel, OutboundChannel, MarkerChannel],
+            _markerPump is null ? [NotificationChannels.Command, NotificationChannels.Outbound] : [NotificationChannels.Command, NotificationChannels.Outbound, NotificationChannels.Marker],
             this.OnNotificationAsync,
             this.SweepAsync,
             _sweepInterval,
@@ -328,18 +325,18 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         }
 
         OrganizationId organizationId = new(organization);
-        if (string.Equals(channel, CommandChannel, StringComparison.Ordinal))
+        if (string.Equals(channel, NotificationChannels.Command, StringComparison.Ordinal))
         {
             await _commands.ProcessOrganizationAsync(organizationId, ct).ConfigureAwait(false);
         }
-        else if (string.Equals(channel, OutboundChannel, StringComparison.Ordinal)
+        else if (string.Equals(channel, NotificationChannels.Outbound, StringComparison.Ordinal)
             && NotificationPayload.TryReadOutbound(payload, out _, out Guid accountId)
             && _registry.CanSend(accountId))
         {
             _dispatcher.Signal(organizationId, accountId, ct);
         }
         else if (_markerPump is not null
-            && string.Equals(channel, MarkerChannel, StringComparison.Ordinal)
+            && string.Equals(channel, NotificationChannels.Marker, StringComparison.Ordinal)
             && NotificationPayload.TryReadOutbound(payload, out _, out Guid markerAccountId)
             && _registry.IsManaged(markerAccountId))
         {

@@ -13,10 +13,17 @@
 
 @if (_screen.IsLoaded)
 {
-    <div class="page-header">
-        <h1 id="record-name">@_screen.Name</h1>
-    </div>
-
+    <FoldGroup @key="ContactId">
+    <Head Context="foldAll">
+        <div class="page-header">
+            <h1 id="record-name">@_screen.Name</h1>
+            @if (foldAll is not null)
+            {
+                <div class="page-header__actions">@foldAll</div>
+            }
+        </div>
+    </Head>
+    <ChildContent>
     <div class="stack">
         @if (_screen.ActionErrorKey is not null && _screen.TaskDraft is null)
         {
@@ -24,7 +31,6 @@
         }
 
         @* Who it is and the deal on the left, what is to do and what was done on the right. *@
-        <FoldGroup @key="ContactId">
         <div class="record">
             <div class="stack">
             <section class="card">
@@ -216,8 +222,9 @@
             }
             </div>
         </div>
-        </FoldGroup>
     </div>
+    </ChildContent>
+    </FoldGroup>
 }
 
 <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="4" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync" />

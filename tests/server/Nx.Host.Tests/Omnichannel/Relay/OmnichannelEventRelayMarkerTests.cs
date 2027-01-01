@@ -20,6 +20,7 @@ using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Host.Omnichannel;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Relay;
@@ -39,7 +40,7 @@ public sealed class OmnichannelEventRelayMarkerTests
     {
         ConversationMarkerState state = new() { Pinned = true };
         _ = _markers.GetMarkerStateAsync(_organization, _conversation, Arg.Any<CancellationToken>()).Returns(state);
-        await this.Relay().OnNotificationAsync(OmnichannelEventRelay.MarkerChangedChannel, this.Payload(), CancellationToken.None);
+        await this.Relay().OnNotificationAsync(NotificationChannels.MarkerChanged, this.Payload(), CancellationToken.None);
         await _realtime.Received(1).PublishConversationMarkerChangedAsync(_organization, _conversation, state, Arg.Any<CancellationToken>());
     }
 
@@ -47,15 +48,15 @@ public sealed class OmnichannelEventRelayMarkerTests
     public async Task MarkerChanged_UnknownState_PublishesNothing()
     {
         _ = _markers.GetMarkerStateAsync(_organization, _conversation, Arg.Any<CancellationToken>()).Returns((ConversationMarkerState?)null);
-        await this.Relay().OnNotificationAsync(OmnichannelEventRelay.MarkerChangedChannel, this.Payload(), CancellationToken.None);
+        await this.Relay().OnNotificationAsync(NotificationChannels.MarkerChanged, this.Payload(), CancellationToken.None);
         await _realtime.DidNotReceiveWithAnyArgs().PublishConversationMarkerChangedAsync(default, default, default!, default);
     }
 
     [Fact]
     public async Task MarkerChanged_MalformedPayload_PublishesNothing()
     {
-        await this.Relay().OnNotificationAsync(OmnichannelEventRelay.MarkerChangedChannel, "not-a-payload", CancellationToken.None);
-        await this.Relay().OnNotificationAsync(OmnichannelEventRelay.MarkerChangedChannel, string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:nope"), CancellationToken.None);
+        await this.Relay().OnNotificationAsync(NotificationChannels.MarkerChanged, "not-a-payload", CancellationToken.None);
+        await this.Relay().OnNotificationAsync(NotificationChannels.MarkerChanged, string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:nope"), CancellationToken.None);
         _ = await _markers.DidNotReceiveWithAnyArgs().GetMarkerStateAsync(default, default, default);
         await _realtime.DidNotReceiveWithAnyArgs().PublishConversationMarkerChangedAsync(default, default, default!, default);
     }
@@ -64,15 +65,15 @@ public sealed class OmnichannelEventRelayMarkerTests
     public async Task MarkerChanged_StoreThrows_IsSwallowed()
     {
         _ = _markers.GetMarkerStateAsync(_organization, _conversation, Arg.Any<CancellationToken>()).Returns<Task<ConversationMarkerState?>>(_ => throw new InvalidOperationException("boom"));
-        await this.Relay().OnNotificationAsync(OmnichannelEventRelay.MarkerChangedChannel, this.Payload(), CancellationToken.None);
+        await this.Relay().OnNotificationAsync(NotificationChannels.MarkerChanged, this.Payload(), CancellationToken.None);
         await _realtime.DidNotReceiveWithAnyArgs().PublishConversationMarkerChangedAsync(default, default, default!, default);
     }
 
     [Fact]
     public async Task ListensOnTheMarkerChangedChannel()
     {
-        Assert.Equal("nx_omni_marker_changed", OmnichannelEventRelay.MarkerChangedChannel);
-        Assert.NotEqual("nx_omni_marker", OmnichannelEventRelay.MarkerChangedChannel);
+        Assert.Equal("nx_omni_marker_changed", NotificationChannels.MarkerChanged);
+        Assert.NotEqual("nx_omni_marker", NotificationChannels.MarkerChanged);
         IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
         string[]? channels = null;
         _ = listener
@@ -81,7 +82,7 @@ public sealed class OmnichannelEventRelayMarkerTests
         OmnichannelEventRelay relay = new(Substitute.For<IChannelAccountStore>(), Substitute.For<IConnectorCommandStore>(), Substitute.For<IChannelMessageStore>(), listener, _realtime, this.AccountEvents, _markers, Substitute.For<IInboxStore>(), Substitute.For<IContactRealtimeNotifier>(), NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
         await relay.RunAsync(CancellationToken.None);
         Assert.NotNull(channels);
-        Assert.Contains(OmnichannelEventRelay.MarkerChangedChannel, channels);
+        Assert.Contains(NotificationChannels.MarkerChanged, channels);
     }
 
     private OmnichannelEventRelay Relay()

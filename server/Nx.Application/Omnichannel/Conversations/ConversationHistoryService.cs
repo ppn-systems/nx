@@ -4,11 +4,11 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.IO;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
@@ -140,7 +140,9 @@ public sealed class ConversationHistoryService : IConversationHistoryService
                 Kind = ConnectorCommandKind.LoadOlderHistory,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildRequest(conversation.ProviderThreadId, conversation.Kind, pivot),
+                PayloadJson = JsonSerializer.Serialize(
+                    new HistoryFetchRequest(conversation.ProviderThreadId, conversation.Kind, pivot.ProviderMessageId, pivot.CreatedAt.ToUnixTimeMilliseconds()),
+                    ConnectorCommandJsonContext.Default.HistoryFetchRequest),
                 ExpiresAt = now.Add(CommandLifetime),
             },
             ct).ConfigureAwait(false);
@@ -149,23 +151,6 @@ public sealed class ConversationHistoryService : IConversationHistoryService
 
     private static LoadOlderHistoryResult Empty(OpStatus status, ConversationHistoryLoadState state)
         => new(status, state, Guid.Empty, []);
-
-    // Provider ids and a timestamp only; never message text. AOT-safe: no reflection serializer.
-    private static string BuildRequest(string threadId, ChannelConversationKind kind, ProviderMessageAnchor anchor)
-    {
-        using MemoryStream buffer = new();
-        using (Utf8JsonWriter writer = new(buffer))
-        {
-            writer.WriteStartObject();
-            writer.WriteString("threadId", threadId);
-            writer.WriteNumber("kind", (byte)kind);
-            writer.WriteString("beforeMsgId", anchor.ProviderMessageId);
-            writer.WriteNumber("beforeTsMs", anchor.CreatedAt.ToUnixTimeMilliseconds());
-            writer.WriteEndObject();
-        }
-
-        return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-    }
 
     // True and records the time when a fetch may start; false (with the previous acquire time) inside FetchSpacing.
     private bool TryAcquire(Guid conversationId, DateTimeOffset now, out DateTimeOffset previous)
