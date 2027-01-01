@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Abstractions.Omnichannel.Commands;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel.Accounts;
@@ -15,7 +16,7 @@ internal static class ConnectorCommandSql
 
     internal const string ExpireStaleConnectorCommands = $$"""
         UPDATE omni_connector_command
-        SET state = {{ConnectorCommandStateExpired}}, result = '{"status":"expired"}'::jsonb, updated_at = now()
+        SET state = {{ConnectorCommandStateExpired}}, result = '{"status":"{{ConnectorCommandStatuses.Expired}}"}'::jsonb, updated_at = now()
         WHERE organization_id = $1 AND channel_kind = $2 AND state IN ({{ConnectorCommandStatePending}}, {{ConnectorCommandStateRunning}})
           AND expires_at <= now() - make_interval(secs => $3)
         RETURNING id;

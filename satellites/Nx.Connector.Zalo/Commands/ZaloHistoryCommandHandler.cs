@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Internal;
@@ -16,7 +17,6 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
@@ -85,43 +85,43 @@ internal sealed class ZaloHistoryCommandHandler
         DateTimeOffset now = _time.GetUtcNow();
         if (command.ExpiresAt <= now)
         {
-            await this.FinishAsync(command, ConnectorCommandState.Expired, "expired", null).ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Expired, ConnectorCommandStatuses.Expired, null).ConfigureAwait(false);
             return;
         }
 
-        HistoryFetchRequest? request = ParseRequest(command.ResultJson);
+        HistoryFetchRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.HistoryFetchRequest);
         if (request is null
             || command.ChannelAccountId is not { } accountId
             || string.IsNullOrEmpty(request.ThreadId)
             || string.IsNullOrEmpty(request.BeforeMsgId)
             || request.BeforeTsMs <= 0)
         {
-            await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "invalid_request").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.InvalidRequest).ConfigureAwait(false);
             return;
         }
 
         if (!_enabled)
         {
-            await this.FinishAsync(command, ConnectorCommandState.Failed, "disabled", null).ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Disabled, null).ConfigureAwait(false);
             return;
         }
 
         if (!ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).AcceptsHistoryPaging(request.Kind))
         {
-            await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "not_supported").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.NotSupported).ConfigureAwait(false);
             return;
         }
 
         if (_throttle.IsBlocked(accountId, now, out _))
         {
-            await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "account_paused").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandStatuses.Throttled, ConnectorCommandReasons.AccountPaused).ConfigureAwait(false);
             return;
         }
 
         AccountCalls calls = this.AccountOf(accountId);
         if (!calls.TryEnter(now))
         {
-            await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "account_spacing").ConfigureAwait(false);
+            await this.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandStatuses.Throttled, ConnectorCommandReasons.AccountSpacing).ConfigureAwait(false);
             return;
         }
 
@@ -130,7 +130,7 @@ internal sealed class ZaloHistoryCommandHandler
             ZaloSession? session = _sessions?.GetSession(accountId);
             if (session is null)
             {
-                await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "account_not_active").ConfigureAwait(false);
+                await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.AccountNotActive).ConfigureAwait(false);
                 return;
             }
 
@@ -165,12 +165,12 @@ internal sealed class ZaloHistoryCommandHandler
                 if (ZaloAccountThrottle.LooksLikeBlock(ex))
                 {
                     _ = _throttle.RegisterBlock(accountId, _time.GetUtcNow());
-                    await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "provider_throttled").ConfigureAwait(false);
+                    await this.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandStatuses.Throttled, ConnectorCommandReasons.ProviderThrottled).ConfigureAwait(false);
                     return;
                 }
 
                 _logger.CommandProviderFailed(ErrorDescription.Of(ex), command.Id);
-                await this.FinishAsync(command, ConnectorCommandState.Failed, "failed", "provider_error").ConfigureAwait(false);
+                await this.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.ProviderError).ConfigureAwait(false);
                 return;
             }
 
@@ -179,20 +179,8 @@ internal sealed class ZaloHistoryCommandHandler
         }
         catch (Exception) when (ct.IsCancellationRequested)
         {
-            await _results.TryFinishStoppedAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "stopped"), _time, ct)
+            await _results.TryFinishStoppedAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.Stopped), _time, ct)
                 .ConfigureAwait(false);
-        }
-    }
-
-    private static HistoryFetchRequest? ParseRequest(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.HistoryFetchRequest);
-        }
-        catch (JsonException)
-        {
-            return null;
         }
     }
 
@@ -256,7 +244,7 @@ internal sealed class ZaloHistoryCommandHandler
             }
         }
 
-        string status = enqueued > 0 ? "loaded" : "exhausted";
+        string status = enqueued > 0 ? ConnectorCommandStatuses.Loaded : ConnectorCommandStatuses.Exhausted;
         _logger.HistoryLoadCompleted(accountId, status, enqueued, duplicates, skipped);
         await this.FinishAsync(command, ConnectorCommandState.Succeeded, status, null).ConfigureAwait(false);
     }
@@ -284,7 +272,7 @@ internal sealed class ZaloHistoryCommandHandler
             state,
             JsonSerializer.Serialize(
                 new ConnectorCommandResultPayload(status, null, 0, null, null, reason),
-                OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload),
+                ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload),
             CancellationToken.None);
 
     private sealed class AccountCalls

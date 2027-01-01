@@ -15,8 +15,6 @@ namespace Nx.Connector.Zalo.Runtime;
 /// <summary>An assigned proxy cannot be used. The message names no address and no credential.</summary>
 internal sealed class ZaloProxyUnavailableException : Exception
 {
-    public const string Reason = "proxy_unavailable";
-
     public ZaloProxyUnavailableException()
         : base("The assigned egress proxy is not usable.")
     {

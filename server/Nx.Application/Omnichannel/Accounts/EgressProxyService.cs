@@ -3,10 +3,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Capabilities;
@@ -204,7 +206,9 @@ public sealed class EgressProxyService : IEgressProxyService
             Kind = ConnectorCommandKind.CheckProxy,
             State = ConnectorCommandState.Pending,
             RequestedByMemberId = context.MemberId,
-            ResultJson = string.Concat("{\"proxyId\":\"", proxyId.ToString("D"), "\"}"),
+            PayloadJson = JsonSerializer.Serialize(
+                new EgressProxyCommandRequest(proxyId),
+                ConnectorCommandJsonContext.Default.EgressProxyCommandRequest),
             CreatedAt = now,
             ExpiresAt = now.Add(s_checkLifetime),
         };

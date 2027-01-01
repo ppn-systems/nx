@@ -21,6 +21,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Host.Omnichannel;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Relay;
@@ -41,7 +42,7 @@ public sealed class OmnichannelEventRelayContactTests
         _ = _inbox.GetContactAsync(_organization, _contactId, Arg.Any<CancellationToken>()).Returns(profile);
         _ = _inbox.ListConversationSummariesAsync(_organization, MemberId.Empty, profile.ConversationIds, Arg.Any<CancellationToken>()).Returns(rows);
 
-        await this.Relay().OnNotificationAsync(OmnichannelEventRelay.ContactChannel, this.Payload(), CancellationToken.None);
+        await this.Relay().OnNotificationAsync(NotificationChannels.Contact, this.Payload(), CancellationToken.None);
 
         await _contacts.Received(1).PublishChannelContactChangedAsync(_organization, profile, rows, Arg.Any<CancellationToken>());
         _ = await _inbox.Received(1).ListConversationSummariesAsync(_organization, MemberId.Empty, profile.ConversationIds, Arg.Any<CancellationToken>());
@@ -52,11 +53,11 @@ public sealed class OmnichannelEventRelayContactTests
     {
         OmnichannelEventRelay relay = this.Relay();
 
-        await relay.OnNotificationAsync(OmnichannelEventRelay.ContactChannel, "not-a-payload", CancellationToken.None);
-        await relay.OnNotificationAsync(OmnichannelEventRelay.ContactChannel, string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:nope"), CancellationToken.None);
+        await relay.OnNotificationAsync(NotificationChannels.Contact, "not-a-payload", CancellationToken.None);
+        await relay.OnNotificationAsync(NotificationChannels.Contact, string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:nope"), CancellationToken.None);
         _ = await _inbox.DidNotReceiveWithAnyArgs().GetContactAsync(default, default, default);
 
-        await relay.OnNotificationAsync(OmnichannelEventRelay.ContactChannel, this.Payload(), CancellationToken.None);
+        await relay.OnNotificationAsync(NotificationChannels.Contact, this.Payload(), CancellationToken.None);
 
         _ = await _inbox.Received(1).GetContactAsync(_organization, _contactId, Arg.Any<CancellationToken>());
         await _contacts.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default);
@@ -68,7 +69,7 @@ public sealed class OmnichannelEventRelayContactTests
         _ = _inbox.GetContactAsync(_organization, _contactId, Arg.Any<CancellationToken>())
             .Returns<Task<ContactProfile?>>(_ => throw new InvalidOperationException("boom"));
 
-        await this.Relay().OnNotificationAsync(OmnichannelEventRelay.ContactChannel, this.Payload(), CancellationToken.None);
+        await this.Relay().OnNotificationAsync(NotificationChannels.Contact, this.Payload(), CancellationToken.None);
 
         await _contacts.DidNotReceiveWithAnyArgs().PublishChannelContactChangedAsync(default, default!, default!, default);
     }

@@ -32,12 +32,12 @@ internal static class ContactAvatarSql
         FROM storage_object AS o
         WHERE c.organization_id = $1 AND c.id = $2 AND c.erased_at IS NULL
           AND o.organization_id = c.organization_id AND o.id = $3 AND o.purpose = {StorageObjectPurposeOmniMedia} AND o.status = {StorageObjectStatusCommitted}
-        RETURNING c.id, pg_notify('nx_omni_contact', c.organization_id::text || ':' || c.id::text);
+        RETURNING c.id, pg_notify('{NotificationChannels.Contact}', c.organization_id::text || ':' || c.id::text);
         """;
 
     // The name of a provider profile, only for a contact that still has none: empty, or the thread id (the provider user id) of
     // one of its identities. An agent's name and a name from the customer's messages stay. Announced like a picture.
-    internal const string SetContactProfileName = """
+    internal const string SetContactProfileName = $"""
         UPDATE omni_contact AS c
         SET provider_display_name = $3, display_name = $3, updated_at = now()
         WHERE c.organization_id = $1 AND c.id = $2 AND c.erased_at IS NULL AND c.merged_into_id IS NULL
@@ -46,6 +46,6 @@ internal static class ContactAvatarSql
                OR EXISTS (SELECT 1
                           FROM omni_channel_identity AS i
                           WHERE i.organization_id = $1 AND i.contact_id = c.id AND i.provider_user_id = c.provider_display_name))
-        RETURNING c.id, pg_notify('nx_omni_contact', c.organization_id::text || ':' || c.id::text);
+        RETURNING c.id, pg_notify('{NotificationChannels.Contact}', c.organization_id::text || ':' || c.id::text);
         """;
 }

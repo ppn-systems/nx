@@ -3,9 +3,9 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
@@ -14,7 +14,6 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
@@ -57,27 +56,27 @@ internal sealed class ZaloThreadCommandHandler
     {
         if (command.ExpiresAt <= _time.GetUtcNow())
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Expired, ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Expired)).ConfigureAwait(false);
             return;
         }
 
-        ThreadActionRequest? request = ParseRequest(command.ResultJson);
+        ThreadActionRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
         if (request is null || string.IsNullOrEmpty(request.ThreadId) || string.IsNullOrEmpty(request.MsgId))
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "invalid_request")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.InvalidRequest)).ConfigureAwait(false);
             return;
         }
 
         if (!ConversationOutboundPolicy.AcceptsAgentOutbound(request.Kind, ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal), AgentOutboundAction.Seen))
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "group_not_supported")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.GroupNotSupported)).ConfigureAwait(false);
             return;
         }
 
         if (session is null)
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_active")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.AccountNotActive)).ConfigureAwait(false);
             return;
         }
 
@@ -85,7 +84,7 @@ internal sealed class ZaloThreadCommandHandler
         try
         {
             ConnectorCommandState state = ConnectorCommandState.Succeeded;
-            ConnectorCommandResultPayload result = new("seen", null, 0, null, null, null);
+            ConnectorCommandResultPayload result = ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Seen);
             try
             {
                 _ = await ProviderCall.RunAsync(
@@ -109,7 +108,7 @@ internal sealed class ZaloThreadCommandHandler
             {
                 _results.ReportProviderFailure(command, ex);
                 state = ConnectorCommandState.Failed;
-                result = new("failed", null, 0, null, null, "provider_error");
+                result = ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.ProviderError);
             }
 
             await StopBoundedWrite.RunAsync(write => _results.FinishWithinAsync(command, state, result, write), _time, ct).ConfigureAwait(false);
@@ -125,27 +124,27 @@ internal sealed class ZaloThreadCommandHandler
     {
         if (command.ExpiresAt <= _time.GetUtcNow())
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Expired, new ConnectorCommandResultPayload("expired", null, 0, null, null, null)).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Expired, ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Expired)).ConfigureAwait(false);
             return;
         }
 
-        ThreadActionRequest? request = ParseRequest(command.ResultJson);
+        ThreadActionRequest? request = ZaloCommandPayload.TryRead(command.PayloadJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         if (request is null || string.IsNullOrEmpty(request.ThreadId) || string.IsNullOrEmpty(request.MsgId) || string.IsNullOrEmpty(request.CliMsgId))
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "invalid_request")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.InvalidRequest)).ConfigureAwait(false);
             return;
         }
 
         if (!ConversationOutboundPolicy.AcceptsAgentOutbound(request.Kind, ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal), AgentOutboundAction.Recall))
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "group_not_supported")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.GroupNotSupported)).ConfigureAwait(false);
             return;
         }
 
         ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
         if (session is null || command.ChannelAccountId is not { } account)
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_active")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.AccountNotActive)).ConfigureAwait(false);
             return;
         }
 
@@ -175,7 +174,7 @@ internal sealed class ZaloThreadCommandHandler
             {
                 _results.ReportProviderFailure(command, ex);
                 await StopBoundedWrite.RunAsync(
-                    write => _results.FinishWithinAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "provider_error"), write),
+                    write => _results.FinishWithinAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.ProviderError), write),
                     _time,
                     ct).ConfigureAwait(false);
                 return;
@@ -200,25 +199,13 @@ internal sealed class ZaloThreadCommandHandler
                 _time,
                 ct).ConfigureAwait(false);
             await StopBoundedWrite.RunAsync(
-                write => _results.FinishWithinAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("recalled", null, 0, null, null, null), write),
+                write => _results.FinishWithinAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Recalled), write),
                 _time,
                 ct).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             _results.ReportUnrecorded(command, ex);
-        }
-    }
-
-    private static ThreadActionRequest? ParseRequest(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
-        }
-        catch (JsonException)
-        {
-            return null;
         }
     }
 }

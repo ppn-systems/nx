@@ -59,7 +59,7 @@ internal static class TestData
             Kind = kind,
             State = state,
             RequestedByMemberId = member ?? MemberId.NewVersion7(),
-            ResultJson = json,
+            PayloadJson = json,
             ExpiresAt = expiresAt,
         };
 

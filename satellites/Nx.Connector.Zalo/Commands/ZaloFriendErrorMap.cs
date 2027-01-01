@@ -4,6 +4,7 @@
 using System;
 using System.IO;
 using System.Net.Http;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts.Exceptions;
@@ -99,7 +100,7 @@ internal static class ZaloFriendErrorMap
 
         return exception is HttpRequestException http && LooksLikeBlock(http.Message)
             ? (ChannelFriendAnswerOutcome.Blocked, ErrorCode(ZaloFriendOutcome.Blocked))
-            : (ChannelFriendAnswerOutcome.Unknown, "unknown");
+            : (ChannelFriendAnswerOutcome.Unknown, ConnectorCommandReasons.Unknown);
     }
 
     /// <summary>Returns whether the provider text carries the anchored "HTTP 429" throttle marker (no other wording counts).</summary>
@@ -110,13 +111,13 @@ internal static class ZaloFriendErrorMap
     /// <summary>The short snake_case code stored for an outcome.</summary>
     internal static string ErrorCode(ZaloFriendOutcome outcome) => outcome switch
     {
-        ZaloFriendOutcome.NotFound => "not_found",
-        ZaloFriendOutcome.AlreadyFriends => "already_friends",
-        ZaloFriendOutcome.AlreadyRequested => "already_requested",
-        ZaloFriendOutcome.Rejected => "rejected",
-        ZaloFriendOutcome.Blocked => "blocked",
-        ZaloFriendOutcome.Ok => "provider_error",
-        ZaloFriendOutcome.Transient => "provider_error",
-        _ => "provider_error",
+        ZaloFriendOutcome.NotFound => ConnectorCommandReasons.NotFound,
+        ZaloFriendOutcome.AlreadyFriends => ConnectorCommandReasons.AlreadyFriends,
+        ZaloFriendOutcome.AlreadyRequested => ConnectorCommandReasons.AlreadyRequested,
+        ZaloFriendOutcome.Rejected => ConnectorCommandReasons.Rejected,
+        ZaloFriendOutcome.Blocked => ConnectorCommandReasons.Blocked,
+        ZaloFriendOutcome.Ok => ConnectorCommandReasons.ProviderError,
+        ZaloFriendOutcome.Transient => ConnectorCommandReasons.ProviderError,
+        _ => ConnectorCommandReasons.ProviderError,
     };
 }

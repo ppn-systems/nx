@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
+using Nx.Infrastructure.Persistence;
 using Nx.Satellites.Runtime;
 using Nx.Satellites.Runtime.Hosting;
 
@@ -27,9 +28,6 @@ namespace Nx.Connector.Messenger.Runtime;
 /// </summary>
 internal sealed class MessengerConnectorSupervisor
 {
-    public const string OutboundChannel = "nx_omni_outbound";
-    public const string MediaChannel = "nx_omni_media";
-
     private readonly IChannelRegistryStore _registry;
     private readonly IChannelAccountStore _accounts;
     private readonly IPostgresNotificationListener _listener;
@@ -87,7 +85,7 @@ internal sealed class MessengerConnectorSupervisor
     public Task RunAsync(CancellationToken ct)
         => new ConnectorRunLoop(
             _listener,
-            [OutboundChannel, MediaChannel],
+            [NotificationChannels.Outbound, NotificationChannels.Media],
             this.OnNotificationAsync,
             this.SweepAsync,
             _sweepInterval,
@@ -174,14 +172,14 @@ internal sealed class MessengerConnectorSupervisor
     // not serve is ignored. Never awaits a send or a download: the dispatchers run the pumps in the background.
     internal Task OnNotificationAsync(string channel, string payload, CancellationToken ct)
     {
-        if (string.Equals(channel, MediaChannel, StringComparison.Ordinal))
+        if (string.Equals(channel, NotificationChannels.Media, StringComparison.Ordinal))
         {
             if (TryReadServed(payload, _mediaAccounts, out OrganizationId organizationId, out Guid accountId))
             {
                 _media.Signal(organizationId, accountId, ct);
             }
         }
-        else if (string.Equals(channel, OutboundChannel, StringComparison.Ordinal)
+        else if (string.Equals(channel, NotificationChannels.Outbound, StringComparison.Ordinal)
             && TryReadServed(payload, _managed, out OrganizationId organizationId, out Guid accountId))
         {
             _dispatcher.Signal(organizationId, accountId, ct);
