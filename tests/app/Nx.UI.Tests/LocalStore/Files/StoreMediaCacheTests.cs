@@ -60,10 +60,15 @@ public sealed class StoreMediaCacheTests : IDisposable
     public async Task AFailedOpening_KeepsTheCache()
     {
         await this.OpenAndCloseAsync(media: null).ConfigureAwait(true);
-        string vault = Path.Combine(_folder.Path_, "db.vault");
-        byte[] bytes = await File.ReadAllBytesAsync(vault).ConfigureAwait(true);
-        bytes[4]++; // A newer format.
-        await File.WriteAllBytesAsync(vault, bytes).ConfigureAwait(true);
+        // A newer format, as a newer engine writes it: in the vault and in its copy.
+        foreach (string name in (string[])["db.vault", "db.vault.bak"])
+        {
+            string file = Path.Combine(_folder.Path_, name);
+            byte[] bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(true);
+            bytes[4]++;
+            await File.WriteAllBytesAsync(file, bytes).ConfigureAwait(true);
+        }
+
         string picture = Picture(this.Media);
 
         _ = await Assert.ThrowsAsync<DatabaseEncryptionException>(() => this.OpenAndCloseAsync(this.Media)).ConfigureAwait(true);
