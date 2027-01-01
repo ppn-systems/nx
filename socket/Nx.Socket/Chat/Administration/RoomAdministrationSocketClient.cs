@@ -14,6 +14,7 @@ using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity;
 
 namespace Nx.Socket.Chat.Administration;
 
@@ -24,13 +25,36 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
 
     public RoomAdministrationSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
-    public async Task<AdministeredRoomsOutcome> ListRoomsAsync(
+    public Task<AdministeredRoomsOutcome> ListRoomsAsync(
         string query,
         AdministeredRoomKindFilter kind,
         AdministeredRoomFilter filter,
         Guid afterRoomId,
         int limit = 50,
         CancellationToken ct = default)
+        => this.RequestRoomsAsync(query, kind, filter, afterRoomId, limit, page: 0, sort: default, descending: false, ct);
+
+    public Task<AdministeredRoomsOutcome> ListRoomsPageAsync(
+        string query,
+        AdministeredRoomKindFilter kind,
+        AdministeredRoomFilter filter,
+        int page,
+        AdministeredRoomSort sort = default,
+        bool descending = false,
+        int limit = 50,
+        CancellationToken ct = default)
+        => this.RequestRoomsAsync(query, kind, filter, Guid.Empty, limit, page, sort, descending, ct);
+
+    private async Task<AdministeredRoomsOutcome> RequestRoomsAsync(
+        string query,
+        AdministeredRoomKindFilter kind,
+        AdministeredRoomFilter filter,
+        Guid afterRoomId,
+        int limit,
+        int page,
+        AdministeredRoomSort sort,
+        bool descending,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         _channel.ThrowIfDisposed();
@@ -41,6 +65,9 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
         lease.Value.Filter = filter;
         lease.Value.AfterRoomId = afterRoomId;
         lease.Value.Limit = limit;
+        lease.Value.Page = page;
+        lease.Value.Sort = sort;
+        lease.Value.Descending = descending;
 
         using ListAdministeredRoomsReply reply = await _channel
             .RequestAsync<ListAdministeredRoomsReply>(lease.Value, RequestTimeouts.Default, ct)
@@ -69,16 +96,37 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
                 wire.HasLegalHold);
         }
 
-        return new AdministeredRoomsOutcome(reply.Status, rooms, reply.HasMore);
+        return new AdministeredRoomsOutcome(reply.Status, rooms, reply.HasMore)
+        {
+            Total = new PagedTotal(reply.Total, reply.TotalIsMore),
+        };
     }
 
-    public async Task<AdministeredRoomMembersOutcome> ListMembersAsync(
+    public Task<AdministeredRoomMembersOutcome> ListMembersAsync(
         Guid roomId,
         string query,
         Guid afterMemberId,
         RoomMemberRole afterRole,
         int limit = 50,
         CancellationToken ct = default)
+        => this.RequestMembersAsync(roomId, query, afterMemberId, afterRole, limit, page: 0, ct);
+
+    public Task<AdministeredRoomMembersOutcome> ListMembersPageAsync(
+        Guid roomId,
+        string query,
+        int page,
+        int limit = 50,
+        CancellationToken ct = default)
+        => this.RequestMembersAsync(roomId, query, Guid.Empty, default, limit, page, ct);
+
+    private async Task<AdministeredRoomMembersOutcome> RequestMembersAsync(
+        Guid roomId,
+        string query,
+        Guid afterMemberId,
+        RoomMemberRole afterRole,
+        int limit,
+        int page,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         _channel.ThrowIfDisposed();
@@ -89,6 +137,7 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
         lease.Value.AfterMemberId = afterMemberId;
         lease.Value.AfterRole = afterRole;
         lease.Value.Limit = limit;
+        lease.Value.Page = page;
 
         using ListAdministeredRoomMembersReply reply = await _channel
             .RequestAsync<ListAdministeredRoomMembersReply>(lease.Value, RequestTimeouts.Default, ct)
@@ -106,7 +155,10 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
             members[i] = new RoomMemberSnapshot(wire.MemberId, wire.DisplayName ?? string.Empty, wire.Role, wire.AvatarObjectId);
         }
 
-        return new AdministeredRoomMembersOutcome(reply.Status, members, reply.HasMore);
+        return new AdministeredRoomMembersOutcome(reply.Status, members, reply.HasMore)
+        {
+            Total = new PagedTotal(reply.Total, reply.TotalIsMore),
+        };
     }
 
     public Task<OpStatus> SetRoleAsync(Guid roomId, Guid memberId, RoomMemberRole role, CancellationToken ct = default)

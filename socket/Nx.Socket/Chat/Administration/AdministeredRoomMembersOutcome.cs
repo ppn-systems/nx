@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Socket.Chat.Rooms;
+using Nx.Socket.Identity;
 
 namespace Nx.Socket.Chat.Administration;
 
@@ -11,4 +12,8 @@ namespace Nx.Socket.Chat.Administration;
 public sealed record AdministeredRoomMembersOutcome(
     OpStatus Status,
     IReadOnlyList<RoomMemberSnapshot> Members,
-    bool HasMore);
+    bool HasMore)
+{
+    /// <summary>Every member that matches, not only this page.</summary>
+    public PagedTotal Total { get; init; }
+}

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat.Rooms;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 
 namespace Nx.Abstractions.Persistence.Chat.Rooms;
@@ -18,8 +19,11 @@ namespace Nx.Abstractions.Persistence.Chat.Rooms;
 /// </summary>
 public interface IRoomAdministrationStore
 {
-    /// <summary>Returns up to <c>query.Limit + 1</c> public and private channels ordered by folded name.</summary>
-    Task<IReadOnlyList<AdministeredRoomRecord>> ListRoomsAsync(
+    /// <summary>
+    /// Returns up to <c>query.Limit + 1</c> public and private channels: by cursor ordered by folded name, by number in the
+    /// order asked and with how many match.
+    /// </summary>
+    Task<AdministeredRoomPage> ListRoomsAsync(
         OrganizationId organizationId,
         AdministeredRoomQuery query,
         CancellationToken ct = default);
@@ -28,9 +32,10 @@ public interface IRoomAdministrationStore
     /// Returns up to <c>limit + 1</c> members of a channel whose folded display name holds <c>nameQuery</c> (empty:
     /// all), ordered by role from owner down, then folded name, then id. The page after <c>afterMemberId</c> starts at
     /// that person's name and <c>afterRole</c>, whether or not they are still in the room. Reading the members of a
-    /// private channel writes an audit row in the same transaction; the search text is not part of it.
+    /// private channel writes an audit row in the same transaction; the search text is not part of it. With an
+    /// <c>offset</c> the page is the one behind that many members, and the total tells how many match.
     /// </summary>
-    Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members)> ListMembersAsync(
+    Task<(OpStatus Status, IReadOnlyList<RoomMemberSummaryRecord> Members, PageTotal Total)> ListMembersAsync(
         OrganizationId organizationId,
         RoomId roomId,
         MemberId actorId,
@@ -39,6 +44,7 @@ public interface IRoomAdministrationStore
         RoomMemberRole afterRole,
         int limit,
         DateTimeOffset nowUtc,
+        int? offset = null,
         CancellationToken ct = default);
 
     /// <summary>Appoints a member as owner or makes them a plain member.</summary>

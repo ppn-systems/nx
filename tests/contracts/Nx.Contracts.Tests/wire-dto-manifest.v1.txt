@@ -25,7 +25,7 @@ Nx.Contracts.Identity.Roles.OrganizationRoleDefinitionWire | 0:RoleId:Guid | 1:S
 Nx.Contracts.Identity.Roles.RoleGrantWire | 0:Slug:String | 1:ExpiresAtUnixMs:Int64
 Nx.Contracts.Identity.Sessions.DeviceSessionWire | 0:DeviceSessionId:Guid | 1:DeviceName:String | 2:CreatedAtUnixMs:Int64 | 3:LastSeenAtUnixMs:Int64 | 4:IsCurrent:Boolean
 Nx.Contracts.Identity.Sessions.SessionPrincipalWire | 0:OrganizationId:Guid | 1:MemberId:Guid | 2:DeviceSessionId:Guid | 3:DisplayName:String | 4:EffectivePermissions:String[] | 5:IsOrganizationAdmin:Boolean | 6:OrganizationName:String | 7:OrganizationLogoObjectId:Guid
-Nx.Contracts.Identity.StaffRecords.PersonRowWire | 0:RecordId:Guid | 1:AccountMemberId:Guid | 2:Name:String | 3:AccountName:String | 4:AccountEmail:String | 5:ContactEmail:String | 6:EmployeeCode:String | 7:Position:String | 8:Department:String | 9:LeavingDate:Int32 | 10:ContractExpiry:Int32 | 11:Missing:StaffMissingFields | 12:AccountAvatarObjectId:Guid
+Nx.Contracts.Identity.StaffRecords.PersonRowWire | 0:RecordId:Guid | 1:AccountMemberId:Guid | 2:Name:String | 3:AccountName:String | 4:AccountEmail:String | 5:ContactEmail:String | 6:EmployeeCode:String | 7:Position:String | 8:Department:String | 9:LeavingDate:Int32 | 10:ContractExpiry:Int32 | 11:Missing:StaffMissingFields | 12:AccountAvatarObjectId:Guid | 13:StartDate:Int32
 Nx.Contracts.Identity.StaffRecords.StaffContractWire | 0:RowId:Guid | 1:ContractRowId:Guid | 2:Type:StaffContractType | 3:Number:String | 4:SigningDate:Int32 | 5:Expiry:Int32
 Nx.Contracts.Identity.StaffRecords.StaffEventWire | 0:RowId:Guid | 1:Kind:StaffEventKind | 2:Date:Int32 | 3:Text:String
 Nx.Contracts.Identity.StaffRecords.StaffFileWire | 0:FileId:Guid | 1:Kind:StaffFileKind | 2:Name:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:CreatedAtUnixMs:Int64 | 6:UploaderName:String | 7:ContractRowId:Guid | 8:EventRowId:Guid | 9:Version:Int64
@@ -80,6 +80,7 @@ Nx.Contracts.Storage.StorageMonthUsageWire | 0:MonthStartUnixMs:Int64 | 1:SizeBy
 Nx.Contracts.Storage.StoragePurposeUsageWire | 0:Purpose:StorageObjectPurpose | 1:SizeBytes:Int64
 enum Nx.Contracts.Chat.Administration.AdministeredRoomFilter : Byte | None=0 | WithoutOwner=1 | Inactive=2 | Closed=4
 enum Nx.Contracts.Chat.Administration.AdministeredRoomKindFilter : Byte | Any=0 | Public=1 | Private=2
+enum Nx.Contracts.Chat.Administration.AdministeredRoomSort : Byte | Name=0 | Members=1 | LastActivity=2
 enum Nx.Contracts.Chat.Board.RoomBoardItemKind : Byte | Note=1 | Reminder=2
 enum Nx.Contracts.Chat.Contacts.FriendRequestSource : Byte | Unknown=0 | Directory=1 | Chat=2 | Profile=3
 enum Nx.Contracts.Chat.Messages.MessageKind : Byte | User=0 | System=1
@@ -105,6 +106,7 @@ enum Nx.Contracts.Identity.DataSubjects.DataSubjectRequestKind : Byte | Export=1
 enum Nx.Contracts.Identity.DataSubjects.DataSubjectRequestStatus : Byte | Queued=1 | Running=2 | Completed=3 | Failed=4 | Expired=5 | Blocked=6
 enum Nx.Contracts.Identity.Members.MemberGender : Byte | Unspecified=0 | Male=1 | Female=2 | Other=3
 enum Nx.Contracts.Identity.Members.MemberStatus : Byte | Invited=1 | Active=2 | Disabled=3
+enum Nx.Contracts.Identity.People.PeopleSort : Byte | Name=0 | Department=1 | StartDate=2 | LastSignIn=3
 enum Nx.Contracts.Identity.Push.PushDevicePlatform : Byte | Android=1 | Ios=2 | MacOs=3 | Windows=4
 enum Nx.Contracts.Identity.Push.PushDeviceProvider : Byte | Fcm=1 | Apns=2 | Wns=3
 enum Nx.Contracts.Identity.Roles.OrganizationCapabilities : UInt16 | None=0 | OmniAgent=1 | OmniSupervisor=2 | Oversee=4 | ComplianceExport=8

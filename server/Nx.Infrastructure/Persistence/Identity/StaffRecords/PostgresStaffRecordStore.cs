@@ -11,7 +11,9 @@ using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
@@ -77,7 +79,17 @@ public sealed partial class PostgresStaffRecordStore : IStaffRecordStore
                     : [];
                 using NpgsqlCommand check = Command(db, StaffRecordSql.SelectKeyCheck, organizationId.Value);
                 byte[]? keyCheck = await check.ExecuteScalarAsync(ct).ConfigureAwait(false) as byte[];
-                return new PeoplePage(rows, accounts, hasMore, keyCheck);
+                PeoplePage page = new(rows, accounts, hasMore, keyCheck);
+                if (!filter.Numbered)
+                {
+                    return page;
+                }
+
+                return page with
+                {
+                    Total = await CountPeopleAsync(db, organizationId, filter, ct).ConfigureAwait(false),
+                    Departments = filter.AccountsOnly ? [] : await ReadDepartmentsAsync(db, organizationId, ct).ConfigureAwait(false),
+                };
             },
             ct);
     }
@@ -583,26 +595,26 @@ public sealed partial class PostgresStaffRecordStore : IStaffRecordStore
         CancellationToken ct)
     {
         List<PeopleRow> rows = [];
-        using NpgsqlCommand cmd = Command(db, StaffRecordSql.ListPeople, organizationId.Value);
-        _ = cmd.Parameters.AddWithValue(filter.Search);
-        _ = cmd.Parameters.AddWithValue(filter.Employment == StaffEmploymentFilter.Working);
-        _ = cmd.Parameters.AddWithValue(filter.Today);
-        _ = cmd.Parameters.AddWithValue(filter.Employment == StaffEmploymentFilter.Left);
-        _ = cmd.Parameters.AddWithValue(filter.After?.SortName ?? string.Empty);
-        _ = cmd.Parameters.Add(Nullable(Given(filter.After?.RecordId ?? Guid.Empty), NpgsqlDbType.Uuid));
-        _ = cmd.Parameters.Add(Nullable(Given(filter.After?.AccountMemberId ?? Guid.Empty), NpgsqlDbType.Uuid));
-        _ = cmd.Parameters.AddWithValue(filter.MissingOnly);
-        _ = cmd.Parameters.AddWithValue(filter.ContractExpiringDays);
-        _ = cmd.Parameters.AddWithValue(filter.RetentionOverOnly);
-        _ = cmd.Parameters.AddWithValue(filter.PageSize + 1);
-        _ = cmd.Parameters.AddWithValue((short)filter.SignIn);
-        _ = cmd.Parameters.AddWithValue(filter.Now);
-        _ = cmd.Parameters.AddWithValue(filter.AccountsWithoutRecord);
-        _ = cmd.Parameters.AddWithValue(filter.ActiveAccountsOnly);
-        _ = cmd.Parameters.AddWithValue(filter.WithEmail);
-        _ = cmd.Parameters.Add(Nullable(Given(filter.RecordId), NpgsqlDbType.Uuid));
-        _ = cmd.Parameters.Add(Nullable(Given(filter.AccountMemberId), NpgsqlDbType.Uuid));
-        _ = cmd.Parameters.AddWithValue(SystemRoleCatalog.AdminPriority);
+        using NpgsqlCommand cmd = Command(db, filter.Numbered ? StaffRecordSql.ListPeopleNumbered : StaffRecordSql.ListPeople, organizationId.Value);
+        AddPeopleFilters(cmd, filter);
+        if (filter.Numbered)
+        {
+            // One more than the page says whether another one follows.
+            _ = cmd.Parameters.AddWithValue(filter.Offset + filter.PageSize + 1);
+            _ = cmd.Parameters.AddWithValue(filter.Offset);
+            _ = cmd.Parameters.AddWithValue(filter.Sort == PeopleSort.Department);
+            _ = cmd.Parameters.AddWithValue(filter.Sort == PeopleSort.StartDate);
+            _ = cmd.Parameters.AddWithValue(filter.Sort == PeopleSort.LastSignIn);
+            _ = cmd.Parameters.AddWithValue(filter.Descending);
+        }
+        else
+        {
+            _ = cmd.Parameters.AddWithValue(filter.After?.SortName ?? string.Empty);
+            _ = cmd.Parameters.Add(Nullable(Given(filter.After?.RecordId ?? Guid.Empty), NpgsqlDbType.Uuid));
+            _ = cmd.Parameters.Add(Nullable(Given(filter.After?.AccountMemberId ?? Guid.Empty), NpgsqlDbType.Uuid));
+            _ = cmd.Parameters.AddWithValue(filter.PageSize + 1);
+        }
+
         NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (r.ConfigureAwait(false))
         {
@@ -630,12 +642,68 @@ public sealed partial class PostgresStaffRecordStore : IStaffRecordStore
                     r.GetString(9),
                     OptionalDate(r, 10),
                     OptionalDate(r, 11),
-                    missing,
-                    picture));
+                    filter.AccountsOnly ? StaffMissingFields.None : missing,
+                    picture)
+                {
+                    StartDate = OptionalDate(r, 14),
+                });
             }
         }
 
         return (rows, false);
+    }
+
+    // $1 is added by the command; $2 to $20 of the three statements of the list of people.
+    private static void AddPeopleFilters(NpgsqlCommand cmd, PeopleFilter filter)
+    {
+        _ = cmd.Parameters.AddWithValue(filter.Search);
+        _ = cmd.Parameters.AddWithValue(filter.Employment == StaffEmploymentFilter.Working);
+        _ = cmd.Parameters.AddWithValue(filter.Today);
+        _ = cmd.Parameters.AddWithValue(filter.Employment == StaffEmploymentFilter.Left);
+        _ = cmd.Parameters.AddWithValue(filter.MissingOnly);
+        _ = cmd.Parameters.AddWithValue(filter.ContractExpiringDays);
+        _ = cmd.Parameters.AddWithValue(filter.RetentionOverOnly);
+        _ = cmd.Parameters.AddWithValue((short)filter.SignIn);
+        _ = cmd.Parameters.AddWithValue(filter.Now);
+        _ = cmd.Parameters.AddWithValue(filter.AccountsWithoutRecord);
+        _ = cmd.Parameters.AddWithValue(filter.ActiveAccountsOnly);
+        _ = cmd.Parameters.AddWithValue(filter.WithEmail);
+        _ = cmd.Parameters.Add(Nullable(Given(filter.RecordId), NpgsqlDbType.Uuid));
+        _ = cmd.Parameters.Add(Nullable(Given(filter.AccountMemberId), NpgsqlDbType.Uuid));
+        _ = cmd.Parameters.AddWithValue(SystemRoleCatalog.AdminPriority);
+        _ = cmd.Parameters.AddWithValue(filter.AccountsOnly);
+        _ = cmd.Parameters.AddWithValue(filter.Department);
+        _ = cmd.Parameters.Add(Nullable(Given(filter.RoleId), NpgsqlDbType.Uuid));
+        _ = cmd.Parameters.Add(new NpgsqlParameter
+        {
+            NpgsqlDbType = NpgsqlDbType.Array | NpgsqlDbType.Uuid,
+            Value = filter.AccountIds.Count == 0 ? DBNull.Value : filter.AccountIds.ToArray(),
+        });
+    }
+
+    private static async Task<PageTotal> CountPeopleAsync(OrganizationDbSession db, OrganizationId organizationId, PeopleFilter filter, CancellationToken ct)
+    {
+        using NpgsqlCommand cmd = Command(db, StaffRecordSql.CountPeople, organizationId.Value);
+        AddPeopleFilters(cmd, filter);
+        _ = cmd.Parameters.AddWithValue(filter.CountCap + 1);
+        long counted = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is long value ? value : 0;
+        return PageTotal.Of(counted, filter.CountCap);
+    }
+
+    private static async Task<IReadOnlyList<string>> ReadDepartmentsAsync(OrganizationDbSession db, OrganizationId organizationId, CancellationToken ct)
+    {
+        List<string> departments = [];
+        using NpgsqlCommand cmd = Command(db, StaffRecordSql.ListDepartments, organizationId.Value);
+        NpgsqlDataReader r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        await using (r.ConfigureAwait(false))
+        {
+            while (await r.ReadAsync(ct).ConfigureAwait(false))
+            {
+                departments.Add(r.GetString(0));
+            }
+        }
+
+        return departments;
     }
 
     private static async Task<IReadOnlyList<AdminMemberRow>> ReadAccountsAsync(

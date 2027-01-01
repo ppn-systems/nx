@@ -140,7 +140,7 @@ public sealed class AuditLogWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, provStatus);
 
             using PacketScope<ListAuditLog> request = PacketFactory<ListAuditLog>.Acquire();
-            request.Value.Action = AuditAction.MemberProvisioned;
+            request.Value.Actions = [AuditAction.MemberProvisioned];
             request.Value.Limit = 10;
             using ListAuditLogReply reply = await owner.RequestAsync<ListAuditLogReply>(request.Value).ConfigureAwait(true);
 

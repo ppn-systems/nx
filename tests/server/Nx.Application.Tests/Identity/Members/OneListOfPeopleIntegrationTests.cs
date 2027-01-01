@@ -827,9 +827,10 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         string[] values =
         [
             $"'{organization.Id.Value}'::uuid", $"'{search}'::text", "false", "date '2026-06-15'", "false",
-            middle ? "'person 2'" : "NULL", middle ? "'00000000-0000-0000-0000-000000000000'::uuid" : "NULL", "NULL::uuid",
-            "false", "0", "false", "51", $"{signIn}::smallint", $"timestamptz '{Stamp(s_now)}'", "true", "false", "true",
-            "NULL::uuid", "NULL::uuid", $"{SystemRoleCatalog.AdminPriority}",
+            "false", "0", "false", $"{signIn}::smallint", $"timestamptz '{Stamp(s_now)}'",
+            "true", "false", "true", "NULL::uuid", "NULL::uuid",
+            $"{SystemRoleCatalog.AdminPriority}", "false", "''::text", "NULL::uuid", "NULL::uuid[]",
+            middle ? "'person 2'" : "NULL", middle ? "'00000000-0000-0000-0000-000000000000'::uuid" : "NULL", "NULL::uuid", "51",
         ];
         for (int i = values.Length; i > 0; i--)
         {

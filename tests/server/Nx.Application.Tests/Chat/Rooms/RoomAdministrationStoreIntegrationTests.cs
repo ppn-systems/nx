@@ -497,6 +497,7 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
                 _ = explain.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = cursor });
                 _ = explain.Parameters.AddWithValue((short)1);
                 _ = explain.Parameters.AddWithValue(51L);
+                _ = explain.Parameters.AddWithValue(0L);
                 using JsonDocument plan = JsonDocument.Parse((string)(await explain.ExecuteScalarAsync().ConfigureAwait(true))!);
 
                 List<JsonElement> scans = [.. ScansOf(plan.RootElement[0].GetProperty("Plan"), "room_member")];
@@ -546,7 +547,7 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
         RoomMemberSummaryRecord? after = null,
         int limit = 50)
     {
-        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> rows) = await _store
+        (OpStatus status, IReadOnlyList<RoomMemberSummaryRecord> rows, _) = await _store
             .ListMembersAsync(organization, room, actor, text, after?.MemberId ?? MemberId.Empty, after?.Role ?? default, limit, _db.Now)
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, status);
@@ -556,13 +557,13 @@ public sealed class RoomAdministrationStoreIntegrationTests : IAsyncLifetime
     private Task RenameAsync(RoomId room, string name)
         => _db.ExecAdminAsync($"UPDATE room SET name = '{name}' WHERE id = '{room.Value}'");
 
-    private Task<IReadOnlyList<AdministeredRoomRecord>> ListAsync(
+    private async Task<IReadOnlyList<AdministeredRoomRecord>> ListAsync(
         OrganizationId organization,
         string name = "",
         AdministeredRoomKindFilter kind = AdministeredRoomKindFilter.Any,
         AdministeredRoomFilter filter = AdministeredRoomFilter.None,
         RoomId after = default)
-        => _store.ListRoomsAsync(organization, new AdministeredRoomQuery(name, kind, filter, after, 50, _db.Now.AddDays(-90)));
+        => (await _store.ListRoomsAsync(organization, new AdministeredRoomQuery(name, kind, filter, after, 50, _db.Now.AddDays(-90))).ConfigureAwait(false)).Rooms;
 
     private async Task<List<RoomId>> IdsAsync(
         OrganizationId organization,
