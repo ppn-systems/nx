@@ -44,6 +44,7 @@ public sealed class StaffFileHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission] on the typed replies: a denial there is answered with MutationResult; StaffFileService enforces
     // the staff record nodes and answers with the typed reply.
+    [PermissionCheckedByService(Permissions.StaffRecordRead)]
     public ValueTask HandleListStaffFilesAsync(IPacketContext<ListStaffFiles> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -63,6 +64,7 @@ public sealed class StaffFileHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead, Permissions.StaffRecordManage)]
     public ValueTask HandleRequestStaffFileUploadAsync(IPacketContext<RequestStaffFileUpload> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -83,6 +85,7 @@ public sealed class StaffFileHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(20, 10)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead, Permissions.StaffRecordManage)]
     public ValueTask HandleCompleteStaffFileUploadAsync(IPacketContext<CompleteStaffFileUpload> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -103,6 +106,7 @@ public sealed class StaffFileHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead, Permissions.StaffRecordReveal)]
     public ValueTask HandleOpenStaffFileAsync(IPacketContext<OpenStaffFile> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -122,6 +126,7 @@ public sealed class StaffFileHandlers
     [PacketEncryption(true)]
     [PacketRateLimit(30, 60)]
     [PacketTimeout(5_000)]
+    [PermissionCheckedByService(Permissions.StaffRecordRead, Permissions.StaffRecordReveal)]
     public ValueTask HandleDownloadStaffFileAsync(IPacketContext<DownloadStaffFile> context)
     {
         ArgumentNullException.ThrowIfNull(context);
