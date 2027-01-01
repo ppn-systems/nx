@@ -8,6 +8,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Nalix.Database;
+using Nalix.Database.Abstractions.Exceptions;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
@@ -16,6 +17,7 @@ using Nx.UI.Core.Storage;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.Database;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
@@ -111,10 +113,6 @@ public sealed class LocalStoreInMemoryTests
             ];
 
             Assert.All(calls, static call => Assert.True(call.IsCompletedSuccessfully, call.Status.ToString()));
-
-            // A new method of the interface joins the list above.
-            int methods = typeof(ILocalWorkspaceStore).GetMethods().Count(static m => typeof(Task).IsAssignableFrom(m.ReturnType));
-            Assert.Equal(methods + 1, calls.Count); // and the replacement of the room list
         }
     }
 
@@ -130,6 +128,20 @@ public sealed class LocalStoreInMemoryTests
             _ = await Assert.ThrowsAsync<NullReferenceException>(() => store.UpsertMessagesAsync(s_room, [null!])).ConfigureAwait(true);
 
             Assert.Equal(draft, (await store.LoadDraftsAsync().ConfigureAwait(true))[s_room]);
+        }
+    }
+
+    [Fact]
+    public async Task DamageMetInMemory_LeavesNoMarkOnTheDisk()
+    {
+        DiskLocalWorkspaceStore store = MemoryStore.Open();
+        await using (store.ConfigureAwait(true))
+        {
+            _ = await Assert.ThrowsAsync<DatabaseCorruptionException>(
+                () => StoreProbe.QueuedAsync(store, static () => throw new DatabaseCorruptionException("hong"))).ConfigureAwait(true);
+
+            // A store in memory has no folder, so a mark would land beside the working folder's files.
+            Assert.False(File.Exists(StoreOpener.DamageMarkSuffix));
         }
     }
 

@@ -26,6 +26,7 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
     private readonly TaskCompletionSource _opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private volatile ILocalWorkspaceStore? _inner;
     private readonly Lock _innerLock = new();
+    private bool _isDisposed;
     private readonly string _scopeKey;
     private readonly TimeProvider _time;
     private readonly ConcurrentDictionary<Guid, bool> _rooms = new();
@@ -64,6 +65,7 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
         {
             if (_inner is null)
             {
+                ObjectDisposedException.ThrowIf(_isDisposed, typeof(DiskLocalWorkspaceStore));
                 DiskLocalWorkspaceStore standIn = DiskLocalWorkspaceStore.OpenInMemory(_scopeKey, _time);
                 standIn.FilesReleased += this.Forward;
                 _inner = standIn;
@@ -232,7 +234,17 @@ internal sealed class CustomerStoreGate : ILocalWorkspaceStore
 
     public Task SetSavedAttachmentPathAsync(Guid messageId, string localPath, CancellationToken ct = default) => this.Inner.SetSavedAttachmentPathAsync(messageId, localPath, ct);
 
-    public ValueTask DisposeAsync() => _inner?.DisposeAsync() ?? ValueTask.CompletedTask;
+    public ValueTask DisposeAsync()
+    {
+        ILocalWorkspaceStore? inner;
+        lock (_innerLock)
+        {
+            _isDisposed = true;
+            inner = _inner;
+        }
+
+        return inner?.DisposeAsync() ?? ValueTask.CompletedTask;
+    }
 
     private bool Holds(Guid roomId) => this.IsTaken(roomId) || (_withheld && _rooms.ContainsKey(roomId));
 

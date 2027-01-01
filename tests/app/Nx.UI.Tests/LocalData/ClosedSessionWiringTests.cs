@@ -77,6 +77,17 @@ public sealed class ClosedSessionWiringTests : IDisposable
         Assert.Empty(await gate.LoadDraftsAsync().ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task AGateThatWasClosedBeforeAnythingWasAsked_OpensNoStore()
+    {
+        CustomerStoreGate gate = new(local: null, "0123456789abcdef", _app.Time, isClosedAtStart: true);
+        await gate.DisposeAsync().ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<ObjectDisposedException>(() => gate.LoadDraftsAsync()).ConfigureAwait(true);
+
+        Assert.Null(Inner(gate));
+    }
+
     // The store behind the gate, if there is one yet.
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_inner")]
     private static extern ref ILocalWorkspaceStore? Inner(CustomerStoreGate gate);

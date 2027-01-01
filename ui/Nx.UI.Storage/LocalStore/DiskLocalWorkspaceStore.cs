@@ -268,7 +268,10 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
             // Found by a read or a checkpoint: a later start would open the folder without noticing. Every later
             // checkpoint would fail too.
             _damaged = true;
-            MarkDamaged(_folder);
+            if (!_isInMemory)
+            {
+                MarkDamaged(_folder);
+            }
         }
         else if (error is IOException or UnauthorizedAccessException)
         {
