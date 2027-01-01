@@ -100,7 +100,7 @@ public sealed class ConversationSummaryPublishingTests
 
         await this.Routing().PublishConversationChangedAsync(_organization, _conversationId).ConfigureAwait(true);
 
-        this.AssertLoggedOnce2201();
+        this.AssertLoggedOnce2213();
         Assert.Empty(_realtime.Conversations);
     }
 
