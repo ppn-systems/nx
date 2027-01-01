@@ -31,8 +31,8 @@ public sealed record ConnectorCommandRecord
     /// <summary>Requesting member.</summary>
     public required MemberId RequestedByMemberId { get; init; }
 
-    /// <summary>Result JSON written by the connector.</summary>
-    public string ResultJson { get; init; } = "{}";
+    /// <summary>The request while the command waits or runs; the result once it ended.</summary>
+    public string PayloadJson { get; init; } = "{}";
 
     /// <summary>UTC creation time.</summary>
     public DateTimeOffset CreatedAt { get; init; }

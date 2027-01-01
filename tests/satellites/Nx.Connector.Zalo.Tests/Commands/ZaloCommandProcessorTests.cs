@@ -88,13 +88,13 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Succeeded, command.State);
-        using (JsonDocument result = JsonDocument.Parse(command.ResultJson))
+        using (JsonDocument result = JsonDocument.Parse(command.PayloadJson))
         {
             Assert.Equal("connected", result.RootElement.GetProperty("status").GetString());
             Assert.False(result.RootElement.TryGetProperty("qrImageBase64", out _));
         }
 
-        Assert.DoesNotContain("QR-IMAGE-SENTINEL", command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("QR-IMAGE-SENTINEL", command.PayloadJson, StringComparison.Ordinal);
 
         ChannelAccountRecord account = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
         Assert.Equal("uid-new", account.ExternalAccountUid);
@@ -129,7 +129,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
 
         ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
-        Assert.DoesNotContain("internal_error", command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("internal_error", command.PayloadJson, StringComparison.Ordinal);
         await this.AssertAccountRestoredAsync(organization, account.Id, conversationId, "uid-scan", command).ConfigureAwait(true);
     }
 
@@ -147,13 +147,13 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, account.Id).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Failed, command.State);
-        using (JsonDocument result = JsonDocument.Parse(command.ResultJson))
+        using (JsonDocument result = JsonDocument.Parse(command.PayloadJson))
         {
             Assert.Equal("account_mismatch", result.RootElement.GetProperty("status").GetString());
             Assert.Equal("uid_mismatch", result.RootElement.GetProperty("reason").GetString());
         }
 
-        Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("qrImageBase64", command.PayloadJson, StringComparison.Ordinal);
         byte[] after = (await _db.Accounts.GetSessionMaterialAsync(organization, account.Id).ConfigureAwait(true))!;
         Assert.Equal(before, after);
         ChannelAccountRecord unchanged = Assert.Single(await _db.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
@@ -206,7 +206,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Expired, command.State);
-        Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("qrImageBase64", command.PayloadJson, StringComparison.Ordinal);
         Assert.Empty(await _db.Accounts.ListChannelAccountsAsync(organization).ConfigureAwait(true));
     }
 
@@ -221,7 +221,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         ConnectorCommandRecord command = await this.RunCommandAsync(organizationB, ConnectorCommandKind.DisconnectAccount, accountA).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Failed, command.State);
-        Assert.Contains("account_not_found", command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains("account_not_found", command.PayloadJson, StringComparison.Ordinal);
         _ = _runtimes.DidNotReceiveWithAnyArgs().StopAsync(default, default);
         ChannelAccountRecord? untouched = await _db.Accounts.GetChannelAccountAsync(organizationA, accountA).ConfigureAwait(true);
         Assert.Equal(ChannelAccountState.Active, untouched!.State);
@@ -237,8 +237,8 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         ConnectorCommandRecord command = await this.RunCommandAsync(organization, ConnectorCommandKind.BeginLogin, null).ConfigureAwait(true);
 
         Assert.Equal(ConnectorCommandState.Failed, command.State);
-        Assert.Contains("listener_unavailable", command.ResultJson, StringComparison.Ordinal);
-        Assert.DoesNotContain("qrImageBase64", command.ResultJson, StringComparison.Ordinal);
+        Assert.Contains("listener_unavailable", command.PayloadJson, StringComparison.Ordinal);
+        Assert.DoesNotContain("qrImageBase64", command.PayloadJson, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -384,7 +384,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         _ = _runtimes.Received(1).StartAsync(organization, accountId, true, Arg.Any<CancellationToken>());
 
         Assert.Equal(ConnectorCommandState.Succeeded, command.State);
-        using JsonDocument result = JsonDocument.Parse(command.ResultJson);
+        using JsonDocument result = JsonDocument.Parse(command.PayloadJson);
         Assert.Equal("connected", result.RootElement.GetProperty("status").GetString());
         Assert.Equal(accountId, result.RootElement.GetProperty("channelAccountId").GetGuid());
     }

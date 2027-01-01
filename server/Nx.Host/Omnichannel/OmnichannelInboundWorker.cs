@@ -21,15 +21,13 @@ using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Application.Omnichannel.Inbound;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Inbound;
+using Nx.Infrastructure.Persistence;
 
 namespace Nx.Host.Omnichannel;
 
 /// <summary>Turns <c>omni_inbound_event</c> rows into conversations and messages and pushes them to agents; wakes on <c>nx_omni_inbound</c> and a periodic sweep.</summary>
 internal sealed class OmnichannelInboundWorker : IDisposable
 {
-    /// <summary>The PostgreSQL notification channel written by the inbound-event insert trigger.</summary>
-    public const string InboundChannel = "nx_omni_inbound";
-
     /// <summary>Organizations processed at the same time on one node; bounded so the shared Npgsql pool keeps headroom for request handlers.</summary>
     public const int MaxParallelOrganizations = 4;
     private const int ClaimBatchSize = 50;
@@ -86,7 +84,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     {
         try
         {
-            await Task.WhenAll(_listener.RunAsync([InboundChannel], this.OnNotificationAsync, this.ScheduleSweepAsync, ct), this.PeriodicSweepAsync(ct)).ConfigureAwait(false);
+            await Task.WhenAll(_listener.RunAsync([NotificationChannels.Inbound], this.OnNotificationAsync, this.ScheduleSweepAsync, ct), this.PeriodicSweepAsync(ct)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {

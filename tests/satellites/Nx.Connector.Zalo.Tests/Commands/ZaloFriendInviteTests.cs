@@ -223,7 +223,7 @@ public sealed class ZaloFriendInviteTests : IDisposable
             Kind = accept ? ConnectorCommandKind.AcceptFriendRequest : ConnectorCommandKind.DeclineFriendRequest,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = $"{{\"providerUserId\":\"{Person}\"}}",
+            PayloadJson = $"{{\"providerUserId\":\"{Person}\"}}",
             ExpiresAt = _time.GetUtcNow() + ChannelFriendRequestPolicy.CommandLifetime,
         };
         _ = _friends.GetAsync(_organization, command.Id, Arg.Any<CancellationToken>())

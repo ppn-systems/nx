@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Abstractions.Omnichannel.Commands;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel.Friends;
@@ -58,7 +59,7 @@ internal static class ChannelFriendRequestSql
     internal const string ExpireStale = $$"""
         WITH expired_command AS (
             UPDATE omni_connector_command
-            SET state = $5::smallint, result = '{"status":"expired"}'::jsonb, updated_at = $8::timestamptz
+            SET state = $5::smallint, result = '{"status":"{{ConnectorCommandStatuses.Expired}}"}'::jsonb, updated_at = $8::timestamptz
             WHERE organization_id = $1::uuid AND ($2::uuid IS NULL OR channel_account_id = $2::uuid)
               AND kind IN ($3::smallint, $4::smallint, $14::smallint, $15::smallint, $16::smallint)
               AND state IN ($6::smallint, $7::smallint)

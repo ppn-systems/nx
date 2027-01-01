@@ -149,7 +149,7 @@ public sealed class PostgresChannelPollActionStore : IChannelPollActionStore
                 (short)command.Kind,
                 (short)command.State,
                 command.RequestedByMemberId.Value,
-                command.ResultJson,
+                command.PayloadJson,
                 row.CreatedAt.ToUniversalTime(),
                 command.ExpiresAt.ToUniversalTime()))
             {

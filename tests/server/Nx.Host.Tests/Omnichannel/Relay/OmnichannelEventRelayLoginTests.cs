@@ -20,6 +20,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Host.Omnichannel;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Relay;
@@ -82,7 +83,7 @@ public sealed class OmnichannelEventRelayLoginTests
             Kind = kind,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = "{\"status\":\"PENDING\",\"qrImageBase64\":\"abc\",\"expiresAtUnixMs\":1}",
+            PayloadJson = "{\"status\":\"PENDING\",\"qrImageBase64\":\"abc\",\"expiresAtUnixMs\":1}",
         };
         _ = this._commands.GetConnectorCommandAsync(this._organization, commandId, Arg.Any<CancellationToken>()).Returns(command);
         OmnichannelEventRelay relay = new(
@@ -98,7 +99,7 @@ public sealed class OmnichannelEventRelayLoginTests
             NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
 
         await relay.OnNotificationAsync(
-            OmnichannelEventRelay.CommandResultChannel,
+            NotificationChannels.CommandResult,
             string.Create(CultureInfo.InvariantCulture, $"{this._organization.Value}:{commandId}"),
             CancellationToken.None).ConfigureAwait(true);
     }

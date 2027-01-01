@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Abstractions.Omnichannel.Commands;
 using static Nx.Infrastructure.Persistence.SqlEnumValues;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel.Polls;
@@ -127,7 +128,7 @@ internal static class ChannelPollActionSql
     // Ends what has not ended and overwrites what it held: a create's command holds the question and the options.
     internal const string ExpireCommands = $"""
         UPDATE omni_connector_command
-        SET state = {ConnectorCommandStateExpired}, result = jsonb_build_object('status', 'expired'), updated_at = $3
+        SET state = {ConnectorCommandStateExpired}, result = jsonb_build_object('status', '{ConnectorCommandStatuses.Expired}'), updated_at = $3
         WHERE organization_id = $1 AND id = ANY($2) AND state IN ({ConnectorCommandStatePending}, {ConnectorCommandStateRunning});
         """;
 }
