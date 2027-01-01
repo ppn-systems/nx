@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- IL2091 in Nalix.Codec 14.4.7, on the two types that hand their own type argument to PacketBase<TSelf>, which asks
+<!-- IL2091 in Nalix.Codec 14.4.8, on the two types that hand their own type argument to PacketBase<TSelf>, which asks
      for every member of it to be kept. Both constrain that argument to "TSelf : PacketBase<TSelf>". A type can meet
      the constraint only by deriving from PacketBase of itself, and the trimmer then already keeps every member of it:
      what is missing is the annotation on the two parameters, not a member. Fix it in Nalix, not here. -->

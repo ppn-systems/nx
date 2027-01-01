@@ -21,16 +21,34 @@ public sealed class StoreDamageTests : IDisposable
 
     public void Dispose() => _folder.Dispose();
 
-    // The whole vault is needed to read anything.
+    // The whole vault is needed to read anything: damage to it and to its copy leaves nothing to open with.
     [Fact]
     public async Task ADamagedVault_GivesANewStore_AndKeepsTheOldOneAside()
     {
         await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
-        await this.FlipAsync("db.vault", 0.5).ConfigureAwait(true);
+        await this.FlipVaultAndItsCopyAsync().ConfigureAwait(true);
 
         await this.AssertNewStoreAsync(StoreFolder.Key, carried: false).ConfigureAwait(true);
 
         Assert.Equal(["store-1", Aside], _folder.Entries());
+    }
+
+    [Theory]
+    [InlineData("db.vault")]
+    [InlineData("db.vault.bak")]
+    public async Task OneDamagedFileOfTheVault_LosesNothing(string file)
+    {
+        await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
+        await FlipFileAsync(Path.Combine(_folder.Path_, file), 0.5).ConfigureAwait(true);
+
+        DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            Assert.Equal(200, (await store.LoadMessagesAsync(StoreFolder.Room, 400).ConfigureAwait(true)).Count);
+            await StoreFolder.AssertDraftAndUnsentAsync(store).ConfigureAwait(true);
+        }
+
+        Assert.Equal(["store-1"], _folder.Entries());
     }
 
     // A page of messages in the image: opening does not read it.
@@ -41,20 +59,13 @@ public sealed class StoreDamageTests : IDisposable
     {
         byte[]? key = encrypted ? StoreFolder.Key : null;
         await this.SeedImageAsync(key).ConfigureAwait(true);
-        if (encrypted)
-        {
-            // An encrypted image is read whole at a start, so its damage is met there.
-            await this.FlipAsync("snap", 0.5).ConfigureAwait(true);
-            await this.AssertNewStoreAsync(key, carried: false).ConfigureAwait(true);
-            Assert.Equal(["store-1", Aside], _folder.Entries());
-            return;
-        }
 
-        await this.FlipAsync("snap", 0.1).ConfigureAwait(true);
+        // The drafts and the unsent message stand behind the damaged page, and are carried over.
+        await this.FlipAsync("snap", encrypted ? 0.5 : 0.1).ConfigureAwait(true);
         DiskLocalWorkspaceStore running = await _folder.OpenAsync(key).ConfigureAwait(true);
         await using (running.ConfigureAwait(true))
         {
-            _ = await Assert.ThrowsAsync<DatabaseCorruptionException>(() => running.LoadMessagesAsync(StoreFolder.Room, 5000)).ConfigureAwait(true);
+            _ = await Assert.ThrowsAsync<DatabasePageDamagedException>(() => running.LoadMessagesAsync(StoreFolder.Room, 5000)).ConfigureAwait(true);
         }
 
         Assert.Equal(["store-1", "store-1.damage-found"], _folder.Entries());
@@ -93,7 +104,7 @@ public sealed class StoreDamageTests : IDisposable
         _ = Directory.CreateDirectory(older);
         await File.WriteAllTextAsync(Path.Combine(older, "older"), "older").ConfigureAwait(true);
         await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
-        await this.FlipAsync("db.vault", 0.5).ConfigureAwait(true);
+        await this.FlipVaultAndItsCopyAsync().ConfigureAwait(true);
 
         await this.AssertNewStoreAsync(StoreFolder.Key, carried: false).ConfigureAwait(true);
 
@@ -138,7 +149,7 @@ public sealed class StoreDamageTests : IDisposable
     public async Task AStoreThatCannotBeSetAside_IsLeftAsItIs()
     {
         await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
-        await this.FlipAsync("db.vault", 0.5).ConfigureAwait(true);
+        await this.FlipVaultAndItsCopyAsync().ConfigureAwait(true);
         await File.WriteAllTextAsync(_folder.Path_ + ".damaged", "in the way").ConfigureAwait(true);
         byte[] vault = await File.ReadAllBytesAsync(Path.Combine(_folder.Path_, "db.vault")).ConfigureAwait(true);
 
@@ -159,11 +170,21 @@ public sealed class StoreDamageTests : IDisposable
         }
     }
 
-    private async Task FlipAsync(string prefix, double at)
+    private async Task FlipVaultAndItsCopyAsync()
     {
-        string file = Assert.Single(
-            Directory.GetFiles(_folder.Path_),
-            f => Path.GetFileName(f).StartsWith(prefix, StringComparison.Ordinal) && !f.EndsWith(".idx", StringComparison.Ordinal) && new FileInfo(f).Length > 0);
+        await FlipFileAsync(Path.Combine(_folder.Path_, "db.vault"), 0.5).ConfigureAwait(true);
+        await FlipFileAsync(Path.Combine(_folder.Path_, "db.vault.bak"), 0.5).ConfigureAwait(true);
+    }
+
+    private Task FlipAsync(string prefix, double at)
+        => FlipFileAsync(
+            Assert.Single(
+                Directory.GetFiles(_folder.Path_),
+                f => Path.GetFileName(f).StartsWith(prefix, StringComparison.Ordinal) && !f.EndsWith(".idx", StringComparison.Ordinal) && new FileInfo(f).Length > 0),
+            at);
+
+    private static async Task FlipFileAsync(string file, double at)
+    {
         byte[] bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(true);
         int offset = (int)(bytes.Length * at);
         for (int i = offset; i < offset + 16; i++)

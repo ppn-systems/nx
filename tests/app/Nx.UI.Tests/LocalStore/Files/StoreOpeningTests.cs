@@ -124,19 +124,25 @@ public sealed class StoreOpeningTests : IDisposable
     public async Task AVaultOfANewerFormat_IsLeftAsItIs()
     {
         await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
-        string vault = Path.Combine(_folder.Path_, "db.vault");
-        byte[] bytes = await File.ReadAllBytesAsync(vault).ConfigureAwait(true);
+        string[] files = [Path.Combine(_folder.Path_, "db.vault"), Path.Combine(_folder.Path_, "db.vault.bak")];
+        List<byte[]> written = [];
 
-        // The byte after the four of the magic number is the format of the file.
-        bytes[4]++;
-        await File.WriteAllBytesAsync(vault, bytes).ConfigureAwait(true);
+        // A newer engine writes the vault and its copy. The byte after the four of the magic number is their format.
+        foreach (string file in files)
+        {
+            byte[] bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(true);
+            bytes[4]++;
+            await File.WriteAllBytesAsync(file, bytes).ConfigureAwait(true);
+            written.Add(bytes);
+        }
 
         DatabaseEncryptionException refused = await Assert.ThrowsAsync<DatabaseEncryptionException>(
             () => _folder.OpenAsync(StoreFolder.Key)).ConfigureAwait(true);
 
         Assert.Equal(DatabaseEncryptionErrorCode.UnsupportedFormatVersion, refused.ErrorCode);
         Assert.Equal(["store-1"], _folder.Entries());
-        Assert.Equal(bytes, await File.ReadAllBytesAsync(vault).ConfigureAwait(true));
+        Assert.Equal(written[0], await File.ReadAllBytesAsync(files[0]).ConfigureAwait(true));
+        Assert.Equal(written[1], await File.ReadAllBytesAsync(files[1]).ConfigureAwait(true));
     }
 
     // Only Windows refuses a file that another program holds without sharing it.
