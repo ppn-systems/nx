@@ -59,4 +59,4 @@ In production and staging the Host image runs once as the database owner in migr
 - Every store-interface method needs a production caller (`StoreInterfaceCallerGuardTests`).
 - Npgsql is referenced only by `Nx.Infrastructure`. Connectors use the stores from there; they do not write their own SQL elsewhere.
 - Commit first, then publish realtime events; never notify from inside a store.
-- A table that holds personal data also needs export, erasure and retention coverage: see `identity-and-privacy`.
+- A table that holds personal data also needs export, erasure and retention coverage, and a row in the register that `PersonalDataCoverageTests` reads: see `identity-and-privacy`.
