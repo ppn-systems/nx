@@ -21,7 +21,7 @@
     </UserControl.Resources>
     <UserControl.Styles>
         <!-- The update notice floats over the top of the page. -->
-        <Style Selector="Border#UpdateBanner">
+        <Style Selector="Border#UpdateBanner:not(.ownRow)">
             <Setter Property="Grid.RowSpan" Value="2" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="VerticalAlignment" Value="Top" />
@@ -32,16 +32,10 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BoxShadow" Value="{DynamicResource Nx.ShadowFloat}" />
         </Style>
-        <!-- On a phone it would cover the header: there it has the row above the page, in the header's colour. -->
+        <!-- On a phone it would cover the header: there it has the row above the page, full width, in the header's colour. -->
         <Style Selector="Border#UpdateBanner.ownRow">
-            <Setter Property="Grid.RowSpan" Value="1" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="Margin" Value="0" />
-            <Setter Property="MaxWidth" Value="Infinity" />
-            <Setter Property="CornerRadius" Value="0" />
             <Setter Property="Background" Value="{DynamicResource Nx.SidebarBg}" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
-            <Setter Property="BoxShadow" Value="none" />
         </Style>
     </UserControl.Styles>
     <!-- Row 0 holds the update notice of a phone and has no height otherwise; the page is row 1. -->
