@@ -3,6 +3,9 @@
 
 using System;
 using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nx.UI.Core.Contacts;
@@ -94,6 +97,40 @@ public sealed class StoreCheckpointTests : IDisposable
         }
 
         Assert.False(await StoreFolder.AnyFileHoldsAsync(_folder.Path_, Secret).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task RemovedTextThatWentToTheSwapFile_IsInNoFileAfterTheCheckpoint()
+    {
+        DiskLocalWorkspaceStore store = await this.OpenPlainAsync().ConfigureAwait(true);
+        await using (store.ConfigureAwait(true))
+        {
+            await store.UpsertMessagesAsync(StoreFolder.Room, [StoreFolder.Message(1, Secret)]).ConfigureAwait(true);
+
+            // Past the memory the tiered tables may keep: the engine moves rows to its swap file.
+            string filler = new('x', 8000);
+            for (int page = 0; page < 8; page++)
+            {
+                await store.UpsertMessagesAsync(
+                    StoreFolder.Room, [.. Enumerable.Range(2 + (page * 500), 500).Select(n => StoreFolder.Message(n, filler))]).ConfigureAwait(true);
+            }
+
+            string swap = Assert.Single(Directory.GetFiles(_folder.Path_, "*.swp"));
+            Assert.True(await HoldsAsync(swap, Secret).ConfigureAwait(true));
+
+            await store.DeleteMessageAsync(StoreFolder.Room, StoreFolder.Id(1)).ConfigureAwait(true);
+            await store.CheckpointWhenLeftAsync().ConfigureAwait(true);
+
+            Assert.False(await StoreFolder.AnyFileHoldsAsync(_folder.Path_, Secret).ConfigureAwait(true));
+        }
+
+        static async Task<bool> HoldsAsync(string file, string text)
+        {
+            using FileStream stream = new(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using MemoryStream bytes = new();
+            await stream.CopyToAsync(bytes).ConfigureAwait(false);
+            return bytes.ToArray().AsSpan().IndexOf(Encoding.UTF8.GetBytes(text)) >= 0;
+        }
     }
 
     [Fact]
