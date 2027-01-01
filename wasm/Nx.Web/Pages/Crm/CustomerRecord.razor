@@ -46,7 +46,7 @@
                     </div>
                     <div>
                         <dt>@L["Crm_Assignee"]</dt>
-                        <dd>@(_screen.AssigneeMemberIds.Count > 0 ? _screen.Names.Of(_screen.AssigneeMemberIds) : "—")</dd>
+                        <dd>@(_screen.AssigneeMemberIds.Count > 0 ? _screen.Names.NamesOrDashes(_screen.AssigneeMemberIds) : "—")</dd>
                     </div>
                     <div>
                         <dt>@L["Crm_Tags"]</dt>
@@ -68,15 +68,15 @@
 
             <CustomerDetailsCard @key="ContactId" ContactId="ContactId" />
 
-            <Fold Kind="customer.care" Title="@L["Crm_Care"]" TitleId="record-care" Class="stack stack--sm" Empty="_screen.Deal is null" Needs="_screen.Editor != CrmEditor.None">
+            <Fold Kind="customer.care" Title="@L["Crm_Care"]" TitleId="record-care" Class="stack stack--sm" Empty="_screen.Deal is null" Needs="_screen.Editor != CustomerRecordEditor.None">
                 @if (_screen.Deal is { } deal)
                 {
-                    @if (_screen.Pipelines.Several && _screen.DealPipeline is { } pipeline)
+                    @if (_screen.Pipelines.HasSeveral && _screen.DealPipeline is { } pipeline)
                     {
                         <dl class="facts">
                             <div>
                                 <dt>@L["Crm_Pipeline"]</dt>
-                                <dd id="record-pipeline">@CrmPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names)</dd>
+                                <dd id="record-pipeline">@DealPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names)</dd>
                             </div>
                         </dl>
                     }
@@ -85,7 +85,7 @@
                         @if (_screen.CanHandle)
                         {
                             <select id="record-step" value="@deal.StageId" disabled="@_screen.IsBusy" @onchange="MoveAsync">
-                                @foreach (DealStageSnapshot stage in _screen.Steps)
+                                @foreach (DealStageSnapshot stage in _screen.Stages)
                                 {
                                     <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
                                 }
@@ -93,10 +93,10 @@
                         }
                         else
                         {
-                            <span id="record-step">@_screen.StepName(deal.StageId)</span>
+                            <span id="record-step">@_screen.StageName(deal.StageId)</span>
                         }
                     </div>
-                    @if (_screen.Editor == CrmEditor.Need && _screen.CanHandle)
+                    @if (_screen.Editor == CustomerRecordEditor.Need && _screen.CanHandle)
                     {
                         <form id="record-need-form" class="stack stack--sm" @onsubmit="() => _screen.SaveNeedAsync()" @onsubmit:preventDefault autocomplete="off">
                             <div class="field">
@@ -121,7 +121,7 @@
                     }
                     @if (_screen.CanHandle)
                     {
-                        if (_screen.Editor == CrmEditor.Won)
+                        if (_screen.Editor == CustomerRecordEditor.Won)
                         {
                             <form id="record-won-form" class="stack stack--sm" @onsubmit="WinAsync" @onsubmit:preventDefault autocomplete="off">
                                 <div class="field">
@@ -134,7 +134,7 @@
                                 </div>
                             </form>
                         }
-                        else if (_screen.Editor == CrmEditor.Lost)
+                        else if (_screen.Editor == CustomerRecordEditor.Lost)
                         {
                             <fieldset id="record-lost-form">
                                 <legend>@L["Crm_LostWhy"]</legend>
@@ -147,13 +147,13 @@
                                 </div>
                             </fieldset>
                         }
-                        else if (_screen.Editor == CrmEditor.None)
+                        else if (_screen.Editor == CustomerRecordEditor.None)
                         {
                             <div class="cluster">
-                                <button id="record-won" type="button" class="btn btn--primary" @onclick="() => _screen.Edit(CrmEditor.Won)">@L["Crm_Won"]</button>
-                                <button id="record-lost" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CrmEditor.Lost)">@L["Crm_Lost"]</button>
+                                <button id="record-won" type="button" class="btn btn--primary" @onclick="() => _screen.Edit(CustomerRecordEditor.Won)">@L["Crm_Won"]</button>
+                                <button id="record-lost" type="button" class="btn btn--secondary" @onclick="() => _screen.Edit(CustomerRecordEditor.Lost)">@L["Crm_Lost"]</button>
                                 <ActionMenu Id="record-deal-more" Label="@L["Crm_MoreActions"]">
-                                    <button id="record-edit" type="button" class="menu__item" @onclick="() => _screen.Edit(CrmEditor.Need)">@L["Common_Edit"]</button>
+                                    <button id="record-edit" type="button" class="menu__item" @onclick="() => _screen.Edit(CustomerRecordEditor.Need)">@L["Common_Edit"]</button>
                                     @if (_screen.CanMoveAway)
                                     {
                                         <button id="record-move-pipeline" type="button" class="menu__item" @onclick="_screen.AskMoveAway">@L["Crm_MovePipeline"]</button>
@@ -179,11 +179,11 @@
                 @if (_screen.OpenTask is { } task)
                 {
                     <p id="record-task">
-                        @if (CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDay.Overdue)
+                        @if (CrmText.DayOf(task.DueAtUnixMs, Time) == CrmDueState.Overdue)
                         {
                             <span class="badge badge--danger">@L["Crm_Overdue"]</span>
                         }
-                        @($"{L[CrmText.KindKey(task.Kind)]} · {CrmText.Due(task.DueAtUnixMs, Time)} · {_screen.Names.Of(task.MemberId)}")
+                        @($"{L[CrmText.KindKey(task.Kind)]} · {CrmText.Due(task.DueAtUnixMs, Time)} · {_screen.Names.NameOrDash(task.MemberId)}")
                     </p>
                     @if (task.Note.Length > 0)
                     {
@@ -254,7 +254,7 @@
                     </div>
                     @if (_screen.CanChooseMember)
                     {
-                        <p>@L["Crm_Assignee"]: <strong>@(draft.MemberId == Guid.Empty ? L["Crm_Me"].Value : _screen.Names.Of(draft.MemberId))</strong></p>
+                        <p>@L["Crm_Assignee"]: <strong>@(draft.MemberId == Guid.Empty ? L["Crm_Me"].Value : _screen.Names.NameOrDash(draft.MemberId))</strong></p>
                         <MemberSearchBox Id="task-member" Label="@L["Crm_ChooseMember"]" Search="_members" OnPick="PickAsync" />
                     }
                 }
@@ -287,7 +287,7 @@
                     <select id="start-pipeline" value="@starting" @onchange="ChooseStart">
                         @foreach (DealPipelineSnapshot choice in _screen.StartChoices)
                         {
-                            <option @key="choice.PipelineId" value="@choice.PipelineId">@CrmPipelineText.Name(L, choice, _screen.Pipelines, _screen.Names)</option>
+                            <option @key="choice.PipelineId" value="@choice.PipelineId">@DealPipelineText.Name(L, choice, _screen.Pipelines, _screen.Names)</option>
                         }
                     </select>
                 </div>
@@ -317,7 +317,7 @@
     protected override string BusyKey => "customer-record";
 
     protected override bool HasUnfinishedWork
-        => _screen.Editor != CrmEditor.None || _screen.TaskDraft is not null || _screen.Moving is not null
+        => _screen.Editor != CustomerRecordEditor.None || _screen.TaskDraft is not null || _screen.Moving is not null
             || _screen.Starting is not null || _screen.IsBusy;
 
     protected override Task ReloadAsync() => _screen.LoadAsync(ContactId);
@@ -332,7 +332,7 @@
     {
         base.OnInitialized();
         _screen = new CustomerRecordScreen(
-            () => Session.Crm, new CrmNames(() => Session.Members, Session.Can), new CrmPipelines(() => Session.MemberId),
+            () => Session.Crm, new MemberNames(() => Session.Members, Session.Can), new DealPipelineCatalog(() => Session.MemberId),
             Session.Can, Time,
             id => View.Opened.ContactId == id ? View.Opened.ConversationId : Guid.Empty);
         _screen.Changed += OnScreenChanged;

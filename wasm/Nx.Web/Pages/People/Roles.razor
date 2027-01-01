@@ -9,7 +9,7 @@
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">
-            <button id="roles-new" class="btn btn--primary btn--add" type="button" @onclick="() => Nav.NavigateTo(RoleAddresses.New)">@L["Roles_New"]</button>
+            <button id="roles-new" class="btn btn--primary btn--add" type="button" @onclick="() => Nav.NavigateTo(RoleRoutes.New)">@L["Roles_New"]</button>
         </div>
     }
 </div>
@@ -57,7 +57,7 @@ else
                 @foreach (var role in _screen.Roles)
                 {
                     <tr @key="role.Slug" data-role="@role.Slug">
-                        <td class="role-name cell-name"><a class="act-view" href="@RoleAddresses.Of(role.Slug)">@RoleText.Name(L, role)</a> @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
+                        <td class="role-name cell-name"><a class="act-view" href="@RoleRoutes.Of(role.Slug)">@RoleText.Name(L, role)</a> @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
                             @if (_screen.LockedReasonKey(role) is { } locked)
                             {
                                 <span class="cell-sub">@L[locked]</span>
@@ -72,10 +72,10 @@ else
                             @if (_screen.CanManage)
                             {
                                 <ActionMenu Id="@($"role-menu-{role.Slug}")" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Actions"].Value, RoleText.Name(L, role))">
-                                    <button type="button" class="menu__item act-copy" @onclick="() => Nav.NavigateTo(RoleAddresses.Copy(role.Slug))">@L["Roles_Copy"]</button>
+                                    <button type="button" class="menu__item act-copy" @onclick="() => Nav.NavigateTo(RoleRoutes.Copy(role.Slug))">@L["Roles_Copy"]</button>
                                     @if (_screen.CanEdit(role))
                                     {
-                                        <button type="button" class="menu__item act-edit" @onclick="() => Nav.NavigateTo(RoleAddresses.Of(role.Slug))">@L["Common_Edit"]</button>
+                                        <button type="button" class="menu__item act-edit" @onclick="() => Nav.NavigateTo(RoleRoutes.Of(role.Slug))">@L["Common_Edit"]</button>
                                     }
                                     @if (_screen.CanDelete(role))
                                     {

@@ -14,7 +14,7 @@ using Nx.Web.ViewModels.Session;
 namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>The names of the members in charge, read once and then only for an id not met before. In memory only.</summary>
-public sealed class CrmNames
+public sealed class MemberNames
 {
     private readonly Dictionary<Guid, string> _names = [];
     private readonly Dictionary<Guid, string> _looked = [];
@@ -22,7 +22,7 @@ public sealed class CrmNames
     private readonly Func<string, bool> _can;
 
     /// <summary>Initializes the names.</summary>
-    public CrmNames(Func<IMemberSocketClient?> client, Func<string, bool> can)
+    public MemberNames(Func<IMemberSocketClient?> client, Func<string, bool> can)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -31,16 +31,16 @@ public sealed class CrmNames
     }
 
     /// <summary>Returns the name of a member, or a dash while it is not known.</summary>
-    public string Of(Guid memberId) => _names.GetValueOrDefault(memberId) ?? "—";
+    public string NameOrDash(Guid memberId) => _names.GetValueOrDefault(memberId) ?? "—";
 
     /// <summary>Returns the name of a member, or null while it is not known.</summary>
-    public string? Known(Guid memberId) => _names.GetValueOrDefault(memberId);
+    public string? NameOf(Guid memberId) => _names.GetValueOrDefault(memberId);
 
     /// <summary>Keeps a name a member search just showed.</summary>
     public void Remember(Guid memberId, string name) => _names[memberId] = name;
 
     /// <summary>Returns the names of several members, apart by commas.</summary>
-    public string Of(IReadOnlyList<Guid> memberIds) => string.Join(", ", memberIds.Select(this.Of));
+    public string NamesOrDashes(IReadOnlyList<Guid> memberIds) => string.Join(", ", memberIds.Select(this.NameOrDash));
 
     /// <summary>Forgets every name.</summary>
     public void Clear()

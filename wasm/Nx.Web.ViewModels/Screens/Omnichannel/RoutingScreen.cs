@@ -122,7 +122,7 @@ public sealed class RoutingScreen : IDisposable
     public VisibilityMode Visibility { get; set; } = VisibilityMode.All;
 
     /// <summary>Gets a value indicating whether the mode shares new conversations among the people on the list.</summary>
-    public bool SharesByItself => this.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
+    public bool AssignsAutomatically => this.Mode is RoutingMode.RoundRobin or RoutingMode.LoadBalanced;
 
     /// <summary>Gets a value indicating whether the mode takes turns, so weights, order and the cycle matter.</summary>
     public bool TakesTurns => this.Mode == RoutingMode.RoundRobin;
@@ -178,7 +178,7 @@ public sealed class RoutingScreen : IDisposable
     private bool AppliesWeightsNow => this.ApplyNewWeightsNow && this.TakesTurns;
 
     /// <summary>Gets a value indicating whether a cycle-based mode has an empty pool.</summary>
-    public bool ShowEmptyPoolWarning => this.Loaded is not null && _agents.Count == 0 && this.SharesByItself;
+    public bool ShowEmptyPoolWarning => this.Loaded is not null && _agents.Count == 0 && this.AssignsAutomatically;
 
     /// <summary>Gets a value indicating whether the server refused to say who can receive.</summary>
     public bool AvailabilityForbidden { get; private set; }
@@ -440,7 +440,7 @@ public sealed class RoutingScreen : IDisposable
     // What saving would send: what the chosen mode shows, and the loaded value of everything it does not.
     private RoutingSettingsSnapshot Edited(RoutingSettingsSnapshot loaded)
     {
-        bool shares = this.SharesByItself;
+        bool shares = this.AssignsAutomatically;
         return loaded with
         {
             Mode = this.Mode,

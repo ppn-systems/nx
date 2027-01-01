@@ -12,14 +12,14 @@
                     <select id="move-pipeline" value="@choice.Pipeline.PipelineId" @onchange="e => Choose(e, pipeline: true)">
                         @foreach (DealPipelineSnapshot pipeline in Pipelines.Targets(Draft.Deal.StageId))
                         {
-                            <option @key="pipeline.PipelineId" value="@pipeline.PipelineId">@CrmPipelineText.Name(L, pipeline, Pipelines, Names)</option>
+                            <option @key="pipeline.PipelineId" value="@pipeline.PipelineId">@DealPipelineText.Name(L, pipeline, Pipelines, Names)</option>
                         }
                     </select>
                 </div>
                 <div class="field">
                     <label class="field__label" for="move-step">@L["Crm_Step"]</label>
                     <select id="move-step" value="@choice.Stage.StageId" @onchange="e => Choose(e, pipeline: false)">
-                        @foreach (DealStageSnapshot stage in Pipelines.Steps(choice.Pipeline.PipelineId))
+                        @foreach (DealStageSnapshot stage in Pipelines.ActiveStagesOf(choice.Pipeline.PipelineId))
                         {
                             <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
                         }
@@ -39,11 +39,11 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public CrmMoveDraft Draft { get; set; } = default!;
+    [Parameter, EditorRequired] public DealMoveDraft Draft { get; set; } = default!;
 
-    [Parameter, EditorRequired] public CrmPipelines Pipelines { get; set; } = default!;
+    [Parameter, EditorRequired] public DealPipelineCatalog Pipelines { get; set; } = default!;
 
-    [Parameter, EditorRequired] public CrmNames Names { get; set; } = default!;
+    [Parameter, EditorRequired] public MemberNames Names { get; set; } = default!;
 
     [Parameter] public string? ErrorKey { get; set; }
 

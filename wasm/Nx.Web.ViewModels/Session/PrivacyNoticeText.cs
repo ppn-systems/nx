@@ -10,5 +10,5 @@ public static class PrivacyNoticeText
     /// Version of the notice text in the portal's <c>Strings*.resx</c>. Bump together with
     /// <c>PrivacyNoticePolicy.CurrentVersion</c> on the server and the app's <c>PrivacyNoticeContent.CurrentVersion</c>.
     /// </summary>
-    public const int Version = 1;
+    public const int CurrentVersion = 1;
 }

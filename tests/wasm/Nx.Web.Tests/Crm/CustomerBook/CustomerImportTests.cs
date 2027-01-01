@@ -134,7 +134,7 @@ public sealed class CustomerImportTests
         CustomerImport import = this.NewImport();
         import.Open();
 
-        await import.LoadFileAsync(static _ => Task.FromResult(new byte[CustomerFile.MaxBytes + 1])).ConfigureAwait(true);
+        await import.LoadFileAsync(static _ => Task.FromResult(new byte[CustomerFileReader.MaxBytes + 1])).ConfigureAwait(true);
         Assert.Equal("Book_Import_TooBig", import.ErrorKey);
 
         await import.LoadFileAsync(static _ => Task.FromResult(new byte[] { 0xC3, 0x28 })).ConfigureAwait(true);

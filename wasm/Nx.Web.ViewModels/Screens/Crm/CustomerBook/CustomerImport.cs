@@ -113,19 +113,19 @@ public sealed class CustomerImport
         }
 
         byte[] bytes = await reading.ConfigureAwait(false);
-        if (bytes.Length > CustomerFile.MaxBytes)
+        if (bytes.Length > CustomerFileReader.MaxBytes)
         {
             this.Reject("Book_Import_TooBig");
             return;
         }
 
-        if (!AccountFile.TryDecode(bytes, out string text))
+        if (!AccountFileReader.TryDecode(bytes, out string text))
         {
             this.Reject("Import_File_Encoding");
             return;
         }
 
-        string? error = CustomerFile.Read(text, out IReadOnlyList<CustomerFileLine> lines);
+        string? error = CustomerFileReader.Read(text, out IReadOnlyList<CustomerFileLine> lines);
         if (error is not null)
         {
             this.Reject(error);
@@ -153,7 +153,7 @@ public sealed class CustomerImport
             header,
             .. this.Lines.Where(static l => l.State != CustomerFileLineState.Added).Select(l => (IReadOnlyList<string>)
             [
-                l.Cells[0], CustomerFile.PhoneCell(l.Cells[1]), l.Cells[2], l.Cells[3], l.Cells[4], reason(l),
+                l.Cells[0], CustomerFileReader.PhoneCell(l.Cells[1]), l.Cells[2], l.Cells[3], l.Cells[4], reason(l),
             ]),
         ];
     }
@@ -216,7 +216,7 @@ public sealed class CustomerImport
                         response = null;
                     }
                 }
-                catch (Exception ex) when (RateLimitPause.Refused(ex) && waits < RateLimitPause.MaxWaits)
+                catch (Exception ex) when (RateLimitPause.IsRateLimited(ex) && waits < RateLimitPause.MaxWaits)
                 {
                 }
                 catch (Exception ex) when (ScreenErrors.IsTransport(ex, abort.Token))

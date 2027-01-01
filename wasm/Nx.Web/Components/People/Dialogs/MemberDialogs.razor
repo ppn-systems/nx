@@ -5,7 +5,7 @@
 
 @* The dialogs of the actions on one member, shared by the member list and the member page. *@
 
-<MemberRolesDialog Dialog="Screen.RoleAssignment" Roles="Screen.Roles" Screen="Screen" IsBusy="Screen.IsBusy" OnSubmit="SubmitRolesAsync" OnCancel="Screen.RoleAssignment.Close" OnLoadPresent="() => Screen.RoleAssignment.LoadPresentAsync()" />
+<MemberRoleAssignmentDialogView Dialog="Screen.RoleAssignment" Roles="Screen.Roles" Screen="Screen" IsBusy="Screen.IsBusy" OnSubmit="SubmitRolesAsync" OnCancel="Screen.RoleAssignment.Close" OnLoadPresent="() => Screen.RoleAssignment.LoadPresentAsync()" />
 
 @if (Screen.Lock.Target is not null)
 {
@@ -17,10 +17,10 @@
                    OnConfirm="ConfirmLockAsync" OnCancel="Screen.Lock.Close" />
 }
 
-<EditMemberDialog Dialog="Screen.Edit" IsBusy="Screen.IsBusy" OnSubmit="SubmitEditAsync" OnCancel="Screen.Edit.Close" />
-<ResetPasswordDialog Dialog="Screen.Reset" IsBusy="Screen.IsBusy" OnSubmit="SubmitResetAsync" OnCancel="Screen.Reset.Close" />
-<ExportMemberDialog Dialog="Screen.Export" IsBusy="Screen.IsBusy" OnSubmit="SubmitExportAsync" />
-<EraseMemberDialog Dialog="Screen.Erase" StaysListed="StaysListed" IsBusy="Screen.IsBusy" OnSubmit="SubmitEraseAsync" />
+<MemberEditDialogView Dialog="Screen.Edit" IsBusy="Screen.IsBusy" OnSubmit="SubmitEditAsync" OnCancel="Screen.Edit.Close" />
+<MemberPasswordResetDialogView Dialog="Screen.Reset" IsBusy="Screen.IsBusy" OnSubmit="SubmitResetAsync" OnCancel="Screen.Reset.Close" />
+<MemberExportDialogView Dialog="Screen.Export" IsBusy="Screen.IsBusy" OnSubmit="SubmitExportAsync" />
+<MemberEraseDialogView Dialog="Screen.Erase" StaysListed="StaysListed" IsBusy="Screen.IsBusy" OnSubmit="SubmitEraseAsync" />
 
 @code {
     /// <summary>Whether the caller sees an erased person stay in the list of people.</summary>

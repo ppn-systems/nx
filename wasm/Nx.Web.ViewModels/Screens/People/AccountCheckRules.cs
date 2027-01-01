@@ -10,7 +10,7 @@ using Nx.Contracts.Identity.Roles;
 namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>The rules of <see cref="AccountCheck"/> and the address of the member list that carries one.</summary>
-public static class AccountChecks
+public static class AccountCheckRules
 {
     private const string Page = "members";
     private const string Parameter = "check";

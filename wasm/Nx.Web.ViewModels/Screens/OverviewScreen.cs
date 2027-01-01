@@ -137,7 +137,7 @@ public sealed class OverviewScreen
     {
         ArgumentNullException.ThrowIfNull(can);
         return MemberReading.CanReadAdminList(can) || CanSeeRequests(can) || CanSeeAudit(can)
-            || can(AdminPermissions.ChannelAccountManage) || can(AdminPermissions.SettingsManage) || AdminRights.ReadsStaff(can);
+            || can(AdminPermissions.ChannelAccountManage) || can(AdminPermissions.SettingsManage) || AdminRights.CanReadStaffRecords(can);
     }
 
     /// <summary>Gets a value indicating whether the channel block is on the page.</summary>
@@ -331,7 +331,7 @@ public sealed class OverviewScreen
             this.Requests.LoadAsync(ct),
             this.SignIns.LoadAsync(ct),
             this.Storage.LoadAsync(ct),
-            this.Reminders.OpenedAsync()).ConfigureAwait(false);
+            this.Reminders.EnsureFreshAsync()).ConfigureAwait(false);
         await Task.WhenAll(this.Activity.LoadAsync(ct), care).ConfigureAwait(false);
     }
 
@@ -400,7 +400,7 @@ public sealed class OverviewScreen
             Count(static m => m.Status == MemberStatus.Active),
             Count(static m => m.Status == MemberStatus.Invited),
             Count(static m => m.Status == MemberStatus.Disabled),
-            Count(static m => AccountChecks.IsNotYetIn(m.Status, m.LastSeenAtUnixMs, m.MustChangePassword))));
+            Count(static m => AccountCheckRules.IsNotYetIn(m.Status, m.LastSeenAtUnixMs, m.MustChangePassword))));
     }
 
     private static async Task<(OpStatus Status, RequestFigures? Data)> LoadRequestsAsync(IComplianceSocketClient client, CancellationToken ct)

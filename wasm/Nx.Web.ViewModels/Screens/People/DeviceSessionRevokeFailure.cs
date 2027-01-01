@@ -6,4 +6,4 @@ namespace Nx.Web.ViewModels.Screens.People;
 /// <summary>One device session that "end all" could not end.</summary>
 /// <param name="DeviceName">Name of the device.</param>
 /// <param name="ErrorKey">Localization key of the reason.</param>
-public sealed record SessionRevokeFailure(string DeviceName, string ErrorKey);
+public sealed record DeviceSessionRevokeFailure(string DeviceName, string ErrorKey);

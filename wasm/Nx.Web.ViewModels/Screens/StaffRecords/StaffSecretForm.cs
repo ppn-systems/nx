@@ -12,10 +12,10 @@ namespace Nx.Web.ViewModels.Screens.StaffRecords;
 /// </summary>
 public sealed class StaffSecretForm
 {
-    internal StaffSecretForm(bool entered) => this.Entered = entered;
+    internal StaffSecretForm(bool entered) => this.IsStored = entered;
 
     /// <summary>Gets a value indicating whether something is stored.</summary>
-    public bool Entered { get; internal set; }
+    public bool IsStored { get; internal set; }
 
     /// <summary>Gets or sets whether the stored value is kept, changed or removed.</summary>
     public StaffValueAction Action { get; set; }
@@ -25,8 +25,8 @@ public sealed class StaffSecretForm
 
     /// <summary>Gets what the save does: nothing typed keeps.</summary>
     public StaffValueAction Chosen
-        => this.Entered && this.Action == StaffValueAction.Clear ? StaffValueAction.Clear
-            : this.Text.Trim().Length > 0 && (!this.Entered || this.Action == StaffValueAction.Set) ? StaffValueAction.Set
+        => this.IsStored && this.Action == StaffValueAction.Clear ? StaffValueAction.Clear
+            : this.Text.Trim().Length > 0 && (!this.IsStored || this.Action == StaffValueAction.Set) ? StaffValueAction.Set
             : StaffValueAction.Keep;
 
     internal StaffSecretEdit Edit()
@@ -37,11 +37,11 @@ public sealed class StaffSecretForm
             StaffValueAction.Keep or _ => StaffSecretEdit.Keep,
         };
 
-    internal bool EnteredAfter => this.Chosen switch
+    internal bool IsStoredAfterSave => this.Chosen switch
     {
         StaffValueAction.Clear => false,
         StaffValueAction.Set => true,
-        StaffValueAction.Keep or _ => this.Entered,
+        StaffValueAction.Keep or _ => this.IsStored,
     };
 
     internal void Empty()

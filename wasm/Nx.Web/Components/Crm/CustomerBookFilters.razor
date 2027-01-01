@@ -11,12 +11,12 @@
             <label class="field__label" for="book-step">@L["Crm_Step"]</label>
             <select id="book-step" value="@Address.StageId" @onchange="e => Set(Address with { StageId = Id(e) })">
                 <option value="@Guid.Empty">@L["Crm_AllSteps"]</option>
-                @if (Screen.Pipelines.Several)
+                @if (Screen.Pipelines.HasSeveral)
                 {
                     @foreach (DealPipelineSnapshot pipeline in Screen.Pipelines.Active)
                     {
-                        <optgroup @key="pipeline.PipelineId" label="@CrmPipelineText.Name(L, pipeline, Screen.Pipelines, Screen.Names)">
-                            @foreach (DealStageSnapshot stage in Screen.Pipelines.Steps(pipeline.PipelineId))
+                        <optgroup @key="pipeline.PipelineId" label="@DealPipelineText.Name(L, pipeline, Screen.Pipelines, Screen.Names)">
+                            @foreach (DealStageSnapshot stage in Screen.Pipelines.ActiveStagesOf(pipeline.PipelineId))
                             {
                                 <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
                             }
@@ -25,7 +25,7 @@
                 }
                 else if (Screen.Pipelines.Default is { } only)
                 {
-                    @foreach (DealStageSnapshot stage in Screen.Pipelines.Steps(only.PipelineId))
+                    @foreach (DealStageSnapshot stage in Screen.Pipelines.ActiveStagesOf(only.PipelineId))
                     {
                         <option @key="stage.StageId" value="@stage.StageId">@stage.Name</option>
                     }
@@ -38,9 +38,9 @@
                 <option value="">@L["Book_Anyone"]</option>
                 <option value="none">@L["Book_Nobody"]</option>
                 <option value="@MeId">@L["Crm_Me"]</option>
-                @if (Address.PersonId != Guid.Empty && Address.PersonId != MeId)
+                @if (Address.AssigneeMemberId != Guid.Empty && Address.AssigneeMemberId != MeId)
                 {
-                    <option value="@Address.PersonId">@Screen.Names.Of(Address.PersonId)</option>
+                    <option value="@Address.AssigneeMemberId">@Screen.Names.NameOrDash(Address.AssigneeMemberId)</option>
                 }
             </select>
         </div>
@@ -66,11 +66,11 @@
         </div>
         <div class="field">
             <label class="field__label" for="book-from">@L["Book_AddedFrom"]</label>
-            <input id="book-from" type="date" value="@CustomerBookAddress.Text(Address.From)" @onchange="e => Set(Address with { From = CustomerBookAddress.Day(e.Value as string) })" />
+            <input id="book-from" type="date" value="@CustomerBookQuery.Text(Address.From)" @onchange="e => Set(Address with { From = CustomerBookQuery.Day(e.Value as string) })" />
         </div>
         <div class="field">
             <label class="field__label" for="book-to">@L["Book_AddedTo"]</label>
-            <input id="book-to" type="date" value="@CustomerBookAddress.Text(Address.To)" @onchange="e => Set(Address with { To = CustomerBookAddress.Day(e.Value as string) })" />
+            <input id="book-to" type="date" value="@CustomerBookQuery.Text(Address.To)" @onchange="e => Set(Address with { To = CustomerBookQuery.Day(e.Value as string) })" />
         </div>
         <div class="field">
             <label class="field__label" for="book-order">@L["Book_Order"]</label>
@@ -113,7 +113,7 @@
             @foreach (ChannelAccountSnapshot account in Screen.Accounts)
             {
                 <label @key="account.ChannelAccountId" class="check">
-                    <input type="checkbox" data-id="@account.ChannelAccountId" checked="@Address.ChannelIds.Contains(account.ChannelAccountId)" disabled="@Full(Address.ChannelIds, account.ChannelAccountId, ListCustomerBook.MaxChannelAccountIds)" @onchange="e => Set(Address with { ChannelIds = Toggled(Address.ChannelIds, account.ChannelAccountId, e) })" />
+                    <input type="checkbox" data-id="@account.ChannelAccountId" checked="@Address.ChannelAccountIds.Contains(account.ChannelAccountId)" disabled="@Full(Address.ChannelAccountIds, account.ChannelAccountId, ListCustomerBook.MaxChannelAccountIds)" @onchange="e => Set(Address with { ChannelAccountIds = Toggled(Address.ChannelAccountIds, account.ChannelAccountId, e) })" />
                     <span>@account.DisplayName</span>
                 </label>
             }
@@ -141,23 +141,23 @@
 
     [Parameter] public Guid MeId { get; set; }
 
-    [Parameter] public EventCallback<CustomerBookAddress> Ask { get; set; }
+    [Parameter] public EventCallback<CustomerBookQuery> Ask { get; set; }
 
-    private CustomerBookAddress Address => Screen.Address;
+    private CustomerBookQuery Address => Screen.Address;
 
-    private string Person => Address.Unassigned ? "none" : Address.PersonId == Guid.Empty ? string.Empty : Address.PersonId.ToString();
+    private string Person => Address.Unassigned ? "none" : Address.AssigneeMemberId == Guid.Empty ? string.Empty : Address.AssigneeMemberId.ToString();
 
     // A list the wire takes no more of takes no further tick.
     private static bool Full(IReadOnlyList<Guid> ids, Guid id, int most) => ids.Count >= most && !ids.Contains(id);
 
-    private Task Set(CustomerBookAddress address) => Ask.InvokeAsync(address);
+    private Task Set(CustomerBookQuery address) => Ask.InvokeAsync(address);
 
     private Task ChoosePerson(ChangeEventArgs e)
-        => Set(Address with { Unassigned = e.Value as string == "none", PersonId = Id(e) });
+        => Set(Address with { Unassigned = e.Value as string == "none", AssigneeMemberId = Id(e) });
 
     private Task ChooseDirection(ChangeEventArgs e) => Set(Address with { Ascending = e.Value as string == "asc" });
 
-    private Task PickAsync(Guid memberId) => Set(Address with { Unassigned = false, PersonId = memberId });
+    private Task PickAsync(Guid memberId) => Set(Address with { Unassigned = false, AssigneeMemberId = memberId });
 
     private static Guid Id(ChangeEventArgs e) => Guid.TryParse(e.Value as string, out Guid id) ? id : Guid.Empty;
 

@@ -40,7 +40,7 @@ public sealed class OrganizationLogoScreenTests
     }
 
     private OrganizationLogoScreen Screen(string origin = "https://store.example.com", bool unknown = false)
-        => new(() => _settings, () => _storage, _transfer, new StorageOptions { Origin = origin, Unknown = unknown }, _changed.Add);
+        => new(() => _settings, () => _storage, _transfer, new StorageOptions { Origin = origin, IsUnavailable = unknown }, _changed.Add);
 
     private void Choose(string type, long size)
         => _ = _transfer.InspectAsync("file", Arg.Any<CancellationToken>()).Returns(new ChosenFile("logo.png", type, size));

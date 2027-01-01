@@ -55,8 +55,8 @@ public sealed class CustomerListScreen : IDisposable
         Func<ICustomerSocketClient?> customers,
         Func<IDealSocketClient?> deals,
         Func<IFollowUpSocketClient?> followUps,
-        CrmNames names,
-        CrmPipelines pipelines,
+        MemberNames names,
+        DealPipelineCatalog pipelines,
         Func<string, bool> can,
         TimeProvider time)
     {
@@ -84,10 +84,10 @@ public sealed class CustomerListScreen : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the names of the members in charge.</summary>
-    public CrmNames Names { get; }
+    public MemberNames Names { get; }
 
     /// <summary>Gets the pipelines and their steps.</summary>
-    public CrmPipelines Pipelines { get; }
+    public DealPipelineCatalog Pipelines { get; }
 
     /// <summary>Gets what the rows were read for.</summary>
     public CrmSurface Surface { get; private set; }
@@ -103,7 +103,7 @@ public sealed class CustomerListScreen : IDisposable
         => this.Query.PipelineId != Guid.Empty ? this.Query.PipelineId : this.Pipelines.Default?.PipelineId ?? Guid.Empty;
 
     /// <summary>Gets the steps in use of <see cref="ShownPipelineId"/>, in the server's order.</summary>
-    public IReadOnlyList<DealStageSnapshot> Stages => this.Pipelines.Steps(this.ShownPipelineId);
+    public IReadOnlyList<DealStageSnapshot> Stages => this.Pipelines.ActiveStagesOf(this.ShownPipelineId);
 
     /// <summary>Gets the totals of the customers the member sees, or null.</summary>
     public CustomerTotalsOutcome? Totals { get; private set; }
@@ -127,10 +127,10 @@ public sealed class CustomerListScreen : IDisposable
     public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets the card waiting for its order value or reason, or null.</summary>
-    public CrmCloseDraft? Closing { get; private set; }
+    public DealCloseDraft? Closing { get; private set; }
 
     /// <summary>Gets the card waiting for another pipeline, or null.</summary>
-    public CrmMoveDraft? Moving { get; private set; }
+    public DealMoveDraft? Moving { get; private set; }
 
     /// <summary>Gets the localization key of why the open dialog was refused, or null.</summary>
     public string? DialogErrorKey { get; private set; }
@@ -466,7 +466,7 @@ public sealed class CustomerListScreen : IDisposable
         CustomerSnapshot? row = this.Find(contactId);
         IDealSocketClient? client = _dealsClient();
         if (!this.CanHandle || this.IsBusy || client is null || row?.Deal is not { } deal || deal.StageId == stageId
-            || this.Pipelines.Stage(stageId) is not { IsArchived: false })
+            || this.Pipelines.FindStage(stageId) is not { IsArchived: false })
         {
             return false;
         }
@@ -501,7 +501,7 @@ public sealed class CustomerListScreen : IDisposable
     {
         if (this.CanHandle && !this.IsBusy && this.Find(contactId) is { Deal: { } deal } row)
         {
-            this.Closing = new CrmCloseDraft(row.DisplayName, deal, outcome);
+            this.Closing = new DealCloseDraft(row.DisplayName, deal, outcome);
             this.DialogErrorKey = null;
         }
     }
@@ -512,7 +512,7 @@ public sealed class CustomerListScreen : IDisposable
         if (this.CanHandle && !this.IsBusy && this.Find(contactId) is { Deal: { } deal } row
             && this.Pipelines.Targets(deal.StageId).Count > 0)
         {
-            this.Moving = new CrmMoveDraft(row.DisplayName, deal);
+            this.Moving = new DealMoveDraft(row.DisplayName, deal);
             this.DialogErrorKey = null;
         }
     }
@@ -783,7 +783,7 @@ public sealed class CustomerListScreen : IDisposable
             if (deal.Outcome == DealOutcome.Open)
             {
                 // Moved to another pipeline than the one shown: it leaves at once.
-                if (this.Query.PipelineId != Guid.Empty && this.Pipelines.OfStage(deal.StageId) is { } other
+                if (this.Query.PipelineId != Guid.Empty && this.Pipelines.FindByStage(deal.StageId) is { } other
                     && other.PipelineId != this.Query.PipelineId)
                 {
                     _rows = [.. _rows.Where(r => r.ContactId != deal.ContactId)];

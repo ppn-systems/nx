@@ -12,14 +12,14 @@ namespace Nx.Web.ViewModels.Screens.Crm;
 /// The pipelines the server lists for the member, with their steps, as a CRM page holds them in memory: shared ones
 /// first, then the member's own, then those of others.
 /// </summary>
-public sealed class CrmPipelines
+public sealed class DealPipelineCatalog
 {
     private readonly Func<Guid> _me;
     private readonly HashSet<Guid> _asked = [];
     private IReadOnlyList<DealPipelineSnapshot> _all = [];
 
     /// <summary>Initializes an empty set for the member <paramref name="me"/> names.</summary>
-    public CrmPipelines(Func<Guid> me)
+    public DealPipelineCatalog(Func<Guid> me)
     {
         ArgumentNullException.ThrowIfNull(me);
         _me = me;
@@ -32,7 +32,7 @@ public sealed class CrmPipelines
     public IReadOnlyList<DealPipelineSnapshot> Active => [.. _all.Where(static p => !p.IsArchived)];
 
     /// <summary>Gets a value indicating whether more than one pipeline is in use.</summary>
-    public bool Several => _all.Count(static p => !p.IsArchived) > 1;
+    public bool HasSeveral => _all.Count(static p => !p.IsArchived) > 1;
 
     /// <summary>Gets the pipeline deals start in, or the first one in use.</summary>
     public DealPipelineSnapshot? Default
@@ -69,13 +69,13 @@ public sealed class CrmPipelines
     public DealPipelineSnapshot? Find(Guid pipelineId) => _all.FirstOrDefault(p => p.PipelineId == pipelineId);
 
     /// <summary>Returns the pipeline a step belongs to, or null for a step not listed.</summary>
-    public DealPipelineSnapshot? OfStage(Guid stageId) => _all.FirstOrDefault(p => p.Stages.Any(s => s.StageId == stageId));
+    public DealPipelineSnapshot? FindByStage(Guid stageId) => _all.FirstOrDefault(p => p.Stages.Any(s => s.StageId == stageId));
 
     /// <summary>Returns a step, or null.</summary>
-    public DealStageSnapshot? Stage(Guid stageId) => _all.SelectMany(static p => p.Stages).FirstOrDefault(s => s.StageId == stageId);
+    public DealStageSnapshot? FindStage(Guid stageId) => _all.SelectMany(static p => p.Stages).FirstOrDefault(s => s.StageId == stageId);
 
     /// <summary>Returns the steps in use of a pipeline, in order.</summary>
-    public IReadOnlyList<DealStageSnapshot> Steps(Guid pipelineId)
+    public IReadOnlyList<DealStageSnapshot> ActiveStagesOf(Guid pipelineId)
         => this.Find(pipelineId) is { } pipeline
             ? [.. pipeline.Stages.Where(static s => !s.IsArchived).OrderBy(static s => s.SortOrder)]
             : [];
@@ -84,17 +84,17 @@ public sealed class CrmPipelines
     /// Returns whether a step is listed nowhere and was not asked about before: a colleague's pipeline appears without
     /// an event when its first customer is moved there, so the pipelines are read once more for it.
     /// </summary>
-    public bool IsNewStage(Guid stageId) => stageId != Guid.Empty && this.Stage(stageId) is null && _asked.Add(stageId);
+    public bool IsNewStage(Guid stageId) => stageId != Guid.Empty && this.FindStage(stageId) is null && _asked.Add(stageId);
 
     /// <summary>Returns the pipelines a deal can move to: in use, the member's to use, and not the one it is in.</summary>
     public IReadOnlyList<DealPipelineSnapshot> Targets(Guid stageId)
     {
-        Guid present = this.OfStage(stageId)?.PipelineId ?? Guid.Empty;
-        return [.. _all.Where(p => p is { IsArchived: false, CanUse: true } && p.PipelineId != present && this.Steps(p.PipelineId).Count > 0)];
+        Guid present = this.FindByStage(stageId)?.PipelineId ?? Guid.Empty;
+        return [.. _all.Where(p => p is { IsArchived: false, CanUse: true } && p.PipelineId != present && this.ActiveStagesOf(p.PipelineId).Count > 0)];
     }
 
     /// <summary>Returns the pipeline and step the move dialog stands on, or null when nothing is offered.</summary>
-    public (DealPipelineSnapshot Pipeline, DealStageSnapshot Stage)? Choice(CrmMoveDraft draft)
+    public (DealPipelineSnapshot Pipeline, DealStageSnapshot Stage)? Choice(DealMoveDraft draft)
     {
         ArgumentNullException.ThrowIfNull(draft);
         IReadOnlyList<DealPipelineSnapshot> targets = this.Targets(draft.Deal.StageId);
@@ -104,7 +104,7 @@ public sealed class CrmPipelines
             return null;
         }
 
-        IReadOnlyList<DealStageSnapshot> steps = this.Steps(pipeline.PipelineId);
+        IReadOnlyList<DealStageSnapshot> steps = this.ActiveStagesOf(pipeline.PipelineId);
         return (pipeline, steps.FirstOrDefault(s => s.StageId == draft.StageId) ?? steps[0]);
     }
 
@@ -125,12 +125,12 @@ public sealed class CrmPipelines
         IReadOnlyList<DealPipelineSnapshot> active = this.Active;
         if (active.Count <= 1)
         {
-            bool elsewhere = this.OfStage(wanted.StageId) is { } other && (active.Count == 0 || other.PipelineId != active[0].PipelineId);
+            bool elsewhere = this.FindByStage(wanted.StageId) is { } other && (active.Count == 0 || other.PipelineId != active[0].PipelineId);
             return wanted with { PipelineId = Guid.Empty, StageId = elsewhere ? Guid.Empty : wanted.StageId };
         }
 
         DealPipelineSnapshot? chosen = active.FirstOrDefault(p => p.PipelineId == wanted.PipelineId);
-        DealPipelineSnapshot? ofStep = active.FirstOrDefault(p => this.Steps(p.PipelineId).Any(s => s.StageId == wanted.StageId));
+        DealPipelineSnapshot? ofStep = active.FirstOrDefault(p => this.ActiveStagesOf(p.PipelineId).Any(s => s.StageId == wanted.StageId));
         Guid step = ofStep is null || (chosen is not null && chosen != ofStep) ? Guid.Empty : wanted.StageId;
         if (surface == CrmSurface.Board)
         {

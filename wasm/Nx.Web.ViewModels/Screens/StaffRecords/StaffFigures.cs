@@ -12,7 +12,7 @@ public static class StaffFigures
     private static readonly char[] s_groupSeparators = ['.', ',', ' ', '\u00a0', '\u202f'];
 
     /// <summary>Returns whether a date is none, or one the server takes.</summary>
-    public static bool IsDate(int value)
+    public static bool IsAllowedDate(int value)
         => value == 0 || StaffDates.Read(value) is { Year: >= StaffLimits.MinYear and <= StaffLimits.MaxYear };
 
     /// <summary>

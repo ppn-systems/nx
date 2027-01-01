@@ -4,7 +4,7 @@
 namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>Where the due time of a task stands.</summary>
-public enum CrmDay
+public enum CrmDueState
 {
     /// <summary>Before now.</summary>
     Overdue = 0,

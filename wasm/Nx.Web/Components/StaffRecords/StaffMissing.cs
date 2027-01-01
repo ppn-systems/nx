@@ -15,17 +15,17 @@ public static class StaffMissing
 
     private static readonly (StaffMissingFields Field, string LabelKey, string Tab)[] s_fields =
     [
-        (StaffMissingFields.Gender, "Staff_Gender", StaffAddresses.PersonalTab),
-        (StaffMissingFields.BirthDate, "Staff_BirthDate", StaffAddresses.PersonalTab),
-        (StaffMissingFields.Nationality, "Staff_Nationality", StaffAddresses.PersonalTab),
-        (StaffMissingFields.Residence, "Staff_Residence", StaffAddresses.PersonalTab),
-        (StaffMissingFields.Qualification, "Staff_Qualification", StaffAddresses.WorkTab),
-        (StaffMissingFields.Position, "Staff_Position", StaffAddresses.WorkTab),
-        (StaffMissingFields.StartDate, "Staff_StartDate", StaffAddresses.WorkTab),
-        (StaffMissingFields.IdNumber, "Staff_Missing_IdNumber", StaffAddresses.PersonalTab),
-        (StaffMissingFields.Contract, "Staff_Missing_Contract", StaffAddresses.ContractsTab),
-        (StaffMissingFields.SocialInsurance, "Staff_Missing_SocialInsurance", StaffAddresses.PayTab),
-        (StaffMissingFields.Salary, "Staff_Missing_Salary", StaffAddresses.PayTab),
+        (StaffMissingFields.Gender, "Staff_Gender", StaffRoutes.PersonalTab),
+        (StaffMissingFields.BirthDate, "Staff_BirthDate", StaffRoutes.PersonalTab),
+        (StaffMissingFields.Nationality, "Staff_Nationality", StaffRoutes.PersonalTab),
+        (StaffMissingFields.Residence, "Staff_Residence", StaffRoutes.PersonalTab),
+        (StaffMissingFields.Qualification, "Staff_Qualification", StaffRoutes.WorkTab),
+        (StaffMissingFields.Position, "Staff_Position", StaffRoutes.WorkTab),
+        (StaffMissingFields.StartDate, "Staff_StartDate", StaffRoutes.WorkTab),
+        (StaffMissingFields.IdNumber, "Staff_Missing_IdNumber", StaffRoutes.PersonalTab),
+        (StaffMissingFields.Contract, "Staff_Missing_Contract", StaffRoutes.ContractsTab),
+        (StaffMissingFields.SocialInsurance, "Staff_Missing_SocialInsurance", StaffRoutes.PayTab),
+        (StaffMissingFields.Salary, "Staff_Missing_Salary", StaffRoutes.PayTab),
     ];
 
     /// <summary>Returns the items of <paramref name="missing"/>.</summary>

@@ -21,7 +21,7 @@ using static Nx.Web.Tests.People.MembersTestSupport;
 
 namespace Nx.Web.Tests.People.Dialogs;
 
-public sealed class EraseMemberDraftTests
+public sealed class MemberEraseDraftTests
 {
     private static readonly Guid s_owner2 = Guid.CreateVersion7();
     private static readonly Guid s_erased = Guid.CreateVersion7();
@@ -39,14 +39,14 @@ public sealed class EraseMemberDraftTests
     [InlineData("", false)]
     public void Confirm_RequiresExactEmail_CaseInsensitive(string typed, bool expected)
     {
-        EraseMemberDraft draft = new("An@acme.vn") { Confirmation = typed };
+        MemberEraseDraft draft = new("An@acme.vn") { Confirmation = typed };
 
         Assert.Equal(expected, draft.IsConfirmed);
     }
 
     [Fact]
     public void Confirm_NeverTrue_WhenNothingExpected()
-        => Assert.False(new EraseMemberDraft(string.Empty) { Confirmation = string.Empty }.IsConfirmed);
+        => Assert.False(new MemberEraseDraft(string.Empty) { Confirmation = string.Empty }.IsConfirmed);
 
     [Fact]
     public async Task Confirm_Cleared_AfterSubmit()
@@ -56,7 +56,7 @@ public sealed class EraseMemberDraftTests
             .Returns(Task.FromResult((OpStatus.Ok, Guid.CreateVersion7())));
         MembersScreen screen = await LoadedAsync(client);
         screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
-        EraseMemberDraft draft = screen.Erase.Draft;
+        MemberEraseDraft draft = screen.Erase.Draft;
         draft.Confirmation = "an@acme.vn";
 
         Assert.True(await screen.Erase.ConfirmAsync());
@@ -73,7 +73,7 @@ public sealed class EraseMemberDraftTests
             .Returns(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
         MembersScreen screen = await LoadedAsync(client);
         screen.Erase.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
-        EraseMemberDraft draft = screen.Erase.Draft;
+        MemberEraseDraft draft = screen.Erase.Draft;
         draft.Confirmation = "an@acme.vn";
 
         Assert.False(await screen.Erase.ConfirmAsync());

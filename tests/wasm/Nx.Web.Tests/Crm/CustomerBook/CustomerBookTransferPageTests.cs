@@ -112,7 +112,7 @@ public sealed class CustomerBookTransferPageTests : CustomerBookHarness
             file = file.Replace("\"" + key + "\"", "\"" + texts[key] + "\"", StringComparison.Ordinal);
         }
 
-        Assert.Null(CustomerFile.Read(file, out IReadOnlyList<CustomerFileLine> lines));
+        Assert.Null(CustomerFileReader.Read(file, out IReadOnlyList<CustomerFileLine> lines));
         CustomerFileLine line = Assert.Single(lines);
         Assert.Null(line.Problem);
         Assert.All(line.Cells, static cell => Assert.NotEmpty(cell));

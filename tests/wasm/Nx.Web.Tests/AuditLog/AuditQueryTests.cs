@@ -114,14 +114,14 @@ public sealed class AuditQueryTests
         ReturnAddress link = new();
         link.Remember("audit?action=13");
 
-        Assert.Equal("audit?action=13", link.SignedIn());
-        Assert.Null(link.SignedIn());
+        Assert.Equal("audit?action=13", link.TakeAfterSignIn());
+        Assert.Null(link.TakeAfterSignIn());
         link.Remember("audit?action=14");
-        Assert.Null(link.SignedIn());
+        Assert.Null(link.TakeAfterSignIn());
 
         ReturnAddress other = new();
         other.Remember("members");
         other.Remember("audit");
-        Assert.Null(other.SignedIn());
+        Assert.Null(other.TakeAfterSignIn());
     }
 }

@@ -13,7 +13,7 @@
 
 @if (!Embedded)
 {
-    <a class="back-link" href="@AccountChecks.Address(AccountCheck.All)">@L["Member_Back"]</a>
+    <a class="back-link" href="@AccountCheckRules.Address(AccountCheck.All)">@L["Member_Back"]</a>
     <div class="page-header">
         <div class="page-header__who">
             @if (_page is { State: MemberPageState.Ready, Member: { } person })
@@ -134,7 +134,7 @@
 
             @if (_page.ShowsDevices)
             {
-                SessionsScreen devices = _page.Devices;
+                DeviceSessionsScreen devices = _page.Devices;
                 <Fold @ref="_devices" Kind="staff.devices" Title="@L["Sessions_MemberTitle"]" TitleId="devices" Plain="true" Empty="!Embedded" Count="devices.Rows.Count"
                       Needs="devices.IsRevokingAll || devices.Failures.Count > 0 || devices.ErrorKey is not null" Actions="@(_page.CanEndAll ? EndAllButton(devices) : null)">
                 @if (devices.IsRevokingAll)
@@ -146,7 +146,7 @@
                     <div id="member-end-failures" class="notice notice--warning" role="alert">
                         <span>@L["Member_EndAll_Failed"]</span>
                         <ul>
-                            @foreach (SessionRevokeFailure failure in devices.Failures)
+                            @foreach (DeviceSessionRevokeFailure failure in devices.Failures)
                             {
                                 <li>@failure.DeviceName: @L[failure.ErrorKey]</li>
                             }
@@ -328,7 +328,7 @@
         }
     }
 
-    private RenderFragment EndAllButton(SessionsScreen devices) => @<text><button id="member-end-all" type="button" class="@("btn btn--danger" + (devices.IsRevokingAll ? " is-loading" : string.Empty))" disabled="@devices.IsBusy" aria-busy="@(devices.IsRevokingAll ? "true" : "false")" @onclick="_page!.OpenEndAll">@L["Member_EndAll"]</button></text>;
+    private RenderFragment EndAllButton(DeviceSessionsScreen devices) => @<text><button id="member-end-all" type="button" class="@("btn btn--danger" + (devices.IsRevokingAll ? " is-loading" : string.Empty))" disabled="@devices.IsBusy" aria-busy="@(devices.IsRevokingAll ? "true" : "false")" @onclick="_page!.OpenEndAll">@L["Member_EndAll"]</button></text>;
 
     private RenderFragment AllActivity(DateOnly today) => @<text><a class="btn btn--link" href="@AuditQuery.About(_memberId, today).ToAddress(today)">@L["Member_Activity_All"]</a></text>;
 

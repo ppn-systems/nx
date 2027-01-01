@@ -139,7 +139,7 @@
 
         @if (members is not null && members.NotYetIn.Text != "0")
         {
-            <p><a id="overview-not-yet-in" href="@AccountChecks.Address(AccountCheck.NotYetIn)">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_NotYetIn"].Value, members.NotYetIn.Text)</a></p>
+            <p><a id="overview-not-yet-in" href="@AccountCheckRules.Address(AccountCheck.NotYetIn)">@string.Format(CultureInfo.CurrentCulture, L["Overview_Team_NotYetIn"].Value, members.NotYetIn.Text)</a></p>
         }
 
         @if (_screen.ShowsChannels)

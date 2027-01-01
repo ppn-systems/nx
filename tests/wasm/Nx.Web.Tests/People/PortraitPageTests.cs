@@ -140,7 +140,7 @@ public sealed class PortraitPageTests : CrmHarness
     public async Task TheSecondPageOfTheSearchForAManager_GetsItsPictures()
     {
         // The record being edited is on the first page too, and is not offered.
-        DomRenderer page = await this.OpenRecordAsync([Read, AdminPermissions.StaffRecordManage], linked: false, StaffAddresses.WorkTab, () =>
+        DomRenderer page = await this.OpenRecordAsync([Read, AdminPermissions.StaffRecordManage], linked: false, StaffRoutes.WorkTab, () =>
         {
             this.TwoPages();
             this._staff.PageSize = 2;
@@ -193,12 +193,12 @@ public sealed class PortraitPageTests : CrmHarness
     private async Task<string[]> CircleTextsAsync(DomRenderer page)
         => [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("portrait")).Select(static n => n.Text.Split('<')[0].Trim())];
 
-    private Task<DomRenderer> OpenRecordAsync(string[] nodes, bool linked, string tab = StaffAddresses.PersonalTab, Action? arrange = null)
+    private Task<DomRenderer> OpenRecordAsync(string[] nodes, bool linked, string tab = StaffRoutes.PersonalTab, Action? arrange = null)
     {
         this._record = Guid.CreateVersion7();
         return this.OpenAsync<StaffRecord>(
             nodes,
-            StaffAddresses.Record(this._record, tab),
+            StaffRoutes.Record(this._record, tab),
             parameters: new()
             {
                 [nameof(StaffRecord.RecordIdText)] = this._record.ToString(),

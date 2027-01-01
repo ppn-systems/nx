@@ -86,7 +86,7 @@ public sealed class AuditLogScreenTests
         Guid person = Guid.CreateVersion7();
         await screen.ShowAsync("audit");
 
-        Assert.False(screen.PickTarget);
+        Assert.False(screen.IsPickingTarget);
         Assert.Equal(screen.Query with { ActorMemberId = person }, screen.WithPerson(person));
         Assert.Equal(screen.Query, screen.WithPersonSide(true));
         Assert.Equal(screen.Query with { TargetMemberId = person }, screen.WithPerson(person));
@@ -100,12 +100,12 @@ public sealed class AuditLogScreenTests
         Guid second = Guid.CreateVersion7();
 
         await screen.ShowAsync($"audit?target={first}");
-        Assert.True(screen.PickTarget);
+        Assert.True(screen.IsPickingTarget);
         AuditQuery moved = screen.WithPersonSide(false);
         Assert.Equal((first, Guid.Empty), (moved.ActorMemberId, moved.TargetMemberId));
 
         await screen.ShowAsync($"audit?actor={first}");
-        Assert.False(screen.PickTarget);
+        Assert.False(screen.IsPickingTarget);
         moved = screen.WithPersonSide(true);
         Assert.Equal((Guid.Empty, first), (moved.ActorMemberId, moved.TargetMemberId));
 

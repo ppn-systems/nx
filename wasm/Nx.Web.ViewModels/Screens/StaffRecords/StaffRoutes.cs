@@ -6,7 +6,7 @@ using System;
 namespace Nx.Web.ViewModels.Screens.StaffRecords;
 
 /// <summary>The addresses of the page of a person, relative to the base of the portal: ids and fixed keywords only.</summary>
-public static class StaffAddresses
+public static class StaffRoutes
 {
     /// <summary>The tab of the personal section, the first one.</summary>
     public const string PersonalTab = "";

@@ -38,7 +38,7 @@ public sealed class StaffRetention
     public int? Months { get; private set; }
 
     /// <summary>Gets a value indicating whether the caller may change the term.</summary>
-    public bool CanChange => AdminRights.ManagesStaff(_can) && _isAdmin();
+    public bool CanChange => AdminRights.CanManageStaffRecords(_can) && _isAdmin();
 
     /// <summary>Gets a value indicating whether the dialog is open.</summary>
     public bool IsOpen { get; private set; }
@@ -56,7 +56,7 @@ public sealed class StaffRetention
     public async Task LoadAsync(CancellationToken ct = default)
     {
         IStaffRecordSocketClient? client = _client();
-        if (client is null || !AdminRights.ReadsStaff(_can))
+        if (client is null || !AdminRights.CanReadStaffRecords(_can))
         {
             return;
         }

@@ -87,7 +87,7 @@ public sealed class PageBusyTests : IAsyncLifetime
         },
         [typeof(Roles)] = static (page, _) => Field<RolesScreen>(page, "_screen").RequestDelete(new OrganizationRoleDefinitionWire { Slug = "ca-toi" }),
         [typeof(Rooms)] = static (page, _) => Field<RoomsScreen>(page, "_screen").Ask(new RoomAction(RoomActionKind.Close, Guid.Empty, "Phong")),
-        [typeof(Sessions)] = static (page, _) => Field<SessionsScreen>(page, "_screen").RequestRevoke(new DeviceSessionSnapshot(s_id, "Phone", 1, 2, false)),
+        [typeof(Sessions)] = static (page, _) => Field<DeviceSessionsScreen>(page, "_screen").RequestRevoke(new DeviceSessionSnapshot(s_id, "Phone", 1, 2, false)),
         [typeof(Settings)] = static (page, _) => SetField(page, "_name", "Truong moi"),
         [typeof(PersonPage)] = static (page, _) => Field<StaffRecordScreen>(page, "_screen").EditPersonal(),
         [typeof(Storage)] = static (page, _) => Field<StorageScreen>(page, "_screen").LimitInput = "5",

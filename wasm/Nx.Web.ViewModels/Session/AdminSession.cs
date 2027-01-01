@@ -138,7 +138,7 @@ public sealed class AdminSession : IAsyncDisposable
     /// Gets a value indicating whether this build carries the text of <see cref="PrivacyNoticeVersion"/>. When it does
     /// not, the page is out of date (or ahead of the server) and no acknowledgement is recorded.
     /// </summary>
-    public bool CanShowPrivacyNotice => this.PrivacyNoticeVersion == PrivacyNoticeText.Version;
+    public bool CanShowPrivacyNotice => this.PrivacyNoticeVersion == PrivacyNoticeText.CurrentVersion;
 
     /// <summary>Gets the server selection (the configured default or the address the user typed).</summary>
     public ServerSelection Selection => _trust.Selection;
@@ -243,9 +243,9 @@ public sealed class AdminSession : IAsyncDisposable
     public IDealSocketClient? Deals => _session?.Deals;
 
     /// <summary>Gets the clients of the customer records, or null while not connected.</summary>
-    public CrmClients? Crm
+    public CustomerRecordClients? Crm
         => _session is { } live
-            ? new CrmClients(live.ChannelContacts, live.Customers, live.Deals, live.FollowUps, live.Conversations, live.Tags)
+            ? new CustomerRecordClients(live.ChannelContacts, live.Customers, live.Deals, live.FollowUps, live.Conversations, live.Tags)
             : null;
 
     /// <summary>Gets the customer-list client of the live connection, or null.</summary>

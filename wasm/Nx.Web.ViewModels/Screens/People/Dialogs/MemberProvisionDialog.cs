@@ -33,7 +33,7 @@ public sealed class MemberProvisionDialog
     public bool IsOpen { get; private set; }
 
     /// <summary>Gets the provisioning draft.</summary>
-    public ProvisionDraft Draft { get; private set; } = new();
+    public MemberProvisionDraft Draft { get; private set; } = new();
 
     /// <summary>Gets the localization key of the last provisioning error, or null.</summary>
     public string? ErrorKey { get; private set; }
@@ -44,7 +44,7 @@ public sealed class MemberProvisionDialog
     /// <summary>Opens the provisioning dialog with a fresh draft (must-change default on).</summary>
     public void Open()
     {
-        this.Draft = new ProvisionDraft();
+        this.Draft = new MemberProvisionDraft();
         this.ErrorKey = null;
         this.IsOpen = true;
     }
@@ -53,7 +53,7 @@ public sealed class MemberProvisionDialog
     public void Close()
     {
         this.IsOpen = false;
-        this.Draft = new ProvisionDraft();
+        this.Draft = new MemberProvisionDraft();
     }
 
     /// <summary>Submits the provisioning dialog; on failure the dialog stays open with an error.</summary>

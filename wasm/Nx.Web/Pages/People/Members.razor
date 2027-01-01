@@ -63,15 +63,15 @@ else
                 </div>
                 <div class="field">
                     <label class="field__label" for="members-check">@L["Members_Check"]</label>
-                    <select id="members-check" value="@AccountChecks.Value(_screen.AppliedCheck)" @onchange="OnCheck">
+                    <select id="members-check" value="@AccountCheckRules.Value(_screen.AppliedCheck)" @onchange="OnCheck">
                         <option value="">@L["Members_CheckAll"]</option>
-                        <option value="@AccountChecks.Value(AccountCheck.NotYetIn)">@L["Overview_NotYetIn"]</option>
-                        <option value="@AccountChecks.Value(AccountCheck.Unseen30Days)">@L["Members_Check_Unseen30"]</option>
-                        <option value="@AccountChecks.Value(AccountCheck.Unseen90Days)">@L["Members_Check_Unseen90"]</option>
-                        <option value="@AccountChecks.Value(AccountCheck.RoleEnding)">@L["Members_Check_RoleEnding"]</option>
+                        <option value="@AccountCheckRules.Value(AccountCheck.NotYetIn)">@L["Overview_NotYetIn"]</option>
+                        <option value="@AccountCheckRules.Value(AccountCheck.Unseen30Days)">@L["Members_Check_Unseen30"]</option>
+                        <option value="@AccountCheckRules.Value(AccountCheck.Unseen90Days)">@L["Members_Check_Unseen90"]</option>
+                        <option value="@AccountCheckRules.Value(AccountCheck.RoleEnding)">@L["Members_Check_RoleEnding"]</option>
                         @if (_screen.CanCheckElevated)
                         {
-                            <option value="@AccountChecks.Value(AccountCheck.Elevated)">@L["Members_Check_Elevated"]</option>
+                            <option value="@AccountCheckRules.Value(AccountCheck.Elevated)">@L["Members_Check_Elevated"]</option>
                         }
                     </select>
                 </div>
@@ -170,7 +170,7 @@ else
 <MemberBulkDialog Bulk="_screen.Bulk" OnConfirm="ConfirmBulkAsync" OnClose="_screen.Bulk.Close" />
 <MemberImportDialog Import="_screen.Import" OnConfirm="ConfirmImportAsync" />
 
-<ProvisionMemberDialog Dialog="_screen.Provision" Screen="_screen" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitProvisionAsync" OnCancel="_screen.Provision.Close" />
+<MemberProvisionDialogView Dialog="_screen.Provision" Screen="_screen" Roles="_screen.Roles" IsBusy="_screen.IsBusy" OnSubmit="SubmitProvisionAsync" OnCancel="_screen.Provision.Close" />
 <PersonAddDialog Flow="_add" Roles="_screen.Roles" Offers="role => _screen.Offers(role, [])" OnSubmit="SubmitAddAsync" />
 <MemberDialogs Screen="_screen" StaysListed="ReadsStaff" OnStateChanged="StateHasChanged" OnChanged="ReloadPeopleAsync" OnErased="ReloadAsync" />
 
@@ -195,12 +195,12 @@ else
         </div>
     </div>;
 
-    private bool ReadsStaff => AdminRights.ReadsStaff(Session.Can);
+    private bool ReadsStaff => AdminRights.CanReadStaffRecords(Session.Can);
 
-    private bool ManagesStaff => AdminRights.ManagesStaff(Session.Can);
+    private bool ManagesStaff => AdminRights.CanManageStaffRecords(Session.Can);
 
     // Who reads staff records needs the accounts only to act on them; everybody else is shown them.
-    private bool NeedsAccounts => !ReadsStaff || AdminRights.ListsAccounts(Session.Can) || _screen.CanProvision;
+    private bool NeedsAccounts => !ReadsStaff || AdminRights.CanListAccounts(Session.Can) || _screen.CanProvision;
 
     protected override async Task ReloadAsync()
     {
@@ -240,7 +240,7 @@ else
         _retention.Changed += OnRunChanged;
         CreateScreen();
         _reads = ReadsStaff;
-        _administers = AdminRights.ListsAccounts(Session.Can);
+        _administers = AdminRights.CanListAccounts(Session.Can);
         ShowOnlyPeopleRows();
         Nav.LocationChanged += OnLocationChanged;
         Session.Changed += OnAccessChanged;
@@ -259,7 +259,7 @@ else
         _screen.Import.Runner.Changed += OnRunChanged;
         if (!ReadsStaff)
         {
-            _screen.Check = AccountChecks.FromAddress(Nav.ToBaseRelativePath(Nav.Uri));
+            _screen.Check = AccountCheckRules.FromAddress(Nav.ToBaseRelativePath(Nav.Uri));
         }
     }
 
@@ -311,7 +311,7 @@ else
     private void OnAccessChanged() => _ = InvokeAsync(async () =>
     {
         bool reads = ReadsStaff;
-        bool administers = AdminRights.ListsAccounts(Session.Can);
+        bool administers = AdminRights.CanListAccounts(Session.Can);
         if (!ManagesStaff)
         {
             _add.Close();
@@ -353,7 +353,7 @@ else
     {
         // A change of the filters stays on the list, and so do its runs.
         string target = Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(context.TargetLocation).AbsoluteUri);
-        if (AccountChecks.IsListAddress(target))
+        if (AccountCheckRules.IsListAddress(target))
         {
             return;
         }
@@ -377,7 +377,7 @@ else
         };
 
     // Who does not sign in has no account to choose.
-    private int NoSignInShown => ReadsStaff && AdminRights.ListsAccounts(Session.Can) ? _people.Rows.Count(static r => r.AccountMemberId == Guid.Empty) : 0;
+    private int NoSignInShown => ReadsStaff && AdminRights.CanListAccounts(Session.Can) ? _people.Rows.Count(static r => r.AccountMemberId == Guid.Empty) : 0;
 
     // One chip for each filter in use.
     private IReadOnlyList<CustomerFilterBar.Chip> Chips
@@ -397,7 +397,7 @@ else
 
             if (_screen.AppliedCheck != AccountCheck.All)
             {
-                chips.Add(new(L["Members_Check"] + ": " + L[CheckKey(_screen.AppliedCheck)], () => Nav.NavigateTo(AccountChecks.Address(AccountCheck.All))));
+                chips.Add(new(L["Members_Check"] + ": " + L[CheckKey(_screen.AppliedCheck)], () => Nav.NavigateTo(AccountCheckRules.Address(AccountCheck.All))));
             }
 
             return chips;
@@ -419,21 +419,21 @@ else
         _screen.StatusFilter = null;
         if (_screen.AppliedCheck != AccountCheck.All)
         {
-            Nav.NavigateTo(AccountChecks.Address(AccountCheck.All));
+            Nav.NavigateTo(AccountCheckRules.Address(AccountCheck.All));
         }
     }
 
     // The address holds the choice: picking one navigates, and the location change applies it.
-    private void OnCheck(ChangeEventArgs e) => Nav.NavigateTo(AccountChecks.Address(AccountChecks.Parse(e.Value?.ToString())));
+    private void OnCheck(ChangeEventArgs e) => Nav.NavigateTo(AccountCheckRules.Address(AccountCheckRules.Parse(e.Value?.ToString())));
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
         string relative = Nav.ToBaseRelativePath(e.Location);
-        if (AccountChecks.IsListAddress(relative) && !ReadsStaff)
+        if (AccountCheckRules.IsListAddress(relative) && !ReadsStaff)
         {
             _ = InvokeAsync(() =>
             {
-                _screen.Check = AccountChecks.FromAddress(relative);
+                _screen.Check = AccountCheckRules.FromAddress(relative);
                 StateHasChanged();
             });
         }
@@ -446,7 +446,7 @@ else
 
     private void OpenDevices(MemberRow member) => Nav.NavigateTo($"members/{member.MemberId}/sessions");
 
-    private Task OnFilter(ChangeEventArgs e) => _screen.TypeAsync(e.Value?.ToString() ?? string.Empty);
+    private Task OnFilter(ChangeEventArgs e) => _screen.SetFilterAsync(e.Value?.ToString() ?? string.Empty);
 
     // Who keeps staff records adds a person; everybody else who may, an account.
     private void OpenAdd()
@@ -466,7 +466,7 @@ else
         if (await _add.SubmitAsync() is { } added)
         {
             Toasts.Show(added.FirstPasswordCounts ? "Person_FirstPasswordCounts" : "Toast_PersonAdded");
-            Nav.NavigateTo(StaffAddresses.Person(added.RecordId, added.AccountId));
+            Nav.NavigateTo(StaffRoutes.Person(added.RecordId, added.AccountId));
         }
     }
 

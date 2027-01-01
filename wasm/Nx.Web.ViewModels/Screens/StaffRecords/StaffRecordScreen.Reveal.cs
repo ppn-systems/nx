@@ -16,7 +16,7 @@ namespace Nx.Web.ViewModels.Screens.StaffRecords;
 // Opening a protected value: one press, one request, and the answer stays on the page for a short while only.
 public sealed partial class StaffRecordScreen
 {
-    private StaffRevealed? _revealed;
+    private StaffRevealedValue? _revealed;
     private ITimer? _revealTimer;
     private int _reveal;
 
@@ -24,7 +24,7 @@ public sealed partial class StaffRecordScreen
     public static TimeSpan RevealDuration { get; } = TimeSpan.FromSeconds(30);
 
     /// <summary>Gets the opened value, or null.</summary>
-    public StaffRevealed? Revealed => _revealed is { } shown && _time.GetElapsedTime(shown.AnsweredAt) < RevealDuration ? shown : null;
+    public StaffRevealedValue? Revealed => _revealed is { } shown && _time.GetElapsedTime(shown.AnsweredAt) < RevealDuration ? shown : null;
 
     /// <summary>Gets the value being asked for, or <see cref="StaffProtectedField.NotGiven"/>.</summary>
     public StaffProtectedField Revealing { get; private set; }
@@ -78,7 +78,7 @@ public sealed partial class StaffRecordScreen
 
             if (outcome.Status == OpStatus.Ok && this.CanReveal)
             {
-                _revealed = new StaffRevealed(field, outcome.Value, outcome.Salaries, record.Version, _time.GetTimestamp());
+                _revealed = new StaffRevealedValue(field, outcome.Value, outcome.Salaries, record.Version, _time.GetTimestamp());
                 _revealTimer = _time.CreateTimer(_ => this.Expire(), null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
                 error = null;
             }

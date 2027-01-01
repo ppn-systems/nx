@@ -190,10 +190,10 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     [Fact]
     public void TheOrder_FlipsOnlyWhereTheServerKnowsBothDirections_AndOutlivesTheFilters()
     {
-        CustomerBookAddress named = new CustomerBookAddress { Bought = CustomerBoughtFilter.Bought }.OrderedBy(CustomerBookOrder.Name);
+        CustomerBookQuery named = new CustomerBookQuery { Bought = CustomerBoughtFilter.Bought }.OrderedBy(CustomerBookOrder.Name);
 
-        Assert.False(new CustomerBookAddress().OrderedBy(CustomerBookOrder.LastMessage).Ascending);
-        Assert.Equal(new CustomerBookAddress { Order = CustomerBookOrder.Name, Ascending = true }.ToAddress(), named.WithoutFilters().ToAddress());
+        Assert.False(new CustomerBookQuery().OrderedBy(CustomerBookOrder.LastMessage).Ascending);
+        Assert.Equal(new CustomerBookQuery { Order = CustomerBookOrder.Name, Ascending = true }.ToAddress(), named.WithoutFilters().ToAddress());
     }
 
     [Fact]
@@ -488,9 +488,9 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     {
         string ids = string.Join(',', Enumerable.Range(0, 30).Select(static _ => Guid.CreateVersion7()));
 
-        CustomerBookAddress read = CustomerBookAddress.Parse($"customers?view=all&tags={ids}&channel={ids}");
+        CustomerBookQuery read = CustomerBookQuery.Parse($"customers?view=all&tags={ids}&channel={ids}");
 
-        Assert.Equal((ListCustomerBook.MaxTagIds, ListCustomerBook.MaxChannelAccountIds), (read.TagIds.Count, read.ChannelIds.Count));
+        Assert.Equal((ListCustomerBook.MaxTagIds, ListCustomerBook.MaxChannelAccountIds), (read.TagIds.Count, read.ChannelAccountIds.Count));
     }
 
     [Theory]
@@ -546,7 +546,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
 
     [Fact]
     public void TheLastMessage_IsNeverAskedOldestFirst()
-        => Assert.False(CustomerBookAddress.Parse("customers?view=all&dir=asc").Ascending);
+        => Assert.False(CustomerBookQuery.Parse("customers?view=all&dir=asc").Ascending);
 
     [Fact]
     public async Task SigningOut_ForgetsHowTheCustomersWereLookedAt()
@@ -561,7 +561,7 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
 
         await page.Dispatcher.InvokeAsync(() => this.Admin.SignOutAsync()).ConfigureAwait(true);
 
-        Assert.Equal(new CustomerBookAddress().ToAddress(), view.Book.ToAddress());
+        Assert.Equal(new CustomerBookQuery().ToAddress(), view.Book.ToAddress());
         Assert.Equal(new CrmQuery(), view.Query);
         Assert.Equal((false, false, Guid.Empty), (view.ShowsBook, view.ShowsList, view.ShownStageId));
         Assert.Equal(default, view.Opened);

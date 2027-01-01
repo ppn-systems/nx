@@ -137,8 +137,8 @@
 @if (_screen.Pending is { } pending)
 {
     <ConfirmDialog MessageId="announcement-confirm-text"
-                   Message="@string.Format(CultureInfo.CurrentCulture, L[_screen.PendingWithdraw ? "Announcements_WithdrawConfirm" : "Announcements_EndConfirm"].Value, pending.Title)"
-                   ErrorKey="@_screen.PendingErrorKey" ConfirmText="@L[_screen.PendingWithdraw ? "Announcements_Withdraw" : "Announcements_End"]"
+                   Message="@string.Format(CultureInfo.CurrentCulture, L[_screen.IsPendingWithdrawal ? "Announcements_WithdrawConfirm" : "Announcements_EndConfirm"].Value, pending.Title)"
+                   ErrorKey="@_screen.PendingErrorKey" ConfirmText="@L[_screen.IsPendingWithdrawal ? "Announcements_Withdraw" : "Announcements_End"]"
                    ConfirmId="announcement-confirm" IsBusy="_screen.IsBusy" OnConfirm="ConfirmAsync" OnCancel="_screen.CancelPending" />
 }
 
@@ -251,7 +251,7 @@
 
     private async Task ConfirmAsync()
     {
-        bool withdraw = _screen.PendingWithdraw;
+        bool withdraw = _screen.IsPendingWithdrawal;
         if (await _screen.ConfirmPendingAsync())
         {
             Toasts.Show(withdraw ? "Toast_AnnouncementWithdrawn" : "Toast_AnnouncementEnded");

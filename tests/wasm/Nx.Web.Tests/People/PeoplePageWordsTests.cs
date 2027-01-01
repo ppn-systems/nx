@@ -22,7 +22,7 @@ public sealed partial class PeoplePageWordsTests
         "Components/People/PeopleList.razor", "Components/People/PersonPage.razor", "Components/People/PersonAddDialog.razor",
         "Components/People/PersonPickDialog.razor", "Components/People/PersonMergeDialog.razor", "Components/People/MemberAccountView.razor",
         "Components/StaffRecords/StaffPersonalTab.razor", "Components/StaffRecords/StaffWorkTab.razor", "Components/StaffRecords/StaffSignInTab.razor",
-        "Pages/People/StaffReminders.razor", "Components/People/Dialogs/EraseMemberDialog.razor", "Components/People/Dialogs/ProvisionMemberDialog.razor",
+        "Pages/People/StaffReminders.razor", "Components/People/Dialogs/MemberEraseDialogView.razor", "Components/People/Dialogs/MemberProvisionDialogView.razor",
         "Components/StaffRecords/StaffPapersSection.razor", "Components/StaffRecords/StaffSecretFact.razor", "Components/StaffRecords/StaffSecretInput.razor",
         "Components/StaffRecords/StaffProtectionNote.razor", "Components/StaffRecords/StaffFormButtons.razor", "Components/StaffRecords/StaffContractsTab.razor",
         "Components/StaffRecords/StaffPayTab.razor", "Components/StaffRecords/StaffHistoryTab.razor", "Components/StaffRecords/StaffRowDialog.razor",

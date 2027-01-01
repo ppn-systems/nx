@@ -20,5 +20,5 @@ internal static class RateLimitPause
     public static readonly TimeSpan Delay = TimeSpan.FromMilliseconds(500);
 
     /// <summary>Whether <paramref name="ex"/> is the server refusing a packet for coming too fast.</summary>
-    public static bool Refused(Exception ex) => RequestRejectionMapper.ToStatus(ex) == OpStatus.RateLimited;
+    public static bool IsRateLimited(Exception ex) => RequestRejectionMapper.ToStatus(ex) == OpStatus.RateLimited;
 }

@@ -11,7 +11,7 @@
         {
             <button id="staff-retention-change" type="button" class="btn btn--link btn--sm" @onclick="Retention.Open">@L["Staff_Retention_Change"]</button>
         }
-        else if (AdminRights.ManagesStaff(Can))
+        else if (AdminRights.CanManageStaffRecords(Can))
         {
             <span class="field__help">@L["Staff_Delete_NeedsAdmin"]</span>
         }

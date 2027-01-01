@@ -8,7 +8,7 @@
 {
     bool adding = Flow.TargetAccountId == Guid.Empty;
     AccessTokenTextKeys texts = Texts;
-    bool sending = Flow.Phase == ConnectPhase.Sending;
+    bool sending = Flow.Phase == AccessTokenConnectPhase.Sending;
     <div class="backdrop">
         <div class="dialog dialog--md" role="dialog" aria-modal="true" aria-labelledby="access-token-title">
             <div class="dialog__header">
@@ -25,21 +25,21 @@
                     <p class="steps__title">@L[texts.StepPage]</p>
                     @if (adding)
                     {
-                        <div class="@("field" + (Flow.FieldInError == ConnectField.ExternalId ? " field--invalid" : string.Empty))">
+                        <div class="@("field" + (Flow.FieldInError == AccessTokenConnectField.ExternalId ? " field--invalid" : string.Empty))">
                             <label class="field__label" for="access-token-external-id">@L[texts.ExternalId]</label>
                             <input id="access-token-external-id" type="text" inputmode="@(Flow.IdFormat == ExternalAccountIdFormat.Digits ? "numeric" : "text")" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxExternalIdLength" value="@_externalId" @onchange="OnExternalId" />
                             <p class="field__help">@L[texts.ExternalIdHelp]</p>
-                            @if (Flow.FieldInError == ConnectField.ExternalId && Flow.FieldErrorKey is not null)
+                            @if (Flow.FieldInError == AccessTokenConnectField.ExternalId && Flow.FieldErrorKey is not null)
                             {
                                 <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
                             }
                         </div>
                     }
-                    <div class="@("field" + (Flow.FieldInError == ConnectField.DisplayName ? " field--invalid" : string.Empty))">
+                    <div class="@("field" + (Flow.FieldInError == AccessTokenConnectField.DisplayName ? " field--invalid" : string.Empty))">
                         <label class="field__label" for="access-token-name">@L[texts.Name]</label>
                         <input id="access-token-name" type="text" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxNameLength" value="@_name" @onchange="OnName" />
                         <p class="field__help">@L[texts.NameHelp]</p>
-                        @if (Flow.FieldInError == ConnectField.DisplayName && Flow.FieldErrorKey is not null)
+                        @if (Flow.FieldInError == AccessTokenConnectField.DisplayName && Flow.FieldErrorKey is not null)
                         {
                             <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
                         }
@@ -47,11 +47,11 @@
                     </li>
                     <li>
                     <p class="steps__title">@L[texts.StepCode]</p>
-                    <div class="@("field" + (Flow.FieldInError == ConnectField.Token ? " field--invalid" : string.Empty))">
+                    <div class="@("field" + (Flow.FieldInError == AccessTokenConnectField.Token ? " field--invalid" : string.Empty))">
                         <label class="field__label" for="access-token-value">@L[texts.Token]</label>
                         <input id="access-token-value" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@AccessTokenConnectFlow.MaxTokenLength" value="@_token" @onchange="OnToken" @oninput="OnToken" />
                         <p class="field__help">@L[texts.TokenHelp]</p>
-                        @if (Flow.FieldInError == ConnectField.Token && Flow.FieldErrorKey is not null)
+                        @if (Flow.FieldInError == AccessTokenConnectField.Token && Flow.FieldErrorKey is not null)
                         {
                             <p class="error" role="alert">@L[Flow.FieldErrorKey]</p>
                         }

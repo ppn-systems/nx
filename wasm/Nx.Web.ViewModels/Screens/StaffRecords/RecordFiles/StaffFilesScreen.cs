@@ -81,7 +81,7 @@ public sealed partial class StaffFilesScreen
     public bool IsSetUp => _storage.Origin.Length > 0;
 
     /// <summary>Gets a value indicating whether the configuration was not read, so that the address is not known.</summary>
-    public bool IsAddressUnknown => !this.IsSetUp && _storage.Unknown;
+    public bool IsAddressUnknown => !this.IsSetUp && _storage.IsUnavailable;
 
     /// <summary>Gets a value indicating whether a file may be chosen for upload.</summary>
     public bool CanUpload => this.CanManage && this.IsSetUp && this.StoreEncrypts && this.Files is not null;

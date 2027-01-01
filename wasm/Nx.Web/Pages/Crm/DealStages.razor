@@ -338,7 +338,7 @@
                                 @foreach (Guid member in form.MemberIds)
                                 {
                                     <li @key="member" class="task-row" data-member="@member">
-                                        @if (_screen.Names.Known(member) is { } name)
+                                        @if (_screen.Names.NameOf(member) is { } name)
                                         {
                                             <span class="task-row__text">@name</span>
                                             <button type="button" class="btn btn--secondary btn--sm act-remove-member" aria-label="@($"{L["Pipelines_Remove"]} {name}")" @onclick="() => _screen.RemoveMember(member)">@L["Pipelines_Remove"]</button>
@@ -419,7 +419,7 @@
     {
         _members = new MemberSearch(() => Session.Members, Time);
         _screen = new DealStagesScreen(
-            () => Session.Deals, Session.Can, () => Session.Members, new CrmNames(() => Session.Members, Session.Can),
+            () => Session.Deals, Session.Can, () => Session.Members, new MemberNames(() => Session.Members, Session.Can),
             () => Session.MemberId, Time);
         _screen.SelectedId = PipelineOf(Nav.Uri);
         _screen.Changed += OnScreenChanged;
@@ -451,14 +451,14 @@
 
     private string Named(string key, DealPipelineSnapshot pipeline) => string.Format(CultureInfo.CurrentCulture, L[key].Value, NameOf(pipeline));
 
-    private string NameOf(DealPipelineSnapshot pipeline) => CrmPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names);
+    private string NameOf(DealPipelineSnapshot pipeline) => DealPipelineText.Name(L, pipeline, _screen.Pipelines, _screen.Names);
 
     private string WhoUses(DealPipelineSnapshot pipeline)
     {
         if (pipeline.OwnerMemberId != Guid.Empty)
         {
             return pipeline.OwnerMemberId == Session.MemberId ? L["Crm_Me"].Value
-                : _screen.Names.Known(pipeline.OwnerMemberId) ?? L["Pipeline_AMember"].Value;
+                : _screen.Names.NameOf(pipeline.OwnerMemberId) ?? L["Pipeline_AMember"].Value;
         }
 
         return pipeline.ForEverybody ? L["Pipelines_Everybody"].Value

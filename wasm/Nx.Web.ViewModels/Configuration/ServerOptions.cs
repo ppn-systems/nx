@@ -31,14 +31,14 @@ public sealed class ServerOptions
     /// Gets or sets a value indicating that <c>appsettings.json</c> could not be downloaded (the browser is offline),
     /// so the real configuration is unknown. The portal then waits instead of reporting a configuration error.
     /// </summary>
-    public bool Unavailable { get; set; }
+    public bool IsUnavailable { get; set; }
 
     /// <summary>Validates the options for a page served from <paramref name="pageHost"/>.</summary>
     /// <param name="pageHost">Host name the portal page itself is served from.</param>
     /// <returns>The first problem found, or <see cref="ServerConfigStatus.Valid"/>.</returns>
     public ServerConfigStatus Validate(string pageHost)
     {
-        if (this.Unavailable)
+        if (this.IsUnavailable)
         {
             return ServerConfigStatus.Unavailable;
         }

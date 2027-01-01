@@ -105,7 +105,7 @@ public sealed class ListLoadTests
     {
         await this.RunAsync(static () => Task.FromResult((OpStatus.Fault, "no"))).ConfigureAwait(true);
 
-        this._list.Arrived();
+        this._list.MarkLoaded();
 
         Assert.True(this._list.IsLoaded);
         Assert.Null(this._list.ErrorKey);

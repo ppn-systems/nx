@@ -13,11 +13,11 @@ namespace Nx.Web.Services;
 /// </summary>
 internal sealed class BrowserServerKeyStore(IJSRuntime js) : IServerKeyStore
 {
-    public async ValueTask<string?> GetAsync(string serverKey)
+    public async ValueTask<string?> GetAsync(string hostKey)
     {
         try
         {
-            return await js.InvokeAsync<string?>("nxSession.getServerKey", serverKey).ConfigureAwait(false);
+            return await js.InvokeAsync<string?>("nxSession.getServerKey", hostKey).ConfigureAwait(false);
         }
         catch (JSException)
         {
@@ -25,11 +25,11 @@ internal sealed class BrowserServerKeyStore(IJSRuntime js) : IServerKeyStore
         }
     }
 
-    public async ValueTask<bool> SaveAsync(string serverKey, string publicKeyHex)
+    public async ValueTask<bool> SaveAsync(string hostKey, string publicKeyHex)
     {
         try
         {
-            return await js.InvokeAsync<bool>("nxSession.setServerKey", serverKey, publicKeyHex).ConfigureAwait(false);
+            return await js.InvokeAsync<bool>("nxSession.setServerKey", hostKey, publicKeyHex).ConfigureAwait(false);
         }
         catch (JSException)
         {
@@ -37,11 +37,11 @@ internal sealed class BrowserServerKeyStore(IJSRuntime js) : IServerKeyStore
         }
     }
 
-    public async ValueTask ForgetAsync(string serverKey)
+    public async ValueTask ForgetAsync(string hostKey)
     {
         try
         {
-            await js.InvokeVoidAsync("nxSession.removeServerKey", serverKey).ConfigureAwait(false);
+            await js.InvokeVoidAsync("nxSession.removeServerKey", hostKey).ConfigureAwait(false);
         }
         catch (JSException)
         {

@@ -11,7 +11,7 @@ namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 /// <summary>
 /// Form fields of the "Thêm thành viên" dialog.
 /// </summary>
-public sealed class ProvisionDraft
+public sealed class MemberProvisionDraft
 {
     /// <summary>Service limit of the e-mail (wire bound minus <see cref="WireBounds.TextSlack"/>); used as <c>maxlength</c>.</summary>
     public const int MaxEmailLength = ProvisionMember.MaxEmail - WireBounds.TextSlack;

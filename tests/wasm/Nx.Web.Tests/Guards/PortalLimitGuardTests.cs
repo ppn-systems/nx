@@ -87,7 +87,7 @@ public sealed class PortalLimitGuardTests
     [Fact]
     public void ProvisionDraft_Over16RoleGrants_Blocked()
     {
-        ProvisionDraft draft = new();
+        MemberProvisionDraft draft = new();
         for (int i = 0; i < ProvisionMember.MaxRoleGrants; i++)
         {
             Assert.True(draft.CanAddRole);
@@ -95,10 +95,10 @@ public sealed class PortalLimitGuardTests
         }
 
         Assert.False(draft.CanAddRole);
-        Assert.Equal(ProvisionMember.MaxRoleGrants, ProvisionDraft.MaxRoleGrants);
-        Assert.Equal(254, ProvisionDraft.MaxEmailLength);
-        Assert.Equal(80, ProvisionDraft.MaxDisplayNameLength);
-        Assert.Equal(256, ProvisionDraft.MaxPasswordLength);
+        Assert.Equal(ProvisionMember.MaxRoleGrants, MemberProvisionDraft.MaxRoleGrants);
+        Assert.Equal(254, MemberProvisionDraft.MaxEmailLength);
+        Assert.Equal(80, MemberProvisionDraft.MaxDisplayNameLength);
+        Assert.Equal(256, MemberProvisionDraft.MaxPasswordLength);
         Assert.Equal(80, MemberEditDraft.MaxDisplayNameLength);
         Assert.Equal(254, MemberEditDraft.MaxEmailLength);
     }
@@ -130,17 +130,17 @@ public sealed class PortalLimitGuardTests
     public void MemberAndRoleDialogs_Inputs_MaxLength_MatchContract()
     {
         string members = string.Concat(
-            PortalAssets.ReadSource("Components/People/Dialogs/ProvisionMemberDialog.razor"),
-            PortalAssets.ReadSource("Components/People/Dialogs/EditMemberDialog.razor"),
-            PortalAssets.ReadSource("Components/People/Dialogs/ResetPasswordDialog.razor"));
+            PortalAssets.ReadSource("Components/People/Dialogs/MemberProvisionDialogView.razor"),
+            PortalAssets.ReadSource("Components/People/Dialogs/MemberEditDialogView.razor"),
+            PortalAssets.ReadSource("Components/People/Dialogs/MemberPasswordResetDialogView.razor"));
         foreach (string expected in new[]
         {
-            "id=\"pv-name\" type=\"text\" maxlength=\"@ProvisionDraft.MaxDisplayNameLength\"",
-            "id=\"pv-email\" type=\"email\" maxlength=\"@ProvisionDraft.MaxEmailLength\"",
-            "id=\"pv-password\" type=\"password\" maxlength=\"@ProvisionDraft.MaxPasswordLength\"",
+            "id=\"pv-name\" type=\"text\" maxlength=\"@MemberProvisionDraft.MaxDisplayNameLength\"",
+            "id=\"pv-email\" type=\"email\" maxlength=\"@MemberProvisionDraft.MaxEmailLength\"",
+            "id=\"pv-password\" type=\"password\" maxlength=\"@MemberProvisionDraft.MaxPasswordLength\"",
             "id=\"ed-name\" type=\"text\" maxlength=\"@MemberEditDraft.MaxDisplayNameLength\"",
             "id=\"ed-email\" type=\"email\" maxlength=\"@MemberEditDraft.MaxEmailLength\"",
-            "id=\"rs-password\" type=\"password\" maxlength=\"@ProvisionDraft.MaxPasswordLength\"",
+            "id=\"rs-password\" type=\"password\" maxlength=\"@MemberProvisionDraft.MaxPasswordLength\"",
         })
         {
             Assert.Contains(expected, members, StringComparison.Ordinal);

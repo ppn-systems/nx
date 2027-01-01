@@ -15,14 +15,14 @@ namespace Nx.Web.ViewModels.Screens.People;
 /// <summary>
 /// State of <c>/sessions</c> and of the devices part of <c>/members/{id}</c>: the device sessions of one member and their revocation.
 /// </summary>
-public sealed class SessionsScreen
+public sealed class DeviceSessionsScreen
 {
     private readonly ScreenCommand _command = new();
     private readonly Func<IDeviceSessionSocketClient?> _client;
     private readonly Guid _memberId;
     private readonly Func<Task> _signOut;
     private readonly LoadSequence _loads = new();
-    private readonly List<SessionRevokeFailure> _failures = [];
+    private readonly List<DeviceSessionRevokeFailure> _failures = [];
 
     /// <summary>
     /// Pause between two revocations of <see cref="RevokeAllAsync"/>. The handler allows ten a second, so five a second
@@ -34,7 +34,7 @@ public sealed class SessionsScreen
     /// <param name="client">Accessor of the live device-session client.</param>
     /// <param name="memberId">The member whose devices are shown.</param>
     /// <param name="signOut">Signs the portal out; called when the current device session is revoked.</param>
-    public SessionsScreen(Func<IDeviceSessionSocketClient?> client, Guid memberId, Func<Task> signOut)
+    public DeviceSessionsScreen(Func<IDeviceSessionSocketClient?> client, Guid memberId, Func<Task> signOut)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(signOut);
@@ -62,7 +62,7 @@ public sealed class SessionsScreen
     public int RevokeTotal { get; private set; }
 
     /// <summary>Gets the sessions the last <see cref="RevokeAllAsync"/> could not end.</summary>
-    public IReadOnlyList<SessionRevokeFailure> Failures => _failures;
+    public IReadOnlyList<DeviceSessionRevokeFailure> Failures => _failures;
 
     /// <summary>Gets a value indicating whether the last <see cref="RevokeAllAsync"/> left a session running.</summary>
     public bool HasFailures => _failures.Count > 0;
@@ -217,7 +217,7 @@ public sealed class SessionsScreen
                 }
                 else
                 {
-                    _failures.Add(new SessionRevokeFailure(row.DeviceName, error));
+                    _failures.Add(new DeviceSessionRevokeFailure(row.DeviceName, error));
                 }
 
                 this.RevokeDone = i + 1;

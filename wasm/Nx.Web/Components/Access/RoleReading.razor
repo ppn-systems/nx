@@ -59,7 +59,7 @@
     @if (Screen.CanManage)
     {
         <div class="cluster">
-            <button id="role-view-copy" type="button" class="btn btn--secondary" @onclick="() => Nav.NavigateTo(RoleAddresses.Copy(Role.Slug))">@L["Roles_Copy"]</button>
+            <button id="role-view-copy" type="button" class="btn btn--secondary" @onclick="() => Nav.NavigateTo(RoleRoutes.Copy(Role.Slug))">@L["Roles_Copy"]</button>
         </div>
     }
 </div>

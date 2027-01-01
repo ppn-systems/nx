@@ -11,12 +11,12 @@ namespace Nx.Web.ViewModels.Abstractions;
 /// </summary>
 public interface IServerKeyStore
 {
-    /// <summary>Returns the stored key for <paramref name="serverKey"/>, or null when none.</summary>
-    ValueTask<string?> GetAsync(string serverKey);
+    /// <summary>Returns the stored key for <paramref name="hostKey"/>, or null when none.</summary>
+    ValueTask<string?> GetAsync(string hostKey);
 
     /// <summary>Stores <paramref name="publicKeyHex"/>; returns false when browser storage refused it.</summary>
-    ValueTask<bool> SaveAsync(string serverKey, string publicKeyHex);
+    ValueTask<bool> SaveAsync(string hostKey, string publicKeyHex);
 
-    /// <summary>Removes the stored key for <paramref name="serverKey"/>.</summary>
-    ValueTask ForgetAsync(string serverKey);
+    /// <summary>Removes the stored key for <paramref name="hostKey"/>.</summary>
+    ValueTask ForgetAsync(string hostKey);
 }

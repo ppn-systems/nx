@@ -90,7 +90,7 @@ public sealed class RoleNamingTests
     {
         OrganizationRoleDefinitionWire[] roles = [new() { Slug = "member", DisplayName = "Member", IsSystem = true }];
 
-        Assert.Null(AccountFile.Read("name,email,roles\nAn,an@acme.vn," + typed, [], roles, static _ => true, out IReadOnlyList<AccountImportLine> lines,
+        Assert.Null(AccountFileReader.Read("name,email,roles\nAn,an@acme.vn," + typed, [], roles, static _ => true, out IReadOnlyList<AccountImportLine> lines,
             static _ => "Thành viên"));
 
         Assert.Equal(["member"], Assert.Single(lines).RoleSlugs);

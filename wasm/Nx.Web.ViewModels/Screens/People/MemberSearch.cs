@@ -84,7 +84,7 @@ public sealed class MemberSearch : IDisposable
         this.HasAnswer = false;
         _results.Clear();
         _ids.Clear();
-        return this.Start(cursor: null, delayed: false);
+        return this.StartAsync(cursor: null, delayed: false);
     }
 
     /// <summary>Stops the running search; its answer is not applied.</summary>
@@ -125,18 +125,18 @@ public sealed class MemberSearch : IDisposable
             return;
         }
 
-        _ = this.Start(cursor: null, delayed: true);
+        _ = this.StartAsync(cursor: null, delayed: true);
     }
 
     /// <summary>Reads the next page; nothing happens while one is on its way, after a failure or on the last page.</summary>
     public Task LoadMoreAsync()
         => !this.IsOpen || this.IsLoading || this.ErrorKey is not null || _next is null
             ? Task.CompletedTask
-            : this.Start(_next, delayed: false);
+            : this.StartAsync(_next, delayed: false);
 
     /// <summary>Asks again for the page that failed.</summary>
     public Task RetryAsync()
-        => !this.IsOpen || this.ErrorKey is null ? Task.CompletedTask : this.Start(_asked, delayed: false);
+        => !this.IsOpen || this.ErrorKey is null ? Task.CompletedTask : this.StartAsync(_asked, delayed: false);
 
     /// <inheritdoc />
     public void Dispose()
@@ -158,7 +158,7 @@ public sealed class MemberSearch : IDisposable
         _inFlight = null;
     }
 
-    private Task Start((string SortName, Guid MemberId)? cursor, bool delayed)
+    private Task StartAsync((string SortName, Guid MemberId)? cursor, bool delayed)
     {
         this.Abandon();
         CancellationTokenSource current = new();

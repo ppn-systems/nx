@@ -110,12 +110,12 @@ public static class CrmText
     }
 
     /// <summary>Where a due time stands: overdue, later today, or on a later day.</summary>
-    public static CrmDay DayOf(long dueAtUnixMs, TimeProvider time)
+    public static CrmDueState DayOf(long dueAtUnixMs, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(time);
-        return dueAtUnixMs < time.GetUtcNow().ToUnixTimeMilliseconds() ? CrmDay.Overdue
-            : dueAtUnixMs <= EndOfDayUnixMs(time) ? CrmDay.Today
-            : CrmDay.Later;
+        return dueAtUnixMs < time.GetUtcNow().ToUnixTimeMilliseconds() ? CrmDueState.Overdue
+            : dueAtUnixMs <= EndOfDayUnixMs(time) ? CrmDueState.Today
+            : CrmDueState.Later;
     }
 
     /// <summary>A due time in the local zone: the hour alone today, otherwise the day as well.</summary>

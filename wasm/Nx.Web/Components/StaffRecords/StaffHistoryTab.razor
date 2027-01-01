@@ -124,12 +124,12 @@
             <div class="field">
                 <label class="field__label" for="sl-date">@L["Staff_LeavingDate"]</label>
                 <input id="sl-date" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.Date)" @onchange="e => Set(d => d with { Date = StaffDates.FromInput(e.Value?.ToString()) })" />
-                <StaffPresent Present="@(form.Present is null ? null : StaffDates.Show(form.Present.Date))" Typed="@StaffDates.Show(form.Draft.Date)" />
+                <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.Date))" Typed="@StaffDates.Show(form.Draft.Date)" />
             </div>
             <div class="field">
                 <label class="field__label" for="sl-reason">@L["Staff_LeavingReason"]</label>
                 <textarea id="sl-reason" rows="3" maxlength="@StaffLimits.MaxLongText" value="@form.Draft.Reason" @oninput="e => Set(d => d with { Reason = e.Value?.ToString() ?? string.Empty })"></textarea>
-                <StaffPresent Present="@form.Present?.Reason" Typed="@form.Draft.Reason" />
+                <StaffStoredValue Present="@form.Present?.Reason" Typed="@form.Draft.Reason" />
             </div>
             @if (record.Leaving.Date != 0)
             {
@@ -193,8 +193,8 @@
 @code {
     [Parameter, EditorRequired] public StaffRecordScreen Screen { get; set; } = default!;
 
-    private string SignInAddress => StaffAddresses.Person(
-        Screen.Record!.RecordId, Screen.Record.AccountMemberId, StaffAddresses.SignInTab,
+    private string SignInAddress => StaffRoutes.Person(
+        Screen.Record!.RecordId, Screen.Record.AccountMemberId, StaffRoutes.SignInTab,
         StaffListFilter.FromAddress(Nav.ToBaseRelativePath(Nav.Uri)).ToQueryString());
 
     private string KindName(StaffEventKind kind) => kind switch

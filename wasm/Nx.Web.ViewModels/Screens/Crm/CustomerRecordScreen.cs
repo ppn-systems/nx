@@ -16,7 +16,7 @@ using Nx.Web.ViewModels.Session;
 namespace Nx.Web.ViewModels.Screens.Crm;
 
 /// <summary>The clients the record of a customer reads and writes with; null while not connected.</summary>
-public sealed record CrmClients(
+public sealed record CustomerRecordClients(
     IChannelContactSocketClient Contacts,
     ICustomerSocketClient Customers,
     IDealSocketClient Deals,
@@ -38,7 +38,7 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Days ahead a task is offered after a deal lost for "not now".</summary>
     public const int NotNowDays = 30;
 
-    private readonly Func<CrmClients?> _clients;
+    private readonly Func<CustomerRecordClients?> _clients;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
     private readonly Func<Guid, Guid>? _knownConversation;
@@ -62,9 +62,9 @@ public sealed class CustomerRecordScreen : IDisposable
 
     /// <summary>Initializes the screen.</summary>
     public CustomerRecordScreen(
-        Func<CrmClients?> clients,
-        CrmNames names,
-        CrmPipelines pipelines,
+        Func<CustomerRecordClients?> clients,
+        MemberNames names,
+        DealPipelineCatalog pipelines,
         Func<string, bool> can,
         TimeProvider time,
         Func<Guid, Guid>? knownConversation = null)
@@ -91,10 +91,10 @@ public sealed class CustomerRecordScreen : IDisposable
     public event Action? Changed;
 
     /// <summary>Gets the names of the members in charge.</summary>
-    public CrmNames Names { get; }
+    public MemberNames Names { get; }
 
     /// <summary>Gets the pipelines and their steps.</summary>
-    public CrmPipelines Pipelines { get; }
+    public DealPipelineCatalog Pipelines { get; }
 
     /// <summary>Gets the customer shown.</summary>
     public Guid ContactId { get; private set; }
@@ -147,12 +147,12 @@ public sealed class CustomerRecordScreen : IDisposable
     public FollowUpSnapshot? OpenTask { get; private set; }
 
     /// <summary>Gets the pipeline the open deal is in, or null.</summary>
-    public DealPipelineSnapshot? DealPipeline => this.Deal is { } deal ? this.Pipelines.OfStage(deal.StageId) : null;
+    public DealPipelineSnapshot? DealPipeline => this.Deal is { } deal ? this.Pipelines.FindByStage(deal.StageId) : null;
 
     /// <summary>
     /// Gets the steps the open deal can stand on: those in use of its pipeline, and its own when that is archived.
     /// </summary>
-    public IReadOnlyList<DealStageSnapshot> Steps
+    public IReadOnlyList<DealStageSnapshot> Stages
         => this.DealPipeline is { } pipeline
             ? [.. pipeline.Stages.Where(s => !s.IsArchived || s.StageId == this.Deal?.StageId).OrderBy(static s => s.SortOrder)]
             : [];
@@ -165,7 +165,7 @@ public sealed class CustomerRecordScreen : IDisposable
     public Guid? Starting { get; private set; }
 
     /// <summary>Gets the move to another pipeline being asked for, or null.</summary>
-    public CrmMoveDraft? Moving { get; private set; }
+    public DealMoveDraft? Moving { get; private set; }
 
     /// <summary>Gets the localization key of why the move dialog or the start dialog was refused, or null.</summary>
     public string? DialogErrorKey { get; private set; }
@@ -193,7 +193,7 @@ public sealed class CustomerRecordScreen : IDisposable
     }
 
     /// <summary>Gets what is open for editing.</summary>
-    public CrmEditor Editor { get; private set; }
+    public CustomerRecordEditor Editor { get; private set; }
 
     /// <summary>Gets or sets the need as typed.</summary>
     public string NeedInput { get; set; } = string.Empty;
@@ -205,7 +205,7 @@ public sealed class CustomerRecordScreen : IDisposable
     public CrmTaskDraft? TaskDraft { get; private set; }
 
     /// <summary>Returns the name of a step, or a dash.</summary>
-    public string StepName(Guid stageId) => this.Pipelines.Stage(stageId)?.Name ?? "—";
+    public string StageName(Guid stageId) => this.Pipelines.FindStage(stageId)?.Name ?? "—";
 
     /// <summary>Shows the whole phone number.</summary>
     public void ShowPhone() => this.IsPhoneShown = true;
@@ -213,7 +213,7 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Reads the record of <paramref name="contactId"/>.</summary>
     public async Task LoadAsync(Guid contactId, CancellationToken ct = default)
     {
-        CrmClients? clients = _clients();
+        CustomerRecordClients? clients = _clients();
         if (_disposed || clients is null || !_can(AdminPermissions.ConversationRead))
         {
             return;
@@ -272,7 +272,7 @@ public sealed class CustomerRecordScreen : IDisposable
             return Task.FromResult(false);
         }
 
-        return this.OpenInAsync(usable.Count == 1 && this.Pipelines.Several ? usable[0].PipelineId : Guid.Empty, ct);
+        return this.OpenInAsync(usable.Count == 1 && this.Pipelines.HasSeveral ? usable[0].PipelineId : Guid.Empty, ct);
     }
 
     /// <summary>Takes the pipeline chosen in the dialog.</summary>
@@ -289,7 +289,7 @@ public sealed class CustomerRecordScreen : IDisposable
     {
         if (this.CanMoveAway && this.Deal is { } deal)
         {
-            this.Moving = new CrmMoveDraft(this.Name, deal);
+            this.Moving = new DealMoveDraft(this.Name, deal);
             this.DialogErrorKey = null;
         }
     }
@@ -331,7 +331,7 @@ public sealed class CustomerRecordScreen : IDisposable
             : this.WriteDealAsync(client => client.MoveDealStageAsync(deal.DealId, deal.Version, stageId, ct), ct);
 
     /// <summary>Opens the form of the need, the won amount or the lost reason.</summary>
-    public void Edit(CrmEditor editor)
+    public void Edit(CustomerRecordEditor editor)
     {
         if (!this.CanHandle || this.Deal is not { } deal)
         {
@@ -349,7 +349,7 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Closes the form.</summary>
     public void CancelEditor()
     {
-        this.Editor = CrmEditor.None;
+        this.Editor = CustomerRecordEditor.None;
         _edited = null;
         this.ActionErrorKey = null;
     }
@@ -357,7 +357,7 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Saves the need and the amount.</summary>
     public async Task<bool> SaveNeedAsync(CancellationToken ct = default)
     {
-        if (this.Editor != CrmEditor.Need || _edited is not { } deal)
+        if (this.Editor != CustomerRecordEditor.Need || _edited is not { } deal)
         {
             return false;
         }
@@ -381,7 +381,7 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Closes the deal as won; the amount is needed.</summary>
     public async Task<bool> WinAsync(CancellationToken ct = default)
     {
-        if (this.Editor != CrmEditor.Won || _edited is not { } deal)
+        if (this.Editor != CustomerRecordEditor.Won || _edited is not { } deal)
         {
             return false;
         }
@@ -398,7 +398,7 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Closes the deal as lost; "not now" then offers a task a month ahead.</summary>
     public async Task<bool> LoseAsync(DealLostReason reason, CancellationToken ct = default)
     {
-        if (this.Editor != CrmEditor.Lost || _edited is not { } deal)
+        if (this.Editor != CustomerRecordEditor.Lost || _edited is not { } deal)
         {
             return false;
         }
@@ -519,7 +519,7 @@ public sealed class CustomerRecordScreen : IDisposable
     /// <summary>Cancels the open task.</summary>
     public async Task<bool> CancelTaskAsync(CancellationToken ct = default)
     {
-        CrmClients? clients = _clients();
+        CustomerRecordClients? clients = _clients();
         if (!this.CanHandle || clients is null || this.OpenTask is not { } task)
         {
             return false;
@@ -566,7 +566,7 @@ public sealed class CustomerRecordScreen : IDisposable
         this.AssigneeMemberIds = [];
         this.OpenTask = null;
         this.TaskDraft = null;
-        this.Editor = CrmEditor.None;
+        this.Editor = CustomerRecordEditor.None;
         this.NeedInput = string.Empty;
         this.AmountInput = string.Empty;
         _edited = null;
@@ -593,7 +593,7 @@ public sealed class CustomerRecordScreen : IDisposable
         this.Clear();
     }
 
-    private async Task ReadAsync(CrmClients clients, Guid contactId, long ticket, CancellationToken ct)
+    private async Task ReadAsync(CustomerRecordClients clients, Guid contactId, long ticket, CancellationToken ct)
     {
         GetChannelContactOutcome contact = await clients.Contacts.GetChannelContactAsync(contactId, ct).ConfigureAwait(false);
         if (contact.Status != OpStatus.Ok || contact.Contact is null)
@@ -726,7 +726,7 @@ public sealed class CustomerRecordScreen : IDisposable
     {
         if (written)
         {
-            this.Editor = CrmEditor.None;
+            this.Editor = CustomerRecordEditor.None;
             _edited = null;
         }
 
@@ -771,7 +771,7 @@ public sealed class CustomerRecordScreen : IDisposable
             }
         }
 
-        CrmClients? clients = _clients();
+        CustomerRecordClients? clients = _clients();
         if (!this.CanHandle || clients is null || this.IsBusy)
         {
             return false;
@@ -844,7 +844,7 @@ public sealed class CustomerRecordScreen : IDisposable
 
     private async Task<bool> WriteTaskAsync(Func<IFollowUpSocketClient, Task<FollowUpOutcome>> send, CancellationToken ct)
     {
-        CrmClients? clients = _clients();
+        CustomerRecordClients? clients = _clients();
         if (!this.CanHandle || clients is null || this.IsBusy)
         {
             return false;
