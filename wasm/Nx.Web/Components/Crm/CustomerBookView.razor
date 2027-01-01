@@ -9,7 +9,6 @@
 @using System.Threading
 @using Nx.Contracts.Omnichannel.Conversations
 @using Nx.Contracts.Omnichannel.Customers
-@using Nx.Socket.Omnichannel
 
 <CustomerFilterBar ButtonId="book-filter" PanelId="book-filters" @bind-Open="_filtering" Count="_screen.Address.FilterCount" Chips="Chips" OnClear="() => Ask(_screen.Address.WithoutFilters())">
     <Start>

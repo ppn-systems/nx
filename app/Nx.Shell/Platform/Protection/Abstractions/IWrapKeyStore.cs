@@ -4,9 +4,7 @@
 using System.Security.Cryptography;
 using Nx.Socket.Sessions.Protection;
 
-#pragma warning disable IDE0130 // Client interfaces must live in an *.Abstractions namespace (architecture rule); the file stays beside its implementations.
 namespace Nx.Shell.Platform.Protection.Abstractions;
-#pragma warning restore IDE0130
 
 /// <summary>
 /// Holds the single 32-byte AES wrap key of a platform (Keychain item, Secret Service item or owner-only file).

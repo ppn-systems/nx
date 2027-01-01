@@ -14,7 +14,7 @@ public sealed class FolderSizeTests
     private const int Limit = 25;
 
     /// <summary>
-    /// Folders over the limit, with the number of files they may hold. A number only goes down, and an entry leaves the
+    /// Folders over the limit, with the number of files they hold. A number matches its folder, only goes down, and leaves the
     /// list when its folder is within the limit. A new entry needs the owner's reason.
     /// </summary>
     private static readonly Dictionary<string, int> s_allowed = new(StringComparer.Ordinal)

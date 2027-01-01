@@ -1,7 +1,6 @@
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Omnichannel.Deals
-@using Nx.Socket.Omnichannel
 
 @* A closed deal: no amount, and it cannot be dragged. Reopening is on the record. *@
 <li class="crm-card crm-card--closed" data-contact="@Row.ContactId" data-deal="@Row.Deal?.DealId">
