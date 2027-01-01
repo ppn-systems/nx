@@ -31,6 +31,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Satellites.Runtime.Hosting;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
 using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;

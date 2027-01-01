@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Zalo.Net;
 using Zalo.Net.Contracts;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Api;
 
 /// <summary>The Zalo calls that set and read conversation pin, mute and unread markers; replaced by a fake in tests. Thread ids are passed bare.</summary>
 internal interface IZaloMarkerApi

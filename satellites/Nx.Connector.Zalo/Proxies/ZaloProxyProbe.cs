@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Proxies;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Proxies;
 
 /// <summary>
 /// Opens a tunnel to the provider through a proxy and closes it again: no account, no session and no request to the

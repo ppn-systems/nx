@@ -27,6 +27,8 @@ using Nx.Satellites.Runtime.Ports;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Zalo.Net.Endpoints;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Proxies;
 
 namespace Nx.Connector.Zalo.Outbound;
 

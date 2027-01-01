@@ -5,8 +5,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Omnichannel.Commands;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Omnichannel.Accounts;
+using Nx.Connector.Zalo.Proxies;
 
 namespace Nx.Connector.Zalo.Commands;
 

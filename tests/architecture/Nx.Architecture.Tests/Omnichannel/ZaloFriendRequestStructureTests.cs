@@ -24,7 +24,7 @@ public sealed partial class ZaloFriendRequestStructureTests
     // an agent's command reaches that handler.
     private static readonly string[] s_answerCalls = ["AcceptFriendRequestAsync", "RejectFriendRequestAsync"];
 
-    private static readonly string[] s_answerCallSites = ["Runtime/ZaloClientFactory.cs", "Commands/ZaloFriendAnswerCommandHandler.cs"];
+    private static readonly string[] s_answerCallSites = ["Api/ZaloSessionApi.cs", "Commands/ZaloFriendAnswerCommandHandler.cs"];
 
     [Fact]
     public void ConnectorSources_NeverCallSweepOrInboxApis()

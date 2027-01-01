@@ -28,6 +28,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Nx.Satellites.TestDoubles;
+using Nx.Connector.Zalo.Api;
 using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Commands;

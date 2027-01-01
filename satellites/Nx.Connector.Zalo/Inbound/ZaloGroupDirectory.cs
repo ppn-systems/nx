@@ -10,10 +10,10 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Inbound;
 

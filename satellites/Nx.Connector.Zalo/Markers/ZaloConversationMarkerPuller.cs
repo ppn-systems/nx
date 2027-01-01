@@ -17,6 +17,7 @@ using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
 using Nx.Connector.Zalo.Runtime;
 
 namespace Nx.Connector.Zalo.Markers;

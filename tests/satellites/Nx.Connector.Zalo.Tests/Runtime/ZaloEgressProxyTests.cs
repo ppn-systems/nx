@@ -24,6 +24,8 @@ using Nx.Satellites.Http;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Endpoints;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Proxies;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 

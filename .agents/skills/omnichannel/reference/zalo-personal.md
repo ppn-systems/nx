@@ -35,7 +35,7 @@ A looked-up phone number may exist in exactly one place: the request payload of 
 
 `ZaloFriendRequestStructureTests` and `GroupParticipantsStructureTests` ban most of these by name. Bulk sending, bots, password login and profile update have no guard: the instruction is the only protection.
 
-All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs` (`IZaloSessionApi`, `IZaloClientFactory`) so that tests can fake them. A new provider call is a new member on that interface. Do not reach around it into the library's web client.
+All provider calls go through the seam in `satellites/Nx.Connector.Zalo/Api/ZaloSessionApi.cs` (`IZaloSessionApi`) and `satellites/Nx.Connector.Zalo/Runtime/ZaloClientFactory.cs` (`IZaloClientFactory`) so that tests can fake them. A new provider call is a new member on that interface. Do not reach around it into the library's web client.
 
 ## Library behaviour
 

@@ -29,6 +29,7 @@ using Nx.Domain.Omnichannel.Messaging;
 using Nx.Infrastructure.Persistence;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
 using Nx.Connector.Zalo.Markers;
 using Nx.Satellites.Runtime.Commands;
 

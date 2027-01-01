@@ -28,6 +28,7 @@ using Nx.Domain.Omnichannel.Accounts;
 using Xunit;
 using Zalo.Net.Contracts;
 using Nx.Satellites.Runtime;
+using Nx.Connector.Zalo.Api;
 using Nx.Connector.Zalo.Backfill;
 using Nx.Satellites.Runtime.Commands;
 

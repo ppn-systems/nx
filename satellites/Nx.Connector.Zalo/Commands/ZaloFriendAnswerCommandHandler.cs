@@ -17,6 +17,7 @@ using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Commands;
 

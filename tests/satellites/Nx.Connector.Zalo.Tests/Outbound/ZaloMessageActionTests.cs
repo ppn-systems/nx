@@ -25,6 +25,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Zalo.Net.Endpoints;
+using Nx.Connector.Zalo.Api;
 using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Outbound;
