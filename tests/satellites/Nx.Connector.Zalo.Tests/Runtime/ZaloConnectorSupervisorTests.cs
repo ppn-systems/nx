@@ -48,7 +48,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
-    private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
+    private readonly IZaloUidLeases _leases = Substitute.For<IZaloUidLeases>();
     private readonly FakeTimeProvider _time = new();
     private readonly ZaloRuntimeRegistry _registry;
     private CancellationTokenSource? _runCts;
@@ -69,8 +69,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             _time,
             NullLogger.Instance);
         _registry = new ZaloRuntimeRegistry(services, _leases, 10);
-        ZaloCommandProcessor commands = new(_accounts, _commands, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        ZaloCommandProcessor commands = new(_accounts, _commands, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
+        ZaloOutboundDelivery sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         _supervisor = new ZaloConnectorSupervisor(
             _accounts,
             _channelRegistry,
@@ -166,13 +166,13 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     [Fact]
     public void Constructor_OnlyOneOfFlusherAndPuller_Throws()
     {
-        ZaloMarkerAccountThrottle throttle = new();
+        ZaloAccountThrottle throttle = new();
         ZaloConversationMarkerFlusher flusher = new(
             Substitute.For<IConversationMarkerPushStore>(), _accounts, _registry, Substitute.For<IZaloMarkerApi>(), throttle, _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
         ZaloConversationMarkerPuller puller = new(
             Substitute.For<IConversationMarkerPullStore>(), _accounts, _registry, Substitute.For<IZaloMarkerApi>(), throttle, _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
-        ZaloCommandProcessor commands = new(_accounts, _commands, _states, Substitute.For<IZaloClientFactory>(), _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        ZaloCommandProcessor commands = new(_accounts, _commands, _states, Substitute.For<IZaloClientFactory>(), _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
+        ZaloOutboundDelivery sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
 
         _ = Assert.Throws<ArgumentException>(() => new ZaloConnectorSupervisor(
             _accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, null));
@@ -360,7 +360,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
     {
         IConversationMarkerPushStore pushes = Substitute.For<IConversationMarkerPushStore>();
         _ = pushes.ClaimDueMarkerPushesAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<ConversationMarkerPush>());
-        ZaloMarkerAccountThrottle throttle = new();
+        ZaloAccountThrottle throttle = new();
         ZaloConversationMarkerFlusher flusher = new(pushes, _accounts, _registry, Substitute.For<IZaloMarkerApi>(), throttle, _time, TimeSpan.FromSeconds(5), NullLogger.Instance);
         IConversationMarkerPullStore pulls = Substitute.For<IConversationMarkerPullStore>();
         _ = pulls.ReadMarkerStatesAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -408,8 +408,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         _ = _leases.PingAsync(Arg.Any<CancellationToken>()).Returns(ping.Task);
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)>());
-        ZaloCommandProcessor commands = new(_accounts, _commands, _states, Substitute.For<IZaloClientFactory>(), _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        ZaloCommandProcessor commands = new(_accounts, _commands, _states, Substitute.For<IZaloClientFactory>(), _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
+        ZaloOutboundDelivery sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         using ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
         _runCts = new CancellationTokenSource();
         _run = supervisor.RunAsync(_runCts.Token);
@@ -442,8 +442,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
                 return Task.Delay(Timeout.InfiniteTimeSpan, call.Arg<CancellationToken>());
             });
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
-        ZaloCommandProcessor commands = new(_accounts, _commands, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
-        ZaloOutboundSender sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        ZaloCommandProcessor commands = new(_accounts, _commands, _states, factory, _api, _protector, _registry, _time, NullLogger.Instance, new ZaloHistoryCommandHandler(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance));
+        ZaloOutboundDelivery sender = new(_jobs, _actions, _states, _accounts, _media, _registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         ZaloConnectorSupervisor supervisor = new(_accounts, _channelRegistry, listener, _registry, commands, sender, _leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, flusher, puller);
         _runCts = new CancellationTokenSource();
         _run = supervisor.RunAsync(_runCts.Token);

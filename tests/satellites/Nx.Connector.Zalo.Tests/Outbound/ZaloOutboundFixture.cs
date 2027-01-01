@@ -39,7 +39,7 @@ public abstract class ZaloOutboundFixture
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
-    private protected ZaloOutboundSender CreateSender(
+    private protected ZaloOutboundDelivery CreateSender(
         ILogger? logger = null,
         IMediaBlobStore? blobs = null,
         TimeSpan minInterval = default,

@@ -112,7 +112,7 @@ public sealed class MessengerPageTokenResolverTests : IDisposable
         IOutboundJobStore jobs = Substitute.For<IOutboundJobStore>();
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
         _ = jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
-        MessengerOutboundSender sender = new(jobs, _accounts, graph, TestData.Options(), time, NullLogger.Instance, TestData.MediaGate, _protector);
+        MessengerOutboundDelivery sender = new(jobs, _accounts, graph, TestData.Options(), time, NullLogger.Instance, TestData.MediaGate, _protector);
         TestData.SeedToken(_accounts, _protector, _organization, _account, DbToken);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         OutboundJobRecord job = TestData.Job(_organization, _account);

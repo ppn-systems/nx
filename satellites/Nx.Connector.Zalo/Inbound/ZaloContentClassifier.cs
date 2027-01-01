@@ -194,7 +194,7 @@ internal static class ZaloContentClassifier
     {
         (JsonElement body, JsonElement parameters) = ZaloPollContent.Read(content);
         long pollId = ZaloPollContent.PollId(body, parameters);
-        string question = ZaloPollText.Clean(ZaloPollContent.Text(parameters, "question"), ChannelPollSnapshot.MaxQuestionLength);
+        string question = ZaloText.Clean(ZaloPollContent.Text(parameters, "question"), ChannelPollSnapshot.MaxQuestionLength);
         string? action = ZaloPollContent.Text(body, "action");
         bool created = action == CreateAction;
         return pollId <= 0 || question.Length == 0 || (content is ZaloHistoryContent && !created)

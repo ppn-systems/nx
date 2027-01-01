@@ -20,12 +20,12 @@ namespace Nx.FCM.Providers.Apns;
 internal sealed class ApnsSender : IPushSender
 {
     private readonly HttpClient _http;
-    private readonly ApnsJwtProvider _jwt;
+    private readonly ApnsTokenSource _jwt;
     private readonly string _topic;
     private readonly string _host;
     private readonly TimeProvider _timeProvider;
 
-    public ApnsSender(HttpClient http, ApnsJwtProvider jwt, string bundleId, bool useSandbox, TimeProvider timeProvider)
+    public ApnsSender(HttpClient http, ApnsTokenSource jwt, string bundleId, bool useSandbox, TimeProvider timeProvider)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(bundleId);
         _http = http;

@@ -11,10 +11,10 @@ using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 
-public sealed class ZaloMarkerAccountThrottleTests
+public sealed class ZaloAccountThrottleTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero));
-    private readonly ZaloMarkerAccountThrottle _throttle = new();
+    private readonly ZaloAccountThrottle _throttle = new();
     private readonly Guid _account = Guid.CreateVersion7();
 
     [Fact]
@@ -47,7 +47,7 @@ public sealed class ZaloMarkerAccountThrottleTests
     [Theory]
     [MemberData(nameof(Failures), DisableDiscoveryEnumeration = true)]
     public void LooksLikeBlock_TakesCode429OrHttp429Text_NeverABareNumber(Exception failure, bool block)
-        => Assert.Equal(block, ZaloMarkerAccountThrottle.LooksLikeBlock(failure));
+        => Assert.Equal(block, ZaloAccountThrottle.LooksLikeBlock(failure));
 
     [Fact]
     public void Throttle_IsPerAccount()

@@ -40,7 +40,7 @@ internal interface IZaloRuntimeController
 internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeController, IDisposable
 {
     private readonly ZaloRuntimeServices _services;
-    private readonly IZaloLeaseManager _leases;
+    private readonly IZaloUidLeases _leases;
     private readonly int _maxAccounts;
     private readonly ConcurrentDictionary<Guid, Entry> _entries = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -51,7 +51,7 @@ internal sealed class ZaloRuntimeRegistry : IZaloSessionProvider, IZaloRuntimeCo
     // Outlives the runtime objects. The map is used under the gate; a state has one writer, its account's runtime.
     private readonly Dictionary<Guid, ZaloRestartState> _restarts = [];
 
-    public ZaloRuntimeRegistry(ZaloRuntimeServices services, IZaloLeaseManager leases, int maxAccounts)
+    public ZaloRuntimeRegistry(ZaloRuntimeServices services, IZaloUidLeases leases, int maxAccounts)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(leases);

@@ -33,7 +33,7 @@ internal sealed class MessengerConnectorSupervisor
     private readonly IChannelRegistryStore _registry;
     private readonly IChannelAccountStore _accounts;
     private readonly IPostgresNotificationListener _listener;
-    private readonly MessengerOutboundSender _sender;
+    private readonly MessengerOutboundDelivery _sender;
     private readonly AccountPassPump<OrganizationId> _dispatcher;
     private readonly IMessengerMediaSignal _media;
     private readonly TimeSpan _sweepInterval;
@@ -48,7 +48,7 @@ internal sealed class MessengerConnectorSupervisor
         IChannelRegistryStore registry,
         IChannelAccountStore accounts,
         IPostgresNotificationListener listener,
-        MessengerOutboundSender sender,
+        MessengerOutboundDelivery sender,
         IMessengerMediaSignal media,
         TimeSpan sweepInterval,
         TimeProvider time,

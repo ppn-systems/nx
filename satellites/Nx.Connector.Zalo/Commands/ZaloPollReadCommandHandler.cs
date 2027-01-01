@@ -30,7 +30,7 @@ namespace Nx.Connector.Zalo.Commands;
 /// <see cref="MinCallSpacing"/> apart. The result is a code only, and no log line carries a question, an option, a name or the
 /// poll id.
 /// </summary>
-internal sealed class ZaloPollCommandHandler
+internal sealed class ZaloPollReadCommandHandler
 {
     /// <summary>Minimum spacing of poll reads per account.</summary>
     internal static readonly TimeSpan MinCallSpacing = TimeSpan.FromSeconds(3);
@@ -44,18 +44,18 @@ internal sealed class ZaloPollCommandHandler
     private readonly ZaloCommandResultWriter _results;
     private readonly IZaloSessionApi _api;
     private readonly IZaloSessionProvider? _sessions;
-    private readonly ZaloMarkerAccountThrottle _throttle;
+    private readonly ZaloAccountThrottle _throttle;
     private readonly TimeSpan _callTimeout;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly ZaloPollTurns _turns;
 
-    public ZaloPollCommandHandler(
+    public ZaloPollReadCommandHandler(
         IConnectorCommandStore commands,
         IChannelPollStore polls,
         IZaloSessionApi api,
         IZaloSessionProvider? sessions,
-        ZaloMarkerAccountThrottle throttle,
+        ZaloAccountThrottle throttle,
         TimeSpan callTimeout,
         TimeProvider time,
         ILogger logger,
@@ -171,7 +171,7 @@ internal sealed class ZaloPollCommandHandler
         catch (Exception ex) when (ex is ZaloApiException or HttpRequestException or TimeoutException or IOException or ProviderCallTimedOutException
             or InvalidOperationException or FormatException or OverflowException or JsonException)
         {
-            if (ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
+            if (ZaloAccountThrottle.LooksLikeBlock(ex))
             {
                 _ = _throttle.RegisterBlock(accountId, _time.GetUtcNow());
                 await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "provider_throttled").ConfigureAwait(false);
@@ -224,7 +224,7 @@ internal sealed class ZaloPollCommandHandler
         {
             ZaloPollOption option = options[i];
             ids[i] = option.OptionId;
-            texts[i] = ZaloPollText.Clean(option.Content, ChannelPollSnapshot.MaxOptionTextLength);
+            texts[i] = ZaloText.Clean(option.Content, ChannelPollSnapshot.MaxOptionTextLength);
             counts[i] = Math.Max(0, option.Votes);
             chosen[i] = option.Voted;
         }

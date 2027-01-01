@@ -22,7 +22,7 @@ public sealed class ZaloOutboundRecoveryTests : ZaloOutboundFixture
     [Fact]
     public async Task UnexpectedException_FailsOnlyThatJob_AndDeliversTheRest()
     {
-        ZaloOutboundSender sender = this.NewSender(TimeSpan.Zero);
+        ZaloOutboundDelivery sender = this.NewSender(TimeSpan.Zero);
         OutboundJobRecord job1 = this.Job("t1");
         OutboundJobRecord job2 = this.Job("t2");
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job1, job2]);
@@ -40,7 +40,7 @@ public sealed class ZaloOutboundRecoveryTests : ZaloOutboundFixture
     [Fact]
     public async Task StoreFailureBeforeSend_RequeuesTheJobForRetry()
     {
-        ZaloOutboundSender sender = this.NewSender(TimeSpan.Zero);
+        ZaloOutboundDelivery sender = this.NewSender(TimeSpan.Zero);
         OutboundJobRecord job = this.Job("t1");
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>()).ThrowsAsync(new InvalidOperationException("db"));
@@ -54,7 +54,7 @@ public sealed class ZaloOutboundRecoveryTests : ZaloOutboundFixture
     [Fact]
     public async Task Cancellation_ReleasesUnstartedJobs_AndRethrows()
     {
-        ZaloOutboundSender sender = this.NewSender(TimeSpan.FromSeconds(5));
+        ZaloOutboundDelivery sender = this.NewSender(TimeSpan.FromSeconds(5));
         OutboundJobRecord first = this.Job("t1");
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first]);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -78,7 +78,7 @@ public sealed class ZaloOutboundRecoveryTests : ZaloOutboundFixture
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
-    private ZaloOutboundSender NewSender(TimeSpan minInterval)
+    private ZaloOutboundDelivery NewSender(TimeSpan minInterval)
         => this.CreateSender(minInterval: minInterval);
 
     private OutboundJobRecord Job(string thread)

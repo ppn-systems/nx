@@ -28,12 +28,12 @@ public sealed class MessengerOutboundPartsTests : MessengerOutboundFixture
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IMediaBlobStore _blobs = Substitute.For<IMediaBlobStore>();
     private readonly ListLogger _log = new();
-    private readonly MessengerOutboundSender _sender;
+    private readonly MessengerOutboundDelivery _sender;
 
     public MessengerOutboundPartsTests()
     {
         MessengerGraphClient graph = new(_http, "v21.0", _log);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, TestData.Options(), _time, _log, TestData.MediaGate, _protector, _media, _blobs);
+        _sender = new MessengerOutboundDelivery(_jobs, _accounts, graph, TestData.Options(), _time, _log, TestData.MediaGate, _protector, _media, _blobs);
     }
 
     [Fact]

@@ -5,8 +5,8 @@ using System.Text;
 
 namespace Nx.Connector.Zalo.Inbound;
 
-/// <summary>Makes a question or an option text of a poll storable.</summary>
-internal static class ZaloPollText
+/// <summary>Makes a text the provider gave storable: a poll's question or options, the greeting of a friend request.</summary>
+internal static class ZaloText
 {
     /// <summary>
     /// Replaces control characters (PostgreSQL refuses U+0000) and unpaired surrogates, trims, and cuts to

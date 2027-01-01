@@ -25,7 +25,7 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
 
-    private readonly ZaloOutboundSender _sender;
+    private readonly ZaloOutboundDelivery _sender;
 
     public ZaloOutboundTimeoutTests() => _sender = this.CreateSender();
 
@@ -46,7 +46,7 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
     public async Task CallTimeout_TextSend_NeverReturns_FailsAsOutcomeUnknown_AndIsNotResent()
     {
         CapturingLogger logger = new();
-        ZaloOutboundSender sender = this.NewSender(logger);
+        ZaloOutboundDelivery sender = this.NewSender(logger);
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
@@ -70,7 +70,7 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
     public async Task CallTimeout_EveryProviderCall_FailsAsOutcomeUnknown(string call)
     {
         FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = this.CreateSender(blobs: blobs, callTimeout: TimeSpan.FromSeconds(30));
+        ZaloOutboundDelivery sender = this.CreateSender(blobs: blobs, callTimeout: TimeSpan.FromSeconds(30));
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         switch (call)
@@ -113,7 +113,7 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
     [Fact]
     public async Task CallTimeout_DoesNotStrandTheBatch()
     {
-        ZaloOutboundSender sender = this.NewSender(NullLogger.Instance);
+        ZaloOutboundDelivery sender = this.NewSender(NullLogger.Instance);
         OutboundJobRecord first = this.QueueTextJob(attempts: 1);
         OutboundJobRecord second = first with { Id = Guid.CreateVersion7() };
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([first, second]);
@@ -136,7 +136,7 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
     [Fact]
     public async Task CallTimeout_CallFinishingJustBeforeDeadline_IsRecordedAsSent()
     {
-        ZaloOutboundSender sender = this.NewSender(NullLogger.Instance);
+        ZaloOutboundDelivery sender = this.NewSender(NullLogger.Instance);
         OutboundJobRecord job = this.QueueTextJob(attempts: 1);
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource finish = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -161,7 +161,7 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
     [Fact]
     public async Task CallTimeout_AppliesToTheProviderCallOnly_DatabaseWritesGetTheirOwnToken()
     {
-        ZaloOutboundSender sender = this.NewSender(NullLogger.Instance);
+        ZaloOutboundDelivery sender = this.NewSender(NullLogger.Instance);
         OutboundJobRecord ok = this.QueueTextJob(attempts: 1);
         OutboundJobRecord bad = ok with { Id = Guid.CreateVersion7() };
         _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([ok, bad]);
@@ -204,7 +204,7 @@ public sealed class ZaloOutboundTimeoutTests : ZaloOutboundFixture
         await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
     }
 
-    private ZaloOutboundSender NewSender(ILogger logger)
+    private ZaloOutboundDelivery NewSender(ILogger logger)
         => this.CreateSender(logger, callTimeout: TimeSpan.FromSeconds(30));
 
     private OutboundJobRecord QueueTextJob(int attempts)

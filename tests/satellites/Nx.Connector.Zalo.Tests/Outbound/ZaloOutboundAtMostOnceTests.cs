@@ -23,7 +23,7 @@ namespace Nx.Connector.Zalo.Tests.Outbound;
 public sealed class ZaloOutboundAtMostOnceTests : ZaloOutboundFixture
 {
     private readonly IMediaBlobStore _blobs = Substitute.For<IMediaBlobStore>();
-    private readonly ZaloOutboundSender _sender;
+    private readonly ZaloOutboundDelivery _sender;
 
     // The queue of one job: it is claimable again only while its last outcome scheduled a retry.
     private OutboundJobRecord? _queued;

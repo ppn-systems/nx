@@ -147,7 +147,7 @@ public static class Program
             {
                 HttpClient http = ProviderHttp.CreateClient(http2: true);
                 disposables.Add(http);
-                ApnsJwtProvider jwt = new(options.ApnsKeyP8Base64!, options.ApnsKeyId!, options.ApnsTeamId!);
+                ApnsTokenSource jwt = new(options.ApnsKeyP8Base64!, options.ApnsKeyId!, options.ApnsTeamId!);
                 disposables.Add(jwt);
                 senders[PushProvider.Apns] = new ApnsSender(http, jwt, options.ApnsBundleId!, options.ApnsUseSandbox, TimeProvider.System);
             }

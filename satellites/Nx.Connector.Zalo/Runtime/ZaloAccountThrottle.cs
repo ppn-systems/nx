@@ -11,10 +11,11 @@ using Zalo.Net.Contracts.Exceptions;
 namespace Nx.Connector.Zalo.Runtime;
 
 /// <summary>
-/// Per-account provider throttle state shared by the marker push flusher and the marker puller: a block seen by either pauses both,
-/// with the back-off of <see cref="ConversationMarkerPolicy.BlockBackoff(int)"/>.
+/// Per-account provider throttle state shared by everything that calls the provider for an account (the conversation markers, the
+/// history reads and backfill, the poll commands): a block seen by one pauses all of them, with the back-off of
+/// <see cref="ConversationMarkerPolicy.BlockBackoff(int)"/>.
 /// </summary>
-internal sealed class ZaloMarkerAccountThrottle
+internal sealed class ZaloAccountThrottle
 {
     private static readonly string s_throttleText = "HTTP " + ((int)System.Net.HttpStatusCode.TooManyRequests).ToString(CultureInfo.InvariantCulture);
 

@@ -722,7 +722,7 @@ public sealed class ZaloFriendCommandTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            new ZaloHistoryCommandHandler(_commands, _api, null, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions,
             null,
             friends);

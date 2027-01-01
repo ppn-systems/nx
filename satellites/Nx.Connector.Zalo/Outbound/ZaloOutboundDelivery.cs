@@ -19,11 +19,11 @@ namespace Nx.Connector.Zalo.Outbound;
 /// Composition facade of the Zalo outbound path: wires the Zalo adapter into the shared
 /// <see cref="OutboundDeliveryLoop"/> and delegates both entry points to it.
 /// </summary>
-internal sealed class ZaloOutboundSender
+internal sealed class ZaloOutboundDelivery
 {
     private readonly OutboundDeliveryLoop _loop;
 
-    public ZaloOutboundSender(
+    public ZaloOutboundDelivery(
         IOutboundJobStore jobs,
         IReactionJobStore actions,
         IChannelMessageStateStore states,

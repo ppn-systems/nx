@@ -35,7 +35,7 @@ public sealed class ZaloRuntimeRegistryTests : IDisposable
     private readonly IInboundEventStore _inboundEvents = Substitute.For<IInboundEventStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
-    private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
+    private readonly IZaloUidLeases _leases = Substitute.For<IZaloUidLeases>();
     private readonly FakeTimeProvider _time = new();
     private readonly CapturingLogger _logger = new();
     private readonly ZaloRuntimeRegistry _registry;

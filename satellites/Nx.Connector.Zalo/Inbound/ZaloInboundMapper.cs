@@ -278,7 +278,7 @@ internal sealed class ZaloInboundMapper
             null => ChannelFriendActor.Unknown,
         };
         bool request = kind == (int)ChannelFriendEventKind.Requested;
-        string greeting = request ? ZaloPollText.Clean(friend.Greeting, ChannelFriendInvitePolicy.MaxGreetingChars) : string.Empty;
+        string greeting = request ? ZaloText.Clean(friend.Greeting, ChannelFriendInvitePolicy.MaxGreetingChars) : string.Empty;
         return new InboundEventPayload(
             InboundEventPayload.CurrentVersion,
             friend.UserId,

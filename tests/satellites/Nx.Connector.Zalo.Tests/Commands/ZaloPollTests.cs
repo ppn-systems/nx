@@ -38,7 +38,7 @@ public sealed class ZaloPollTests
     private readonly IChannelPollStore _polls = Substitute.For<IChannelPollStore>();
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
-    private readonly ZaloMarkerAccountThrottle _throttle = new();
+    private readonly ZaloAccountThrottle _throttle = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
     private readonly CapturingLogger _logger = new();
 
@@ -174,12 +174,12 @@ public sealed class ZaloPollTests
     public async Task TwoReadsOfOneAccount_BothAnswer_ASpacingApart()
     {
         this.Answers(Detail());
-        ZaloPollCommandHandler handler = this.Handler();
+        ZaloPollReadCommandHandler handler = this.Handler();
         await handler.RunAsync(this.Command(), CancellationToken.None);
 
         Task second = handler.RunAsync(this.Command(), CancellationToken.None);
         Assert.False(second.IsCompleted);
-        _time.Advance(ZaloPollCommandHandler.MinCallSpacing);
+        _time.Advance(ZaloPollReadCommandHandler.MinCallSpacing);
         await second.ConfigureAwait(true);
 
         _ = await _api.Received(2).GetPollDetailAsync(Arg.Any<ZaloSession>(), PollId, Arg.Any<CancellationToken>());
@@ -191,9 +191,9 @@ public sealed class ZaloPollTests
     {
         _ = _api.GetPollDetailAsync(Arg.Any<ZaloSession>(), PollId, Arg.Any<CancellationToken>())
             .ThrowsAsync(new HttpRequestException("busy", null, System.Net.HttpStatusCode.TooManyRequests));
-        ZaloPollCommandHandler handler = this.Handler();
+        ZaloPollReadCommandHandler handler = this.Handler();
         await handler.RunAsync(this.Command(), CancellationToken.None);
-        _time.Advance(ZaloPollCommandHandler.MinCallSpacing);
+        _time.Advance(ZaloPollReadCommandHandler.MinCallSpacing);
         _api.ClearReceivedCalls();
 
         await handler.RunAsync(this.Command(), CancellationToken.None);
@@ -210,7 +210,7 @@ public sealed class ZaloPollTests
     [InlineData(long.MaxValue, null)]
     public void ExpiredTime_IsSecondsOrMilliseconds(long value, long? milliseconds)
     {
-        ChannelPollSnapshot snapshot = ZaloPollCommandHandler.ToSnapshot(Detail() with { ExpiredTime = value }, PollId, "uid-1", _time.GetUtcNow())!;
+        ChannelPollSnapshot snapshot = ZaloPollReadCommandHandler.ToSnapshot(Detail() with { ExpiredTime = value }, PollId, "uid-1", _time.GetUtcNow())!;
 
         Assert.Equal(milliseconds, snapshot.ClosesAt?.ToUnixTimeMilliseconds());
     }
@@ -220,7 +220,7 @@ public sealed class ZaloPollTests
     {
         ZaloPollOption[] options = [.. Enumerable.Range(1, 60).Select(static i => new ZaloPollOption(i, "o" + i, -1, false, []))];
 
-        ChannelPollSnapshot snapshot = ZaloPollCommandHandler.ToSnapshot(Detail() with { Options = options }, PollId, "uid-1", _time.GetUtcNow())!;
+        ChannelPollSnapshot snapshot = ZaloPollReadCommandHandler.ToSnapshot(Detail() with { Options = options }, PollId, "uid-1", _time.GetUtcNow())!;
 
         Assert.Equal(ChannelPollSnapshot.MaxOptions, snapshot.OptionIds.Count);
         Assert.True(snapshot.OptionsCut);
@@ -241,7 +241,7 @@ public sealed class ZaloPollTests
     private void Answers(ZaloPollDetail detail)
         => _ = _api.GetPollDetailAsync(Arg.Any<ZaloSession>(), PollId, Arg.Any<CancellationToken>()).Returns(detail);
 
-    private ZaloPollCommandHandler Handler()
+    private ZaloPollReadCommandHandler Handler()
         => new(_commands, _polls, _api, _sessions, _throttle, TimeSpan.FromSeconds(30), _time, _logger);
 
     private ConnectorCommandRecord Command()

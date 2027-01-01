@@ -10,7 +10,7 @@ using System.Threading;
 namespace Nx.FCM.Providers.Apns;
 
 /// <summary>Creates and caches the APNs provider token (ES256 JWT, refreshed every 50 minutes).</summary>
-internal sealed class ApnsJwtProvider : IDisposable
+internal sealed class ApnsTokenSource : IDisposable
 {
     private static readonly TimeSpan s_lifetime = TimeSpan.FromMinutes(50);
 
@@ -22,7 +22,7 @@ internal sealed class ApnsJwtProvider : IDisposable
     private string? _token;
     private DateTimeOffset _expiresAt;
 
-    public ApnsJwtProvider(string keyP8Base64, string keyId, string teamId, TimeProvider? timeProvider = null)
+    public ApnsTokenSource(string keyP8Base64, string keyId, string teamId, TimeProvider? timeProvider = null)
     {
         byte[] raw = Convert.FromBase64String(keyP8Base64);
         _key = ECDsa.Create();

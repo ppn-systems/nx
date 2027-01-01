@@ -36,13 +36,13 @@ public sealed class MessengerThrottleTests : IDisposable
     private readonly ChaChaPageTokenProtector _protector = TestData.Protector();
     private readonly ListLogger _logger = new();
     private readonly List<Queued> _queue = [];
-    private readonly MessengerOutboundSender _sender;
+    private readonly MessengerOutboundDelivery _sender;
 
     public MessengerThrottleTests()
     {
         _http = TestData.Http(_handler);
         MessengerGraphClient graph = new(_http, "v21.0", _logger);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, TestData.Options(), _time, _logger, TestData.MediaGate, _protector);
+        _sender = new MessengerOutboundDelivery(_jobs, _accounts, graph, TestData.Options(), _time, _logger, TestData.MediaGate, _protector);
         TestData.SeedToken(_accounts, _protector, _organization, _account);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         this.ArrangeQueue();

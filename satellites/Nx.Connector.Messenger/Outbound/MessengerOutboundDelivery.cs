@@ -20,11 +20,11 @@ namespace Nx.Connector.Messenger.Outbound;
 /// Composition facade of the Facebook Page outbound path: wires the Messenger adapter into the shared
 /// <see cref="OutboundDeliveryLoop"/> and delegates both entry points to it.
 /// </summary>
-internal sealed class MessengerOutboundSender
+internal sealed class MessengerOutboundDelivery
 {
     private readonly OutboundDeliveryLoop _loop;
 
-    public MessengerOutboundSender(
+    public MessengerOutboundDelivery(
         IOutboundJobStore jobs,
         IChannelAccountStore accounts,
         IMessengerGraphClient graph,

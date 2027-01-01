@@ -74,7 +74,7 @@ public sealed class FollowUpPushPayloadTests
     [Fact]
     public async Task Apns_SendsNothingElse()
     {
-        using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
+        using ApnsTokenSource jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
 
         using JsonDocument doc = JsonDocument.Parse(await SendAsync(
             http => new ApnsSender(http, jwt, "com.example.nx", useSandbox: false, TimeProvider.System),

@@ -38,7 +38,7 @@ public sealed class ZaloHistoryCommandHandlerTests
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IInboundEventStore _events = Substitute.For<IInboundEventStore>();
-    private readonly ZaloMarkerAccountThrottle _throttle = new();
+    private readonly ZaloAccountThrottle _throttle = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
     private readonly CapturingLogger _logger = new();
     private readonly List<string> _enqueuedKeys = [];

@@ -49,7 +49,7 @@ public sealed class ZaloLogExceptionTests : IDisposable
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
     private readonly IZaloClientFactory _factory = Substitute.For<IZaloClientFactory>();
-    private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
+    private readonly IZaloUidLeases _leases = Substitute.For<IZaloUidLeases>();
     private readonly FakeTimeProvider _time = new();
     private readonly RecordingLogger _logger = new();
 
@@ -132,7 +132,7 @@ public sealed class ZaloLogExceptionTests : IDisposable
         ZaloRuntimeServices services = this.NewServices();
         using ZaloRuntimeRegistry registry = new(services, _leases, 10);
         IChannelMessageStateStore states = Substitute.For<IChannelMessageStateStore>();
-        ZaloOutboundSender sender = new(Substitute.For<IOutboundJobStore>(), Substitute.For<IReactionJobStore>(), states, _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        ZaloOutboundDelivery sender = new(Substitute.For<IOutboundJobStore>(), Substitute.For<IReactionJobStore>(), states, _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         using ZaloConnectorSupervisor supervisor = new(
             _accounts,
             Substitute.For<IChannelRegistryStore>(),
@@ -195,7 +195,7 @@ public sealed class ZaloLogExceptionTests : IDisposable
 
     private ZaloCommandProcessor NewProcessor(IZaloRuntimeController runtimes, IZaloSessionProvider sessions)
     {
-        ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
+        ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
         return new ZaloCommandProcessor(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _protector, runtimes, _time, _logger, history, sessions);
     }
 

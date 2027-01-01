@@ -38,7 +38,7 @@ public sealed class ZaloPollActionTests
     private readonly IChannelPollActionStore _actions = Substitute.For<IChannelPollActionStore>();
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
-    private readonly ZaloMarkerAccountThrottle _throttle = new();
+    private readonly ZaloAccountThrottle _throttle = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
     private readonly ILogger _logger = Substitute.For<ILogger>();
 
@@ -117,7 +117,7 @@ public sealed class ZaloPollActionTests
         ConnectorCommandRecord command = this.Command(ConnectorCommandKind.VoteConversationPoll, wish: [1]);
 
         await this.Handler().RunAsync(command, CancellationToken.None);
-        _time.Advance(ZaloPollCommandHandler.MinCallSpacing);
+        _time.Advance(ZaloPollReadCommandHandler.MinCallSpacing);
         await this.Handler().RunAsync(command, CancellationToken.None);
 
         _ = await _api.Received(1).VotePollAsync(Arg.Any<ZaloSession>(), PollId, Arg.Any<long[]>(), Arg.Any<CancellationToken>());

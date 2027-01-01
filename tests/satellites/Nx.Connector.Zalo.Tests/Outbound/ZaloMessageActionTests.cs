@@ -42,12 +42,12 @@ public sealed class ZaloMessageActionTests : IDisposable
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
-    private readonly ZaloOutboundSender _sender;
+    private readonly ZaloOutboundDelivery _sender;
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
 
     public ZaloMessageActionTests()
     {
-        _sender = new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        _sender = new ZaloOutboundDelivery(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
@@ -300,7 +300,7 @@ public sealed class ZaloMessageActionTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            new ZaloHistoryCommandHandler(_commands, _api, _sessions, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            new ZaloHistoryCommandHandler(_commands, _api, _sessions, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions);
     }
 }

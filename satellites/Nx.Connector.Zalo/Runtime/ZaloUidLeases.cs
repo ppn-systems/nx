@@ -10,7 +10,7 @@ using Nx.Infrastructure.Omnichannel;
 namespace Nx.Connector.Zalo.Runtime;
 
 /// <summary>Grants at most one listener per Zalo uid across all replicas.</summary>
-internal interface IZaloLeaseManager
+internal interface IZaloUidLeases
 {
     /// <summary>Raised when the lease connection drops; every lease is gone and runtimes must stop.</summary>
     event Action? Lost;
@@ -24,11 +24,11 @@ internal interface IZaloLeaseManager
 }
 
 /// <summary>PostgreSQL advisory-lock leases keyed by Zalo uid (not account id) on one dedicated connection.</summary>
-internal sealed class ZaloLeaseManager : IZaloLeaseManager, IAsyncDisposable
+internal sealed class ZaloUidLeases : IZaloUidLeases, IAsyncDisposable
 {
     private readonly PostgresAdvisoryLockSession _session;
 
-    public ZaloLeaseManager(NpgsqlDataSource dataSource)
+    public ZaloUidLeases(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _session = new PostgresAdvisoryLockSession(dataSource);

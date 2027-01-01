@@ -33,7 +33,7 @@ internal sealed class ZaloConversationMarkerPuller
     private readonly IChannelAccountStore _accounts;
     private readonly IZaloSessionProvider _sessions;
     private readonly IZaloMarkerApi _api;
-    private readonly ZaloMarkerAccountThrottle _throttle;
+    private readonly ZaloAccountThrottle _throttle;
     private readonly TimeProvider _time;
     private readonly TimeSpan _callTimeout;
     private readonly ILogger _logger;
@@ -45,7 +45,7 @@ internal sealed class ZaloConversationMarkerPuller
         IChannelAccountStore accounts,
         IZaloSessionProvider sessions,
         IZaloMarkerApi api,
-        ZaloMarkerAccountThrottle throttle,
+        ZaloAccountThrottle throttle,
         TimeProvider time,
         TimeSpan callTimeout,
         ILogger logger)
@@ -193,7 +193,7 @@ internal sealed class ZaloConversationMarkerPuller
             state.EmptyMutedReads = 0;
             state.EmptyUnreadReads = 0;
             DateTimeOffset now = _time.GetUtcNow();
-            if (ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
+            if (ZaloAccountThrottle.LooksLikeBlock(ex))
             {
                 TimeSpan backoff = _throttle.RegisterBlock(channelAccountId, now);
                 state.NextAt = now + backoff;

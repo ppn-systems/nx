@@ -165,7 +165,7 @@ public sealed class ZaloGroupOutboundTests : ZaloOutboundFixture
 
                 return new ZaloSendResult("m", "c");
             });
-        ZaloOutboundSender sender = this.CreateSender(minInterval: interval);
+        ZaloOutboundDelivery sender = this.CreateSender(minInterval: interval);
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
         for (int i = 0; i < 200 && !run.IsCompleted; i++)
@@ -192,7 +192,7 @@ public sealed class ZaloGroupOutboundTests : ZaloOutboundFixture
             Attempts = 1,
         };
 
-    private ZaloOutboundSender Sender(bool blobs = false)
+    private ZaloOutboundDelivery Sender(bool blobs = false)
     {
         if (!blobs)
         {

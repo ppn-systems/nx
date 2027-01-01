@@ -43,7 +43,7 @@ public sealed class MessengerConnectorSupervisorTests
     public MessengerConnectorSupervisorTests()
     {
         FakeTimeProvider time = new();
-        MessengerOutboundSender sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
+        MessengerOutboundDelivery sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
         _supervisor = new MessengerConnectorSupervisor(
             _registry,
             _accounts,
@@ -70,7 +70,7 @@ public sealed class MessengerConnectorSupervisorTests
         TaskCompletionSource<IReadOnlyList<(OrganizationId, Guid)>> registered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _registry.ListRegisteredChannelAccountsAsync(ChannelKind.FacebookPage, Arg.Any<CancellationToken>()).Returns(registered.Task);
         FakeTimeProvider time = new();
-        MessengerOutboundSender sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
+        MessengerOutboundDelivery sender = new(_jobs, _accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
         MessengerConnectorSupervisor supervisor = new(_registry, _accounts, listener, sender, _mediaSignal, TimeSpan.FromSeconds(30), time, NullLogger.Instance);
         using CancellationTokenSource cts = new();
 

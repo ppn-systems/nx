@@ -124,7 +124,7 @@ public sealed class ZaloMentionOutboundTests : ZaloOutboundFixture
         TaskCompletionSource began = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendMentionTextAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<ZaloThreadType>(), Arg.Any<string>(), Arg.Any<IReadOnlyList<ZaloMention>>(), Arg.Any<CancellationToken>())
             .Returns(call => TestData.HangAsync(began, call.Arg<CancellationToken>()));
-        ZaloOutboundSender sender = this.CreateSender(callTimeout: TimeSpan.FromSeconds(30));
+        ZaloOutboundDelivery sender = this.CreateSender(callTimeout: TimeSpan.FromSeconds(30));
 
         Task run = sender.ProcessAccountAsync(_organization, _account, default);
         await began.Task.WaitAsync(s_wait).ConfigureAwait(true);
@@ -172,7 +172,7 @@ public sealed class ZaloMentionOutboundTests : ZaloOutboundFixture
         }
 
         CapturingLogger logger = new();
-        ZaloOutboundSender sender = this.CreateSender(logger);
+        ZaloOutboundDelivery sender = this.CreateSender(logger);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -184,7 +184,7 @@ public sealed class ZaloMentionOutboundTests : ZaloOutboundFixture
         }
     }
 
-    private ZaloOutboundSender Sender()
+    private ZaloOutboundDelivery Sender()
     {
         FakeBlobStore store = new();
         store.Objects["organization/omni-media/group"] = (MediaBytes.Png, "image/png");

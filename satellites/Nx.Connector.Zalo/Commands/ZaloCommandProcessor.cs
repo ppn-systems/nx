@@ -40,7 +40,7 @@ internal sealed class ZaloCommandProcessor
     private readonly ZaloThreadCommandHandler _thread;
     private readonly ZaloFriendCommandHandler? _friend;
     private readonly ZaloHistoryCommandHandler _history;
-    private readonly ZaloPollCommandHandler? _poll;
+    private readonly ZaloPollReadCommandHandler? _poll;
     private readonly ZaloPollActionCommandHandler? _pollActions;
     private readonly ZaloProxyCheckCommandHandler _proxyCheck;
     private readonly TimeProvider _time;
@@ -64,7 +64,7 @@ internal sealed class ZaloCommandProcessor
         TimeSpan? callTimeout = null,
         ZaloProxyFactory? proxies = null,
         IEgressProxyStore? proxyAssignments = null,
-        ZaloPollCommandHandler? polls = null,
+        ZaloPollReadCommandHandler? polls = null,
         ZaloPollActionCommandHandler? pollActions = null,
         IChannelFriendInviteStore? invites = null)
     {

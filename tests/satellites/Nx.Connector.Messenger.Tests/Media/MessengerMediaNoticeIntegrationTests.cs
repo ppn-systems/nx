@@ -167,7 +167,7 @@ public sealed class MessengerMediaNoticeIntegrationTests : IAsyncLifetime, IDisp
             _events, new PostgresInboundMediaStore(_runtimeDataSource!), accounts, rehoster: null, _concurrency, NullLogger.Instance);
         MessengerMediaPump pump = new(processor, NullLogger.Instance);
         System.Net.Http.HttpClient http = TestData.Http(_graph);
-        MessengerOutboundSender sender = new(
+        MessengerOutboundDelivery sender = new(
             new PostgresOutboundJobStore(_runtimeDataSource!),
             accounts,
             new MessengerGraphClient(http, "v21.0", NullLogger.Instance),

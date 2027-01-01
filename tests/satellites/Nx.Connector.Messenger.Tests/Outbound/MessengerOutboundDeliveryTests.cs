@@ -22,15 +22,15 @@ using Xunit;
 
 namespace Nx.Connector.Messenger.Tests.Outbound;
 
-public sealed class MessengerOutboundSenderTests : MessengerOutboundFixture
+public sealed class MessengerOutboundDeliveryTests : MessengerOutboundFixture
 {
     private readonly Nx.Connector.Messenger.Configuration.MessengerConnectorOptions _options = TestData.Options();
-    private readonly MessengerOutboundSender _sender;
+    private readonly MessengerOutboundDelivery _sender;
 
-    public MessengerOutboundSenderTests()
+    public MessengerOutboundDeliveryTests()
     {
         MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, TestData.MediaGate, _protector);
+        _sender = new MessengerOutboundDelivery(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, TestData.MediaGate, _protector);
         _ = _accounts.TryExpireChannelAccountAsync(_organization, _account, Arg.Any<DateTimeOffset?>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
@@ -55,7 +55,7 @@ public sealed class MessengerOutboundSenderTests : MessengerOutboundFixture
     public async Task NoProtector_FailsPageTokenUnreadable_AndNeverReadsTheStore()
     {
         MessengerGraphClient graph = new(_http, "v21.0", NullLogger.Instance);
-        MessengerOutboundSender sender = new(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, TestData.MediaGate);
+        MessengerOutboundDelivery sender = new(_jobs, _accounts, graph, _options, _time, NullLogger.Instance, TestData.MediaGate);
         _accounts.ClearReceivedCalls();
         OutboundJobRecord job = this.Queue(1);
 

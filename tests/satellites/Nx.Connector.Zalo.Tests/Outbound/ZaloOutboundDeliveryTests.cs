@@ -19,11 +19,11 @@ using Zalo.Net.Contracts.Exceptions;
 
 namespace Nx.Connector.Zalo.Tests.Outbound;
 
-public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
+public sealed class ZaloOutboundDeliveryTests : ZaloOutboundFixture
 {
-    private readonly ZaloOutboundSender _sender;
+    private readonly ZaloOutboundDelivery _sender;
 
-    public ZaloOutboundSenderTests() => _sender = this.CreateSender();
+    public ZaloOutboundDeliveryTests() => _sender = this.CreateSender();
 
     [Fact]
     public async Task Success_CompletesJobWithProviderId()
@@ -57,7 +57,7 @@ public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
     public async Task ImageJob_SendsTheBytesFromTheBucket_WithBodyAsCaption()
     {
         byte[] bytes = MediaBytes.Png;
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(bytes, "a.png", "image/png", body: "xin chào");
+        (ZaloOutboundDelivery sender, OutboundJobRecord job) = this.QueueAttachmentJob(bytes, "a.png", "image/png", body: "xin chào");
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -73,7 +73,7 @@ public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
     public async Task VideoAndAudioJobs_FailAttachmentKindNotSupported(string contentType)
     {
         // Nothing is stored: the kind is refused before the bucket is read.
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob([], "a.bin", contentType, sizeBytes: 10, stored: false);
+        (ZaloOutboundDelivery sender, OutboundJobRecord job) = this.QueueAttachmentJob([], "a.bin", contentType, sizeBytes: 10, stored: false);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -82,10 +82,10 @@ public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
         _ = _api.DidNotReceiveWithAnyArgs().SendTextAsync(default!, default!, default, default!, default);
     }
 
-    private (ZaloOutboundSender Sender, OutboundJobRecord Job) QueueAttachmentJob(byte[] bytes, string storedName, string declaredType, string body = "", long? sizeBytes = null, bool stored = true)
+    private (ZaloOutboundDelivery Sender, OutboundJobRecord Job) QueueAttachmentJob(byte[] bytes, string storedName, string declaredType, string body = "", long? sizeBytes = null, bool stored = true)
     {
         FakeBlobStore blobs = new();
-        ZaloOutboundSender sender = this.CreateSender(blobs: blobs);
+        ZaloOutboundDelivery sender = this.CreateSender(blobs: blobs);
         if (stored)
         {
             blobs.Objects["organization/omni-media/obj"] = (bytes, declaredType);
@@ -102,7 +102,7 @@ public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
     [Fact]
     public async Task PdfJob_IsSentThroughSendImageWithPdfExtension()
     {
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "Báo giá.PNG", "application/pdf");
+        (ZaloOutboundDelivery sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "Báo giá.PNG", "application/pdf");
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -113,7 +113,7 @@ public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
     [Fact]
     public async Task ImageJob_WithNonImageStoredName_IsSentWithImageExtension()
     {
-        (ZaloOutboundSender sender, _) = this.QueueAttachmentJob(MediaBytes.Png, "a.dat", "image/png");
+        (ZaloOutboundDelivery sender, _) = this.QueueAttachmentJob(MediaBytes.Png, "a.dat", "image/png");
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -123,7 +123,7 @@ public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
     [Fact]
     public async Task PdfJob_WithCaption_FailsAttachmentCaptionNotSupportedAndNeverCallsProvider()
     {
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "a.pdf", "application/pdf", body: "xin chào");
+        (ZaloOutboundDelivery sender, OutboundJobRecord job) = this.QueueAttachmentJob(MediaBytes.Pdf, "a.pdf", "application/pdf", body: "xin chào");
 
         // A whole message that still holds a PDF and a caption stays refused; the server splits such a caption before it reaches the sender.
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
@@ -148,7 +148,7 @@ public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
     public async Task UnfitFile_FailsAndNeverCallsProvider(byte[] bytes, string name, string declaredType, long? sizeBytes, string reason)
     {
         ArgumentNullException.ThrowIfNull(bytes);
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob(bytes, name, declaredType, sizeBytes: sizeBytes);
+        (ZaloOutboundDelivery sender, OutboundJobRecord job) = this.QueueAttachmentJob(bytes, name, declaredType, sizeBytes: sizeBytes);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -172,7 +172,7 @@ public sealed class ZaloOutboundSenderTests : ZaloOutboundFixture
     [Fact]
     public async Task ImageJob_BucketReadFailure_IsRetried()
     {
-        (ZaloOutboundSender sender, OutboundJobRecord job) = this.QueueAttachmentJob([], "a.png", "image/png", sizeBytes: 10, stored: false);
+        (ZaloOutboundDelivery sender, OutboundJobRecord job) = this.QueueAttachmentJob([], "a.png", "image/png", sizeBytes: 10, stored: false);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
