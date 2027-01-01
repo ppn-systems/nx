@@ -41,35 +41,35 @@ internal sealed class ZaloAccountCommandHandler
     {
         if (command.ChannelAccountId is not { } accountId)
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_required")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.AccountRequired)).ConfigureAwait(false);
             return;
         }
 
         // Fail closed: the account must belong to the command's organization before anything is stopped.
         if (await _accounts.GetChannelAccountAsync(command.OrganizationId, accountId, ct).ConfigureAwait(false) is null)
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_not_found")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.AccountNotFound)).ConfigureAwait(false);
             return;
         }
 
         await _runtimes.StopAsync(accountId, ct).ConfigureAwait(false);
         await _accounts.SetChannelAccountStateAsync(command.OrganizationId, accountId, ChannelAccountState.Disabled, "disconnected", ct).ConfigureAwait(false);
         await _auditor.RecordAsync(command, AuditAction.ChannelAccountDisconnected, accountId, ct).ConfigureAwait(false);
-        await _results.FinishAsync(command, ConnectorCommandState.Succeeded, new ConnectorCommandResultPayload("disconnected", null, 0, accountId, null, null)).ConfigureAwait(false);
+        await _results.FinishAsync(command, ConnectorCommandState.Succeeded, ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Disconnected, accountId)).ConfigureAwait(false);
     }
 
     public async Task ReconnectAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
         if (command.ChannelAccountId is not { } accountId)
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "account_required")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.AccountRequired)).ConfigureAwait(false);
             return;
         }
 
         ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(command.OrganizationId, accountId, ct).ConfigureAwait(false);
         if (account is not { State: ChannelAccountState.Degraded })
         {
-            await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, accountId, null, "not_degraded")).ConfigureAwait(false);
+            await _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.NotDegraded, accountId)).ConfigureAwait(false);
             return;
         }
 
@@ -77,6 +77,8 @@ internal sealed class ZaloAccountCommandHandler
         await _results.FinishAsync(
             command,
             started ? ConnectorCommandState.Succeeded : ConnectorCommandState.Failed,
-            new ConnectorCommandResultPayload(started ? "reconnecting" : "failed", null, 0, accountId, null, started ? null : _runtimes.IsAwaitingListenerEnd(accountId) ? "listener_unavailable" : "uid_in_use")).ConfigureAwait(false);
+            started
+                ? ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Reconnecting, accountId)
+                : ConnectorCommandResultPayload.Failed(_runtimes.IsAwaitingListenerEnd(accountId) ? ConnectorCommandReasons.ListenerUnavailable : ConnectorCommandReasons.UidInUse, accountId)).ConfigureAwait(false);
     }
 }

@@ -32,6 +32,6 @@ internal sealed class ZaloProxyCheckCommandHandler
         await _results.FinishAsync(
             command,
             checkedProxy ? ConnectorCommandState.Succeeded : ConnectorCommandState.Failed,
-            new ConnectorCommandResultPayload(checkedProxy ? "checked" : "failed", null, 0, null, null, checkedProxy ? null : "proxy_not_found")).ConfigureAwait(false);
+            checkedProxy ? ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Checked) : ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.ProxyNotFound)).ConfigureAwait(false);
     }
 }

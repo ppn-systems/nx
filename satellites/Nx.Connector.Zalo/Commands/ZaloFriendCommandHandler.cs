@@ -126,7 +126,7 @@ internal sealed class ZaloFriendCommandHandler
         DateTimeOffset now = _time.GetUtcNow();
         if (command.ExpiresAt <= now)
         {
-            await this.RefuseAsync(command, ConnectorCommandState.Expired, "expired", "expired").ConfigureAwait(false);
+            await this.RefuseAsync(command, ConnectorCommandState.Expired, ConnectorCommandStatuses.Expired, ConnectorCommandReasons.Expired).ConfigureAwait(false);
             return;
         }
 
@@ -136,7 +136,7 @@ internal sealed class ZaloFriendCommandHandler
             && (mode == FriendCommandMode.Find ? !string.IsNullOrEmpty(request.Phone) : !string.IsNullOrEmpty(request.ProviderUserId));
         if (!valid || request is null || command.ChannelAccountId is not { } accountId)
         {
-            await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "invalid_request").ConfigureAwait(false);
+            await this.RefuseAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.InvalidRequest).ConfigureAwait(false);
             return;
         }
 
@@ -146,13 +146,13 @@ internal sealed class ZaloFriendCommandHandler
             || row.Status != ChannelFriendRequestStatus.Pending
             || row.Kind != ExpectedKind(mode))
         {
-            await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "invalid_request").ConfigureAwait(false);
+            await this.RefuseAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.InvalidRequest).ConfigureAwait(false);
             return;
         }
 
         if (mode == FriendCommandMode.Undo && !await this.TargetStillSentAsync(command, row, accountId, request.ProviderUserId!, ct).ConfigureAwait(false))
         {
-            await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "invalid_request").ConfigureAwait(false);
+            await this.RefuseAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.InvalidRequest).ConfigureAwait(false);
             return;
         }
 
@@ -161,14 +161,14 @@ internal sealed class ZaloFriendCommandHandler
             .ConfigureAwait(false);
         if (this.IsPaused(accountId, streak, now))
         {
-            await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "account_paused").ConfigureAwait(false);
+            await this.RefuseAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.AccountPaused).ConfigureAwait(false);
             return;
         }
 
         ZaloSession? session = _sessions?.GetSession(accountId);
         if (session is null)
         {
-            await this.RefuseAsync(command, ConnectorCommandState.Failed, "failed", "account_not_active").ConfigureAwait(false);
+            await this.RefuseAsync(command, ConnectorCommandState.Failed, ConnectorCommandStatuses.Failed, ConnectorCommandReasons.AccountNotActive).ConfigureAwait(false);
             return;
         }
 
@@ -266,18 +266,18 @@ internal sealed class ZaloFriendCommandHandler
 
         if (mode == FriendCommandMode.Send)
         {
-            await this.FinishAsync(command, ChannelFriendRequestStatus.Sent, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("sent"), ct).ConfigureAwait(false);
+            await this.FinishAsync(command, ChannelFriendRequestStatus.Sent, null, null, ConnectorCommandState.Succeeded, FriendCommandResultPayload.Of(ConnectorCommandStatuses.Sent), ct).ConfigureAwait(false);
             return;
         }
 
         if (string.IsNullOrEmpty(profile?.Uid))
         {
-            await this.FinishAsync(command, ChannelFriendRequestStatus.NotFound, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("not_found"), ct).ConfigureAwait(false);
+            await this.FinishAsync(command, ChannelFriendRequestStatus.NotFound, null, null, ConnectorCommandState.Succeeded, FriendCommandResultPayload.Of(ConnectorCommandStatuses.NotFound), ct).ConfigureAwait(false);
             return;
         }
 
         string? name = string.IsNullOrWhiteSpace(profile.DisplayName) ? null : profile.DisplayName;
-        await this.FinishAsync(command, ChannelFriendRequestStatus.Found, profile.Uid, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("found", name), ct).ConfigureAwait(false);
+        await this.FinishAsync(command, ChannelFriendRequestStatus.Found, profile.Uid, null, ConnectorCommandState.Succeeded, FriendCommandResultPayload.Of(ConnectorCommandStatuses.Found) with { DisplayName = name }, ct).ConfigureAwait(false);
     }
 
     // One answer of a received friend request. Every way out writes the ledger row and gives the card back or closes it.
@@ -286,7 +286,7 @@ internal sealed class ZaloFriendCommandHandler
     {
         if (_invites is not { } invites)
         {
-            await this.WriteAsync(command, ConnectorCommandState.Failed, new FriendCommandResultPayload("failed", null, "unsupported_command"), ct).ConfigureAwait(false);
+            await this.WriteAsync(command, ConnectorCommandState.Failed, FriendCommandResultPayload.Failed(ConnectorCommandReasons.UnsupportedCommand), ct).ConfigureAwait(false);
             return;
         }
 
@@ -306,7 +306,7 @@ internal sealed class ZaloFriendCommandHandler
             || row.Status != ChannelFriendRequestStatus.Pending
             || row.Kind != (mode == FriendCommandMode.Accept ? ChannelFriendRequestKind.Accept : ChannelFriendRequestKind.Decline))
         {
-            await this.RefuseAnswerAsync(command, "invalid_request").ConfigureAwait(false);
+            await this.RefuseAnswerAsync(command, ConnectorCommandReasons.InvalidRequest).ConfigureAwait(false);
             return;
         }
 
@@ -315,13 +315,13 @@ internal sealed class ZaloFriendCommandHandler
             .ConfigureAwait(false);
         if (this.IsPaused(accountId, streak, now))
         {
-            await this.RefuseAnswerAsync(command, "account_paused").ConfigureAwait(false);
+            await this.RefuseAnswerAsync(command, ConnectorCommandReasons.AccountPaused).ConfigureAwait(false);
             return;
         }
 
         if (_sessions?.GetSession(accountId) is not { } session)
         {
-            await this.RefuseAnswerAsync(command, "account_not_active").ConfigureAwait(false);
+            await this.RefuseAnswerAsync(command, ConnectorCommandReasons.AccountNotActive).ConfigureAwait(false);
             return;
         }
 
@@ -331,11 +331,11 @@ internal sealed class ZaloFriendCommandHandler
                 break;
             case ChannelFriendAnswerStart.AlreadyStarted:
                 // Handed out twice: the first run may have sent it, so it is not sent and not known.
-                await this.FinishAnswerAsync(command, mode, ChannelFriendAnswerOutcome.Unknown, "unknown", ct).ConfigureAwait(false);
+                await this.FinishAnswerAsync(command, mode, ChannelFriendAnswerOutcome.Unknown, ConnectorCommandReasons.Unknown, ct).ConfigureAwait(false);
                 return;
             case ChannelFriendAnswerStart.Superseded:
             default:
-                await this.RefuseAnswerAsync(command, "superseded").ConfigureAwait(false);
+                await this.RefuseAnswerAsync(command, ConnectorCommandReasons.Superseded).ConfigureAwait(false);
                 return;
         }
 
@@ -391,7 +391,7 @@ internal sealed class ZaloFriendCommandHandler
                 .ConfigureAwait(false);
         }
 
-        await this.WriteAsync(command, ConnectorCommandState.Failed, new FriendCommandResultPayload("failed", null, code), CancellationToken.None).ConfigureAwait(false);
+        await this.WriteAsync(command, ConnectorCommandState.Failed, FriendCommandResultPayload.Failed(code), CancellationToken.None).ConfigureAwait(false);
         _logger.FriendCommandRefused(command.Id, command.Kind, code);
     }
 
@@ -417,11 +417,11 @@ internal sealed class ZaloFriendCommandHandler
         }
 
         bool done = outcome == ChannelFriendAnswerOutcome.Succeeded;
-        string result = done ? (mode == FriendCommandMode.Accept ? "accepted" : "declined") : "failed";
+        string result = done ? (mode == FriendCommandMode.Accept ? ConnectorCommandStatuses.Accepted : ConnectorCommandStatuses.Declined) : ConnectorCommandStatuses.Failed;
         await this.WriteAsync(
             command,
             done ? ConnectorCommandState.Succeeded : ConnectorCommandState.Failed,
-            new FriendCommandResultPayload(result, null, code),
+            FriendCommandResultPayload.Of(result) with { ErrorCode = code },
             stop).ConfigureAwait(false);
         _logger.FriendCommandFinished(command.Id, command.Kind, done ? ChannelFriendRequestStatus.Sent : ChannelFriendRequestStatus.Failed);
     }
@@ -469,7 +469,7 @@ internal sealed class ZaloFriendCommandHandler
             async write => _ = await _friends.CompleteUndoAsync(command.OrganizationId, command.Id, _time.GetUtcNow(), write).ConfigureAwait(false),
             _time,
             stop).ConfigureAwait(false);
-        await this.WriteAsync(command, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("withdrawn"), stop).ConfigureAwait(false);
+        await this.WriteAsync(command, ConnectorCommandState.Succeeded, FriendCommandResultPayload.Of(ConnectorCommandStatuses.Withdrawn), stop).ConfigureAwait(false);
         _logger.FriendCommandFinished(command.Id, command.Kind, ChannelFriendRequestStatus.Withdrawn);
     }
 
@@ -477,7 +477,7 @@ internal sealed class ZaloFriendCommandHandler
     {
         if (failure == ZaloFriendOutcome.NotFound && isFind)
         {
-            await this.FinishAsync(command, ChannelFriendRequestStatus.NotFound, null, null, ConnectorCommandState.Succeeded, new FriendCommandResultPayload("not_found"), stop).ConfigureAwait(false);
+            await this.FinishAsync(command, ChannelFriendRequestStatus.NotFound, null, null, ConnectorCommandState.Succeeded, FriendCommandResultPayload.Of(ConnectorCommandStatuses.NotFound), stop).ConfigureAwait(false);
             return;
         }
 
@@ -495,7 +495,9 @@ internal sealed class ZaloFriendCommandHandler
             null,
             code,
             ConnectorCommandState.Failed,
-            new FriendCommandResultPayload(status == ChannelFriendRequestStatus.Blocked ? "blocked" : "failed", null, code),
+            status == ChannelFriendRequestStatus.Blocked
+                ? FriendCommandResultPayload.Of(ConnectorCommandStatuses.Blocked) with { ErrorCode = code }
+                : FriendCommandResultPayload.Failed(code),
             stop).ConfigureAwait(false);
     }
 
@@ -513,7 +515,7 @@ internal sealed class ZaloFriendCommandHandler
                 .ConfigureAwait(false);
         }
 
-        await this.WriteAsync(command, state, new FriendCommandResultPayload(resultStatus, null, code), CancellationToken.None).ConfigureAwait(false);
+        await this.WriteAsync(command, state, FriendCommandResultPayload.Of(resultStatus) with { ErrorCode = code }, CancellationToken.None).ConfigureAwait(false);
         _logger.FriendCommandRefused(command.Id, command.Kind, code);
     }
 

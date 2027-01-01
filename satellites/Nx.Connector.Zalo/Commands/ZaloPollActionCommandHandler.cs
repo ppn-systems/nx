@@ -83,14 +83,14 @@ internal sealed class ZaloPollActionCommandHandler
         ChannelPollActionRecord? row = await _actions.GetAsync(command.OrganizationId, command.Id, ct).ConfigureAwait(false);
         if (row is null)
         {
-            await this.WriteCommandAsync(command, ConnectorCommandState.Failed, "invalid_request", CancellationToken.None).ConfigureAwait(false);
+            await this.WriteCommandAsync(command, ConnectorCommandState.Failed, ConnectorCommandReasons.InvalidRequest, CancellationToken.None).ConfigureAwait(false);
             return;
         }
 
         // Ended already, by the Host's expiry: nothing is sent, and the command says so too.
         if (row.Status != ChannelPollActionStatus.Pending)
         {
-            await this.WriteCommandAsync(command, ConnectorCommandState.Failed, "ended", CancellationToken.None).ConfigureAwait(false);
+            await this.WriteCommandAsync(command, ConnectorCommandState.Failed, ConnectorCommandReasons.Ended, CancellationToken.None).ConfigureAwait(false);
             return;
         }
 
@@ -362,7 +362,7 @@ internal sealed class ZaloPollActionCommandHandler
             ct).ConfigureAwait(false);
         if (!marked)
         {
-            await this.WriteCommandAsync(act.Command, ConnectorCommandState.Failed, "ended", CancellationToken.None).ConfigureAwait(false);
+            await this.WriteCommandAsync(act.Command, ConnectorCommandState.Failed, ConnectorCommandReasons.Ended, CancellationToken.None).ConfigureAwait(false);
         }
 
         return marked;
@@ -461,17 +461,19 @@ internal sealed class ZaloPollActionCommandHandler
 
     // Overwrites the request, so a create's question and options do not stay in the command.
     private Task WriteCommandAsync(ConnectorCommandRecord command, ConnectorCommandState state, string? reason, CancellationToken ct)
-        => _results.FinishWithinAsync(command, state, new ConnectorCommandResultPayload(state == ConnectorCommandState.Succeeded ? "ok" : "failed", null, 0, null, null, reason), ct);
+        => _results.FinishWithinAsync(command, state, state == ConnectorCommandState.Succeeded
+            ? ConnectorCommandResultPayload.Of(ConnectorCommandStatuses.Ok) with { Reason = reason }
+            : ConnectorCommandResultPayload.Failed(reason), ct);
 
     private static string? ReasonOf(ChannelPollActionStatus status) => status switch
     {
         ChannelPollActionStatus.Done => null,
-        ChannelPollActionStatus.Refused => "refused",
-        ChannelPollActionStatus.Blocked => "provider_throttled",
-        ChannelPollActionStatus.Expired => "expired",
-        ChannelPollActionStatus.NotStarted => "not_started",
-        ChannelPollActionStatus.Changed => "changed",
-        ChannelPollActionStatus.Pending or ChannelPollActionStatus.Unknown or _ => "unknown",
+        ChannelPollActionStatus.Refused => ConnectorCommandReasons.Refused,
+        ChannelPollActionStatus.Blocked => ConnectorCommandReasons.ProviderThrottled,
+        ChannelPollActionStatus.Expired => ConnectorCommandReasons.Expired,
+        ChannelPollActionStatus.NotStarted => ConnectorCommandReasons.NotStarted,
+        ChannelPollActionStatus.Changed => ConnectorCommandReasons.Changed,
+        ChannelPollActionStatus.Pending or ChannelPollActionStatus.Unknown or _ => ConnectorCommandReasons.Unknown,
     };
 
     // A call has to end before the command expires, so it may not start later than one call limit before that.

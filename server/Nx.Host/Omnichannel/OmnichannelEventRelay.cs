@@ -162,30 +162,30 @@ internal sealed class OmnichannelEventRelay
     internal static QrLoginFailure MapFailure(string? reason)
         => reason switch
         {
-            "proxy_unavailable" => QrLoginFailure.ProxyUnavailable,
-            "provider_unreachable" => QrLoginFailure.ZaloUnreachable,
-            "provider_refused" => QrLoginFailure.ZaloRefused,
-            "material_missing" or "login_failed" => QrLoginFailure.SessionNotConfirmed,
-            "listener_unavailable" => QrLoginFailure.StartingLater,
-            "account_not_found" => QrLoginFailure.AccountGone,
-            "stopped" => QrLoginFailure.Interrupted,
+            ConnectorCommandReasons.ProxyUnavailable => QrLoginFailure.ProxyUnavailable,
+            ConnectorCommandReasons.ProviderUnreachable => QrLoginFailure.ZaloUnreachable,
+            ConnectorCommandReasons.ProviderRefused => QrLoginFailure.ZaloRefused,
+            ConnectorCommandReasons.MaterialMissing or ConnectorCommandReasons.LoginFailed => QrLoginFailure.SessionNotConfirmed,
+            ConnectorCommandReasons.ListenerUnavailable => QrLoginFailure.StartingLater,
+            ConnectorCommandReasons.AccountNotFound => QrLoginFailure.AccountGone,
+            ConnectorCommandReasons.Stopped => QrLoginFailure.Interrupted,
             _ => QrLoginFailure.None,
         };
 
     /// <summary>Maps a connector status string to a login progress; <see langword="null"/> when it is not a QR login status.</summary>
     internal static QrLoginStatus? MapStatus(string? status)
-        => status?.ToUpperInvariant() switch
+        => status?.ToLowerInvariant() switch
         {
-            "STARTING" => QrLoginStatus.Starting,
-            "PENDING" => QrLoginStatus.Pending,
-            "SCANNED" => QrLoginStatus.Scanned,
-            "CONNECTED" => QrLoginStatus.Connected,
-            "EXPIRED" => QrLoginStatus.Expired,
-            "DECLINED" => QrLoginStatus.Declined,
-            "FAILED" => QrLoginStatus.Failed,
-            "NOTFOUND" => QrLoginStatus.NotFound,
-            "CANCELLED" => QrLoginStatus.Cancelled,
-            "ACCOUNT_MISMATCH" => QrLoginStatus.AccountMismatch,
+            ConnectorCommandStatuses.Starting => QrLoginStatus.Starting,
+            ConnectorCommandStatuses.Pending => QrLoginStatus.Pending,
+            ConnectorCommandStatuses.Scanned => QrLoginStatus.Scanned,
+            ConnectorCommandStatuses.Connected => QrLoginStatus.Connected,
+            ConnectorCommandStatuses.Expired => QrLoginStatus.Expired,
+            ConnectorCommandStatuses.Declined => QrLoginStatus.Declined,
+            ConnectorCommandStatuses.Failed => QrLoginStatus.Failed,
+            ConnectorCommandStatuses.LoginNotFound => QrLoginStatus.NotFound,
+            ConnectorCommandStatuses.Cancelled => QrLoginStatus.Cancelled,
+            ConnectorCommandStatuses.AccountMismatch => QrLoginStatus.AccountMismatch,
             _ => null,
         };
 
@@ -364,9 +364,9 @@ internal sealed class OmnichannelEventRelay
 
         ConversationHistoryFetchOutcome outcome = status switch
         {
-            "loaded" => ConversationHistoryFetchOutcome.Loaded,
-            "exhausted" => ConversationHistoryFetchOutcome.Exhausted,
-            "throttled" => ConversationHistoryFetchOutcome.Throttled,
+            ConnectorCommandStatuses.Loaded => ConversationHistoryFetchOutcome.Loaded,
+            ConnectorCommandStatuses.Exhausted => ConversationHistoryFetchOutcome.Exhausted,
+            ConnectorCommandStatuses.Throttled => ConversationHistoryFetchOutcome.Throttled,
             _ => ConversationHistoryFetchOutcome.Failed,
         };
         await _accountEvents
@@ -394,8 +394,8 @@ internal sealed class OmnichannelEventRelay
 
         ChannelPollReadOutcome outcome = status switch
         {
-            "ok" => ChannelPollReadOutcome.Ok,
-            "throttled" => ChannelPollReadOutcome.Throttled,
+            ConnectorCommandStatuses.Ok => ChannelPollReadOutcome.Ok,
+            ConnectorCommandStatuses.Throttled => ChannelPollReadOutcome.Throttled,
             _ => ChannelPollReadOutcome.Failed,
         };
         await _accountEvents

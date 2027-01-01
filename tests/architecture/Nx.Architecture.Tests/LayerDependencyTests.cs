@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
@@ -442,6 +443,20 @@ public sealed partial class LayerDependencyTests
             }
 
             if (type.IsInterface || type.IsEnum || type.IsValueType)
+            {
+                continue;
+            }
+
+            // Generated JSON of the records two processes exchange through a table: metadata, no behaviour of its own.
+            if (type.IsSubclassOf(typeof(JsonSerializerContext)))
+            {
+                continue;
+            }
+
+            // A static class of constants only: words two processes exchange.
+            if (type is { IsAbstract: true, IsSealed: true }
+                && type.GetMembers(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                    .All(static member => member is FieldInfo { IsLiteral: true }))
             {
                 continue;
             }
