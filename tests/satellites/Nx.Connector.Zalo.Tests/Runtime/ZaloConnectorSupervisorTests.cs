@@ -27,6 +27,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 using Zalo.Net.Contracts;
 
@@ -351,8 +352,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         using (supervisor)
         {
             Assert.Null(supervisor.MarkerPump);
-            Assert.DoesNotContain(ZaloConnectorSupervisor.MarkerChannel, channels!);
-            await onNotification!(ZaloConnectorSupervisor.MarkerChannel, $"{_organization.Value}:{Guid.NewGuid()}:{_account}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+            Assert.DoesNotContain(NotificationChannels.Marker, channels!);
+            await onNotification!(NotificationChannels.Marker, $"{_organization.Value}:{Guid.NewGuid()}:{_account}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
         }
 
         _ = pushes.DidNotReceiveWithAnyArgs().ClaimDueMarkerPushesAsync(default, default, default, default);
@@ -372,7 +373,7 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
         (ZaloConnectorSupervisor supervisor, IReadOnlyList<string>? channels, Func<string, string, CancellationToken, Task>? onNotification) = await this.RunMarkerSupervisorAsync(flusher, puller).ConfigureAwait(true);
         using (supervisor)
         {
-            Assert.Contains(ZaloConnectorSupervisor.MarkerChannel, channels!);
+            Assert.Contains(NotificationChannels.Marker, channels!);
             Assert.NotNull(supervisor.MarkerPump);
 
             // Make the account managed through the regular sweep, then signal a managed and an unmanaged account.
@@ -384,8 +385,8 @@ public sealed class ZaloConnectorSupervisorTests : IDisposable, IAsyncLifetime
             pushes.ClearReceivedCalls();
             Guid stranger = Guid.CreateVersion7();
 
-            await onNotification!(ZaloConnectorSupervisor.MarkerChannel, $"{_organization.Value}:{Guid.NewGuid()}:{stranger}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
-            await onNotification(ZaloConnectorSupervisor.MarkerChannel, $"{_organization.Value}:{Guid.NewGuid()}:{_account}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+            await onNotification!(NotificationChannels.Marker, $"{_organization.Value}:{Guid.NewGuid()}:{stranger}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+            await onNotification(NotificationChannels.Marker, $"{_organization.Value}:{Guid.NewGuid()}:{_account}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
             await supervisor.MarkerPump!.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
         }
 

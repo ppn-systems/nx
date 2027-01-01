@@ -14,6 +14,7 @@ using Nx.Abstractions.Persistence.Push;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.FCM.Internal;
+using Nx.Infrastructure.Persistence;
 
 namespace Nx.FCM.Delivery;
 
@@ -24,7 +25,6 @@ namespace Nx.FCM.Delivery;
 /// </summary>
 internal sealed class PushWorker
 {
-    internal const string ChannelName = "nx_push";
     /// <summary>Upper bound of organizations delivered at the same time.</summary>
     internal const int MaxParallelOrganizations = 4;
 
@@ -105,7 +105,7 @@ internal sealed class PushWorker
 
         Task sweeper = this.SweepLoopAsync(stop.Token);
         Task listenTask = _listener.RunAsync(
-            [ChannelName],
+            [NotificationChannels.Push],
             (_, payload, _) =>
             {
                 // Payload is the organization id only.

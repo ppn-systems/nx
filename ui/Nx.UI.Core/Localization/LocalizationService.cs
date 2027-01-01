@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Resources;
 using System.Text.RegularExpressions;
 using Nx.UI.Core.Branding;
+using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 
 namespace Nx.UI.Core.Localization;
@@ -94,6 +95,9 @@ public sealed partial class LocalizationService : INotifyPropertyChanged
     /// <summary>Formats a localized template string by <paramref name="key"/> from <c>Strings.resx</c>.</summary>
     public string Format(string key, params object?[] args)
         => string.Format(this.ActiveCulture, this.Get(key), args);
+
+    /// <summary>The one text property that formats: the limits of one add. The others are written by the build.</summary>
+    public string AttachmentAddLimit => this.Format(nameof(this.AttachmentAddLimit), AttachmentBatch.MaxFiles, AttachmentBatch.MaxBytes / (1024 * 1024));
 
     /// <summary>Formats <paramref name="count"/> new messages pill label.</summary>
     public string FormatNewMessagesPill(int count)

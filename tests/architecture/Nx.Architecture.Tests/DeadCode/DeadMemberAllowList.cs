@@ -20,6 +20,13 @@ internal static class DeadMemberAllowList
             return true;
         }
 
+        // Keys made at run time, so that no code names the property the build writes for them: the colour names of the
+        // pipelines, by their place in the palette.
+        if (type.FullName == "Nx.UI.Core.Localization.LocalizationService")
+        {
+            return property.StartsWith("PipelineColor", StringComparison.Ordinal);
+        }
+
         // Every typed identifier has the same shape.
         if (space == "Nx.Domain.Identifiers")
         {

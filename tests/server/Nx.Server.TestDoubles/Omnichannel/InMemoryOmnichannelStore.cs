@@ -394,7 +394,7 @@ public sealed class InMemoryOmnichannelStore :
                 && c.Kind == ConnectorCommandKind.CheckProxy
                 && c.State is ConnectorCommandState.Pending or ConnectorCommandState.Running
                 && c.ExpiresAt > command.CreatedAt
-                && c.ResultJson?.Contains(marker, StringComparison.Ordinal) == true))
+                && c.PayloadJson?.Contains(marker, StringComparison.Ordinal) == true))
             {
                 return Task.FromResult(EgressProxyChange.Conflict);
             }
@@ -1739,7 +1739,7 @@ public sealed class InMemoryOmnichannelStore :
         {
             if (_commands.TryGetValue((organizationId, commandId), out ConnectorCommandRecord? command))
             {
-                _commands[(organizationId, commandId)] = command with { State = state, ResultJson = resultJson };
+                _commands[(organizationId, commandId)] = command with { State = state, PayloadJson = resultJson };
             }
         }
 

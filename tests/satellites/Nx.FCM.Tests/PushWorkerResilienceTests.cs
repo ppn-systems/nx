@@ -16,6 +16,7 @@ using Nx.Domain.Push;
 using Nx.FCM.Delivery;
 using Nx.FCM.Payload;
 using Nx.FCM.Providers;
+using Nx.Infrastructure.Persistence;
 using Xunit;
 
 namespace Nx.FCM.Tests;
@@ -590,7 +591,7 @@ public sealed class PushWorkerResilienceTests
 
         public async Task RunAsync(IReadOnlyList<string> channels, Func<string, string, CancellationToken, Task> onNotification, Func<CancellationToken, Task> onConnected, CancellationToken ct)
         {
-            await onNotification(PushWorker.ChannelName, _payload, ct).ConfigureAwait(false);
+            await onNotification(NotificationChannels.Push, _payload, ct).ConfigureAwait(false);
             await Task.Delay(Timeout.Infinite, ct).ConfigureAwait(false);
         }
     }

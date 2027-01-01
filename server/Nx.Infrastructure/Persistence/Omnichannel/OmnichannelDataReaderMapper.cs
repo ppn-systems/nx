@@ -227,7 +227,7 @@ internal static class OmnichannelDataReaderMapper
             Kind = (ConnectorCommandKind)reader.GetInt16(4),
             State = (ConnectorCommandState)reader.GetInt16(5),
             RequestedByMemberId = new MemberId(reader.GetGuid(6)),
-            ResultJson = reader.GetString(7),
+            PayloadJson = reader.GetString(7),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(8, ct).ConfigureAwait(false),
             UpdatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
             ExpiresAt = await reader.GetFieldValueAsync<DateTimeOffset>(10, ct).ConfigureAwait(false),

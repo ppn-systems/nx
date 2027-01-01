@@ -51,7 +51,7 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
             Add(first, (short)command.Kind);
             Add(first, (short)command.State);
             Add(first, command.RequestedByMemberId.Value);
-            Add(first, command.ResultJson);
+            Add(first, command.PayloadJson);
             Add(first, now);
             Add(first, command.ExpiresAt.ToUniversalTime());
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);

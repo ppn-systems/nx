@@ -28,6 +28,7 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Messaging;
+using Nx.Infrastructure.Persistence;
 using Nx.Satellites.Runtime.Hosting;
 using Xunit;
 using Zalo.Net.Contracts;
@@ -118,7 +119,7 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         Task run = this.StartListener();
         await this.StartRuntimesAsync().ConfigureAwait(true);
 
-        Task callback = _onNotification!(ZaloConnectorSupervisor.OutboundChannel, $"{_organization.Value}:{jobId}:{_accountA}", CancellationToken.None);
+        Task callback = _onNotification!(NotificationChannels.Outbound, $"{_organization.Value}:{jobId}:{_accountA}", CancellationToken.None);
         await callback.WaitAsync(s_wait).ConfigureAwait(true);
         await gate.Began.Task.WaitAsync(s_wait).ConfigureAwait(true);
         Assert.False(gate.Release.Task.IsCompleted);
@@ -140,10 +141,10 @@ public sealed class ZaloConnectorConcurrencyTests : IDisposable
         _ = _commandStore.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(new ConnectorCommandClaim([], 0));
         Task run = this.StartListener();
         await this.StartRuntimesAsync().ConfigureAwait(true);
-        await _onNotification!(ZaloConnectorSupervisor.OutboundChannel, $"{_organization.Value}:{Guid.NewGuid()}:{_accountA}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+        await _onNotification!(NotificationChannels.Outbound, $"{_organization.Value}:{Guid.NewGuid()}:{_accountA}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
         await gate.Began.Task.WaitAsync(s_wait).ConfigureAwait(true);
 
-        await _onNotification(ZaloConnectorSupervisor.CommandChannel, $"{_organization.Value}:{Guid.NewGuid()}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
+        await _onNotification(NotificationChannels.Command, $"{_organization.Value}:{Guid.NewGuid()}", CancellationToken.None).WaitAsync(s_wait).ConfigureAwait(true);
 
         Assert.False(gate.Release.Task.IsCompleted);
         _ = _commandStore.Received().ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>());

@@ -18,6 +18,7 @@ using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
@@ -295,7 +296,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             loginId,
             ConnectorCommandState.Running,
             Result(new ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null))).ConfigureAwait(true);
-        await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
+        await relay.OnNotificationAsync(NotificationChannels.CommandResult, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
         (OrganizationId qrOrganization, MemberId requester, QrLoginUpdate pending) = Assert.Single(_realtime.QrUpdates);
         Assert.Equal(organization, qrOrganization);
@@ -311,7 +312,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             loginId,
             ConnectorCommandState.Succeeded,
             Result(new ConnectorCommandResultPayload("connected", null, 0, connectedAccount, "Zalo CSKH", null))).ConfigureAwait(true);
-        await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
+        await relay.OnNotificationAsync(NotificationChannels.CommandResult, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(2, _realtime.QrUpdates.Count);
         QrLoginUpdate connected = _realtime.QrUpdates[1].Update;
@@ -322,7 +323,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
 
         // Cancel/disconnect/reconnect commands are never relayed as QR login updates.
         Guid cancelId = _stores is null ? Guid.Empty : (await this.CommandIdAsync(organization, ConnectorCommandKind.CancelLogin).ConfigureAwait(true));
-        await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{cancelId}", CancellationToken.None).ConfigureAwait(true);
+        await relay.OnNotificationAsync(NotificationChannels.CommandResult, $"{organization.Value}:{cancelId}", CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(2, _realtime.QrUpdates.Count);
     }
 
@@ -341,11 +342,11 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = Result(new ConnectorCommandResultPayload("pending", "QR", 1, null, null, null)),
+            PayloadJson = Result(new ConnectorCommandResultPayload("pending", "QR", 1, null, null, null)),
             ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(3),
         }).ConfigureAwait(true);
 
-        await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organizationB.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
+        await relay.OnNotificationAsync(NotificationChannels.CommandResult, $"{organizationB.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
         Assert.Empty(_realtime.QrUpdates);
     }
@@ -374,7 +375,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             loginId,
             ConnectorCommandState.Failed,
             "{\"status\":\"account_mismatch\",\"reason\":\"uid_mismatch\"}").ConfigureAwait(true);
-        await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
+        await relay.OnNotificationAsync(NotificationChannels.CommandResult, $"{organization.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
         (OrganizationId updateOrganization, MemberId requester, QrLoginUpdate update) = Assert.Single(_realtime.QrUpdates);
         Assert.Equal(organization, updateOrganization);
@@ -392,11 +393,11 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         AppendOutboundResult? reply = await _stores.OutboundMessages.AppendOutboundMessageAsync(organization, inbound.ConversationId, Guid.CreateVersion7(), MemberId.NewVersion7(), "trả lời", null, null, false, []).ConfigureAwait(true);
 
         await _stores.Accounts.SetChannelAccountStateAsync(organization, account, ChannelAccountState.Degraded, "listener_down").ConfigureAwait(true);
-        await relay.OnNotificationAsync(OmnichannelEventRelay.AccountChannel, $"{organization.Value}:{account}", CancellationToken.None).ConfigureAwait(true);
+        await relay.OnNotificationAsync(NotificationChannels.Account, $"{organization.Value}:{account}", CancellationToken.None).ConfigureAwait(true);
 
         await this.ExecAsync($"UPDATE omni_message SET delivery_state = 2 WHERE organization_id = '{organization.Value}' AND id = '{reply!.Value.MessageId}';").ConfigureAwait(true);
-        await relay.OnNotificationAsync(OmnichannelEventRelay.DeliveryChannel, $"{organization.Value}:{inbound.ConversationId}:{reply.Value.Seq}", CancellationToken.None).ConfigureAwait(true);
-        await relay.OnNotificationAsync(OmnichannelEventRelay.DeliveryChannel, $"{organization.Value}:{inbound.ConversationId}:{inbound.Seq}", CancellationToken.None).ConfigureAwait(true);
+        await relay.OnNotificationAsync(NotificationChannels.Delivery, $"{organization.Value}:{inbound.ConversationId}:{reply.Value.Seq}", CancellationToken.None).ConfigureAwait(true);
+        await relay.OnNotificationAsync(NotificationChannels.Delivery, $"{organization.Value}:{inbound.ConversationId}:{inbound.Seq}", CancellationToken.None).ConfigureAwait(true);
 
         (OrganizationId accountOrganization, ChannelAccountRecord changed) = Assert.Single(_realtime.Accounts);
         Assert.Equal(organization, accountOrganization);
@@ -441,7 +442,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
     private static string Result(ConnectorCommandResultPayload payload)
-        => JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload);
+        => JsonSerializer.Serialize(payload, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload);
 
     private static InboundMessageInput InboundInput(Guid account, string thread, string providerMessageId, string body)
         => new()
@@ -871,10 +872,10 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 loginId,
                 ConnectorCommandState.Running,
                 JsonSerializer.Serialize(
-                    new Nx.Infrastructure.Omnichannel.ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
-                    OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
+                    new ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
+                    ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
             OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), _notifiers!.Conversations, _notifiers.ChannelAccounts, _markers!, Substitute.For<IInboxStore>(), _notifiers.Contacts, NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
-            await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{_organizationA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
+            await relay.OnNotificationAsync(NotificationChannels.CommandResult, $"{_organizationA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 
             QrLoginUpdatedEvent received = await ownerEvent.Task.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(true);
             Assert.Equal(loginId, received.LoginId);
@@ -1500,7 +1501,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     private Task RelayAccountChangeAsync()
     {
         OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), _notifiers!.Conversations, _notifiers.ChannelAccounts, _markers!, Substitute.For<IInboxStore>(), _notifiers.Contacts, NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
-        return relay.OnNotificationAsync(OmnichannelEventRelay.AccountChannel, $"{_organizationA.Value}:{_accountId}", CancellationToken.None);
+        return relay.OnNotificationAsync(NotificationChannels.Account, $"{_organizationA.Value}:{_accountId}", CancellationToken.None);
     }
 
     private sealed record AccountSeen(ChannelAccountState State, string StateReason, long LastConnectedAtUnixMs, Guid ManagerMemberId = default)

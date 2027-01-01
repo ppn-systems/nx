@@ -763,7 +763,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
             Kind = ConnectorCommandKind.BeginLogin,
             State = ConnectorCommandState.Running,
             RequestedByMemberId = MemberId.NewVersion7(),
-            ResultJson = proxyId is { } id ? "{\"tosWarningVersion\":2,\"proxyId\":\"" + id.ToString("D") + "\"}" : "{\"tosWarningVersion\":2}",
+            PayloadJson = proxyId is { } id ? "{\"tosWarningVersion\":2,\"proxyId\":\"" + id.ToString("D") + "\"}" : "{\"tosWarningVersion\":2}",
             CreatedAt = _time.GetUtcNow(),
             ExpiresAt = _time.GetUtcNow().AddMinutes(5),
         };

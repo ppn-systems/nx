@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Commands;
@@ -249,7 +250,7 @@ public sealed class ZaloPollTests
             _organization,
             _account,
             ConnectorCommandKind.ReadConversationPoll,
-            JsonSerializer.Serialize(new PollReadRequest(PollId, Guid.CreateVersion7(), 7), OmnichannelPayloadJsonContext.Default.PollReadRequest),
+            JsonSerializer.Serialize(new PollReadRequest(PollId, Guid.CreateVersion7(), 7), ConnectorCommandJsonContext.Default.PollReadRequest),
             _time.GetUtcNow().AddSeconds(60));
 
     private (ConnectorCommandState State, string Status) Written()

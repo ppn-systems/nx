@@ -164,7 +164,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
                 (short)command.Kind,
                 (short)command.State,
                 command.RequestedByMemberId.Value,
-                command.ResultJson,
+                command.PayloadJson,
                 now,
                 command.ExpiresAt.ToUniversalTime()))
             {

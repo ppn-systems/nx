@@ -70,9 +70,12 @@ public sealed class DeadMemberGuardTests
     [InlineData(typeof(Domain.Identifiers.RoleId), "IsEmpty", true)]
     [InlineData(typeof(Domain.Identifiers.RoleId), "Value", false)]
     [InlineData(typeof(Abstractions.Context.RequestContext), "DeviceId", true)]
+    [InlineData(typeof(UI.Core.Localization.LocalizationService), "PipelineColor0", true)]
+    [InlineData(typeof(UI.Core.Localization.LocalizationService), "WindowTitle", false)]
     public void AllowList_RulesCoverOnlyWhatTheyName(Type type, string property, bool allowed)
     {
         ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(property);
 
         Assert.Equal(allowed, DeadMemberAllowList.AllowsByRule(type, property));
     }

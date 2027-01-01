@@ -1,0 +1,43 @@
+<Project>
+    <!-- One property of LocalizationService for each key of Resources/Strings.resx, so that a text is written in the two
+         language files only. A key whose property does more than read its text is written by hand in
+         Localization/LocalizationService.cs and removed below. -->
+    <!-- The compiled bindings of the XAML need the properties, so this runs before the compiler, also at design time.
+         $(IntermediateOutputPath) is set only after the project file, so no property outside a target can hold it. -->
+    <Target Name="GenerateLocalizationStrings"
+            BeforeTargets="CoreCompile;GenerateMSBuildEditorConfigFileShouldRun"
+            Inputs="$(MSBuildThisFileDirectory)Resources\Strings.resx;$(MSBuildThisFileFullPath)"
+            Outputs="$(IntermediateOutputPath)LocalizationStrings.g.cs">
+        <XmlPeek XmlInputPath="$(MSBuildThisFileDirectory)Resources\Strings.resx" Query="/root/data/@name">
+            <Output TaskParameter="Result" ItemName="_LocalizationKey" />
+        </XmlPeek>
+        <ItemGroup>
+            <_LocalizationKey Remove="AttachmentAddLimit" />
+            <_LocalizationLine Include="// &lt;auto-generated/&gt;" />
+            <_LocalizationLine Include="#pragma warning disable CS1591" />
+            <_LocalizationLine Include="namespace Nx.UI.Core.Localization%3B" />
+            <_LocalizationLine Include="public sealed partial class LocalizationService" />
+            <_LocalizationLine Include="{" />
+            <_LocalizationLine Include="@(_LocalizationKey->'    public string %(Identity) => this.Get(nameof(this.%(Identity)))%3B')" />
+            <_LocalizationLine Include="}" />
+        </ItemGroup>
+        <MakeDir Directories="$(IntermediateOutputPath)" />
+        <WriteLinesToFile File="$(IntermediateOutputPath)LocalizationStrings.g.cs"
+                          Lines="@(_LocalizationLine)"
+                          Overwrite="true"
+                          WriteOnlyWhenDifferent="true"
+                          Encoding="UTF-8" />
+    </Target>
+
+    <!-- Apart from the target above, which is skipped while the file is up to date. -->
+    <Target Name="IncludeLocalizationStrings"
+            AfterTargets="GenerateLocalizationStrings"
+            BeforeTargets="CoreCompile;GenerateMSBuildEditorConfigFileShouldRun"
+            DependsOnTargets="GenerateLocalizationStrings">
+        <ItemGroup>
+            <Compile Remove="$(IntermediateOutputPath)LocalizationStrings.g.cs" />
+            <Compile Include="$(IntermediateOutputPath)LocalizationStrings.g.cs" />
+            <FileWrites Include="$(IntermediateOutputPath)LocalizationStrings.g.cs" />
+        </ItemGroup>
+    </Target>
+</Project>
