@@ -25,6 +25,7 @@ using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
 using Zalo.Net.Endpoints;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Outbound;
 
@@ -208,7 +209,7 @@ public sealed class ZaloMessageActionTests : IDisposable
     private async Task<ConnectorCommandRecord> RunAsync(ConnectorCommandKind kind, string json, int ttlSeconds = 60)
     {
         ConnectorCommandRecord command = this.Command(kind, json, _time.GetUtcNow().AddSeconds(ttlSeconds));
-        ZaloCommandProcessor processor = this.Processor(command);
+        ConnectorCommandPump processor = this.Processor(command);
         await processor.ProcessOrganizationAsync(_organization, default).ConfigureAwait(true);
         await processor.WhenIdleAsync().ConfigureAwait(true);
         return command;
@@ -287,10 +288,10 @@ public sealed class ZaloMessageActionTests : IDisposable
     private ConnectorCommandRecord Command(ConnectorCommandKind kind, string json, DateTimeOffset expiresAt)
         => TestData.Command(_organization, _account, kind, json, expiresAt);
 
-    private ZaloCommandProcessor Processor(params ConnectorCommandRecord[] commands)
+    private ConnectorCommandPump Processor(params ConnectorCommandRecord[] commands)
     {
         _ = _commands.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>()).Returns(new ConnectorCommandClaim(commands, 0));
-        return new ZaloCommandProcessor(
+        return TestCommands.Pump(
             _accounts,
             _commands,
             _states,

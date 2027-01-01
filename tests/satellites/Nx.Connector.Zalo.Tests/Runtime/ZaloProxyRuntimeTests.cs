@@ -31,6 +31,7 @@ using Nx.Satellites.TestDoubles;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 
@@ -790,7 +791,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
         ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
-        ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
+        ConnectorCommandPump processor = TestCommands.Pump(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
         if (outbound is null)
         {
             _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([]);

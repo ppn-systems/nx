@@ -91,16 +91,4 @@ internal sealed class ZaloCommandResultWriter
     // The result row keeps only a code; the operator needs to know what failed.
     public void ReportProviderFailure(ConnectorCommandRecord command, Exception failure)
         => _logger.CommandProviderFailed(ErrorDescription.Of(failure), command.Id);
-
-    public async Task TryFinishAsync(ConnectorCommandRecord command, ConnectorCommandState state, ConnectorCommandResultPayload result)
-    {
-        try
-        {
-            await this.FinishAsync(command, state, result).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger.CommandCrashed(ErrorDescription.Of(ex), command.Id);
-        }
-    }
 }

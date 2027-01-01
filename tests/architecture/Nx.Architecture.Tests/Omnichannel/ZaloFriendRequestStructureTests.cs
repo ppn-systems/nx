@@ -56,8 +56,8 @@ public sealed partial class ZaloFriendRequestStructureTests
             }
 
             // Outside the two call sites above, neither the provider call nor the handler's answer is started by anything but
-            // the command processor: no inbound, runtime or timer code.
-            if (relative != "Commands/ZaloCommandProcessor.cs" && !s_answerCallSites.Contains(relative))
+            // the command router: no inbound, runtime or timer code.
+            if (relative != "Commands/ZaloCommandRouter.cs" && !s_answerCallSites.Contains(relative))
             {
                 Assert.False(AnswerStart().IsMatch(text), relative + " starts an answer to a friend request");
             }

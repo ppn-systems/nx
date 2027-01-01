@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
-using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Contracts.Omnichannel;
@@ -18,6 +17,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Infrastructure.Persistence;
 using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Commands;
 using Nx.Satellites.Runtime.Hosting;
 
 namespace Nx.Connector.Zalo.Runtime;
@@ -32,7 +32,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly IChannelRegistryStore _channelRegistry;
     private readonly IPostgresNotificationListener _listener;
     private readonly ZaloRuntimeRegistry _registry;
-    private readonly ZaloCommandProcessor _commands;
+    private readonly ConnectorCommandPump _commands;
     private readonly ZaloOutboundDelivery _sender;
     private readonly IZaloUidLeases _leases;
     private readonly IEgressProxyStore? _proxies;
@@ -51,7 +51,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         IChannelRegistryStore channelRegistry,
         IPostgresNotificationListener listener,
         ZaloRuntimeRegistry registry,
-        ZaloCommandProcessor commands,
+        ConnectorCommandPump commands,
         ZaloOutboundDelivery sender,
         IZaloUidLeases leases,
         TimeSpan sweepInterval,

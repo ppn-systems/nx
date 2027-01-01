@@ -62,9 +62,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5220, Level = LogLevel.Information, Message = "Runtime of account {ChannelAccountId} ended and was removed; its lease was released.")]
     public static partial void RuntimeRemoved(this ILogger logger, Guid channelAccountId);
 
-    [LoggerMessage(EventId = 5227, Level = LogLevel.Information, Message = "Expired {Count} stale Zalo connector commands of an organization.")]
-    public static partial void CommandsExpired(this ILogger logger, int count);
-
     [LoggerMessage(EventId = 5232, Level = LogLevel.Warning, Message = "Notification listener failed ({ErrorType}); it reconnects with backoff.")]
     public static partial void ListenerFailed(this ILogger logger, string errorType);
 

@@ -27,6 +27,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
+using Nx.Satellites.Runtime.Commands;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
@@ -167,7 +168,7 @@ public sealed class ZaloFriendInviteTests : IDisposable
             .Returns(new ConnectorCommandClaim([accept, decline], 0));
         ZaloHistoryCommandHandler history = new(
             _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
-        ZaloCommandProcessor pump = new(
+        ConnectorCommandPump pump = TestCommands.Pump(
             Substitute.For<IChannelAccountStore>(), _commands, Substitute.For<IChannelMessageStateStore>(), Substitute.For<IZaloClientFactory>(), _api, _protector, Substitute.For<IZaloRuntimeController>(), _time, NullLogger.Instance, history, _sessions, friends: _friends, invites: _invites);
 
         await pump.ProcessOrganizationAsync(_organization, CancellationToken.None);
