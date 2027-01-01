@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Runtime;
@@ -18,7 +19,6 @@ using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Outbound;
 using Nx.Satellites.TestDoubles;
 using Xunit;
@@ -247,6 +247,6 @@ public sealed class ZaloSignInReasonTests : IDisposable
             },
             stop).ConfigureAwait(false);
 
-        return JsonSerializer.Deserialize(_json, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)!.Reason;
+        return JsonSerializer.Deserialize(_json, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)!.Reason;
     }
 }

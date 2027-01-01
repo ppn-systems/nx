@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Polls;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Application.Omnichannel;
@@ -70,6 +71,8 @@ public sealed class ChannelPollServiceTests
         Assert.Equal(_time.GetUtcNow() + ChannelPollService.CommandLifetime, command.ExpiresAt);
         using JsonDocument json = JsonDocument.Parse(command.ResultJson);
         Assert.Equal(["providerPollId", "conversationId", "seq"], json.RootElement.EnumerateObject().Select(static p => p.Name));
+        PollReadRequest request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.PollReadRequest)!;
+        Assert.Equal(new PollReadRequest(message.Poll!.ProviderPollId, message.ConversationId, message.Seq), request);
     }
 
     [Theory]

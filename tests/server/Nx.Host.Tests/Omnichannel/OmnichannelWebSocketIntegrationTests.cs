@@ -18,6 +18,7 @@ using Nalix.Codec.Security.Hashing;
 using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
@@ -440,7 +441,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
             OmnichannelPayloadJsonContext.Default.InboundEventPayload);
 
     private static string Result(ConnectorCommandResultPayload payload)
-        => JsonSerializer.Serialize(payload, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload);
+        => JsonSerializer.Serialize(payload, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload);
 
     private static InboundMessageInput InboundInput(Guid account, string thread, string providerMessageId, string body)
         => new()
@@ -871,8 +872,8 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
                 loginId,
                 ConnectorCommandState.Running,
                 JsonSerializer.Serialize(
-                    new Nx.Infrastructure.Omnichannel.ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
-                    OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
+                    new ConnectorCommandResultPayload("pending", "QRBASE64", 1_800_000_000_000, null, null, null),
+                    ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)).ConfigureAwait(true);
             OmnichannelEventRelay relay = new(_omniStore, _omniStore, _omniStore, new NoopListener(), _notifiers!.Conversations, _notifiers.ChannelAccounts, _markers!, Substitute.For<IInboxStore>(), _notifiers.Contacts, NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
             await relay.OnNotificationAsync(OmnichannelEventRelay.CommandResultChannel, $"{_organizationA.Value}:{loginId}", CancellationToken.None).ConfigureAwait(true);
 

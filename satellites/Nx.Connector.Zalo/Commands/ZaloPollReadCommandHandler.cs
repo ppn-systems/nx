@@ -10,6 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Inbound;
@@ -17,7 +18,6 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Polls;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
@@ -88,7 +88,7 @@ internal sealed class ZaloPollReadCommandHandler
             return;
         }
 
-        PollReadRequest? request = ParseRequest(command.ResultJson);
+        PollReadRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.PollReadRequest);
         if (request is not { ProviderPollId: > 0, Seq: > 0 }
             || request.ConversationId == Guid.Empty
             || command.ChannelAccountId is not { } accountId)
@@ -257,18 +257,6 @@ internal sealed class ZaloPollReadCommandHandler
 
         long milliseconds = value < FirstMillisecondTime ? value * 1000 : value;
         return milliseconds <= LastMillisecondTime ? DateTimeOffset.FromUnixTimeMilliseconds(milliseconds) : null;
-    }
-
-    private static PollReadRequest? ParseRequest(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.PollReadRequest);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
     }
 
     private Task FinishAsync(ConnectorCommandRecord command, ConnectorCommandState state, string status, string? reason)

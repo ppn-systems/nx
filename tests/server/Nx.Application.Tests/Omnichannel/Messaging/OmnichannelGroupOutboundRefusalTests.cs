@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
@@ -29,7 +30,6 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -187,7 +187,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Recall, command.Kind);
-        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         Assert.NotNull(request);
         Assert.Equal(ChannelConversationKind.Group, request.Kind);
         Assert.Equal("thread-" + s_groupId.ToString("N"), request.ThreadId);
@@ -237,7 +237,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
         Assert.Equal(OpStatus.Ok, await service.RecallMessageAsync(Handle(s_agent), s_directId, sent.Id).ConfigureAwait(true));
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
-        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         Assert.Equal(ChannelConversationKind.Direct, request?.Kind);
         Assert.Contains("\"kind\":0", command.ResultJson, StringComparison.Ordinal);
     }
@@ -252,7 +252,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Seen, command.Kind);
-        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         Assert.NotNull(request);
         Assert.Equal(ChannelConversationKind.Group, request.Kind);
         Assert.Equal("thread-" + s_groupId.ToString("N"), request.ThreadId);
@@ -286,7 +286,7 @@ public sealed class OmnichannelGroupOutboundRefusalTests
 
         ConnectorCommandRecord command = Assert.Single(_store.Commands);
         Assert.Equal(ConnectorCommandKind.Seen, command.Kind);
-        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
+        ThreadActionRequest? request = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         Assert.Equal(ChannelConversationKind.Direct, request?.Kind);
     }
 

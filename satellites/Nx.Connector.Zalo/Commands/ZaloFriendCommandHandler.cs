@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Internal;
@@ -16,7 +17,6 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
@@ -91,18 +91,6 @@ internal sealed class ZaloFriendCommandHandler
     /// <summary>Declines one received friend request: one provider call, never repeated.</summary>
     public Task DeclineAsync(ConnectorCommandRecord command, CancellationToken ct) => this.RunAsync(command, FriendCommandMode.Decline, ct);
 
-    private static FriendCommandRequest? ParseRequest(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.FriendCommandRequest);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
     private async Task RunAsync(ConnectorCommandRecord command, FriendCommandMode mode, CancellationToken ct)
     {
         if (command.ChannelAccountId is not { } account)
@@ -142,7 +130,7 @@ internal sealed class ZaloFriendCommandHandler
             return;
         }
 
-        FriendCommandRequest? request = ParseRequest(command.ResultJson);
+        FriendCommandRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.FriendCommandRequest);
         bool valid = request is not null
             && command.ChannelAccountId is not null
             && (mode == FriendCommandMode.Find ? !string.IsNullOrEmpty(request.Phone) : !string.IsNullOrEmpty(request.ProviderUserId));
@@ -310,7 +298,7 @@ internal sealed class ZaloFriendCommandHandler
             return;
         }
 
-        FriendCommandRequest? request = ParseRequest(command.ResultJson);
+        FriendCommandRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.FriendCommandRequest);
         ChannelFriendRequestRecord? row = await _friends.GetAsync(command.OrganizationId, command.Id, ct).ConfigureAwait(false);
         if (string.IsNullOrEmpty(request?.ProviderUserId)
             || row is null
@@ -560,7 +548,7 @@ internal sealed class ZaloFriendCommandHandler
                 command.OrganizationId,
                 command.Id,
                 state,
-                JsonSerializer.Serialize(result, OmnichannelPayloadJsonContext.Default.FriendCommandResultPayload),
+                JsonSerializer.Serialize(result, ConnectorCommandJsonContext.Default.FriendCommandResultPayload),
                 write),
             _time,
             stop);

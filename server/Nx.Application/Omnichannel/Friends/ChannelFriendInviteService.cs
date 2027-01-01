@@ -2,13 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.IO;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Friends;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
@@ -192,7 +191,9 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
                     Kind = accept ? ConnectorCommandKind.AcceptFriendRequest : ConnectorCommandKind.DeclineFriendRequest,
                     State = ConnectorCommandState.Pending,
                     RequestedByMemberId = context.MemberId,
-                    ResultJson = BuildRequestJson(conversation.ProviderThreadId),
+                    ResultJson = JsonSerializer.Serialize(
+                        new FriendCommandRequest(ProviderUserId: conversation.ProviderThreadId),
+                        ConnectorCommandJsonContext.Default.FriendCommandRequest),
                     ExpiresAt = now + ChannelFriendRequestPolicy.CommandLifetime,
                 },
                 Audit(
@@ -235,19 +236,6 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
             },
             ChannelFriendRequestRefusal.None,
             reservation.Invite);
-
-    private static string BuildRequestJson(string providerUserId)
-    {
-        using MemoryStream buffer = new();
-        using (Utf8JsonWriter writer = new(buffer))
-        {
-            writer.WriteStartObject();
-            writer.WriteString("providerUserId", providerUserId);
-            writer.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
-    }
 
     private static AuditLogEntry Audit(
         RequestContext context,

@@ -2,10 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Polls;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Polls;
@@ -153,6 +155,42 @@ public sealed class ChannelPollActionServiceTests
         Assert.Equal(OpStatus.Stale, result.Status);
         Assert.NotNull(result.Poll);
         Assert.Empty(_store.Commands);
+    }
+
+    // The text the connector reads, as it was written before: a zero, a false and an empty list are written.
+    [Fact]
+    public async Task AVoteAnEndAndACreate_AreWrittenAsTheConnectorReadsThem()
+    {
+        ChannelPollActionService service = await this.CreateAsync().ConfigureAwait(true);
+        ChannelMessageRecord voted = this.Seed();
+        ChannelMessageRecord ended = this.Seed(createdBy: s_agent.Value);
+        string conversation = _conversation.ToString("D");
+
+        _ = await service.VoteAsync(Context(), Guid.CreateVersion7(), _conversation, voted.Id, 0, [1], default).ConfigureAwait(true);
+        Assert.Equal(
+            $"{{\"conversationId\":\"{conversation}\",\"providerPollId\":5550001,\"seq\":{voted.Seq},\"optionIds\":[1,2],\"chosen\":[false,false],\"wish\":[2]}}",
+            _store.Commands[^1].ResultJson);
+        PollChoiceRequest vote = JsonSerializer.Deserialize(_store.Commands[^1].ResultJson, ConnectorCommandJsonContext.Default.PollChoiceRequest)!;
+        Assert.Equal((_conversation, 5_550_001L, voted.Seq), (vote.ConversationId, vote.ProviderPollId, vote.Seq));
+        Assert.Equal([2L], vote.Wish);
+        Assert.True(await _actions!.FinishAsync(s_organization, _store.Commands[^1].Id, ChannelPollActionStatus.Done, null, _time.GetUtcNow()).ConfigureAwait(true));
+
+        _time.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(OpStatus.Ok, await service.EndAsync(Context(), Guid.CreateVersion7(), _conversation, ended.Id, default).ConfigureAwait(true));
+        Assert.Equal(ConnectorCommandKind.EndConversationPoll, _store.Commands[^1].Kind);
+        Assert.Equal(
+            $"{{\"conversationId\":\"{conversation}\",\"providerPollId\":5550001,\"seq\":{ended.Seq},\"optionIds\":[],\"chosen\":[],\"wish\":[]}}",
+            _store.Commands[^1].ResultJson);
+        Assert.True(await _actions.FinishAsync(s_organization, _store.Commands[^1].Id, ChannelPollActionStatus.Done, null, _time.GetUtcNow()).ConfigureAwait(true));
+
+        _time.Advance(TimeSpan.FromMinutes(5));
+        Assert.Equal(OpStatus.Ok, await service.CreateAsync(Context(), Guid.CreateVersion7(), _conversation, "Lunch?", ["A", "B"], false, false, default).ConfigureAwait(true));
+        PollCreateRequest create = JsonSerializer.Deserialize(_store.Commands[^1].ResultJson, ConnectorCommandJsonContext.Default.PollCreateRequest)!;
+        Assert.Equal(
+            $"{{\"conversationId\":\"{conversation}\",\"threadId\":\"{create.ThreadId}\",\"question\":\"Lunch?\",\"options\":[\"A\",\"B\"],\"multiple\":false,\"anonymous\":false}}",
+            _store.Commands[^1].ResultJson);
+        Assert.False(string.IsNullOrEmpty(create.ThreadId));
+        Assert.Equal(["A", "B"], create.Options);
     }
 
     [Fact]

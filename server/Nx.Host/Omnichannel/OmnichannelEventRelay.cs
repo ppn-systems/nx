@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Persistence;
@@ -29,7 +30,6 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Polls;
-using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Host.Omnichannel;
 
@@ -315,7 +315,7 @@ internal sealed class OmnichannelEventRelay
         ConnectorCommandResultPayload? result;
         try
         {
-            result = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload);
+            result = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload);
         }
         catch (JsonException)
         {
@@ -355,7 +355,7 @@ internal sealed class OmnichannelEventRelay
         string? status = null;
         try
         {
-            status = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)?.Status;
+            status = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)?.Status;
         }
         catch (JsonException)
         {
@@ -385,7 +385,7 @@ internal sealed class OmnichannelEventRelay
         string? status = null;
         try
         {
-            status = JsonSerializer.Deserialize(command.ResultJson, OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload)?.Status;
+            status = JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload)?.Status;
         }
         catch (JsonException)
         {

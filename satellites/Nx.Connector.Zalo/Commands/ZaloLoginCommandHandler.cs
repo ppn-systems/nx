@@ -8,6 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
@@ -18,7 +19,6 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
@@ -222,7 +222,9 @@ internal sealed class ZaloLoginCommandHandler
         }
         else
         {
-            chosen = proxyId = ZaloProxyCheckCommandHandler.ReadProxyId(command.ResultJson);
+            // A request that cannot be read is not known to name no proxy.
+            chosen = proxyId = (ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.BeginLoginRequest)
+                ?? throw new ZaloProxyUnavailableException()).ProxyId;
         }
 
         if (proxyId is not { } id)

@@ -4,12 +4,12 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Infrastructure.Omnichannel;
 
 namespace Nx.Connector.Zalo.Commands;
 

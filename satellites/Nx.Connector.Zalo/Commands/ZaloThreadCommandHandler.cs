@@ -3,9 +3,9 @@
 
 using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
@@ -14,7 +14,6 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
@@ -61,7 +60,7 @@ internal sealed class ZaloThreadCommandHandler
             return;
         }
 
-        ThreadActionRequest? request = ParseRequest(command.ResultJson);
+        ThreadActionRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         ZaloSession? session = command.ChannelAccountId is { } accountId ? _sessions?.GetSession(accountId) : null;
         if (request is null || string.IsNullOrEmpty(request.ThreadId) || string.IsNullOrEmpty(request.MsgId))
         {
@@ -129,7 +128,7 @@ internal sealed class ZaloThreadCommandHandler
             return;
         }
 
-        ThreadActionRequest? request = ParseRequest(command.ResultJson);
+        ThreadActionRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.ThreadActionRequest);
         if (request is null || string.IsNullOrEmpty(request.ThreadId) || string.IsNullOrEmpty(request.MsgId) || string.IsNullOrEmpty(request.CliMsgId))
         {
             await _results.FinishAsync(command, ConnectorCommandState.Failed, new ConnectorCommandResultPayload("failed", null, 0, null, null, "invalid_request")).ConfigureAwait(false);
@@ -207,18 +206,6 @@ internal sealed class ZaloThreadCommandHandler
         catch (Exception ex)
         {
             _results.ReportUnrecorded(command, ex);
-        }
-    }
-
-    private static ThreadActionRequest? ParseRequest(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.ThreadActionRequest);
-        }
-        catch (JsonException)
-        {
-            return null;
         }
     }
 }

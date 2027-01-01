@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Internal;
@@ -18,7 +19,6 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Polls;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime;
 using Nx.Satellites.Runtime.Hosting;
 using Nx.Satellites.Runtime.Outbound;
@@ -107,8 +107,10 @@ internal sealed class ZaloPollActionCommandHandler
             return;
         }
 
-        PollActionRequest? request = ParseRequest(command.ResultJson);
-        if (request is null || !IsComplete(command.Kind, request) || command.ChannelAccountId is not { } accountId)
+        bool creates = command.Kind == ConnectorCommandKind.CreateConversationPoll;
+        PollCreateRequest? create = creates ? ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.PollCreateRequest) : null;
+        PollChoiceRequest? choice = creates ? null : ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.PollChoiceRequest);
+        if (!(IsComplete(create) || IsComplete(choice)) || command.ChannelAccountId is not { } accountId)
         {
             await this.FinishAsync(command, ChannelPollActionStatus.NotStarted, null, ct).ConfigureAwait(false);
             return;
@@ -132,18 +134,20 @@ internal sealed class ZaloPollActionCommandHandler
 
             // Nothing was asked of Zalo yet: after a stop the command goes back to pending.
             ct.ThrowIfCancellationRequested();
-            Act act = new(command, row, request, accountId, session, turn);
+            if (create is not null)
+            {
+                await this.CreateAsync(new Act(command, row, accountId, session, turn), create, ct).ConfigureAwait(false);
+                return;
+            }
+
+            ChoiceAct act = new(command, row, choice!, accountId, session, turn);
             if (command.Kind == ConnectorCommandKind.VoteConversationPoll)
             {
                 await this.VoteAsync(act, ct).ConfigureAwait(false);
             }
-            else if (command.Kind == ConnectorCommandKind.EndConversationPoll)
-            {
-                await this.EndAsync(act, ct).ConfigureAwait(false);
-            }
             else
             {
-                await this.CreateAsync(act, ct).ConfigureAwait(false);
+                await this.EndAsync(act, ct).ConfigureAwait(false);
             }
         }
         finally
@@ -152,7 +156,7 @@ internal sealed class ZaloPollActionCommandHandler
         }
     }
 
-    private async Task VoteAsync(Act act, CancellationToken ct)
+    private async Task VoteAsync(ChoiceAct act, CancellationToken ct)
     {
         ChannelPollSnapshot? before = await this.ReadFirstAsync(act, ct).ConfigureAwait(false);
         if (before is null)
@@ -212,7 +216,7 @@ internal sealed class ZaloPollActionCommandHandler
         await this.FinishAsync(act.Command, holds ? ChannelPollActionStatus.Done : ChannelPollActionStatus.Unknown, null, ct).ConfigureAwait(false);
     }
 
-    private async Task EndAsync(Act act, CancellationToken ct)
+    private async Task EndAsync(ChoiceAct act, CancellationToken ct)
     {
         ChannelPollSnapshot? before = await this.ReadFirstAsync(act, ct).ConfigureAwait(false);
         if (before is null)
@@ -259,7 +263,7 @@ internal sealed class ZaloPollActionCommandHandler
             .ConfigureAwait(false);
     }
 
-    private async Task CreateAsync(Act act, CancellationToken ct)
+    private async Task CreateAsync(Act act, PollCreateRequest request, CancellationToken ct)
     {
         if (!await this.MarkStartedAsync(act, ct).ConfigureAwait(false))
         {
@@ -268,15 +272,15 @@ internal sealed class ZaloPollActionCommandHandler
 
         // Every option is passed: the package's own defaults would let members add options.
         ZaloPollCreateOptions options = new(
-            act.Request.Question!,
-            [.. act.Request.Options],
+            request.Question!,
+            [.. request.Options],
             ExpiredTime: 0,
-            AllowMultiChoices: act.Request.Multiple,
+            AllowMultiChoices: request.Multiple,
             AllowAddNewOption: false,
             HideVotePreview: false,
-            IsAnonymous: act.Request.Anonymous);
+            IsAnonymous: request.Anonymous);
         (ZaloPollDetail? answer, ChannelPollActionStatus? failed) = await this
-            .CallOnceAsync(act, call => _api.CreatePollAsync(act.Session, act.Request.ThreadId!, options, call), ct)
+            .CallOnceAsync(act, call => _api.CreatePollAsync(act.Session, request.ThreadId!, options, call), ct)
             .ConfigureAwait(false);
 
         // The card of the new poll comes from the group, never from this answer.
@@ -285,7 +289,7 @@ internal sealed class ZaloPollActionCommandHandler
     }
 
     // The read before a vote or an end. Null once the command was ended here: nothing left that changes anything.
-    private async Task<ChannelPollSnapshot?> ReadFirstAsync(Act act, CancellationToken ct)
+    private async Task<ChannelPollSnapshot?> ReadFirstAsync(ChoiceAct act, CancellationToken ct)
     {
         act.Turn.NextStart = _time.GetUtcNow() + ZaloPollReadCommandHandler.MinCallSpacing;
         ZaloPollDetail detail;
@@ -319,7 +323,7 @@ internal sealed class ZaloPollActionCommandHandler
 
     // The read after an act. Whatever happens here leaves the outcome as it was.
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "After an act nothing may escape: an unreadable answer only leaves the outcome unknown.")]
-    private async Task<ChannelPollSnapshot?> ReadAgainAsync(Act act, CancellationToken ct)
+    private async Task<ChannelPollSnapshot?> ReadAgainAsync(ChoiceAct act, CancellationToken ct)
     {
         if (ct.IsCancellationRequested || _time.GetUtcNow() > this.LatestStart(act.Command))
         {
@@ -410,11 +414,11 @@ internal sealed class ZaloPollActionCommandHandler
         return false;
     }
 
-    private ChannelPollSnapshot? Snapshot(Act act, ZaloPollDetail? detail)
+    private ChannelPollSnapshot? Snapshot(ChoiceAct act, ZaloPollDetail? detail)
         => ZaloPollReadCommandHandler.ToSnapshot(detail, act.Request.ProviderPollId, act.Session.Uid, _time.GetUtcNow());
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A lost write of what a read said must not change the outcome of the act.")]
-    private async Task StoreAsync(Act act, ChannelPollSnapshot snapshot, CancellationToken ct)
+    private async Task StoreAsync(ChoiceAct act, ChannelPollSnapshot snapshot, CancellationToken ct)
     {
         try
         {
@@ -473,14 +477,18 @@ internal sealed class ZaloPollActionCommandHandler
     // A call has to end before the command expires, so it may not start later than one call limit before that.
     private DateTimeOffset LatestStart(ConnectorCommandRecord command) => command.ExpiresAt - _callTimeout;
 
-    private static bool IsComplete(ConnectorCommandKind kind, PollActionRequest request)
-        => request.ConversationId != Guid.Empty
-            && (kind == ConnectorCommandKind.CreateConversationPoll
-                ? !string.IsNullOrEmpty(request.ThreadId) && !string.IsNullOrEmpty(request.Question) && request.Options is { Count: > 1 }
-                : request is { ProviderPollId: > 0, Seq: > 0 });
+    private static bool IsComplete(PollCreateRequest? request)
+        => request is not null
+            && request.ConversationId != Guid.Empty
+            && !string.IsNullOrEmpty(request.ThreadId)
+            && !string.IsNullOrEmpty(request.Question)
+            && request.Options is { Count: > 1 };
+
+    private static bool IsComplete(PollChoiceRequest? request)
+        => request is { ProviderPollId: > 0, Seq: > 0 } && request.ConversationId != Guid.Empty;
 
     // Whether the poll is no longer what the agent saw: its options or the account's choice.
-    private static bool Differs(ChannelPollSnapshot poll, PollActionRequest seen)
+    private static bool Differs(ChannelPollSnapshot poll, PollChoiceRequest seen)
     {
         if (poll.OptionsCut || poll.OptionIds.Count != seen.OptionIds.Count || seen.Chosen.Count != seen.OptionIds.Count)
         {
@@ -524,23 +532,19 @@ internal sealed class ZaloPollActionCommandHandler
         return -1;
     }
 
-    private static PollActionRequest? ParseRequest(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.PollActionRequest);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private sealed record Act(
+    private record Act(
         ConnectorCommandRecord Command,
         ChannelPollActionRecord Row,
-        PollActionRequest Request,
         Guid AccountId,
         ZaloSession Session,
         ZaloPollTurns.AccountTurn Turn);
+
+    // A vote or an end: what the agent saw of the poll.
+    private sealed record ChoiceAct(
+        ConnectorCommandRecord Command,
+        ChannelPollActionRecord Row,
+        PollChoiceRequest Request,
+        Guid AccountId,
+        ZaloSession Session,
+        ZaloPollTurns.AccountTurn Turn) : Act(Command, Row, AccountId, Session, Turn);
 }

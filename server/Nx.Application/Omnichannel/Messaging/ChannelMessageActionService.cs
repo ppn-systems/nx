@@ -3,9 +3,11 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
@@ -13,7 +15,6 @@ using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
-using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
@@ -212,7 +213,9 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
                 Kind = ConnectorCommandKind.Recall,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, conversation.Kind, message.ProviderMessageId, message.ProviderCliMessageId),
+                ResultJson = JsonSerializer.Serialize(
+                    new ThreadActionRequest(conversation.ProviderThreadId, conversation.Kind, message.ProviderMessageId, message.ProviderCliMessageId),
+                    ConnectorCommandJsonContext.Default.ThreadActionRequest),
                 ExpiresAt = now.Add(s_recallLifetime),
             },
             ct).ConfigureAwait(false);
@@ -317,35 +320,12 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
                 Kind = ConnectorCommandKind.Seen,
                 State = ConnectorCommandState.Pending,
                 RequestedByMemberId = context.MemberId,
-                ResultJson = BuildThreadPayload(conversation.ProviderThreadId, conversation.Kind, lastInbound),
+                ResultJson = JsonSerializer.Serialize(
+                    new ThreadActionRequest(conversation.ProviderThreadId, conversation.Kind, lastInbound),
+                    ConnectorCommandJsonContext.Default.ThreadActionRequest),
                 ExpiresAt = now.Add(s_ephemeralLifetime),
             },
             ct).ConfigureAwait(false);
-    }
-
-    // Provider ids only (thread and message identifiers); never message text. AOT-safe: no reflection serializer.
-    private static string BuildThreadPayload(string threadId, ChannelConversationKind kind, string? lastMessageId, string? cliMessageId = null)
-    {
-        using System.IO.MemoryStream buffer = new();
-        using (System.Text.Json.Utf8JsonWriter writer = new(buffer))
-        {
-            writer.WriteStartObject();
-            writer.WriteString("threadId", threadId);
-            writer.WriteNumber("kind", (byte)kind);
-            if (lastMessageId is not null)
-            {
-                writer.WriteString("msgId", lastMessageId);
-            }
-
-            if (cliMessageId is not null)
-            {
-                writer.WriteString("cliMsgId", cliMessageId);
-            }
-
-            writer.WriteEndObject();
-        }
-
-        return System.Text.Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
     }
 
     private static bool TryAcquire<TKey>(ConcurrentDictionary<TKey, DateTimeOffset> map, TKey key, DateTimeOffset now, TimeSpan spacing)

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Conversations;
@@ -98,6 +99,11 @@ public sealed class ConversationHistoryServiceTests
         Assert.Equal(lowest.CreatedAt.ToUnixTimeMilliseconds(), json.RootElement.GetProperty("beforeTsMs").GetInt64());
         Assert.DoesNotContain("nội dung", command.ResultJson, StringComparison.Ordinal);
         Assert.Equal(4, json.RootElement.EnumerateObject().Count());
+        long before = lowest.CreatedAt.ToUnixTimeMilliseconds();
+        Assert.Equal($"{{\"threadId\":\"thread-group\",\"kind\":1,\"beforeMsgId\":\"msg-low\",\"beforeTsMs\":{before}}}", command.ResultJson);
+        Assert.Equal(
+            new HistoryFetchRequest("thread-group", ChannelConversationKind.Group, "msg-low", before),
+            JsonSerializer.Deserialize(command.ResultJson, ConnectorCommandJsonContext.Default.HistoryFetchRequest));
     }
 
     [Fact]

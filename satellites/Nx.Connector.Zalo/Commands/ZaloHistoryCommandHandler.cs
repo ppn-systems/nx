@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Internal;
@@ -16,7 +17,6 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel.Accounts;
-using Nx.Infrastructure.Omnichannel;
 using Nx.Satellites.Runtime.Outbound;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
@@ -89,7 +89,7 @@ internal sealed class ZaloHistoryCommandHandler
             return;
         }
 
-        HistoryFetchRequest? request = ParseRequest(command.ResultJson);
+        HistoryFetchRequest? request = ZaloCommandPayload.TryRead(command.ResultJson, ConnectorCommandJsonContext.Default.HistoryFetchRequest);
         if (request is null
             || command.ChannelAccountId is not { } accountId
             || string.IsNullOrEmpty(request.ThreadId)
@@ -184,18 +184,6 @@ internal sealed class ZaloHistoryCommandHandler
         }
     }
 
-    private static HistoryFetchRequest? ParseRequest(string json)
-    {
-        try
-        {
-            return JsonSerializer.Deserialize(json, OmnichannelPayloadJsonContext.Default.HistoryFetchRequest);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
     private Task<IReadOnlyList<ZaloHistoryMessage>> CallAsync(ZaloSession session, HistoryFetchRequest request, CancellationToken ct)
         => ProviderCall.ReadAsync(
             _callTimeout,
@@ -284,7 +272,7 @@ internal sealed class ZaloHistoryCommandHandler
             state,
             JsonSerializer.Serialize(
                 new ConnectorCommandResultPayload(status, null, 0, null, null, reason),
-                OmnichannelPayloadJsonContext.Default.ConnectorCommandResultPayload),
+                ConnectorCommandJsonContext.Default.ConnectorCommandResultPayload),
             CancellationToken.None);
 
     private sealed class AccountCalls
