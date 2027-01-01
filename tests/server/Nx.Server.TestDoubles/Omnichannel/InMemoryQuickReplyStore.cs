@@ -23,10 +23,10 @@ public sealed class InMemoryQuickReplyStore : IQuickReplyStore
 {
     private readonly System.Threading.Lock _gate = new();
     private readonly Dictionary<(OrganizationId OrganizationId, Guid Id), QuickReplyRecord> _replies = [];
-    private readonly IIdentityAuditWriter? _audit;
+    private readonly IAuditLogWriter? _audit;
 
     /// <summary>Initializes a new <see cref="InMemoryQuickReplyStore"/>.</summary>
-    public InMemoryQuickReplyStore(IIdentityAuditWriter? audit = null) => _audit = audit;
+    public InMemoryQuickReplyStore(IAuditLogWriter? audit = null) => _audit = audit;
 
     public Task<IReadOnlyList<QuickReplyRecord>> ListVisibleAsync(OrganizationId organizationId, MemberId caller, CancellationToken ct = default)
     {

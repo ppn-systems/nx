@@ -504,7 +504,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         RequestContext reader = Caller(a, "reader");
         _ = await service.ListAsync(reader, Filter() with { SenderId = a.Actor }).ConfigureAwait(true);
         _ = await LinkAsync(service, reader, a.Public, LibraryLinkIntent.Open).ConfigureAwait(true);
-        PostgresIdentityAuditReader audit = new(_runtime);
+        PostgresAuditLogReader audit = new(_runtime);
 
         IReadOnlyList<AuditLogListItem> without = await audit
             .ListAuditLogAsync(a.Id, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true);

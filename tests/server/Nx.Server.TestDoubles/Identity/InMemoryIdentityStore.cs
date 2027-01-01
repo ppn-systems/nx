@@ -25,7 +25,7 @@ using Nx.Domain.Identity.Sessions;
 
 namespace Nx.Server.TestDoubles.Identity;
 
-public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IIdentityAuditReader, IPrivacyNoticeStore, IIdentityAuditWriter, ILocalDataKeyShareStore
+public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectoryReader, IMemberCredentialStore, IMemberAdministrationStore, IDeviceSessionStore, IOrganizationRoleStore, IMemberRoleBatchStore, IAuditLogReader, IPrivacyNoticeStore, IAuditLogWriter, ILocalDataKeyShareStore
 {
     private readonly Lock _gate = new();
     private long _nextRoleRevision = 1;
@@ -1437,7 +1437,7 @@ public sealed class InMemoryIdentityStore : IOrganizationStore, IMemberDirectory
                 return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.NotFound, 0));
             }
 
-            if (basedOn is not null && !MemberRoleGrant.SameLive(this.RoleGrantsLocked(organizationId, targetMemberId, nowUtc), basedOn, nowUtc))
+            if (basedOn is not null && !MemberRoleGrant.HoldSameLiveGrants(this.RoleGrantsLocked(organizationId, targetMemberId, nowUtc), basedOn, nowUtc))
             {
                 return Task.FromResult(new SetMemberRolesOutcome(MemberMutationStatus.Stale, 0));
             }

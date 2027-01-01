@@ -69,7 +69,7 @@ internal sealed class SessionRevoker
     /// <summary>
     /// Invalidates the push devices of sessions the store has already revoked, then disconnects their connections.
     /// </summary>
-    public async Task EndAsync(
+    public async Task DisconnectRevokedSessionsAsync(
         OrganizationId organizationId,
         MemberId memberId,
         IReadOnlyList<DeviceSessionId> sessionIds,

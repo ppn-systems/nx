@@ -30,13 +30,13 @@ public sealed class InMemoryRoutingStore : IRoutingSettingsStore, IAgentAvailabi
     private readonly Dictionary<(OrganizationId OrganizationId, Guid AccountId), List<CycleSlot>> _cycles = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid MemberId), AgentAvailability> _availability = [];
     private readonly TimeProvider _time;
-    private readonly IIdentityAuditWriter? _audit;
+    private readonly IAuditLogWriter? _audit;
 
     /// <summary>
     /// Initializes a new <see cref="InMemoryRoutingStore"/> and links it for visibility evaluation.
     /// Pass the same clock the services under test use; assignment timestamps are taken from it.
     /// </summary>
-    public InMemoryRoutingStore(InMemoryOmnichannelStore conversations, TimeProvider time, IIdentityAuditWriter? audit = null)
+    public InMemoryRoutingStore(InMemoryOmnichannelStore conversations, TimeProvider time, IAuditLogWriter? audit = null)
     {
         _audit = audit;
         ArgumentNullException.ThrowIfNull(conversations);

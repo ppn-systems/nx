@@ -33,14 +33,14 @@ public sealed partial class CustomerBookService : ICustomerBookService
     private readonly IInboxStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly TimeProvider _time;
-    private readonly IIdentityAuditWriter _audit;
+    private readonly IAuditLogWriter _audit;
 
     /// <summary>Initializes a new <see cref="CustomerBookService"/>.</summary>
     public CustomerBookService(
         ICustomerBookStore book,
         IInboxStore inbox,
         IMemberDirectoryReader members,
-        IIdentityAuditWriter audit,
+        IAuditLogWriter audit,
         TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(book);

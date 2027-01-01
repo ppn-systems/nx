@@ -15,5 +15,5 @@ public interface ILocalDataKeyShareService
     /// Returns the caller's value, or <see cref="OpStatus.Forbidden"/> with an empty array when the caller may not have it now.
     /// The returned array belongs to the caller of this method, which zeroes it after use.
     /// </summary>
-    Task<(OpStatus Status, byte[] KeyShare)> GetAsync(RequestContext context, CancellationToken ct = default);
+    Task<(OpStatus Status, byte[] KeyShare)> GetOrCreateAsync(RequestContext context, CancellationToken ct = default);
 }

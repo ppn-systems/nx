@@ -11,13 +11,13 @@ using Nx.Domain.Identity.Audit;
 
 namespace Nx.Infrastructure.Persistence.Identity.Audit;
 
-/// <summary>PostgreSQL <see cref="IIdentityAuditWriter"/>: one tenant-pinned transaction per appended entry.</summary>
-public sealed class PostgresIdentityAuditWriter : IIdentityAuditWriter
+/// <summary>PostgreSQL <see cref="IAuditLogWriter"/>: one tenant-pinned transaction per appended entry.</summary>
+public sealed class PostgresAuditLogWriter : IAuditLogWriter
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresIdentityAuditWriter"/>.</summary>
-    public PostgresIdentityAuditWriter(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresAuditLogWriter"/>.</summary>
+    public PostgresAuditLogWriter(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;

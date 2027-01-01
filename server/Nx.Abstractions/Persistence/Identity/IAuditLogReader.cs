@@ -12,7 +12,7 @@ namespace Nx.Abstractions.Persistence.Identity;
 /// <summary>
 /// Segregated read-only persistence port for organization-scoped identity audit logs.
 /// </summary>
-public interface IIdentityAuditReader
+public interface IAuditLogReader
 {
     /// <summary>
     /// Lists audit entries strictly inside <paramref name="organizationId"/>, newest first, filtered and

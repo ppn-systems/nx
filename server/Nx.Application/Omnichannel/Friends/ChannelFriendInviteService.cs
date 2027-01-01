@@ -40,7 +40,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelFriendRequestStore _friends;
     private readonly IChannelFriendInviteStore _invites;
-    private readonly IIdentityAuditWriter _audit;
+    private readonly IAuditLogWriter _audit;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelFriendAnswerSettings _settings;
     private readonly TimeProvider _time;
@@ -52,7 +52,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
         IChannelAccountStore accounts,
         IChannelFriendRequestStore friends,
         IChannelFriendInviteStore invites,
-        IIdentityAuditWriter audit,
+        IAuditLogWriter audit,
         CallerAccessGuard guard,
         ChannelFriendAnswerSettings settings,
         TimeProvider time,

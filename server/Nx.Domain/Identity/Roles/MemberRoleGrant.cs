@@ -20,7 +20,7 @@ public sealed record MemberRoleGrant(string Slug, DateTimeOffset? ExpiresAtUtc)
     /// Returns whether two lists hold the same grants at <paramref name="nowUtc"/>. A grant that has ended counts in
     /// neither list, and instants are compared to the millisecond, the precision of the wire.
     /// </summary>
-    public static bool SameLive(
+    public static bool HoldSameLiveGrants(
         IReadOnlyList<MemberRoleGrant> first,
         IReadOnlyList<MemberRoleGrant> second,
         DateTimeOffset nowUtc)

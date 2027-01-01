@@ -41,7 +41,7 @@ public interface IDataSubjectService
         CancellationToken ct = default);
 
     /// <summary>Returns a short-lived download URL of a completed, unexpired export.</summary>
-    Task<(OpStatus Status, string Url)> GetExportDownloadAsync(
+    Task<(OpStatus Status, string Url)> IssueExportDownloadAsync(
         RequestContext context,
         Guid requestId,
         CancellationToken ct = default);

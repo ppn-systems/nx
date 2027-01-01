@@ -23,5 +23,5 @@ public interface IStaffValueProtector
     byte[] CreateCheck(OrganizationId organizationId);
 
     /// <summary>Whether this key opens the organization's check value.</summary>
-    bool OpensCheck(OrganizationId organizationId, byte[] check);
+    bool CanOpenCheck(OrganizationId organizationId, byte[] check);
 }

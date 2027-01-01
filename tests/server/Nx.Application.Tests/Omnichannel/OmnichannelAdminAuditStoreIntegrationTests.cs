@@ -43,7 +43,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
     private PostgresTagStore _tags = null!;
     private PostgresQuickReplyStore _replies = null!;
     private PostgresAgentAvailabilityStore _availability = null!;
-    private PostgresIdentityAuditReader _audit = null!;
+    private PostgresAuditLogReader _audit = null!;
     private int _entries;
 
     public async Task InitializeAsync()
@@ -69,7 +69,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
         _tags = new PostgresTagStore(_runtimeDataSource);
         _replies = new PostgresQuickReplyStore(_runtimeDataSource);
         _availability = new PostgresAgentAvailabilityStore(_runtimeDataSource);
-        _audit = new PostgresIdentityAuditReader(_runtimeDataSource);
+        _audit = new PostgresAuditLogReader(_runtimeDataSource);
 
         await this.SeedOrganizationAsync(_organization).ConfigureAwait(false);
     }
@@ -303,7 +303,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
             (AuditTargetKind.QuickReply, shared, "Lời chào"),
             (AuditTargetKind.QuickReply, own, string.Empty),
         ];
-        PostgresIdentityAuditWriter writer = new(_runtimeDataSource!);
+        PostgresAuditLogWriter writer = new(_runtimeDataSource!);
         foreach ((AuditTargetKind kind, Guid id, string _) in targets)
         {
             foreach (OrganizationId organization in new[] { _organization, other })
@@ -323,7 +323,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
         AuditLogListItem[] foreign = await this.RowsAsync(other).ConfigureAwait(true);
         Assert.Equal(targets.Length, foreign.Length);
         Assert.All(foreign, static r => Assert.Empty(r.TargetMemberDisplayName));
-        PostgresIdentityAuditReader superuser = new(_adminDataSource!);
+        PostgresAuditLogReader superuser = new(_adminDataSource!);
         Assert.All(
             await superuser.ListAuditLogAsync(other, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true),
             static r => Assert.Empty(r.TargetMemberDisplayName));

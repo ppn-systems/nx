@@ -152,12 +152,12 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     }
 
     /// <inheritdoc />
-    public async Task<DataSubjectSubjectState> GetMemberStateAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public async Task<DataSubjectState> GetMemberStateAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         bool exists = _identity is not null && await _identity.GetMemberAsync(organizationId, memberId, ct).ConfigureAwait(false) is not null;
         lock (_gate)
         {
-            return new DataSubjectSubjectState(
+            return new DataSubjectState(
                 exists,
                 _erasedMembers.Contains((organizationId, memberId.Value)),
                 _lastOwners.Contains((organizationId, memberId.Value))
@@ -166,13 +166,13 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     }
 
     /// <inheritdoc />
-    public Task<DataSubjectSubjectState> GetContactStateAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+    public Task<DataSubjectState> GetContactStateAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
     {
         lock (_gate)
         {
             return Task.FromResult(_contacts.TryGetValue((organizationId, contactId), out bool erased)
-                ? new DataSubjectSubjectState(true, erased, false)
-                : new DataSubjectSubjectState(false, false, false));
+                ? new DataSubjectState(true, erased, false)
+                : new DataSubjectState(false, false, false));
         }
     }
 
@@ -988,7 +988,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     }
 
     /// <inheritdoc />
-    public Task<DataSubjectSubjectState> GetGroupSenderStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
+    public Task<DataSubjectState> GetGroupSenderStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
     {
         lock (_gate)
         {
@@ -996,7 +996,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
                 && m.Account == channelAccountId
                 && m.IsGroup
                 && string.Equals(m.ProviderUserId, providerUserId, StringComparison.Ordinal));
-            return Task.FromResult(new DataSubjectSubjectState(exists, false, false));
+            return Task.FromResult(new DataSubjectState(exists, false, false));
         }
     }
 

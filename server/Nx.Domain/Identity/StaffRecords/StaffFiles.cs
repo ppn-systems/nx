@@ -64,7 +64,7 @@ public static class StaffFilePolicy
     public static bool IsIdCard(StaffFileKind kind) => kind is StaffFileKind.IdCardFront or StaffFileKind.IdCardBack;
 
     /// <summary>Whether a file of this kind ends "made by mistake" for good.</summary>
-    public static bool EndsMistake(StaffFileKind kind) => kind is StaffFileKind.Contract or StaffFileKind.Decision;
+    public static bool EndsRemovalAsMistake(StaffFileKind kind) => kind is StaffFileKind.Contract or StaffFileKind.Decision;
 
     /// <summary>
     /// Checks what a member says about a file: a defined kind, at most one link, and a name. An ID card drops a name that

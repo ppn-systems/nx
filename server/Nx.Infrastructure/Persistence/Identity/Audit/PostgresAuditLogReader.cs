@@ -15,15 +15,15 @@ using Nx.Domain.Identity.Audit;
 namespace Nx.Infrastructure.Persistence.Identity.Audit;
 
 /// <summary>
-/// PostgreSQL implementation of <see cref="IIdentityAuditReader"/> using hand-written AOT-safe Npgsql commands
+/// PostgreSQL implementation of <see cref="IAuditLogReader"/> using hand-written AOT-safe Npgsql commands
 /// and transaction-scoped <c>FORCE ROW LEVEL SECURITY</c> via <see cref="OrganizationDbSession"/>.
 /// </summary>
-public sealed class PostgresIdentityAuditReader : IIdentityAuditReader
+public sealed class PostgresAuditLogReader : IAuditLogReader
 {
     private readonly NpgsqlDataSource _dataSource;
 
-    /// <summary>Initializes a new <see cref="PostgresIdentityAuditReader"/>.</summary>
-    public PostgresIdentityAuditReader(NpgsqlDataSource dataSource)
+    /// <summary>Initializes a new <see cref="PostgresAuditLogReader"/>.</summary>
+    public PostgresAuditLogReader(NpgsqlDataSource dataSource)
     {
         ArgumentNullException.ThrowIfNull(dataSource);
         _dataSource = dataSource;

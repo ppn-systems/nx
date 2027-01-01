@@ -38,7 +38,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
     private readonly IChannelMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelPollActionStore _actions;
-    private readonly IIdentityAuditWriter _audit;
+    private readonly IAuditLogWriter _audit;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelPollSettings _settings;
     private readonly TimeProvider _time;
@@ -48,7 +48,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
         IChannelMessageStore messages,
         IChannelAccountStore accounts,
         IChannelPollActionStore actions,
-        IIdentityAuditWriter audit,
+        IAuditLogWriter audit,
         CallerAccessGuard guard,
         ChannelPollSettings settings,
         TimeProvider time)

@@ -51,7 +51,7 @@ public sealed class LocalDataKeyShareHandlers
         (OpStatus Status, byte[] KeyShare) result = (OpStatus.Unauthorized, []);
         if (_registry.TryBuildRequestContext(context.Connection, ct, out RequestContext rc))
         {
-            result = await _service.GetAsync(rc, ct).ConfigureAwait(false);
+            result = await _service.GetOrCreateAsync(rc, ct).ConfigureAwait(false);
         }
 
         try

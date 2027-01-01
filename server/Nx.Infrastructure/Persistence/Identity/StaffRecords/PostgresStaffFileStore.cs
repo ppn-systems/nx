@@ -378,7 +378,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
         StaffFileKind kind,
         CancellationToken ct)
     {
-        if (StaffFilePolicy.EndsMistake(kind))
+        if (StaffFilePolicy.EndsRemovalAsMistake(kind))
         {
             using NpgsqlCommand cmd = Command(db, StaffFileSql.EndRemovableAsMistake, organizationId.Value, recordId);
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);

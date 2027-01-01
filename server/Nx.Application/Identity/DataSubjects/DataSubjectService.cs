@@ -39,7 +39,7 @@ public sealed class DataSubjectService : IDataSubjectService
     private readonly IMemberPermissionResolver _permissionResolver;
     private readonly IStorageObjectStore _objectStore;
     private readonly IStoredObjectWriter _objectWriter;
-    private readonly IIdentityAuditWriter _auditWriter;
+    private readonly IAuditLogWriter _auditWriter;
     private readonly TimeProvider _timeProvider;
     private readonly DataSubjectSettings _settings;
 
@@ -51,7 +51,7 @@ public sealed class DataSubjectService : IDataSubjectService
         IMemberPermissionResolver permissionResolver,
         IStorageObjectStore objectStore,
         IStoredObjectWriter objectWriter,
-        IIdentityAuditWriter auditWriter,
+        IAuditLogWriter auditWriter,
         TimeProvider timeProvider,
         DataSubjectSettings settings)
     {
@@ -133,7 +133,7 @@ public sealed class DataSubjectService : IDataSubjectService
             targetContactId = await _state.GetContactMergeRootAsync(context.OrganizationId, targetContactId, ct).ConfigureAwait(false);
         }
 
-        DataSubjectSubjectState state = isContact
+        DataSubjectState state = isContact
             ? await _state.GetContactStateAsync(context.OrganizationId, targetContactId, ct).ConfigureAwait(false)
             : await _state.GetMemberStateAsync(context.OrganizationId, member!.Id, now, ct).ConfigureAwait(false);
         if (!state.Exists)
@@ -241,7 +241,7 @@ public sealed class DataSubjectService : IDataSubjectService
             return (OpStatus.NotFound, Guid.Empty);
         }
 
-        DataSubjectSubjectState state = await _state
+        DataSubjectState state = await _state
             .GetGroupSenderStateAsync(context.OrganizationId, channelAccountId, trimmed, ct)
             .ConfigureAwait(false);
         if (!state.Exists)
@@ -334,7 +334,7 @@ public sealed class DataSubjectService : IDataSubjectService
 
     /// <inheritdoc />
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A failed audit write must fail closed without surfacing details.")]
-    public async Task<(OpStatus Status, string Url)> GetExportDownloadAsync(
+    public async Task<(OpStatus Status, string Url)> IssueExportDownloadAsync(
         RequestContext context,
         Guid requestId,
         CancellationToken ct = default)
@@ -407,7 +407,7 @@ public sealed class DataSubjectService : IDataSubjectService
     private async Task<OpStatus> GuardMemberErasureAsync(
         RequestContext context,
         MemberRecord target,
-        DataSubjectSubjectState state,
+        DataSubjectState state,
         string confirmation,
         CancellationToken ct)
     {

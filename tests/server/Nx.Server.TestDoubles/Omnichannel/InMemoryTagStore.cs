@@ -23,13 +23,13 @@ namespace Nx.Server.TestDoubles.Omnichannel;
 public sealed class InMemoryTagStore : ITagStore
 {
     private readonly System.Threading.Lock _gate = new();
-    private readonly IIdentityAuditWriter? _audit;
+    private readonly IAuditLogWriter? _audit;
     private readonly InMemoryOmnichannelStore _conversations;
     private readonly Dictionary<(OrganizationId OrganizationId, Guid TagId), TagRecord> _tags = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId), List<Guid>> _attached = [];
 
     /// <summary>Initializes a new <see cref="InMemoryTagStore"/>.</summary>
-    public InMemoryTagStore(InMemoryOmnichannelStore conversations, IIdentityAuditWriter? audit = null)
+    public InMemoryTagStore(InMemoryOmnichannelStore conversations, IAuditLogWriter? audit = null)
     {
         _audit = audit;
         ArgumentNullException.ThrowIfNull(conversations);

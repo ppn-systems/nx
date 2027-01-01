@@ -415,7 +415,7 @@ internal static class OmnichannelComposition
     internal static ChannelPollActionService CreateChannelPollActionService(
         OmnichannelStores stores,
         IMemberDirectoryReader members,
-        IIdentityAuditWriter audit,
+        IAuditLogWriter audit,
         ChannelPollSettings settings,
         TimeProvider time)
     {
@@ -429,7 +429,7 @@ internal static class OmnichannelComposition
     internal static ChannelFriendRequestService CreateFriendRequestService(
         OmnichannelStores stores,
         IChannelFriendRequestStore friends,
-        IIdentityAuditWriter audit,
+        IAuditLogWriter audit,
         IMemberDirectoryReader members,
         ChannelFriendRequestSettings settings,
         TimeProvider time,
@@ -460,7 +460,7 @@ internal static class OmnichannelComposition
         OmnichannelStores stores,
         IChannelFriendRequestStore friends,
         IChannelFriendInviteStore invites,
-        IIdentityAuditWriter audit,
+        IAuditLogWriter audit,
         IMemberDirectoryReader members,
         ChannelFriendAnswerSettings settings,
         TimeProvider time,

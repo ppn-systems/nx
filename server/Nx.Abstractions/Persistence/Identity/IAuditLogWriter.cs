@@ -9,7 +9,7 @@ using Nx.Domain.Identity.Audit;
 namespace Nx.Abstractions.Persistence.Identity;
 
 /// <summary>Standalone append-only audit port for events that happen outside another store's transaction (for example a failed sign-in).</summary>
-public interface IIdentityAuditWriter
+public interface IAuditLogWriter
 {
     /// <summary>Appends one audit entry strictly inside <paramref name="organizationId"/>.</summary>
     Task AppendAsync(OrganizationId organizationId, AuditLogEntry entry, CancellationToken ct = default);

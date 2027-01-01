@@ -11,7 +11,10 @@ using Nx.Domain.Identity.Audit;
 
 namespace Nx.Infrastructure.Persistence.Identity.Audit;
 
-/// <summary>Writes audit log rows inside an already-open <see cref="OrganizationDbSession"/> transaction; shared by every identity store.</summary>
+/// <summary>
+/// Writes audit log rows inside an already-open <see cref="OrganizationDbSession"/> transaction; shared by every identity store.
+/// It is not the implementation of <c>IAuditLogWriter</c>: that is <see cref="PostgresAuditLogWriter"/>, which opens a session of its own.
+/// </summary>
 internal static class AuditLogWriter
 {
     internal static async Task InsertAuditLogAsync(

@@ -25,7 +25,7 @@ public sealed class PostgresDataSubjectStateReader : IDataSubjectStateReader
     }
 
     /// <inheritdoc />
-    public async Task<DataSubjectSubjectState> GetMemberStateAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
+    public async Task<DataSubjectState> GetMemberStateAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset nowUtc, CancellationToken ct = default)
     {
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
@@ -33,23 +33,23 @@ public sealed class PostgresDataSubjectStateReader : IDataSubjectStateReader
             bool? erased = await ReadFlagAsync(db, DataSubjectSql.GetMemberErased, organizationId.Value, memberId.Value, ct).ConfigureAwait(false);
             if (erased is null)
             {
-                return new DataSubjectSubjectState(false, false, false);
+                return new DataSubjectState(false, false, false);
             }
 
             bool lastPermanentOwner = await OwnerGuard.LockOwnersAndCheckLastPermanentAsync(db, organizationId, memberId, nowUtc, ct)
                 .ConfigureAwait(false);
-            return new DataSubjectSubjectState(true, erased.Value, lastPermanentOwner);
+            return new DataSubjectState(true, erased.Value, lastPermanentOwner);
         }
     }
 
     /// <inheritdoc />
-    public async Task<DataSubjectSubjectState> GetContactStateAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
+    public async Task<DataSubjectState> GetContactStateAsync(OrganizationId organizationId, Guid contactId, CancellationToken ct = default)
     {
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
             bool? erased = await ReadFlagAsync(db, DataSubjectSql.GetContactErased, organizationId.Value, contactId, ct).ConfigureAwait(false);
-            return erased is null ? new DataSubjectSubjectState(false, false, false) : new DataSubjectSubjectState(true, erased.Value, false);
+            return erased is null ? new DataSubjectState(false, false, false) : new DataSubjectState(true, erased.Value, false);
         }
     }
 
@@ -68,7 +68,7 @@ public sealed class PostgresDataSubjectStateReader : IDataSubjectStateReader
     }
 
     /// <inheritdoc />
-    public async Task<DataSubjectSubjectState> GetGroupSenderStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
+    public async Task<DataSubjectState> GetGroupSenderStateAsync(OrganizationId organizationId, Guid channelAccountId, string providerUserId, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(providerUserId);
 
@@ -80,7 +80,7 @@ public sealed class PostgresDataSubjectStateReader : IDataSubjectStateReader
             _ = cmd.Parameters.AddWithValue(channelAccountId);
             _ = cmd.Parameters.AddWithValue(providerUserId);
             object? value = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-            return new DataSubjectSubjectState(value is true, false, false);
+            return new DataSubjectState(value is true, false, false);
         }
     }
 

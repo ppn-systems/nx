@@ -103,7 +103,7 @@ public sealed class AuditLogServiceTests
             CancellationToken.None);
     }
 
-    private sealed class StubReader : IIdentityAuditReader
+    private sealed class StubReader : IAuditLogReader
     {
         private readonly int _rows;
 
