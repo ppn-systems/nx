@@ -15,6 +15,7 @@ using Nx.Socket.Identity;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Xunit;
 
 namespace Nx.UI.Tests.Contacts;

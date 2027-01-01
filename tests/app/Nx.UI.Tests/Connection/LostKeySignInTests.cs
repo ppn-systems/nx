@@ -30,7 +30,7 @@ using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.Trust;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Nx.UI.Tests.Protection;
 using Xunit;
 

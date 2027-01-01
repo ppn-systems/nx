@@ -17,6 +17,8 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Xunit;
 

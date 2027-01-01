@@ -17,6 +17,8 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 
 namespace Nx.UI.Tests.Fixtures;

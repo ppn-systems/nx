@@ -3,7 +3,7 @@
 
 using System;
 using System.Threading.Tasks;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace.Profile;
 using Xunit;
 

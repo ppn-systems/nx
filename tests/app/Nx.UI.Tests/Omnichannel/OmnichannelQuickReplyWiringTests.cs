@@ -14,7 +14,7 @@ using Nx.Socket.Omnichannel;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Composer.Panels;
 using Xunit;

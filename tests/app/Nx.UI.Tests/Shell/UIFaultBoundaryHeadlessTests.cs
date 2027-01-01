@@ -26,6 +26,8 @@ using Nx.Shell.Platform;
 using Nx.Socket.Connection;
 using Nx.UI.Core.Localization;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
 

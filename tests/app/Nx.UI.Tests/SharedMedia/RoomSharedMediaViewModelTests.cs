@@ -11,7 +11,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Xunit;
-using static Nx.UI.Tests.Fixtures.SharedMediaSamples;
+using static Nx.UI.Tests.Fixtures.Scenes.SharedMediaSamples;
 
 namespace Nx.UI.Tests.SharedMedia;
 

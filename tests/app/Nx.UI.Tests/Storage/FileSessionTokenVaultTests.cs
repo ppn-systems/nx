@@ -14,7 +14,7 @@ using Nx.Shell.Platform;
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Protection;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Nx.UI.Tests.Protection;
 using Xunit;
 

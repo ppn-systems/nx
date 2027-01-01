@@ -35,6 +35,7 @@ using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Xunit;
 
 namespace Nx.UI.Tests.Fixtures;

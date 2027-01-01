@@ -1,0 +1,96 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Tags;
+using Nx.Contracts.Omnichannel.Tags.C2S;
+using Nx.Contracts.Omnichannel.Tags.S2C;
+using Nx.Socket.Omnichannel;
+using Xunit;
+
+namespace Nx.Socket.Tests.Omnichannel;
+
+public sealed class SocketSessionTagsTests
+{
+    [Fact]
+    public void ListTags_PopulatesAndMapsReply()
+    {
+        using ListTags req = new();
+        TagSocketClient.PopulateListTags(req, true);
+        using ListTags copy = ListTags.Deserialize(req.Serialize());
+        Assert.True(copy.IncludeArchived);
+
+        Guid id = Guid.CreateVersion7();
+        using ListTagsReply reply = new()
+        {
+            Status = OpStatus.Ok,
+            Tags = [new TagWire { TagId = id, Name = "VIP", ColorArgb = 0xFFE53935, SortOrder = 3, IsArchived = true }],
+        };
+        using ListTagsReply rc = ListTagsReply.Deserialize(reply.Serialize());
+        Assert.Equal(OpStatus.Ok, rc.Status);
+        TagSnapshot row = Assert.Single(TagSocketClient.CopyTags(rc.Tags));
+        Assert.Equal(new TagSnapshot(id, "VIP", 0xFFE53935, 3, true), row);
+        Assert.Empty(TagSocketClient.CopyTags(null));
+        Assert.Empty(TagSocketClient.CopyTags([]));
+    }
+
+    [Fact]
+    public void UpsertTag_PopulatesAndMapsReply()
+    {
+        Guid id = Guid.CreateVersion7();
+        using UpsertTag req = new();
+        TagSocketClient.PopulateUpsertTag(req, id, "Gấp", 0xFF1E88E5);
+        using UpsertTag copy = UpsertTag.Deserialize(req.Serialize());
+        Assert.Equal(id, copy.TagId);
+        Assert.Equal("Gấp", copy.Name);
+        Assert.Equal(0xFF1E88E5u, copy.ColorArgb);
+
+        using UpsertTag empty = new();
+        TagSocketClient.PopulateUpsertTag(empty, Guid.Empty, null, 0);
+        Assert.Equal(string.Empty, empty.Name);
+
+        Guid newId = Guid.CreateVersion7();
+        using UpsertTagReply reply = new() { Status = OpStatus.Conflict, TagId = newId };
+        using UpsertTagReply rc = UpsertTagReply.Deserialize(reply.Serialize());
+        Assert.Equal(OpStatus.Conflict, rc.Status);
+        Assert.Equal(newId, rc.TagId);
+    }
+
+    [Fact]
+    public void ArchiveTag_Populates()
+    {
+        Guid id = Guid.CreateVersion7();
+        using ArchiveTag req = new();
+        TagSocketClient.PopulateArchiveTag(req, id, true);
+        using ArchiveTag copy = ArchiveTag.Deserialize(req.Serialize());
+        Assert.Equal(id, copy.TagId);
+        Assert.True(copy.Archived);
+    }
+
+    [Fact]
+    public void SetConversationTags_Populates()
+    {
+        Guid conv = Guid.CreateVersion7();
+        Guid[] tags = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        using SetConversationTags req = new();
+        TagSocketClient.PopulateSetConversationTags(req, conv, tags);
+        using SetConversationTags copy = SetConversationTags.Deserialize(req.Serialize());
+        Assert.Equal(conv, copy.ConversationId);
+        Assert.Equal(tags, copy.TagIds);
+    }
+
+    [Fact]
+    public void BulkTagConversations_PopulatesRequest()
+    {
+        Guid[] convs = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        Guid[] add = [Guid.CreateVersion7()];
+        Guid[] remove = [Guid.CreateVersion7(), Guid.CreateVersion7()];
+        using BulkTagConversations req = new();
+        TagSocketClient.PopulateBulkTagConversations(req, convs, add, remove);
+        using BulkTagConversations copy = BulkTagConversations.Deserialize(req.Serialize());
+        Assert.Equal(convs, copy.ConversationIds);
+        Assert.Equal(add, copy.AddTagIds);
+        Assert.Equal(remove, copy.RemoveTagIds);
+    }
+}

@@ -9,9 +9,9 @@ using NSubstitute;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 using Xunit;
-using Nx.UI.Tests.Fixtures;
 
 namespace Nx.UI.Tests.Composer;
 

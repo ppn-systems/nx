@@ -22,7 +22,7 @@ using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.SignIn.Abstractions;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Nx.UI.ViewModels.Onboarding;
 using Xunit;
 

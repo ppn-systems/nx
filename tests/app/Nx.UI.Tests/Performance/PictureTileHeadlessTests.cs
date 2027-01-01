@@ -14,6 +14,8 @@ using Nx.UI.Components.Controls;
 using Nx.UI.Components.Views.SharedMedia;
 using Nx.UI.Core.Messages;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Xunit;
 
 namespace Nx.UI.Tests.Performance;

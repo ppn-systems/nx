@@ -1,0 +1,96 @@
+// Copyright (c) 2026 PPN Systems. All rights reserved.
+// Licensed under the Business Source License 1.1. See LICENSE in the repository root.
+
+using System;
+using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.QuickReplies;
+using Nx.Contracts.Omnichannel.QuickReplies.C2S;
+using Nx.Contracts.Omnichannel.QuickReplies.S2C;
+using Nx.Socket.Omnichannel;
+using Xunit;
+
+namespace Nx.Socket.Tests.Omnichannel;
+
+public sealed class SocketSessionQuickReplyTests
+{
+    [Fact]
+    public void ListQuickReplies_MapsReply()
+    {
+        Guid id = Guid.CreateVersion7();
+        Guid owner = Guid.CreateVersion7();
+        Guid att = Guid.CreateVersion7();
+        using ListQuickRepliesReply reply = new()
+        {
+            Status = OpStatus.Ok,
+            QuickReplies =
+            [
+                new QuickReplyWire
+                {
+                    QuickReplyId = id,
+                    Scope = QuickReplyScope.Personal,
+                    OwnerMemberId = owner,
+                    Shortcut = "/chao",
+                    Title = "Chào",
+                    Body = "Xin chào",
+                    AttachmentObjectIds = [att],
+                    SendImmediately = true,
+                    SortOrder = 2,
+                    UpdatedAtUnixMs = 99,
+                },
+            ],
+        };
+        using ListQuickRepliesReply rc = ListQuickRepliesReply.Deserialize(reply.Serialize());
+        QuickReplySnapshot row = Assert.Single(QuickReplySocketClient.CopyQuickReplies(rc.QuickReplies));
+        Assert.Equal(id, row.Id);
+        Assert.Equal(QuickReplyScope.Personal, row.Scope);
+        Assert.Equal(owner, row.OwnerMemberId);
+        Assert.Equal("/chao", row.Shortcut);
+        Assert.Equal("Chào", row.Title);
+        Assert.Equal("Xin chào", row.Body);
+        Assert.True(row.SendImmediately);
+        Assert.Equal(2, row.SortOrder);
+        Assert.Equal(99, row.UpdatedAtUnixMs);
+        Assert.Equal(att, Assert.Single(row.AttachmentObjectIds));
+        Assert.Empty(QuickReplySocketClient.CopyQuickReplies(null));
+        Assert.Empty(QuickReplySocketClient.CopyQuickReplies([]));
+    }
+
+    [Fact]
+    public void UpsertQuickReply_PopulatesEveryFieldAndMapsReply()
+    {
+        Guid id = Guid.CreateVersion7();
+        Guid owner = Guid.CreateVersion7();
+        Guid att = Guid.CreateVersion7();
+        QuickReplySnapshot draft = new(id, QuickReplyScope.Organization, owner, "/gia", "Giá", "Bảng giá", true, 5, 7, [att]);
+        using UpsertQuickReplyTemplate req = new();
+        QuickReplySocketClient.PopulateUpsertQuickReplyTemplate(req, draft);
+        using UpsertQuickReplyTemplate copy = UpsertQuickReplyTemplate.Deserialize(req.Serialize());
+        QuickReplyWire w = copy.QuickReply;
+        Assert.Equal(id, w.QuickReplyId);
+        Assert.Equal(QuickReplyScope.Organization, w.Scope);
+        Assert.Equal(owner, w.OwnerMemberId);
+        Assert.Equal("/gia", w.Shortcut);
+        Assert.Equal("Giá", w.Title);
+        Assert.Equal("Bảng giá", w.Body);
+        Assert.Equal(att, Assert.Single(w.AttachmentObjectIds));
+        Assert.True(w.SendImmediately);
+        Assert.Equal(5, w.SortOrder);
+        Assert.Equal(7, w.UpdatedAtUnixMs);
+
+        Guid newId = Guid.CreateVersion7();
+        using UpsertQuickReplyTemplateReply reply = new() { Status = OpStatus.Conflict, QuickReplyId = newId };
+        using UpsertQuickReplyTemplateReply rc = UpsertQuickReplyTemplateReply.Deserialize(reply.Serialize());
+        Assert.Equal(OpStatus.Conflict, rc.Status);
+        Assert.Equal(newId, rc.QuickReplyId);
+    }
+
+    [Fact]
+    public void DeleteQuickReply_Populates()
+    {
+        Guid id = Guid.CreateVersion7();
+        using DeleteQuickReplyTemplate req = new();
+        QuickReplySocketClient.PopulateDeleteQuickReplyTemplate(req, id);
+        using DeleteQuickReplyTemplate copy = DeleteQuickReplyTemplate.Deserialize(req.Serialize());
+        Assert.Equal(id, copy.QuickReplyId);
+    }
+}

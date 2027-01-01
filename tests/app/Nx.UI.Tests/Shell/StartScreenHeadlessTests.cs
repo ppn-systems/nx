@@ -18,6 +18,8 @@ using Nx.UI.Components.Views.Onboarding;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
 

@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions.Protection;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
 namespace Nx.UI.Tests.Protection;

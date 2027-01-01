@@ -11,7 +11,7 @@ using Nx.Contracts.Common;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Tests.Fixtures;
-using Nx.UI.Tests.Workspace;
+using Nx.UI.Tests.Workspace.Notifications;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Xunit;
 

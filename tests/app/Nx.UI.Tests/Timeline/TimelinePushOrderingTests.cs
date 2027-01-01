@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
 

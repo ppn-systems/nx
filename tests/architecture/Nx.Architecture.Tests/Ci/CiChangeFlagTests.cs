@@ -215,6 +215,7 @@ public sealed partial class CiChangeFlagTests
     [InlineData("socket/Nx.Socket/A.cs", true, ",")]
     [InlineData("installer/Nx.Install/A.cs", true, ",")]
     [InlineData("tests/app/Nx.UI.Tests/Updates/A.cs", true, ",")]
+    [InlineData("tests/app/Nx.UI.Tests/Timeline/Attachments/VideoAttachmentTests.cs", true, ",")]
     [InlineData("Directory.Build.props", true, ",remote-deploy,resolve-features,release,ios,deploy,")]
     [InlineData("ui/Nx.UI.Components/A.axaml", false, ",")]
     [InlineData("installer/msi/Package.wxs", false, ",")]

@@ -30,6 +30,10 @@ using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.Preferences;
 using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
 

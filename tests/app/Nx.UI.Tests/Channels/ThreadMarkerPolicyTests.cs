@@ -6,7 +6,7 @@ using Nx.UI.Core.Channels;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Channels;

@@ -15,7 +15,9 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Tests.Rooms;
+using Nx.UI.Tests.Fixtures.Fakes;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Rooms.RoomSettings;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
@@ -23,7 +25,7 @@ using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 using Xunit;
 using Nx.UI.Tests.Fixtures;
-using static Nx.UI.Tests.Fixtures.FakeWorkspaceHarness;
+using static Nx.UI.Tests.Fixtures.FakeWorkspace.FakeWorkspaceHarness;
 
 namespace Nx.UI.Tests.Workspace;
 

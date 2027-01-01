@@ -10,7 +10,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Xunit;
-using static Nx.UI.Tests.Composer.ComposerMentionTests;
+using static Nx.UI.Tests.Composer.Suggestions.ComposerMentionTests;
 
 namespace Nx.UI.Tests.Conversations;
 

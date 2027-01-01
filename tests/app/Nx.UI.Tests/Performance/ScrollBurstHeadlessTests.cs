@@ -9,7 +9,7 @@ using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Messages;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.Tests.Timeline;
 using Xunit;
 

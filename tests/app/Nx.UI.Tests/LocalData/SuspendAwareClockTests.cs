@@ -7,7 +7,8 @@ using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
 using Nx.UI.Core.Platform;
-using Nx.UI.Tests.Fixtures;
+using Nx.UI.Tests.Fixtures.FakeWorkspace;
+using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
 using Xunit;
 
