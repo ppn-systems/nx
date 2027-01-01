@@ -349,6 +349,20 @@ public sealed partial class LayerDependencyTests
         Assert.True(violations.Count == 0, $"Storage implementations referenced from Core/ViewModels/Components:{Environment.NewLine}{string.Join(Environment.NewLine, violations)}");
     }
 
+    // The session services stand below the view models: a limit of the wire comes from the contracts.
+    [Fact]
+    public void ShellServices_DoNotUseViewModels()
+    {
+        string shell = Path.Combine(RepositoryLayout.Root, "app", "Nx.Shell");
+        List<string> users = [.. Directory.EnumerateFiles(shell, "*.cs", SearchOption.AllDirectories)
+            .Where(static file => File.ReadAllText(file).Contains("Nx.UI.ViewModels", StringComparison.Ordinal))
+            .Select(RepositoryLayout.Relative)];
+
+        // The shell itself composes the view models, which shows the search finds a use.
+        Assert.Contains("app/Nx.Shell/ShellApplication.cs", users);
+        Assert.DoesNotContain(users, static file => file.StartsWith("app/Nx.Shell/Services/", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void NoSourceOrSchemaFiles_ContainLegacyCustomerIdentifier()
     {

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Chat.Abstractions;
@@ -16,7 +17,6 @@ using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Storage.Abstractions;
-using Nx.UI.ViewModels.Workspace.Composer;
 
 namespace Nx.Shell.Services.Composer;
 
@@ -98,7 +98,7 @@ internal sealed class ChatMessageSendService(
         }
 
         // Refused before any socket call: the server would answer Invalid (too many, note or quote with mentions).
-        if (mentions.Count > ComposerLimits.MaxChannelMentions
+        if (mentions.Count > SendChannelMessage.MaxMentions
             || (mentions.Count > 0 && (isInternalNote || quoteReply is not null)))
         {
             return this.BuildSent(roomId, clientMessageId, body, quoteReply, true, isInternalNote, false, Guid.Empty, 0, 0, [], false);

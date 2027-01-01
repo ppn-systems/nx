@@ -7,20 +7,20 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
-using Nx.UI.ViewModels.Workspace.Composer;
 
 namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>The omnichannel tag catalog and the tags of the rooms: load, upsert, delete, assign and apply pushes.</summary>
 internal sealed class TagSessionService
 {
-    private const int BulkTagChunkSize = ComposerLimits.MaxBulkConversations;
+    private const int BulkTagChunkSize = BulkTagConversations.MaxConversationIds;
 
     private readonly ITagSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
@@ -200,7 +200,7 @@ internal sealed class TagSessionService
         }
 
         List<Guid> distinct = [.. labelIds.Distinct()];
-        OpStatus status = distinct.Count > ComposerLimits.MaxTagsPerConversation ? OpStatus.Invalid : await SocketCallGuard.RefusableAsync(() => _socket.SetConversationTagsAsync(roomId, distinct, ct), static refused => refused).ConfigureAwait(false);
+        OpStatus status = distinct.Count > SetConversationTags.MaxTagIds ? OpStatus.Invalid : await SocketCallGuard.RefusableAsync(() => _socket.SetConversationTagsAsync(roomId, distinct, ct), static refused => refused).ConfigureAwait(false);
         if (status != OpStatus.Ok)
         {
             return status;
