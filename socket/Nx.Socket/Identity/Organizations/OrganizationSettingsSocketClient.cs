@@ -4,7 +4,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Settings.C2S;
 using Nx.Contracts.Identity.Settings.S2C;
@@ -22,17 +21,12 @@ internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSo
     public OrganizationSettingsSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, bool ChatReceiptsEnabled)> GetOrganizationChatSettingsAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<GetOrganizationChatSettings> lease = PacketFactory<GetOrganizationChatSettings>.Acquire();
-        using GetOrganizationChatSettingsReply reply = await _channel
-            .RequestAsync<GetOrganizationChatSettingsReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return ToChatSettingsOutcome(reply);
-    }
+    public Task<(OpStatus Status, bool ChatReceiptsEnabled)> GetOrganizationChatSettingsAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<GetOrganizationChatSettings, GetOrganizationChatSettingsReply, (OpStatus, bool)>(
+            static _ => { },
+            static reply => ToChatSettingsOutcome(reply),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
     public Task<OpStatus> SetChatReceiptsEnabledAsync(bool enabled, CancellationToken ct = default)
@@ -47,7 +41,8 @@ internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSo
                     reply.Status,
                     new SignInRulesSnapshot(reply.MinPasswordLength, reply.SessionIdleDays, reply.SessionMaxDays, reply.MaxDevices),
                     reply.Version),
-                ct),
+                ct,
+                RequestRetryMode.None),
             static status => (status, default, 0));
 
     /// <inheritdoc />

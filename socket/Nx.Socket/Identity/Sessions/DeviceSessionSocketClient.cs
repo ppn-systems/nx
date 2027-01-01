@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
@@ -246,24 +247,12 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
             ct);
 
     internal static DeviceSessionSnapshot[] CopyDeviceSessions(DeviceSessionWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        DeviceSessionSnapshot[] result = new DeviceSessionSnapshot[wires.Length];
-        for (int i = 0; i < result.Length; i++)
-        {
-            DeviceSessionWire wire = wires[i];
-            result[i] = new DeviceSessionSnapshot(
+        => wires is null
+            ? []
+            : [.. wires.Select(static wire => new DeviceSessionSnapshot(
                 wire.DeviceSessionId,
                 wire.DeviceName ?? string.Empty,
                 wire.CreatedAtUnixMs,
                 wire.LastSeenAtUnixMs,
-                wire.IsCurrent);
-        }
-
-        return result;
-    }
+                wire.IsCurrent))];
 }

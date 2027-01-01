@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -118,17 +119,9 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
     }
 
     internal static EgressProxySnapshot[] CopyEgressProxies(EgressProxyWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        EgressProxySnapshot[] result = new EgressProxySnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            EgressProxyWire w = wire[i];
-            result[i] = new EgressProxySnapshot(
+        => wire is null
+            ? []
+            : [.. wire.Select(static w => new EgressProxySnapshot(
                 w.ProxyId,
                 w.Name ?? string.Empty,
                 w.Kind,
@@ -137,11 +130,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
                 w.HasCredentials,
                 w.LastCheckedAtUnixMs,
                 w.LastCheckOutcome,
-                w.AccountCount);
-        }
-
-        return result;
-    }
+                w.AccountCount))];
 
     internal static void PopulateStartQrLogin(StartQrLogin req, ChannelKind kind, Guid channelAccountId, Guid proxyId)
     {
@@ -198,20 +187,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
     }
 
     internal static ChannelAccountSnapshot[] CopyChannelAccounts(ChannelAccountWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        ChannelAccountSnapshot[] result = new ChannelAccountSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            result[i] = CopyChannelAccount(wire[i]);
-        }
-
-        return result;
-    }
+        => wire is null ? [] : [.. wire.Select(CopyChannelAccount)];
 
     internal static ChannelAccountSnapshot CopyChannelAccount(ChannelAccountWire w)
         => new(
