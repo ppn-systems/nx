@@ -1,5 +1,5 @@
 // The line of pages of the frame (.strip) scrolls by itself where it is narrow. The page one is on is brought into view
-// by moving the line alone, never the document.
+// by moving the line alone, never the document; so is a link that gets the focus, which a browser leaves half out.
 (function () {
     'use strict';
 
@@ -16,6 +16,10 @@
         var link = strip && strip.querySelector('a[aria-current]');
         if (!link || link === shownLink || strip.clientWidth === 0) { return; }
         shownLink = link;
+        bring(strip, link);
+    }
+
+    function bring(strip, link) {
         var line = strip.getBoundingClientRect();
         var box = link.getBoundingClientRect();
         var gutter = parseFloat(window.getComputedStyle(strip).paddingLeft) || 0;
@@ -32,6 +36,11 @@
             window.requestAnimationFrame(reveal);
         }
     }
+
+    document.addEventListener('focusin', function (event) {
+        var strip = event.target.closest ? event.target.closest('.strip') : null;
+        if (strip) { bring(strip, event.target); }
+    });
 
     new MutationObserver(queue).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-current'] });
     window.addEventListener('resize', function () { shownLink = null; queue(); });

@@ -68,6 +68,13 @@ function sleep(ms) {
     return new Promise(done => setTimeout(done, ms));
 }
 
+// The links to the pages of the open area that are seen: the line of pages below 1280 px, the menu from there.
+const PAGE_LINKS = '.strip a:visible, .area-pages a:visible';
+
+function pageLink(page, name) {
+    return page.locator(`.strip a[href="${name}"]:visible, .area-pages a[href="${name}"]:visible`);
+}
+
 async function freePort() {
     return await new Promise((done, fail) => {
         const probe = createServer();
@@ -450,8 +457,8 @@ async function pasteHost(page, text) {
 
 // The proxy page, the assignment on the channel accounts page and the choice in the QR dialog. It leaves no proxy behind.
 async function proxyFlow(page, pg) {
-    await follow(page, page.locator('.areas a[href="channels"]'));
-    await follow(page, page.locator('.strip a[href="proxies"]'));
+    await follow(page, page.locator('.areas a.area[href="channels"]'));
+    await follow(page, pageLink(page, 'proxies'));
     await page.waitForSelector('#proxies-new:not([disabled])', { timeout: 30000 });
     check('/proxies opens empty', (await page.locator('.state--empty').innerText()).includes('Chưa có proxy nào'));
 
@@ -512,7 +519,7 @@ async function proxyFlow(page, pg) {
     check('a refused password says what to do', (await row.locator('.proxy-check').innerText()).includes('Bấm Sửa rồi nhập lại'));
     await schemeShots(page, 'list');
 
-    await follow(page, page.locator('.strip a[href="channels"]'));
+    await follow(page, pageLink(page, 'channels'));
     const account = page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))');
     await account.waitFor({ timeout: 30000 });
     await fromRowMenu(account, '.act-proxy');
@@ -526,7 +533,7 @@ async function proxyFlow(page, pg) {
     check('the account is assigned the proxy', assigned() === '1');
     await schemeShots(page, 'accounts');
 
-    await follow(page, page.locator('.strip a[href="proxies"]'));
+    await follow(page, pageLink(page, 'proxies'));
     await row.waitFor({ timeout: 30000 });
     await openRowMenu(row);
     await row.locator('.act-delete').click();
@@ -536,7 +543,7 @@ async function proxyFlow(page, pg) {
     await page.click('.dialog button[data-dialog-cancel]');
     await page.waitForSelector('.backdrop', { state: 'detached' });
 
-    await follow(page, page.locator('.strip a[href="channels"]'));
+    await follow(page, pageLink(page, 'channels'));
     await addAccount(page, 'ZaloPersonal');
     await page.locator('#qr-login-proxy option', { hasText: PROXY_NAME }).waitFor({ state: 'attached' });
     check('a new account starts with no proxy', (await page.locator('#qr-login-proxy option:checked').innerText()) === 'Không dùng proxy');
@@ -561,14 +568,14 @@ async function proxyFlow(page, pg) {
     await awaitOwnToast(page, () => page.click('#account-proxy-save'));
     check('the proxy is removed from the account', assigned() === '0');
 
-    await follow(page, page.locator('.strip a[href="proxies"]'));
+    await follow(page, pageLink(page, 'proxies'));
     await row.waitFor({ timeout: 30000 });
     await openRowMenu(row);
     await row.locator('.act-delete').click();
     await awaitOwnToast(page, () => page.click('#proxy-delete-confirm'));
     await page.waitForSelector('#proxies-table ~ .state--empty');
     check('an unused proxy is deleted', psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(*) FROM omni_egress_proxy') === '0');
-    await follow(page, page.locator('.strip a[href="channels"]'));
+    await follow(page, pageLink(page, 'channels'));
     await page.waitForSelector('#channels-table');
 }
 
@@ -590,7 +597,7 @@ async function follow(page, link) {
 
 async function disconnectFlow(page, pg) {
     insertAccount(pg, 'Zalo Ngat Ket Noi', 'phone-disconnect', 2, null);
-    await follow(page, page.locator('.areas a[href="channels"]'));
+    await follow(page, page.locator('.areas a.area[href="channels"]'));
     await page.reload();
     const row = page.locator('tr:has(td.channel-name:has-text("Zalo Ngat Ket Noi"))');
     await row.waitFor({ timeout: 60000 });
@@ -644,13 +651,13 @@ async function phoneFlow(browser, base, watch) {
         if (found.overflow > 0) { sideways.push(`${route}: ${found.overflow}px`); }
         small.push(...found.small.map(item => `${route}: ${item}`));
     };
-    const areas = await page.locator('.areas a').count();
+    const areas = await page.locator('.areas a.area').count();
     for (let area = 0; area < areas; area++) {
-        await follow(page, page.locator('.areas a').nth(area));
+        await follow(page, page.locator('.areas a.area').nth(area));
         await look();
-        const pages = await page.locator('.strip a').count();
+        const pages = await page.locator(PAGE_LINKS).count();
         for (let index = 0; index < pages; index++) {
-            await follow(page, page.locator('.strip a').nth(index));
+            await follow(page, page.locator(PAGE_LINKS).nth(index));
             await look();
         }
     }
@@ -666,7 +673,7 @@ async function phoneFlow(browser, base, watch) {
 
 // The accounts that need a look: from the line of the overview, kept by a reload and by the back button.
 async function accountCheck(page) {
-    await page.click('nav a[href="overview"]');
+    await page.click('nav a[href="overview"]:visible');
     await page.locator('#overview-not-yet-in').click();
     await page.waitForSelector('#people-table tbody tr');
     const names = async () => (await page.locator('#people-table td.person-name').allInnerTexts()).map(t => t.trim()).sort().join(', ');
@@ -779,7 +786,7 @@ async function otherShots(browser, base, dir, watch) {
                 await member.click('#pn-continue');
             }
             await member.waitForSelector('main h1', { timeout: 60000 });
-            const links = await member.evaluate(async () => [...document.querySelectorAll('.areas a')].map(a => a.getAttribute('href')));
+            const links = await member.evaluate(async () => [...document.querySelectorAll('.areas a.area')].map(a => a.getAttribute('href')));
             const visit = async (label) => {
                 await member.waitForSelector('.state--loading', { state: 'detached', timeout: 30000 });
                 await sleep(500);
@@ -788,10 +795,10 @@ async function otherShots(browser, base, dir, watch) {
             await visit('landing');
             // A member with one area has no rail: the strip is the whole menu.
             for (const href of links.length ? links : [null]) {
-                if (href) { await follow(member, member.locator(`.areas a[href="${href}"]`)); }
-                const pages = await member.locator('.strip a').count();
+                if (href) { await follow(member, member.locator(`.areas a.area[href="${href}"]`)); }
+                const pages = await member.locator(PAGE_LINKS).count();
                 for (let index = 0; index < Math.max(pages, 1); index++) {
-                    if (pages > 0) { await follow(member, member.locator('.strip a').nth(index)); }
+                    if (pages > 0) { await follow(member, member.locator(PAGE_LINKS).nth(index)); }
                     await visit(new URL(member.url()).pathname.replaceAll('/', '') || 'home');
                 }
             }
@@ -1093,7 +1100,7 @@ async function logoFlow(browser, site, settings, store, elsewhere, watch) {
     const failure = async () => (await page.locator('#settings-logo-error').innerText({ timeout: 30000 })).trim();
     const failed = 'Không chuyển được tệp. Hãy thử lại sau.';
 
-    await page.waitForSelector('nav a[href="settings"]');
+    await page.waitForSelector('nav a[href="settings"]:visible');
     await openSettings();
     await page.setInputFiles('#settings-logo-file', file);
     let picture = await pictureShown();
@@ -1141,8 +1148,8 @@ async function logoFlow(browser, site, settings, store, elsewhere, watch) {
     watch(plain);
     const before = store.browser.length;
     await signIn(plain, site.base);
-    await plain.waitForSelector('nav a[href="settings"]');
-    await plain.click('nav a[href="settings"]');
+    await plain.waitForSelector('nav a[href="settings"]:visible');
+    await plain.click('nav a[href="settings"]:visible');
     await plain.waitForSelector('#settings-logo');
     check('without a storage address the page says that the app changes the logo',
         (await plain.locator('#settings-logo').innerText()).includes('chưa được cài đặt để chuyển tệp'));
@@ -1378,7 +1385,7 @@ const LAYOUT_PAGES = {
     book: { tall: `${FRAME}, then the bar and the head of the table` },
 };
 
-// With NX_SMOKE_SHOTS only: each page of the check as it was measured, and the audit page also dark and in the other brand.
+// With NX_SMOKE_SHOTS only: each page of the check as it was measured, some also dark, and the audit page in the other brand.
 async function layoutShot(page, name, width) {
     if (!process.env.NX_SMOKE_SHOTS) { return; }
     const dir = `${process.env.NX_SMOKE_SHOTS}/layout`;
@@ -1386,10 +1393,11 @@ async function layoutShot(page, name, width) {
     // A change of colours fades in; the picture waits for it.
     const save = async suffix => { await sleep(400); await page.screenshot({ path: `${dir}/${name}-${width}${suffix}.png`, fullPage: true }); };
     await save('');
-    if (name !== 'audit') { return; }
+    if (!['overview', 'members', 'audit', 'board', 'book'].includes(name)) { return; }
     await page.emulateMedia({ colorScheme: 'dark' });
     await save('-dark');
     await page.emulateMedia({ colorScheme: 'light' });
+    if (name !== 'audit') { return; }
     const brand = await page.evaluate(() => document.documentElement.getAttribute('data-brand'));
     await page.evaluate(() => document.documentElement.setAttribute('data-brand', 'sto'));
     await save('-sto');
@@ -1516,13 +1524,13 @@ async function tallDialogClearOfToasts(page) {
     const size = page.viewportSize();
     for (const [width, height] of [[1280, 720], [400, 800]]) {
         await page.setViewportSize({ width, height });
-        await follow(page, page.locator('.areas a[href="settings"]'));
+        await follow(page, page.locator('.areas a.area[href="settings"]'));
         const chat = page.locator('#settings-chat-receipts');
         await chat.waitFor();
         const before = await chat.isChecked();
         await awaitOwnToast(page, () => chat.setChecked(!before));
         await awaitOwnToast(page, () => chat.setChecked(before));
-        await follow(page, page.locator('.areas a[href="members"]'));
+        await follow(page, page.locator('.areas a.area[href="members"]'));
         // The preview of a long file of accounts: nothing is created from it.
         await openImport(page);
         await page.setInputFiles('#import-file', csvFile(['Họ tên;Email;Vai trò',
@@ -1626,24 +1634,24 @@ async function settingsLeaving(page) {
     check('390px: the save bar leaves the field in focus uncovered', boxes.field.bottom <= boxes.bar.top || boxes.field.top >= boxes.bar.bottom, JSON.stringify(boxes));
     check('390px: the save bar stays above the bottom bar', !boxes.tabs || boxes.tabs.top < 400 || boxes.bar.bottom <= boxes.tabs.top, JSON.stringify(boxes));
     await page.setViewportSize(desktop);
-    await page.click('nav a[href="overview"]');
+    await page.click('nav a[href="overview"]:visible');
     await sleep(500);
     check('leaving with a change asks, and staying keeps it', asked.length === 1 && /\/settings$/.test(page.url())
         && (await page.inputValue('#settings-name')) === 'Tên chưa lưu', `${asked.length} ${page.url()}`);
     await page.click('#settings-discard');
     await page.waitForSelector('#settings-save-bar', { state: 'detached' });
-    await page.click('nav a[href="overview"]');
+    await page.click('nav a[href="overview"]:visible');
     await page.waitForSelector('#overview-verdict', { timeout: 30000 });
     check('leaving without a change does not ask', asked.length === 1);
-    await page.click('nav a[href="settings"]');
+    await page.click('nav a[href="settings"]:visible');
     await page.waitForSelector('#settings-name');
     await page.fill('#settings-name', 'Tên chưa lưu');
     answer = true;
-    await page.click('nav a[href="overview"]');
+    await page.click('nav a[href="overview"]:visible');
     await page.waitForSelector('#overview-verdict', { timeout: 30000 });
     check('leaving and dropping the change leaves', asked.length === 2);
     page.off('dialog', listen);
-    await page.click('nav a[href="settings"]');
+    await page.click('nav a[href="settings"]:visible');
     await page.waitForSelector('#settings-chat-receipts');
 }
 
@@ -1835,7 +1843,7 @@ async function staffRecords(browser, base, watch, pg) {
         await admin.click('#pn-continue');
     }
     await admin.waitForSelector('.areas', { timeout: 60000 });
-    await follow(admin, admin.locator('.areas a[href="members"]'));
+    await follow(admin, admin.locator('.areas a.area[href="members"]'));
     await admin.waitForSelector('#members-table tbody tr', { timeout: 30000 });
     check('an administrator without the nodes sees the previous page, with no one who does not sign in',
         (await admin.locator('#people-table, #people-sign-in, #person-menu').count()) === 0
@@ -2213,42 +2221,42 @@ async function staffRemindersFlow(browser, base, watch, pg) {
     await page.fill('#sd-expiry', day(12));
     await page.click('#staff-save');
     await page.waitForSelector('#staff-save', { state: 'detached', timeout: 30000 });
-    await counted(2);
+    await counted(1);
 
-    await follow(page, page.locator('.areas a[href="overview"]'));
+    await follow(page, page.locator('.areas a.area[href="overview"]'));
     await contractLine.first().waitFor({ timeout: 30000 });
     check('the overview has a line for each kind that is due', (await contractLine.count()) === 2);
     await reminderPictures(page, 'overview-with');
 
     await follow(page, page.locator('.areas a.area--people'));
-    await follow(page, page.locator('.strip a[href="staff-reminders"]'));
+    await follow(page, pageLink(page, 'staff-reminders'));
     const rows = page.locator('#reminders-table tbody tr');
     await rows.first().waitFor({ timeout: 30000 });
-    check('the reminders page does not repeat itself in a notice, and counts nothing hidden',
-        (await page.locator('#reminder-notice').count()) === 0 && (await page.locator('#reminders-hidden-count').count()) === 0);
+    check('the reminders page keeps the list of the button, and counts nothing hidden',
+        (await page.locator('#reminder-notice').count()) === 1 && (await page.locator('#reminders-hidden-count').count()) === 0);
     check('the reminders page lists both, the one that ended first',
         (await rows.count()) === 2 && (await rows.first().innerText()).includes('đã qua 3 ngày'), await page.innerText('#reminders-table'));
     await reminderPictures(page, 'page');
 
     await page.locator('#reminders-table tr[data-kind="Contract"] .act-hide').click();
-    await counted(1);
+    await counted(0);
     await page.waitForSelector('#reminders-hidden-count', { timeout: 30000 });
-    await follow(page, page.locator('.strip a[href="members"]'));
+    await follow(page, pageLink(page, 'members'));
     await page.waitForSelector('#people-table tbody tr');
     check('a hidden item raises no notice elsewhere', (await page.locator('#reminder-notice').count()) === 0);
-    await follow(page, page.locator('.strip a[href="staff-reminders"]'));
+    await follow(page, pageLink(page, 'staff-reminders'));
     await rows.first().waitFor({ timeout: 30000 });
     check('a hidden item leaves the list', (await rows.count()) === 1);
-    await follow(page, page.locator('.areas a[href="overview"]'));
+    await follow(page, page.locator('.areas a.area[href="overview"]'));
     await page.waitForFunction(() => document.querySelectorAll('#overview-verdict a[href="staff-reminders"]').length === 1, null, { timeout: 30000 });
     check('hiding takes the number, the notice and the line without a reload', true);
 
     // A newer contract takes the place of the one that ended, and the number falls without a reload.
     await addPerson('Vũ Văn Mới');
     await addContract('HD-CU-02', day(-400), day(-3));
-    await counted(2);
-    await addContract('HD-MOI-02', day(-2), day(400));
     await counted(1);
+    await addContract('HD-MOI-02', day(-2), day(400));
+    await counted(0);
     check('a newer contract saved on the tab lowers the number', (await page.locator('#reminder-notice').count()) === 0);
     await checkNothingKept(page, 'the reminders');
     check('the address, title and storage hold no name of the reminders',
@@ -2548,7 +2556,7 @@ async function staffFilesOnAPhone(browser, site, watch, address) {
 
 // The members page: one list of people for the owner, who holds the staff record nodes.
 async function openAccounts(page) {
-    await page.click('nav a[href="members"]');
+    await page.click('nav a[href="members"]:visible');
     await page.waitForSelector('#people-table tbody tr');
 }
 
@@ -2584,7 +2592,7 @@ async function roleShots(page, dir, name) {
     };
     // The strip shows the pages of the current area only: go to people first.
     await openAccounts(page);
-    await page.click('nav a[href="roles"]');
+    await page.click('nav a[href="roles"]:visible');
     await page.waitForSelector('#roles-table .act-view');
     await page.click('tr[data-role="admin"] a.act-view');
     await page.waitForSelector('#role-manages');
@@ -2743,7 +2751,7 @@ async function requestsFlow(page, pg) {
         INSERT INTO data_subject_request (organization_id, id, kind, subject_member_id, status, requested_by, requested_at, due_at, next_attempt_at)
         SELECT organization_id, gen_random_uuid(), 1, id, 1, id, now() - interval '30 days', now() - interval '10 days', now() + interval '10 years'
         FROM member WHERE email_normalized = '${OWNER_EMAIL}'`);
-    await page.click('nav a[href="data-requests"]');
+    await page.click('nav a[href="data-requests"]:visible');
     await page.waitForSelector('#dsr-table tr.dsr-row');
     const first = page.locator('#dsr-table tr.dsr-row').first();
     check('an overdue request says so with its date', (await first.locator('.dsr-overdue').count()) === 1);
@@ -3129,7 +3137,7 @@ async function keyboardDialogs(page, pg) {
     await expectFocus(page, 'nested: the next Escape returns to the opener', '.menu__trigger');
 
     // A submit, a destructive confirmation and busy.
-    await page.click('nav a[href="units"]');
+    await page.click('nav a[href="units"]:visible');
     await page.waitForSelector('#units-new');
     await pressOn(page, '#units-new');
     await expectFocus(page, 'new unit: focus starts on the first field', '#unit-kind');
@@ -3172,7 +3180,7 @@ async function keyboardDialogs(page, pg) {
     await expectFocus(page, 'delete unit: with the row gone, focus goes to the page heading', HEADING);
 
     // The channel dialogs.
-    await page.click('nav a[href="channels"]');
+    await page.click('nav a[href="channels"]:visible');
     await page.waitForSelector('#channels-table .menu__trigger');
     const firstRow = '#channels-table tbody tr:first-child .menu__trigger';
     for (const [menu, item, first] of [[firstRow, '.act-manager', '#channel-manager-search'], ['#channels-add', '#channels-add-ZaloPersonal', '#qr-login-ack'],
@@ -3212,8 +3220,8 @@ async function announcementsFlow(page, base) {
         await page.setViewportSize(before);
     };
 
-    await page.click('nav a[href="settings"]');
-    await page.click('nav a[href="announcements"]');
+    await page.click('nav a[href="settings"]:visible');
+    await page.click('nav a[href="announcements"]:visible');
     await page.waitForSelector('#announcements-active', { timeout: 30000 });
 
     await page.click('#announcements-new');
@@ -3289,8 +3297,8 @@ async function catalogFlow(page, context, base) {
         await page.setViewportSize(before);
     };
 
-    await page.click('nav a[href="channels"]');
-    await page.click('nav a[href="tags"]');
+    await page.click('nav a[href="channels"]:visible');
+    await page.click('nav a[href="tags"]:visible');
     await page.click('#tags-new');
     await page.fill('#tag-name', 'Khách quen');
     await page.check('#tag-color-teal');
@@ -3337,7 +3345,7 @@ async function catalogFlow(page, context, base) {
     check('an archived tag can be restored', true);
     await shoot('tags');
 
-    await page.click('nav a[href="quick-replies"]');
+    await page.click('nav a[href="quick-replies"]:visible');
     await page.click('#quick-replies-new');
     await page.fill('#quick-shortcut', 'hocphi');
     await page.fill('#quick-name', 'Học phí');
@@ -3418,8 +3426,8 @@ async function dealStagesFlow(page, context, pg, base) {
         await page.setViewportSize(before);
     };
 
-    await page.click('nav a[href="customers"]');
-    await page.click('nav a[href="deal-stages"]');
+    await page.click('nav a[href="customers"]:visible');
+    await page.click('nav a[href="deal-stages"]:visible');
     await listed(['Mới', 'Tư vấn', 'Báo giá']);
     check('the steps of a deal start as three, and the two outcomes are said to be there',
         (await page.locator('main').innerText()).includes('Có đơn và Không mua luôn có sẵn.'));
@@ -3695,7 +3703,7 @@ function removeBookTag(pg) {
 }
 
 async function openBook(page) {
-    await page.click('nav a[href="customers"]');
+    await page.click('nav a[href="customers"]:visible');
     await page.click('#crm-view-book');
     await page.waitForSelector('#book-table tbody tr', { timeout: 30000 });
 }
@@ -4006,7 +4014,7 @@ async function pipelineFlow(page, pg) {
         ON p.organization_id = s.organization_id AND (s.pipeline_id = p.id OR (s.pipeline_id IS NULL AND p.is_first))
         WHERE s.organization_id = d.organization_id AND s.id = d.stage_id)`);
 
-    await page.click('nav a[href="deal-stages"]');
+    await page.click('nav a[href="deal-stages"]:visible');
     await page.waitForSelector('#stages-of:has-text("Bán hàng")', { timeout: 30000 });
     check('one pipeline opens on its steps, without tabs', (await page.locator('#pipeline-tabs').count()) === 0);
     await page.click('#pipelines-new');
@@ -4050,7 +4058,7 @@ async function pipelineFlow(page, pg) {
         await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    await page.click('nav a[href="customers"]');
+    await page.click('nav a[href="customers"]:visible');
     await card('Zyx Minh').waitFor({ timeout: 30000 });
     await openRowMenu(card('Zyx Minh'));
     await card('Zyx Minh').locator('.act-move-pipeline').click();
@@ -4060,7 +4068,7 @@ async function pipelineFlow(page, pg) {
     check('a customer moves to the second pipeline by the card', await settled(pipelineOf('Zyx Minh'), SECOND_PIPELINE) === SECOND_PIPELINE);
 
     // Its task is listed beside those of the first pipeline, and finished there.
-    await page.click('.strip a[href="tasks"]');
+    await pageLink(page, 'tasks').click();
     const task = page.locator('.task-row:has(.task-row__name:text-is("Zyx Minh"))');
     await task.locator('.act-done').click({ timeout: 30000 });
     await task.waitFor({ state: 'detached', timeout: 15000 });
@@ -4072,7 +4080,7 @@ async function pipelineFlow(page, pg) {
 
     // Wide enough for the five columns side by side: a drag does not scroll the board.
     await page.setViewportSize({ width: 1920, height: 900 });
-    await page.click('nav a[href="customers"]');
+    await page.click('nav a[href="customers"]:visible');
     await card('Zyx Sang').waitFor({ timeout: 30000 });
     await card('Zyx Sang').dragTo(closing('Won'));
     await page.waitForSelector('#close-amount', { timeout: 15000 });
@@ -4106,7 +4114,7 @@ async function pipelineFlow(page, pg) {
 // After the pictures: the second pipeline is archived, and its open deal moves.
 async function archivePipelineFlow(page, pg) {
     const read = sql => psqlScalar(pg, 'nx_admin_smoke', sql);
-    await page.click('nav a[href="deal-stages"]');
+    await page.click('nav a[href="deal-stages"]:visible');
     await page.click(`#pipeline-tabs button:has-text("${SECOND_PIPELINE}")`, { timeout: 30000 });
     await page.waitForSelector(`#stages-of:has-text("${SECOND_PIPELINE}")`, { timeout: 15000 });
     await openRowMenu(page.locator('#pipeline-head'));
@@ -4138,7 +4146,7 @@ async function crmFlow(browser, page, pg, base, watch) {
         SELECT count(*) FROM omni_follow_up f JOIN omni_contact c ON c.organization_id = f.organization_id AND c.id = f.contact_id
         WHERE c.display_name = '${name}' AND f.done_at IS NULL AND f.cancelled_at IS NULL`);
 
-    await page.click('nav a[href="customers"]');
+    await page.click('nav a[href="customers"]:visible');
     await column('Mới').locator('.crm-card').waitFor({ timeout: 30000 });
     check('the board has a column for each step in use and the two outcomes', (await page.locator('#crm-board .board__col').count()) === 5);
     check('a card shows no amount and no phone number', !(await card('Zyx Lan').innerText()).includes('₫')
@@ -4184,7 +4192,7 @@ async function crmFlow(browser, page, pg, base, watch) {
     await page.waitForSelector('#record-task', { timeout: 30000 });
     check('a task is added from the record', openTasks('Zyx Lan') === '1');
 
-    await page.click('.strip a[href="tasks"]');
+    await pageLink(page, 'tasks').click();
     const taskRow = page.locator('.task-row:has(.task-row__name:text-is("Zyx Lan"))');
     await taskRow.waitFor({ timeout: 30000 });
     await taskRow.locator('.act-done').click();
@@ -4194,7 +4202,7 @@ async function crmFlow(browser, page, pg, base, watch) {
     await pipelineFlow(page, pg);
 
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.click('nav a[href="customers"]');
+    await page.click('nav a[href="customers"]:visible');
     await page.waitForSelector('#crm-board .crm-card', { state: 'attached', timeout: 30000 });
     check('at 360 px one step shows at a time', (await page.locator('#crm-board .board__col:visible').count()) === 1
         && (await page.locator('.board-steps').isVisible()));
@@ -4307,8 +4315,8 @@ async function roomsFlow(page, pg) {
         SELECT r.organization_id, r.id, m.id, CASE WHEN r.name = 'Tổ Toán' THEN 1 ELSE 3 END FROM r, m`);
 
     // The strip shows the pages of the current area only: go to the organization first.
-    await page.click('nav a[href="settings"]');
-    await page.click('.strip a[href="rooms"]');
+    await page.click('nav a[href="settings"]:visible');
+    await pageLink(page, 'rooms').click();
     await row('Tổ Toán').waitFor({ timeout: 30000 });
     check('/rooms lists the channels with their owners', (await row('Lớp 10A - Phụ huynh').innerText()).includes('Cô Mai'));
     check('a channel without an owner says so', (await row('Tổ Toán').innerText()).includes('Chưa có'));
@@ -4529,7 +4537,7 @@ async function auditFlow(page, base, memberName, watch) {
     check('a link opened signed out shows its view after sign-in', shared.url() === link, shared.url());
     await other.close();
 
-    await page.click('nav a[href="audit"]');
+    await page.click('nav a[href="audit"]:visible');
     await page.locator('tr.audit-row').first().waitFor({ timeout: 30000 });
 }
 
@@ -4645,7 +4653,7 @@ async function themeChooserLook(browser, base, watch) {
 
         await page.keyboard.press('Escape');
         await page.setViewportSize({ width: 390, height: 844 });
-        await follow(page, page.locator('.areas a[href="members"]'));
+        await follow(page, page.locator('.areas a.area[href="members"]'));
         const current = page.locator('.strip a[aria-current]');
         const resting = await current.evaluate(link => getComputedStyle(link).boxShadow);
         await page.keyboard.press('Shift+Tab');
@@ -4679,9 +4687,15 @@ async function frameFlow(browser, base, watch) {
                 await settle();
                 const found = await page.evaluate(() => {
                     const bar = document.querySelector('.areas').getBoundingClientRect();
-                    const links = [...document.querySelectorAll('.strip a')];
+                    const links = [...document.querySelectorAll('.strip a, .area-pages a')].filter(a => a.checkVisibility());
+                    // From 1280 px the pages stand in the menu, all seen; below, the line scrolls and shows the page one is on.
+                    const outside = a => {
+                        const r = a.getBoundingClientRect();
+                        return a.closest('.area-pages') ? r.right > bar.right + 0.5
+                            : a.hasAttribute('aria-current') && (r.left < bar.right - 0.5 || r.right > window.innerWidth + 0.5);
+                    };
                     return {
-                        cut: links.filter(a => { const r = a.getBoundingClientRect(); return r.width === 0 || r.left < bar.right - 0.5 || r.right > window.innerWidth || a.scrollWidth > a.clientWidth; })
+                        cut: links.filter(a => a.getBoundingClientRect().width === 0 || outside(a) || a.scrollWidth > a.clientWidth)
                             .map(a => a.textContent.trim()),
                         full: bar.top === 0 && bar.left === 0 && Math.round(bar.height) === window.innerHeight,
                         covered: document.querySelector('.content').getBoundingClientRect().left < bar.right - 0.5,
@@ -4694,50 +4708,56 @@ async function frameFlow(browser, base, watch) {
                 if (!found.full || found.covered) { rail.push(route); }
                 if (found.tables.length) { inner.push(`${route}: ${found.tables.join(', ')}`); }
             };
-            const areas = await page.locator('.areas a').count();
+            const areas = await page.locator('.areas a.area').count();
             for (let area = 0; area < areas; area++) {
-                await follow(page, page.locator('.areas a').nth(area));
+                await follow(page, page.locator('.areas a.area').nth(area));
                 await look();
-                const pages = await page.locator('.strip a').count();
+                const pages = await page.locator(PAGE_LINKS).count();
                 for (let index = 0; index < pages; index++) {
-                    await follow(page, page.locator('.strip a').nth(index));
+                    await follow(page, page.locator(PAGE_LINKS).nth(index));
                     await look();
                 }
             }
-            check(`${language} ${width}px: every link of the strip is seen whole`, hidden.length === 0, hidden.join('; '));
+            check(`${language} ${width}px: every page link is whole, and the present one is seen`, hidden.length === 0, hidden.join('; '));
             check(`${language} ${width}px: the rail is as high as the window and covers nothing`, rail.length === 0, rail.join(' '));
             if (width >= 1093) {
                 check(`${language} ${width}px: no table scrolls inside its box`, inner.length === 0, inner.join('; '));
             }
         }
 
-        // Tab goes through the frame in the order it is seen, and each stop shows a ring.
-        for (const [width, height, expected] of [[1366, 768, ['areas', 'strip', 'account']], [390, 844, ['account', 'strip', 'areas']]]) {
+        // Tab goes through the frame in the order it is seen, and each stop shows a ring. The button for what waits is
+        // there only while something does.
+        for (const [width, height, order] of [[1440, 900, ['areas', 'alerts', 'account']], [1000, 768, ['areas', 'alerts', 'account', 'strip']], [390, 844, ['alerts', 'account', 'strip', 'areas']]]) {
             await page.setViewportSize({ width, height });
             await page.goto(`${base}/members`);
             await page.waitForSelector('#account-menu', { timeout: 60000 });
             await settle();
-            const links = await page.evaluate(() => document.querySelectorAll('.areas a, .strip a').length + 1);
+            const { links, waits } = await page.evaluate(() => {
+                const alerts = document.querySelector('#alerts-button') !== null;
+                const seen = [...document.querySelectorAll('.areas a, .strip a')].filter(a => a.checkVisibility()).length;
+                return { links: seen + 1 + (alerts ? 1 : 0), waits: alerts };
+            });
+            const expected = order.filter(part => waits || part !== 'alerts');
             await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); });
             const stops = [];
             for (let step = 0; step < 60 && stops.length < links; step++) {
                 await page.keyboard.press('Tab');
                 const stop = await page.evaluate(() => {
                     const element = document.activeElement;
-                    const part = element.closest('.areas') ? 'areas' : element.closest('.strip') ? 'strip' : element.id === 'account-menu' ? 'account' : null;
+                    const part = element.closest('.areas') ? 'areas' : element.closest('.strip') ? 'strip' : element.id === 'alerts-button' ? 'alerts' : element.id === 'account-menu' ? 'account' : null;
                     const box = element.getBoundingClientRect();
-                    return part && { part, ring: getComputedStyle(element).boxShadow !== 'none', seen: box.top >= 0 && box.bottom <= window.innerHeight };
+                    return part && { part, ring: getComputedStyle(element).boxShadow !== 'none', seen: box.top >= 0 && box.bottom <= window.innerHeight && box.left >= 0 && box.right <= window.innerWidth };
                 });
                 if (stop) { stops.push(stop); }
             }
-            const order = stops.map(stop => stop.part).filter((part, at, all) => part !== all[at - 1]);
+            const seen = stops.map(stop => stop.part).filter((part, at, all) => part !== all[at - 1]);
             check(`${language} ${width}px: Tab goes through the whole frame in the order seen`,
-                stops.length === links && order.join() === expected.join(), `${stops.length}/${links} ${order.join(' > ')}`);
-            if (width >= 900) {
+                stops.length === links && seen.join() === expected.join(), `${stops.length}/${links} ${seen.join(' > ')}`);
+            if (width >= 1280) {
                 // No browser needs reading-flow here: the markup itself is in the order seen.
                 const markup = await page.evaluate(() => ({
                     flow: getComputedStyle(document.querySelector('.nav')).getPropertyValue('reading-flow'),
-                    parts: [...document.querySelectorAll('.nav .areas, .nav .strip, .nav .account')].map(e => e.classList[0]),
+                    parts: [...document.querySelectorAll('.nav .areas, .nav .strip, .nav .alerts, .nav .account')].filter(e => e.checkVisibility()).map(e => e.classList[0]),
                 }));
                 check(`${language} ${width}px: the markup of the frame is in the order seen, without reading-flow`,
                     markup.flow !== 'source-order' && markup.parts.join() === expected.join(), JSON.stringify(markup));
@@ -4746,11 +4766,24 @@ async function frameFlow(browser, base, watch) {
                 stops.every(stop => stop.ring && stop.seen), JSON.stringify(stops.filter(stop => !stop.ring || !stop.seen)));
         }
 
+        // On a phone the line of pages brings the present page into view by itself, and the document stays where it is.
+        await page.setViewportSize({ width: 360, height: 700 });
+        await page.goto(`${base}/proxies`);
+        await page.waitForSelector('.strip a[aria-current]', { timeout: 60000 });
+        await settle();
+        const line = await page.evaluate(() => {
+            const strip = document.querySelector('.strip');
+            const link = strip.querySelector('a[aria-current]').getBoundingClientRect();
+            return { moved: Math.round(strip.scrollLeft), seen: link.left >= 0 && link.right <= window.innerWidth, page: [window.scrollX, window.scrollY] };
+        });
+        check(`${language} 360px: the present page of the line is in view and the page did not move`,
+            line.moved > 0 && line.seen && line.page.join() === '0,0', JSON.stringify(line));
+
         // The bottom bar at the narrowest phone: every name fits its part.
         await page.setViewportSize({ width: 360, height: 700 });
         await settle();
         const bar = await page.evaluate(() => ({
-            cut: [...document.querySelectorAll('.areas a')].filter(a => a.scrollWidth > a.clientWidth).map(a => `${a.textContent.trim()} ${a.scrollWidth}>${a.clientWidth}`),
+            cut: [...document.querySelectorAll('.areas a.area')].filter(a => a.scrollWidth > a.clientWidth).map(a => `${a.textContent.trim()} ${a.scrollWidth}>${a.clientWidth}`),
             wrapped: [...document.querySelectorAll('.areas a > span:not(.area__glyph):not(.nav__badge)')]
                 .filter(s => s.getBoundingClientRect().height > 1.6 * parseFloat(getComputedStyle(s).lineHeight)).map(s => s.textContent.trim()),
             height: document.querySelector('.areas').getBoundingClientRect().height,
@@ -5011,7 +5044,7 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     await admin.fill('#login-password', 'Smoke-Admin-Pass-1!');
     await admin.click('#login-submit');
     await admin.waitForSelector('.areas', { timeout: 60000 });
-    await follow(admin, admin.locator('.areas a[href="members"]'));
+    await follow(admin, admin.locator('.areas a.area[href="members"]'));
     const account = admin.locator(`#members-table tbody tr:has(td.cell-name a:text-is("${PICTURE_OWNERS.png}"))`);
     await account.waitFor({ timeout: 30000 });
     await drawn('the table of accounts', account.locator('.portrait canvas'), 5, 5, green);
@@ -5256,8 +5289,8 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
         await page.setViewportSize({ width: 1366, height: 768 });
     };
 
-    await page.click('nav a[href="settings"]');
-    await page.click('.strip a[href="files"]');
+    await page.click('nav a[href="settings"]:visible');
+    await pageLink(page, 'files').click();
     await page.waitForSelector('#files-grid [data-card]', { timeout: 30000 });
     await page.waitForFunction(() => [...document.querySelectorAll('#files-grid canvas')].filter(c => !c.hidden && c.width > 0).length >= 3,
         null, { timeout: 30000 });
@@ -5571,7 +5604,7 @@ async function main() {
             ['dt', 'dd'].map(tag => parseFloat(getComputedStyle(stat.querySelector(tag)).fontSize)));
         check('overview: a figure is larger than its label', valueSize > labelSize, `label ${labelSize}px, figure ${valueSize}px`);
         check('a member lands on /overview after sign-in', page.url().endsWith('/overview'));
-        check('the overview comes first in the navigation', (await page.locator('.areas a').first().getAttribute('href')) === 'overview');
+        check('the overview comes first in the navigation', (await page.locator('.areas a.area').first().getAttribute('href')) === 'overview');
         const verdict = (await page.innerText('#overview-verdict')).trim();
         check('with no channel account the green line speaks of the system alone', verdict === 'Hệ thống đang ổn', verdict);
         const team = await page.innerText('#overview-members');
@@ -5602,7 +5635,7 @@ async function main() {
         await openMembers(page);
         check('members page lists the owner', page.url().endsWith('/members'), page.url());
 
-        await page.click('nav a[href="roles"]');
+        await page.click('nav a[href="roles"]:visible');
         await page.waitForSelector('#roles-new');
         await page.click('#roles-new');
         await page.fill('#role-name', 'Smoke role');
@@ -5678,7 +5711,7 @@ async function main() {
                 memberName, { timeout: 30000 });
             check('locking the member changes its status cell to "Đã khóa"', true);
 
-            await page.click('nav a[href="audit"]');
+            await page.click('nav a[href="audit"]:visible');
             await page.waitForSelector('tr.audit-row', { timeout: 30000 });
             const newest = page.locator('tr.audit-row').first();
             const newestText = await newest.innerText();
@@ -5702,13 +5735,13 @@ async function main() {
 
         // ---- Channel accounts (prompt 40): list, shell notice, Zalo QR dialog, responsive nav, storage hygiene.
         {
-            await page.click('nav a[href="channels"]');
+            await page.click('nav a[href="channels"]:visible');
             await page.waitForSelector('#channels-table', { timeout: 30000 });
             await page.waitForSelector('.state--empty', { timeout: 30000 });
             check('/channels shows the empty state and no relogin notice',
                 (await page.locator('.state--empty').innerText()).includes('Chưa có tài khoản kênh nào')
                 && (await page.locator('#relogin-notice').count()) === 0
-                && (await page.locator('nav a[href="channels"] .nav__badge').count()) === 0);
+                && (await page.locator('.areas a.area--channels .nav__badge').count()) === 0);
 
             psql(pg, 'nx_admin_smoke',
                 "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, external_account_uid, state, state_reason, created_by_member_id) " +
@@ -5722,9 +5755,16 @@ async function main() {
                 && (await channelRow.innerText()).includes('Phiên Zalo đã hết hạn'));
             check('a Zalo account that needs a login shows the relogin button (no "unsupported" text)',
                 (await channelRow.locator('.act-relogin').count()) === 1 && !(await channelRow.innerText()).includes('chưa hỗ trợ đăng nhập lại'));
-            check('the relogin notice is visible on /channels', await page.locator('#relogin-notice').isVisible());
-            check('the nav badge reads 1', (await page.locator('nav a[href="channels"] .nav__badge').innerText()).trim() === '1');
-            await page.click('nav a[href="overview"]');
+            await page.click('#alerts-button');
+            await page.locator('#relogin-notice').waitFor({ timeout: 10000 });
+            check('the list behind the button names the account on /channels', await page.locator('#relogin-notice').isVisible());
+            check('the number of the button is what its list names and what the menu counts',
+                (await page.locator('#alerts-count').innerText()).trim() === '1'
+                && (await page.locator('#alerts-menu a').count()) === 1
+                && (await page.locator('.areas a.area .nav__badge').evaluateAll(badges => badges.reduce((sum, b) => sum + Number(b.textContent), 0))) === 1);
+            await page.keyboard.press('Escape');
+            check('the nav badge reads 1', (await page.locator('.areas a.area--channels .nav__badge').innerText()).trim() === '1');
+            await page.click('nav a[href="overview"]:visible');
             const reloginItem = page.locator('#overview-verdict .verdict-list a[href="channels"]');
             await reloginItem.waitFor({ timeout: 30000 });
             check('the overview verdict names the account that needs a sign-in',
@@ -5741,7 +5781,10 @@ async function main() {
             check('the verdict item opens /channels', page.url().endsWith('/channels'));
             await openAccounts(page);
             await page.waitForSelector('#people-table');
-            check('the relogin notice is visible on /members too', await page.locator('#relogin-notice').isVisible());
+            await page.click('#alerts-button');
+            await page.locator('#relogin-notice').waitFor({ timeout: 10000 });
+            check('the list behind the button names the account on /members too', await page.locator('#relogin-notice').isVisible());
+            await page.keyboard.press('Escape');
 
             // Live update: a second account that needs a login raises the count without a reload, and clears when fixed.
             psql(pg, 'nx_admin_smoke',
@@ -5749,13 +5792,13 @@ async function main() {
                 "SELECT organization_id, gen_random_uuid(), 1, 'Zalo Live', 'live-uid', 4, 'duplicate_connection', created_by_member_id FROM omni_channel_account WHERE external_account_uid = 'smoke-uid'");
             psql(pg, 'nx_admin_smoke',
                 "SELECT pg_notify('nx_omni_account', organization_id::text || ':' || id::text) FROM omni_channel_account WHERE external_account_uid = 'live-uid'");
-            await page.waitForFunction(() => document.querySelector('nav a[href="channels"] .nav__badge')?.textContent.trim() === '2', null, { timeout: 15000 });
+            await page.waitForFunction(() => document.querySelector('.areas a.area--channels .nav__badge')?.textContent.trim() === '2', null, { timeout: 15000 });
             check('a second account that needs a login raises the nav badge to 2 without a reload', true);
             psql(pg, 'nx_admin_smoke', "DELETE FROM omni_channel_account WHERE external_account_uid = 'live-uid'");
-            await page.waitForFunction(() => document.querySelector('nav a[href="channels"] .nav__badge')?.textContent.trim() === '1', null, { timeout: 90000 });
+            await page.waitForFunction(() => document.querySelector('.areas a.area--channels .nav__badge')?.textContent.trim() === '1', null, { timeout: 90000 });
             check('the 60 s poll lowers the badge back to 1 when the account is gone', true);
 
-            await page.click('nav a[href="channels"]');
+            await page.click('nav a[href="channels"]:visible');
             await addAccount(page, 'ZaloPersonal');
             await page.waitForSelector('#qr-login-start');
             check('#qr-login-start is disabled until the warning is acknowledged', await page.locator('#qr-login-start').isDisabled());
@@ -5836,7 +5879,7 @@ async function main() {
                 && (await page.locator('#routing-pool .agent-weight').inputValue()) === '3');
 
             // The manager dialog keeps focus in its search when the next page is loaded.
-            await page.click('nav a[href="channels"]');
+            await page.click('nav a[href="channels"]:visible');
             await fromRowMenu(page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))'), '.act-manager');
             await page.locator('#channel-manager-dialog .pick').nth(29).waitFor();
             await page.locator('.member-search-load-more').press('Enter');
@@ -5848,8 +5891,8 @@ async function main() {
             psql(pg, 'nx_admin_smoke', "DELETE FROM member WHERE email_normalized LIKE 'seed-%@acme.test'");
 
             // Availability (prompt 509): the owner is the only one on the list, so setting them away needs a confirmation.
-            await page.click('nav a[href="channels"]');
-            await page.click('.strip a[href="availability"]');
+            await page.click('nav a[href="channels"]:visible');
+            await pageLink(page, 'availability').click();
             await page.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
             const stateShots = async (state, full = true) => {
                 if (!process.env.NX_SMOKE_SHOTS) { return; }
@@ -5885,7 +5928,7 @@ async function main() {
             await ownerAgent.locator('.act-set-Locked').click();
             await page.waitForSelector('#availability-agents .agent-state.badge--danger', { timeout: 15000 });
             await stateShots('nobody');
-            await page.click('.strip a[href="channels"]');
+            await pageLink(page, 'channels').click();
             await fromRowMenu(page.locator('tr:has(td.channel-name:has-text("Zalo Smoke"))'), '.act-routing');
             await page.waitForSelector('#routing-nobody-warning', { timeout: 30000 });
             check('the routing page marks the away agent and warns about the whole list',
@@ -5909,8 +5952,8 @@ async function main() {
                 `INSERT INTO omni_care_count (organization_id, bucket_at, channel_account_id, member_id, customer_messages, replies)
                  SELECT a.organization_id, ${careDay}, a.id, '00000000-0000-0000-0000-000000000000', 12 + (d * 5) % 9, 0 ${careSeed}
                  UNION ALL SELECT a.organization_id, ${careDay}, a.id, m.id, 0, 9 + (d * 3) % 7 ${careSeed}`);
-            await page.click('nav a[href="customers"]');
-            await page.click('.strip a[href="statistics"]');
+            await page.click('nav a[href="customers"]:visible');
+            await pageLink(page, 'statistics').click();
             await page.waitForSelector('#stats-members tbody tr', { timeout: 30000 });
             check('the statistics page shows a week, one bar column per day', (await page.locator('#stats-day-table tbody tr').count()) === 7
                 && (await page.locator('.chart .chart__col').count()) === 7);
@@ -5934,22 +5977,24 @@ async function main() {
                 check(`${width}px: the statistics page does not scroll sideways`, overflow <= 0, `${overflow}px`);
             }
             await page.setViewportSize({ width: 1280, height: 800 });
-            await page.click('nav a[href="channels"]');
+            await page.click('nav a[href="channels"]:visible');
             await page.waitForSelector('#channels-table');
 
-            // Responsive navigation: nothing past the viewport edge, no horizontal scroll, breakpoint exactly at 900 px.
+            // Responsive navigation: nothing past the viewport edge but what the line of pages scrolls to, no horizontal
+            // scroll, and the bar stays in view exactly from 1280 px.
             for (const [width, height] of [[360, 700], [400, 800]]) {
                 await page.setViewportSize({ width, height });
                 await sleep(300);
                 const nav = await page.evaluate(() => ({
                     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-                    links: [...document.querySelectorAll('.nav nav a')].map(a => Math.round(a.getBoundingClientRect().right)),
+                    links: [...document.querySelectorAll('.nav nav a')].filter(a => a.checkVisibility() && (!a.closest('.strip') || a.hasAttribute('aria-current')))
+                        .map(a => Math.round(a.getBoundingClientRect().right)),
                     width: window.innerWidth,
                 }));
                 check(`${width}px: every nav link is fully visible and the page does not scroll sideways`,
                     nav.links.every(right => right <= nav.width) && nav.overflow <= 0, JSON.stringify(nav));
             }
-            for (const [width, expected] of [[900, 'sticky'], [899, 'static']]) {
+            for (const [width, expected] of [[1280, 'sticky'], [1279, 'static']]) {
                 await page.setViewportSize({ width, height: 800 });
                 await sleep(200);
                 const position = await page.evaluate(() => getComputedStyle(document.querySelector('.nav')).position);
@@ -5969,7 +6014,7 @@ async function main() {
 
         // ---- Organization settings (prompt 175): flip the chat privacy switch, reload, flip it back.
         {
-            await page.click('nav a[href="settings"]');
+            await page.click('nav a[href="settings"]:visible');
             await page.waitForSelector('#settings-chat-receipts');
 
             // The organization's own name (prompt 526): the header follows the rename and a reload keeps it.
@@ -6073,8 +6118,8 @@ async function main() {
         // ---- Storage use and limit (prompt 525).
         {
             seedStorage(pg);
-            await page.click('nav a[href="settings"]');
-            await page.click('.strip a[href="storage"]');
+            await page.click('nav a[href="settings"]:visible');
+            await pageLink(page, 'storage').click();
             await page.waitForSelector('#storage-total', { timeout: 30000 });
             await page.click('#storage-by-rooms');
             const rooms = await page.locator('#storage-rooms').innerText();
@@ -6086,11 +6131,11 @@ async function main() {
             await page.click('#storage-limit-save');
             await page.waitForSelector('#storage-warning', { timeout: 15000 });
             check('a limit of 5 GB over 4,3 GB of files warns', (await page.locator('#storage-total').innerText()).includes('5 GB'));
-            await page.click('nav a[href="overview"]');
+            await page.click('nav a[href="overview"]:visible');
             await page.waitForSelector('#overview-verdict .verdict-list a[href="storage"]', { timeout: 30000 });
             check('the overview shows the storage warning', true);
-            await page.click('nav a[href="settings"]');
-            await page.click('.strip a[href="storage"]');
+            await page.click('nav a[href="settings"]:visible');
+            await pageLink(page, 'storage').click();
             await page.click('#storage-limit-more > summary');
             await page.fill('#storage-limit-input', '');
             await page.click('#storage-limit-save');
@@ -6353,14 +6398,14 @@ async function main() {
                     await shot.screenshot({ path: join(dir, `${name}-signin.png`) });
                     await signIn(shot, site.base);
                     await shot.waitForSelector('#overview-activity .activity li', { timeout: 60000 });
-                    await shot.click('nav a[href="channels"]');
-                    await shot.click('.strip a[href="availability"]');
+                    await shot.click('nav a[href="channels"]:visible');
+                    await pageLink(shot, 'availability').click();
                     await shot.waitForSelector('#availability-agents tbody tr', { timeout: 30000 });
                     await shot.screenshot({ path: join(dir, `${name}-availability.png`), fullPage: true });
                     const sideways = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                     check(`${name}: the availability page does not scroll sideways`, sideways <= 0, `${sideways}px`);
-                    await shot.click('nav a[href="settings"]');
-                    await shot.click('.strip a[href="storage"]');
+                    await shot.click('nav a[href="settings"]:visible');
+                    await pageLink(shot, 'storage').click();
                     await shot.click('#storage-by-rooms', { timeout: 30000 });
                     await shot.waitForSelector('#storage-rooms', { timeout: 30000 });
                     await sleep(400);
@@ -6369,7 +6414,7 @@ async function main() {
                     check(`${name} storage: no horizontal page overflow`, storageOverflow <= 0, `overflow ${storageOverflow}px`);
                     for (const route of ['overview', 'members', 'roles', 'settings', 'channels', 'audit', 'sessions']) {
                         if (route === 'sessions') { await shot.click('#account-menu'); }
-                        await shot.click(`nav a[href="${route}"]`);
+                        await shot.click(`nav a[href="${route}"]:visible`);
                         await shot.waitForSelector(route === 'overview' ? '#overview-activity .activity li' : route === 'settings' ? '#settings-chat-receipts' : route === 'members' ? '#people-table tbody tr, #people-table ~ .state--empty' : `#${route}-table`, { timeout: 30000 });
                         await sleep(400);
                         await shot.screenshot({ path: join(dir, `${name}-${route}.png`), fullPage: true });
@@ -6389,7 +6434,7 @@ async function main() {
                         const overflow = await shot.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
                         check(`${name} ${view}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
                     }
-                    await shot.click('nav a[href="channels"]');
+                    await shot.click('nav a[href="channels"]:visible');
                     await shot.waitForSelector('#channels-table .menu__trigger');
                     await fromRowMenu(shot.locator('#channels-table tbody tr').first(), '.act-routing');
                     await shot.waitForSelector('#routing-form');
@@ -6467,11 +6512,11 @@ async function main() {
                     await sp.reload();
                     await sp.waitForSelector('tr:has(td.channel-name:has-text("Zalo Het Phien"))', { timeout: 60000 });
                     await snap('channels-rows');
-                    await sp.click('nav a[href="overview"]');
+                    await sp.click('nav a[href="overview"]:visible');
                     await sp.waitForSelector('#overview-verdict .verdict-list a[href="channels"]', { timeout: 30000 });
                     await sp.waitForSelector('#overview-activity .activity li', { timeout: 30000 });
                     await snap('overview-attention');
-                    await sp.click('nav a[href="channels"]');
+                    await sp.click('nav a[href="channels"]:visible');
                     await sp.waitForSelector('tr:has(td.channel-name:has-text("Zalo Het Phien"))', { timeout: 30000 });
                     await sp.click('tr:has(td.channel-name:has-text("Zalo Het Phien")) .act-relogin');
                     await sp.waitForSelector('#qr-login-start');
