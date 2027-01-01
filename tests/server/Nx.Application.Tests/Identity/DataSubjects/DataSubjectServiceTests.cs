@@ -464,7 +464,7 @@ public sealed class DataSubjectServiceTests
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
         Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7), DataSubjectRequestKind.ContactExport).ConfigureAwait(true);
 
-        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.IssueExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.StartsWith("https://objects.test/", url, StringComparison.Ordinal);
@@ -477,7 +477,7 @@ public sealed class DataSubjectServiceTests
         MemberId target = await f.AddMemberAsync("bob@ds.vn", "Bob", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
         (_, Guid id) = await f.Service.CreateAsync(f.Owner, DataSubjectRequestKind.Export, target.Value, Guid.Empty, string.Empty).ConfigureAwait(true);
 
-        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.IssueExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(url);
@@ -490,7 +490,7 @@ public sealed class DataSubjectServiceTests
         Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7)).ConfigureAwait(true);
         f.Time.Advance(TimeSpan.FromDays(8));
 
-        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.IssueExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
         Assert.Empty(url);
@@ -502,7 +502,7 @@ public sealed class DataSubjectServiceTests
         Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
         Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7)).ConfigureAwait(true);
 
-        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.IssueExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.StartsWith("https://objects.test/", url, StringComparison.Ordinal);
@@ -516,7 +516,7 @@ public sealed class DataSubjectServiceTests
         Fixture f = await Fixture.CreateAsync(failingAudit: true).ConfigureAwait(true);
         Guid id = await f.AddCompletedExportAsync(s_now.AddDays(7)).ConfigureAwait(true);
 
-        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.IssueExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, status);
         Assert.Empty(url);
@@ -530,7 +530,7 @@ public sealed class DataSubjectServiceTests
         MemberId plain = await f.AddMemberAsync("plain@ds.vn", "Plain", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
         RequestContext plainCtx = await f.ContextForAsync(plain, SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
 
-        (OpStatus status, _) = await f.Service.GetExportDownloadAsync(plainCtx, id).ConfigureAwait(true);
+        (OpStatus status, _) = await f.Service.IssueExportDownloadAsync(plainCtx, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
     }
@@ -543,8 +543,8 @@ public sealed class DataSubjectServiceTests
         MemberId otherAdmin = await f.AddMemberAsync("admin2@ds.vn", "Admin Two", SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
         RequestContext otherCtx = await f.ContextForAsync(otherAdmin, SystemRoleCatalog.AdminSlug).ConfigureAwait(true);
 
-        (OpStatus other, string otherUrl) = await f.Service.GetExportDownloadAsync(otherCtx, id).ConfigureAwait(true);
-        (OpStatus requester, string url) = await f.Service.GetExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
+        (OpStatus other, string otherUrl) = await f.Service.IssueExportDownloadAsync(otherCtx, id).ConfigureAwait(true);
+        (OpStatus requester, string url) = await f.Service.IssueExportDownloadAsync(f.Owner, id).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, other);
         Assert.Empty(otherUrl);
@@ -608,7 +608,7 @@ public sealed class DataSubjectServiceTests
         Assert.True(outcome.Failure is IdentityAuthFailure.InvalidCredentials or IdentityAuthFailure.AccountDisabled);
     }
 
-    private sealed class FailingAuditWriter : IIdentityAuditWriter
+    private sealed class FailingAuditWriter : IAuditLogWriter
     {
         public Task AppendAsync(OrganizationId organizationId, AuditLogEntry entry, CancellationToken ct = default)
             => throw new InvalidOperationException("audit store down");
@@ -681,7 +681,7 @@ public sealed class DataSubjectServiceTests
                 }).ConfigureAwait(false);
 
             MemberPermissionResolver resolver = new(store, store, store, realtime, time);
-            IIdentityAuditWriter audit = failingAudit ? new FailingAuditWriter() : store;
+            IAuditLogWriter audit = failingAudit ? new FailingAuditWriter() : store;
             DataSubjectService service = new(ds, ds, store, resolver, objects, new InMemoryStoredObjectWriter(), audit, time, new DataSubjectSettings());
             MemberAdminService admin = new(store, store, store, resolver, realtime, time, new InMemoryPushDeviceRegistry(), ds, store);
             Fixture fixture = new(store, ds, objects, service, admin, time, realtime);

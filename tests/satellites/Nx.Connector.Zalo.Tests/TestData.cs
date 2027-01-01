@@ -98,7 +98,7 @@ internal static class TestData
 
     /// <summary>A recall marker for tests that deliver no recall.</summary>
     public static ZaloRecallMarker Recalls()
-        => new(Substitute.For<IMessageStateStore>(), TimeProvider.System, NullLogger.Instance);
+        => new(Substitute.For<IChannelMessageStateStore>(), TimeProvider.System, NullLogger.Instance);
 
     public static ZaloMessageEvent Message(
         string msgId = "m-1",

@@ -51,7 +51,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloClientFactory _factory = Substitute.For<IZaloClientFactory>();
-    private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
+    private readonly IZaloUidLeases _leases = Substitute.For<IZaloUidLeases>();
     private readonly List<(ChannelAccountState State, string Reason)> _states = [];
     private readonly List<ConnectorCommandResultPayloadView> _results = [];
     private ZaloProxyFactory _proxyFactory;
@@ -373,7 +373,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         Assert.True(await registry.StartAsync(_organization, _account, false, default).ConfigureAwait(true));
         await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
 
-        registry.ProxyRefused(_account);
+        registry.RefuseProxy(_account);
         await ProxyTestKit.WaitUntilAsync(() => !registry.IsManaged(_account)).ConfigureAwait(true);
 
         _ = Assert.Single(_logger.Lines, static line => line.Contains("lost its connection", StringComparison.Ordinal));
@@ -383,7 +383,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
     [Fact]
     public async Task RetiredAccount_HasNoJobClaimed()
     {
-        ZaloOutboundSender sender = new(_jobs, Substitute.For<IMessageActionStore>(), Substitute.For<IMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), Substitute.For<IZaloSessionProvider>(), _api, _time, TimeSpan.Zero, _logger, mayDeliver: static _ => false);
+        ZaloOutboundDelivery sender = new(_jobs, Substitute.For<IReactionJobStore>(), Substitute.For<IChannelMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), Substitute.For<IZaloSessionProvider>(), _api, _time, TimeSpan.Zero, _logger, mayDeliver: static _ => false);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -487,7 +487,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
 
         OutboundJobRecord job = this.Job();
         this.Claimable(job);
-        ZaloOutboundSender sender = this.Sender(registry);
+        ZaloOutboundDelivery sender = this.Sender(registry);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -520,7 +520,7 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         TaskCompletionSource<ZaloSendResult> sending = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = _api.SendTextAsync(default!, default!, default, default!, default).ReturnsForAnyArgs(_ => sending.Task);
         ZaloRuntimeRegistry registry = this.Registry();
-        ZaloOutboundSender sender = this.Sender(registry);
+        ZaloOutboundDelivery sender = this.Sender(registry);
         using ZaloConnectorSupervisor supervisor = this.Supervisor(registry, sender);
         await supervisor.SweepAsync(default).ConfigureAwait(true);
         await ProxyTestKit.WaitUntilAsync(() => registry.CanSend(_account)).ConfigureAwait(true);
@@ -631,8 +631,8 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
         }
     }
 
-    private ZaloOutboundSender Sender(ZaloRuntimeRegistry registry)
-        => new(_jobs, Substitute.For<IMessageActionStore>(), Substitute.For<IMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, _logger, mayDeliver: registry.CanSend, proxyRefused: registry.ProxyRefused);
+    private ZaloOutboundDelivery Sender(ZaloRuntimeRegistry registry)
+        => new(_jobs, Substitute.For<IReactionJobStore>(), Substitute.For<IChannelMessageStateStore>(), _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, _logger, mayDeliver: registry.CanSend, proxyRefused: registry.RefuseProxy);
 
     private static List<string> Paths(TestProxy server)
         => [.. server.Requests.Where(static r => !r.StartsWith("CONNECT ", StringComparison.Ordinal)).Select(static r => r[r.LastIndexOf('/')..])];
@@ -784,19 +784,19 @@ public sealed class ZaloProxyRuntimeTests : IAsyncLifetime, IDisposable
             proxyAssignments: _proxies);
     }
 
-    private ZaloConnectorSupervisor Supervisor(ZaloRuntimeRegistry registry, ZaloOutboundSender? outbound = null)
+    private ZaloConnectorSupervisor Supervisor(ZaloRuntimeRegistry registry, ZaloOutboundDelivery? outbound = null)
     {
         _ = _channelRegistry.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<OrganizationId>());
         _ = _channelRegistry.ListRegisteredChannelAccountsAsync(ChannelKind.ZaloPersonal, Arg.Any<CancellationToken>())
             .Returns(new List<(OrganizationId, Guid)> { (_organization, _account) });
-        ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
-        ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
+        ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), _logger, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, _logger);
+        ZaloCommandProcessor processor = new(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _sessions, registry, _time, _logger, history);
         if (outbound is null)
         {
             _ = _jobs.ClaimOutboundJobsAsync(_organization, _account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([]);
         }
 
-        ZaloOutboundSender sender = outbound ?? this.Sender(registry);
+        ZaloOutboundDelivery sender = outbound ?? this.Sender(registry);
         return new ZaloConnectorSupervisor(_accounts, _channelRegistry, Substitute.For<IPostgresNotificationListener>(), registry, processor, sender, _leases, TimeSpan.FromMinutes(1), _time, _logger, null, null, _proxies);
     }
 }

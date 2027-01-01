@@ -117,7 +117,7 @@ public sealed class SignInAccountStateTests
             new ListAuditWriter(audit));
     }
 
-    private sealed class ListAuditWriter(List<AuditLogEntry> entries) : IIdentityAuditWriter
+    private sealed class ListAuditWriter(List<AuditLogEntry> entries) : IAuditLogWriter
     {
         public Task AppendAsync(OrganizationId organizationId, AuditLogEntry entry, CancellationToken ct = default)
         {

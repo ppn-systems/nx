@@ -33,7 +33,7 @@ public sealed class RoomInvitationClosedPushServiceTests
 
     private readonly OrganizationUnitHarness _h = new();
     private readonly IChatRealtimeNotifier _notifier = Substitute.For<IChatRealtimeNotifier>();
-    private readonly IRealtimeGroupManager _groups = Substitute.For<IRealtimeGroupManager>();
+    private readonly IConnectionGroupMembership _groups = Substitute.For<IConnectionGroupMembership>();
 
     public RoomInvitationClosedPushServiceTests()
     {

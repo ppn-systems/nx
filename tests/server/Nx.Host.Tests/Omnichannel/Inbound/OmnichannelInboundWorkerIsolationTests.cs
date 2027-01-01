@@ -460,13 +460,13 @@ public sealed class OmnichannelInboundWorkerIsolationTests
             Substitute.For<IInboundMessageStore>(),
             Substitute.For<IMediaObjectStore>(),
             Substitute.For<IConversationStore>(),
-            Substitute.For<IMessageStore>(),
+            Substitute.For<IChannelMessageStore>(),
             listener ?? new CapturingListener(),
             Substitute.For<IConversationRealtimeNotifier>(),
             Substitute.For<IContactRealtimeNotifier>(), Substitute.For<IDealRealtimeNotifier>(),
             this._time,
             TimeSpan.FromMinutes(30),
-            this._logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
+            this._logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxStore>());
 
     private sealed class CapturingListener : IPostgresNotificationListener
     {

@@ -48,7 +48,7 @@ public sealed class TagConversationPublishTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryTagStore _inMemoryTags;
-    private readonly InMemoryInboxQueryStore _inbox;
+    private readonly InMemoryInboxStore _inbox;
     private readonly RecordingTagStore _tags;
     private readonly FaultingInboxStore _faultingInbox;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
@@ -60,7 +60,7 @@ public sealed class TagConversationPublishTests
     {
         _inMemoryTags = new InMemoryTagStore(_store);
         _tags = new RecordingTagStore(_inMemoryTags);
-        _inbox = new InMemoryInboxQueryStore(_store);
+        _inbox = new InMemoryInboxStore(_store);
         _faultingInbox = new FaultingInboxStore(_inbox);
     }
 
@@ -421,7 +421,7 @@ public sealed class TagConversationPublishTests
         public Task<IReadOnlyList<TagRecord>> ListAsync(OrganizationId organizationId, bool includeArchived, CancellationToken ct = default)
             => inner.ListAsync(organizationId, includeArchived, ct);
 
-        public Task<TagUpsertResult> UpsertAsync(OrganizationId organizationId, Guid tagId, string name, uint colorArgb, MemberId by, int maxActive, DateTimeOffset now, AuditLogEntry? audit = null, CancellationToken ct = default)
+        public Task<TagWriteResult> UpsertAsync(OrganizationId organizationId, Guid tagId, string name, uint colorArgb, MemberId by, int maxActive, DateTimeOffset now, AuditLogEntry? audit = null, CancellationToken ct = default)
             => inner.UpsertAsync(organizationId, tagId, name, colorArgb, by, maxActive, now, audit, ct);
 
         public Task<TagWriteStatus> SetArchivedAsync(OrganizationId organizationId, Guid tagId, bool archived, int maxActive, DateTimeOffset now, AuditLogEntry? audit = null, CancellationToken ct = default)
@@ -462,20 +462,20 @@ public sealed class TagConversationPublishTests
         }
     }
 
-    private sealed class FaultingInboxStore(IInboxQueryStore inner) : IInboxQueryStore
+    private sealed class FaultingInboxStore(IInboxStore inner) : IInboxStore
     {
         public Exception? Fault { get; set; }
 
         public HashSet<Guid> Hidden { get; } = [];
 
-        public async Task<IReadOnlyList<ConversationSummary>> GetRowsAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default)
+        public async Task<IReadOnlyList<ConversationSummary>> ListConversationSummariesAsync(OrganizationId organizationId, MemberId memberId, IReadOnlyList<Guid> conversationIds, CancellationToken ct = default)
         {
             if (this.Fault is not null)
             {
                 throw this.Fault;
             }
 
-            IReadOnlyList<ConversationSummary> rows = await inner.GetRowsAsync(organizationId, memberId, conversationIds, ct).ConfigureAwait(false);
+            IReadOnlyList<ConversationSummary> rows = await inner.ListConversationSummariesAsync(organizationId, memberId, conversationIds, ct).ConfigureAwait(false);
             return [.. rows.Where(r => !this.Hidden.Contains(r.Conversation.Id))];
         }
 

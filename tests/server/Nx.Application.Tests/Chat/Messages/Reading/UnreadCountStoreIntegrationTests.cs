@@ -242,7 +242,7 @@ public sealed class UnreadCountStoreIntegrationTests : IAsyncLifetime
         RetentionPurgeService purge = new(
             new PostgresRetentionStore(_db.Runtime),
             new PostgresStorageObjectStore(_db.Runtime),
-            new FakeStoredObjectInspector(),
+            new FakeStoredObjectClient(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _db.Time,
             RetentionFailureLogger.Instance);

@@ -43,7 +43,7 @@ internal sealed class ZaloHistoryCommandHandler
     private readonly IZaloSessionApi _api;
     private readonly IZaloSessionProvider? _sessions;
     private readonly ZaloInboundMapper _inbound;
-    private readonly ZaloMarkerAccountThrottle _throttle;
+    private readonly ZaloAccountThrottle _throttle;
     private readonly bool _enabled;
     private readonly TimeSpan _callTimeout;
     private readonly TimeProvider _time;
@@ -55,7 +55,7 @@ internal sealed class ZaloHistoryCommandHandler
         IZaloSessionApi api,
         IZaloSessionProvider? sessions,
         ZaloInboundMapper inbound,
-        ZaloMarkerAccountThrottle throttle,
+        ZaloAccountThrottle throttle,
         bool enabled,
         TimeSpan callTimeout,
         TimeProvider time,
@@ -162,7 +162,7 @@ internal sealed class ZaloHistoryCommandHandler
             }
             catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException or System.IO.IOException or ProviderCallTimedOutException)
             {
-                if (ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
+                if (ZaloAccountThrottle.LooksLikeBlock(ex))
                 {
                     _ = _throttle.RegisterBlock(accountId, _time.GetUtcNow());
                     await this.FinishAsync(command, ConnectorCommandState.Succeeded, "throttled", "provider_throttled").ConfigureAwait(false);

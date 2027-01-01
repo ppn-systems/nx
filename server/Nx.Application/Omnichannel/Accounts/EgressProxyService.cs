@@ -220,5 +220,5 @@ public sealed class EgressProxyService : IEgressProxyService
     };
 
     private Task<OpStatus> GateAsync(RequestContext context, CancellationToken ct)
-        => _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct);
+        => _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct);
 }

@@ -45,11 +45,11 @@ public sealed class InMemoryOmnichannelStore :
     IInboundMediaStore,
     IInboundMessageStore,
     IConversationStore,
-    IMessageStore,
+    IChannelMessageStore,
     IOutboundMessageStore,
     IOutboundJobStore,
-    IMessageActionStore,
-    IMessageStateStore,
+    IReactionJobStore,
+    IChannelMessageStateStore,
     IMediaObjectStore,
     IContactAvatarStore
 {
@@ -1281,7 +1281,7 @@ public sealed class InMemoryOmnichannelStore :
     public Task InsertOmniMediaObjectAsync(OrganizationId organizationId, StorageObjectRecord record, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
-    public Task CompleteActionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+    public Task CompleteReactionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
     public Task<QuoteDispatch?> GetQuoteDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
@@ -1290,7 +1290,7 @@ public sealed class InMemoryOmnichannelStore :
     public Task<IReadOnlyList<ChannelMention>> GetOutboundMentionsAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct)
         => throw new NotSupportedException("Connector-only operation.");
 
-    public Task<ActionDispatch?> GetActionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
+    public Task<ReactionDispatch?> GetReactionDispatchAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => throw new NotSupportedException("Connector-only operation.");
 
     public Task<bool> MarkRecalledByProviderIdAsync(
@@ -1330,7 +1330,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    public Task<EnqueueActionResult?> EnqueueReactionAsync(
+    public Task<EnqueueReactionResult?> EnqueueReactionAsync(
         OrganizationId organizationId,
         Guid conversationId,
         Guid messageId,
@@ -1855,7 +1855,7 @@ public sealed class InMemoryOmnichannelStore :
         }
     }
 
-    private EnqueueActionResult? EnqueueAction(
+    private EnqueueReactionResult? EnqueueAction(
         OrganizationId organizationId,
         Guid conversationId,
         Guid messageId,
@@ -1889,7 +1889,7 @@ public sealed class InMemoryOmnichannelStore :
                 Kind = OutboundJobKind.React,
                 Reaction = reaction,
             });
-            return new EnqueueActionResult(true, jobId);
+            return new EnqueueReactionResult(true, jobId);
         }
     }
 

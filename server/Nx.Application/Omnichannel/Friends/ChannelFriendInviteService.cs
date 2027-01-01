@@ -36,11 +36,11 @@ namespace Nx.Application.Omnichannel.Friends;
 /// </summary>
 public sealed class ChannelFriendInviteService : IChannelFriendInviteService
 {
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelFriendRequestStore _friends;
     private readonly IChannelFriendInviteStore _invites;
-    private readonly IIdentityAuditWriter _audit;
+    private readonly IAuditLogWriter _audit;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelFriendAnswerSettings _settings;
     private readonly TimeProvider _time;
@@ -48,11 +48,11 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
 
     /// <summary>Initializes a new <see cref="ChannelFriendInviteService"/>.</summary>
     public ChannelFriendInviteService(
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IChannelAccountStore accounts,
         IChannelFriendRequestStore friends,
         IChannelFriendInviteStore invites,
-        IIdentityAuditWriter audit,
+        IAuditLogWriter audit,
         CallerAccessGuard guard,
         ChannelFriendAnswerSettings settings,
         TimeProvider time,
@@ -87,7 +87,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
         ChannelFriendInviteAnswer answer,
         CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ChannelFriendAnswerResult(gate);

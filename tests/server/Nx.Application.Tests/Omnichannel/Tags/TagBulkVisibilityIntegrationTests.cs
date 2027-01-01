@@ -39,7 +39,7 @@ using Xunit;
 namespace Nx.Application.Tests.Omnichannel.Tags;
 
 /// <summary>
-/// PostgreSQL tests for the real <see cref="TagService"/> over the real tag, conversation and inbox query stores: bulk and
+/// PostgreSQL tests for the real <see cref="TagService"/> over the real tag, conversation and inbox stores: bulk and
 /// single tag writes keep their all-or-nothing visibility outcome now that visibility is one set-based statement.
 /// </summary>
 [Trait("Category", "Integration")]
@@ -89,7 +89,7 @@ public sealed class TagBulkVisibilityIntegrationTests : IAsyncLifetime
         _routing = new PostgresRoutingSettingsStore(_runtimeDataSource);
         _service = new TagService(
             _tags,
-            new PostgresInboxQueryStore(_runtimeDataSource),
+            new PostgresInboxStore(_runtimeDataSource),
             _identity,
             _realtime,
             _realtime,

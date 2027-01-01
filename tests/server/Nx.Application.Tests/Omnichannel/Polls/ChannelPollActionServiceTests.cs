@@ -45,7 +45,7 @@ public sealed class ChannelPollActionServiceTests
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly Guid _account = Guid.CreateVersion7();
     private readonly Guid _conversation = Guid.CreateVersion7();
-    private InMemoryOmniPollActionStore? _actions;
+    private InMemoryChannelPollActionStore? _actions;
 
     [Theory]
     [InlineData(true, false, OpStatus.Ok)]
@@ -366,7 +366,7 @@ public sealed class ChannelPollActionServiceTests
         _ = await routing
             .SaveSettingsAsync(s_organization, RoutingSettings.CreateDefault(_account) with { Visibility = VisibilityMode.AssignedOnly }, [], false, s_agent)
             .ConfigureAwait(false);
-        _actions = new InMemoryOmniPollActionStore(_store);
+        _actions = new InMemoryChannelPollActionStore(_store);
         return new ChannelPollActionService(
             _store, _store, _actions, _identity, new CallerAccessGuard(_identity, _store), new ChannelPollSettings(true, enabled), _time);
     }

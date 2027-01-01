@@ -102,7 +102,7 @@ public enum DataSubjectFailureCode : byte
 }
 
 /// <summary>Existence, erased and last-owner state of a request subject.</summary>
-public readonly record struct DataSubjectSubjectState(bool Exists, bool Erased, bool IsLastActiveOwner);
+public readonly record struct DataSubjectState(bool Exists, bool Erased, bool IsLastActiveOwner);
 
 /// <summary>Policy constants and per-deployment settings of the data-subject queue.</summary>
 public static class DataSubjectPolicy

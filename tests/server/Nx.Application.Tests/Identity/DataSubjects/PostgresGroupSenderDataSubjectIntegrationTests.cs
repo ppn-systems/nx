@@ -140,7 +140,7 @@ public sealed class PostgresGroupSenderDataSubjectIntegrationTests : IAsyncLifet
         Guid group = await this.AddConversationAsync(seed.Organization, seed.Account, seed.Contact, isGroup: true, "group-1").ConfigureAwait(true);
         await this.AddMessageAsync(seed.Organization, group, 1, ProviderId, "Name", "in group").ConfigureAwait(true);
 
-        DataSubjectSubjectState found = await state.GetGroupSenderStateAsync(seed.Organization, seed.Account, ProviderId).ConfigureAwait(true);
+        DataSubjectState found = await state.GetGroupSenderStateAsync(seed.Organization, seed.Account, ProviderId).ConfigureAwait(true);
         Assert.True(found.Exists);
         Assert.False(found.Erased);
         Assert.False(found.IsLastActiveOwner);

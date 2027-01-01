@@ -14,7 +14,7 @@ namespace Nx.Abstractions.Persistence.Omnichannel.Deals;
 /// <summary>Result of creating or changing a pipeline.</summary>
 /// <param name="Status">Outcome.</param>
 /// <param name="PipelineId">The pipeline, or <see cref="Guid.Empty"/> on failure.</param>
-public readonly record struct DealPipelineUpsertResult(DealPipelineWriteStatus Status, Guid PipelineId);
+public readonly record struct DealPipelineWriteResult(DealPipelineWriteStatus Status, Guid PipelineId);
 
 /// <summary>
 /// Persistence for the pipelines of deals. Every operation is scoped by <see cref="OrganizationId"/>, and writes hold the lock
@@ -34,7 +34,7 @@ public interface IDealPipelineStore
         CancellationToken ct = default);
 
     /// <summary>Creates a pipeline with the default steps, or renames it and changes who uses it.</summary>
-    Task<DealPipelineUpsertResult> UpsertAsync(
+    Task<DealPipelineWriteResult> UpsertAsync(
         OrganizationId organizationId,
         DealActor actor,
         DealPipelineDraft draft,

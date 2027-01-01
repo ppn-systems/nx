@@ -25,7 +25,7 @@ namespace Nx.Connector.Zalo.Commands;
 /// <summary>Runs the seen and recall commands of one conversation thread.</summary>
 internal sealed class ZaloThreadCommandHandler
 {
-    private readonly IMessageStateStore _states;
+    private readonly IChannelMessageStateStore _states;
     private readonly IZaloSessionApi _api;
     private readonly IZaloSessionProvider? _sessions;
     private readonly TimeProvider _time;
@@ -33,7 +33,7 @@ internal sealed class ZaloThreadCommandHandler
     private readonly TimeSpan _callTimeout;
 
     public ZaloThreadCommandHandler(
-        IMessageStateStore states,
+        IChannelMessageStateStore states,
         IZaloSessionApi api,
         IZaloSessionProvider? sessions,
         TimeProvider time,
@@ -53,7 +53,7 @@ internal sealed class ZaloThreadCommandHandler
     }
 
     // Seen is best-effort: an expired command makes no provider call and a failure is never retried.
-    public async Task SeenAsync(ConnectorCommandRecord command, CancellationToken ct)
+    public async Task MarkSeenAsync(ConnectorCommandRecord command, CancellationToken ct)
     {
         if (command.ExpiresAt <= _time.GetUtcNow())
         {

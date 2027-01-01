@@ -34,13 +34,13 @@ internal sealed record OmnichannelStores
     public required IConversationStore Conversations { get; init; }
 
     /// <summary>Gets the message read store.</summary>
-    public required IMessageStore Messages { get; init; }
+    public required IChannelMessageStore Messages { get; init; }
 
     /// <summary>Gets the outbound message and internal note store.</summary>
     public required IOutboundMessageStore OutboundMessages { get; init; }
 
     /// <summary>Gets the recall and reaction action store.</summary>
-    public required IMessageActionStore MessageActions { get; init; }
+    public required IReactionJobStore MessageActions { get; init; }
 
 
     /// <summary>Gets the media storage object store.</summary>
@@ -52,5 +52,5 @@ internal sealed record OmnichannelStores
     /// <summary>Gets the group participants read store, derived from inbound group messages.</summary>
     public required IGroupParticipantStore GroupParticipants { get; init; }
 
-    public required IOmniPollActionStore PollActions { get; init; }
+    public required IChannelPollActionStore PollActions { get; init; }
 }

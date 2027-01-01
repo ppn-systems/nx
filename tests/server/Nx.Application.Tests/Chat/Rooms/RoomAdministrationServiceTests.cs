@@ -39,7 +39,7 @@ public sealed class RoomAdministrationServiceTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryChatStore _chat;
-    private readonly IRealtimeGroupManager _groups = Substitute.For<IRealtimeGroupManager>();
+    private readonly IConnectionGroupMembership _groups = Substitute.For<IConnectionGroupMembership>();
     private readonly IChatRealtimeNotifier _notifier = Substitute.For<IChatRealtimeNotifier>();
     private readonly RoomAdministrationService _service;
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();

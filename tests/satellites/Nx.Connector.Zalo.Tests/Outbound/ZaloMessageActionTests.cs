@@ -36,18 +36,18 @@ public sealed class ZaloMessageActionTests : IDisposable
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
     private readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private readonly IReactionJobStore _actions = Substitute.For<IReactionJobStore>();
+    private readonly IChannelMessageStateStore _states = Substitute.For<IChannelMessageStateStore>();
     private readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
-    private readonly ZaloOutboundSender _sender;
+    private readonly ZaloOutboundDelivery _sender;
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
 
     public ZaloMessageActionTests()
     {
-        _sender = new ZaloOutboundSender(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        _sender = new ZaloOutboundDelivery(_jobs, _actions, _states, _accounts, _media, _sessions, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
@@ -104,8 +104,8 @@ public sealed class ZaloMessageActionTests : IDisposable
     public async Task ReactJob_CallsReactionApiWithMappedType_AndSetsAgentReaction(Reaction reaction, ZaloReactionType expected)
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, reaction);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
+        _ = _actions.GetReactionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ReactionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", reaction));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -117,8 +117,8 @@ public sealed class ZaloMessageActionTests : IDisposable
     public async Task ReactJob_WithNoneReaction_FailsPermanently_WithoutCallingZalo()
     {
         OutboundJobRecord job = this.Queue(OutboundJobKind.React, Reaction.None);
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
+        _ = _actions.GetReactionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ReactionDispatch(job.MessageId, "thread-9", "msg-1", "cli-1", Reaction.None));
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
@@ -300,7 +300,7 @@ public sealed class ZaloMessageActionTests : IDisposable
             Substitute.For<IZaloRuntimeController>(),
             _time,
             NullLogger.Instance,
-            new ZaloHistoryCommandHandler(_commands, _api, _sessions, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
+            new ZaloHistoryCommandHandler(_commands, _api, _sessions, new Nx.Connector.Zalo.Inbound.ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance),
             _sessions);
     }
 }

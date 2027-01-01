@@ -41,7 +41,7 @@ public sealed class DealService : IDealService
     private readonly IDealStore _deals;
     private readonly IDealStageStore _stages;
     private readonly IDealPipelineStore _pipelines;
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IDealRealtimeNotifier _realtime;
     private readonly TimeProvider _time;
@@ -52,7 +52,7 @@ public sealed class DealService : IDealService
         IDealStore deals,
         IDealStageStore stages,
         IDealPipelineStore pipelines,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IDealRealtimeNotifier realtime,
         TimeProvider time,
@@ -80,7 +80,7 @@ public sealed class DealService : IDealService
     /// <inheritdoc />
     public async Task<DealStageListResult> ListStagesAsync(RequestContext context, bool includeArchived, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new DealStageListResult(gate, []);
@@ -114,7 +114,7 @@ public sealed class DealService : IDealService
         }
 
         DateTimeOffset now = _time.GetUtcNow();
-        DealStageUpsertResult result = await _stages
+        DealStageWriteResult result = await _stages
             .UpsertAsync(context.OrganizationId, Actor(context), stageId, pipelineId, trimmed, colorArgb, now, Audit(context, stageId, now), ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);
@@ -188,7 +188,7 @@ public sealed class DealService : IDealService
     /// <inheritdoc />
     public async Task<DealPipelineListResult> ListPipelinesAsync(RequestContext context, bool includeArchived, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new DealPipelineListResult(gate, []);
@@ -223,7 +223,7 @@ public sealed class DealService : IDealService
         }
 
         DateTimeOffset now = _time.GetUtcNow();
-        DealPipelineUpsertResult result = await _pipelines
+        DealPipelineWriteResult result = await _pipelines
             .UpsertAsync(context.OrganizationId, Actor(context), draft with { Name = name }, now, PipelineAudit(context, draft.PipelineId, now), ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);
@@ -297,7 +297,7 @@ public sealed class DealService : IDealService
     /// <inheritdoc />
     public async Task<OpStatus> SetDefaultPipelineAsync(RequestContext context, Guid pipelineId, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequirePermissionAsync(context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -323,7 +323,7 @@ public sealed class DealService : IDealService
     /// <inheritdoc />
     public async Task<DealListResult> GetContactDealsAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new DealListResult(gate, []);
@@ -352,7 +352,7 @@ public sealed class DealService : IDealService
         Guid pipelineId,
         CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new DealMutationResult(gate, null);
@@ -495,13 +495,13 @@ public sealed class DealService : IDealService
             targetKind: AuditTargetKind.None,
             targetId: stageId);
 
-    private Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
-        => ConversationAccess.GateAsync(_members, context, permission, ct);
+    private Task<OpStatus> RequirePermissionAsync(RequestContext context, string permission, CancellationToken ct)
+        => OmnichannelAccess.RequirePermissionAsync(_members, context, permission, ct);
 
     // A change of steps or pipelines: a reader who may change shared ones or their own. The store says which this one is.
     private async Task<OpStatus> GateChangeAsync(RequestContext context, CancellationToken ct)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -515,7 +515,7 @@ public sealed class DealService : IDealService
     private async Task<ContactProfile?> SeenContactAsync(RequestContext context, Guid contactId, CancellationToken ct)
     {
         ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        return profile is not null && await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false)
+        return profile is not null && await OmnichannelAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false)
             ? profile
             : null;
     }
@@ -529,7 +529,7 @@ public sealed class DealService : IDealService
         Func<OrganizationId, DateTimeOffset, Task<DealWriteResult>> write,
         CancellationToken ct)
     {
-        OpStatus gate = await this.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new DealMutationResult(gate, null);

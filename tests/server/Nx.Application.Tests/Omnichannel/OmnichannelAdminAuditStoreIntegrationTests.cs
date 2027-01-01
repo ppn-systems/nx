@@ -43,7 +43,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
     private PostgresTagStore _tags = null!;
     private PostgresQuickReplyStore _replies = null!;
     private PostgresAgentAvailabilityStore _availability = null!;
-    private PostgresIdentityAuditReader _audit = null!;
+    private PostgresAuditLogReader _audit = null!;
     private int _entries;
 
     public async Task InitializeAsync()
@@ -69,7 +69,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
         _tags = new PostgresTagStore(_runtimeDataSource);
         _replies = new PostgresQuickReplyStore(_runtimeDataSource);
         _availability = new PostgresAgentAvailabilityStore(_runtimeDataSource);
-        _audit = new PostgresIdentityAuditReader(_runtimeDataSource);
+        _audit = new PostgresAuditLogReader(_runtimeDataSource);
 
         await this.SeedOrganizationAsync(_organization).ConfigureAwait(false);
     }
@@ -187,7 +187,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
 
         for (int attempt = 0; attempt < 2; attempt++)
         {
-            QuickReplyUpsertResult result = await _replies
+            QuickReplyWriteResult result = await _replies
                 .UpsertAsync(_organization, changes[field], _actor, 500, 200, s_now, this.Entry(AuditAction.QuickReplyChanged, AuditTargetKind.QuickReply, created.Id))
                 .ConfigureAwait(true);
             Assert.Equal(QuickReplyWriteStatus.Ok, result.Status);
@@ -303,7 +303,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
             (AuditTargetKind.QuickReply, shared, "Lời chào"),
             (AuditTargetKind.QuickReply, own, string.Empty),
         ];
-        PostgresIdentityAuditWriter writer = new(_runtimeDataSource!);
+        PostgresAuditLogWriter writer = new(_runtimeDataSource!);
         foreach ((AuditTargetKind kind, Guid id, string _) in targets)
         {
             foreach (OrganizationId organization in new[] { _organization, other })
@@ -323,7 +323,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
         AuditLogListItem[] foreign = await this.RowsAsync(other).ConfigureAwait(true);
         Assert.Equal(targets.Length, foreign.Length);
         Assert.All(foreign, static r => Assert.Empty(r.TargetMemberDisplayName));
-        PostgresIdentityAuditReader superuser = new(_adminDataSource!);
+        PostgresAuditLogReader superuser = new(_adminDataSource!);
         Assert.All(
             await superuser.ListAuditLogAsync(other, new AuditLogQuery { Limit = 50 }).ConfigureAwait(true),
             static r => Assert.Empty(r.TargetMemberDisplayName));
@@ -346,7 +346,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
     // Version 7 ids made in the same millisecond have no order, so each entry of a test gets its own millisecond.
     private Guid NextId() => Guid.CreateVersion7(s_now.AddMilliseconds(++_entries));
 
-    private Task<TagUpsertResult> UpsertTagAsync(Guid tagId, string name, uint color, AuditAction action)
+    private Task<TagWriteResult> UpsertTagAsync(Guid tagId, string name, uint color, AuditAction action)
         => _tags.UpsertAsync(_organization, tagId, name, color, _actor, 200, s_now, this.Entry(action, AuditTargetKind.Tag, tagId));
 
     private Task<TagWriteStatus> ArchiveTagAsync(Guid tagId, bool archived)
@@ -358,7 +358,7 @@ public sealed class OmnichannelAdminAuditStoreIntegrationTests : IAsyncLifetime
             s_now,
             this.Entry(archived ? AuditAction.TagArchived : AuditAction.TagRestored, AuditTargetKind.Tag, tagId));
 
-    private Task<QuickReplyUpsertResult> UpsertReplyAsync(Guid id, string title, AuditAction action, string shortcut = "chao")
+    private Task<QuickReplyWriteResult> UpsertReplyAsync(Guid id, string title, AuditAction action, string shortcut = "chao")
         => _replies.UpsertAsync(_organization, Reply(id, shortcut, title), _actor, 500, 200, s_now, this.Entry(action, AuditTargetKind.QuickReply, id));
 
     private Task<bool> DeleteReplyAsync(Guid id)

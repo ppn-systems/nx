@@ -45,7 +45,7 @@ public sealed class InboxFilterService : IInboxFilterService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new InboxListResult(gate, [], Guid.Empty, 0);
@@ -91,7 +91,7 @@ public sealed class InboxFilterService : IInboxFilterService
     {
         ArgumentNullException.ThrowIfNull(channelAccountIds);
 
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new InboxCountsResult(gate, null);

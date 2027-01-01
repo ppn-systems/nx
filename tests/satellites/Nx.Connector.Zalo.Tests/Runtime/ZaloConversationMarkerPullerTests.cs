@@ -38,7 +38,7 @@ public sealed class ZaloConversationMarkerPullerTests
     private readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private readonly IZaloMarkerApi _api = Substitute.For<IZaloMarkerApi>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero));
-    private readonly ZaloMarkerAccountThrottle _throttle = new();
+    private readonly ZaloAccountThrottle _throttle = new();
     private readonly CapturingLogger _log = new();
     private readonly ZaloConversationMarkerPuller _puller;
     private readonly DateTimeOffset _readAt = new(2026, 12, 20, 9, 59, 0, TimeSpan.Zero);

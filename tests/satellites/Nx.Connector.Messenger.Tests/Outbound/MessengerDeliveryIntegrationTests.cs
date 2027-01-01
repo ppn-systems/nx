@@ -204,7 +204,7 @@ public sealed class MessengerDeliveryIntegrationTests : IAsyncLifetime, IDisposa
     {
         using HttpClient http = TestData.Http(_graph);
         MessengerGraphClient client = new(http, "v21.0", NullLogger.Instance);
-        MessengerOutboundSender sender = new(_jobs, _accounts, client, TestData.Options(), TimeProvider.System, NullLogger.Instance, TestData.MediaGate, _protector);
+        MessengerOutboundDelivery sender = new(_jobs, _accounts, client, TestData.Options(), TimeProvider.System, NullLogger.Instance, TestData.MediaGate, _protector);
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(false);
     }
 

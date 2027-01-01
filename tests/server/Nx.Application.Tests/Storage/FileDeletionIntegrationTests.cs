@@ -511,7 +511,7 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
         Sent deleted = await this.SendFileAsync(organization, room, organization.Members[1], key: "both").ConfigureAwait(true);
         Sent kept = await this.SendFileAsync(organization, room, organization.Members[1], key: "both").ConfigureAwait(true);
         _ = await this.Service().DeleteAsync(Caller(organization), [alone.Object, deleted.Object], withCopies: false).ConfigureAwait(true);
-        FakeStoredObjectInspector blobs = new();
+        FakeStoredObjectClient blobs = new();
         const string Rows = "SELECT count(*) FROM storage_object WHERE id = ANY($1)";
         Guid[] both = [alone.Object, deleted.Object];
 
@@ -702,7 +702,7 @@ public sealed class FileDeletionIntegrationTests : IAsyncLifetime
             NullLogger.Instance);
     }
 
-    private Task PurgeAsync(Organization organization, FakeStoredObjectInspector blobs, DateTimeOffset now)
+    private Task PurgeAsync(Organization organization, FakeStoredObjectClient blobs, DateTimeOffset now)
         => new RetentionPurgeService(
                 new PostgresRetentionStore(_db.Runtime),
                 new PostgresStorageObjectStore(_db.Runtime),

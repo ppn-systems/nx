@@ -111,7 +111,7 @@ internal sealed class HostWorkers : IDisposable
         Task inboundTask = inboundWorker.RunAsync(ct);
         Task relayTask = eventRelay.RunAsync(ct);
         Task routingTask = routingWorker.RunAsync(ct);
-        Task storageSweepTask = storage.Inspector is null or UnavailableStoredObjectInspector
+        Task storageSweepTask = storage.Inspector is null or UnavailableStoredObjectClient
             ? Task.CompletedTask
             : new StoragePendingObjectSweeper(
                 stores.StorageObjects,
@@ -127,7 +127,7 @@ internal sealed class HostWorkers : IDisposable
                 new RetentionPurgeService(
                     new PostgresRetentionStore(dataSource),
                     stores.StorageObjects,
-                    storage.Inspector is null or UnavailableStoredObjectInspector ? null : storage.Inspector,
+                    storage.Inspector is null or UnavailableStoredObjectClient ? null : storage.Inspector,
                     new GlobalRetentionPolicyProvider(options.Retention.ToPolicy()),
                     TimeProvider.System,
                     loggerFactory.CreateLogger<RetentionPurgeService>(),

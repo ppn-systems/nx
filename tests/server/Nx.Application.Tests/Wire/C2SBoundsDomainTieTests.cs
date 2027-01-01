@@ -95,8 +95,8 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("FindChannelFriendByPhone.Phone", FindChannelFriendByPhone.MaxPhone, ChannelFriendRequestPolicy.MaxPhoneInputChars, false);
         rows.Add("ConnectAccessTokenAccount.ExternalAccountId", ConnectAccessTokenAccount.MaxExternalAccountId, AccessTokenCredentials.MaxExternalAccountIdLength, false);
         rows.Add("ConnectAccessTokenAccount.AccessToken", ConnectAccessTokenAccount.MaxAccessToken, AccessTokenCredentials.MaxTokenLength, false);
-        rows.Add("MergeContacts.SourceContactIds", MergeContacts.MaxSourceContactIds, InboxService.MaxMergeSources, false);
-        rows.Add("SetConversationAssignees.AssigneeMemberIds", SetConversationAssignees.MaxAssigneeMemberIds, Private(typeof(ConversationWorkflowService), "MaxAssignees"), false);
+        rows.Add("MergeContacts.SourceContactIds", MergeContacts.MaxSourceContactIds, ContactService.MaxMergeSources, false);
+        rows.Add("SetConversationAssignees.AssigneeMemberIds", SetConversationAssignees.MaxAssigneeMemberIds, Private(typeof(ConversationAssignmentService), "MaxAssignees"), false);
         rows.Add("SetConversationTags.TagIds", SetConversationTags.MaxTagIds, TagService.MaxTagsPerConversation, false);
         rows.Add("RoutingSettingsWire.Agents", RoutingSettingsWire.MaxAgents, RoutingSettingsRules.MaxAgents, false);
         rows.Add("QuickReplyWire.Body", QuickReplyWire.MaxBody, QuickReplyRules.BodyMaxLength, false);
@@ -108,7 +108,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("CreateChannel.Name", CreateChannel.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
         rows.Add("CreateChannel.Topic", CreateChannel.MaxTopic, ChatDomainPolicy.MaxRoomTopicLength, true);
         rows.Add("SearchRoomMessages.Query", SearchRoomMessages.MaxQuery, ChatDomainPolicy.MaxSearchQueryLength, true);
-        rows.Add("SendFriendRequest.Greeting", SendFriendRequest.MaxGreeting, ContactDomainPolicy.MaxGreetingLength, true);
+        rows.Add("SendFriendRequest.Greeting", SendFriendRequest.MaxGreeting, FriendshipPolicy.MaxGreetingLength, true);
         rows.Add("UpdateRoomProfile.Name", UpdateRoomProfile.MaxName, ChatDomainPolicy.MaxRoomNameLength, true);
         rows.Add("UpdateRoomProfile.Topic", UpdateRoomProfile.MaxTopic, ChatDomainPolicy.MaxRoomTopicLength, true);
         rows.Add("UpsertConversationLabel.Name", UpsertConversationLabel.MaxName, ChatDomainPolicy.MaxLabelNameLength, true);
@@ -133,7 +133,7 @@ public sealed class C2SBoundsDomainTieTests
         rows.Add("SendChannelMessage.Body", SendChannelMessage.MaxBody, OutboundMessageRules.MaxBodyLength, true);
         rows.Add("ConnectAccessTokenAccount.DisplayName", ConnectAccessTokenAccount.MaxDisplayName, AccessTokenCredentials.MaxDisplayNameLength, true);
         rows.Add("SendChannelFriendRequest.Greeting", SendChannelFriendRequest.MaxGreeting, ChannelFriendRequestPolicy.MaxGreetingChars, true);
-        rows.Add("UpdateContact.DisplayName", UpdateContact.MaxDisplayName, InboxService.MaxDisplayNameLength, true);
+        rows.Add("UpdateContact.DisplayName", UpdateContact.MaxDisplayName, ContactService.MaxDisplayNameLength, true);
         rows.Add("UpdateContact.Phone", UpdateContact.MaxPhone, IdentityValidationPolicy.MaxPhoneNumberLength, true);
         rows.Add("UpsertTag.Name", UpsertTag.MaxName, TagRules.NameMaxLength, true);
         rows.Add("QuickReplyWire.Shortcut", QuickReplyWire.MaxShortcut, QuickReplyRules.ShortcutMaxLength, true);

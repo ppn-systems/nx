@@ -42,7 +42,7 @@ public sealed class ClearForEveryoneServiceTests
     {
         _chat = new InMemoryChatStore(_time, _identity);
         _service = new RoomModerationService(
-            _chat, _chat, _chat, Substitute.For<IRealtimeGroupManager>(), _notifier, _time, new InMemoryStorageObjectStore());
+            _chat, _chat, _chat, Substitute.For<IConnectionGroupMembership>(), _notifier, _time, new InMemoryStorageObjectStore());
     }
 
     [Theory]

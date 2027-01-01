@@ -165,7 +165,7 @@ public sealed class ProviderTests
     {
         FakeHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using HttpClient http = new(handler);
-        using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
+        using ApnsTokenSource jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
         ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: true, TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
@@ -191,7 +191,7 @@ public sealed class ProviderTests
     {
         FakeHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using HttpClient http = new(handler);
-        using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
+        using ApnsTokenSource jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
         ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false, TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
@@ -205,7 +205,7 @@ public sealed class ProviderTests
     {
         FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.Gone, "{\"reason\":\"Unregistered\"}"));
         using HttpClient http = new(handler);
-        using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
+        using ApnsTokenSource jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
         ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false, TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
@@ -222,7 +222,7 @@ public sealed class ProviderTests
     {
         FakeHandler handler = new(_ => FakeHandler.Json(HttpStatusCode.BadRequest, "{\"reason\":\"BadDeviceToken\"}"));
         using HttpClient http = new(handler);
-        using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
+        using ApnsTokenSource jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
         ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false, TimeProvider.System);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");
 
@@ -274,7 +274,7 @@ public sealed class ProviderTests
     {
         FakeHandler handler = new(_ => new HttpResponseMessage(HttpStatusCode.OK));
         using HttpClient http = new(handler);
-        using ApnsJwtProvider jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
+        using ApnsTokenSource jwt = new(Samples.ApnsKeyBase64(), "KEYID12345", "TEAMID1234");
         FakeTimeProvider time = new(DateTimeOffset.FromUnixTimeSeconds(1_800_000_000));
         ApnsSender sender = new(http, jwt, "com.example.nx", useSandbox: false, time);
         PushDeviceRecord device = Samples.Device(PushProvider.Apns, PushPlatform.MacOs, "aabbccddeeff00112233445566778899");

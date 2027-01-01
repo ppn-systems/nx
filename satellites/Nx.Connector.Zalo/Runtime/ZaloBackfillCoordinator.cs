@@ -314,7 +314,7 @@ internal sealed class ZaloBackfillCoordinator : IAsyncDisposable
                 }
                 catch (Exception ex) when (ex is ZaloApiException or System.Net.Http.HttpRequestException or TimeoutException)
                 {
-                    if (!ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
+                    if (!ZaloAccountThrottle.LooksLikeBlock(ex))
                     {
                         failed++;
                         break;

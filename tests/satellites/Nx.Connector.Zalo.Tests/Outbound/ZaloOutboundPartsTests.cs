@@ -53,7 +53,7 @@ public sealed class ZaloOutboundPartsTests : ZaloOutboundFixture
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "zalo-text-1", "cli-text-1", Arg.Any<CancellationToken>());
     }
 
-    private ZaloOutboundSender Sender(byte[] bytes, string declaredType)
+    private ZaloOutboundDelivery Sender(byte[] bytes, string declaredType)
     {
         FakeBlobStore blobs = new();
         blobs.Objects[StoredKey] = (bytes, declaredType);

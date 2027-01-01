@@ -48,8 +48,8 @@ internal sealed class ZaloMessageSender : IMessageSender
     internal static readonly TimeSpan DefaultCallTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IOutboundJobStore _jobs;
-    private readonly IMessageActionStore _actions;
-    private readonly IMessageStateStore _states;
+    private readonly IReactionJobStore _actions;
+    private readonly IChannelMessageStateStore _states;
     private readonly IChannelAccountStore _accounts;
     private readonly IMediaObjectStore _media;
     private readonly IZaloSessionProvider _sessions;
@@ -66,8 +66,8 @@ internal sealed class ZaloMessageSender : IMessageSender
 
     public ZaloMessageSender(
         IOutboundJobStore jobs,
-        IMessageActionStore actions,
-        IMessageStateStore states,
+        IReactionJobStore actions,
+        IChannelMessageStateStore states,
         IChannelAccountStore accounts,
         IMediaObjectStore media,
         IZaloSessionProvider sessions,
@@ -302,12 +302,12 @@ internal sealed class ZaloMessageSender : IMessageSender
     /// The file name sent to Zalo: the sanitised stem of the stored name plus an extension forced from the sniffed type, because
     /// Zalo.Net chooses photo versus file delivery from the extension alone. The stored name is never logged.
     /// </summary>
-    internal static string ProviderFileName(string storedName, string sniffedContentType) => MediaFileName.Forced(storedName, sniffedContentType);
+    internal static string ProviderFileName(string storedName, string sniffedContentType) => MediaFileName.WithSniffedExtension(storedName, sniffedContentType);
 
     // React jobs reference the TARGET message; failures never touch the target message's delivery state.
     private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, OutboundAttempt attempt, CancellationToken ct)
     {
-        ActionDispatch? action = await _actions.GetActionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        ReactionDispatch? action = await _actions.GetReactionDispatchAsync(organizationId, job.Id, ct).ConfigureAwait(false);
         if (action is null)
         {
             await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.DispatchNotFound, false, ct).ConfigureAwait(false);
@@ -336,7 +336,7 @@ internal sealed class ZaloMessageSender : IMessageSender
             return;
         }
 
-        await _ledger.RecordAsync(token => _actions.CompleteActionJobAsync(organizationId, job.Id, token), ct).ConfigureAwait(false);
+        await _ledger.RecordAsync(token => _actions.CompleteReactionJobAsync(organizationId, job.Id, token), ct).ConfigureAwait(false);
         await _ledger.RecordAsync(token => _states.SetReactionAsync(organizationId, action.MessageId, action.Reaction, false, token), ct).ConfigureAwait(false);
 
         _logger.OutboundFinished(job.Id, "reacted");
@@ -399,7 +399,7 @@ internal sealed class ZaloMessageSender : IMessageSender
     }
 
     // ProviderCall bounds value-returning calls; the reaction call returns nothing, so it reports completion as true.
-    private async Task<bool> AddReactionAsync(ZaloSession session, ActionDispatch action, ZaloThreadType threadType, ZaloReactionType reaction, CancellationToken token)
+    private async Task<bool> AddReactionAsync(ZaloSession session, ReactionDispatch action, ZaloThreadType threadType, ZaloReactionType reaction, CancellationToken token)
     {
         await _api.AddReactionAsync(session, action.ProviderThreadId, threadType, action.ProviderMessageId, action.ProviderCliMessageId, reaction, token).ConfigureAwait(false);
         return true;

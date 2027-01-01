@@ -206,7 +206,7 @@ public sealed class UnjudgedResumeTests : IAsyncLifetime
         _ = context.Connection.Returns(connection.Connection);
         _ = context.Sender.Returns(sender);
 
-        await new IdentityHandlers(service, _kit.Registry, Substitute.For<IRealtimeGroupManager>()).HandleAuthenticateSessionAsync(context).ConfigureAwait(false);
+        await new IdentityHandlers(service, _kit.Registry, Substitute.For<IConnectionGroupMembership>()).HandleAuthenticateSessionAsync(context).ConfigureAwait(false);
         return (connection, reply.Status, reply.Token ?? string.Empty);
     }
 }

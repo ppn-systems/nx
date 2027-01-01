@@ -225,7 +225,7 @@ public sealed class GroupSenderDataSubjectServiceTests
             },
             audit: null).ConfigureAwait(true);
 
-        (OpStatus status, string url) = await f.Service.GetExportDownloadAsync(f.Owner, requestId).ConfigureAwait(true);
+        (OpStatus status, string url) = await f.Service.IssueExportDownloadAsync(f.Owner, requestId).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.NotEmpty(url);

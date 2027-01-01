@@ -47,7 +47,7 @@ public interface IFileLibraryService
     Task<LibraryFiguresOutcome> GetFiguresAsync(RequestContext context, CancellationToken ct = default);
 
     /// <summary>Gives links to the originals.</summary>
-    Task<LibraryLinksOutcome> GetLinksAsync(
+    Task<LibraryLinksOutcome> IssueLinksAsync(
         RequestContext context,
         IReadOnlyList<Guid> objectIds,
         LibraryLinkIntent intent,

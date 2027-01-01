@@ -50,14 +50,14 @@ internal sealed class ZaloConversationMarkerFlusher
     private readonly TimeSpan _callTimeout;
     private readonly ILogger _logger;
     private readonly ConcurrentDictionary<Guid, SemaphoreSlim> _gates = new();
-    private readonly ZaloMarkerAccountThrottle _throttle;
+    private readonly ZaloAccountThrottle _throttle;
 
     public ZaloConversationMarkerFlusher(
         IConversationMarkerPushStore pushes,
         IChannelAccountStore accounts,
         IZaloSessionProvider sessions,
         IZaloMarkerApi api,
-        ZaloMarkerAccountThrottle throttle,
+        ZaloAccountThrottle throttle,
         TimeProvider time,
         TimeSpan callTimeout,
         ILogger logger)
@@ -268,7 +268,7 @@ internal sealed class ZaloConversationMarkerFlusher
                 continue;
             }
 
-            if (ZaloMarkerAccountThrottle.LooksLikeBlock(failure))
+            if (ZaloAccountThrottle.LooksLikeBlock(failure))
             {
                 await StopBoundedWrite.RunAsync(write => this.PauseAsync(row.ChannelAccountId, rows.GetRange(i, rows.Count - i), write), _time, ct).ConfigureAwait(false);
                 open.Clear();

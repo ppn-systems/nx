@@ -13,7 +13,7 @@ namespace Nx.Application.Tests.Persistence;
 /// <summary>
 /// Fails when a SQL constant (read from the raw-string source, see the test) compares or assigns a bare integer to an enum-valued column (use a
 /// <c>SqlEnumValues</c> fragment instead). Single-row <c>INSERT ... VALUES</c> is covered; <c>INSERT ... SELECT</c>
-/// shapes (the reaction job insert in <c>MessageActionSql</c>) are not and rely on review.
+/// shapes (the reaction job insert in <c>ReactionJobSql</c>) are not and rely on review.
 /// </summary>
 public sealed partial class SqlEnumLiteralLintTests
 {

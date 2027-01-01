@@ -263,7 +263,7 @@ public sealed class DeletedRoomStoreIntegrationTests : IAsyncLifetime
             _db.Rooms,
             _db.RoomAccess,
             new PostgresMemberDirectory(_db.Runtime),
-            Substitute.For<IRealtimeGroupManager>(),
+            Substitute.For<IConnectionGroupMembership>(),
             notifier,
             _db.Time);
         EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(SystemRoleCatalog.CreateSystemRoles(a.Organization, _db.Now));

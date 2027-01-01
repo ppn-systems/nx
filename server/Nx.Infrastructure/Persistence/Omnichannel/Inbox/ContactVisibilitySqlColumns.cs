@@ -8,7 +8,7 @@ namespace Nx.Infrastructure.Persistence.Omnichannel.Inbox;
 /// <summary>
 /// The one SQL form of which contacts a member without the assign permission sees: a contact with a conversation they see,
 /// and a contact without any conversation that they added. It reads <c>omni_contact</c> aliased <c>ct</c>, with the
-/// organization in <c>$1</c> and the member in <c>$2</c>. <c>ConversationAccess.CanSeeContactAsync</c> is the same rule in code.
+/// organization in <c>$1</c> and the member in <c>$2</c>. <c>OmnichannelAccess.CanSeeContactAsync</c> is the same rule in code.
 /// </summary>
 /// <remarks>
 /// The test of the conversations is a scalar subquery on purpose: an <c>EXISTS</c> beside an <c>OR</c> is planned as a hash of every

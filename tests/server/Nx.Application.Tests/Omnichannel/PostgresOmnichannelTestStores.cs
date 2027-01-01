@@ -27,11 +27,11 @@ internal sealed class PostgresOmnichannelTestStores
         this.InboundEvents = new PostgresInboundEventStore(dataSource);
         this.InboundMessages = new PostgresInboundMessageStore(dataSource);
         this.Conversations = new PostgresConversationStore(dataSource);
-        this.Messages = new PostgresMessageStore(dataSource);
+        this.Messages = new PostgresChannelMessageStore(dataSource);
         this.OutboundMessages = new PostgresOutboundMessageStore(dataSource);
         this.OutboundJobs = new PostgresOutboundJobStore(dataSource);
-        this.MessageActions = new PostgresMessageActionStore(dataSource);
-        this.MessageStates = new PostgresMessageStateStore(dataSource);
+        this.MessageActions = new PostgresReactionJobStore(dataSource);
+        this.MessageStates = new PostgresChannelMessageStateStore(dataSource);
         this.Media = new PostgresMediaObjectStore(dataSource);
         this.ContactAvatars = new PostgresContactAvatarStore(dataSource);
     }
@@ -55,7 +55,7 @@ internal sealed class PostgresOmnichannelTestStores
     internal IConversationStore Conversations { get; }
 
     /// <summary>Gets the Messages store.</summary>
-    internal IMessageStore Messages { get; }
+    internal IChannelMessageStore Messages { get; }
 
     /// <summary>Gets the OutboundMessages store.</summary>
     internal IOutboundMessageStore OutboundMessages { get; }
@@ -64,10 +64,10 @@ internal sealed class PostgresOmnichannelTestStores
     internal IOutboundJobStore OutboundJobs { get; }
 
     /// <summary>Gets the MessageActions store.</summary>
-    internal IMessageActionStore MessageActions { get; }
+    internal IReactionJobStore MessageActions { get; }
 
     /// <summary>Gets the MessageStates store.</summary>
-    internal IMessageStateStore MessageStates { get; }
+    internal IChannelMessageStateStore MessageStates { get; }
 
     /// <summary>Gets the Media store.</summary>
     internal IMediaObjectStore Media { get; }

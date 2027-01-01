@@ -58,8 +58,8 @@ internal sealed record PostgresStores
     /// <summary>Gets the quick-reply store.</summary>
     public required PostgresQuickReplyStore QuickReplies { get; init; }
 
-    /// <summary>Gets the inbox query store.</summary>
-    public required PostgresInboxQueryStore InboxQuery { get; init; }
+    /// <summary>Gets the inbox store.</summary>
+    public required PostgresInboxStore InboxQuery { get; init; }
 
     /// <summary>Gets the follow-up store.</summary>
     public required PostgresFollowUpStore FollowUps { get; init; }
@@ -82,7 +82,7 @@ internal sealed record PostgresStores
         RoutingStores routing = OmnichannelComposition.CreateRoutingStores(dataSource);
         PostgresTagStore tags = new(dataSource);
         PostgresQuickReplyStore quickReplies = new(dataSource);
-        PostgresInboxQueryStore inboxQuery = new(dataSource);
+        PostgresInboxStore inboxQuery = new(dataSource);
         PostgresPushDeliveryStore push = new(dataSource);
         AudienceResolver audience = OmnichannelComposition.CreateAudienceResolver(omnichannel, routing);
         return new PostgresStores

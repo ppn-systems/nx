@@ -19,10 +19,10 @@ public sealed class AuditLogService : IAuditLogService
 {
     private const int MaxLimit = 100;
 
-    private readonly IIdentityAuditReader _reader;
+    private readonly IAuditLogReader _reader;
 
     /// <summary>Creates the service.</summary>
-    public AuditLogService(IIdentityAuditReader reader)
+    public AuditLogService(IAuditLogReader reader)
     {
         ArgumentNullException.ThrowIfNull(reader);
         _reader = reader;

@@ -309,7 +309,7 @@ public sealed class AttachmentForwardServiceTests
         _ = _referenced.Add(sourceObject.Id);
         _ = await this.ForwardAsync(_alice, source, sourceObject.Id, clientId).ConfigureAwait(true);
         _objects.QueueForDeletion(_organization, sourceObject.Id, _time.GetUtcNow());
-        FakeStoredObjectInspector inspector = new();
+        FakeStoredObjectClient inspector = new();
         RetentionPurgeService purge = new(
             NSubstitute.Substitute.For<Nx.Abstractions.Persistence.Retention.IRetentionStore>(),
             _objects,

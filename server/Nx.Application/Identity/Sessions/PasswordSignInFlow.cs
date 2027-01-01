@@ -41,7 +41,7 @@ internal sealed class PasswordSignInFlow
     private readonly IMemberPermissionResolver _permissionResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
-    private readonly IIdentityAuditWriter _auditWriter;
+    private readonly IAuditLogWriter _auditWriter;
     private readonly string _dummyPasswordHash;
     private readonly SessionRevoker _revoker;
     private readonly IOpenSessionConnections? _openSessions;
@@ -54,7 +54,7 @@ internal sealed class PasswordSignInFlow
         IMemberPermissionResolver permissionResolver,
         TimeProvider timeProvider,
         ILogger logger,
-        IIdentityAuditWriter auditWriter,
+        IAuditLogWriter auditWriter,
         SessionRevoker revoker,
         IOpenSessionConnections? openSessions)
     {
@@ -252,7 +252,7 @@ internal sealed class PasswordSignInFlow
         DeviceSessionRecord persisted = written.Session;
 
         // After the commit: push invalidation and disconnect of the devices the limit ended.
-        await _revoker.EndAsync(organization.Id, member.Id, written.EndedSessions, SessionRevokeReason.DeviceLimit, ct).ConfigureAwait(false);
+        await _revoker.DisconnectRevokedSessionsAsync(organization.Id, member.Id, written.EndedSessions, SessionRevokeReason.DeviceLimit, ct).ConfigureAwait(false);
 
         _authThrottle.ClearConnection(command.ConnectionKey);
         _authThrottle.ClearAccount(accountKey);

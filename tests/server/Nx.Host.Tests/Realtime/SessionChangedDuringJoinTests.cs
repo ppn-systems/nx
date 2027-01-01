@@ -41,7 +41,7 @@ public sealed class SessionChangedDuringJoinTests
         SessionRealtimeControl control = new(_kit.Registry, new ConnectionGroupMembership(_kit.Hub, _kit.Groups, _kit.Registry));
 
         // The revocation lands after the bind, while the groups are joined.
-        IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
+        IConnectionGroupMembership groups = Substitute.For<IConnectionGroupMembership>();
         _ = groups.JoinAuthenticatedGroupsAsync(connection.Id, _organization, _member, Arg.Any<CancellationToken>())
             .Returns(_ => control.DisconnectDeviceSessionAsync(_organization, _member, _session, SessionRevokeReason.AdminRevoked, CancellationToken.None));
 
@@ -65,7 +65,7 @@ public sealed class SessionChangedDuringJoinTests
         bool? repliedMustChange = null;
 
         (OpStatus status, _) = await this.SignInAsync(
-            _kit, connection, service, Substitute.For<IRealtimeGroupManager>(), roomBinder: roomBinder, replied: r => repliedMustChange = r.MustChangePassword);
+            _kit, connection, service, Substitute.For<IConnectionGroupMembership>(), roomBinder: roomBinder, replied: r => repliedMustChange = r.MustChangePassword);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.False(repliedMustChange);
@@ -84,7 +84,7 @@ public sealed class SessionChangedDuringJoinTests
         RealtimeTestKit kit = new(new AuthenticationJournal(time, maxEntries: 1));
         CapturingLogger logger = new();
         kit.Registry.Logger = logger;
-        IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
+        IConnectionGroupMembership groups = Substitute.For<IConnectionGroupMembership>();
         IIdentitySessionService service = this.Service(() =>
         {
             if (full)
@@ -129,7 +129,7 @@ public sealed class SessionChangedDuringJoinTests
             () => _kit.Registry.RecordRevocation(_organization, _member, _session, SessionRevokeReason.AdminRevoked));
 
         _ = await Assert.ThrowsAnyAsync<IOException>(
-            () => this.SignInAsync(_kit, connection, service, Substitute.For<IRealtimeGroupManager>()));
+            () => this.SignInAsync(_kit, connection, service, Substitute.For<IConnectionGroupMembership>()));
 
         Assert.Equal(["session revoked"], connection.Disconnects);
     }
@@ -142,7 +142,7 @@ public sealed class SessionChangedDuringJoinTests
             () => _kit.Registry.RecordRevocation(_organization, _member, _session, SessionRevokeReason.AdminRevoked));
 
         _ = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => this.SignInAsync(_kit, connection, service, Substitute.For<IRealtimeGroupManager>(), replyThrows: true));
+            () => this.SignInAsync(_kit, connection, service, Substitute.For<IConnectionGroupMembership>(), replyThrows: true));
 
         Assert.Equal(["session revoked"], connection.Disconnects);
     }
@@ -180,7 +180,7 @@ public sealed class SessionChangedDuringJoinTests
         RealtimeTestKit kit,
         TestConnection connection,
         IIdentitySessionService service,
-        IRealtimeGroupManager groups,
+        IConnectionGroupMembership groups,
         bool replyThrows = false,
         IConnectionRoomBinder? roomBinder = null,
         Action<SignInWithPasswordReply>? replied = null)

@@ -743,7 +743,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             records.Add(record);
         }
 
-        AuditLogService log = new(new PostgresIdentityAuditReader(_runtime));
+        AuditLogService log = new(new PostgresAuditLogReader(_runtime));
         async Task<List<AuditLogListItem>> ReadAllAsync(RequestContext caller)
         {
             List<AuditLogListItem> rows = [];

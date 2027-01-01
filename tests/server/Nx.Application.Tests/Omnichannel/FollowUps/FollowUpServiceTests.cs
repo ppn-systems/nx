@@ -55,7 +55,7 @@ public sealed class FollowUpServiceTests
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryRoutingStore _routing;
     private readonly InMemoryFollowUpStore _followUps;
-    private readonly InMemoryInboxQueryStore _inbox;
+    private readonly InMemoryInboxStore _inbox;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
     private readonly FollowUpService _service;
 
@@ -63,7 +63,7 @@ public sealed class FollowUpServiceTests
     {
         _routing = new InMemoryRoutingStore(_store, _time);
         _followUps = new InMemoryFollowUpStore(_store);
-        _inbox = new InMemoryInboxQueryStore(_store, _followUps);
+        _inbox = new InMemoryInboxStore(_store, _followUps);
         _service = new FollowUpService(
             _followUps,
             _inbox,
@@ -260,7 +260,7 @@ public sealed class FollowUpServiceTests
         (Guid keptConversation, Guid target) = await this.SeedAsync().ConfigureAwait(true);
         (Guid movedConversation, Guid source) = await this.SeedAsync().ConfigureAwait(true);
         FollowUpRecord open = (await this.SetAsync(Admin, sourceHasOne ? movedConversation : keptConversation).ConfigureAwait(true)).Open!;
-        InboxService inbox = new(_inbox, _identity, _realtime, Substitute.For<IDealRealtimeNotifier>(), _realtime, _time, NullLogger<InboxService>.Instance);
+        ContactService inbox = new(_inbox, _identity, _realtime, Substitute.For<IDealRealtimeNotifier>(), _realtime, _time, NullLogger<ContactService>.Instance);
 
         Assert.Equal(OpStatus.Ok, await inbox.MergeContactsAsync(Admin, target, [source]).ConfigureAwait(true));
 

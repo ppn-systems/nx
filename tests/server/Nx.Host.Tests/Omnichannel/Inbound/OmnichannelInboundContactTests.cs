@@ -115,7 +115,7 @@ public sealed class OmnichannelInboundContactTests
             TimeSpan.FromMinutes(30),
             NullLogger.Instance,
             Substitute.For<IRoutingService>(),
-            new InMemoryInboxQueryStore(_store));
+            new InMemoryInboxStore(_store));
 
     private async Task EnqueueAsync(string messageId, string body, bool isSelf)
     {

@@ -138,7 +138,7 @@ public sealed class PostgresConversationStore : IConversationStore
         await using (session.ConfigureAwait(false))
         {
             // An empty member is a group event: it uses the projection without read state.
-            NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxQuerySql.GetEventRows : ConversationSql.GetConversationSummary);
+            NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxSql.GetEventRows : ConversationSql.GetConversationSummary);
             Add(first, organizationId.Value);
             if (memberId.IsEmpty)
             {

@@ -85,7 +85,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
     {
         bool mayAssign = CallerAccessGuard.HasAssign(context);
         OpStatus gate = await _guard
-            .GateAsync(context, mayAssign ? Permissions.OmnichannelConversationAssign : Permissions.OmnichannelConversationRead, ct)
+            .RequirePermissionAsync(context, mayAssign ? Permissions.OmnichannelConversationAssign : Permissions.OmnichannelConversationRead, ct)
             .ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {

@@ -21,7 +21,7 @@ namespace Nx.Application.Storage;
 public sealed class StoragePendingObjectSweeper
 {
     private readonly IStorageObjectStore _store;
-    private readonly IStoredObjectInspector _inspector;
+    private readonly IStoredObjectClient _inspector;
     private readonly TimeProvider _time;
     private readonly TimeSpan _interval;
     private readonly TimeSpan _retention;
@@ -31,7 +31,7 @@ public sealed class StoragePendingObjectSweeper
     /// <summary>Initializes a new <see cref="StoragePendingObjectSweeper"/>.</summary>
     public StoragePendingObjectSweeper(
         IStorageObjectStore store,
-        IStoredObjectInspector inspector,
+        IStoredObjectClient inspector,
         TimeProvider time,
         TimeSpan interval,
         TimeSpan retention,

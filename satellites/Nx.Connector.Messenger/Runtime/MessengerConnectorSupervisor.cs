@@ -33,7 +33,7 @@ internal sealed class MessengerConnectorSupervisor
     private readonly IChannelRegistryStore _registry;
     private readonly IChannelAccountStore _accounts;
     private readonly IPostgresNotificationListener _listener;
-    private readonly MessengerOutboundSender _sender;
+    private readonly MessengerOutboundDelivery _sender;
     private readonly AccountPassPump<OrganizationId> _dispatcher;
     private readonly IMessengerMediaSignal _media;
     private readonly TimeSpan _sweepInterval;
@@ -48,7 +48,7 @@ internal sealed class MessengerConnectorSupervisor
         IChannelRegistryStore registry,
         IChannelAccountStore accounts,
         IPostgresNotificationListener listener,
-        MessengerOutboundSender sender,
+        MessengerOutboundDelivery sender,
         IMessengerMediaSignal media,
         TimeSpan sweepInterval,
         TimeProvider time,
@@ -81,7 +81,7 @@ internal sealed class MessengerConnectorSupervisor
         return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
-    internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
+    internal AccountPassPump<OrganizationId> OutboundPump => _dispatcher;
 
     /// <summary>Runs until <paramref name="ct"/> is cancelled, then waits for running pumps (see <see cref="ShutdownTiming"/>).</summary>
     public Task RunAsync(CancellationToken ct)

@@ -32,12 +32,12 @@ public sealed class MessengerOutboundAttachmentTests : MessengerOutboundFixture
     private readonly IMediaBlobStore _blobs = Substitute.For<IMediaBlobStore>();
     private readonly ListLogger _log = new();
     private readonly Nx.Connector.Messenger.Configuration.MessengerConnectorOptions _options = TestData.Options();
-    private readonly MessengerOutboundSender _sender;
+    private readonly MessengerOutboundDelivery _sender;
 
     public MessengerOutboundAttachmentTests()
     {
         MessengerGraphClient graph = new(_http, "v21.0", _log);
-        _sender = new MessengerOutboundSender(_jobs, _accounts, graph, _options, _time, _log, TestData.MediaGate, _protector, _media, _blobs);
+        _sender = new MessengerOutboundDelivery(_jobs, _accounts, graph, _options, _time, _log, TestData.MediaGate, _protector, _media, _blobs);
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public sealed class MessengerOutboundAttachmentTests : MessengerOutboundFixture
     public async Task NoBlobStore_FailsMediaNotConfigured()
     {
         MessengerGraphClient graph = new(_http, "v21.0", _log);
-        MessengerOutboundSender sender = new(_jobs, _accounts, graph, _options, _time, _log, TestData.MediaGate, _protector, _media, null);
+        MessengerOutboundDelivery sender = new(_jobs, _accounts, graph, _options, _time, _log, TestData.MediaGate, _protector, _media, null);
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
@@ -232,7 +232,7 @@ public sealed class MessengerOutboundAttachmentTests : MessengerOutboundFixture
     public async Task File_IsNotReadBeforeTheGateHasRoom_AndHoldsItUntilGraphHasIt()
     {
         using SemaphoreSlim gate = new(0, 1);
-        MessengerOutboundSender sender = this.SenderWith(gate);
+        MessengerOutboundDelivery sender = this.SenderWith(gate);
         OutboundJobRecord job = this.Queue(s_png, "image/png", 1024);
         TaskCompletionSource uploading = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -300,7 +300,7 @@ public sealed class MessengerOutboundAttachmentTests : MessengerOutboundFixture
         _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_text", Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
-    private MessengerOutboundSender SenderWith(SemaphoreSlim gate)
+    private MessengerOutboundDelivery SenderWith(SemaphoreSlim gate)
         => new(_jobs, _accounts, new MessengerGraphClient(_http, "v21.0", _log), _options, _time, _log, gate, _protector, _media, _blobs);
 
     private OutboundJobRecord Queue(byte[] bytes, string declaredContentType, long sizeBytes, string body = "")

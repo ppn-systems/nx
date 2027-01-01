@@ -73,7 +73,7 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
     /// <inheritdoc />
     public async Task<AgentAvailabilityResult> ListAvailabilityAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new AgentAvailabilityResult(gate, []);
@@ -129,7 +129,7 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
         AgentAvailability availability,
         CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;

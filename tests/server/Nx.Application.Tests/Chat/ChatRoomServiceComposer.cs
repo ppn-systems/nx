@@ -38,7 +38,7 @@ internal static class ChatRoomServiceComposer
         RoomPreferenceService preferences = new(chatStore, chatStore, chatStore, chatStore, memberDirectory, realtime, time);
         RoomBoardService board = new(chatStore, chatStore, new InMemorySendPrecheckStore(chatStore, chatStore, memberDirectory), time);
         RoomInvitationService invitations = new(chatStore, chatStore, chatStore, memberDirectory, realtime, realtime, time);
-        ContactRelationshipService contacts = new(chatStore, chatStore, chatStore, memberDirectory, realtime, invitations, time);
+        FriendshipService contacts = new(chatStore, chatStore, chatStore, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(chatStore, memberDirectory, time);
         RoomPresenceService roomPresence = new(chatStore, chatStore, presence);
         RoomMessageActionService messageActions = new(chatStore, chatStore, realtime, time, NullLogger.Instance);

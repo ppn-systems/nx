@@ -139,7 +139,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
                 Moderation = Substitute.For<IRoomModerationService>(),
                 Preferences = Substitute.For<IRoomPreferenceService>(),
                 Board = Substitute.For<IRoomBoardService>(),
-                Contacts = Substitute.For<IContactRelationshipService>(),
+                Contacts = Substitute.For<IFriendshipService>(),
                 Oversee = Substitute.For<IRoomOverseeService>(),
                 Presence = Substitute.For<IRoomPresenceService>(),
                 MessageActions = Substitute.For<IRoomMessageActionService>(),

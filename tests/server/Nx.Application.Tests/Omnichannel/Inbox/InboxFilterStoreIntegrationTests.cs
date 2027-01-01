@@ -200,7 +200,7 @@ public sealed class InboxFilterStoreIntegrationTests : IAsyncLifetime
         Guid survivor = await this.SeedAsync(t, new() { At = s_now.AddHours(-1), Phone = "0900000000", Stage = stage }).ConfigureAwait(true);
         Guid source = await this.SeedAsync(t, new() { At = s_now }).ConfigureAwait(true);
 
-        _ = await new PostgresInboxQueryStore(_runtime!)
+        _ = await new PostgresInboxStore(_runtime!)
             .MergeContactsAsync(t.Id, new MemberId(t.Member), await this.ContactOfAsync(survivor).ConfigureAwait(true), [await this.ContactOfAsync(source).ConfigureAwait(true)], s_now)
             .ConfigureAwait(true);
 

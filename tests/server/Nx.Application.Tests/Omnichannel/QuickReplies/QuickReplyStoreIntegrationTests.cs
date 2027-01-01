@@ -76,14 +76,14 @@ public sealed class QuickReplyStoreIntegrationTests : IAsyncLifetime
         Guid attachment = Guid.CreateVersion7();
         await this.ExecAsync($"WITH uploader AS (INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', gen_random_uuid(), 'Uploader', 1, 2) RETURNING id) INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at) SELECT '{organization.Value}', '{attachment}', id, 4, 'test/{attachment:N}', 'f.png', 'image/png', 10, 2, now(), now() FROM uploader;").ConfigureAwait(true);
 
-        QuickReplyUpsertResult created = await _replies!.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "chao", null) with { AttachmentObjectIds = [attachment], SendImmediately = true }, by, 500, 200, At(0)).ConfigureAwait(true);
+        QuickReplyWriteResult created = await _replies!.UpsertAsync(organization, Reply(QuickReplyScope.Organization, "chao", null) with { AttachmentObjectIds = [attachment], SendImmediately = true }, by, 500, 200, At(0)).ConfigureAwait(true);
         Assert.Equal(QuickReplyWriteStatus.Ok, created.Status);
         QuickReplyRecord stored = created.QuickReply!;
         Assert.Equal([attachment], stored.AttachmentObjectIds);
         Assert.True(stored.SendImmediately);
         Assert.Null(stored.OwnerMemberId);
 
-        QuickReplyUpsertResult updated = await _replies.UpsertAsync(organization, stored with { Title = "Chào lại", Body = "Hello {{contact.name}}", AttachmentObjectIds = [] }, by, 500, 200, At(1)).ConfigureAwait(true);
+        QuickReplyWriteResult updated = await _replies.UpsertAsync(organization, stored with { Title = "Chào lại", Body = "Hello {{contact.name}}", AttachmentObjectIds = [] }, by, 500, 200, At(1)).ConfigureAwait(true);
         Assert.Equal("Chào lại", updated.QuickReply!.Title);
         Assert.Empty(updated.QuickReply.AttachmentObjectIds);
         Assert.Equal(stored.Id, updated.QuickReply.Id);

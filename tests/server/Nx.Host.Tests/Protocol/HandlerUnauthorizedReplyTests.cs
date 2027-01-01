@@ -72,11 +72,11 @@ public sealed class HandlerUnauthorizedReplyTests
     private static readonly Dictionary<string, Func<Task>> s_rows = new(StringComparer.Ordinal)
     {
         ["HandleSyncContacts"] = Row<SyncContacts, SyncContactsReply>(
-            s => new ChatContactHandlers(s.Of<IContactRelationshipService>(), NewRegistry()).HandleSyncContactsAsync,
+            s => new ChatContactHandlers(s.Of<IFriendshipService>(), NewRegistry()).HandleSyncContactsAsync,
             x => (x.Status, x.AllowStrangerMessages, x.Friends.Length, x.IncomingRequests.Length, x.OutgoingRequests.Length, x.RoomInvitations.Length),
             (OpStatus.Unauthorized, true, 0, 0, 0, 0)),
         ["HandleSendFriendRequest"] = Row<SendFriendRequest, SendFriendRequestReply>(
-            s => new ChatContactHandlers(s.Of<IContactRelationshipService>(), NewRegistry()).HandleSendFriendRequestAsync,
+            s => new ChatContactHandlers(s.Of<IFriendshipService>(), NewRegistry()).HandleSendFriendRequestAsync,
             x => (x.Status, x.RequestId, x.AutoAccepted),
             (OpStatus.Unauthorized, Guid.Empty, false),
             static p => { p.TargetMemberId = Guid.CreateVersion7(); p.Greeting = "hi"; }),

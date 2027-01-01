@@ -44,7 +44,7 @@ public sealed class PublicChannelListServiceTests
             _chat,
             _chat,
             _directory,
-            Substitute.For<IRealtimeGroupManager>(),
+            Substitute.For<IConnectionGroupMembership>(),
             Substitute.For<IChatRealtimeNotifier>(),
             _time);
     }

@@ -27,7 +27,7 @@ public sealed partial class ZaloPollStructureTests
                 .Order(StringComparer.Ordinal),
         ];
 
-        Assert.Equal(["Commands/ZaloPollActionCommandHandler.cs", "Commands/ZaloPollCommandHandler.cs"], callers);
+        Assert.Equal(["Commands/ZaloPollActionCommandHandler.cs", "Commands/ZaloPollReadCommandHandler.cs"], callers);
     }
 
     [Fact]

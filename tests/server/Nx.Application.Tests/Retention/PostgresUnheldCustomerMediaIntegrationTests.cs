@@ -543,7 +543,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
         => new RetentionPurgeService(
                 new PostgresRetentionStore(_runtime!),
                 new PostgresStorageObjectStore(_runtime!),
-                new FakeStoredObjectInspector(),
+                new FakeStoredObjectClient(),
                 new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
                 new FakeTimeProvider(now),
                 RetentionFailureLogger.Instance)

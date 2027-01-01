@@ -32,7 +32,7 @@ namespace Nx.Application.Tests.Retention;
 [Trait("Category", "Integration")]
 public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLifetime
 {
-    private readonly FakeStoredObjectInspector _inspector = new();
+    private readonly FakeStoredObjectClient _inspector = new();
     private SendPathHarness _db = null!;
     private PostgresMessageMutationStore _store = null!;
 

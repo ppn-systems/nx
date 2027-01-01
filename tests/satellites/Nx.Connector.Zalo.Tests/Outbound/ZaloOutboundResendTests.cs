@@ -70,10 +70,10 @@ public sealed class ZaloOutboundResendTests
         _ = jobs.ClaimOutboundJobsAsync(organization, account, Arg.Any<OutboundTakeBack>(), Arg.Is<int>(static n => n > 0), Arg.Any<CancellationToken>()).Returns([job]);
         _ = jobs.GetOutboundDispatchAsync(organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(account, job.MessageId, "thread-9", "xin chào", null));
-        ZaloOutboundSender sender = new(
+        ZaloOutboundDelivery sender = new(
             jobs,
-            Substitute.For<IMessageActionStore>(),
-            Substitute.For<IMessageStateStore>(),
+            Substitute.For<IReactionJobStore>(),
+            Substitute.For<IChannelMessageStateStore>(),
             accounts,
             Substitute.For<IMediaObjectStore>(),
             sessions,

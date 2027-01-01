@@ -404,7 +404,7 @@ public sealed class LocalDataKeyShareWebSocketIntegrationTests : IAsyncLifetime
 
     private sealed class FixedShare(byte[] share) : ILocalDataKeyShareService
     {
-        public Task<(OpStatus Status, byte[] KeyShare)> GetAsync(RequestContext context, CancellationToken ct = default)
+        public Task<(OpStatus Status, byte[] KeyShare)> GetOrCreateAsync(RequestContext context, CancellationToken ct = default)
             => Task.FromResult((OpStatus.Ok, share));
     }
 

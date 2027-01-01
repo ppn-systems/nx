@@ -17,12 +17,12 @@ namespace Nx.Application.Chat.Rooms;
 public sealed class ConnectionRoomBinder : IConnectionRoomBinder
 {
     private readonly IRoomStore _roomStore;
-    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IConnectionGroupMembership _realtimeGroups;
 
     /// <summary>Initializes a new <see cref="ConnectionRoomBinder"/>.</summary>
     public ConnectionRoomBinder(
         IRoomStore roomStore,
-        IRealtimeGroupManager realtimeGroups)
+        IConnectionGroupMembership realtimeGroups)
     {
         ArgumentNullException.ThrowIfNull(roomStore);
         ArgumentNullException.ThrowIfNull(realtimeGroups);

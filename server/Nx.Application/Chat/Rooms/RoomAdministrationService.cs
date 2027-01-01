@@ -32,7 +32,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
     private readonly IRoomAdministrationStore _store;
     private readonly IRoomStore _roomStore;
     private readonly IMemberDirectoryReader _memberDirectory;
-    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IConnectionGroupMembership _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly TimeProvider _time;
 
@@ -41,7 +41,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
         IRoomAdministrationStore store,
         IRoomStore roomStore,
         IMemberDirectoryReader memberDirectory,
-        IRealtimeGroupManager realtimeGroups,
+        IConnectionGroupMembership realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time)
     {

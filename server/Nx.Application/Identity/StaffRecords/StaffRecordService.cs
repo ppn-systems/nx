@@ -535,7 +535,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
             return StaffProtectionState.NoKey;
         }
 
-        if (keyCheck is null || _protector.OpensCheck(context.OrganizationId, keyCheck))
+        if (keyCheck is null || _protector.CanOpenCheck(context.OrganizationId, keyCheck))
         {
             return StaffProtectionState.Available;
         }

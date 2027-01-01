@@ -197,13 +197,13 @@ public sealed class InboundPayloadRedactorTests
             Substitute.For<IInboundMessageStore>(),
             Substitute.For<IMediaObjectStore>(),
             Substitute.For<IConversationStore>(),
-            Substitute.For<IMessageStore>(),
+            Substitute.For<IChannelMessageStore>(),
             Substitute.For<IPostgresNotificationListener>(),
             Substitute.For<IConversationRealtimeNotifier>(),
             Substitute.For<IContactRealtimeNotifier>(), Substitute.For<IDealRealtimeNotifier>(),
             this._time,
             TimeSpan.FromMinutes(30),
-            this._logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxQueryStore>());
+            this._logger, Substitute.For<IRoutingService>(), Substitute.For<IInboxStore>());
 
         await worker.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 

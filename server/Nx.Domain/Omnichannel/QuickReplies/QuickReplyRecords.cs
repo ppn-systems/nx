@@ -63,4 +63,4 @@ public enum QuickReplyWriteStatus
 /// <summary>Result of creating or updating a quick reply.</summary>
 /// <param name="Status">Write outcome.</param>
 /// <param name="QuickReply">The stored quick reply when <paramref name="Status"/> is <see cref="QuickReplyWriteStatus.Ok"/>.</param>
-public readonly record struct QuickReplyUpsertResult(QuickReplyWriteStatus Status, QuickReplyRecord? QuickReply);
+public readonly record struct QuickReplyWriteResult(QuickReplyWriteStatus Status, QuickReplyRecord? QuickReply);

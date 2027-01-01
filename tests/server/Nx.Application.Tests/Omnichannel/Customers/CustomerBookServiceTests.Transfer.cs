@@ -263,7 +263,7 @@ public sealed partial class CustomerBookServiceTests
     private IEnumerable<AuditLogEntry> Exports()
         => _identity.AuditEntriesSnapshot().Where(static e => e.Action == AuditAction.CustomerListExported);
 
-    private sealed class NoAudit : IIdentityAuditWriter
+    private sealed class NoAudit : IAuditLogWriter
     {
         public Task AppendAsync(OrganizationId organizationId, AuditLogEntry entry, CancellationToken ct = default)
             => throw new InvalidOperationException("no audit");

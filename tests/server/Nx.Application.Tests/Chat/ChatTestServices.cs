@@ -33,7 +33,7 @@ internal sealed class ChatTestServices :
     IRoomModerationService,
     IRoomPreferenceService,
     IRoomBoardService,
-    IContactRelationshipService,
+    IFriendshipService,
     IRoomOverseeService,
     IRoomPresenceService,
     IRoomMessageActionService,
@@ -48,7 +48,7 @@ internal sealed class ChatTestServices :
     private readonly IRoomModerationService _moderation;
     private readonly IRoomPreferenceService _preferences;
     private readonly IRoomBoardService _board;
-    private readonly IContactRelationshipService _contacts;
+    private readonly IFriendshipService _contacts;
     private readonly IRoomOverseeService _oversee;
     private readonly IRoomPresenceService _presence;
     private readonly IRoomMessageActionService _messageActions;
@@ -65,7 +65,7 @@ internal sealed class ChatTestServices :
         IRoomModerationService moderation,
         IRoomPreferenceService preferences,
         IRoomBoardService board,
-        IContactRelationshipService contacts,
+        IFriendshipService contacts,
         IRoomOverseeService oversee,
         IRoomPresenceService presence,
         IRoomMessageActionService messageActions,

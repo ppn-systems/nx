@@ -22,7 +22,7 @@ public sealed class ZaloOutboundDeadlineMappingTests : ZaloOutboundFixture
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
 
-    private readonly ZaloOutboundSender _sender;
+    private readonly ZaloOutboundDelivery _sender;
 
     public ZaloOutboundDeadlineMappingTests() => _sender = this.CreateSender(callTimeout: TimeSpan.FromSeconds(30));
 

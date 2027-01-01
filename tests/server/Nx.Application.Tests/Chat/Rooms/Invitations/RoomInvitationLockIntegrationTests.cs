@@ -41,7 +41,7 @@ public sealed class RoomInvitationLockIntegrationTests : IAsyncLifetime
             _db.Rooms,
             _db.RoomAccess,
             new PostgresMemberDirectory(_db.Runtime),
-            Substitute.For<IRealtimeGroupManager>(),
+            Substitute.For<IConnectionGroupMembership>(),
             _notifier,
             _db.Time);
     }

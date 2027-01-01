@@ -212,7 +212,7 @@ public sealed class OmnichannelAdminAuditTests
         await this.SeedMembersAsync().ConfigureAwait(false);
         return new TagService(
             new InMemoryTagStore(_store, _identity),
-            new InMemoryInboxQueryStore(_store),
+            new InMemoryInboxStore(_store),
             _identity,
             _realtime,
             _realtime,

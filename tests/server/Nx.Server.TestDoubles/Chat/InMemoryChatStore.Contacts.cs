@@ -405,11 +405,10 @@ public sealed partial class InMemoryChatStore
         }
     }
 
-    public Task<(bool Updated, RoomId RoomId, MemberId InviterId)> RespondRoomInvitationAsync(
+    public Task<(bool Updated, RoomId RoomId, MemberId InviterId)> DeclineRoomInvitationAsync(
         OrganizationId organizationId,
         RoomInvitationId invitationId,
         MemberId inviteeId,
-        bool accept,
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
@@ -425,7 +424,7 @@ public sealed partial class InMemoryChatStore
             RoomInvitationTransition decision = RoomInvitationTransitions.Decide(
                 existing.Status,
                 RoomInvitationTransitions.ResolveActor(inviteeId, existing.InviterId, this.InviteeOf(existing)),
-                RoomInvitationTransitions.ActionFor(accept));
+                RoomInvitationTransitions.ActionFor(accept: false));
             if (!decision.Allowed)
             {
                 return Task.FromResult((false, RoomId.Empty, MemberId.Empty));

@@ -211,7 +211,7 @@ public sealed class RoomInvitationAcceptIntegrationTests : IAsyncLifetime
                 await ExecAsync(holder, tx, $"SELECT 1 FROM room WHERE id = '{s.Room.Value}' FOR UPDATE").ConfigureAwait(true);
 
                 (bool updated, RoomId _, MemberId _) = await s.Store
-                    .RespondRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, accept: false, _db.Now)
+                    .DeclineRoomInvitationAsync(s.Organization, s.InvitationId, s.Invitee, _db.Now)
                     .WaitAsync(s_bound).ConfigureAwait(true);
 
                 Assert.True(updated);

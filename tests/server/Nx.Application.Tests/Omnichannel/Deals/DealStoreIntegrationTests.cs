@@ -46,7 +46,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresOmnichannelTestStores? _stores;
-    private PostgresInboxQueryStore? _query;
+    private PostgresInboxStore? _query;
     private PostgresDealStore? _deals;
     private PostgresDealStageStore? _stages;
     private OrganizationId _organization;
@@ -86,7 +86,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
         _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
-        _query = new PostgresInboxQueryStore(_runtimeDataSource);
+        _query = new PostgresInboxStore(_runtimeDataSource);
         _deals = new PostgresDealStore(_runtimeDataSource);
         _stages = new PostgresDealStageStore(_runtimeDataSource);
 
@@ -582,7 +582,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
     private static AuditLogEntry Audit(OrganizationId organization)
         => AuditLogEntry.Create(organization, s_agent, AuditAction.DealStagesChanged, s_now);
 
-    private Task<DealStageUpsertResult> UpsertAsync(Guid stageId, string name, uint color = 1)
+    private Task<DealStageWriteResult> UpsertAsync(Guid stageId, string name, uint color = 1)
         => this.Stages.UpsertAsync(_organization, Actor(), stageId, Guid.Empty, name, color, s_now, Audit(_organization));
 
     // Stops the archive just before it commits, at its audit row, with its steps locked; starts the other write and lets go.
@@ -656,7 +656,7 @@ public sealed class DealStoreIntegrationTests : IAsyncLifetime
         => this.Stages.SetArchivedAsync(_organization, Actor(), stageId, true, moveTo, s_now, Audit(_organization));
 
     private async Task<Guid?> RowStageAsync(Guid conversationId)
-        => Assert.Single(await _query!.GetRowsAsync(_organization, s_agent, [conversationId]).ConfigureAwait(false)).OpenDealStageId;
+        => Assert.Single(await _query!.ListConversationSummariesAsync(_organization, s_agent, [conversationId]).ConfigureAwait(false)).OpenDealStageId;
 
     // The member with every right over pipelines.
     private static DealActor Actor() => new(s_agent.Value, ManagesAll: true, OwnsPipelines: true);

@@ -60,7 +60,7 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     }
 
     /// <inheritdoc />
-    public async Task<QuickReplyUpsertResult> UpsertAsync(
+    public async Task<QuickReplyWriteResult> UpsertAsync(
         OrganizationId organizationId,
         QuickReplyRecord quickReply,
         MemberId by,
@@ -86,14 +86,14 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                 {
                     if (quickReply.Id != Guid.Empty)
                     {
-                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.NotFound, null);
+                        return new QuickReplyWriteResult(QuickReplyWriteStatus.NotFound, null);
                     }
 
                     bool personal = quickReply.Scope == QuickReplyScope.Personal;
                     long count = await CountScopeAsync(session, organizationId, quickReply.Scope, quickReply.OwnerMemberId, ct).ConfigureAwait(false);
                     if (count >= (personal ? maxPersonal : maxOrganization))
                     {
-                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.LimitReached, null);
+                        return new QuickReplyWriteResult(QuickReplyWriteStatus.LimitReached, null);
                     }
 
                     using NpgsqlCommand insert = new(QuickReplySql.InsertQuickReply, session.Connection, session.Transaction);
@@ -114,7 +114,7 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                     // After the insert: a save that waits for a shortcut being deleted must hold no file.
                     if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
                     {
-                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
+                        return new QuickReplyWriteResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
                     }
                 }
                 else
@@ -143,7 +143,7 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
 
                     if (!await TryLockFilesAsync(session, organizationId, quickReply.AttachmentObjectIds, ct).ConfigureAwait(false))
                     {
-                        return new QuickReplyUpsertResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
+                        return new QuickReplyWriteResult(QuickReplyWriteStatus.AttachmentUnavailable, null);
                     }
 
                     if (dropped.Length > 0)
@@ -158,11 +158,11 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                 }
 
                 await session.CommitAsync(ct).ConfigureAwait(false);
-                return new QuickReplyUpsertResult(QuickReplyWriteStatus.Ok, stored);
+                return new QuickReplyWriteResult(QuickReplyWriteStatus.Ok, stored);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
             {
-                return new QuickReplyUpsertResult(QuickReplyWriteStatus.Conflict, null);
+                return new QuickReplyWriteResult(QuickReplyWriteStatus.Conflict, null);
             }
         }
     }

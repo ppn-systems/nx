@@ -28,7 +28,7 @@ public sealed class RoomModerationService : IRoomModerationService
     private readonly IRoomStore _roomStore;
     private readonly IRoomAccessStore _roomAccessStore;
     private readonly IRoomModerationStore _moderationStore;
-    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IConnectionGroupMembership _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly IStorageObjectStore _storageStore;
     private readonly TimeProvider _time;
@@ -38,7 +38,7 @@ public sealed class RoomModerationService : IRoomModerationService
         IRoomStore roomStore,
         IRoomAccessStore roomAccessStore,
         IRoomModerationStore moderationStore,
-        IRealtimeGroupManager realtimeGroups,
+        IConnectionGroupMembership realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
         IStorageObjectStore storageStore)

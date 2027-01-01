@@ -8,7 +8,7 @@ namespace Nx.Abstractions.Realtime;
 /// Consumers should prefer the narrower segregated interfaces when possible.
 /// </summary>
 public interface IRealtimePublisher
-    : IRealtimeGroupManager,
+    : IConnectionGroupMembership,
       IChatRealtimeNotifier,
       ISessionRealtimeControl,
       IPollRealtimeNotifier

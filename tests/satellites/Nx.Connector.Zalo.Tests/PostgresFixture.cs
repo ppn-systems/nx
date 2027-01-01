@@ -46,9 +46,9 @@ public sealed class PostgresFixture : IAsyncLifetime
 
     internal PostgresOutboundJobStore OutboundJobs { get; private set; } = null!;
 
-    internal PostgresMessageActionStore MessageActions { get; private set; } = null!;
+    internal PostgresReactionJobStore MessageActions { get; private set; } = null!;
 
-    internal PostgresMessageStateStore MessageStates { get; private set; } = null!;
+    internal PostgresChannelMessageStateStore MessageStates { get; private set; } = null!;
 
     internal PostgresMediaObjectStore Media { get; private set; } = null!;
 
@@ -81,8 +81,8 @@ public sealed class PostgresFixture : IAsyncLifetime
         this.InboundMessages = new PostgresInboundMessageStore(_runtime);
         this.Conversations = new PostgresConversationStore(_runtime);
         this.OutboundJobs = new PostgresOutboundJobStore(_runtime);
-        this.MessageActions = new PostgresMessageActionStore(_runtime);
-        this.MessageStates = new PostgresMessageStateStore(_runtime);
+        this.MessageActions = new PostgresReactionJobStore(_runtime);
+        this.MessageStates = new PostgresChannelMessageStateStore(_runtime);
         this.Media = new PostgresMediaObjectStore(_runtime);
         this.ContactAvatars = new PostgresContactAvatarStore(_runtime);
     }

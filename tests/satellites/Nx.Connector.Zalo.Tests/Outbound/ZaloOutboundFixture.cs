@@ -24,8 +24,8 @@ public abstract class ZaloOutboundFixture
     private protected readonly Guid _account = Guid.CreateVersion7();
     private protected readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private protected readonly IOutboundJobStore _jobs = Substitute.For<IOutboundJobStore>();
-    private protected readonly IMessageActionStore _actions = Substitute.For<IMessageActionStore>();
-    private protected readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private protected readonly IReactionJobStore _actions = Substitute.For<IReactionJobStore>();
+    private protected readonly IChannelMessageStateStore _states = Substitute.For<IChannelMessageStateStore>();
     private protected readonly IMediaObjectStore _media = Substitute.For<IMediaObjectStore>();
     private protected readonly IZaloSessionProvider _sessions = Substitute.For<IZaloSessionProvider>();
     private protected readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
@@ -39,7 +39,7 @@ public abstract class ZaloOutboundFixture
         _ = _jobs.MarkOutboundSendStartedAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(true);
     }
 
-    private protected ZaloOutboundSender CreateSender(
+    private protected ZaloOutboundDelivery CreateSender(
         ILogger? logger = null,
         IMediaBlobStore? blobs = null,
         TimeSpan minInterval = default,

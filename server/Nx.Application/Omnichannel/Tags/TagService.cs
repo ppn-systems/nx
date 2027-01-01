@@ -46,7 +46,7 @@ public sealed class TagService : ITagService
     public const int MaxTagsPerConversation = 50;
 
     private readonly ITagStore _tags;
-    private readonly IInboxQueryStore _inbox;
+    private readonly IInboxStore _inbox;
     private readonly IMemberDirectoryReader _members;
     private readonly IConversationRealtimeNotifier _realtime;
     private readonly ICatalogRealtimeNotifier _catalogs;
@@ -56,7 +56,7 @@ public sealed class TagService : ITagService
     /// <summary>Initializes a new <see cref="TagService"/>.</summary>
     public TagService(
         ITagStore tags,
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IMemberDirectoryReader members,
         IConversationRealtimeNotifier realtime,
         ICatalogRealtimeNotifier catalogs,
@@ -83,7 +83,7 @@ public sealed class TagService : ITagService
     /// <inheritdoc />
     public async Task<TagListResult> ListAsync(RequestContext context, bool includeArchived, CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new TagListResult(gate, []);
@@ -96,7 +96,7 @@ public sealed class TagService : ITagService
     /// <inheritdoc />
     public async Task<TagUpsertOutcome> UpsertAsync(RequestContext context, Guid tagId, string name, uint colorArgb, CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new TagUpsertOutcome(gate, Guid.Empty);
@@ -110,7 +110,7 @@ public sealed class TagService : ITagService
 
         DateTimeOffset now = _time.GetUtcNow();
         AuditLogEntry audit = Audit(context, tagId == Guid.Empty ? AuditAction.TagCreated : AuditAction.TagChanged, tagId, now);
-        TagUpsertResult result = await _tags
+        TagWriteResult result = await _tags
             .UpsertAsync(context.OrganizationId, tagId, trimmed, colorArgb, context.MemberId, MaxActiveTags, now, audit, ct)
             .ConfigureAwait(false);
         OpStatus status = MapStatus(result.Status);
@@ -126,7 +126,7 @@ public sealed class TagService : ITagService
     /// <inheritdoc />
     public async Task<OpStatus> SetArchivedAsync(RequestContext context, Guid tagId, bool archived, CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -154,7 +154,7 @@ public sealed class TagService : ITagService
     {
         ArgumentNullException.ThrowIfNull(tagIds);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -210,7 +210,7 @@ public sealed class TagService : ITagService
         ArgumentNullException.ThrowIfNull(addTagIds);
         ArgumentNullException.ThrowIfNull(removeTagIds);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new BulkTagOutcome(gate, 0);

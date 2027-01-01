@@ -63,7 +63,7 @@ public sealed class ChaChaStaffValueProtector : IStaffValueProtector, IDisposabl
     public byte[] CreateCheck(OrganizationId organizationId) => this.Seal(CheckText, CheckData(organizationId));
 
     /// <inheritdoc />
-    public bool OpensCheck(OrganizationId organizationId, byte[] check)
+    public bool CanOpenCheck(OrganizationId organizationId, byte[] check)
     {
         ArgumentNullException.ThrowIfNull(check);
         return string.Equals(this.Open(check, CheckData(organizationId)), CheckText, StringComparison.Ordinal);

@@ -54,10 +54,10 @@ public sealed class EnvironmentReaderTests
     }
 
     [Fact]
-    public void ReadRange_Unset_ReturnsFallback() => Assert.Equal(30, Reader().ReadRange("X", 30, 1, 60));
+    public void ReadRange_Unset_ReturnsFallback() => Assert.Equal(30, Reader().ReadLong("X", 30, 1, 60));
 
     [Fact]
-    public void ReadRange_InRange_ReturnsValue() => Assert.Equal(60, Reader(("X", "60")).ReadRange("X", 30, 1, 60));
+    public void ReadRange_InRange_ReturnsValue() => Assert.Equal(60, Reader(("X", "60")).ReadLong("X", 30, 1, 60));
 
     [Theory]
     [InlineData("0")]
@@ -65,7 +65,7 @@ public sealed class EnvironmentReaderTests
     [InlineData("x")]
     public void ReadRange_OutOfRange_FailsWithMessage(string text)
     {
-        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => Reader(("X", text)).ReadRange("X", 30, 1, 60));
+        InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => Reader(("X", text)).ReadLong("X", 30, 1, 60));
 
         Assert.Equal("Environment variable X must be an integer between 1 and 60.", ex.Message);
     }

@@ -49,10 +49,10 @@ public sealed class OmnichannelEventRelayPollTests
     private readonly MemberId _requester = MemberId.NewVersion7();
     private readonly Guid _conversation = Guid.CreateVersion7();
     private readonly IConnectorCommandStore _commands = Substitute.For<IConnectorCommandStore>();
-    private readonly IMessageStore _messages = Substitute.For<IMessageStore>();
+    private readonly IChannelMessageStore _messages = Substitute.For<IChannelMessageStore>();
     // One substitute for both notifiers, so that "no call" assertions cover both.
     private readonly IConversationRealtimeNotifier _realtime = Substitute.For<IConversationRealtimeNotifier, IChannelAccountRealtimeNotifier>();
-    private readonly IInboxQueryStore _inbox = Substitute.For<IInboxQueryStore>();
+    private readonly IInboxStore _inbox = Substitute.For<IInboxStore>();
     private readonly List<string> _lines = [];
 
     private IChannelAccountRealtimeNotifier AccountEvents => (IChannelAccountRealtimeNotifier)_realtime;
@@ -137,7 +137,7 @@ public sealed class OmnichannelEventRelayPollTests
         ChannelMessageRecord message = this.Stored(null) with { FriendInvite = new ChannelFriendInviteRecord(ChannelFriendInviteState.Waiting, ChannelFriendInviteNote.None, DateTimeOffset.UnixEpoch) };
         _ = _messages.GetMessageBySeqAsync(_organization, _conversation, 4, Arg.Any<CancellationToken>()).Returns(message);
         ConversationSummary row = new() { Conversation = new ConversationRecord { OrganizationId = _organization, Id = _conversation, ChannelAccountId = Guid.CreateVersion7(), ContactId = Guid.CreateVersion7(), ProviderThreadId = "t", State = ConversationState.Open } };
-        _ = _inbox.GetRowsAsync(_organization, MemberId.Empty, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns([row]);
+        _ = _inbox.ListConversationSummariesAsync(_organization, MemberId.Empty, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns([row]);
 
         await this.Relay().OnNotificationAsync(
             OmnichannelEventRelay.FriendInviteChannel,
@@ -205,6 +205,6 @@ public sealed class OmnichannelEventRelayPollTests
             Substitute.For<IConversationMarkerStore>(),
             _inbox,
             Substitute.For<IContactRealtimeNotifier>(),
-            logger, Substitute.For<IOmniPollActionStore>());
+            logger, Substitute.For<IChannelPollActionStore>());
     }
 }

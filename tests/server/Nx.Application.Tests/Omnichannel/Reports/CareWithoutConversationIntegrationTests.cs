@@ -51,14 +51,14 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _runtime;
     private PostgresDealStore? _deals;
     private PostgresFollowUpStore? _followUps;
-    private PostgresInboxQueryStore? _inbox;
+    private PostgresInboxStore? _inbox;
     private int _threads;
 
     private PostgresDealStore Deals => _deals!;
 
     private PostgresFollowUpStore FollowUps => _followUps!;
 
-    private PostgresInboxQueryStore Inbox => _inbox!;
+    private PostgresInboxStore Inbox => _inbox!;
 
     public async Task InitializeAsync()
     {
@@ -81,7 +81,7 @@ public sealed class CareWithoutConversationIntegrationTests : IAsyncLifetime
         _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
         _deals = new PostgresDealStore(_runtime);
         _followUps = new PostgresFollowUpStore(_runtime);
-        _inbox = new PostgresInboxQueryStore(_runtime);
+        _inbox = new PostgresInboxStore(_runtime);
     }
 
     public async Task DisposeAsync()

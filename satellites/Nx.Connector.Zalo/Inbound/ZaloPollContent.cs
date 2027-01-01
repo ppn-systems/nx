@@ -44,7 +44,7 @@ internal static class ZaloPollContent
     }
 
     /// <summary>The poll id, from <c>params</c> first and then from the content, or 0 when neither holds a usable one.</summary>
-    public static long PollId(JsonElement body, JsonElement parameters)
+    public static long ReadPollId(JsonElement body, JsonElement parameters)
     {
         long id = ReadId(parameters);
         return id > 0 ? id : ReadId(body);
@@ -65,7 +65,7 @@ internal static class ZaloPollContent
     }
 
     /// <summary>The string property of an object, or <see langword="null"/>.</summary>
-    public static string? Text(JsonElement holder, string name)
+    public static string? ReadText(JsonElement holder, string name)
         => holder.ValueKind == JsonValueKind.Object && holder.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;

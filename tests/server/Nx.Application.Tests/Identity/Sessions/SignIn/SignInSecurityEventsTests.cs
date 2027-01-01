@@ -202,7 +202,7 @@ public sealed class SignInSecurityEventsTests
         Assert.Empty(h.Writer.Entries);
     }
 
-    private sealed class RecordingAuditWriter : IIdentityAuditWriter
+    private sealed class RecordingAuditWriter : IAuditLogWriter
     {
         public List<AuditLogEntry> Entries { get; } = [];
 
