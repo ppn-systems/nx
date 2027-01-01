@@ -3,7 +3,6 @@
 
 using System;
 using System.IO;
-using Nalix.Abstractions.Security;
 using Nalix.Database;
 using Nalix.Database.Abstractions.Exceptions;
 using Nalix.Database.Abstractions.Storage;
@@ -67,8 +66,7 @@ internal static class StoreEngine
         builder = device is null ? builder.UseDirectory(folder) : builder.UseStorageDevice(device);
         if (key is not null)
         {
-            // Salsa20, not ChaCha20: ChaCha20 is about 6 times slower on Mono arm64.
-            builder = builder.UseEncryption(key, static e => e.CipherSuite = CipherSuiteType.Salsa20Poly1305);
+            builder = builder.UseEncryption(key);
         }
 
         _ = builder.RegisterTable<Guid, RoomRow>();

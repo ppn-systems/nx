@@ -58,7 +58,7 @@ Files the member saved elsewhere (downloads, exports) are theirs and stay.
 ## The local store
 
 Each account folder (`scopes/<scopeKey>/`) holds the store folder `store-1`: a Nalix.Database engine folder (key vault, log segments and one image), encrypted
-with the data key (ChaCha20-Poly1305 for the vault, Salsa20-Poly1305 for pages and log). The number in the name is the format: a later format gets a new folder.
+with the data key (ChaCha20-Poly1305). The number in the name is the format: a later format gets a new folder.
 
 **When deleted text leaves the disk.** A removal is written to the log at once and the rows are gone from the app, but the bytes stay in earlier log records and in
 the last image until the next checkpoint writes a new image and drops them. A checkpoint runs only while the store is idle: at most 15 minutes after a removal
