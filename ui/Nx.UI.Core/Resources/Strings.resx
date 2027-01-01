@@ -3219,14 +3219,14 @@
   <data name="SettingsUpdateRestartButton" xml:space="preserve">
     <value>Cài đặt và khởi động lại</value>
   </data>
-  <data name="SettingsUpdateOpenDownloadButton" xml:space="preserve">
-    <value>Mở trang tải xuống</value>
-  </data>
   <data name="SettingsUpdateFailedFormat" xml:space="preserve">
     <value>Cập nhật thất bại: {0}</value>
   </data>
   <data name="SettingsUpdateSetupMissing" xml:space="preserve">
     <value>Thiếu tệp cài đặt. Hãy cài lại từ tệp MSI.</value>
+  </data>
+  <data name="SettingsUpdateCheckFailed" xml:space="preserve">
+    <value>Không kiểm tra được cập nhật</value>
   </data>
   <data name="UpdateBannerAvailableFormat" xml:space="preserve">
     <value>Đã có phiên bản {0} mới</value>
@@ -3236,6 +3236,12 @@
   </data>
   <data name="UpdateBannerReady" xml:space="preserve">
     <value>Bản cập nhật đã sẵn sàng để cài đặt</value>
+  </data>
+  <data name="UpdateBannerPhoneAvailableFormat" xml:space="preserve">
+    <value>Đã có phiên bản {0}</value>
+  </data>
+  <data name="UpdateBannerPhoneMandatoryFormat" xml:space="preserve">
+    <value>Đã có phiên bản {0}. Cần cập nhật ứng dụng để tiếp tục kết nối máy chủ</value>
   </data>
   <data name="OverseeLoadMore" xml:space="preserve">
     <value>Tải thêm phòng</value>

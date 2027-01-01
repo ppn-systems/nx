@@ -28,7 +28,7 @@ public sealed class ReleaseDecisionTests
 
         AppUpdateSnapshot snapshot = ReleaseDecision.Evaluate(
             manifest,
-            manifest.Artifacts["win-x64"],
+            isForThisDevice: true,
             "1.5.0",
             anotherWireVersion,
             canAutoInstall: true);
@@ -47,7 +47,7 @@ public sealed class ReleaseDecisionTests
         ReleaseChannelManifest manifest = Manifest("2.0.0", "1.6.0", "win-arm64");
         ReleaseArtifactEntry? artifact = ReleaseDecision.SelectWindowsArtifact(manifest, Architecture.X64);
 
-        AppUpdateSnapshot snapshot = ReleaseDecision.Evaluate(manifest, artifact, "1.5.0", protocolMismatch: true, canAutoInstall: false);
+        AppUpdateSnapshot snapshot = ReleaseDecision.Evaluate(manifest, artifact is not null, "1.5.0", protocolMismatch: true, canAutoInstall: false);
 
         Assert.Null(artifact);
         Assert.Equal(AppUpdateStatus.UpToDate, snapshot.Status);

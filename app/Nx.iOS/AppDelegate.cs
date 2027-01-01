@@ -13,6 +13,8 @@ using Nx.Shell.Platform;
 using Nx.Shell.Platform.ContentProtection;
 using Nx.Shell.Platform.Files;
 using Nx.Shell.Push;
+using Nx.Shell.Updates;
+using Nx.UI.Core.Updates;
 using UIKit;
 using UserNotifications;
 
@@ -51,6 +53,8 @@ public sealed class AppDelegate : AvaloniaAppDelegate<ShellApplication>
         PhoneDeviceNameHost.Name = PhoneDeviceName.ForIos(device.Model, device.SystemName, device.SystemVersion);
         // Set before the launch ends, or the tap that started the app is not delivered.
         UNUserNotificationCenter.Current.Delegate = PushTapDelegate.Instance;
+        // Tells which newer version is out; the shell asks once it starts.
+        AppUpdateHost.Service = new PhoneAppUpdateService();
 
         return base.CustomizeAppBuilder(builder)
             .WithInterFont();
