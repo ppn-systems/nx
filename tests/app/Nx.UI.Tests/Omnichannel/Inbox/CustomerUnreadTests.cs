@@ -195,6 +195,18 @@ public sealed class CustomerUnreadTests
         }
     }
 
+    // The object id is what the local store deletes its cached copy by.
+    [Fact]
+    public void MapMessage_OfARemovedFile_GivesNoAttachment_AndKeepsTheObjectToForget()
+    {
+        ConversationRoomItem room = new() { RoomId = s_room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.ExternalCustomer, Title = "Khách" };
+
+        ChatMessageItem item = OmnichannelModelMapper.MapMessage(WithoutItsFile(6, modSeq: 9), room, SessionHarness.Me, "Tôi", new Dictionary<Guid, string>(), new LocalizationService());
+
+        Assert.Equal((RemovedFileKind.Picture, s_contact), (item.RemovedFile, item.RemovedFileObjectId));
+        Assert.Null(item.Attachment);
+    }
+
     private static ChannelMessageSnapshot WithoutItsFile(long seq, long modSeq)
         => Message(seq, Author.Customer) with { AttachmentObjectId = s_contact, ModSeq = modSeq, RemovedFile = RemovedFileKind.Picture };
 
