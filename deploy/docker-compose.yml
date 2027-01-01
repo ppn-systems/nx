@@ -337,7 +337,7 @@ services:
   # Push satellite: outbound-only (no ports). Providers without credentials stay disabled.
   fcm:
     <<: *satellite
-    # 15 s drain + 5 s write = 20 s (PushWorker.DrainTime, PushWorker.RecordLimit); the rest is margin.
+    # 15 s drain + 5 s write = 20 s (ShutdownTiming.DrainTime, ShutdownTiming.WriteLimit); the rest is margin.
     stop_grace_period: 45s
     profiles: ["push"]
     image: ghcr.io/ppn-systems/nx-fcm:${NX_IMAGE_TAG:?}
