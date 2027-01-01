@@ -566,6 +566,7 @@ public sealed class CustomerBookHeadlessTests
         {
             Control panel = OpenColleaguePicker(vm, window, view, width);
             Window shown = (Window)TopLevel.GetTopLevel(compact ? panel : view)!;
+            shown.SetRenderScaling(2);
             MemberSearchStatusView status = Find<MemberSearchStatusView>(panel, null);
             bool Says(string text) => status.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == text);
             void Draw(string state)
