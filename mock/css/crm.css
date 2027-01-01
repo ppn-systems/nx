@@ -1,0 +1,150 @@
+/* The CRM: the board of steps, the rows of tasks and history, and the table of all customers. */
+
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(168px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
+.board__col { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; min-height: 240px; padding: var(--space-2); border-radius: var(--radius-lg); background: var(--surface-2); }
+.board__title { display: flex; align-items: baseline; gap: var(--space-2); min-height: 28px; padding: 2px var(--space-1); font-size: var(--text-sm); }
+.board__title .swatch { align-self: center; margin: 0; }
+.board__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.board__count { color: var(--text-secondary); font-weight: 500; }
+.board__cards { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.board-steps { display: none; margin-bottom: var(--space-3); }
+.crm-card { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); box-shadow: var(--shadow-card); }
+.crm-card[draggable="true"] { cursor: grab; }
+.crm-card__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.crm-card__name { min-width: 0; padding-block: 6px; color: var(--text-primary); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.crm-card__name:hover { color: var(--link); text-decoration: underline; }
+.crm-card .menu__trigger { margin: -4px -6px -4px 0; border-color: transparent; background: transparent; }
+.board__col--closed .board__title { gap: var(--space-1); }
+.crm-card__line { margin: 0; font-size: var(--text-label); overflow-wrap: anywhere; }
+/* Late is said in words; the colour only helps the eye. */
+.crm-card__line--late { color: var(--danger); font-weight: 500; }
+/* Who stands on no step: beside the count, and under the board on a phone. */
+.board-other { display: none; }
+.task-list { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.task-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); }
+.card .task-row { padding: var(--space-2) 0; border: 0; border-bottom: 1px solid var(--border-subtle); border-radius: 0; }
+#record-show-phone { margin-inline-start: var(--space-3); }
+.card .task-row:last-child { border-bottom: 0; }
+.record { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); align-items: start; gap: var(--space-4); }
+.record > .stack { min-width: 0; }
+.history-amount { margin-inline-start: var(--space-2); }
+.tag-chip .swatch { margin: 0; }
+.task-row__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.task-row__name { font-weight: 600; }
+
+/* The steps of a deal in order: what is behind, where it stands, what is ahead. Pressing one moves the deal. */
+.stepper { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.stepper li { flex: 1 1 0; min-width: 0; }
+.stepper button { position: relative; width: 100%; min-height: var(--control-height); padding: 0 var(--space-2) 0 0; overflow: hidden; border: 0; border-top: 3px solid var(--border-subtle); background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--text-label); text-align: left; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.stepper button:hover { background: var(--state-hover); }
+.stepper li:has(~ li > [aria-current]) > button { border-top-color: var(--accent); }
+.stepper button[aria-current] { border-top-color: var(--accent); color: var(--link); font-weight: 600; }
+
+/* The table of all customers. A row opens its record: the link of the name is stretched over it. */
+.file-pick { position: relative; cursor: pointer; }
+.file-pick:focus-within { box-shadow: var(--focus-ring); }
+.file-row { margin-bottom: var(--space-3); }
+.file-row__name { min-width: 0; overflow-wrap: anywhere; }
+.btn--link.file-row__sample { padding-inline: 0; }
+.book-filters { margin-bottom: var(--space-4); }
+.book-filters__fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); column-gap: var(--space-3); }
+.book-filters__checks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+table.book tbody tr { position: relative; }
+table.book td.cell-name a { overflow-wrap: anywhere; }
+table.book td.cell-name a::after { content: ""; position: absolute; inset: 0; }
+table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text-secondary); }
+.book-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+/* A head that can sort shows a faint pair of arrows, the one in use a clear one. */
+.book-sort::after { content: " \2195"; opacity: 0.45; }
+th[aria-sort="ascending"] .book-sort::after { content: " \25B2"; opacity: 1; }
+th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
+.book__chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.book__more { color: var(--text-secondary); font-size: var(--text-label); font-weight: 600; }
+.birthday__fields { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--space-3); }
+.birthday__fields input { width: 100%; min-width: 0; }
+/* The two closing columns, always last, and the head that says which days they cover. */
+.board__col--closed { background: transparent; outline: 1px dashed var(--control-border); outline-offset: -1px; }
+.board__period { color: var(--text-secondary); font-size: var(--text-xs); }
+.crm-card--closed { cursor: default; }
+
+@media (min-width: 900px) {
+    /* The name takes what is left; the other columns keep to one line. */
+    table.book td.cell-name { min-width: 160px; }
+    table.book td.cell-name > a { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    table.book td:is(.book__step, .book__person) > span { display: block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .book__chips { flex-wrap: nowrap; }
+}
+
+/* A narrow screen shows a row as the name, the number, one line of step, person and day, and the tags if there are any.
+   The order is chosen among the filters. */
+/* Bought how often is on the record; here it is the first to go. */
+@media (min-width: 900px) and (max-width: 1279.98px) {
+    table.book .book__bought { display: none; }
+    table.book td:is(.book__step, .book__person) > span { max-width: 112px; }
+    table.book :is(th, td) { padding-inline: 10px; }
+}
+
+@media (max-width: 899.98px) {
+    /* A long name of a step takes a second line instead of being cut. */
+    .stepper li { display: flex; }
+    .stepper button { padding-block: var(--space-2); white-space: normal; }
+    table.book thead { display: none; }
+    table.grid.book tbody tr { row-gap: 2px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-1); padding-block: 10px; }
+    table.grid.book td { min-width: 0; }
+    table.grid.book td.cell-empty, table.grid.book td.book__bought, table.grid.book td .cell-sub { display: none; }
+    table.grid.book td.book__name { flex: 1 1 100%; }
+    table.grid.book td.book__last { order: 1; }
+    table.grid.book tbody tr::after { content: ''; order: 1; flex: 0 0 100%; height: 0; margin-top: -4px; }
+    table.grid.book td.book__step { order: 2; flex: none; }
+    table.grid.book td.book__person { order: 3; flex: 1 1 0; }
+    table.grid.book td.cell-name > a { padding-block: 0; }
+    table.grid.book td:is(.book__step, .book__person) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    table.grid.book td.book__step { max-width: 60%; }
+    table.book td.book__step:not(.cell-empty) ~ td.book__person::before,
+    table.book td.book__phone:not(.cell-empty) ~ td.book__last::before { content: "· "; color: var(--text-secondary); }
+    table.grid.book td.book__tags { order: 4; flex: 1 1 100%; }
+    .task-row .btn { min-height: 44px; }
+}
+
+/* One column at a time where only one fits; the line of steps above chooses it. The board keeps its own width. */
+@media (max-width: 699.98px) {
+    .board-steps { display: flex; overflow-x: auto; scrollbar-width: none; }
+    .board-steps button { flex: 1 0 auto; white-space: nowrap; }
+    .board-other { display: block; margin: var(--space-4) 0 0; }
+    .page-header:has(+ .toolbar + .board-steps) > .page-header__count { display: none; }
+    .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
+    .board__col:not(.board__col--shown) { display: none; }
+}
+
+/* The day chart: one button a day between two guide lines. The bar leaves a gap inside its button, so two days never
+   touch; the button is at most 44px wide. */
+.chart__cols { position: relative; display: flex; align-items: flex-end; justify-content: space-between; height: 100%; }
+.chart__cols::before, .chart__cols::after { content: ""; position: absolute; left: 0; right: 0; border-top: 1px solid var(--border-subtle); }
+.chart__cols::before { top: 0; }
+.chart__cols::after { top: 50%; }
+.chart__col { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; max-width: 44px; height: 100%; padding: 0; border: 0; border-radius: 2px; background: transparent; cursor: pointer; }
+.chart__col svg { display: block; width: 100%; max-width: 40px; height: 100%; margin-inline: auto; }
+.chart__col:hover, .chart__col[aria-pressed="true"] { background: var(--accent-soft); }
+.chart__readout { min-height: 1.5em; margin: var(--space-2) 0; font-weight: 600; }
+.more > summary { list-style: none; min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
+/* The one mark of everything that folds: the arrow of Fold. */
+.more > summary::before { content: ""; flex: none; width: 8px; height: 8px; margin-inline: 2px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.more[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+.more > :not(summary) { margin-top: var(--space-3); }
+
+/* The days as a table: ten short columns, so that it fits without scrolling inside on a laptop. */
+#stats-day-table th, #stats-day-table td { padding-inline: var(--space-2); }
+#stats-day-table tbody th { width: auto; min-width: 96px; }
+#stats-day-table td { min-width: 0; }
+
+/* The colours of a tag or a step, each with its name. */
+.color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr)); gap: var(--space-2); }
+
+@media (pointer: coarse) {
+    .more > summary { min-height: 44px; }
+}
+
+@media (forced-colors: active) {
+    .crm-card, .task-row { border-color: CanvasText; }
+    .chart__col[aria-pressed="true"] { border: 1px solid Highlight; }
+}

@@ -1,0 +1,14 @@
+people/noindex/old-unseen30             974.7 ms
+people/noindex/old-notyetin            4512.3 ms
+people/noindex/old-elevated              13.1 ms
+people/noindex/sub-seen                3033.1 ms
+people/noindex/join-seen                 20.4 ms
+people/noindex/join-unseen30-seen         6.7 ms
+people/noindex/join-name                 22.6 ms
+people/index/old-unseen30                33.1 ms
+people/index/old-notyetin               104.3 ms
+people/index/old-elevated                16.3 ms
+people/index/sub-seen                    32.2 ms
+people/index/join-seen                   28.4 ms
+people/index/join-unseen30-seen           8.5 ms
+people/index/join-name                   32.1 ms

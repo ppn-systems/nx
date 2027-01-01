@@ -1,0 +1,51 @@
+/* The numbered foot of a list and the sortable head. To be taken into lists.css; icon-chevron.svg goes with it. */
+.pager__range { font-variant-numeric: tabular-nums; }
+.pager__range strong { color: var(--text-primary); font-weight: 500; }
+.pager__tools { display: flex; align-items: center; gap: var(--space-2) var(--space-4); margin-left: auto; }
+.pager__size, .pager__jump { display: flex; align-items: center; gap: var(--space-2); margin: 0; white-space: nowrap; }
+.pager__size select { width: 76px; }
+.pager__jump input { width: 64px; text-align: center; }
+.pager__pages { display: flex; align-items: center; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.pager__page { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-width: var(--control-height); min-height: var(--control-height); padding: 0 var(--space-2); border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--text-primary); font: inherit; font-size: var(--text-sm); font-weight: 500; font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; }
+.pager__page:hover { background: var(--state-hover); }
+.pager__page[aria-current] { border-color: var(--accent); background: var(--accent-soft); color: var(--link); font-weight: 600; }
+.pager__page[aria-disabled="true"] { color: var(--text-secondary); opacity: 0.55; cursor: default; }
+.pager__page[aria-disabled="true"]:hover { background: transparent; }
+.pager__gap { min-width: 20px; text-align: center; }
+.pager__note { flex: 1 1 100%; margin: 0; }
+.pager__phone { display: none; }
+.btn__glyph--next { --glyph: url(../img/icon-chevron.svg); }
+.btn__glyph--previous { --glyph: url(../img/icon-chevron.svg); transform: scaleX(-1); }
+
+/* The head of a column that orders the list: a button as wide as its words. */
+.grid__sort { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; margin-inline: calc(var(--space-2) * -1); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.grid__sort:hover { background: var(--surface-2); color: var(--text-primary); }
+.grid__sort::after { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: url(../img/icon-chevron.svg) center / contain no-repeat; mask: url(../img/icon-chevron.svg) center / contain no-repeat; transform: rotate(90deg); opacity: 0; }
+.grid__sort:hover::after { opacity: 0.5; }
+th[aria-sort] .grid__sort { color: var(--text-primary); }
+th[aria-sort] .grid__sort::after { opacity: 1; }
+th[aria-sort="ascending"] .grid__sort::after { transform: rotate(-90deg); }
+
+/* "All who match": one line between the head and the rows, only after the box of the head was pressed. */
+.select-all-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-1) var(--space-2); padding: var(--space-1) var(--space-4); border-bottom: 1px solid var(--border-subtle); background: var(--accent-soft); }
+
+/* A short window still holds one line: the words of the arrows go first, then the field to jump. */
+@media (max-width: 1439.98px) {
+    .pager__numbers ~ li .pager__words, li:has(~ .pager__numbers) .pager__words, .pager__jump { display: none; }
+}
+
+@media (min-width: 900px) and (max-width: 1099.98px) {
+    .pager__size-words { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+
+@media (max-width: 899.98px) {
+    /* Out of sight with the head, so out of the tab order too: the order is then chosen in the panel of the filter. */
+    .grid__sort { visibility: hidden; }
+    .pager__numbers, .pager__tools, .select-all-bar { display: none; }
+    .pager__phone { display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-1); }
+    .pager__phone .btn { padding-inline: var(--space-2); }
+    .pager:has(.pager__range) { padding-inline: var(--space-3); }
+    .pager:has(.pager__phone) { padding-block: var(--space-3); }
+    /* The foot says the number; above the list it would take a line of its own. */
+    .page-header:has(~ .table-wrap .pager__range) > .page-header__count { display: none; }
+}

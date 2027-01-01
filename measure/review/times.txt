@@ -1,0 +1,466 @@
+people/now-first
+Execution Time: 11.718 ms
+people/now-cursor-end
+Execution Time: 5.563 ms
+people/page1
+Execution Time: 13.443 ms
+people/page100
+Execution Time: 15.467 ms
+people/page100-dept
+Execution Time: 22.972 ms
+people/page100-start
+Execution Time: 13.362 ms
+people/page100-seen
+Execution Time: 3216.892 ms
+people/missing-page1
+Execution Time: 19.483 ms
+people/unseen30-seen
+Execution Time: 967.651 ms
+people/expiring
+Execution Time: 19.384 ms
+people/dept-filter
+Execution Time: 12.675 ms
+people/role-filter
+Execution Time: 15.208 ms
+people/search-none
+Execution Time: 28.907 ms
+people/departments
+Execution Time: 1.488 ms
+book/ByLastMessage/p1
+Execution Time: 5.872 ms
+book/ByLastMessage/p200
+Execution Time: 10.219 ms
+book/ByNameUp/p1
+Execution Time: 2.990 ms
+book/ByNameUp/p200
+Execution Time: 8.188 ms
+book/ByNameDown/p1
+Execution Time: 2.932 ms
+book/ByNameDown/p200
+Execution Time: 7.823 ms
+book/ByAddedDown/p1
+Execution Time: 2.481 ms
+book/ByAddedDown/p200
+Execution Time: 5.710 ms
+book/ByLastPurchaseDown/p1
+Execution Time: 33.089 ms
+book/ByLastPurchaseDown/p200
+Execution Time: 135.659 ms
+book/ByLastPurchaseUp/p1
+Execution Time: 24.855 ms
+book/ByLastPurchaseUp/p200
+Execution Time: 121.303 ms
+book/ByTimesBoughtDown/p1
+Execution Time: 30.597 ms
+book/ByTimesBoughtDown/p200
+Execution Time: 136.464 ms
+book/ByTimesBoughtUp/p1
+Execution Time: 38.212 ms
+book/ByTimesBoughtUp/p200
+Execution Time: 138.184 ms
+book/restricted/p1
+Execution Time: 152.469 ms
+book/restricted/p200
+Execution Time: 355.318 ms
+book/count1000/all
+Execution Time: 0.330 ms
+book/count10000/all
+Execution Time: 3.054 ms
+book/count1000/restricted
+Execution Time: 45.149 ms
+book/count10000/restricted
+Execution Time: 225.548 ms
+book/count1000/search
+Execution Time: 2.166 ms
+book/count10000/search
+Execution Time: 14.459 ms
+book/count1000/search-none
+Execution Time: 13.534 ms
+book/count10000/search-none
+Execution Time: 13.380 ms
+book/count1000/search-none-restricted
+Execution Time: 233.592 ms
+book/count10000/search-none-restricted
+Execution Time: 217.316 ms
+book/count1000/assignee
+Execution Time: 19.434 ms
+book/count10000/assignee
+Execution Time: 17.997 ms
+book/count1000/unassigned
+Execution Time: 10.388 ms
+book/count10000/unassigned
+Execution Time: 72.946 ms
+book/count1000/bought
+Execution Time: 7.032 ms
+book/count10000/bought
+Execution Time: 21.935 ms
+book/count1000/never
+Execution Time: 8.836 ms
+book/count10000/never
+Execution Time: 27.377 ms
+book/search-none/p1
+Execution Time: 12.333 ms
+rooms/now
+Execution Time: 2.578 ms
+rooms/p40
+Execution Time: 64.589 ms
+rooms/activity-p1
+Execution Time: 54.892 ms
+rooms/members-p1
+Execution Time: 57.805 ms
+rooms/count
+Execution Time: 35.409 ms
+rooms/count-noowner-quiet
+Execution Time: 27.203 ms
+audit/count-by-time/7d
+Execution Time: 3.430 ms
+audit/page/7d
+Execution Time: 0.257 ms
+audit/count/7d
+Execution Time: 40.984 ms
+audit/count-by-time/all
+Execution Time: 1.033 ms
+audit/page/all
+Execution Time: 0.375 ms
+audit/count/all
+Execution Time: 1.324 ms
+audit/count-by-time/six-all
+Execution Time: 11.515 ms
+audit/page/six-all
+Execution Time: 0.528 ms
+audit/count/six-all
+Execution Time: 1.063 ms
+audit/count-by-time/six-7d
+Execution Time: 11.889 ms
+audit/page/six-7d
+Execution Time: 0.698 ms
+audit/count/six-7d
+Execution Time: 12.794 ms
+audit/count-by-time/six-none-all
+Execution Time: 0.033 ms
+audit/page/six-none-all
+Execution Time: 0.057 ms
+audit/count/six-none-all
+Execution Time: 0.018 ms
+audit/count-by-time/actor-all
+Execution Time: 0.084 ms
+audit/page/actor-all
+Execution Time: 0.268 ms
+audit/count/actor-all
+Execution Time: 0.023 ms
+audit/count-by-time/actor-six
+Execution Time: 0.036 ms
+audit/page/actor-six
+Execution Time: 0.076 ms
+audit/count/actor-six
+Execution Time: 0.028 ms
+rooms/p40-ids-first
+Execution Time: 7.633 ms
+rooms/count-plain
+Execution Time: 0.269 ms
+people/app-member-search-without-index
+Execution Time: 2.352 ms
+people/now-first
+Execution Time: 6.402 ms
+people/now-cursor-end
+Execution Time: 5.219 ms
+people/page1
+Execution Time: 10.642 ms
+people/page100
+Execution Time: 18.026 ms
+people/page100-dept
+Execution Time: 27.975 ms
+people/page100-start
+Execution Time: 21.929 ms
+people/page100-seen
+Execution Time: 3199.052 ms
+people/missing-page1
+Execution Time: 14.985 ms
+people/unseen30-seen
+Execution Time: 946.672 ms
+people/expiring
+Execution Time: 20.446 ms
+people/dept-filter
+Execution Time: 10.537 ms
+people/role-filter
+Execution Time: 10.550 ms
+people/search-none
+Execution Time: 22.480 ms
+people/departments
+Execution Time: 1.574 ms
+book/ByLastMessage/p1
+Execution Time: 3.778 ms
+book/ByLastMessage/p200
+Execution Time: 10.132 ms
+book/ByNameUp/p1
+Execution Time: 2.251 ms
+book/ByNameUp/p200
+Execution Time: 7.281 ms
+book/ByNameDown/p1
+Execution Time: 2.622 ms
+book/ByNameDown/p200
+Execution Time: 7.168 ms
+book/ByAddedDown/p1
+Execution Time: 2.106 ms
+book/ByAddedDown/p200
+Execution Time: 4.369 ms
+book/ByLastPurchaseDown/p1
+Execution Time: 37.793 ms
+book/ByLastPurchaseDown/p200
+Execution Time: 173.083 ms
+book/ByLastPurchaseUp/p1
+Execution Time: 23.836 ms
+book/ByLastPurchaseUp/p200
+Execution Time: 157.552 ms
+book/ByTimesBoughtDown/p1
+Execution Time: 34.851 ms
+book/ByTimesBoughtDown/p200
+Execution Time: 140.218 ms
+book/ByTimesBoughtUp/p1
+Execution Time: 35.188 ms
+book/ByTimesBoughtUp/p200
+Execution Time: 171.010 ms
+book/restricted/p1
+Execution Time: 167.322 ms
+book/restricted/p200
+Execution Time: 411.322 ms
+book/count1000/all
+Execution Time: 0.220 ms
+book/count10000/all
+Execution Time: 1.604 ms
+book/count1000/restricted
+Execution Time: 55.172 ms
+book/count10000/restricted
+Execution Time: 210.301 ms
+book/count1000/search
+Execution Time: 1.900 ms
+book/count10000/search
+Execution Time: 16.321 ms
+book/count1000/search-none
+Execution Time: 13.464 ms
+book/count10000/search-none
+Execution Time: 13.531 ms
+book/count1000/search-none-restricted
+Execution Time: 193.440 ms
+book/count10000/search-none-restricted
+Execution Time: 208.108 ms
+book/count1000/assignee
+Execution Time: 16.311 ms
+book/count10000/assignee
+Execution Time: 19.857 ms
+book/count1000/unassigned
+Execution Time: 9.203 ms
+book/count10000/unassigned
+Execution Time: 77.946 ms
+book/count1000/bought
+Execution Time: 10.613 ms
+book/count10000/bought
+Execution Time: 23.462 ms
+book/count1000/never
+Execution Time: 5.315 ms
+book/count10000/never
+Execution Time: 21.112 ms
+book/search-none/p1
+Execution Time: 11.830 ms
+rooms/now
+Execution Time: 3.772 ms
+rooms/p40
+Execution Time: 84.996 ms
+rooms/activity-p1
+Execution Time: 64.283 ms
+rooms/members-p1
+Execution Time: 60.202 ms
+rooms/count
+Execution Time: 42.237 ms
+rooms/count-noowner-quiet
+Execution Time: 21.649 ms
+audit/count-by-time/7d
+Execution Time: 2.323 ms
+audit/page/7d
+Execution Time: 0.255 ms
+audit/count/7d
+Execution Time: 45.732 ms
+audit/count-by-time/all
+Execution Time: 1.041 ms
+audit/page/all
+Execution Time: 0.395 ms
+audit/count/all
+Execution Time: 1.129 ms
+audit/count-by-time/six-all
+Execution Time: 10.208 ms
+audit/page/six-all
+Execution Time: 0.526 ms
+audit/count/six-all
+Execution Time: 1.015 ms
+audit/count-by-time/six-7d
+Execution Time: 9.277 ms
+audit/page/six-7d
+Execution Time: 0.403 ms
+audit/count/six-7d
+Execution Time: 11.832 ms
+audit/count-by-time/six-none-all
+Execution Time: 0.041 ms
+audit/page/six-none-all
+Execution Time: 0.090 ms
+audit/count/six-none-all
+Execution Time: 0.030 ms
+audit/count-by-time/actor-all
+Execution Time: 0.087 ms
+audit/page/actor-all
+Execution Time: 0.154 ms
+audit/count/actor-all
+Execution Time: 0.023 ms
+audit/count-by-time/actor-six
+Execution Time: 0.036 ms
+audit/page/actor-six
+Execution Time: 0.084 ms
+audit/count/actor-six
+Execution Time: 0.032 ms
+rooms/p40-ids-first
+Execution Time: 7.223 ms
+rooms/count-plain
+Execution Time: 0.171 ms
+people/app-member-search-without-index
+Execution Time: 1.636 ms
+audit/newer/7d
+Execution Time: 39.348 ms
+audit/count/7d
+Execution Time: 2.190 ms
+audit/count-target/7d
+Execution Time: 0.507 ms
+audit/newer/all
+Execution Time: 22.151 ms
+audit/count/all
+Execution Time: 1.220 ms
+audit/count-target/all
+Execution Time: 0.700 ms
+audit/newer/one-rare
+Execution Time: 34.274 ms
+audit/count/one-rare
+Execution Time: 6.472 ms
+audit/count-target/one-rare
+Execution Time: 0.336 ms
+audit/newer/six
+Execution Time: 22.678 ms
+audit/count/six
+Execution Time: 9.158 ms
+audit/count-target/six
+Execution Time: 0.255 ms
+audit/newer/no-staff-right
+Execution Time: 21.262 ms
+audit/count/no-staff-right
+Execution Time: 1.517 ms
+audit/count-target/no-staff-right
+Execution Time: 0.309 ms
+roommembers/page
+Execution Time: 11.399 ms
+roommembers/count
+Execution Time: 2.163 ms
+accounts/100-ids
+Execution Time: 10.705 ms
+people/cursor-100-department
+Execution Time: 14.860 ms
+audit/newer/7d
+Execution Time: 42.281 ms
+audit/count/7d
+Execution Time: 2.291 ms
+audit/count-target/7d
+Execution Time: 0.481 ms
+audit/newer/all
+Execution Time: 22.079 ms
+audit/count/all
+Execution Time: 1.017 ms
+audit/count-target/all
+Execution Time: 0.474 ms
+audit/newer/one-rare
+Execution Time: 25.174 ms
+audit/count/one-rare
+Execution Time: 5.982 ms
+audit/count-target/one-rare
+Execution Time: 0.338 ms
+audit/newer/six
+Execution Time: 30.989 ms
+audit/count/six
+Execution Time: 9.378 ms
+audit/count-target/six
+Execution Time: 0.353 ms
+audit/newer/no-staff-right
+Execution Time: 21.797 ms
+audit/count/no-staff-right
+Execution Time: 2.617 ms
+audit/count-target/no-staff-right
+Execution Time: 0.490 ms
+roommembers/page
+Execution Time: 10.296 ms
+roommembers/count
+Execution Time: 1.512 ms
+accounts/100-ids
+Execution Time: 6.931 ms
+people/cursor-100-department
+Execution Time: 17.960 ms
+audit/newer/7d
+Execution Time: 42.676 ms
+audit/count/7d
+Execution Time: 2.330 ms
+audit/count-target/7d
+Execution Time: 0.489 ms
+audit/newer/all
+Execution Time: 24.459 ms
+audit/count/all
+Execution Time: 0.995 ms
+audit/count-target/all
+Execution Time: 0.472 ms
+audit/newer/one-rare
+Execution Time: 24.603 ms
+audit/count/one-rare
+Execution Time: 6.158 ms
+audit/count-target/one-rare
+Execution Time: 0.320 ms
+audit/newer/six
+Execution Time: 27.523 ms
+audit/count/six
+Execution Time: 11.232 ms
+audit/count-target/six
+Execution Time: 0.286 ms
+audit/newer/no-staff-right
+Execution Time: 25.429 ms
+audit/count/no-staff-right
+Execution Time: 1.654 ms
+audit/count-target/no-staff-right
+Execution Time: 0.361 ms
+roommembers/page
+Execution Time: 11.835 ms
+roommembers/count
+Execution Time: 1.764 ms
+accounts/100-ids
+Execution Time: 8.516 ms
+people/cursor-100-department
+Execution Time: 14.729 ms
+people/index/old-unseen30
+Execution Time: 21.636 ms
+people/index/old-notyetin
+Execution Time: 97.597 ms
+people/index/old-elevated
+Execution Time: 18.999 ms
+people/index/sub-seen
+Execution Time: 27.073 ms
+people/index/join-seen
+Execution Time: 22.551 ms
+people/index/join-unseen30-seen
+Execution Time: 7.463 ms
+people/index/join-name
+Execution Time: 32.561 ms
+people/index/old-unseen30
+Execution Time: 32.231 ms
+people/index/old-notyetin
+Execution Time: 97.656 ms
+people/index/old-elevated
+Execution Time: 11.770 ms
+people/index/sub-seen
+Execution Time: 28.241 ms
+people/index/join-seen
+Execution Time: 36.047 ms
+people/index/join-unseen30-seen
+Execution Time: 10.818 ms
+people/index/join-name
+Execution Time: 26.243 ms

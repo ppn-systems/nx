@@ -1,0 +1,229 @@
+/* Controls: buttons, one-of-a-few choices, tabs, row menus and form fields. */
+
+.btn {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--control-height);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--button-border);
+    border-radius: var(--radius);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: var(--text-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    line-height: 1.3;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color var(--duration), border-color var(--duration), color var(--duration);
+}
+.btn:hover { background: var(--state-hover); }
+.btn--primary { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); font-weight: 600; }
+.btn--primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn--danger { color: var(--danger); }
+.btn--danger:hover { border-color: var(--danger); background: var(--danger-soft); }
+.btn--danger.btn--solid { border-color: var(--danger); background: var(--danger); color: var(--surface-1); font-weight: 600; }
+.btn--link { padding: 0 var(--space-3); border-color: transparent; background: transparent; color: var(--link); }
+.btn--link:hover { background: var(--accent-soft); }
+.btn--sm { padding: 0 var(--space-3); font-size: var(--text-label); }
+/* A word button that begins a line stands on the edge of the words above it. */
+.btn--edge { margin-inline-start: calc(var(--space-3) * -1); }
+/* A word among words: no room of its own. */
+.btn--flush { min-height: 0; padding: 0; }
+.btn--block { display: flex; width: 100%; }
+.btn--icon { width: var(--control-height); padding: 0; }
+/* A glyph before the words, or alone in a .btn--icon. */
+.btn__glyph { flex: none; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
+.btn__glyph--filter { --glyph: url(../img/icon-filter.svg); }
+.btn__glyph--bell { --glyph: url(../img/icon-bell.svg); }
+.btn__glyph--close { --glyph: url(../img/icon-close.svg); }
+.btn__glyph--reload { --glyph: url(../img/icon-reload.svg); }
+.btn--quiet { border-color: transparent; background: transparent; color: var(--text-secondary); }
+.btn--add::before { content: ""; width: 16px; height: 16px; margin-left: -2px; background: currentColor; -webkit-mask: url(../img/icon-plus.svg) center / contain no-repeat; mask: url(../img/icon-plus.svg) center / contain no-repeat; }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+/* A pressed button is chosen: an edge and the soft ground, never a shadow, which would hide the focus ring. */
+.btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--link); font-weight: 600; }
+
+/* Loading state: keeps its width, the label is hidden by transparent colour and a CSS spinner takes its place. */
+.btn.is-loading { color: transparent; pointer-events: none; }
+.btn.is-loading::after {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--text-primary);
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+.btn--primary.is-loading::after { border-color: var(--accent-contrast); border-right-color: transparent; }
+.btn--danger.btn--solid.is-loading::after { border-color: var(--surface-1); border-right-color: transparent; }
+.btn--add.is-loading::before { visibility: hidden; }
+
+/* Segmented choice: one well; the chosen segment has an edge in the brand colour, the others an unseen one as wide. */
+.segmented { display: inline-flex; gap: 2px; min-height: var(--control-height); padding: 2px; border-radius: var(--radius); background: var(--surface-2); }
+.segmented button { min-height: calc(var(--control-height) - 4px); padding: 0 var(--space-4); border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--text-label); font-weight: 500; cursor: pointer; }
+.segmented button:hover { color: var(--text-primary); }
+.segmented button[aria-pressed="true"] { border-color: var(--button-border); background: var(--surface-1); color: var(--link); font-weight: 600; }
+/* The same well over real radio buttons: each one lies unseen over its segment, so keyboard and screen reader are the browser's. */
+.segmented label { position: relative; display: flex; margin: 0; }
+.segmented input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segmented label span { display: flex; align-items: center; min-height: calc(var(--control-height) - 4px); padding: 0 var(--space-4); border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--text-secondary); font-size: var(--text-label); font-weight: 500; white-space: nowrap; }
+.segmented input:checked + span { border-color: var(--button-border); background: var(--surface-1); color: var(--link); font-weight: 600; }
+.segmented input:focus-visible + span { outline: 2px solid transparent; box-shadow: var(--focus-ring); }
+.segmented--wrap { display: flex; align-self: flex-start; }
+
+/* Tabs inside a page: one line of words on a hairline, the chosen one underlined and heavier. One row at every width; where
+   it does not fit it scrolls by itself and its edge fades, with the chosen tab in view. */
+.tabs { display: flex; gap: var(--space-5); margin-bottom: var(--space-4); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; border-bottom: 1px solid var(--border-subtle); }
+.tabs button { flex: none; min-height: 40px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.tabs button:hover { color: var(--text-primary); }
+.tabs button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var(--link); font-weight: 600; }
+.tabs button:focus-visible { border-radius: var(--radius-sm); box-shadow: inset 0 0 0 2px var(--accent); }
+
+/* Action menu: a popover in the top layer, so no scrolling container clips it. js/menu.js places it under its button. */
+.menu {
+    position: fixed;
+    inset: auto;
+    top: var(--menu-top, 0);
+    left: var(--menu-left, 0);
+    width: max-content;
+    min-width: 200px;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    margin: 0;
+    padding: 6px;
+    overflow-y: auto;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    background: var(--surface-1);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-float);
+    text-align: left;
+    visibility: hidden;
+}
+.menu.is-placed { visibility: visible; }
+.menu__item { display: flex; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--control-height); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-primary); font: inherit; font-weight: 500; text-align: left; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.menu__item:hover { background: var(--state-hover); }
+.menu__item[aria-current] { background: var(--accent-soft); color: var(--link); font-weight: 600; }
+.menu__item:disabled { opacity: 0.5; cursor: not-allowed; }
+/* What a menu holds in groups: a line before the next group. Delete stands alone, last. */
+.menu__line { margin: 6px 0; border: 0; border-top: 1px solid var(--border-subtle); }
+.menu__item--danger { color: var(--danger); }
+.menu__item--danger:hover { background: var(--danger-soft); }
+.menu__trigger-icon { width: 18px; height: 18px; background: currentColor; -webkit-mask: url(../img/icon-more.svg) center / contain no-repeat; mask: url(../img/icon-more.svg) center / contain no-repeat; }
+
+/* Form fields: one set of rules for input, select and textarea in all their states. */
+.field { display: flex; flex-direction: column; gap: 6px; margin: 0 0 20px; }
+.field__optional { color: var(--text-secondary); font-weight: 400; }
+.field__label { font-size: var(--text-label); font-weight: 600; margin: 0; }
+.field__help { font-size: var(--text-label); color: var(--text-secondary); margin: 0; }
+/* The field of a confirm dialog stands apart from the sentence that asks for it. */
+.field__help + .field { margin-top: var(--space-3); }
+/* A short number with its unit beside it. */
+.field__unit-row { display: flex; align-items: center; gap: var(--space-3); color: var(--text-secondary); }
+.field__unit-row input[type="number"] { width: 96px; }
+/* A word button inside the edge of its field, such as "Hiện" in a password. */
+.field__with { position: relative; }
+.field__with input { padding-right: 72px; }
+.field__with .btn { position: absolute; top: 50%; right: 4px; min-height: 28px; transform: translateY(-50%); }
+/* Two columns of fields where they fit; an address or a note takes both. */
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); column-gap: var(--space-4); max-width: var(--form-max); }
+.field--short input, .field--short select { max-width: 200px; }
+/* The error stands under its field, with a mark that is not only a colour. */
+.field p.error::before { content: "!"; display: inline-flex; flex: none; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--danger); color: var(--surface-1); font-size: 11px; font-weight: 600; line-height: 1; }
+.field p.error { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; background: transparent; font-size: var(--text-label); }
+p.error { margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--danger-soft); color: var(--danger); font-weight: 500; }
+
+input[type="text"], input[type="email"], input[type="tel"], input[type="password"], input[type="search"], input[type="number"], input[type="date"], input[type="datetime-local"], select, textarea {
+    width: 100%;
+    min-height: var(--control-height);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--control-border);
+    border-radius: var(--radius);
+    background-color: var(--surface-1);
+    color: var(--text-primary);
+    font: inherit;
+    transition: border-color var(--duration);
+}
+select {
+    min-width: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 36px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%), linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+    background-position: calc(100% - 19px) 50%, calc(100% - 14px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    text-overflow: ellipsis;
+}
+textarea { padding-block: var(--space-2); resize: vertical; }
+input::placeholder, textarea::placeholder { color: var(--text-secondary); opacity: 1; }
+input:disabled, select:disabled, textarea:disabled { opacity: 0.6; background-color: var(--surface-2); cursor: not-allowed; }
+input:hover:not(:disabled), select:hover:not(:disabled), textarea:hover:not(:disabled) { border-color: var(--text-secondary); }
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+.field--invalid input, .field--invalid select, .field--invalid textarea { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.field--invalid :is(input, select, textarea):focus-visible { box-shadow: var(--focus-ring); }
+
+label.check { display: flex; align-items: center; gap: var(--space-3); min-height: 32px; margin: 0; cursor: pointer; }
+input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); flex: none; }
+label.check + fieldset { margin-top: var(--space-3); }
+fieldset { min-width: 0; margin: 0 0 var(--space-4); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius); background: var(--state-hover); }
+legend { float: left; width: 100%; padding: 0; margin-bottom: var(--space-2); font-size: var(--text-label); font-weight: 600; }
+legend + * { clear: both; }
+
+/* A single setting drawn as a switch. */
+.check--switch input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative; width: 40px; height: 24px; border: 1px solid var(--control-border); border-radius: var(--radius-pill); background: var(--surface-2); cursor: pointer; transition: background-color var(--duration); }
+.check--switch input[type="checkbox"]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--control-border); transition: transform var(--duration), background-color var(--duration); }
+.check--switch input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+.check--switch input[type="checkbox"]:checked::before { background: var(--accent-contrast); transform: translateX(16px); }
+.check--switch input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
+.check--switch span { font-size: var(--text-md); font-weight: 600; }
+.check--switch + .field__help { padding-left: 52px; max-width: 80ch; }
+
+/* One choice of several, each with what it means: cards side by side. */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-3); margin: 0; padding: 0; background: transparent; }
+.choices legend { grid-column: 1 / -1; font-size: var(--text-md); margin-bottom: var(--space-3); }
+.choice { margin: 0; padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius); }
+.choice .check { font-weight: 600; }
+.choice .field__help { padding-left: 30px; }
+.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+
+/* A finger needs 44 px. Buttons, fields and menu items get it from --control-height; these do not use it. */
+@media (pointer: coarse) {
+    label.check { min-width: 44px; min-height: 44px; }
+    .brand, summary, .segmented button, .segmented label span { min-height: 44px; }
+    /* As high as the button beside it, and still 44 px to press. */
+    .segmented { padding-block: 0; }
+    /* iOS zooms the page into any smaller text. */
+    input, select, textarea { font-size: var(--text-md) !important; }
+}
+
+@media (max-width: 899.98px) {
+    .menu { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-width: 100%; padding: var(--space-3) var(--space-3) max(var(--space-4), env(safe-area-inset-bottom)); border: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+    .menu::backdrop { background: var(--scrim); }
+    .menu__item { min-height: 48px; font-size: var(--text-md); }
+}
+
+@media (forced-colors: active) {
+    .btn, input, select, textarea, .menu, .segmented button, .segmented label span, .tabs button { border: 1px solid CanvasText; }
+    .btn--primary, .segmented button[aria-pressed="true"], .segmented input:checked + span, .tabs button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+    select { appearance: auto; -webkit-appearance: auto; }
+    .menu__trigger-icon, .btn--add::before { forced-color-adjust: none; background: ButtonText; }
+    .btn--primary.btn--add::before { background: HighlightText; }
+    .check--switch input[type="checkbox"] { appearance: auto; -webkit-appearance: auto; width: 18px; height: 18px; }
+    .check--switch input[type="checkbox"]::before { display: none; }
+}
+
+/* No popover API (Safari 16 and older): every menu is a plain row of its items, always in view. */
+@supports not selector(:popover-open) {
+    .menu { position: static; display: flex; flex-flow: row wrap; width: auto; min-width: 0; max-width: 100%; max-height: none; box-shadow: none; visibility: visible; }
+    .menu__item { width: auto; }
+    .menu__trigger { display: none; }
+}

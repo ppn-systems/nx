@@ -1,0 +1,167 @@
+/* Design tokens. Light in :root. Dark when <html data-theme="dark">, or through prefers-color-scheme when the attribute
+   is absent (js/theme.js sets it). CSS cannot name a block twice, so the dark values stand in two blocks that
+   PortalStyleTests keeps equal. One coloured surface (the rail and half of the sign-in page), white cards with a thin edge
+   on a cool light grey, the brand colour for what can be pressed or is chosen, and tints only for a state.
+   These are the colours of the nx brand; every other brand's stand in brands.css, which is generated. */
+:root {
+    color-scheme: light dark;
+
+    --surface-page: #f1f4f8;
+    --surface-1: #ffffff;        /* cards, bars, menus, dialogs */
+    --surface-2: #e9edf2;        /* wells, tonal chips */
+    --state-hover: #f6f8fb;      /* hover, table heads, inner tiles */
+    --border-subtle: #dbe1e8;    /* card edges and hairlines */
+    --control-border: #76818d;   /* 3:1 against both the page and a panel: what is filled in or ticked */
+    --button-border: #c3ccd6;    /* a button is known by its words, so its edge may be quiet (WCAG 1.4.11) */
+
+    --text-primary: #16202b;
+    --text-secondary: #4d5967;
+
+    --accent: #1f5fae;           /* what can be pressed or is chosen */
+    --accent-hover: #184c8c;
+    --accent-contrast: #ffffff;
+    --accent-soft: #e6eefa;      /* the ground of whatever is chosen */
+    --link: #1a5299;             /* also the text of whatever is chosen */
+
+    --success: #126c34;
+    --success-soft: #e4f4ea;
+    --warning: #92440a;
+    --warning-soft: #fcf0dd;
+    --danger: #b91c1c;
+    --danger-soft: #fdeaea;
+    --info: #1f5fae;
+    --info-soft: #e5eefa;
+
+    --brand-tile: #173f75;       /* the white logo always sits on this */
+    --hero-bg: #173f75;
+    --hero-text: #ffffff;
+    --hero-muted: #c9d9ef;
+    --hero-active: #2b5d9f;
+
+    --scrim: rgb(22 32 43 / 0.4);
+    --shadow-card: 0 1px 2px rgb(22 32 43 / 0.06);
+    --shadow-float: 0 12px 32px rgb(22 32 43 / 0.16);
+
+    --radius-sm: 6px;            /* menu items, small blocks */
+    --radius: 8px;               /* buttons, inputs, menus */
+    --radius-lg: 12px;           /* cards, tables, dialogs */
+    --radius-pill: 999px;        /* badges, counters, switches, avatars */
+    --control-height: 36px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --space-7: 48px;
+
+    --font-sans: "Be Vietnam Pro", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+    --text-xs: 0.75rem;          /* badges, area names, chart scales, permission notes */
+    --text-label: 0.8125rem;
+    --text-sm: 0.875rem;
+    --text-md: 1rem;
+    --text-lg: 1.125rem;
+    --text-xl: 1.5rem;
+    --text-2xl: 1.75rem;
+
+    --page-gutter: clamp(16px, 2.2vw, 32px);
+    --content-max: 1600px;       /* lists and boards */
+    --detail-max: 1200px;        /* one thing, settings, the overview */
+    --form-max: 640px;           /* a column of fields */
+    --rail-width: 88px;          /* 900 to 1279 px */
+    --side-width: 232px;         /* from 1280 px: areas with their pages */
+    --bar-height: 56px;
+    --tabbar-height: 75px;
+    --focus-ring: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--accent);
+    --duration: 140ms;
+    --duration-dialog: 200ms;
+}
+
+/* A chosen theme also turns form controls and scroll bars. */
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --surface-page: #0c1015;
+        --surface-1: #171d24;
+        --surface-2: #232b34;
+        --state-hover: #1e252e;
+        --border-subtle: #303a45;
+        --control-border: #7b8896;
+        --button-border: #46525f;
+
+        --text-primary: #e9edf2;
+        --text-secondary: #a8b3bf;
+
+        --accent: #8ab8f5;
+        --accent-hover: #abcdf9;
+        --accent-contrast: #0c1420;
+        --accent-soft: #1a2c44;
+        --link: #a5c9f8;
+
+        --success: #4ade80;
+        --success-soft: #14291d;
+        --warning: #fbbf24;
+        --warning-soft: #2d2411;
+        --danger: #f98080;
+        --danger-soft: #3a1d20;
+        --info: #8ab8f5;
+        --info-soft: #16263a;
+
+        --brand-tile: #12243c;
+        --hero-bg: #12243c;
+        --hero-muted: #b3c4da;
+        --hero-active: #274b78;
+
+        --scrim: rgb(0 0 0 / 0.62);
+        --shadow-card: none;
+        --shadow-float: 0 16px 40px rgb(0 0 0 / 0.55);
+    }
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --surface-page: #0c1015;
+    --surface-1: #171d24;
+    --surface-2: #232b34;
+    --state-hover: #1e252e;
+    --border-subtle: #303a45;
+    --control-border: #7b8896;
+    --button-border: #46525f;
+
+    --text-primary: #e9edf2;
+    --text-secondary: #a8b3bf;
+
+    --accent: #8ab8f5;
+    --accent-hover: #abcdf9;
+    --accent-contrast: #0c1420;
+    --accent-soft: #1a2c44;
+    --link: #a5c9f8;
+
+    --success: #4ade80;
+    --success-soft: #14291d;
+    --warning: #fbbf24;
+    --warning-soft: #2d2411;
+    --danger: #f98080;
+    --danger-soft: #3a1d20;
+    --info: #8ab8f5;
+    --info-soft: #16263a;
+
+    --brand-tile: #12243c;
+    --hero-bg: #12243c;
+    --hero-muted: #b3c4da;
+    --hero-active: #274b78;
+
+    --scrim: rgb(0 0 0 / 0.62);
+    --shadow-card: none;
+    --shadow-float: 0 16px 40px rgb(0 0 0 / 0.55);
+}
+
+@media (pointer: coarse) {
+    :root { --control-height: 44px; }
+}
