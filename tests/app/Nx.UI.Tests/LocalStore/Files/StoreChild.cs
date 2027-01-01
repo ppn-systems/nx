@@ -38,13 +38,15 @@ internal static class StoreChild
         {
             if (mode == Write)
             {
-                // Each line is said only after the store has acknowledged the write. Runs until killed.
+                // Each line is said only after the store has acknowledged the write, and the next round waits for an answer, so
+                // the writes the test counts on are the newest ones when it kills this process.
                 for (int n = 1; ; n++)
                 {
                     await store.UpsertMessagesAsync(StoreFolder.Room, [StoreFolder.Message(n, "m" + n)]).ConfigureAwait(false);
                     await store.SaveDraftAsync(StoreFolder.Room, new("draft " + n.ToString(CultureInfo.InvariantCulture), null, ComposerMode.PublicReply)).ConfigureAwait(false);
                     await store.SaveKeptMessageAsync(StoreFolder.Kept(StoreFolder.Id(n), "kept " + n.ToString(CultureInfo.InvariantCulture))).ConfigureAwait(false);
                     await Console.Out.WriteLineAsync(n.ToString(CultureInfo.InvariantCulture)).ConfigureAwait(false);
+                    _ = await input.ReadLineAsync().ConfigureAwait(false);
                 }
             }
 

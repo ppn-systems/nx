@@ -78,8 +78,12 @@ public sealed class StoreOpeningTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task AProcessKilledWhileWriting_LosesNothingItWasToldWasWritten()
+    // Killed at once after an answer, when nothing but the write itself can have put it on the disk; and killed inside
+    // the next round of writes.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AProcessKilledWhileWriting_LosesNothingItWasToldWasWritten(bool insideAWrite)
     {
         int acknowledged = 0;
         using (Process writer = StoreChild.Start(StoreChild.Write, _folder.Path_))
@@ -88,6 +92,12 @@ public sealed class StoreOpeningTests : IDisposable
             {
                 string? line = await writer.StandardOutput.ReadLineAsync().WaitAsync(s_patience).ConfigureAwait(true);
                 acknowledged = int.Parse(Assert.IsType<string>(line), CultureInfo.InvariantCulture);
+
+                if (acknowledged < 50 || insideAWrite)
+                {
+                    await writer.StandardInput.WriteLineAsync("go").ConfigureAwait(true);
+                    await writer.StandardInput.FlushAsync().ConfigureAwait(true);
+                }
             }
 
             writer.Kill();
