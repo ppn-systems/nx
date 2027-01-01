@@ -40,14 +40,14 @@ Integration tests connect as a superuser, and a superuser bypasses row-level sec
 7. A deploy migrates while the previous release still serves, so a script must work with that release: do not drop, rename or tighten what it still reads or writes; remove it one release after the code stopped using it. Never drop or rename a NOT NULL constraint by name, because its name differs between servers; use `ALTER COLUMN ... DROP NOT NULL`.
 8. Enums are `smallint` with C# enums; times are `timestamptz` in UTC; keep tombstone columns instead of deleting rows that ordering or audit depends on.
 
-These test files in `tests/server/Nx.Application.Tests` are pinned to the migration set and change with every migration. Declare them in the prompt:
+These files in `tests/server/Nx.Application.Tests` are pinned to the migration set and change with every migration. Declare them in the prompt:
 
 | File | What to change |
 |:--|:--|
 | `Persistence/Migrations/BaselineSchemaMigrationTests.cs` | the list of embedded script names |
-| `Persistence/Migrations/SqlMigrationRunnerHistoryIntegrationTests.cs` | the list of applied versions |
 | `Snapshots/schema-catalog.txt` | replace with the text the failing `SchemaCatalogSnapshotTests` prints between its BEGIN and END markers (needs Docker; without it, say so and let CI print it) |
-| `Persistence/Migrations/OrganizationRenameMigrationIntegrationTests.cs` | the policy count, when the script adds a tenant table |
+
+The other migration tests read the set and the tenant tables from the assembly and the database. A new tenant table needs its policy, or `OrganizationRenameMigrationIntegrationTests` counts one policy too few.
 
 ## How migrations reach a database
 

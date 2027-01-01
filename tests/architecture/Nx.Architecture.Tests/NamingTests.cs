@@ -58,7 +58,6 @@ public sealed partial class NamingTests
         // Tests that must name the frozen migration file and its baseline policy names.
         ("tests/server/Nx.Application.Tests/Persistence/Migrations/BaselineSchemaMigrationTests.cs", "0007_org_unit_auto_groups"),
         ("tests/server/Nx.Application.Tests/Persistence/Migrations/BaselineSchemaMigrationTests.cs", "nx_{table}_org_isolation"),
-        ("tests/server/Nx.Application.Tests/Persistence/Migrations/SqlMigrationRunnerHistoryIntegrationTests.cs", "0007_org_unit_auto_groups"),
         ("tests/server/Nx.Application.Tests/Identity/Organizations/OrganizationUnitStoreIntegrationTests.cs", "0007_org_unit_auto_groups"),
         // The migration test seeds a database at version 0007 and therefore uses the frozen object names.
         ("tests/server/Nx.Application.Tests/Persistence/Migrations/OrganizationRenameMigrationIntegrationTests.cs", null),

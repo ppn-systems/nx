@@ -40,7 +40,7 @@ Run after any wire change: `tests/contracts/Nx.Contracts.Tests`, `tests/server/N
 |:--|:--|:--|
 | `wire-manifest.v1.txt` | every packet, one line each, sorted by opcode | by hand; the failing assertion prints expected and actual |
 | `wire-dto-manifest.v1.txt` | nested DTOs and every public enum of a contracts assembly | by hand; adding an enum value changes it |
-| `c2s-bounds.v1.txt` | the bound of every C2S string and array | run the bounds test with `NX_WRITE_C2S_BOUNDS_GOLDEN=1`, then set `ExpectedBoundedFieldCount` in `C2SBoundsTests` to the new line count |
+| `c2s-bounds.v1.txt` | the bound of every C2S string and array | run the bounds test with `NX_WRITE_C2S_BOUNDS_GOLDEN=1` |
 
 Review the golden diff like code: it is the wire change.
 
