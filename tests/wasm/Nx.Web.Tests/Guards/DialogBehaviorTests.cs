@@ -42,7 +42,7 @@ public sealed partial class DialogBehaviorTests
         {
             string tag = lines[starts[n]];
             // A popover the browser opens and closes by itself is not modal: it traps no focus and has nothing to cancel.
-            if (tag.Contains("popover=\"auto\"", System.StringComparison.Ordinal))
+            if (tag.Contains("popover=\"auto\"", System.StringComparison.Ordinal) && !tag.Contains("aria-modal=\"true\"", System.StringComparison.Ordinal))
             {
                 continue;
             }
@@ -83,6 +83,7 @@ public sealed partial class DialogBehaviorTests
     [InlineData("""<dialog open><button type="button" data-dialog-cancel>x</button></dialog>""")]
     [InlineData("""<div class="@("dialog dialog--md")"><button type="button" data-dialog-cancel>x</button></div>""")]
     [InlineData("""<div class="card dialog"><button type="button" data-dialog-cancel>x</button></div>""")]
+    [InlineData("""<div popover="auto" role="dialog" aria-modal="true"><button type="button">x</button></div>""")]
     [InlineData("""
         <form class="dialog" role="dialog" aria-modal="true">
             <button type="button" data-dialog-cancel>x</button>

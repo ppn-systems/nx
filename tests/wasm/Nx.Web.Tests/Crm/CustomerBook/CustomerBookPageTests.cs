@@ -200,6 +200,19 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     }
 
     [Fact]
+    public async Task TheFilterButton_OpensThePanelThatHoldsTheFilters()
+    {
+        DomRenderer page = await this.ShowBookAsync(Lead).ConfigureAwait(true);
+
+        string? target = (await page.ByIdAsync("book-filter").ConfigureAwait(true)).Attribute("popovertarget");
+        DomNode? panel = await page.FindAsync(n => n.Attribute("popover") == "auto" && n.Attribute("id") == target).ConfigureAwait(true);
+
+        Assert.NotNull(panel);
+        Assert.Contains(panel.All(), static n => n.Attribute("id") == "book-step");
+        Assert.Contains(panel.All(), static n => n.Attribute("id") == "book-bought");
+    }
+
+    [Fact]
     public async Task EachFilter_GoesToTheAddressAndTheServer_IsCounted_AndIsCleared()
     {
         DomRenderer page = await this.ShowBookAsync(Lead).ConfigureAwait(true);

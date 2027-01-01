@@ -76,7 +76,7 @@
                 else
                 {
                     <button type="button" class="btn btn--secondary" data-dialog-cancel disabled="@Bulk.IsPreparing" @onclick="OnClose">@L["Common_Cancel"]</button>
-                    <button id="bulk-confirm" type="button" class="@("btn " + (action == BulkAction.Lock ? "btn--danger btn--solid" : "btn--primary") + (Bulk.IsPreparing ? " is-loading" : string.Empty))"
+                    <button id="bulk-confirm" type="button" class="@("btn btn--primary" + (Bulk.IsPreparing ? " is-loading" : string.Empty))"
                             disabled="@(Bulk.IsPreparing || Bulk.NeedsRole || Bulk.Targets.Count == 0)" aria-busy="@(Bulk.IsPreparing ? "true" : "false")" @onclick="OnConfirm">@L["Bulk_Run"]</button>
                 }
             </div>
