@@ -5,6 +5,8 @@
              xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:rooms="clr-namespace:Nx.UI.Components.Views.Rooms"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Book"
              x:Class="Nx.UI.Components.Views.Customers.Book.CustomerBookFilterView"
              x:DataType="vm:WorkspaceViewModel">
@@ -99,16 +101,22 @@
                                  MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                                  PlaceholderText="{Binding L.AddMembersSearchPlaceholder}"
                                  AutomationProperties.Name="{Binding L.AddMembersSearchPlaceholder}" />
-                        <ItemsControl x:Name="BookColleagues" ItemsSource="{Binding CustomerBook.Colleagues}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="customers:CustomerBookChoiceViewModel">
-                                    <Button Classes="row" HorizontalAlignment="Stretch" Command="{Binding SelectCommand}"
-                                            AutomationProperties.Name="{Binding Text}">
-                                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <ScrollViewer x:Name="BookColleagueScroll" MaxHeight="150"
+                                      behaviors:ScrollEndBehavior.Command="{Binding CustomerBook.Search.LoadMoreCommand}">
+                            <StackPanel>
+                                <ItemsControl x:Name="BookColleagues" ItemsSource="{Binding CustomerBook.Colleagues}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="customers:CustomerBookChoiceViewModel">
+                                            <Button Classes="row" HorizontalAlignment="Stretch" Command="{Binding SelectCommand}"
+                                                    AutomationProperties.Name="{Binding Text}">
+                                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <rooms:MemberSearchStatusView DataContext="{Binding CustomerBook.Search}" />
+                            </StackPanel>
+                        </ScrollViewer>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel IsVisible="{Binding CustomerBook.HasTagChoices}">

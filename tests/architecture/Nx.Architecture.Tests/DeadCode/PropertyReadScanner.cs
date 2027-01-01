@@ -39,13 +39,9 @@ internal static class PropertyReadScanner
     /// <summary>Returns <c>Namespace.Type.Property</c> for each property of <paramref name="types"/> whose getter nothing in <paramref name="types"/> calls.</summary>
     public static IReadOnlyList<string> FindUnread(IReadOnlyCollection<Type> types, IReadOnlyDictionary<string, string> allowList, Func<Type, string, bool>? allowsByRule = null)
     {
-        foreach (KeyValuePair<string, string> entry in allowList)
-        {
-            if (string.IsNullOrWhiteSpace(entry.Value))
-            {
-                throw new ArgumentException($"Allow-list entry '{entry.Key}' needs a non-empty reason.", nameof(allowList));
-            }
-        }
+        HashSet<string> allowed = AllowListKeys.Covered(allowList, types
+            .Where(static t => !IsCompilerMade(t))
+            .SelectMany(static t => t.GetProperties(Declared).Select(p => (t.Name + "." + p.Name, FullName(t, p.Name)))));
 
         HashSet<MethodKey> read = [];
         HashSet<string> literals = new(StringComparer.Ordinal);
@@ -86,7 +82,7 @@ internal static class PropertyReadScanner
             foreach (PropertyInfo property in type.GetProperties(Declared))
             {
                 MethodInfo? getter = property.GetGetMethod(nonPublic: true);
-                string name = $"{type.FullName!.Replace('+', '.')}.{property.Name}";
+                string name = FullName(type, property.Name);
                 if (getter is not null
                     && !property.Name.Contains('.', StringComparison.Ordinal)
                     && property.Name != "EqualityContract"
@@ -94,7 +90,7 @@ internal static class PropertyReadScanner
                     && !IsStyledProperty(type, property)
                     && !read.Contains(Key(getter))
                     && !(type.Name == "LocalizationService" && literals.Contains(property.Name))
-                    && !allowList.ContainsKey(name)
+                    && !allowed.Contains(name)
                     && allowsByRule?.Invoke(type, property.Name) != true)
                 {
                     unread.Add(name);
@@ -105,6 +101,8 @@ internal static class PropertyReadScanner
         unread.Sort(StringComparer.Ordinal);
         return unread;
     }
+
+    private static string FullName(Type type, string property) => $"{type.FullName!.Replace('+', '.')}.{property}";
 
     // A read through an interface or a base type reads the implementation, and the other way round; what a
     // framework's interface or base type declares, the framework reads.
