@@ -23,7 +23,7 @@ namespace Nx.Application.Tests.Storage;
 [Trait("Category", "Integration")]
 public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
 {
-    private readonly FakeStoredObjectInspector _inspector = new();
+    private readonly FakeStoredObjectClient _inspector = new();
     private SendPathHarness _db = null!;
     private PostgresStorageObjectStore _store = null!;
 

@@ -244,7 +244,7 @@ public sealed class MessengerUnsentSendTests : MessengerOutboundFixture
     {
         using SocketsHttpHandler direct = new() { UseProxy = false };
         using HttpClient http = new(handler ?? direct, disposeHandler: false) { BaseAddress = new Uri(baseAddress), Timeout = Timeout.InfiniteTimeSpan };
-        MessengerOutboundSender sender = new(_jobs, _accounts, new MessengerGraphClient(http, "v21.0", NullLogger.Instance), TestData.Options(), _time, NullLogger.Instance, TestData.MediaGate, _protector);
+        MessengerOutboundDelivery sender = new(_jobs, _accounts, new MessengerGraphClient(http, "v21.0", NullLogger.Instance), TestData.Options(), _time, NullLogger.Instance, TestData.MediaGate, _protector);
         await sender.ProcessAccountAsync(_organization, _account, default).WaitAsync(s_wait).ConfigureAwait(false);
     }
 

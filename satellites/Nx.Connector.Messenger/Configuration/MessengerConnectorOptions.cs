@@ -90,7 +90,7 @@ internal sealed partial class MessengerConnectorOptions
         return new MessengerConnectorOptions(connectionString)
         {
             Environment = environment,
-            SweepInterval = TimeSpan.FromSeconds(reader.ReadRange("NX_MESSENGER_SWEEP_SECONDS", 30, 1, MaxSweepSeconds)),
+            SweepInterval = TimeSpan.FromSeconds(reader.ReadLong("NX_MESSENGER_SWEEP_SECONDS", 30, 1, MaxSweepSeconds)),
             CallTimeout = TimeSpan.FromSeconds(callTimeoutSeconds),
             GraphVersion = version,
             PageTokenKey = pageTokenKey,

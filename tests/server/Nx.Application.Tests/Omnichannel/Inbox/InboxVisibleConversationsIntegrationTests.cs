@@ -25,7 +25,7 @@ using Xunit;
 namespace Nx.Application.Tests.Omnichannel.Inbox;
 
 /// <summary>
-/// PostgreSQL tests for <see cref="PostgresInboxQueryStore.ListVisibleConversationIdsAsync"/>: the set-based visibility
+/// PostgreSQL tests for <see cref="PostgresInboxStore.ListVisibleConversationIdsAsync"/>: the set-based visibility
 /// statement agrees with <see cref="VisibilityPolicy"/> and with the inbox rows, stays inside the organization, and costs
 /// the same number of client-to-server turns for one id as for a hundred.
 /// </summary>
@@ -39,7 +39,7 @@ public sealed class InboxVisibleConversationsIntegrationTests : IAsyncLifetime
     private PgTurnCountingRelay _relay = null!;
     private NpgsqlDataSource _relayed = null!;
     private PostgresOmnichannelTestStores _stores = null!;
-    private PostgresInboxQueryStore _query = null!;
+    private PostgresInboxStore _query = null!;
     private PostgresRoutingSettingsStore _routing = null!;
     private int _seq;
 
@@ -47,7 +47,7 @@ public sealed class InboxVisibleConversationsIntegrationTests : IAsyncLifetime
     {
         _harness = await SendPathHarness.StartAsync().ConfigureAwait(false);
         _stores = new PostgresOmnichannelTestStores(_harness.Runtime);
-        _query = new PostgresInboxQueryStore(_harness.Runtime);
+        _query = new PostgresInboxStore(_harness.Runtime);
         _routing = new PostgresRoutingSettingsStore(_harness.Runtime);
 
         NpgsqlConnectionStringBuilder upstream = new(_harness.RuntimeConnectionString);
@@ -111,7 +111,7 @@ public sealed class InboxVisibleConversationsIntegrationTests : IAsyncLifetime
             IReadOnlyList<Guid> ids = await _query.ListVisibleConversationIdsAsync(m.Organization, member, true, m.AllIds).ConfigureAwait(true);
             Assert.Equal(expected, [.. ids]);
 
-            IReadOnlyList<ConversationSummary> rows = await _query.GetRowsAsync(m.Organization, member, [.. ids]).ConfigureAwait(true);
+            IReadOnlyList<ConversationSummary> rows = await _query.ListConversationSummariesAsync(m.Organization, member, [.. ids]).ConfigureAwait(true);
             Assert.Equal([.. ids.Order()], [.. rows.Select(static r => r.Conversation.Id).Order()]);
         }
     }
@@ -153,7 +153,7 @@ public sealed class InboxVisibleConversationsIntegrationTests : IAsyncLifetime
     public async Task ListVisible_HundredIds_CostsTheSameTurnsAsOneId_AndAsOneGetConversation()
     {
         Matrix m = await this.SeedMatrixAsync("turns").ConfigureAwait(true);
-        PostgresInboxQueryStore relayedQuery = new(_relayed);
+        PostgresInboxStore relayedQuery = new(_relayed);
         PostgresConversationStore relayedConversations = new(_relayed);
         Guid[] hundred = [.. m.AllIds, .. Enumerable.Range(0, 84).Select(static _ => Guid.CreateVersion7())];
         Assert.Equal(100, hundred.Length);

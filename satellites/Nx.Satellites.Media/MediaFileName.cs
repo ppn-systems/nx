@@ -15,7 +15,7 @@ public static class MediaFileName
     /// Returns the sanitised stem of <paramref name="storedName"/> with an extension chosen from <paramref name="sniffedContentType"/>,
     /// never from the stored name. With <paramref name="asciiOnly"/> every stem character outside <c>[A-Za-z0-9._-]</c> becomes <c>_</c>.
     /// </summary>
-    public static string Forced(string? storedName, string sniffedContentType, bool asciiOnly = false)
+    public static string WithSniffedExtension(string? storedName, string sniffedContentType, bool asciiOnly = false)
     {
         // Both separators are stripped on every OS so a Windows-style path cannot leak into the stem.
         string name = (storedName ?? string.Empty).Replace('\\', '/');

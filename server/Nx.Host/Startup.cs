@@ -55,7 +55,7 @@ internal static class Startup
         IPushDeviceService? pushDeviceService = null,
         IAuditLogService? auditLogService = null,
         Func<IRealtimePublisher, IMemberAdminService>? memberAdminFactory = null,
-        Func<OmnichannelNotifiers, IInboxService>? omniInboxFactory = null,
+        Func<OmnichannelNotifiers, IContactService>? omniInboxFactory = null,
         IPrivacyNoticeService? privacyNoticeService = null,
         Func<IRealtimePublisher, IRoomPresenceNotifier, ChatServices>? chatFactory = null,
         Func<IRealtimePublisher, IDataSubjectService>? dataSubjectFactory = null,
@@ -130,7 +130,7 @@ internal static class Startup
         ITagService? omniTagService = omniTagFactory is not null ? omniTagFactory(notifiers) : null;
         IDealService? omniDealService = omniDealFactory is not null ? omniDealFactory(notifiers) : null;
         IQuickReplyService? omniQuickReplyService = omniQuickReplyFactory is not null ? omniQuickReplyFactory(notifiers) : null;
-        IInboxService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
+        IContactService? omniInboxService = omniInboxFactory is not null ? omniInboxFactory(notifiers) : null;
         IFollowUpService? omniFollowUpService = omniFollowUpFactory is not null && identityServices is not null
             ? omniFollowUpFactory(notifiers, identityServices.PermissionResolver)
             : null;

@@ -14,7 +14,7 @@ namespace Nx.Abstractions.Persistence.Omnichannel.Deals;
 /// <summary>Result of creating or updating a step.</summary>
 /// <param name="Status">Outcome.</param>
 /// <param name="StageId">The step id, or <see cref="Guid.Empty"/> on failure.</param>
-public readonly record struct DealStageUpsertResult(DealStageWriteStatus Status, Guid StageId);
+public readonly record struct DealStageWriteResult(DealStageWriteStatus Status, Guid StageId);
 
 /// <summary>
 /// Persistence for the steps of the pipelines. Every operation is scoped by <see cref="OrganizationId"/>, and the first one of
@@ -33,7 +33,7 @@ public interface IDealStageStore
     /// renames and recolors one, which keeps its pipeline. <paramref name="audit"/> is written in the same transaction unless an
     /// existing step already had these values.
     /// </summary>
-    Task<DealStageUpsertResult> UpsertAsync(
+    Task<DealStageWriteResult> UpsertAsync(
         OrganizationId organizationId,
         DealActor actor,
         Guid stageId,

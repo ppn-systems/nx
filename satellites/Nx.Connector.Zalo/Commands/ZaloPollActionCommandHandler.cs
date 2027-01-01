@@ -34,12 +34,12 @@ namespace Nx.Connector.Zalo.Commands;
 /// </summary>
 internal sealed class ZaloPollActionCommandHandler
 {
-    private readonly IOmniPollStore _polls;
-    private readonly IOmniPollActionStore _actions;
+    private readonly IChannelPollStore _polls;
+    private readonly IChannelPollActionStore _actions;
     private readonly ZaloCommandResultWriter _results;
     private readonly IZaloSessionApi _api;
     private readonly IZaloSessionProvider? _sessions;
-    private readonly ZaloMarkerAccountThrottle _throttle;
+    private readonly ZaloAccountThrottle _throttle;
     private readonly ZaloPollTurns _turns;
     private readonly TimeSpan _callTimeout;
     private readonly TimeProvider _time;
@@ -47,11 +47,11 @@ internal sealed class ZaloPollActionCommandHandler
 
     public ZaloPollActionCommandHandler(
         IConnectorCommandStore commands,
-        IOmniPollStore polls,
-        IOmniPollActionStore actions,
+        IChannelPollStore polls,
+        IChannelPollActionStore actions,
         IZaloSessionApi api,
         IZaloSessionProvider? sessions,
-        ZaloMarkerAccountThrottle throttle,
+        ZaloAccountThrottle throttle,
         ZaloPollTurns turns,
         TimeSpan callTimeout,
         TimeProvider time,
@@ -287,7 +287,7 @@ internal sealed class ZaloPollActionCommandHandler
     // The read before a vote or an end. Null once the command was ended here: nothing left that changes anything.
     private async Task<ChannelPollSnapshot?> ReadFirstAsync(Act act, CancellationToken ct)
     {
-        act.Turn.NextStart = _time.GetUtcNow() + ZaloPollCommandHandler.MinCallSpacing;
+        act.Turn.NextStart = _time.GetUtcNow() + ZaloPollReadCommandHandler.MinCallSpacing;
         ZaloPollDetail detail;
         try
         {
@@ -298,7 +298,7 @@ internal sealed class ZaloPollActionCommandHandler
         catch (Exception ex) when (ex is ZaloApiException or HttpRequestException or TimeoutException or IOException or ProviderCallTimedOutException
             or InvalidOperationException or FormatException or OverflowException or JsonException)
         {
-            if (ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
+            if (ZaloAccountThrottle.LooksLikeBlock(ex))
             {
                 _ = _throttle.RegisterBlock(act.AccountId, _time.GetUtcNow());
             }
@@ -326,7 +326,7 @@ internal sealed class ZaloPollActionCommandHandler
             return null;
         }
 
-        act.Turn.NextStart = _time.GetUtcNow() + ZaloPollCommandHandler.MinCallSpacing;
+        act.Turn.NextStart = _time.GetUtcNow() + ZaloPollReadCommandHandler.MinCallSpacing;
         try
         {
             ZaloPollDetail detail = await ProviderCall
@@ -386,7 +386,7 @@ internal sealed class ZaloPollActionCommandHandler
                 return (default, ChannelPollActionStatus.NotStarted);
             }
 
-            if (ZaloMarkerAccountThrottle.LooksLikeBlock(ex))
+            if (ZaloAccountThrottle.LooksLikeBlock(ex))
             {
                 _ = _throttle.RegisterBlock(act.AccountId, _time.GetUtcNow());
                 return (default, ChannelPollActionStatus.Blocked);
@@ -411,7 +411,7 @@ internal sealed class ZaloPollActionCommandHandler
     }
 
     private ChannelPollSnapshot? Snapshot(Act act, ZaloPollDetail? detail)
-        => ZaloPollCommandHandler.ToSnapshot(detail, act.Request.ProviderPollId, act.Session.Uid, _time.GetUtcNow());
+        => ZaloPollReadCommandHandler.ToSnapshot(detail, act.Request.ProviderPollId, act.Session.Uid, _time.GetUtcNow());
 
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "A lost write of what a read said must not change the outcome of the act.")]
     private async Task StoreAsync(Act act, ChannelPollSnapshot snapshot, CancellationToken ct)

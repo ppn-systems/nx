@@ -357,7 +357,7 @@ public sealed class PostgresOrganizationRoleStore : IOrganizationRoleStore
             // One round trip. The later statements take their own snapshots, after the lock was granted.
             (RoleCatalogStamp committed, List<MemberRoleGrant> stored) =
                 await LockAndReadGrantsAsync(db, organizationId, targetMemberId, ct).ConfigureAwait(false);
-            if (basedOn is not null && !MemberRoleGrant.SameLive(stored, basedOn, nowUtc))
+            if (basedOn is not null && !MemberRoleGrant.HoldSameLiveGrants(stored, basedOn, nowUtc))
             {
                 return new SetMemberRolesOutcome(MemberMutationStatus.Stale, 0);
             }

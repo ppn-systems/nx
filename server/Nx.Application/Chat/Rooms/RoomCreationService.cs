@@ -28,7 +28,7 @@ public sealed class RoomCreationService : IRoomCreationService
 {
     private readonly IRoomStore _roomStore;
     private readonly IMemberDirectoryReader _memberDirectory;
-    private readonly IRealtimeGroupManager _realtimeGroups;
+    private readonly IConnectionGroupMembership _realtimeGroups;
     private readonly IChatRealtimeNotifier _chatNotifier;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -37,7 +37,7 @@ public sealed class RoomCreationService : IRoomCreationService
     public RoomCreationService(
         IRoomStore roomStore,
         IMemberDirectoryReader memberDirectory,
-        IRealtimeGroupManager realtimeGroups,
+        IConnectionGroupMembership realtimeGroups,
         IChatRealtimeNotifier chatNotifier,
         TimeProvider time,
         ILogger logger)

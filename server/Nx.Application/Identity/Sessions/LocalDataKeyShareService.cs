@@ -30,7 +30,7 @@ public sealed class LocalDataKeyShareService : ILocalDataKeyShareService
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, byte[] KeyShare)> GetAsync(RequestContext context, CancellationToken ct = default)
+    public async Task<(OpStatus Status, byte[] KeyShare)> GetOrCreateAsync(RequestContext context, CancellationToken ct = default)
     {
         byte[] candidate = new byte[GetLocalDataKeyShareReply.KeyShareLength];
         try

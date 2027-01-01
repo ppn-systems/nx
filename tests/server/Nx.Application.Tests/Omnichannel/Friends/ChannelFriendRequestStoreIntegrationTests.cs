@@ -460,7 +460,7 @@ public sealed class ChannelFriendRequestStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveAsync(send, Audit(send, AuditAction.FriendRequestStarted), 30, s_now).ConfigureAwait(true));
         Assert.Equal(ChannelFriendReservation.Reserved, await _store.TryReserveUndoAsync(undo, Audit(undo, AuditAction.FriendRequestWithdrawn), s_now).ConfigureAwait(true));
 
-        PostgresIdentityAuditReader reader = new(_runtimeDataSource!);
+        PostgresAuditLogReader reader = new(_runtimeDataSource!);
         AuditLogQuery all = new() { Limit = 100 };
         AuditAction[] expected = [AuditAction.FriendLookupStarted, AuditAction.FriendRequestStarted, AuditAction.FriendRequestWithdrawn];
         Assert.Equal(

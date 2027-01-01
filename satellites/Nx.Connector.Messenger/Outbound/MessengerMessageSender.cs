@@ -258,7 +258,7 @@ internal sealed class MessengerMessageSender : IMessageSender
 
             if (outcome != GraphOutcome.Unknown)
             {
-                ledger.ProviderAnswered(job.ChannelAccountId);
+                ledger.EndRefusalStreak(job.ChannelAccountId);
             }
 
             await ledger.FailAsync(organizationId, job, reason, false, ct).ConfigureAwait(false);
@@ -395,7 +395,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             return null;
         }
 
-        return new PreparedAttachment(bytes, MediaFileName.Forced(attachment.FileName, sniffed, asciiOnly: true), sniffed);
+        return new PreparedAttachment(bytes, MediaFileName.WithSniffedExtension(attachment.FileName, sniffed, asciiOnly: true), sniffed);
     }
 
     // Bounds the Graph call only; never handed to a database call. The one call that uploads megabytes gets twice the deadline.

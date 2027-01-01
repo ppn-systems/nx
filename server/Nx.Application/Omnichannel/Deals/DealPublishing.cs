@@ -30,7 +30,7 @@ internal static class DealPublishing
         "CA1031:Do not catch general exception types",
         Justification = "Realtime push is best-effort; clients converge by reading the contact again (GetContactDeals).")]
     public static async Task PublishAsync(
-        IInboxQueryStore inbox,
+        IInboxStore inbox,
         IDealRealtimeNotifier realtime,
         ILogger logger,
         OrganizationId organizationId,
@@ -49,7 +49,7 @@ internal static class DealPublishing
             ContactProfile? profile = await inbox.GetContactAsync(organizationId, contactId, ct).ConfigureAwait(false);
             IReadOnlyList<ConversationSummary> rows = profile is null
                 ? []
-                : await inbox.GetRowsAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct).ConfigureAwait(false);
+                : await inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct).ConfigureAwait(false);
             await realtime.PublishDealsChangedAsync(organizationId, deals, rows, conversationsChanged, profile?.CreatedByMemberId ?? Guid.Empty, ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))

@@ -70,7 +70,7 @@ internal static class ChatComposition
         RoomPreferenceService preferences = new(stores.RoomAccess, stores.Preferences, stores.Pins, stores.Search, memberDirectory, realtime, time);
         RoomBoardService board = new(stores.RoomAccess, stores.Board, stores.SendPrecheck, time);
         RoomInvitationService invitations = new(stores.Invitations, stores.Rooms, stores.RoomAccess, memberDirectory, realtime, realtime, time);
-        ContactRelationshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
+        FriendshipService contacts = new(stores.Friendships, stores.DirectMessagePolicy, stores.Invitations, memberDirectory, realtime, invitations, time);
         RoomOverseeService oversee = new(stores.Oversee, memberDirectory, time);
         RoomPresenceService roomPresence = new(stores.Rooms, stores.RoomAccess, presence);
         RoomMessageActionService messageActions = new(stores.RoomAccess, stores.Mutations, realtime, time, logger);

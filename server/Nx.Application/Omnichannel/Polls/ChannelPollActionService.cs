@@ -35,20 +35,20 @@ namespace Nx.Application.Omnichannel.Polls;
 /// </summary>
 public sealed class ChannelPollActionService : IChannelPollActionService
 {
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
-    private readonly IOmniPollActionStore _actions;
-    private readonly IIdentityAuditWriter _audit;
+    private readonly IChannelPollActionStore _actions;
+    private readonly IAuditLogWriter _audit;
     private readonly CallerAccessGuard _guard;
     private readonly ChannelPollSettings _settings;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="ChannelPollActionService"/>.</summary>
     public ChannelPollActionService(
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IChannelAccountStore accounts,
-        IOmniPollActionStore actions,
-        IIdentityAuditWriter audit,
+        IChannelPollActionStore actions,
+        IAuditLogWriter audit,
         CallerAccessGuard guard,
         ChannelPollSettings settings,
         TimeProvider time)
@@ -179,7 +179,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
     /// <inheritdoc />
     public async Task<ChannelPollActionResult> GetAsync(RequestContext context, Guid clientRequestId, CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ChannelPollActionResult(gate);
@@ -214,7 +214,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
     // answers Ok here, whatever happened to the poll since.
     private async Task<(Caller? Caller, OpStatus Status)> OpenAsync(RequestContext context, Guid clientRequestId, Guid conversationId, CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return (null, gate);

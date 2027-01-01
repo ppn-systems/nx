@@ -45,7 +45,7 @@ public sealed class DealServiceTests : IAsyncLifetime
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryIdentityStore _identity = new();
     private readonly IDealRealtimeNotifier _realtime = Substitute.For<IDealRealtimeNotifier>();
-    private readonly InMemoryInboxQueryStore _inbox;
+    private readonly InMemoryInboxStore _inbox;
     private readonly InMemoryRoutingStore _routing;
     private readonly InMemoryDealStore _deals;
     private readonly DealService _service;
@@ -54,7 +54,7 @@ public sealed class DealServiceTests : IAsyncLifetime
 
     public DealServiceTests()
     {
-        _inbox = new InMemoryInboxQueryStore(_store);
+        _inbox = new InMemoryInboxStore(_store);
         _routing = new InMemoryRoutingStore(_store, TimeProvider.System);
         _deals = new InMemoryDealStore(_store, _inbox);
         _service = new DealService(_deals, _deals, _deals, _inbox, _identity, _realtime, TimeProvider.System, NullLogger<DealService>.Instance);

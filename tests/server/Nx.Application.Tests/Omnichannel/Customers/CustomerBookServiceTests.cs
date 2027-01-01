@@ -37,7 +37,7 @@ public sealed partial class CustomerBookServiceTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 29, 3, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryCustomerBookStore _store = new();
-    private readonly InMemoryInboxQueryStore _inbox = new(new InMemoryOmnichannelStore());
+    private readonly InMemoryInboxStore _inbox = new(new InMemoryOmnichannelStore());
     private readonly CustomerBookService _service;
 
     public CustomerBookServiceTests() => _service = new CustomerBookService(_store, _inbox, _identity, _identity, _time);

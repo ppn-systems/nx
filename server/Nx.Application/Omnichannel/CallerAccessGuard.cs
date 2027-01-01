@@ -62,8 +62,8 @@ public sealed class CallerAccessGuard
     }
 
     /// <summary>Checks that the caller is an active member holding <paramref name="permission"/>.</summary>
-    public Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
-        => ConversationAccess.GateAsync(_memberDirectory, context, permission, ct);
+    public Task<OpStatus> RequirePermissionAsync(RequestContext context, string permission, CancellationToken ct)
+        => OmnichannelAccess.RequirePermissionAsync(_memberDirectory, context, permission, ct);
 
     /// <summary>
     /// The conversation when it exists and the caller may see it under the routing visibility policy, otherwise

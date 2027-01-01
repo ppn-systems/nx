@@ -139,7 +139,7 @@ public sealed class ZaloAccountRuntimeTests : IDisposable
                 _client.MessageReceived += Raise.Event<EventHandler<ZaloMessageEvent>>(_client, TestData.Message("m-7"));
                 return Task.CompletedTask;
             });
-        IMessageStateStore states = Substitute.For<IMessageStateStore>();
+        IChannelMessageStateStore states = Substitute.For<IChannelMessageStateStore>();
         ZaloRecallMarker marker = new(states, _time, NullLogger.Instance);
         await using ConfiguredAsyncDisposable scope = marker.ConfigureAwait(true);
         ZaloRuntimeServices services = _services with { Inbound = new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, marker) };

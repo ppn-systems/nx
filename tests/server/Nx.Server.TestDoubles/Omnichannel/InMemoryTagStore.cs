@@ -23,13 +23,13 @@ namespace Nx.Server.TestDoubles.Omnichannel;
 public sealed class InMemoryTagStore : ITagStore
 {
     private readonly System.Threading.Lock _gate = new();
-    private readonly IIdentityAuditWriter? _audit;
+    private readonly IAuditLogWriter? _audit;
     private readonly InMemoryOmnichannelStore _conversations;
     private readonly Dictionary<(OrganizationId OrganizationId, Guid TagId), TagRecord> _tags = [];
     private readonly Dictionary<(OrganizationId OrganizationId, Guid ConversationId), List<Guid>> _attached = [];
 
     /// <summary>Initializes a new <see cref="InMemoryTagStore"/>.</summary>
-    public InMemoryTagStore(InMemoryOmnichannelStore conversations, IIdentityAuditWriter? audit = null)
+    public InMemoryTagStore(InMemoryOmnichannelStore conversations, IAuditLogWriter? audit = null)
     {
         _audit = audit;
         ArgumentNullException.ThrowIfNull(conversations);
@@ -67,7 +67,7 @@ public sealed class InMemoryTagStore : ITagStore
         }
     }
 
-    public Task<TagUpsertResult> UpsertAsync(
+    public Task<TagWriteResult> UpsertAsync(
         OrganizationId organizationId,
         Guid tagId,
         string name,
@@ -85,12 +85,12 @@ public sealed class InMemoryTagStore : ITagStore
             {
                 if (this.Active(organizationId).Count() >= maxActive)
                 {
-                    return Task.FromResult(new TagUpsertResult(TagWriteStatus.LimitReached, null));
+                    return Task.FromResult(new TagWriteResult(TagWriteStatus.LimitReached, null));
                 }
 
                 if (this.Active(organizationId).Any(t => Fold(t.Name) == folded))
                 {
-                    return Task.FromResult(new TagUpsertResult(TagWriteStatus.Conflict, null));
+                    return Task.FromResult(new TagWriteResult(TagWriteStatus.Conflict, null));
                 }
 
                 int next = this.Organization(organizationId).Select(static t => t.SortOrder + 1).DefaultIfEmpty(0).Max();
@@ -105,17 +105,17 @@ public sealed class InMemoryTagStore : ITagStore
                 };
                 _tags[(organizationId, created.Id)] = created;
                 this.WriteAudit(organizationId, audit, created.Id);
-                return Task.FromResult(new TagUpsertResult(TagWriteStatus.Ok, created));
+                return Task.FromResult(new TagWriteResult(TagWriteStatus.Ok, created));
             }
 
             if (!_tags.TryGetValue((organizationId, tagId), out TagRecord? existing))
             {
-                return Task.FromResult(new TagUpsertResult(TagWriteStatus.NotFound, null));
+                return Task.FromResult(new TagWriteResult(TagWriteStatus.NotFound, null));
             }
 
             if (!existing.Archived && this.Active(organizationId).Any(t => t.Id != tagId && Fold(t.Name) == folded))
             {
-                return Task.FromResult(new TagUpsertResult(TagWriteStatus.Conflict, null));
+                return Task.FromResult(new TagWriteResult(TagWriteStatus.Conflict, null));
             }
 
             TagRecord updated = existing with { Name = name, ColorArgb = colorArgb, UpdatedAt = now };
@@ -125,7 +125,7 @@ public sealed class InMemoryTagStore : ITagStore
                 this.WriteAudit(organizationId, audit, tagId);
             }
 
-            return Task.FromResult(new TagUpsertResult(TagWriteStatus.Ok, updated));
+            return Task.FromResult(new TagWriteResult(TagWriteStatus.Ok, updated));
         }
     }
 

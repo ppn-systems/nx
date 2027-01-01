@@ -42,7 +42,7 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresOmnichannelTestStores? _stores;
-    private PostgresOmniPollStore? _polls;
+    private PostgresChannelPollStore? _polls;
     private Tenant _tenant = null!;
     private int _sent;
 
@@ -69,7 +69,7 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
         _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
-        _polls = new PostgresOmniPollStore(_runtimeDataSource);
+        _polls = new PostgresChannelPollStore(_runtimeDataSource);
         _tenant = await this.SeedTenantAsync("polls").ConfigureAwait(false);
     }
 
@@ -290,7 +290,7 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
         Assert.Equal(ChannelPollReservationOutcome.Reserved, first.Outcome);
         Assert.Equal(ChannelPollReservationOutcome.Duplicate, again.Outcome);
         Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM omni_connector_command").ConfigureAwait(true));
-        PostgresOmniPollActionStore actions = new(_runtimeDataSource!);
+        PostgresChannelPollActionStore actions = new(_runtimeDataSource!);
         Assert.NotNull(await actions.GetByClientRequestAsync(_tenant.Organization, member, request).ConfigureAwait(true));
         Assert.Null(await actions.GetByClientRequestAsync(_tenant.Organization, MemberId.NewVersion7(), request).ConfigureAwait(true));
         Assert.Null(await actions.GetByClientRequestAsync(other.Organization, member, request).ConfigureAwait(true));
@@ -301,7 +301,7 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
     {
         ApplyInboundResult poll = await this.ReceiveAsync(_tenant, created: true).ConfigureAwait(true);
         MemberId member = await this.SeedMemberAsync().ConfigureAwait(true);
-        PostgresOmniPollActionStore actions = new(_runtimeDataSource!);
+        PostgresChannelPollActionStore actions = new(_runtimeDataSource!);
         Guid request = Guid.CreateVersion7();
         _ = await this.ReserveAsync(member, poll, request: request).ConfigureAwait(true);
         ChannelPollActionRecord row = (await actions.GetByClientRequestAsync(_tenant.Organization, member, request).ConfigureAwait(true))!;
@@ -331,7 +331,7 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
         await this.ExecAsync($"DELETE FROM omni_poll WHERE conversation_id = '{other.ConversationId}'").ConfigureAwait(true);
         await this.ExecAsync($"DELETE FROM omni_message WHERE conversation_id = '{other.ConversationId}'").ConfigureAwait(true);
         MemberId member = await this.SeedMemberAsync().ConfigureAwait(true);
-        PostgresOmniPollActionStore actions = new(_runtimeDataSource!);
+        PostgresChannelPollActionStore actions = new(_runtimeDataSource!);
         Guid request = Guid.CreateVersion7();
         ChannelPollReservation reserved = await this.ReserveCreateAsync(member, other.ConversationId, request).ConfigureAwait(true);
         Assert.Equal(ChannelPollReservationOutcome.Reserved, reserved.Outcome);
@@ -359,7 +359,7 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
         MemberId member = await this.SeedMemberAsync().ConfigureAwait(true);
         _ = await this.ReserveCreateAsync(member, poll.ConversationId, Guid.CreateVersion7()).ConfigureAwait(true);
 
-        Assert.Equal(1, await new PostgresOmniPollActionStore(_runtimeDataSource!)
+        Assert.Equal(1, await new PostgresChannelPollActionStore(_runtimeDataSource!)
             .ExpireAsync(_tenant.Organization, null, s_now.AddMinutes(1), s_now.AddMinutes(3))
             .ConfigureAwait(true));
 
@@ -369,7 +369,7 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
     private Task<ChannelPollReservation> ReserveCreateAsync(MemberId member, Guid conversation, Guid request)
     {
         Guid id = Guid.CreateVersion7();
-        return new PostgresOmniPollActionStore(_runtimeDataSource!).ReserveAsync(
+        return new PostgresChannelPollActionStore(_runtimeDataSource!).ReserveAsync(
             new ChannelPollActionRecord
             {
                 OrganizationId = _tenant.Organization,
@@ -411,7 +411,7 @@ public sealed class PostgresChannelPollIntegrationTests : IAsyncLifetime
     {
         Guid id = Guid.CreateVersion7();
         DateTimeOffset now = at ?? s_now;
-        return new PostgresOmniPollActionStore(_runtimeDataSource!).ReserveAsync(
+        return new PostgresChannelPollActionStore(_runtimeDataSource!).ReserveAsync(
             new ChannelPollActionRecord
             {
                 OrganizationId = _tenant.Organization,

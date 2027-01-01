@@ -41,7 +41,7 @@ public sealed class ZaloAccountRuntimeConnectionTests : IAsyncDisposable
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly IZaloClient _client = Substitute.For<IZaloClient>();
-    private readonly IZaloLeaseManager _leases = Substitute.For<IZaloLeaseManager>();
+    private readonly IZaloUidLeases _leases = Substitute.For<IZaloUidLeases>();
     private readonly FakeTimeProvider _time = new();
     private readonly ConcurrentQueue<(ChannelAccountState State, string Reason)> _states = new();
     private readonly TaskCompletionSource<CancellationToken> _listening = new(TaskCreationOptions.RunContinuationsAsynchronously);

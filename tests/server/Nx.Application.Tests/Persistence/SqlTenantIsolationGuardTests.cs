@@ -287,7 +287,7 @@ public sealed partial class SqlTenantIsolationGuardTests
             (typeof(ConversationSql), nameof(ConversationSql.GetConversationSummary)),
             (typeof(ConversationSql), nameof(ConversationSql.MarkConversationRead)),
             (typeof(ConversationSql), nameof(ConversationSql.SetConversationAssignees)),
-            (typeof(MessageSql), nameof(MessageSql.GetMessageBySeq)),
+            (typeof(ChannelMessageSql), nameof(ChannelMessageSql.GetMessageBySeq)),
         ];
 
         foreach ((Type owner, string name) in inboxStatements)
@@ -305,7 +305,7 @@ public sealed partial class SqlTenantIsolationGuardTests
     public void ListPhoneDuplicates_EveryTableReadIsOrganizationScoped()
     {
         // The joins behind the first one carry ids of rows already scoped, so no seeded data can tell a missing predicate.
-        string sql = InboxQuerySql.ListPhoneDuplicates;
+        string sql = InboxSql.ListPhoneDuplicates;
 
         Assert.Contains("me.organization_id = $1", sql, StringComparison.Ordinal);
         Assert.Contains("ON ct.organization_id = $1", sql, StringComparison.Ordinal);
@@ -317,7 +317,7 @@ public sealed partial class SqlTenantIsolationGuardTests
     [Fact]
     public void GetContactProfile_EveryTableReadIsOrganizationScoped()
     {
-        string sql = InboxQuerySql.GetContactProfile;
+        string sql = InboxSql.GetContactProfile;
 
         Assert.Contains("omni_conversation AS v WHERE v.organization_id = $1", sql, StringComparison.Ordinal);
         Assert.Contains("ON ct.organization_id = $1", sql, StringComparison.Ordinal);
@@ -332,8 +332,8 @@ public sealed partial class SqlTenantIsolationGuardTests
 
         foreach ((string name, string sql, string seed) in new[]
         {
-            (nameof(InboxQuerySql.GetContactProfile), InboxQuerySql.GetContactProfile, RecursiveSeed),
-            (nameof(InboxQuerySql.ResolveContacts), InboxQuerySql.ResolveContacts, SetSeed),
+            (nameof(InboxSql.GetContactProfile), InboxSql.GetContactProfile, RecursiveSeed),
+            (nameof(InboxSql.ResolveContacts), InboxSql.ResolveContacts, SetSeed),
         })
         {
             Assert.True(sql.Contains(RecursiveJoin, StringComparison.Ordinal), $"{name} recursive step must join on n.organization_id = $1.");
@@ -346,13 +346,13 @@ public sealed partial class SqlTenantIsolationGuardTests
     {
         (Type Owner, string Name)[] inboxStatements =
         [
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.GetRows)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.GetEventRows)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.IsContactMerged)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.ResolveContacts)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.MoveSourcesToSurvivor)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.GetContactProfile)),
-            (typeof(InboxQuerySql), nameof(InboxQuerySql.UpdateContact)),
+            (typeof(InboxSql), nameof(InboxSql.GetRows)),
+            (typeof(InboxSql), nameof(InboxSql.GetEventRows)),
+            (typeof(InboxSql), nameof(InboxSql.IsContactMerged)),
+            (typeof(InboxSql), nameof(InboxSql.ResolveContacts)),
+            (typeof(InboxSql), nameof(InboxSql.MoveSourcesToSurvivor)),
+            (typeof(InboxSql), nameof(InboxSql.GetContactProfile)),
+            (typeof(InboxSql), nameof(InboxSql.UpdateContact)),
             (typeof(InboundMessageSql), nameof(InboundMessageSql.UpdateContactProviderName)),
             (typeof(InboundMessageSql), nameof(InboundMessageSql.SetDetectedPhone)),
         ];

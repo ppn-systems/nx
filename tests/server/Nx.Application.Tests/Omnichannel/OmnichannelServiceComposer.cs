@@ -39,10 +39,10 @@ internal static class OmnichannelServiceComposer
         ConversationSyncService sync = new(store, store, new InMemoryGroupParticipantStore(store), guard);
         ConversationHistoryService history = new(store, store, store, guard, time);
         ChannelAccountManagerService accountManager = new(store, memberDirectory, guard, time, log);
-        ConversationWorkflowService workflow = new(store, store, memberDirectory, guard, publisher);
+        ConversationAssignmentService workflow = new(store, store, memberDirectory, guard, publisher);
         MediaAccess mediaAccess = new(store, routing);
         OutboundMessageService outbound = new(store, store, outboundStore ?? store, store, store, routing, mediaAccess, guard, publisher, log, new InMemoryGroupParticipantStore(store), time);
-        MessageActionService actions = new(store, store, store, store, store, guard, time);
+        ChannelMessageActionService actions = new(store, store, store, store, store, guard, time);
 
         AccessTokenAccountService tokenAccounts = new(store, store, pageTokens, guard, time, log);
         ConversationMarkerService markers = new(new InMemoryConversationMarkerStore(store, store), store, store, guard, realtime, log, time);

@@ -29,7 +29,7 @@ public sealed class OmnichannelEventRelayContactTests
 {
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Guid _contactId = Guid.CreateVersion7();
-    private readonly IInboxQueryStore _inbox = Substitute.For<IInboxQueryStore>();
+    private readonly IInboxStore _inbox = Substitute.For<IInboxStore>();
     private readonly IContactRealtimeNotifier _contacts = Substitute.For<IContactRealtimeNotifier>();
 
     [Fact]
@@ -39,12 +39,12 @@ public sealed class OmnichannelEventRelayContactTests
         ContactProfile profile = new() { Id = _contactId, DisplayName = "x", ConversationIds = [conversation] };
         IReadOnlyList<ConversationSummary> rows = [];
         _ = _inbox.GetContactAsync(_organization, _contactId, Arg.Any<CancellationToken>()).Returns(profile);
-        _ = _inbox.GetRowsAsync(_organization, MemberId.Empty, profile.ConversationIds, Arg.Any<CancellationToken>()).Returns(rows);
+        _ = _inbox.ListConversationSummariesAsync(_organization, MemberId.Empty, profile.ConversationIds, Arg.Any<CancellationToken>()).Returns(rows);
 
         await this.Relay().OnNotificationAsync(OmnichannelEventRelay.ContactChannel, this.Payload(), CancellationToken.None);
 
         await _contacts.Received(1).PublishChannelContactChangedAsync(_organization, profile, rows, Arg.Any<CancellationToken>());
-        _ = await _inbox.Received(1).GetRowsAsync(_organization, MemberId.Empty, profile.ConversationIds, Arg.Any<CancellationToken>());
+        _ = await _inbox.Received(1).ListConversationSummariesAsync(_organization, MemberId.Empty, profile.ConversationIds, Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -92,14 +92,14 @@ public sealed class OmnichannelEventRelayContactTests
         => new(
             Substitute.For<IChannelAccountStore>(),
             Substitute.For<IConnectorCommandStore>(),
-            Substitute.For<IMessageStore>(),
+            Substitute.For<IChannelMessageStore>(),
             listener ?? Substitute.For<IPostgresNotificationListener>(),
             Substitute.For<IConversationRealtimeNotifier>(),
             Substitute.For<IChannelAccountRealtimeNotifier>(),
             Substitute.For<IConversationMarkerStore>(),
             _inbox,
             _contacts,
-            NullLogger.Instance, Substitute.For<IOmniPollActionStore>());
+            NullLogger.Instance, Substitute.For<IChannelPollActionStore>());
 
     private string Payload() => string.Create(CultureInfo.InvariantCulture, $"{_organization.Value}:{_contactId}");
 }

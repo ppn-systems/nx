@@ -48,8 +48,8 @@ public sealed class LocalDataKeyShareServiceTests
             });
         LocalDataKeyShareService service = new(store, new FakeTimeProvider(s_now));
 
-        (OpStatus status, byte[] share) = await service.GetAsync(_context);
-        _ = await service.GetAsync(_context);
+        (OpStatus status, byte[] share) = await service.GetOrCreateAsync(_context);
+        _ = await service.GetOrCreateAsync(_context);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal([7, 8, 9], share);
@@ -69,7 +69,7 @@ public sealed class LocalDataKeyShareServiceTests
             .ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
         LocalDataKeyShareService service = new(store, new FakeTimeProvider(s_now));
 
-        (OpStatus status, byte[] share) = await service.GetAsync(_context);
+        (OpStatus status, byte[] share) = await service.GetOrCreateAsync(_context);
 
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.Empty(share);

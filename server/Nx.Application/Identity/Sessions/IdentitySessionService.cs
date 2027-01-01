@@ -49,7 +49,7 @@ public sealed class IdentitySessionService : IIdentitySessionService
         TimeProvider timeProvider,
         ILogger<IdentitySessionService> logger,
         IPushDeviceRegistry pushDevices,
-        IIdentityAuditWriter auditWriter,
+        IAuditLogWriter auditWriter,
         IOpenSessionConnections? openSessions = null)
     {
         ArgumentNullException.ThrowIfNull(organizationStore);

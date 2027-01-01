@@ -74,7 +74,7 @@ public sealed class StorageUploadBindingTests
         Assert.Equal("image/svg+xml", record.ContentType);
     }
 
-    private StorageService CreateWithInspector(FakeStoredObjectInspector inspector)
+    private StorageService CreateWithInspector(FakeStoredObjectClient inspector)
         => new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), inspector, TestDependencies.Quota());
 
     private static RequestObjectUploadCommand AttachmentCommand(string contentType, long size = 5) => new()
@@ -85,10 +85,10 @@ public sealed class StorageUploadBindingTests
         SizeBytes = size,
     };
 
-    private async Task<(StorageService Service, RequestContext Ctx, FakeStoredObjectInspector Inspector, StorageObjectId Id)> PendingAsync(
+    private async Task<(StorageService Service, RequestContext Ctx, FakeStoredObjectClient Inspector, StorageObjectId Id)> PendingAsync(
         string contentType = "text/plain", long size = 5)
     {
-        FakeStoredObjectInspector inspector = new();
+        FakeStoredObjectClient inspector = new();
         StorageService storage = this.CreateWithInspector(inspector);
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(
@@ -192,7 +192,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_ObjectMissing_ReturnsNotFound_RowStaysPending()
     {
-        (StorageService storage, RequestContext ctx, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync().ConfigureAwait(true);
+        (StorageService storage, RequestContext ctx, FakeStoredObjectClient inspector, StorageObjectId id) = await this.PendingAsync().ConfigureAwait(true);
         inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Missing, 0, string.Empty);
 
         Assert.Equal(OpStatus.NotFound, await storage.CompleteUploadAsync(ctx, id).ConfigureAwait(true));
@@ -202,7 +202,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_SizeMismatch_DeletesObject_ReturnsInvalid_RowStaysPending()
     {
-        (StorageService storage, RequestContext ctx, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
+        (StorageService storage, RequestContext ctx, FakeStoredObjectClient inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
         inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Found, 4096, "image/png");
 
         Assert.Equal(OpStatus.Invalid, await storage.CompleteUploadAsync(ctx, id).ConfigureAwait(true));
@@ -213,7 +213,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_ContentTypeMismatch_DeletesObject_ReturnsInvalid()
     {
-        (StorageService storage, RequestContext ctx, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
+        (StorageService storage, RequestContext ctx, FakeStoredObjectClient inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
         inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Found, 5, "text/html");
 
         Assert.Equal(OpStatus.Invalid, await storage.CompleteUploadAsync(ctx, id).ConfigureAwait(true));
@@ -224,7 +224,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_ProbeUnavailable_ReturnsUnavailable_NoDelete()
     {
-        (StorageService storage, RequestContext ctx, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync().ConfigureAwait(true);
+        (StorageService storage, RequestContext ctx, FakeStoredObjectClient inspector, StorageObjectId id) = await this.PendingAsync().ConfigureAwait(true);
         inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Unavailable, 0, string.Empty);
 
         Assert.Equal(OpStatus.Unavailable, await storage.CompleteUploadAsync(ctx, id).ConfigureAwait(true));
@@ -235,7 +235,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_AfterRetention_IsRejected_EvenWhenObjectMatches()
     {
-        (StorageService storage, RequestContext ctx, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
+        (StorageService storage, RequestContext ctx, FakeStoredObjectClient inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
         inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Found, 5, "image/png");
         _time.Advance(StorageDomainPolicy.PendingUploadRetention);
 
@@ -258,7 +258,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_Match_CommitsAndReturnsOk()
     {
-        (StorageService storage, RequestContext ctx, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
+        (StorageService storage, RequestContext ctx, FakeStoredObjectClient inspector, StorageObjectId id) = await this.PendingAsync("image/png", 5).ConfigureAwait(true);
         inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Found, 5, "image/png");
 
         Assert.Equal(OpStatus.Ok, await storage.CompleteUploadAsync(ctx, id).ConfigureAwait(true));
@@ -270,7 +270,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_ByOtherMember_ReturnsNotFound_NoProbe()
     {
-        (StorageService storage, _, FakeStoredObjectInspector inspector, StorageObjectId id) = await this.PendingAsync().ConfigureAwait(true);
+        (StorageService storage, _, FakeStoredObjectClient inspector, StorageObjectId id) = await this.PendingAsync().ConfigureAwait(true);
         MemberId bob = MemberId.NewVersion7();
         this.SeedMember(_organization, bob, "Bob", OrganizationRole.Member);
         RequestContext bobCtx = CreateContext(_organization, bob, OrganizationRole.Member, 102);
@@ -284,7 +284,7 @@ public sealed class StorageUploadBindingTests
     [Fact]
     public async Task Complete_UnavailableInspector_ReturnsUnavailable()
     {
-        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), new UnavailableStoredObjectInspector(), TestDependencies.Quota());
+        StorageService storage = new(_storageStore, _chatStore, _chatStore, _identityStore, _ticketSigner, _time, "http://127.0.0.1:8080", TestDependencies.MediaAccess(), new UnavailableStoredObjectClient(), TestDependencies.Quota());
         RequestContext ctx = CreateContext(_organization, _alice, OrganizationRole.Owner, 101);
         RequestObjectUploadOutcome upload = await storage.RequestUploadAsync(ctx, AvatarCommand("image/png"), CancellationToken.None).ConfigureAwait(true);
 

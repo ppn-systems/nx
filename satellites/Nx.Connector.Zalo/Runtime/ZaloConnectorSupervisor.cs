@@ -36,8 +36,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     private readonly IPostgresNotificationListener _listener;
     private readonly ZaloRuntimeRegistry _registry;
     private readonly ZaloCommandProcessor _commands;
-    private readonly ZaloOutboundSender _sender;
-    private readonly IZaloLeaseManager _leases;
+    private readonly ZaloOutboundDelivery _sender;
+    private readonly IZaloUidLeases _leases;
     private readonly IEgressProxyStore? _proxies;
     private readonly TimeSpan _sweepInterval;
     private readonly TimeProvider _time;
@@ -55,8 +55,8 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         IPostgresNotificationListener listener,
         ZaloRuntimeRegistry registry,
         ZaloCommandProcessor commands,
-        ZaloOutboundSender sender,
-        IZaloLeaseManager leases,
+        ZaloOutboundDelivery sender,
+        IZaloUidLeases leases,
         TimeSpan sweepInterval,
         TimeProvider time,
         ILogger logger,
@@ -105,7 +105,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         return ConnectorRunLoop.ListenerErrorObserver(logger.ListenerFailed);
     }
 
-    internal AccountPassPump<OrganizationId> Dispatcher => _dispatcher;
+    internal AccountPassPump<OrganizationId> OutboundPump => _dispatcher;
 
     internal AccountPassPump<OrganizationId>? MarkerPump => _markerPump;
 

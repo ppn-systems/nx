@@ -55,12 +55,12 @@ public sealed class ZaloFailureLogTests
         _ = sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
         _ = _api.SendSeenAsync(default!, default!, default, default!, default).ThrowsAsyncForAnyArgs(new HttpRequestException(Sentinel));
         _ = _api.UndoMessageAsync(default!, default!, default, default!, default!, default).ThrowsAsyncForAnyArgs(new HttpRequestException(Sentinel));
-        ZaloThreadCommandHandler handler = new(Substitute.For<IMessageStateStore>(), _api, sessions, _time, new ZaloCommandResultWriter(_commands, _logger));
+        ZaloThreadCommandHandler handler = new(Substitute.For<IChannelMessageStateStore>(), _api, sessions, _time, new ZaloCommandResultWriter(_commands, _logger));
         ConnectorCommandRecord command = this.Command(
             kind,
             JsonSerializer.Serialize(new { threadId = "t-1", kind = (byte)ChannelConversationKind.Direct, msgId = "m-1", cliMsgId = "c-1" }));
 
-        await (kind == ConnectorCommandKind.Seen ? handler.SeenAsync(command, default) : handler.RecallAsync(command, default)).ConfigureAwait(true);
+        await (kind == ConnectorCommandKind.Seen ? handler.MarkSeenAsync(command, default) : handler.RecallAsync(command, default)).ConfigureAwait(true);
 
         this.AssertProviderFailure("HttpRequestException");
     }

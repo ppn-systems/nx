@@ -41,7 +41,7 @@ public sealed class ContactMergeLockOrderIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresOmnichannelTestStores? _stores;
-    private PostgresInboxQueryStore? _query;
+    private PostgresInboxStore? _query;
     private OrganizationId _organization;
     private Guid _account;
 
@@ -71,7 +71,7 @@ public sealed class ContactMergeLockOrderIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
         _stores = new PostgresOmnichannelTestStores(_runtimeDataSource);
-        _query = new PostgresInboxQueryStore(_runtimeDataSource);
+        _query = new PostgresInboxStore(_runtimeDataSource);
 
         _organization = OrganizationId.NewVersion7();
         await this.ExecAsync(

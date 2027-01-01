@@ -60,7 +60,7 @@ public sealed class RoomInvitationRefusalServiceTests
             .Returns(Task.FromResult((refusal, RoomInvitationId.Empty)));
         IChatRealtimeNotifier notifier = Substitute.For<IChatRealtimeNotifier>();
         RoomInvitationService service = new(
-            store, Substitute.For<IRoomStore>(), access, directory, Substitute.For<IRealtimeGroupManager>(), notifier, TimeProvider.System);
+            store, Substitute.For<IRoomStore>(), access, directory, Substitute.For<IConnectionGroupMembership>(), notifier, TimeProvider.System);
         RequestContext context = new()
         {
             OrganizationId = organization,

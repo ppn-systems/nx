@@ -87,7 +87,7 @@ public sealed class FileLibraryHandlers
             context,
             _registry,
             LibraryWireMapper.ToLinkRequest(_service, context.Packet),
-            static (rc, state, ct) => state.Service.GetLinksAsync(rc, state.ObjectIds, state.Intent, ct),
+            static (rc, state, ct) => state.Service.IssueLinksAsync(rc, state.ObjectIds, state.Intent, ct),
             static (reply, outcome) => LibraryWireMapper.Fill(reply, outcome),
             static (reply, _) => LibraryWireMapper.Fill(reply, LibraryLinksOutcome.Refused(OpStatus.Unauthorized)));
     }

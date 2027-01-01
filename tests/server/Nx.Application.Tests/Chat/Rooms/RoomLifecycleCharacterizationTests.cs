@@ -207,7 +207,7 @@ public sealed class RoomLifecycleCharacterizationTests
         Assert.Empty(f.Realtime.Calls);
     }
 
-    private sealed class RecordingRealtime : IRealtimeGroupManager, IChatRealtimeNotifier
+    private sealed class RecordingRealtime : IConnectionGroupMembership, IChatRealtimeNotifier
     {
         public Task PublishRoomMembersChangedAsync(OrganizationId organizationId, RoomId roomId, ulong? excludeConnectionKey = null, CancellationToken ct = default)
             => Task.CompletedTask;

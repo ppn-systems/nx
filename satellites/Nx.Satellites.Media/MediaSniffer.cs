@@ -131,7 +131,7 @@ public static class MediaSniffer
     }
 
     /// <summary>Reads pixel dimensions of PNG, GIF and JPEG cheaply; <c>(0, 0)</c> when unknown.</summary>
-    public static (int Width, int Height) TryGetDimensions(ReadOnlySpan<byte> bytes, string contentType)
+    public static (int Width, int Height) ReadDimensions(ReadOnlySpan<byte> bytes, string contentType)
     {
         return contentType switch
         {

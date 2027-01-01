@@ -193,9 +193,9 @@ internal static class ZaloContentClassifier
     private static ZaloClassifiedContent? TryClassifyPoll(object? content, string safeType)
     {
         (JsonElement body, JsonElement parameters) = ZaloPollContent.Read(content);
-        long pollId = ZaloPollContent.PollId(body, parameters);
-        string question = ZaloPollText.Clean(ZaloPollContent.Text(parameters, "question"), ChannelPollSnapshot.MaxQuestionLength);
-        string? action = ZaloPollContent.Text(body, "action");
+        long pollId = ZaloPollContent.ReadPollId(body, parameters);
+        string question = ZaloText.Clean(ZaloPollContent.ReadText(parameters, "question"), ChannelPollSnapshot.MaxQuestionLength);
+        string? action = ZaloPollContent.ReadText(body, "action");
         bool created = action == CreateAction;
         return pollId <= 0 || question.Length == 0 || (content is ZaloHistoryContent && !created)
             ? null

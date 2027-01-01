@@ -133,7 +133,7 @@ internal static class OmnichannelDataReaderMapper
         };
     }
 
-    // The columns of MessageSql's invite join; all of them are NULL for a message that is no friend request.
+    // The columns of ChannelMessageSql's invite join; all of them are NULL for a message that is no friend request.
     private static async Task<ChannelFriendInviteRecord?> ReadFriendInviteAsync(NpgsqlDataReader reader, int first, CancellationToken ct)
         => await reader.IsDBNullAsync(first, ct).ConfigureAwait(false)
             ? null
@@ -144,7 +144,7 @@ internal static class OmnichannelDataReaderMapper
                 await reader.ReadNullableDateTimeOffsetAsync(first + 3, ct).ConfigureAwait(false),
                 await reader.ReadNullableGuidAsync(first + 4, ct).ConfigureAwait(false));
 
-    // The columns of MessageSql's poll join; all of them are NULL for a message that is no poll.
+    // The columns of ChannelMessageSql's poll join; all of them are NULL for a message that is no poll.
     private static async Task<ChannelPollRecord?> ReadPollAsync(NpgsqlDataReader reader, int first, CancellationToken ct)
     {
         if (await reader.IsDBNullAsync(first, ct).ConfigureAwait(false))

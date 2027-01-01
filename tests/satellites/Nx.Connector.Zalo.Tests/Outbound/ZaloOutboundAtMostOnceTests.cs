@@ -23,7 +23,7 @@ namespace Nx.Connector.Zalo.Tests.Outbound;
 public sealed class ZaloOutboundAtMostOnceTests : ZaloOutboundFixture
 {
     private readonly IMediaBlobStore _blobs = Substitute.For<IMediaBlobStore>();
-    private readonly ZaloOutboundSender _sender;
+    private readonly ZaloOutboundDelivery _sender;
 
     // The queue of one job: it is claimable again only while its last outcome scheduled a retry.
     private OutboundJobRecord? _queued;
@@ -141,7 +141,7 @@ public sealed class ZaloOutboundAtMostOnceTests : ZaloOutboundFixture
                 return Task.CompletedTask;
             });
         _recordingFails = true;
-        _ = _actions.CompleteActionJobAsync(default, default, default).ReturnsForAnyArgs(_ => Task.FromException(new IOException("database down")));
+        _ = _actions.CompleteReactionJobAsync(default, default, default).ReturnsForAnyArgs(_ => Task.FromException(new IOException("database down")));
 
         await this.DeliverTwiceAsync().ConfigureAwait(true);
 
@@ -198,8 +198,8 @@ public sealed class ZaloOutboundAtMostOnceTests : ZaloOutboundFixture
         _queued = job;
         _ = _jobs.GetOutboundDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
             .Returns(new OutboundDispatch(_account, job.MessageId, "thread-9", "xin chào", null));
-        _ = _actions.GetActionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
-            .Returns(new ActionDispatch(job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
+        _ = _actions.GetReactionDispatchAsync(_organization, job.Id, Arg.Any<CancellationToken>())
+            .Returns(new ReactionDispatch(job.MessageId, "thread-9", "m-1", "cli-1", Reaction.Like));
         return job;
     }
 }

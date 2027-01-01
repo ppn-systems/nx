@@ -141,7 +141,7 @@ public sealed class FileLibraryService : IFileLibraryService
     }
 
     /// <inheritdoc />
-    public async Task<LibraryLinksOutcome> GetLinksAsync(
+    public async Task<LibraryLinksOutcome> IssueLinksAsync(
         RequestContext context,
         IReadOnlyList<Guid> objectIds,
         LibraryLinkIntent intent,

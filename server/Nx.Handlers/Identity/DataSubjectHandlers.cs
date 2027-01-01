@@ -132,7 +132,7 @@ public sealed class DataSubjectHandlers
             static async (rc, state, ct) =>
             {
                 return await state.Service
-                    .GetExportDownloadAsync(rc, state.RequestId, ct)
+                    .IssueExportDownloadAsync(rc, state.RequestId, ct)
                     .ConfigureAwait(false);
             },
             static (reply, res) =>

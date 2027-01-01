@@ -46,7 +46,7 @@ public sealed class RetentionPurgeServiceTests
     private readonly OrganizationId _organizationB = OrganizationId.NewVersion7();
     private readonly IRetentionStore _retention = Substitute.For<IRetentionStore>();
     private readonly InMemoryStorageObjectStore _objects = new();
-    private readonly FakeStoredObjectInspector _inspector = new();
+    private readonly FakeStoredObjectClient _inspector = new();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
     private readonly CapturingLogger _logger = new();
 
@@ -731,7 +731,7 @@ public sealed class RetentionPurgeServiceTests
         int batchSize = 500,
         int maxBatches = 20,
         RetentionPolicy? policy = null,
-        IStoredObjectInspector? inspector = null,
+        IStoredObjectClient? inspector = null,
         bool noInspector = false)
         => new(
             _retention,
@@ -749,9 +749,9 @@ public sealed class RetentionPurgeServiceTests
             => organizationId == failing ? throw new TimeoutException(Body) : ValueTask.FromResult(RetentionPolicy.Defaults);
     }
 
-    private sealed class FailingInspector(string failingKeyPrefix) : IStoredObjectInspector
+    private sealed class FailingInspector(string failingKeyPrefix) : IStoredObjectClient
     {
-        public Task<StoredObjectProbe> HeadAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
+        public Task<StoredObjectProbe> ProbeAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)
             => Task.FromResult(new StoredObjectProbe(StoredObjectProbeStatus.Missing, 0, string.Empty));
 
         public Task<bool> DeleteAsync(OrganizationId organizationId, StorageObjectId objectId, string objectKey, CancellationToken ct)

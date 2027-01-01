@@ -204,7 +204,7 @@ public sealed class DealPipelineStoreIntegrationTests : IAsyncLifetime
         }
 
         // Two at once reach the owner's limit, then the organization's.
-        DealPipelineUpsertResult[] both = await Task.WhenAll(
+        DealPipelineWriteResult[] both = await Task.WhenAll(
             Task.Run(() => this.TryCreateAsync(tenant, owner, "A", personal: true)),
             Task.Run(() => this.TryCreateAsync(tenant, owner, "B", personal: true))).ConfigureAwait(true);
         Assert.Equal([DealPipelineWriteStatus.Ok, DealPipelineWriteStatus.LimitReached], both.Select(static r => r.Status).Order());
@@ -490,7 +490,7 @@ public sealed class DealPipelineStoreIntegrationTests : IAsyncLifetime
         DealRecord kept = (await this.Deals.OpenAsync(tenant.Id, survivor, Guid.Empty, second, manager, s_now).ConfigureAwait(true)).Deal!;
         DealRecord other = (await this.Deals.OpenAsync(tenant.Id, source, Guid.Empty, Guid.Empty, manager, s_now).ConfigureAwait(true)).Deal!;
 
-        MergeContactsOutcome outcome = await new PostgresInboxQueryStore(_runtime!)
+        MergeContactsOutcome outcome = await new PostgresInboxStore(_runtime!)
             .MergeContactsAsync(tenant.Id, new MemberId(tenant.Member), survivor, [source], s_now)
             .ConfigureAwait(true);
 
@@ -541,12 +541,12 @@ public sealed class DealPipelineStoreIntegrationTests : IAsyncLifetime
     private static AuditLogEntry Audit(Tenant tenant)
         => AuditLogEntry.Create(tenant.Id, new MemberId(tenant.Member), AuditAction.DealPipelinesChanged, s_now);
 
-    private Task<DealPipelineUpsertResult> TryCreateAsync(Tenant tenant, DealActor actor, string name, bool personal = false, bool everybody = true, Guid[]? members = null)
+    private Task<DealPipelineWriteResult> TryCreateAsync(Tenant tenant, DealActor actor, string name, bool personal = false, bool everybody = true, Guid[]? members = null)
         => this.Pipelines.UpsertAsync(tenant.Id, actor, new DealPipelineDraft(Guid.Empty, name, personal, everybody, members ?? []), s_now, Audit(tenant));
 
     private async Task<Guid> CreateAsync(Tenant tenant, DealActor actor, string name, bool personal = false, bool everybody = true, Guid[]? members = null)
     {
-        DealPipelineUpsertResult result = await this.TryCreateAsync(tenant, actor, name, personal, everybody, members).ConfigureAwait(false);
+        DealPipelineWriteResult result = await this.TryCreateAsync(tenant, actor, name, personal, everybody, members).ConfigureAwait(false);
         Assert.Equal(DealPipelineWriteStatus.Ok, result.Status);
         return result.PipelineId;
     }

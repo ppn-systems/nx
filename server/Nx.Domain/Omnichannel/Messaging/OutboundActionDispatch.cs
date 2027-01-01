@@ -24,7 +24,7 @@ public sealed record QuoteDispatch(
 }
 
 /// <summary>What a connector needs to react to a message; the job is always a react job.</summary>
-public sealed record ActionDispatch(
+public sealed record ReactionDispatch(
     Guid MessageId,
     string ProviderThreadId,
     string ProviderMessageId,
@@ -35,4 +35,4 @@ public sealed record ActionDispatch(
 /// <summary>Result of queueing a reaction job.</summary>
 /// <param name="Created">Whether this call created a new job.</param>
 /// <param name="JobId">The job identifier, or <see cref="Guid.Empty"/> when none was created.</param>
-public readonly record struct EnqueueActionResult(bool Created, Guid JobId);
+public readonly record struct EnqueueReactionResult(bool Created, Guid JobId);

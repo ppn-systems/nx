@@ -27,7 +27,7 @@ internal sealed class OmnichannelRoutingWorker
     private readonly IChannelRegistryStore _registry;
     private readonly IRoutingService _routing;
     private readonly IChannelFriendRequestStore _friends;
-    private readonly IOmniPollActionStore _pollActions;
+    private readonly IChannelPollActionStore _pollActions;
     private readonly TimeProvider _time;
     private readonly TimeSpan _interval;
     private readonly ILogger _logger;
@@ -40,7 +40,7 @@ internal sealed class OmnichannelRoutingWorker
         TimeSpan interval,
         ILogger logger,
         IChannelFriendRequestStore friends,
-        IOmniPollActionStore pollActions)
+        IChannelPollActionStore pollActions)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(routing);

@@ -478,7 +478,7 @@ public sealed partial class CustomerBookStoreIntegrationTests : IAsyncLifetime
         _ = await _store.SetDetailsAsync(tenant.Id, source, new CustomerDetails(0, 1, 2, 1990, "lose@vn.vn", MemberGender.Unspecified), s_now).ConfigureAwait(true);
         _ = await _store.SetDetailsAsync(tenant.Id, other, new CustomerDetails(0, 3, 4, 1980, string.Empty, MemberGender.Female), s_now).ConfigureAwait(true);
 
-        MergeContactsOutcome outcome = await new PostgresInboxQueryStore(_runtime!)
+        MergeContactsOutcome outcome = await new PostgresInboxStore(_runtime!)
             .MergeContactsAsync(tenant.Id, new MemberId(tenant.Member), survivor, [source, other], s_now)
             .ConfigureAwait(true);
 
@@ -495,7 +495,7 @@ public sealed partial class CustomerBookStoreIntegrationTests : IAsyncLifetime
         // A survivor that lacks nothing keeps everything, and its version does not move.
         Guid late = await this.SeedContactAsync(tenant, "Gộp 3", null, s_now).ConfigureAwait(true);
         _ = await _store.SetDetailsAsync(tenant.Id, late, new CustomerDetails(0, 9, 9, 1999, "late@vn.vn", MemberGender.Male), s_now).ConfigureAwait(true);
-        _ = await new PostgresInboxQueryStore(_runtime!).MergeContactsAsync(tenant.Id, new MemberId(tenant.Member), survivor, [late], s_now).ConfigureAwait(true);
+        _ = await new PostgresInboxStore(_runtime!).MergeContactsAsync(tenant.Id, new MemberId(tenant.Member), survivor, [late], s_now).ConfigureAwait(true);
         Assert.Equal(expected, (await _store.GetDetailsAsync(tenant.Id, survivor).ConfigureAwait(true))?.Details);
     }
 

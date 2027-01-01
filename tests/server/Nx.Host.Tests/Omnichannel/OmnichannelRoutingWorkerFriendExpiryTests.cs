@@ -85,7 +85,7 @@ public sealed class OmnichannelRoutingWorkerFriendExpiryTests
         _ = routing.DrainQueueAsync(Arg.Any<OrganizationId>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(0));
         IChannelFriendRequestStore friends = Substitute.For<IChannelFriendRequestStore>();
         _ = friends.ExpireStaleAsync(default, default, default, default, default, default).ReturnsForAnyArgs(Task.FromResult(0));
-        OmnichannelRoutingWorker worker = new(registry, routing, _time, TimeSpan.FromSeconds(15), NullLogger.Instance, friends, Substitute.For<IOmniPollActionStore>());
+        OmnichannelRoutingWorker worker = new(registry, routing, _time, TimeSpan.FromSeconds(15), NullLogger.Instance, friends, Substitute.For<IChannelPollActionStore>());
         return (worker, friends, routing);
     }
 }

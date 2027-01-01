@@ -75,7 +75,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
     }
 
     /// <inheritdoc />
-    public async Task<DealStageUpsertResult> UpsertAsync(
+    public async Task<DealStageWriteResult> UpsertAsync(
         OrganizationId organizationId,
         DealActor actor,
         Guid stageId,
@@ -106,17 +106,17 @@ public sealed class PostgresDealStageStore : IDealStageStore
 
                     if (await DealSessionQueries.ReadPipelineAsync(session, organizationId, wanted, actor, ct).ConfigureAwait(false) is not { Archived: false } pipeline)
                     {
-                        return new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty);
+                        return new DealStageWriteResult(DealStageWriteStatus.NotFound, Guid.Empty);
                     }
 
                     if (!actor.MayChange(pipeline.OwnerMemberId))
                     {
-                        return new DealStageUpsertResult(DealStageWriteStatus.Forbidden, Guid.Empty);
+                        return new DealStageWriteResult(DealStageWriteStatus.Forbidden, Guid.Empty);
                     }
 
                     if (await CountActiveAsync(session, organizationId, pipeline.StageKey, ct).ConfigureAwait(false) >= DealRules.MaxActiveStages)
                     {
-                        return new DealStageUpsertResult(DealStageWriteStatus.LimitReached, Guid.Empty);
+                        return new DealStageWriteResult(DealStageWriteStatus.LimitReached, Guid.Empty);
                     }
 
                     id = Guid.CreateVersion7();
@@ -128,23 +128,23 @@ public sealed class PostgresDealStageStore : IDealStageStore
                 {
                     if (await GetLockedAsync(session, organizationId, stageId, ct).ConfigureAwait(false) is not { } current)
                     {
-                        return new DealStageUpsertResult(DealStageWriteStatus.NotFound, Guid.Empty);
+                        return new DealStageWriteResult(DealStageWriteStatus.NotFound, Guid.Empty);
                     }
 
                     if (!actor.MayChange(current.Owner))
                     {
-                        return new DealStageUpsertResult(DealStageWriteStatus.Forbidden, Guid.Empty);
+                        return new DealStageWriteResult(DealStageWriteStatus.Forbidden, Guid.Empty);
                     }
 
                     if (current.PipelineArchived)
                     {
-                        return new DealStageUpsertResult(DealStageWriteStatus.Invalid, Guid.Empty);
+                        return new DealStageWriteResult(DealStageWriteStatus.Invalid, Guid.Empty);
                     }
 
                     if (current.Stage.Name == name && current.Stage.ColorArgb == colorArgb)
                     {
                         await session.CommitAsync(ct).ConfigureAwait(false);
-                        return new DealStageUpsertResult(DealStageWriteStatus.Ok, stageId);
+                        return new DealStageWriteResult(DealStageWriteStatus.Ok, stageId);
                     }
 
                     using NpgsqlCommand update = DealSessionQueries.Command(session, DealStageSql.Update, organizationId.Value, stageId, name, (long)colorArgb, now);
@@ -153,11 +153,11 @@ public sealed class PostgresDealStageStore : IDealStageStore
 
                 await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit with { TargetId = id }, ct).ConfigureAwait(false);
                 await session.CommitAsync(ct).ConfigureAwait(false);
-                return new DealStageUpsertResult(DealStageWriteStatus.Ok, id);
+                return new DealStageWriteResult(DealStageWriteStatus.Ok, id);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
             {
-                return new DealStageUpsertResult(DealStageWriteStatus.NameConflict, Guid.Empty);
+                return new DealStageWriteResult(DealStageWriteStatus.NameConflict, Guid.Empty);
             }
         }
     }

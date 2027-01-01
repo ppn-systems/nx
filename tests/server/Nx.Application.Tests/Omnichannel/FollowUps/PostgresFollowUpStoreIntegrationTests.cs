@@ -50,7 +50,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _runtime;
     private PostgresOmnichannelTestStores? _seed;
     private PostgresInboundMessageStore? _inbound;
-    private PostgresInboxQueryStore? _query;
+    private PostgresInboxStore? _query;
     private PostgresDataSubjectErasureStore? _erasure;
     private PostgresFollowUpStore? _store;
 
@@ -77,7 +77,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
         _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
         _seed = new PostgresOmnichannelTestStores(_runtime);
         _inbound = new PostgresInboundMessageStore(_runtime, _time);
-        _query = new PostgresInboxQueryStore(_runtime);
+        _query = new PostgresInboxStore(_runtime);
         _erasure = new PostgresDataSubjectErasureStore(_runtime);
         _store = new PostgresFollowUpStore(_runtime);
     }
@@ -427,7 +427,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await this.CountAsync($"SELECT count(*) FROM omni_follow_up WHERE id = '{goes}' AND cancelled_at IS NOT NULL AND contact_id = '{kept.ContactId}'").ConfigureAwait(true));
 
         // The conversation rows show the due time of the survivor's open one.
-        IReadOnlyList<ConversationSummary> rows = await _query.GetRowsAsync(tenant.Id, new MemberId(member), [survivorConversation, sourceConversation]).ConfigureAwait(true);
+        IReadOnlyList<ConversationSummary> rows = await _query.ListConversationSummariesAsync(tenant.Id, new MemberId(member), [survivorConversation, sourceConversation]).ConfigureAwait(true);
         Assert.Equal([list.Open.DueAt, list.Open.DueAt], rows.Select(static r => r.FollowUpDueAt!.Value));
     }
 
@@ -465,7 +465,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
 
         Assert.Equal((deal, survivor), (Assert.Single(outcome.ChangedDeals!).Id, Assert.Single(outcome.ChangedDeals!).ContactId));
         Assert.Equal((followUp.Id, survivor), (outcome.OpenFollowUp!.Id, outcome.OpenFollowUp.ContactId));
-        ConversationSummary row = Assert.Single(await _query.GetRowsAsync(tenant.Id, new MemberId(member), [survivorConversation]).ConfigureAwait(true));
+        ConversationSummary row = Assert.Single(await _query.ListConversationSummariesAsync(tenant.Id, new MemberId(member), [survivorConversation]).ConfigureAwait(true));
         Assert.Equal((outcome.ChangedDeals![0].StageId, followUp.DueAt), (row.OpenDealStageId!.Value, row.FollowUpDueAt!.Value));
     }
 
@@ -510,7 +510,7 @@ public sealed class PostgresFollowUpStoreIntegrationTests : IAsyncLifetime
         Guid conversation = await this.SeedConversationAsync(tenant, "t").ConfigureAwait(true);
 
         async Task<DateTimeOffset?> DueAsync()
-            => Assert.Single(await _query!.GetRowsAsync(tenant.Id, new MemberId(member), [conversation]).ConfigureAwait(true)).FollowUpDueAt;
+            => Assert.Single(await _query!.ListConversationSummariesAsync(tenant.Id, new MemberId(member), [conversation]).ConfigureAwait(true)).FollowUpDueAt;
 
         Assert.Null(await DueAsync().ConfigureAwait(true));
         FollowUpRecord open = (await this.SetAsync(tenant, conversation, member, this.Now.AddHours(1)).ConfigureAwait(true)).Open!;

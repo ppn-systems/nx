@@ -40,7 +40,7 @@ internal sealed class ZaloCommandProcessor
     private readonly ZaloThreadCommandHandler _thread;
     private readonly ZaloFriendCommandHandler? _friend;
     private readonly ZaloHistoryCommandHandler _history;
-    private readonly ZaloPollCommandHandler? _poll;
+    private readonly ZaloPollReadCommandHandler? _poll;
     private readonly ZaloPollActionCommandHandler? _pollActions;
     private readonly ZaloProxyCheckCommandHandler _proxyCheck;
     private readonly TimeProvider _time;
@@ -50,7 +50,7 @@ internal sealed class ZaloCommandProcessor
     public ZaloCommandProcessor(
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
-        IMessageStateStore states,
+        IChannelMessageStateStore states,
         IZaloClientFactory clients,
         IZaloSessionApi api,
         SessionMaterialProtector protector,
@@ -64,7 +64,7 @@ internal sealed class ZaloCommandProcessor
         TimeSpan? callTimeout = null,
         ZaloProxyFactory? proxies = null,
         IEgressProxyStore? proxyAssignments = null,
-        ZaloPollCommandHandler? polls = null,
+        ZaloPollReadCommandHandler? polls = null,
         ZaloPollActionCommandHandler? pollActions = null,
         IChannelFriendInviteStore? invites = null)
     {
@@ -209,7 +209,7 @@ internal sealed class ZaloCommandProcessor
             ConnectorCommandKind.CancelLogin => _login.CancelAsync(command),
             ConnectorCommandKind.DisconnectAccount => _account.DisconnectAsync(command, ct),
             ConnectorCommandKind.ReconnectAccount => _account.ReconnectAsync(command, ct),
-            ConnectorCommandKind.Seen => _thread.SeenAsync(command, ct),
+            ConnectorCommandKind.Seen => _thread.MarkSeenAsync(command, ct),
             ConnectorCommandKind.Recall => _thread.RecallAsync(command, ct),
             ConnectorCommandKind.CheckProxy => _proxyCheck.RunAsync(command, ct),
             ConnectorCommandKind.LoadOlderHistory => _history.RunAsync(command, ct),

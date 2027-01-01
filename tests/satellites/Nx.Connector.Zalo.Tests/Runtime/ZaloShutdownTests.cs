@@ -51,7 +51,7 @@ public sealed class ZaloShutdownTests : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
     private readonly CommandStore _commands = new();
-    private readonly IMessageStateStore _states = Substitute.For<IMessageStateStore>();
+    private readonly IChannelMessageStateStore _states = Substitute.For<IChannelMessageStateStore>();
     private readonly IChannelAccountStore _accounts = Substitute.For<IChannelAccountStore>();
     private readonly IChannelFriendRequestStore _friends = Substitute.For<IChannelFriendRequestStore>();
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
@@ -268,13 +268,13 @@ public sealed class ZaloShutdownTests : IDisposable
             _ = swept.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, ct).ConfigureAwait(false);
         });
-        IZaloLeaseManager leases = Substitute.For<IZaloLeaseManager>();
+        IZaloUidLeases leases = Substitute.For<IZaloUidLeases>();
         using ZaloRuntimeRegistry registry = new(
             new ZaloRuntimeServices(_accounts, _protector, _clients, _api, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), _time, NullLogger.Instance),
             leases,
             10);
-        ZaloOutboundSender sender = new(
-            Substitute.For<IOutboundJobStore>(), Substitute.For<IMessageActionStore>(), _states, _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
+        ZaloOutboundDelivery sender = new(
+            Substitute.For<IOutboundJobStore>(), Substitute.For<IReactionJobStore>(), _states, _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         using ZaloConnectorSupervisor supervisor = new(
             _accounts, registered, listener, registry, _processor, sender, leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
         Task run = supervisor.RunAsync(_stop.Token);
@@ -346,7 +346,7 @@ public sealed class ZaloShutdownTests : IDisposable
     public async Task Markers_OfAPausedOrSessionlessAccount_KeepTheirLaterTime_WhenTheStopLands(bool paused, bool duringTheRelease)
     {
         IConversationMarkerPushStore pushes = Substitute.For<IConversationMarkerPushStore>();
-        ZaloMarkerAccountThrottle throttle = new();
+        ZaloAccountThrottle throttle = new();
         DateTimeOffset later = _time.GetUtcNow().AddMinutes(1);
         if (paused)
         {
@@ -448,7 +448,7 @@ public sealed class ZaloShutdownTests : IDisposable
     private ZaloConversationMarkerFlusher Flusher(IConversationMarkerPushStore pushes, IZaloMarkerApi api)
     {
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).Returns(TestData.Account(_organization, _account));
-        return new ZaloConversationMarkerFlusher(pushes, _accounts, _sessions, api, new ZaloMarkerAccountThrottle(), _time, TimeSpan.FromSeconds(30), NullLogger.Instance);
+        return new ZaloConversationMarkerFlusher(pushes, _accounts, _sessions, api, new ZaloAccountThrottle(), _time, TimeSpan.FromSeconds(30), NullLogger.Instance);
     }
 
     private ConversationMarkerPush Marker(ConversationMarkerKind kind, int minutes)
@@ -470,7 +470,7 @@ public sealed class ZaloShutdownTests : IDisposable
     private ZaloCommandProcessor Processor()
     {
         ZaloHistoryCommandHandler history = new(
-            _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloMarkerAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
+            _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
         return new ZaloCommandProcessor(
             _accounts, _commands, _states, _clients, _api, _protector, _runtimes, _time, NullLogger.Instance, history, _sessions, friends: _friends);
     }

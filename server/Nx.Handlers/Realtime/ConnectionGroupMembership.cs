@@ -14,7 +14,7 @@ using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;
 
-internal sealed class ConnectionGroupMembership : IRealtimeGroupManager
+internal sealed class ConnectionGroupMembership : IConnectionGroupMembership
 {
     private readonly IConnectionHub _hub;
     private readonly IConnectionGroupRegistry _groups;

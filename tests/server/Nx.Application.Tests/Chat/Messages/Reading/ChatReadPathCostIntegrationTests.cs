@@ -218,7 +218,7 @@ public sealed class ChatReadPathCostIntegrationTests : IAsyncLifetime
         public Task PublishReadReceiptAsync(OrganizationId organizationId, RoomId roomId, MemberId memberId, long lastReadSeq, CancellationToken ct = default) => Task.CompletedTask;
     }
 
-    private sealed class NullGroups : IRealtimeGroupManager
+    private sealed class NullGroups : IConnectionGroupMembership
     {
         public IRoomGroupWatch WatchMemberRooms(OrganizationId organizationId, MemberId memberId) => NoRoomGroupWatch.Instance;
 

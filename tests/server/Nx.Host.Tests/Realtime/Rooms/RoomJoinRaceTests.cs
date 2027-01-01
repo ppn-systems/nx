@@ -209,7 +209,7 @@ public sealed class RoomJoinRaceTests : IDisposable
     [InlineData("unit")]
     public async Task RemovedRightAfterBeingAdded_IsNotInTheRoomGroup(string path)
     {
-        IRealtimeGroupManager racing = Substitute.For<IRealtimeGroupManager>();
+        IConnectionGroupMembership racing = Substitute.For<IConnectionGroupMembership>();
         _ = racing.WatchMemberRooms(Arg.Any<OrganizationId>(), Arg.Any<MemberId>())
             .Returns(call => _groups.WatchMemberRooms(call.ArgAt<OrganizationId>(0), call.ArgAt<MemberId>(1)));
 
@@ -358,7 +358,7 @@ public sealed class RoomJoinRaceTests : IDisposable
     {
         RoomId room = this.SeedRoom(_owner, _member);
         List<IRoomGroupWatch> watches = [];
-        IRealtimeGroupManager groups = this.ForwardingGroups(watches);
+        IConnectionGroupMembership groups = this.ForwardingGroups(watches);
         _ = groups.JoinRoomGroupsAsync(default, default, default!, default)
             .ReturnsForAnyArgs(_ => fails ? Task.FromException(new InvalidOperationException("join failed")) : Task.CompletedTask);
 
@@ -397,7 +397,7 @@ public sealed class RoomJoinRaceTests : IDisposable
         using CancellationTokenSource request = new();
         List<(MemberId Member, RoomListChangeKind Kind)> heard = [];
         bool cancelAtJoin = false;
-        IRealtimeGroupManager groups = this.ForwardingGroups([]);
+        IConnectionGroupMembership groups = this.ForwardingGroups([]);
         _ = groups.RemoveMemberFromRoomGroupAsync(default, default, default, default)
             .ReturnsForAnyArgs(call => _groups.RemoveMemberFromRoomGroupAsync(
                 call.ArgAt<OrganizationId>(0), call.ArgAt<MemberId>(1), call.ArgAt<RoomId>(2), call.ArgAt<CancellationToken>(3)));
@@ -452,7 +452,7 @@ public sealed class RoomJoinRaceTests : IDisposable
 
     // A unit whose notifier, when asked to, cancels the request on the first removal it announces.
     private async Task<(OrganizationUnitService Service, Guid UnitId, RoomId RoomId)> SeedUnitAsync(
-        IRealtimeGroupManager groups,
+        IConnectionGroupMembership groups,
         CancellationTokenSource request,
         bool cancelOnRemoval,
         List<(MemberId Member, RoomListChangeKind Kind)>? heard = null)
@@ -477,9 +477,9 @@ public sealed class RoomJoinRaceTests : IDisposable
     }
 
     // The real watches behind a double whose joins and removals a test decides.
-    private IRealtimeGroupManager ForwardingGroups(List<IRoomGroupWatch> watches)
+    private IConnectionGroupMembership ForwardingGroups(List<IRoomGroupWatch> watches)
     {
-        IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
+        IConnectionGroupMembership groups = Substitute.For<IConnectionGroupMembership>();
         _ = groups.WatchMemberRooms(Arg.Any<OrganizationId>(), Arg.Any<MemberId>())
             .Returns(call =>
             {
@@ -515,7 +515,7 @@ public sealed class RoomJoinRaceTests : IDisposable
             : new ConnectionRoomBinder(_rooms, _groups).BindConnectionRoomsAsync(this.Context(_member));
     }
 
-    private RoomSyncService Sync(IRealtimeGroupManager? groups = null)
+    private RoomSyncService Sync(IConnectionGroupMembership? groups = null)
     {
         IRoomTimelineStore timeline = Substitute.For<IRoomTimelineStore>();
         _ = timeline.SyncRoomsAsync(Arg.Any<OrganizationId>(), Arg.Any<MemberId>(), Arg.Any<CancellationToken>())
@@ -530,7 +530,7 @@ public sealed class RoomJoinRaceTests : IDisposable
         return new RoomSyncService(_chat, timeline, _directory, groups ?? _groups, TimeProvider.System, _rooms);
     }
 
-    private RoomMembershipService Membership(IRealtimeGroupManager groups)
+    private RoomMembershipService Membership(IConnectionGroupMembership groups)
         => new(_chat, _chat, _directory, groups, Substitute.For<IChatRealtimeNotifier>(), TimeProvider.System);
 
     private async Task KickAsync(RoomId room)

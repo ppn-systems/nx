@@ -39,7 +39,7 @@ public sealed class MessengerLogExceptionTests
         IChannelAccountStore accounts = Substitute.For<IChannelAccountStore>();
         FakeTimeProvider time = new();
         RecordingLogger logger = new();
-        MessengerOutboundSender sender = new(Substitute.For<IOutboundJobStore>(), accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
+        MessengerOutboundDelivery sender = new(Substitute.For<IOutboundJobStore>(), accounts, Substitute.For<IMessengerGraphClient>(), TestData.Options(), time, NullLogger.Instance, TestData.MediaGate);
         MessengerConnectorSupervisor supervisor = new(
             registry,
             accounts,

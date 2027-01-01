@@ -227,7 +227,7 @@ internal static class PostgresHost
                 omniFriendRequestFactory: () => OmnichannelComposition.CreateFriendRequestService(
                     stores.Omnichannel,
                     new PostgresChannelFriendRequestStore(dataSource),
-                    new PostgresIdentityAuditWriter(dataSource),
+                    new PostgresAuditLogWriter(dataSource),
                     stores.Members,
                     options.FriendRequests,
                     TimeProvider.System,
@@ -237,7 +237,7 @@ internal static class PostgresHost
                     stores.Omnichannel,
                     new PostgresChannelFriendRequestStore(dataSource),
                     new PostgresChannelFriendInviteStore(dataSource),
-                    new PostgresIdentityAuditWriter(dataSource),
+                    new PostgresAuditLogWriter(dataSource),
                     stores.Members,
                     options.FriendAnswers,
                     TimeProvider.System,
@@ -250,7 +250,7 @@ internal static class PostgresHost
                 omniPollActionFactory: () => OmnichannelComposition.CreateChannelPollActionService(
                     stores.Omnichannel,
                     stores.Members,
-                    new PostgresIdentityAuditWriter(dataSource),
+                    new PostgresAuditLogWriter(dataSource),
                     options.ChannelPolls,
                     TimeProvider.System),
                 omniNotifiersCreated: created => omnichannelNotifiers = created,
@@ -261,7 +261,7 @@ internal static class PostgresHost
                     new PostgresCustomerBookStore(dataSource),
                     stores.InboxQuery,
                     stores.Members,
-                    new PostgresIdentityAuditWriter(dataSource),
+                    new PostgresAuditLogWriter(dataSource),
                     TimeProvider.System));
 
             openSessions.Inner = new OpenSessionConnections(runtime.ConnectionRegistry);

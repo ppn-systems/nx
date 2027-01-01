@@ -29,7 +29,7 @@ internal sealed class ZaloRecallMarker : IAsyncDisposable
 
     private static readonly TimeSpan[] s_retryDelays = [TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(2)];
 
-    private readonly IMessageStateStore _states;
+    private readonly IChannelMessageStateStore _states;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly CancellationTokenSource _stopping = new();
@@ -38,7 +38,7 @@ internal sealed class ZaloRecallMarker : IAsyncDisposable
     private readonly Dictionary<Recall, Task> _history = [];
     private bool _disposed;
 
-    public ZaloRecallMarker(IMessageStateStore states, TimeProvider time, ILogger logger)
+    public ZaloRecallMarker(IChannelMessageStateStore states, TimeProvider time, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(states);
         ArgumentNullException.ThrowIfNull(time);

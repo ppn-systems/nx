@@ -39,7 +39,7 @@ public sealed class ConversationHistoryService : IConversationHistoryService
     private const int MaxLimit = 100;
     private const int MaxGateEntries = 20_000;
 
-    private readonly IMessageStore _messages;
+    private readonly IChannelMessageStore _messages;
     private readonly IChannelAccountStore _accounts;
     private readonly IConnectorCommandStore _commands;
     private readonly CallerAccessGuard _guard;
@@ -49,7 +49,7 @@ public sealed class ConversationHistoryService : IConversationHistoryService
 
     /// <summary>Initializes a new <see cref="ConversationHistoryService"/>.</summary>
     public ConversationHistoryService(
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IChannelAccountStore accounts,
         IConnectorCommandStore commands,
         CallerAccessGuard guard,
@@ -76,7 +76,7 @@ public sealed class ConversationHistoryService : IConversationHistoryService
         int limit,
         CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return Empty(gate, ConversationHistoryLoadState.Unavailable);

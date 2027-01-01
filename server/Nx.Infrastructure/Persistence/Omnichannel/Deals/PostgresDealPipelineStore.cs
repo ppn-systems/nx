@@ -105,7 +105,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
     }
 
     /// <inheritdoc />
-    public async Task<DealPipelineUpsertResult> UpsertAsync(
+    public async Task<DealPipelineWriteResult> UpsertAsync(
         OrganizationId organizationId,
         DealActor actor,
         DealPipelineDraft draft,
@@ -190,7 +190,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
                         && members.SequenceEqual(await ReadMembersAsync(session, organizationId, id, ct).ConfigureAwait(false)))
                     {
                         await session.CommitAsync(ct).ConfigureAwait(false);
-                        return new DealPipelineUpsertResult(DealPipelineWriteStatus.Ok, id);
+                        return new DealPipelineWriteResult(DealPipelineWriteStatus.Ok, id);
                     }
 
                     // A new name is compared with those of its owner, which an erased owner's pipeline has no longer.
@@ -217,7 +217,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
 
                 await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit with { TargetId = id }, ct).ConfigureAwait(false);
                 await session.CommitAsync(ct).ConfigureAwait(false);
-                return new DealPipelineUpsertResult(DealPipelineWriteStatus.Ok, id);
+                return new DealPipelineWriteResult(DealPipelineWriteStatus.Ok, id);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.UniqueViolation)
             {
@@ -474,7 +474,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
         return DealPipelineWriteStatus.Ok;
     }
 
-    private static DealPipelineUpsertResult Refused(DealPipelineWriteStatus status) => new(status, Guid.Empty);
+    private static DealPipelineWriteResult Refused(DealPipelineWriteStatus status) => new(status, Guid.Empty);
 
     private static async Task<long> CountAsync(OrganizationDbSession session, string sql, object?[] parameters, CancellationToken ct)
     {

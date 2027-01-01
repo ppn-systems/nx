@@ -72,9 +72,9 @@ public sealed class OmnichannelCallerGateTests
         CallerAccessGuard caller = new(_identity, _store);
         RoutingAccessGuard routing = new(_identity);
 
-        Assert.Equal(expected, await ConversationAccess.GateAsync(_identity, context, Permission, default).ConfigureAwait(true));
-        Assert.Equal(expected, await caller.GateAsync(context, Permission, default).ConfigureAwait(true));
-        Assert.Equal(expected, await routing.GateAsync(context, Permission, default).ConfigureAwait(true));
+        Assert.Equal(expected, await OmnichannelAccess.RequirePermissionAsync(_identity, context, Permission, default).ConfigureAwait(true));
+        Assert.Equal(expected, await caller.RequirePermissionAsync(context, Permission, default).ConfigureAwait(true));
+        Assert.Equal(expected, await routing.RequirePermissionAsync(context, Permission, default).ConfigureAwait(true));
     }
 
     private Task SeedAsync(MemberId member, MemberStatus status)

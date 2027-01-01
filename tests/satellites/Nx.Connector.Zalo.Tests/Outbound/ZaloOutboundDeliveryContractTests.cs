@@ -46,8 +46,8 @@ public sealed class ZaloOutboundDeliveryContractTests : OutboundDeliveryContract
             _store = store;
             this.Sender = new ZaloMessageSender(
                 store,
-                Substitute.For<IMessageActionStore>(),
-                Substitute.For<IMessageStateStore>(),
+                Substitute.For<IReactionJobStore>(),
+                Substitute.For<IChannelMessageStateStore>(),
                 _accounts,
                 Substitute.For<IMediaObjectStore>(),
                 _sessions,

@@ -99,7 +99,7 @@ public static class Program
             using S3MediaBlobStore? blobsScope = blobs;
             // One gate for every file this process holds in memory, inbound and outbound.
             using SemaphoreSlim mediaConcurrency = new(mediaOptions?.Concurrency ?? 1);
-            MessengerOutboundSender sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, mediaConcurrency, pageTokens, new PostgresMediaObjectStore(dataSource), blobs);
+            MessengerOutboundDelivery sender = new(outboundJobs, accounts, graph, options, TimeProvider.System, logger, mediaConcurrency, pageTokens, new PostgresMediaObjectStore(dataSource), blobs);
             GuardedMediaDownloader? downloader = mediaOptions is null
                 ? null
                 : new GuardedMediaDownloader(mediaOptions.HostSuffixes, mediaOptions.MaxBytes, mediaOptions.DownloadTimeout, MediaSniffer.SniffContentType);

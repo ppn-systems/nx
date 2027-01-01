@@ -165,8 +165,8 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("ds-state").ConfigureAwait(true);
         PostgresDataSubjectStores ds = store.DataSubjects;
 
-        DataSubjectSubjectState state = await ds.State.GetMemberStateAsync(organization, member, s_now).ConfigureAwait(true);
-        DataSubjectSubjectState missing = await ds.State.GetMemberStateAsync(organization, MemberId.NewVersion7(), s_now).ConfigureAwait(true);
+        DataSubjectState state = await ds.State.GetMemberStateAsync(organization, member, s_now).ConfigureAwait(true);
+        DataSubjectState missing = await ds.State.GetMemberStateAsync(organization, MemberId.NewVersion7(), s_now).ConfigureAwait(true);
 
         Assert.True(state.Exists);
         Assert.False(state.Erased);

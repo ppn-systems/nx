@@ -124,7 +124,7 @@ public sealed class RoomInvitationAcceptServiceTests
             .ConfigureAwait(true);
         Assert.Equal(RoomInvitationCreateStatus.Created, status);
 
-        IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
+        IConnectionGroupMembership groups = Substitute.For<IConnectionGroupMembership>();
         _ = groups.AddMemberToRoomGroupAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromException(new InvalidOperationException("group down")));
         RoomInvitationService service = new(chat, chat, chat, Fixture.ActiveDirectory(), groups, new RecordingNotifier(), time);
 
@@ -199,7 +199,7 @@ public sealed class RoomInvitationAcceptServiceTests
 
         public required IRoomStore Rooms { get; init; }
 
-        public required IRealtimeGroupManager Groups { get; init; }
+        public required IConnectionGroupMembership Groups { get; init; }
 
         public required RecordingNotifier Notifier { get; init; }
 
@@ -237,7 +237,7 @@ public sealed class RoomInvitationAcceptServiceTests
         {
             ScriptedInvitationStore store = new(result);
             IRoomStore rooms = Substitute.For<IRoomStore>();
-            IRealtimeGroupManager groups = Substitute.For<IRealtimeGroupManager>();
+            IConnectionGroupMembership groups = Substitute.For<IConnectionGroupMembership>();
             RecordingNotifier notifier = new();
             RoomInvitationService service = new(
                 store,
@@ -256,7 +256,7 @@ public sealed class RoomInvitationAcceptServiceTests
             // The watch opened before the store write touches no group.
             Assert.All(
                 this.Groups.ReceivedCalls(),
-                call => Assert.Equal(nameof(IRealtimeGroupManager.WatchMemberRooms), call.GetMethodInfo().Name));
+                call => Assert.Equal(nameof(IConnectionGroupMembership.WatchMemberRooms), call.GetMethodInfo().Name));
             Assert.Empty(this.Rooms.ReceivedCalls());
         }
     }
@@ -282,11 +282,10 @@ public sealed class RoomInvitationAcceptServiceTests
             return this.Throw is not null ? Task.FromException<RoomInvitationAcceptResult>(this.Throw) : Task.FromResult(result);
         }
 
-        public Task<(bool Updated, RoomId RoomId, MemberId InviterId)> RespondRoomInvitationAsync(
+        public Task<(bool Updated, RoomId RoomId, MemberId InviterId)> DeclineRoomInvitationAsync(
             OrganizationId organizationId,
             RoomInvitationId invitationId,
             MemberId inviteeId,
-            bool accept,
             DateTimeOffset nowUtc,
             CancellationToken ct = default)
         {

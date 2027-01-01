@@ -40,11 +40,11 @@ public sealed class PostgresIdentityStores
     /// <summary>Gets the batched member role store.</summary>
     public PostgresMemberRoleBatchStore RoleBatch { get; }
 
-    /// <summary>Gets the identity audit reader.</summary>
-    public PostgresIdentityAuditReader Audit { get; }
+    /// <summary>Gets the audit log reader.</summary>
+    public PostgresAuditLogReader Audit { get; }
 
-    /// <summary>Gets the standalone identity audit writer.</summary>
-    public PostgresIdentityAuditWriter AuditWriter { get; }
+    /// <summary>Gets the standalone audit log writer.</summary>
+    public PostgresAuditLogWriter AuditWriter { get; }
 
     /// <summary>Gets the privacy-notice acknowledgement store.</summary>
     public PostgresPrivacyNoticeStore PrivacyNotices { get; }
@@ -67,8 +67,8 @@ public sealed class PostgresIdentityStores
         this.Sessions = new PostgresDeviceSessionStore(dataSource);
         this.Roles = new PostgresOrganizationRoleStore(dataSource);
         this.RoleBatch = new PostgresMemberRoleBatchStore(dataSource);
-        this.Audit = new PostgresIdentityAuditReader(dataSource);
-        this.AuditWriter = new PostgresIdentityAuditWriter(dataSource);
+        this.Audit = new PostgresAuditLogReader(dataSource);
+        this.AuditWriter = new PostgresAuditLogWriter(dataSource);
         this.PrivacyNotices = new PostgresPrivacyNoticeStore(dataSource);
         this.LocalDataKeyShares = new PostgresLocalDataKeyShareStore(dataSource);
         this.DataSubjects = new PostgresDataSubjectStores(dataSource);

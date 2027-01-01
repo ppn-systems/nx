@@ -80,7 +80,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             Proxies = x,
             Markers = new InMemoryConversationMarkerStore(x, x),
             GroupParticipants = new InMemoryGroupParticipantStore(x),
-            PollActions = new InMemoryOmniPollActionStore(x),
+            PollActions = new InMemoryChannelPollActionStore(x),
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
@@ -170,7 +170,7 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
                 new InMemoryOmnichannelStore()),
             omniTagFactory: notifiers => new TagService(
                 tagStore,
-                new InMemoryInboxQueryStore(_omniStore),
+                new InMemoryInboxStore(_omniStore),
                 _identityStore,
                 notifiers.Conversations,
                 notifiers.Catalogs,

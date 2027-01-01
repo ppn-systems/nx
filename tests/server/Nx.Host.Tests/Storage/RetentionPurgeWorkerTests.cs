@@ -46,7 +46,7 @@ public sealed class RetentionPurgeWorkerTests : IDisposable
     {
         RetentionOptions options = RetentionOptions.Parse(null, "15", null, null, null, null, null);
         using CancellationTokenSource cts = new();
-        Task run = this.Worker(options, inspector: new FakeStoredObjectInspector()).RunAsync(cts.Token);
+        Task run = this.Worker(options, inspector: new FakeStoredObjectClient()).RunAsync(cts.Token);
 
         // No pass before the first interval has elapsed.
         Assert.Equal(TimeSpan.FromMinutes(15), Assert.Single(_time.TimerPeriods));
@@ -65,7 +65,7 @@ public sealed class RetentionPurgeWorkerTests : IDisposable
     {
         RetentionOptions options = RetentionOptions.Parse("false", null, null, null, null, null, null);
 
-        await this.Worker(options, inspector: new FakeStoredObjectInspector()).RunAsync(CancellationToken.None).ConfigureAwait(true);
+        await this.Worker(options, inspector: new FakeStoredObjectClient()).RunAsync(CancellationToken.None).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromDays(1));
 
         Assert.Equal(0, this.PassCount());
@@ -111,7 +111,7 @@ public sealed class RetentionPurgeWorkerTests : IDisposable
         Assert.True(this.PassCount() >= expected);
     }
 
-    private RetentionPurgeWorker Worker(RetentionOptions options, Nx.Abstractions.Storage.IStoredObjectInspector? inspector)
+    private RetentionPurgeWorker Worker(RetentionOptions options, Nx.Abstractions.Storage.IStoredObjectClient? inspector)
         => new(
             new RetentionPurgeService(
                 _retention,

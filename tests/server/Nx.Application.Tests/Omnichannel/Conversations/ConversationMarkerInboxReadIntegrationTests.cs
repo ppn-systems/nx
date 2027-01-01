@@ -25,7 +25,7 @@ public sealed class ConversationMarkerInboxReadIntegrationTests : IAsyncLifetime
     private NpgsqlDataSource? _adminDataSource;
     private NpgsqlDataSource? _runtimeDataSource;
     private PostgresConversationStore? _conversations;
-    private PostgresInboxQueryStore? _inbox;
+    private PostgresInboxStore? _inbox;
 
     public async Task InitializeAsync()
     {
@@ -53,7 +53,7 @@ public sealed class ConversationMarkerInboxReadIntegrationTests : IAsyncLifetime
         };
         _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
         _conversations = new PostgresConversationStore(_runtimeDataSource);
-        _inbox = new PostgresInboxQueryStore(_runtimeDataSource);
+        _inbox = new PostgresInboxStore(_runtimeDataSource);
     }
 
     public async Task DisposeAsync()
@@ -132,7 +132,7 @@ public sealed class ConversationMarkerInboxReadIntegrationTests : IAsyncLifetime
         Guid plain = await this.SeedConversationAsync(tenant).ConfigureAwait(true);
         await this.SetMarkerAsync(tenant, pinned, pinned: true, mutedUntil: null, manualUnread: false).ConfigureAwait(true);
 
-        IReadOnlyList<ConversationSummary> rows = await _inbox!.GetRowsAsync(tenant.Id, MemberId.Empty, [pinned, plain]).ConfigureAwait(true);
+        IReadOnlyList<ConversationSummary> rows = await _inbox!.ListConversationSummariesAsync(tenant.Id, MemberId.Empty, [pinned, plain]).ConfigureAwait(true);
 
         Assert.Equal(2, rows.Count);
         Assert.True(rows.Single(r => r.Conversation.Id == pinned).Marker.Pinned);
@@ -154,7 +154,7 @@ public sealed class ConversationMarkerInboxReadIntegrationTests : IAsyncLifetime
         Assert.False(only.Marker.Pinned);
         Assert.Null(only.Marker.MutedUntil);
         Assert.Null(await _conversations.GetConversationSummaryAsync(b.Id, b.Member, inA).ConfigureAwait(true));
-        Assert.Empty(await _inbox!.GetRowsAsync(b.Id, MemberId.Empty, [inA]).ConfigureAwait(true));
+        Assert.Empty(await _inbox!.ListConversationSummariesAsync(b.Id, MemberId.Empty, [inA]).ConfigureAwait(true));
     }
 
     [Fact]

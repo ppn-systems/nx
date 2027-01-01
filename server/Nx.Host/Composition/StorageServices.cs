@@ -10,8 +10,8 @@ namespace Nx.Host.Composition;
 /// <summary>Holds the storage collaborators composed for the production host.</summary>
 internal sealed record StorageServices
 {
-    /// <summary>Gets the optional stored-object inspector.</summary>
-    public IStoredObjectInspector? Inspector { get; init; }
+    /// <summary>Gets the optional stored-object client.</summary>
+    public IStoredObjectClient? Inspector { get; init; }
 
     /// <summary>Gets the storage service (fail-closed when no signer is available).</summary>
     public required IStorageService Service { get; init; }

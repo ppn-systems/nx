@@ -52,7 +52,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         IInboundMessageStore inboundMessages,
         IMediaObjectStore media,
         IConversationStore conversations,
-        IMessageStore messages,
+        IChannelMessageStore messages,
         IPostgresNotificationListener listener,
         IConversationRealtimeNotifier realtime,
         IContactRealtimeNotifier contacts,
@@ -61,7 +61,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         TimeSpan sweepInterval,
         ILogger logger,
         IRoutingService routing,
-        IInboxQueryStore inbox)
+        IInboxStore inbox)
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(inboundEvents);

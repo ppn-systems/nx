@@ -31,7 +31,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
 {
     private readonly IOrganizationUnitStore _store;
     private readonly IChatRealtimeNotifier _notifier;
-    private readonly IRealtimeGroupManager _groups;
+    private readonly IConnectionGroupMembership _groups;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private readonly IRoomStore _rooms;
@@ -40,7 +40,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
     public OrganizationUnitService(
         IOrganizationUnitStore store,
         IChatRealtimeNotifier notifier,
-        IRealtimeGroupManager groups,
+        IConnectionGroupMembership groups,
         TimeProvider time,
         ILogger logger,
         IRoomStore rooms)

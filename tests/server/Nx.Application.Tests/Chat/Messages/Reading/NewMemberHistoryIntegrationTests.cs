@@ -203,7 +203,7 @@ public sealed class NewMemberHistoryIntegrationTests : IAsyncLifetime
                     _db.Rooms,
                     _db.RoomAccess,
                     _db.Identity.Members,
-                    Substitute.For<IRealtimeGroupManager>(),
+                    Substitute.For<IConnectionGroupMembership>(),
                     Substitute.For<IChatRealtimeNotifier>(),
                     new FakeTimeProvider(_db.Now));
                 Assert.Equal(OpStatus.Ok, await invitations.RespondRoomInvitationAsync(_db.Context(s.Organization, s.Newcomer), new RoomInvitationId(invitation), accept: true).ConfigureAwait(false));
@@ -221,7 +221,7 @@ public sealed class NewMemberHistoryIntegrationTests : IAsyncLifetime
             _db.Rooms,
             access,
             _db.Identity.Members,
-            Substitute.For<IRealtimeGroupManager>(),
+            Substitute.For<IConnectionGroupMembership>(),
             Substitute.For<IChatRealtimeNotifier>(),
             new FakeTimeProvider(_db.Now));
 

@@ -55,14 +55,13 @@ public interface IRoomInvitationStore
         CancellationToken ct = default);
 
     /// <summary>
-    /// Accepts or declines a pending group or channel invitation addressed to <paramref name="inviteeId"/>.
-    /// Use <see cref="AcceptRoomInvitationAsync"/> to accept; this method does not join the room and exists for declining.
+    /// Declines a pending group or channel invitation addressed to <paramref name="inviteeId"/>.
+    /// Use <see cref="AcceptRoomInvitationAsync"/> to accept and join the room.
     /// </summary>
-    Task<(bool Updated, RoomId RoomId, MemberId InviterId)> RespondRoomInvitationAsync(
+    Task<(bool Updated, RoomId RoomId, MemberId InviterId)> DeclineRoomInvitationAsync(
         OrganizationId organizationId,
         RoomInvitationId invitationId,
         MemberId inviteeId,
-        bool accept,
         DateTimeOffset nowUtc,
         CancellationToken ct = default);
 

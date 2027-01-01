@@ -235,7 +235,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
         => new(
             new PostgresRetentionStore(_runtime!),
             new PostgresStorageObjectStore(_runtime!),
-            new FakeStoredObjectInspector(),
+            new FakeStoredObjectClient(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _time,
             RetentionFailureLogger.Instance);

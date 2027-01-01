@@ -62,7 +62,7 @@ public sealed class OutboundJobLedger
     /// account is paused until <paramref name="retryAt"/>, or by the delivery policy when the provider named no time. The job
     /// waits for the end of the pause without using an attempt, or fails with <paramref name="reason"/> when that end lies past
     /// <see cref="OutboundDeliveryPolicy.ThrottleLimit"/>. The delivery loop holds the account's other send jobs to the same
-    /// limit until <see cref="ProviderAnswered"/> or a completed job ends the streak.
+    /// limit until <see cref="EndRefusalStreak"/> or a completed job ends the streak.
     /// </summary>
     public async Task RefuseUntilAsync(OrganizationId organizationId, OutboundJobRecord job, string reason, DateTimeOffset? retryAt, CancellationToken stop)
     {
@@ -90,7 +90,7 @@ public sealed class OutboundJobLedger
     /// Records that the provider gave the account a definite answer other than a refusal, so the next refusal is the first of a
     /// new streak. An unknown outcome is not such an answer.
     /// </summary>
-    public void ProviderAnswered(Guid channelAccountId) => _ = _pauses.TryRemove(channelAccountId, out _);
+    public void EndRefusalStreak(Guid channelAccountId) => _ = _pauses.TryRemove(channelAccountId, out _);
 
     /// <summary>Whether the provider refused the account and the time to try again has not come.</summary>
     internal bool IsPaused(Guid channelAccountId)
@@ -153,7 +153,7 @@ public sealed class OutboundJobLedger
     {
         ArgumentNullException.ThrowIfNull(job);
         // The provider takes calls again, so the next refusal starts from the shortest pause.
-        this.ProviderAnswered(job.ChannelAccountId);
+        this.EndRefusalStreak(job.ChannelAccountId);
         await this.RecordAsync(ct => _jobs.CompleteOutboundJobAsync(organizationId, job.Id, providerMessageId, clientMessageId, ct), stop).ConfigureAwait(false);
         _logger.Finished(job.Id, "sent");
     }
