@@ -26,12 +26,11 @@ internal static class RoutingServiceComposer
         IConversationRealtimeNotifier? conversations = null)
     {
         ILogger<RoutingService> logger = NullLogger<RoutingService>.Instance;
-        RoutingAccessGuard guard = new(members);
         RoutingEventPublisher events = new(store, conversations ?? realtime, realtime, logger);
 
         RoutingEngine engine = new(store, routing, routing, routing, routing, members, presence, events, logger);
-        RoutingSettingsService settings = new(store, routing, members, guard, events);
-        AgentAvailabilityService availability = new(store, routing, routing, members, presence, engine, guard, events, time);
+        RoutingSettingsService settings = new(store, routing, members, events);
+        AgentAvailabilityService availability = new(store, routing, routing, members, presence, engine, events, time);
 
         return new RoutingService(settings, availability, engine);
     }

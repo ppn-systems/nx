@@ -8,6 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Storage;
+using Nx.Application.Access;
 using Nx.Application.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
@@ -228,7 +229,7 @@ public sealed class StorageService : IStorageService
         // RequireRoomMemberAsync below, so the standalone read runs only when that guard would not read.
         if (!roomScoped || command.RoomId is null || command.RoomId.Value.IsEmpty)
         {
-            MemberRecord? caller = await OrganizationMemberValidator
+            MemberRecord? caller = await CallerAccess
                 .GetActiveCallerAsync(_memberDirectory, context, ct)
                 .ConfigureAwait(false);
             if (caller is null)

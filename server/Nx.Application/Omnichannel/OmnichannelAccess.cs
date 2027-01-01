@@ -7,39 +7,17 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
-using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
-using Nx.Application.Chat;
 using Nx.Application.Omnichannel.Inbox;
-using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Application.Omnichannel;
 
-/// <summary>The one permission check of a caller, shared by the routing and caller access guards and the contact, tag and quick-reply services.</summary>
+/// <summary>The one rule of which contacts and conversations a caller sees, shared by the omnichannel services.</summary>
 internal static class OmnichannelAccess
 {
-    /// <summary>Requires an active caller holding <paramref name="permission"/>.</summary>
-    public static async Task<OpStatus> RequirePermissionAsync(
-        IMemberDirectoryReader members,
-        RequestContext context,
-        string permission,
-        CancellationToken ct)
-    {
-        MemberRecord? caller = await OrganizationMemberValidator
-            .GetActiveCallerAsync(members, context, ct)
-            .ConfigureAwait(false);
-        if (caller is null)
-        {
-            return OpStatus.Unauthorized;
-        }
-
-        return context.Permissions.HasPermission(permission) ? OpStatus.Ok : OpStatus.Forbidden;
-    }
-
     /// <summary>
     /// The one rule of who sees a contact. Assigners see every contact; others need visibility of one of its conversations,
     /// and a contact without any conversation is seen by the member who added it. <c>ContactVisibilitySqlColumns</c> is the same

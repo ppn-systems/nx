@@ -8,6 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identity.Roles;
@@ -42,7 +43,7 @@ public sealed class CustomerListService : ICustomerListService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerListResult(gate, null);
@@ -65,7 +66,7 @@ public sealed class CustomerListService : ICustomerListService
     /// <inheritdoc />
     public async Task<CustomerTotalsResult> CountAsync(RequestContext context, bool mine, long endOfDayAtUnixMs, Guid pipelineId, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerTotalsResult(gate, null);
@@ -85,7 +86,7 @@ public sealed class CustomerListService : ICustomerListService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerListResult(gate, null);

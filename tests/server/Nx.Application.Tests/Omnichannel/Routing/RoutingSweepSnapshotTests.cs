@@ -197,7 +197,7 @@ public sealed class RoutingSweepSnapshotTests
             RoutingEventPublisher events = new(this.Store, realtime, realtime, logger);
             this.Conversations = new CountingConversations(this.Store);
             this.Engine = new RoutingEngine(this.Conversations, this.Settings, this.Availability, this.Routing, this.Routing, this.Members, this.Presence, events, logger);
-            this.Service = new AgentAvailabilityService(this.Store, this.Settings, this.Availability, this.Members, this.Presence, this.Engine, new RoutingAccessGuard(this.Members), events);
+            this.Service = new AgentAvailabilityService(this.Store, this.Settings, this.Availability, this.Members, this.Presence, this.Engine, events);
         }
 
         public static RequestContext AdminCtx

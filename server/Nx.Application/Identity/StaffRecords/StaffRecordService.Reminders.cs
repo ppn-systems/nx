@@ -22,7 +22,7 @@ public sealed partial class StaffRecordService
         RequestContext context,
         CancellationToken ct = default)
     {
-        if (!MayRead(context))
+        if (!StaffRecordAccess.MayRead(context))
         {
             return (OpStatus.Forbidden, default, null);
         }
@@ -38,7 +38,7 @@ public sealed partial class StaffRecordService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(query);
-        if (!MayRead(context))
+        if (!StaffRecordAccess.MayRead(context))
         {
             return StaffReminderListOutcome.Refused(OpStatus.Forbidden);
         }
@@ -82,7 +82,7 @@ public sealed partial class StaffRecordService
         bool hidden,
         CancellationToken ct = default)
     {
-        if (!MayManage(context))
+        if (!StaffRecordAccess.MayManage(context))
         {
             return OpStatus.Forbidden;
         }
@@ -142,7 +142,7 @@ public sealed partial class StaffRecordService
 
     // A term that is over is hidden only by whoever may delete the record.
     private static bool MayHide(RequestContext context, StaffReminderKind kind)
-        => MayManage(context) && (kind != StaffReminderKind.Retention || context.Permissions.IsOrganizationAdminOrOwner);
+        => StaffRecordAccess.MayManage(context) && (kind != StaffReminderKind.Retention || context.Permissions.IsOrganizationAdminOrOwner);
 
     private static string ReminderName(StaffReminderKind kind)
         => kind switch

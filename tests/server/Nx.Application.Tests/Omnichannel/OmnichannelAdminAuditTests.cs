@@ -236,11 +236,10 @@ public sealed class OmnichannelAdminAuditTests
     {
         await this.SeedMembersAsync().ConfigureAwait(false);
         InMemoryRoutingStore routing = new(_store, _time, _identity);
-        RoutingAccessGuard guard = new(_identity);
         NoPresence presence = new();
         RoutingEventPublisher events = new(_store, _realtime, _realtime, NullLogger<RoutingService>.Instance);
         RoutingEngine engine = new(_store, routing, routing, routing, routing, _identity, presence, events, NullLogger<RoutingService>.Instance);
-        return new AgentAvailabilityService(_store, routing, routing, _identity, presence, engine, guard, events, _time);
+        return new AgentAvailabilityService(_store, routing, routing, _identity, presence, engine, events, _time);
     }
 
     private async Task SeedMembersAsync()

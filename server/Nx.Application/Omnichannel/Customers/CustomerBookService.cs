@@ -12,6 +12,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Application.Access;
 using Nx.Application.Omnichannel.Inbox;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Customers;
@@ -62,7 +63,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerBookResult(gate, null, null);
@@ -95,7 +96,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     /// <inheritdoc />
     public async Task<CustomerDetailsResult> GetDetailsAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerDetailsResult(gate, null);
@@ -128,7 +129,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerDetailsResult(gate, null);
@@ -170,7 +171,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerCreateResult(gate, Guid.Empty);

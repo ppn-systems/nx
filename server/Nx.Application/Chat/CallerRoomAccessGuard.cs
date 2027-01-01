@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Rooms;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
@@ -46,7 +47,7 @@ internal static class CallerRoomAccessGuard
             return (OpStatus.Unauthorized, null);
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(memberDirectory, context, ct)
             .ConfigureAwait(false);
         return caller is null ? (OpStatus.Forbidden, null) : (OpStatus.Ok, caller);

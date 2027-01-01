@@ -4,38 +4,19 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Identity.Members;
 
 namespace Nx.Application.Chat;
 
 /// <summary>
-/// Shared organization-scoped member status validation helper eliminating N+1 loop duplication across chat services.
+/// Validates the members a command names as targets, reading their statuses once for the whole list.
 /// </summary>
 internal static class OrganizationMemberValidator
 {
-    public static async Task<MemberRecord?> GetActiveCallerAsync(
-        IMemberDirectoryReader memberDirectory,
-        RequestContext context,
-        CancellationToken ct)
-    {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
-        {
-            return null;
-        }
-
-        MemberRecord? member = await memberDirectory
-            .GetMemberAsync(context.OrganizationId, context.MemberId, ct)
-            .ConfigureAwait(false);
-
-        return member is not null && member.Status == MemberStatus.Active ? member : null;
-    }
-
     public static async Task<(OpStatus Status, List<MemberId> ActiveMemberIds)> ValidateTargetMembersAsync(
         IMemberDirectoryReader memberDirectory,
         OrganizationId organizationId,

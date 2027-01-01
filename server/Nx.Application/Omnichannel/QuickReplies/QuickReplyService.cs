@@ -13,6 +13,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Storage;
+using Nx.Application.Access;
 using Nx.Application.Omnichannel.Tags;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -76,7 +77,7 @@ public sealed class QuickReplyService : IQuickReplyService
     /// <inheritdoc />
     public async Task<QuickReplyListResult> ListAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new QuickReplyListResult(gate, []);
@@ -101,7 +102,7 @@ public sealed class QuickReplyService : IQuickReplyService
         string permission = command.Scope == QuickReplyScope.Organization
             ? Permissions.OmnichannelQuickReplyManage
             : Permissions.OmnichannelConversationHandle;
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, permission, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, permission, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new QuickReplyUpsertOutcome(gate, Guid.Empty);
@@ -189,8 +190,8 @@ public sealed class QuickReplyService : IQuickReplyService
     {
         bool manage = context.Permissions.HasPermission(Permissions.OmnichannelQuickReplyManage);
         bool handle = context.Permissions.HasPermission(Permissions.OmnichannelConversationHandle);
-        OpStatus gate = await OmnichannelAccess
-            .RequirePermissionAsync(_members, context, manage ? Permissions.OmnichannelQuickReplyManage : Permissions.OmnichannelConversationHandle, ct)
+        OpStatus gate = await CallerAccess
+            .RequireActivePermissionAsync(_members, context, manage ? Permissions.OmnichannelQuickReplyManage : Permissions.OmnichannelConversationHandle, ct)
             .ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {

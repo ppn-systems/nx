@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
@@ -63,7 +64,7 @@ public sealed class CallerAccessGuard
 
     /// <summary>Checks that the caller is an active member holding <paramref name="permission"/>.</summary>
     public Task<OpStatus> RequirePermissionAsync(RequestContext context, string permission, CancellationToken ct)
-        => OmnichannelAccess.RequirePermissionAsync(_memberDirectory, context, permission, ct);
+        => CallerAccess.RequireActivePermissionAsync(_memberDirectory, context, permission, ct);
 
     /// <summary>
     /// The conversation when it exists and the caller may see it under the routing visibility policy, otherwise

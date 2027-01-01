@@ -10,6 +10,7 @@ using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Routing;
+using Nx.Application.Access;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -33,7 +34,6 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
     private readonly IMemberDirectoryReader _members;
     private readonly IAgentPresence _presence;
     private readonly IRoutingEngine _engine;
-    private readonly RoutingAccessGuard _guard;
     private readonly RoutingEventPublisher _events;
 
     private readonly TimeProvider _time;
@@ -46,7 +46,6 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
         IMemberDirectoryReader members,
         IAgentPresence presence,
         IRoutingEngine engine,
-        RoutingAccessGuard guard,
         RoutingEventPublisher events,
         TimeProvider? time = null)
     {
@@ -56,7 +55,6 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(presence);
         ArgumentNullException.ThrowIfNull(engine);
-        ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(events);
 
         _accounts = accounts;
@@ -65,7 +63,6 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
         _members = members;
         _presence = presence;
         _engine = engine;
-        _guard = guard;
         _events = events;
         _time = time ?? TimeProvider.System;
     }
@@ -73,7 +70,7 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
     /// <inheritdoc />
     public async Task<AgentAvailabilityResult> ListAvailabilityAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new AgentAvailabilityResult(gate, []);
@@ -129,7 +126,7 @@ public sealed class AgentAvailabilityService : IAgentAvailabilityService
         AgentAvailability availability,
         CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;

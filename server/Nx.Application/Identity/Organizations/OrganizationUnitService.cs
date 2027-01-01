@@ -12,6 +12,7 @@ using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.OrganizationUnits;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Access;
 using Nx.Application.Chat.Rooms;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat.Rooms;
@@ -63,7 +64,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
     /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyList<OrganizationUnitRecord> Units)> ListUnitsAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, []);
@@ -81,7 +82,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         string? name,
         CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, Guid.Empty, RoomId.Empty);
@@ -136,7 +137,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
     /// <inheritdoc />
     public async Task<OpStatus> DeleteUnitAsync(RequestContext context, Guid unitId, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -183,7 +184,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         Guid unitId,
         CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, []);
@@ -208,7 +209,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         ArgumentNullException.ThrowIfNull(addMemberIds);
         ArgumentNullException.ThrowIfNull(removeMemberIds);
 
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, 0, 0);
@@ -329,16 +330,6 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                 watch.Dispose();
             }
         }
-    }
-
-    private static OpStatus Guard(RequestContext context)
-    {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
-        {
-            return OpStatus.Unauthorized;
-        }
-
-        return context.Permissions.HasPermission(Permissions.OrganizationUnitManage) ? OpStatus.Ok : OpStatus.Forbidden;
     }
 
     private async Task<bool> LeaveIfRemovedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId)

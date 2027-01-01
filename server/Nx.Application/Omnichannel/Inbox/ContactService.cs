@@ -13,6 +13,7 @@ using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Application.Access;
 using Nx.Application.Omnichannel.Deals;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -82,7 +83,7 @@ public sealed class ContactService : IContactService
     /// <inheritdoc />
     public async Task<ContactResult> GetContactAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ContactResult(gate, null);
@@ -126,7 +127,7 @@ public sealed class ContactService : IContactService
         string phone,
         CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -177,7 +178,7 @@ public sealed class ContactService : IContactService
         IReadOnlyList<Guid> sourceContactIds,
         CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;

@@ -257,7 +257,6 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
         ILogger<RoutingService> logger = loggerFactory.CreateLogger<RoutingService>();
-        RoutingAccessGuard guard = new(members);
         RoutingEventPublisher events = new(stores.Conversations, realtime, routingRealtime, logger);
 
         RoutingEngine engine = new(
@@ -270,7 +269,7 @@ internal static class OmnichannelComposition
             presence,
             events,
             logger);
-        RoutingSettingsService settings = new(stores.Accounts, routing.Settings, members, guard, events);
+        RoutingSettingsService settings = new(stores.Accounts, routing.Settings, members, events);
         AgentAvailabilityService availability = new(
             stores.Accounts,
             routing.Settings,
@@ -278,7 +277,6 @@ internal static class OmnichannelComposition
             members,
             presence,
             engine,
-            guard,
             events);
         return new RoutingService(settings, availability, engine);
     }
