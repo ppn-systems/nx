@@ -36,7 +36,7 @@ using Xunit;
 namespace Nx.Application.Tests.Chat.Rooms;
 
 /// <summary>Pins <see cref="CallerRoomAccessGuard.RequireRoomActorAsync"/> and the moderation paths built on it.</summary>
-public sealed class RoomActorGuardTests
+public sealed class CallerRoomAccessGuardTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
@@ -46,7 +46,7 @@ public sealed class RoomActorGuardTests
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private bool _organizationSeeded;
 
-    public RoomActorGuardTests()
+    public CallerRoomAccessGuardTests()
     {
         _chat = new InMemoryChatStore(_time, _identity);
         _moderation = new RoomModerationService(_chat, _chat, _chat, _realtime, _realtime, _time, new InMemoryStorageObjectStore());

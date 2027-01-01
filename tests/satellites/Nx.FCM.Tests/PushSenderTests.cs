@@ -21,7 +21,7 @@ using Xunit;
 
 namespace Nx.FCM.Tests;
 
-public sealed class ProviderTests
+public sealed class PushSenderTests
 {
     private static readonly string[] s_dataKeys = ["v", "kind", "organization", "room", "seq", "reason"];
     private static readonly string[] s_messageKeys = ["token", "notification", "data", "android"];

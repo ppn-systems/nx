@@ -34,7 +34,7 @@ namespace Nx.UI.Tests.Rooms.Search;
 
 /// <summary>The line of a search that did not work, in the sidebar and in the room's pane.</summary>
 [Collection("Headless")]
-public sealed class HeadlessSearchFailedTests
+public sealed class SearchFailedHeadlessTests
 {
     private static readonly Guid s_room = Guid.Parse("01930000-0000-7000-8000-00000000f5a1");
 

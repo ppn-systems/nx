@@ -21,7 +21,7 @@ namespace Nx.UI.Tests.Rooms.Search;
 
 /// <summary>Headless end-to-end tests of the in-chat / all-chats search pane.</summary>
 [Collection("Headless")]
-public sealed class HeadlessChatSearchFlowTests
+public sealed class ChatSearchFlowHeadlessTests
 {
     [Fact]
     public async Task SearchPane_TypeUnaccentedQuery_ShowsAccentedHit_AndClickJumpsAndHighlights()

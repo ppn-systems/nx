@@ -33,7 +33,7 @@ using Xunit;
 
 namespace Nx.Application.Tests.Identity;
 
-public sealed class IdentityGuardsServiceTests
+public sealed class MemberRoleAndSessionGuardTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 

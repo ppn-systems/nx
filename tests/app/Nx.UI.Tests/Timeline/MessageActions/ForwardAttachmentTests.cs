@@ -32,7 +32,7 @@ namespace Nx.UI.Tests.Timeline.MessageActions;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles hold no unmanaged resources; the view model is disposed via await using.")]
-public sealed class ForwardAttachmentViewModelTests
+public sealed class ForwardAttachmentTests
 {
     private static readonly Guid s_roomA = Guid.Parse("01930000-0000-7000-8000-00000000e001");
     private static readonly Guid s_roomB = Guid.Parse("01930000-0000-7000-8000-00000000e002");

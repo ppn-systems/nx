@@ -38,7 +38,7 @@ namespace Nx.UI.Tests.Rooms.Search;
 
 /// <summary>The filters of search in chat, through the real details pane.</summary>
 [Collection("Headless")]
-public sealed class HeadlessChatSearchFilterTests
+public sealed class ChatSearchFilterHeadlessTests
 {
     [Theory]
     [InlineData(false)]

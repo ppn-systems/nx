@@ -24,7 +24,7 @@ namespace Nx.UI.Tests.Rooms.Search;
 
 /// <summary>Search is offered only where the server can answer it: not in oversee mode, not in customer messages.</summary>
 [Collection("Headless")]
-public sealed class HeadlessSearchOfferedTests
+public sealed class SearchOfferedHeadlessTests
 {
     [Theory]
     [InlineData(false)]

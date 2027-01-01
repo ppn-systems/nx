@@ -29,7 +29,7 @@ namespace Nx.UI.Tests.Contacts;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "The shell and the fake session are disposed via await using.")]
-public sealed class HeadlessStrangerBannerViewTests
+public sealed class StrangerBannerViewHeadlessTests
 {
     [Theory]
     [InlineData(ConversationKind.PrivateChannel)]

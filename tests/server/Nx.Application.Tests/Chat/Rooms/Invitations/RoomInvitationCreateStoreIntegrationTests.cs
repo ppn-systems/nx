@@ -16,7 +16,7 @@ namespace Nx.Application.Tests.Chat.Rooms.Invitations;
 
 /// <summary>What the invitation store writes and refuses.</summary>
 [Trait("Category", "Integration")]
-public sealed class PostgresRoomInvitationCreateStoreTests : IAsyncLifetime
+public sealed class RoomInvitationCreateStoreIntegrationTests : IAsyncLifetime
 {
     private SendPathHarness _db = null!;
 

@@ -36,7 +36,7 @@ using Xunit;
 namespace Nx.Application.Tests.Chat;
 
 /// <summary>DB-free tests of the read-only audited oversee path: gating, scope, audit rows, tombstones, isolation and inertness.</summary>
-public sealed class ChatOverseeServiceTests
+public sealed class RoomOverseeServiceTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 17, 12, 0, 0, TimeSpan.Zero));
     private readonly InMemoryIdentityStore _identity = new();
@@ -46,7 +46,7 @@ public sealed class ChatOverseeServiceTests
     private readonly OrganizationId _organization = OrganizationId.NewVersion7();
     private readonly Dictionary<RoomId, OrganizationId> _roomOrganizations = [];
 
-    public ChatOverseeServiceTests()
+    public RoomOverseeServiceTests()
     {
         _chat = new InMemoryChatStore(_time, _identity);
         _service = ChatTestServicesFactory.Create(_chat, _identity, _realtime, _time);

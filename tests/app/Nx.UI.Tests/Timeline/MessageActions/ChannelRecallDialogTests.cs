@@ -22,7 +22,7 @@ namespace Nx.UI.Tests.Timeline.MessageActions;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "NSubstitute doubles hold no unmanaged resources.")]
-public sealed class ChannelRecallDialogViewModelTests
+public sealed class ChannelRecallDialogTests
 {
     private static readonly Guid s_zalo = Guid.Parse("01930000-0000-7000-8000-00000000d001");
     private static readonly Guid s_internal = Guid.Parse("01930000-0000-7000-8000-00000000d002");

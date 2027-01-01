@@ -22,7 +22,7 @@ using Xunit;
 namespace Nx.UI.Tests.Timeline;
 
 [Collection("Headless")]
-public sealed class HeadlessTypingLabelViewTests
+public sealed class TypingLabelViewHeadlessTests
 {
     [Fact]
     public async Task ConversationTimelineView_ShowsTypingLabel_WhenPeerTypes_AndHidesItAfterStop()

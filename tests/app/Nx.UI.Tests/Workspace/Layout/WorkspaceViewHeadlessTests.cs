@@ -29,7 +29,7 @@ using Xunit;
 namespace Nx.UI.Tests.Workspace.Layout;
 
 [Collection("Headless")]
-public sealed class HeadlessWorkspaceViewTests
+public sealed class WorkspaceViewHeadlessTests
 {
     private static readonly DateTimeOffset s_now = new(2026, 12, 17, 13, 30, 0, TimeSpan.Zero);
 

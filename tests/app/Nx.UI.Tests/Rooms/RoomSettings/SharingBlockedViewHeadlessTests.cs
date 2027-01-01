@@ -47,7 +47,7 @@ namespace Nx.UI.Tests.Rooms.RoomSettings;
     "Reliability",
     "CA2000:Dispose objects before losing scope",
     Justification = "The shell and the fake session are disposed via await using.")]
-public sealed class HeadlessSharingBlockedViewTests
+public sealed class SharingBlockedViewHeadlessTests
 {
     [Fact]
     public async Task ConversationTimelineView_ProtectedRoom_HidesShareCopyDownloadAndShowsBanner()

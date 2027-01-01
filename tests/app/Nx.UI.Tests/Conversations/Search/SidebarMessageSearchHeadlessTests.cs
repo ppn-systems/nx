@@ -28,7 +28,7 @@ namespace Nx.UI.Tests.Conversations.Search;
 
 /// <summary>Headless end-to-end tests of the sidebar-wide message search.</summary>
 [Collection("Headless")]
-public sealed class HeadlessSidebarMessageSearchTests
+public sealed class SidebarMessageSearchHeadlessTests
 {
     [Fact]
     public async Task SidebarSearch_TypeUnaccentedQuery_ShowsRoomAndMessageSections_AndClickJumpsToMessage()

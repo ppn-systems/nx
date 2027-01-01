@@ -20,7 +20,7 @@ namespace Nx.Application.Tests.Persistence;
 /// </summary>
 [Trait("Category", "Integration")]
 #pragma warning disable CA1001 // Owned disposables are released by IAsyncLifetime.DisposeAsync.
-public sealed class TenantReadSessionIntegrationTests : IAsyncLifetime
+public sealed class OrganizationReadSessionIntegrationTests : IAsyncLifetime
 {
     private const string CountRooms = "SELECT count(*) FROM room";
 
