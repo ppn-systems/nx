@@ -40,7 +40,7 @@ public sealed class ClosedSessionWiringTests : IDisposable
     {
         CustomerStoreGate gate = new(local: null, "0123456789abcdef", _app.Time, isClosedAtStart: true);
         Task<IReadOnlyList<MemberNameEntry>> names = gate.LoadMemberNamesAsync();
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef", _app.Time);
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef", _app.Time);
         MemberNameEntry stored = new(Guid.CreateVersion7(), "Lan", false);
         await store.SaveMemberNamesAsync([stored]).ConfigureAwait(true);
 
@@ -122,7 +122,7 @@ public sealed class ClosedSessionWiringTests : IDisposable
     public async Task AClearForEverybodyThatArrivesWhileClosed_IsAppliedAfterTheOpen()
     {
         Guid room = ClosedDataHarness.Room;
-        DiskLocalWorkspaceStore stored = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore stored = MemoryStore.Open("0123456789abcdef");
         await stored.UpsertMessagesAsync(room, [Stored(room, 1), Stored(room, 2), Stored(room, 3)]).ConfigureAwait(true);
         Action<ChatRoomListPush>? push = null;
         _ = _app.Socket.Rooms.SubscribeRoomListChanged(Arg.Do<Action<ChatRoomListPush>>(callback => push = callback)).Returns(Substitute.For<IDisposable>());

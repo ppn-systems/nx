@@ -11,7 +11,6 @@ using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel.FollowUps.S2C;
-using Nx.Contracts.Omnichannel.Routing;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.FollowUps;
@@ -62,19 +61,7 @@ internal sealed class FollowUpRealtimeNotifier : IFollowUpRealtimeNotifier
             using PacketScope<FollowUpChangedEvent> lease = PacketFactory<FollowUpChangedEvent>.Acquire();
             lease.Value.ContactId = contactId;
             lease.Value.Open = OmnichannelWireMapper.ToWire(open);
-            if (conversations.Count == 0)
-            {
-                await _fanOut.FanOutAsync(organizationId, new Audience(VisibilityMode.AssignedOnly, addedBy == Guid.Empty ? [] : [addedBy]), lease.Value, ct).ConfigureAwait(false);
-                return;
-            }
-
-            ConversationRecord[] records = new ConversationRecord[conversations.Count];
-            for (int i = 0; i < records.Length; i++)
-            {
-                records[i] = conversations[i].Conversation;
-            }
-
-            foreach (Audience audience in await _fanOut.ResolveAudiencesAsync(organizationId, records, ct).ConfigureAwait(false))
+            foreach (Audience audience in await _fanOut.ResolveContactAudiencesAsync(organizationId, conversations, addedBy, ct).ConfigureAwait(false))
             {
                 await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
             }

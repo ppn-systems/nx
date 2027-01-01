@@ -189,13 +189,13 @@ public sealed class ClosedRecoveryTests : IDisposable
             room => room.RoomId == customer)).ConfigureAwait(true);
     }
 
-    private async Task WithStoreAsync(string scopeKey, Func<DiskLocalWorkspaceStore, Task> use)
+    private async Task WithStoreAsync(string scopeKey, Func<LocalWorkspaceStore, Task> use)
     {
         FileScopeKeyStore keys = _app.Keys();
         using IDisposable lease = keys.Unlock(scopeKey, LocalDataKey.Share);
         byte[] key = await keys.GetOrCreateDatabaseKeyAsync(scopeKey).ConfigureAwait(true);
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
-            .OpenAsync(scopeKey, keys.GetStoreDirectory(scopeKey), databaseKey: key)
+        LocalWorkspaceStore store = await LocalWorkspaceStore
+            .OpenOnDiskAsync(scopeKey, keys.GetStoreDirectory(scopeKey), databaseKey: key)
             .ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {

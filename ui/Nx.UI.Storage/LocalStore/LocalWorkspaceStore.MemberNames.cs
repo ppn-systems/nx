@@ -15,7 +15,7 @@ using Nx.UI.Storage.LocalStore.Database;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <content>Member names.</content>
-public sealed partial class DiskLocalWorkspaceStore
+public sealed partial class LocalWorkspaceStore
 {
     /// <inheritdoc />
     public Task<IReadOnlyList<MemberNameEntry>> LoadMemberNamesAsync(CancellationToken ct = default)

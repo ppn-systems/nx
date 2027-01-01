@@ -10,7 +10,7 @@ using Nx.UI.Storage.LocalStore.Database;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <content>Deletion of expired messages.</content>
-public sealed partial class DiskLocalWorkspaceStore
+public sealed partial class LocalWorkspaceStore
 {
     private const int PurgeBatchSize = 5000;
     private static readonly TimeSpan s_purgeInterval = TimeSpan.FromMinutes(15);

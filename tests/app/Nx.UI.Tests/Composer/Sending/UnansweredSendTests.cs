@@ -345,7 +345,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AReloadThatHoldsTheMessage_ShowsItOnceAndForgetsTheKeptOne()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -393,7 +393,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AnOfflineRestartWithNothingCached_StillShowsTheKeptMessage()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Connection);
@@ -415,7 +415,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task ARemovedRoom_TakesItsKeptMessagesWithIt()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -466,7 +466,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task ARefusedRepeat_KeepsTheTextAndOffersOnlyRemoving()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -510,7 +510,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AKeptNoteThatHasAFile_IsNeverSent()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         Guid clientMessageId = Guid.CreateVersion7();
         OutgoingMessage message = new(s_customer, clientMessageId, "ghi chú")
         {
@@ -603,7 +603,7 @@ public sealed partial class UnansweredSendTests
     public async Task FilesBeyondTheLimits_AreNotWrittenToDisk()
     {
         const int Megabyte = 1024 * 1024;
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -621,7 +621,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task APicture_IsWrittenOnceAndShownAgainAfterARestart()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -644,7 +644,7 @@ public sealed partial class UnansweredSendTests
     [InlineData(61, 0)]
     public async Task AKeptMessageOfADisappearingRoom_EndsWithTheRoomsLifetime(int secondsLater, int rows)
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(
             async h =>
             {
@@ -696,7 +696,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AKeptMessage_SurvivesARestart()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Timeout);
@@ -720,7 +720,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task ARemovedMessage_DoesNotComeBackAfterARestart()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         await RunAsync(async h =>
         {
             h.Lose(Loss.Connection);
@@ -737,7 +737,7 @@ public sealed partial class UnansweredSendTests
 
     private static async Task RunAsync(
         Func<Harness, Task> body,
-        DiskLocalWorkspaceStore? disk = null,
+        LocalWorkspaceStore? disk = null,
         int disappearingSeconds = 0,
         DateTimeOffset? now = null,
         ChannelKind customer = ChannelKind.FacebookPage)
@@ -760,7 +760,7 @@ public sealed partial class UnansweredSendTests
         private readonly FakeFilePickerService _picker = new();
         private long _seq = 1;
 
-        public Harness(DiskLocalWorkspaceStore disk, int disappearingSeconds = 0, DateTimeOffset? now = null, ChannelKind customer = ChannelKind.FacebookPage)
+        public Harness(LocalWorkspaceStore disk, int disappearingSeconds = 0, DateTimeOffset? now = null, ChannelKind customer = ChannelKind.FacebookPage)
         {
             ConversationRoomItem internalRoom = new()
             {

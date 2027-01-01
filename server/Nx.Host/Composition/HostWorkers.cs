@@ -28,7 +28,7 @@ using Nx.Infrastructure.Persistence.Retention;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Starts and owns the ten background workers of the PostgreSQL-backed host.</summary>
+/// <summary>Starts and owns the eleven background workers of the PostgreSQL-backed host.</summary>
 internal sealed class HostWorkers : IDisposable
 {
     private readonly OmnichannelInboundWorker _inboundWorker;
@@ -40,7 +40,7 @@ internal sealed class HostWorkers : IDisposable
         _tasks = tasks;
     }
 
-    /// <summary>Creates and starts the workers in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
+    /// <summary>Creates and starts the workers in the order inbound, relay, routing, action expiry, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
     /// <param name="options">The host options.</param>
     /// <param name="loggerFactory">The logger factory.</param>
     /// <param name="dataSource">The PostgreSQL data source.</param>
@@ -93,9 +93,14 @@ internal sealed class HostWorkers : IDisposable
             routing,
             TimeProvider.System,
             TimeSpan.FromSeconds(15),
-            loggerFactory.CreateLogger<OmnichannelRoutingWorker>(),
+            loggerFactory.CreateLogger<OmnichannelRoutingWorker>());
+        ConnectorActionExpiryWorker actionExpiryWorker = new(
+            omnichannelStores.Registry.ListOrganizationIdsAsync,
             new PostgresChannelFriendRequestStore(dataSource),
-            omnichannelStores.PollActions);
+            omnichannelStores.PollActions,
+            TimeProvider.System,
+            TimeSpan.FromSeconds(15),
+            loggerFactory.CreateLogger<ConnectorActionExpiryWorker>());
         OmnichannelEventRelay eventRelay = new(
             omnichannelStores.Accounts,
             omnichannelStores.Commands,
@@ -111,6 +116,7 @@ internal sealed class HostWorkers : IDisposable
         Task inboundTask = inboundWorker.RunAsync(ct);
         Task relayTask = eventRelay.RunAsync(ct);
         Task routingTask = routingWorker.RunAsync(ct);
+        Task actionExpiryTask = actionExpiryWorker.RunAsync(ct);
         Task storageSweepTask = storage.Inspector is null or UnavailableStoredObjectClient
             ? Task.CompletedTask
             : new StoragePendingObjectSweeper(
@@ -184,10 +190,10 @@ internal sealed class HostWorkers : IDisposable
             TimeProvider.System,
             loggerFactory.CreateLogger<FollowUpWorker>()).RunAsync(ct);
 
-        return new HostWorkers(inboundWorker, [inboundTask, relayTask, routingTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask, announcementTask, reminderTask, followUpTask]);
+        return new HostWorkers(inboundWorker, [inboundTask, relayTask, routingTask, actionExpiryTask, storageSweepTask, retentionTask, dataSubjectTask, openSessionTask, announcementTask, reminderTask, followUpTask]);
     }
 
-    /// <summary>Awaits every worker task in the order inbound, relay, routing, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
+    /// <summary>Awaits every worker task in the order inbound, relay, routing, action expiry, storage sweep, retention, data subject, open session, announcement, reminder, follow-up.</summary>
     internal Task WhenAllAsync() => Task.WhenAll(_tasks);
 
     /// <inheritdoc />

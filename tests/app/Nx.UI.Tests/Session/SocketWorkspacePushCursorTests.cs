@@ -180,9 +180,9 @@ public sealed class SocketWorkspacePushCursorTests
         private int _getCursorCalls;
         private int _applyRoomSyncCalls;
 
-        public NotifyingStore(DiskLocalWorkspaceStore inner) => this.Inner = inner;
+        public NotifyingStore(LocalWorkspaceStore inner) => this.Inner = inner;
 
-        public DiskLocalWorkspaceStore Inner { get; }
+        public LocalWorkspaceStore Inner { get; }
 
         public event Action<ReleasedFiles>? FilesReleased
         {
