@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Tests.Fixtures;
 using Xunit;

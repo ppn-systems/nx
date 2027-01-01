@@ -1,7 +1,6 @@
 @implements IDisposable
 @inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
-@using Nx.Socket.Identity
 
 @* js/dialog.js takes Escape for a box whose list is open, so neither a dialog around it nor the browser acts on it. *@
 <div class="field person-filter" data-list-open="@(Search.IsOpen ? "true" : "false")"

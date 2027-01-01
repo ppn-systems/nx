@@ -65,7 +65,7 @@ public sealed partial class CiChangeFlagTests
     [InlineData("Directory.Packages.props", "true")]
     [InlineData("app/Nx.Desktop/Program.cs", "true")]
     [InlineData("app/Nx.Desktop/Windows.x86.targets", "true")]
-    [InlineData("app/Nx.Shell/Platform/SingleInstance.cs", "true")]
+    [InlineData("app/Nx.Shell/Platform/Desktop/SingleInstance.cs", "true")]
     [InlineData("ui/Nx.UI.Core/Platform/A.cs", "true")]
     [InlineData("global.json", "true")]
     [InlineData(".github/workflows/packages.yml", "true")]

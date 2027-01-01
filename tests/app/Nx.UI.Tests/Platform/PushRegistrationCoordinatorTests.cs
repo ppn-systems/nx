@@ -10,7 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Push;
 using Nx.Shell.Push;
 using Nx.Shell.Push.Abstractions;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Tests.Rooms.RoomSettings;
 using Xunit;

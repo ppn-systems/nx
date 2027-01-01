@@ -10,8 +10,8 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Omnichannel;
 
 namespace Nx.Shell.Services.Composer;

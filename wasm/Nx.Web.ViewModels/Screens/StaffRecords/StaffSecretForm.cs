@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.StaffRecords;
 
 namespace Nx.Web.ViewModels.Screens.StaffRecords;
 

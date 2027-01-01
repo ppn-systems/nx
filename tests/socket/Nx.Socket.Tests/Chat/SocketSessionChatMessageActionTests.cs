@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Chat.Messages.C2S;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
 using Xunit;
 
 namespace Nx.Socket.Tests.Chat;

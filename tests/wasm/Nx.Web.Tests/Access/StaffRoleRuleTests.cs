@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Web.Tests.People;
 using Nx.Web.ViewModels.Screens.Access;
 using Nx.Web.ViewModels.Screens.People;

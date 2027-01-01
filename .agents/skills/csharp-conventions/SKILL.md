@@ -25,6 +25,7 @@ The build is the judge: `TreatWarningsAsErrors`, code style and analyzers all ru
 
 - Explicit types, never `var`. The build does not catch `var`, but the tree has none; keep it so.
 - Explicit `using` directives (implicit usings are off); an unused one is an error.
+- A folder holds one feature, about 5 to 20 files, under the same name in production, view models and tests; `FolderSizeTests` stops it at 25.
 - File-scoped namespace that matches the folder. `this.` on methods, properties and events, not on fields; private static fields start with `s_`.
 - Public members of production projects need XML doc comments (missing ones are errors).
 - Every `await` in library, server and test code ends with `.ConfigureAwait(false)` (CA2007). View models are the exception.

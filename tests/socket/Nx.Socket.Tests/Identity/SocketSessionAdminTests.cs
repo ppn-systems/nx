@@ -15,7 +15,10 @@ using Nx.Contracts.Identity.Members.S2C;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Sessions.S2C;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Compliance;
+using Nx.Socket.Identity.Members;
+using Nx.Socket.Identity.Organizations;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Socket.Tests.Identity;

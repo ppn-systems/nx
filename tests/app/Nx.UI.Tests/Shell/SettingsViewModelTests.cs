@@ -341,7 +341,7 @@ public sealed class SettingsViewModelTests
         string keyPath = $"Software\\NxTests\\{Guid.NewGuid():N}";
         string earlierFile = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.cmd");
         File.WriteAllText(earlierFile, "start");
-        Nx.Shell.Platform.WindowsRunEntry entry = new(keyPath, earlierFile);
+        Nx.Shell.Platform.Desktop.WindowsRunEntry entry = new(keyPath, earlierFile);
         try
         {
             Assert.True(entry.Exists());
@@ -375,7 +375,7 @@ public sealed class SettingsViewModelTests
         string tempDir = Path.Combine(Path.GetTempPath(), $"nx-startup-{Guid.NewGuid():N}");
         try
         {
-            Nx.Shell.Platform.DesktopStartupRegistrationService service = new("C:\\Program Files\\Nx\\Nx.exe", tempDir);
+            Nx.Shell.Platform.Desktop.DesktopStartupRegistrationService service = new("C:\\Program Files\\Nx\\Nx.exe", tempDir);
             Assert.False(await service.IsRegisteredAsync().ConfigureAwait(true));
 
             await service.SetRegisteredAsync(true).ConfigureAwait(true);

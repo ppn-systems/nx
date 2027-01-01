@@ -32,8 +32,9 @@ using Nx.Infrastructure.Persistence.Omnichannel.Inbound;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Identity.Sessions;
+using Nx.Socket.Omnichannel.Conversations;
+using Nx.Socket.Omnichannel.Customers;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel;

@@ -10,8 +10,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Messages;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 

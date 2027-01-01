@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Contracts.Omnichannel.Customers.S2C;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.FollowUps;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel.Customers;

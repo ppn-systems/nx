@@ -4,7 +4,7 @@
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Settings.C2S;
 using Nx.Contracts.Identity.Settings.S2C;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Organizations;
 using Xunit;
 
 namespace Nx.Socket.Tests.Identity;

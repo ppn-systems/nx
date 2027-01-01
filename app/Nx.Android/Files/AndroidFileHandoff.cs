@@ -10,8 +10,8 @@ using Android.Content;
 using Android.Provider;
 using Android.Webkit;
 using AndroidX.Core.Content;
-using Nx.Shell.Platform;
-using Nx.Shell.Platform.Abstractions;
+using Nx.Shell.Platform.Files;
+using Nx.Shell.Platform.Files.Abstractions;
 
 namespace Nx.Android.Files;
 

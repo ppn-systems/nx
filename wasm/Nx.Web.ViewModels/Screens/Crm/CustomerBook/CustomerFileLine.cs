@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.ViewModels.Screens.People.Bulk;
 
 namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;

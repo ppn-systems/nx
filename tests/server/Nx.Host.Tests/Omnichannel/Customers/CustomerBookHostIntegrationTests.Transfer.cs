@@ -14,7 +14,7 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Host.Configuration;
 using Nx.Host.Tests.Fixtures;
 using Nx.Socket.Connection;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Customers;

@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using Avalonia.Threading;
 using CoreGraphics;
 using Foundation;
-using Nx.Shell.Platform.Abstractions;
+using Nx.Shell.Platform.Files.Abstractions;
 using UIKit;
 
 namespace Nx.iOS.Files;

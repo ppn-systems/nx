@@ -7,7 +7,8 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Contracts.Omnichannel.FollowUps.C2S;
 using Nx.Contracts.Omnichannel.FollowUps.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Conversations;
+using Nx.Socket.Omnichannel.Customers;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel.Customers;

@@ -5,8 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Identity.Organizations;
 using Nx.Web.ViewModels.Screens.Organization;
 using Xunit;
 

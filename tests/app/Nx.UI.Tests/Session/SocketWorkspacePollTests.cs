@@ -11,8 +11,9 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Chat.Messages;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
+using Nx.Socket.Chat.Polls;
+using Nx.Socket.Connection.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Storage.Abstractions;
@@ -220,7 +221,7 @@ public sealed class SocketWorkspacePollTests
         _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => message = cb));
         _ = socket.Polls.SubscribePollChanges(Arg.Do<Action<ChatPollPush>>(cb => poll = cb));
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(new Nx.Socket.Omnichannel.SyncConversationsOutcome(OpStatus.Forbidden, []));
+            .Returns(new Nx.Socket.Omnichannel.Conversations.SyncConversationsOutcome(OpStatus.Forbidden, []));
         timeline = p => message!(p);
         polls = p => poll!(p);
         return socket;

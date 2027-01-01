@@ -32,7 +32,7 @@ using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
 using Xunit;
 
@@ -417,7 +417,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
 
             (_, Guid[] left) = await owner.Units.ListOrganizationUnitMembersAsync(unitId).ConfigureAwait(true);
             Assert.Equal([bobId], left);
-            (_, Nx.Socket.Identity.MemberProfileSnapshot? carol) = await owner.Members.GetMemberProfileAsync(carolId).ConfigureAwait(true);
+            (_, Nx.Socket.Identity.Members.MemberProfileSnapshot? carol) = await owner.Members.GetMemberProfileAsync(carolId).ConfigureAwait(true);
             Assert.Equal(("Carol Renamed", "carol2@unit.vn"), (carol!.DisplayName, carol.Email));
         }
         finally
@@ -444,7 +444,7 @@ public sealed class OrganizationUnitWebSocketIntegrationTests : IAsyncLifetime
     private static async Task SignInAsync(SocketSession session, string email, string password, string organizationSlug = "unit-organization")
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
-        Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session
+        Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await session
             .DeviceSessions.SignInWithPasswordAsync(organizationSlug, email, password, Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);

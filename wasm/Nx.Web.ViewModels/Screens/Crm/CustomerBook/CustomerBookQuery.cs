@@ -8,7 +8,7 @@ using System.Linq;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Customers.C2S;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 
 namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 

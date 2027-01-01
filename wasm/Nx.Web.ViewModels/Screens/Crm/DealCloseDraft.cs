@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Omnichannel.Deals;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 
 namespace Nx.Web.ViewModels.Screens.Crm;
 

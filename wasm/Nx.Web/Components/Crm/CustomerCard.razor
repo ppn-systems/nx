@@ -2,7 +2,6 @@
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
 @using Nx.Contracts.Omnichannel.Deals
-@using Nx.Socket.Omnichannel
 
 <li class="crm-card" draggable="@(CanMove ? "true" : "false")" data-contact="@Row.ContactId" @ondragstart="() => OnDrag.InvokeAsync(Row.ContactId)" @ondragend="() => OnDrag.InvokeAsync(Guid.Empty)">
     <div class="crm-card__head">

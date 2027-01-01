@@ -9,8 +9,10 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Chat.Administration;
+using Nx.Socket.Chat.Rooms;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Web.ViewModels.Screens.People;
 
 namespace Nx.Web.ViewModels.Screens.Organization;

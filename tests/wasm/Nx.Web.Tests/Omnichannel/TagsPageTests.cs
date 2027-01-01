@@ -8,7 +8,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Conversations;
 using Nx.Web.Pages.Omnichannel;
 using Nx.Web.Tests.Crm;
 using Nx.Web.ViewModels.Screens.Omnichannel;

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Storage;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Storage;
 using Nx.UI.Tests.Fixtures;
 using Xunit;

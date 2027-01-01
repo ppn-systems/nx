@@ -8,11 +8,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Members;
 using Nx.Web.ViewModels.Screens.People;
 using Nx.Web.ViewModels.Session;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
 using NSubstitute;
 using Xunit;
 

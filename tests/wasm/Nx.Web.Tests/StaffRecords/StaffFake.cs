@@ -9,8 +9,9 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Identity.Members;
+using Nx.Socket.Identity.StaffRecords;
 
 namespace Nx.Web.Tests.StaffRecords;
 

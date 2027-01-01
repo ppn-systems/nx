@@ -15,7 +15,7 @@ using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;

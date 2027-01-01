@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Proxies;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Accounts;
 using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Xunit;
 

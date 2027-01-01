@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Chat.Messages;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;

@@ -13,9 +13,10 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Deals.C2S;
 using Nx.Contracts.Omnichannel.Deals.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Conversations;
+using Nx.Socket.Omnichannel.Customers;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel.Customers;

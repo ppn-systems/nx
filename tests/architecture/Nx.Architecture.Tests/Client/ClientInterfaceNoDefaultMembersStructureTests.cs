@@ -15,7 +15,7 @@ public sealed class ClientInterfaceNoDefaultMembersStructureTests
     public static TheoryData<string, Type> Anchors => new()
     {
         { "Nx.UI.Core", typeof(Nx.UI.Core.Workspace.Abstractions.IWorkspaceSession) },
-        { "Nx.Socket", typeof(Nx.Socket.Abstractions.ISocketSession) },
+        { "Nx.Socket", typeof(Nx.Socket.Connection.Abstractions.ISocketSession) },
         { "Nx.Socket.Sessions", typeof(Nx.Socket.Sessions.Abstractions.ISessionTransport) },
         { "Nx.Shell", typeof(Nx.Shell.Services.Session.SocketWorkspaceSession) },
     };

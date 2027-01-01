@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions.Protection;
-using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.ScopeKeys;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 

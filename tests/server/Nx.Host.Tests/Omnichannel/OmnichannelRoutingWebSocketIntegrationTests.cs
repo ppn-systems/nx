@@ -53,7 +53,7 @@ using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 
@@ -353,7 +353,7 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             using SyncConversationsReply list1 = await CallAsync<SyncConversations, SyncConversationsReply>(agent1, p => p.Limit = 20).ConfigureAwait(true);
             Assert.Equal(conversationId, Assert.Single(list1.Conversations).ConversationId);
 
-            Nx.Socket.Omnichannel.SyncConversationOutcome page = await agent1.ChannelMessages.SyncConversationAsync(conversationId, 0, 10).ConfigureAwait(true);
+            Nx.Socket.Omnichannel.Conversations.SyncConversationOutcome page = await agent1.ChannelMessages.SyncConversationAsync(conversationId, 0, 10).ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, page.Status);
             Assert.True(page.Cursor > 0);
             Assert.Equal(page.Messages[^1].ModSeq, page.Cursor);

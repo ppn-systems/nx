@@ -9,9 +9,9 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Accounts;
 using Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 using Nx.Web.ViewModels.Session;
 

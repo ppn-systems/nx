@@ -7,8 +7,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Chat.Labels;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 

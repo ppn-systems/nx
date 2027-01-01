@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Components;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.StaffRecords;
 using Nx.Web.Components;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Session;

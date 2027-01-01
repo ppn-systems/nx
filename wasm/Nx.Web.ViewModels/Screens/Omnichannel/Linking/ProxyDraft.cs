@@ -5,7 +5,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using Nx.Contracts.Omnichannel.Proxies;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Accounts;
 
 namespace Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 

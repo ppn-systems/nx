@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.ViewModels.Screens.Crm;
 
 namespace Nx.Web.Tests.Crm;
