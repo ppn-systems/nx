@@ -21,9 +21,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5448, Level = LogLevel.Warning, Message = "Graph states {Minutes} minutes until it takes calls for the Page again.")]
     public static partial void GraphUsageWait(this ILogger logger, int minutes);
 
-    [LoggerMessage(EventId = 5413, Level = LogLevel.Warning, Message = "Graph call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
-    public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
-
     [LoggerMessage(EventId = 5437, Level = LogLevel.Warning, Message = "Messenger attachment given up; the placeholder message is delivered (kind {Kind}, failure {Failure}).")]
     public static partial void MediaDeadLettered(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);
 

@@ -371,7 +371,7 @@ internal sealed class ZaloMessageSender : IMessageSender
         catch (ProviderCallTimedOutException)
         {
             // Our per-call deadline fired before any drain ended.
-            _logger.OutboundSendTimedOut(job.Id);
+            OutboundJobLedger.ReportSendTimedOut(_logger, job.Id);
         }
         catch (Exception ex) when (proxied && ZaloProxyUnavailableException.IsTunnelNeverOpened(ex))
         {

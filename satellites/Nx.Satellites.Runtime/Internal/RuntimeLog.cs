@@ -59,4 +59,7 @@ internal static partial class RuntimeLog
 
     [LoggerMessage(EventId = 5616, Level = LogLevel.Warning, Message = "Outbound delivery pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
     public static partial void OutboundPumpFailed(this ILogger logger, Guid channelAccountId, string errorType);
+
+    [LoggerMessage(EventId = 5617, Level = LogLevel.Warning, Message = "Provider call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
+    public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
 }

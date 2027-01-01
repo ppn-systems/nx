@@ -59,9 +59,6 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5220, Level = LogLevel.Information, Message = "Runtime of account {ChannelAccountId} ended and was removed; its lease was released.")]
     public static partial void RuntimeRemoved(this ILogger logger, Guid channelAccountId);
 
-    [LoggerMessage(EventId = 5233, Level = LogLevel.Warning, Message = "Provider call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
-    public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
-
     [LoggerMessage(EventId = 5236, Level = LogLevel.Warning, Message = "Audit write for channel account {ChannelAccountId} of organization {OrganizationId} (action {Action}) failed ({ErrorType}); the command result is unchanged.")]
     public static partial void ChannelAccountAuditFailed(this ILogger logger, Guid organizationId, Guid channelAccountId, byte action, string errorType);
 
