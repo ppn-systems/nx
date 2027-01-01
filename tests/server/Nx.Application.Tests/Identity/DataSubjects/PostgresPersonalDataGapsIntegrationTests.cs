@@ -219,6 +219,17 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         Assert.Equal(2L, await this.CountRowsAsync("omni_conversation_marker_push", _elsewhere, "true").ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task Notifications_LeftInSendingAreRemovedOnlyOnceTheClaimIsAsOldAsTheBound()
+    {
+        PostgresRetentionStore store = new(_runtime!);
+
+        Assert.Equal(1, await store.PurgeNotificationOutboxAsync(_organization, s_now.AddDays(-7), 100).ConfigureAwait(true));
+
+        Assert.Equal(1L, await this.CountRowsAsync("notification_outbox", _organization, "state = 2").ConfigureAwait(true));
+        Assert.Equal(2L, await this.CountRowsAsync("notification_outbox", _elsewhere, "state = 2").ConfigureAwait(true));
+    }
+
     private static string At(DateTimeOffset value) => value.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss+00", CultureInfo.InvariantCulture);
 
     private async Task EraseAsync()
@@ -298,6 +309,16 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
                 INSERT INTO omni_agent_status (organization_id, member_id, availability) VALUES ('{o}', '{who}', 1);
                 INSERT INTO omni_routing_agent (organization_id, channel_account_id, member_id, weight) VALUES ('{o}', '{_ids.Account}', '{who}', 2);
                 INSERT INTO omni_routing_cycle (organization_id, channel_account_id, member_id, position, remaining) VALUES ('{o}', '{_ids.Account}', '{who}', 0, 1);
+                """).ConfigureAwait(false);
+        }
+
+        // Two left in sending: one claimed long ago, one claimed just now.
+        foreach (string claimedAt in new[] { old, At(s_now) })
+        {
+            await this.ExecAsync(
+                $"""
+                INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, state, due_at, claimed_at)
+                VALUES ('{o}', '{Guid.CreateVersion7()}', '{x}', '{_ids.Room}', 1, 1, 2, '{old}', '{claimedAt}');
                 """).ConfigureAwait(false);
         }
 
