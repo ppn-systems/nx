@@ -430,7 +430,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             Inbox h = new() { _tags = tags };
             ISocketSession socket = Substitute.For<ISocketSession>();
             _ = socket.Contacts.SubscribeContactsChanged(Arg.Do<Action>(cb => h._contacts = cb));
-            _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => h._conversation = cb));
+            _ = socket.Conversations.SubscribeConversationChanged(Arg.Do<Action<ConversationSnapshot>>(cb => h._conversation = cb));
             _ = socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => h._contact = cb));
             _ = socket.Rooms.ListRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, (IReadOnlyList<RoomMemberSnapshot>)[]));

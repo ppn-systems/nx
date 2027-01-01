@@ -47,5 +47,5 @@ public interface IPollSocketClient
         CancellationToken ct = default);
 
     /// <summary>Subscribes to poll changes.</summary>
-    IDisposable SubscribePollChanges(Action<ChatPollPush> callback);
+    IDisposable SubscribePollChanged(Action<ChatPollPush> callback);
 }

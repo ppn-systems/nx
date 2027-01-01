@@ -16,11 +16,11 @@ using Nx.Socket.Omnichannel.Abstractions;
 namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>The book of all customers.</summary>
-internal sealed class CustomerBookClient : ICustomerBookClient
+internal sealed class CustomerBookSocketClient : ICustomerBookSocketClient
 {
     private readonly ISocketRequestChannel _channel;
 
-    public CustomerBookClient(ISocketRequestChannel channel) => _channel = channel;
+    public CustomerBookSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <inheritdoc />
     public Task<CustomerBookOutcome> ListAsync(CustomerBookFilter query, CustomerBookPageKey? after, CancellationToken ct = default)

@@ -1261,7 +1261,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
     private static Action<ChannelAccountSnapshot> CaptureAccountPush(ISocketSession socket)
     {
         Action<ChannelAccountSnapshot>? callback = null;
-        _ = socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb));
+        _ = socket.ChannelAccounts.SubscribeChannelAccountStatusChanged(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb));
         return account => callback!(account);
     }
 
@@ -1324,7 +1324,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         Action<ChannelMessageSnapshot>? msgCb = null;
         Action<ConversationSnapshot>? convCb = null;
         _ = socket.ChannelMessages.SubscribeChannelMessages(Arg.Do<Action<ChannelMessageSnapshot>>(cb => msgCb = cb));
-        _ = socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => convCb = cb));
+        _ = socket.Conversations.SubscribeConversationChanged(Arg.Do<Action<ConversationSnapshot>>(cb => convCb = cb));
         _ = socket.Members.DirectoryPageAsync()
             .Returns(NameDirectory.Page((OpStatus.Ok, [])));
         messagePush = m => msgCb!(m);

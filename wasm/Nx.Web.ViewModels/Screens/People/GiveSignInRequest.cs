@@ -20,7 +20,7 @@ internal static class GiveSignInRequest
         SignInGrant grant,
         CancellationToken ct)
     {
-        SignInGranted granted = await client.GiveSignInAsync(recordId, version, grant, ct).ConfigureAwait(false);
+        GiveSignInOutcome granted = await client.GiveSignInAsync(recordId, version, grant, ct).ConfigureAwait(false);
         if (granted.Status == OpStatus.Ok)
         {
             return new Outcome(granted.MemberId, FirstPasswordCounts: false, null, 0);

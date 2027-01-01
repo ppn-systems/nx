@@ -140,32 +140,32 @@ internal sealed partial class StaffFake
         return (OpStatus.Ok, id);
     }
 
-    private SignInGranted Give(Guid id, long version, SignInGrant? grant)
+    private GiveSignInOutcome Give(Guid id, long version, SignInGrant? grant)
     {
         if (grant is null)
         {
-            return new SignInGranted(OpStatus.Ok, Guid.Empty, 0);
+            return new GiveSignInOutcome(OpStatus.Ok, Guid.Empty, 0);
         }
 
         if (!_records.TryGetValue(id, out StaffRecordSnapshot? record))
         {
-            return new SignInGranted(OpStatus.NotFound, Guid.Empty, 0);
+            return new GiveSignInOutcome(OpStatus.NotFound, Guid.Empty, 0);
         }
 
         if (record.AccountMemberId != Guid.Empty || this.Accounts.Any(a => a.Email == grant.Email))
         {
-            return new SignInGranted(OpStatus.Conflict, Guid.Empty, 0);
+            return new GiveSignInOutcome(OpStatus.Conflict, Guid.Empty, 0);
         }
 
         if (record.Version != version)
         {
-            return new SignInGranted(OpStatus.Stale, Guid.Empty, 0);
+            return new GiveSignInOutcome(OpStatus.Stale, Guid.Empty, 0);
         }
 
         Guid account = Guid.CreateVersion7();
         this.Accounts.Add(new AdminMemberSnapshot(account, grant.DisplayName, grant.Email, MemberStatus.Active, false, [], 0, 1, 0));
         _records[id] = record with { AccountMemberId = account, AccountName = grant.DisplayName, Version = version + 1 };
-        return new SignInGranted(OpStatus.Ok, account, 0);
+        return new GiveSignInOutcome(OpStatus.Ok, account, 0);
     }
 
     // The entry with more than a name stays; a record only here never has more, so the first one does.

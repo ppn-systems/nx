@@ -132,14 +132,14 @@ internal sealed class SessionHarness : IAsyncDisposable
     public static readonly string[] SubscribeOrder =
     [
         "SubscribeRoomTimeline",
-        "SubscribeRoomListChanges",
-        "SubscribeRoomMembersChanges",
+        "SubscribeRoomListChanged",
+        "SubscribeRoomMembersChanged",
         "SubscribeConversationLabelsChanged",
         "SubscribeContactsChanged",
         "SubscribeChannelMessages",
-        "SubscribeConversationChanges",
-        "SubscribeConversationRemovals",
-        "SubscribeChannelAccountStatusChanges",
+        "SubscribeConversationChanged",
+        "SubscribeConversationRemoved",
+        "SubscribeChannelAccountStatusChanged",
         "SubscribeTagsChanged",
         "SubscribeQuickRepliesChanged",
         "SubscribeChannelContactChanged",
@@ -173,17 +173,17 @@ internal sealed class SessionHarness : IAsyncDisposable
                 _timeline = ci.Arg<Action<ChatTimelinePush>>();
                 return this.Subscribed("SubscribeRoomTimeline");
             });
-        _ = this.Socket.Rooms.SubscribeRoomListChanges(Arg.Any<Action<ChatRoomListPush>>())
+        _ = this.Socket.Rooms.SubscribeRoomListChanged(Arg.Any<Action<ChatRoomListPush>>())
             .Returns(ci =>
             {
                 _roomList = ci.Arg<Action<ChatRoomListPush>>();
-                return this.Subscribed("SubscribeRoomListChanges");
+                return this.Subscribed("SubscribeRoomListChanged");
             });
-        _ = this.Socket.Rooms.SubscribeRoomMembersChanges(Arg.Any<Action<Guid>>())
+        _ = this.Socket.Rooms.SubscribeRoomMembersChanged(Arg.Any<Action<Guid>>())
             .Returns(ci =>
             {
                 _roomMembers = ci.Arg<Action<Guid>>();
-                return this.Subscribed("SubscribeRoomMembersChanges");
+                return this.Subscribed("SubscribeRoomMembersChanged");
             });
         _ = this.Socket.Labels.SubscribeConversationLabelsChanged(Arg.Any<Action<IReadOnlyList<ConversationLabelSnapshot>>>())
             .Returns(_ => this.Subscribed("SubscribeConversationLabelsChanged"));
@@ -199,29 +199,29 @@ internal sealed class SessionHarness : IAsyncDisposable
                 _channelMessage = ci.Arg<Action<ChannelMessageSnapshot>>();
                 return this.Subscribed("SubscribeChannelMessages");
             });
-        _ = this.Socket.Conversations.SubscribeConversationChanges(Arg.Any<Action<ConversationSnapshot>>())
+        _ = this.Socket.Conversations.SubscribeConversationChanged(Arg.Any<Action<ConversationSnapshot>>())
             .Returns(ci =>
             {
                 _conversation = ci.Arg<Action<ConversationSnapshot>>();
-                return this.Subscribed("SubscribeConversationChanges");
+                return this.Subscribed("SubscribeConversationChanged");
             });
-        _ = this.Socket.Conversations.SubscribeConversationRemovals(Arg.Any<Action<Guid>>())
+        _ = this.Socket.Conversations.SubscribeConversationRemoved(Arg.Any<Action<Guid>>())
             .Returns(ci =>
             {
                 _conversationRemoved = ci.Arg<Action<Guid>>();
-                return this.Subscribed("SubscribeConversationRemovals");
+                return this.Subscribed("SubscribeConversationRemoved");
             });
-        _ = this.Socket.Conversations.SubscribeConversationMarkerChanges(Arg.Any<Action<ConversationMarkerSnapshot>>())
+        _ = this.Socket.Conversations.SubscribeConversationMarkerChanged(Arg.Any<Action<ConversationMarkerSnapshot>>())
             .Returns(ci =>
             {
                 _conversationMarker = ci.Arg<Action<ConversationMarkerSnapshot>>();
                 return Substitute.For<IDisposable>();
             });
-        _ = this.Socket.ChannelAccounts.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>())
+        _ = this.Socket.ChannelAccounts.SubscribeChannelAccountStatusChanged(Arg.Any<Action<ChannelAccountSnapshot>>())
             .Returns(ci =>
             {
                 _channelAccount = ci.Arg<Action<ChannelAccountSnapshot>>();
-                return this.Subscribed("SubscribeChannelAccountStatusChanges");
+                return this.Subscribed("SubscribeChannelAccountStatusChanged");
             });
         _ = this.Socket.Tags.SubscribeTagsChanged(Arg.Any<Action<IReadOnlyList<TagSnapshot>>>())
             .Returns(ci =>

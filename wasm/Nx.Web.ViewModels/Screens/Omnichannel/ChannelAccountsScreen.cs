@@ -62,7 +62,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         _client = client;
         _can = can;
         _time = time;
-        _push = new(pushing => pushing.SubscribeChannelAccountStatusChanges(this.OnStatusChanged));
+        _push = new(pushing => pushing.SubscribeChannelAccountStatusChanged(this.OnStatusChanged));
         this.Proxies = new ProxyDirectory(client);
         this.Proxies.Changed += this.RaiseChanged;
         this.ProxyChange = new AccountProxyFlow(client, this.Proxies, () => this.LoadAsync());

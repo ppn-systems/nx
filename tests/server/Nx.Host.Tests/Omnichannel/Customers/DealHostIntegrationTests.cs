@@ -104,7 +104,7 @@ public sealed class DealHostIntegrationTests : IAsyncLifetime
                 Inbox<IReadOnlyList<DealStageSnapshot>> steps = new();
                 using IDisposable stageEvents = session.Deals.SubscribeDealStagesChanged(steps.Add);
                 Inbox<ConversationSnapshot> rows = new();
-                using IDisposable rowEvents = session.Conversations.SubscribeConversationChanges(rows.Add);
+                using IDisposable rowEvents = session.Conversations.SubscribeConversationChanged(rows.Add);
 
                 await this.EnqueueAsync(organization, account).ConfigureAwait(true);
                 DealSnapshot opened = await deals.NextAsync(static _ => true, TimeSpan.FromSeconds(60)).ConfigureAwait(true);

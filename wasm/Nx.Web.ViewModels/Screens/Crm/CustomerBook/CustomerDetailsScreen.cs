@@ -17,7 +17,7 @@ namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 /// </summary>
 public sealed class CustomerDetailsScreen
 {
-    private readonly Func<ICustomerBookClient?> _client;
+    private readonly Func<ICustomerBookSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly LoadSequence _sequence = new();
     private readonly ScreenCommand _command = new();
@@ -25,7 +25,7 @@ public sealed class CustomerDetailsScreen
     private int _generation;
 
     /// <summary>Initializes the screen.</summary>
-    public CustomerDetailsScreen(Func<ICustomerBookClient?> client, Func<string, bool> can)
+    public CustomerDetailsScreen(Func<ICustomerBookSocketClient?> client, Func<string, bool> can)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -57,7 +57,7 @@ public sealed class CustomerDetailsScreen
     /// <summary>Reads the details of <paramref name="contactId"/>; an open form is left as typed.</summary>
     public async Task LoadAsync(Guid contactId, CancellationToken ct = default)
     {
-        ICustomerBookClient? client = _client();
+        ICustomerBookSocketClient? client = _client();
         if (client is null || !_can(AdminPermissions.ConversationRead))
         {
             return;
@@ -119,7 +119,7 @@ public sealed class CustomerDetailsScreen
     /// <summary>Saves the form.</summary>
     public async Task<bool> SaveAsync(CancellationToken ct = default)
     {
-        ICustomerBookClient? client = _client();
+        ICustomerBookSocketClient? client = _client();
         if (!this.CanEdit || client is null || this.Form is not { } form || this.IsBusy)
         {
             return false;

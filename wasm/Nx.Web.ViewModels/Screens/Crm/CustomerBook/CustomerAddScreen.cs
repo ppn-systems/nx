@@ -14,13 +14,13 @@ namespace Nx.Web.ViewModels.Screens.Crm.CustomerBook;
 /// <summary>Adding a customer by hand. What is typed is in memory only and is dropped when the form closes.</summary>
 public sealed class CustomerAddScreen
 {
-    private readonly Func<ICustomerBookClient?> _client;
+    private readonly Func<ICustomerBookSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly ScreenCommand _command = new();
     private int _generation;
 
     /// <summary>Initializes a closed form.</summary>
-    public CustomerAddScreen(Func<ICustomerBookClient?> client, Func<string, bool> can)
+    public CustomerAddScreen(Func<ICustomerBookSocketClient?> client, Func<string, bool> can)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -81,7 +81,7 @@ public sealed class CustomerAddScreen
     /// <summary>Adds the customer. Returns the new id, or empty when none was added.</summary>
     public async Task<Guid> SaveAsync(CancellationToken ct = default)
     {
-        ICustomerBookClient? client = _client();
+        ICustomerBookSocketClient? client = _client();
         if (!this.IsOpen || !this.CanAdd || client is null || this.IsBusy)
         {
             return Guid.Empty;

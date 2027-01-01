@@ -25,7 +25,7 @@ public abstract class CustomerBookHarness : CrmHarness
 {
     internal const string Address = "customers?view=all";
 
-    internal ICustomerBookClient Book { get; private set; } = default!;
+    internal ICustomerBookSocketClient Book { get; private set; } = default!;
 
     internal List<CustomerBookFilter> Asked { get; } = [];
 
@@ -80,9 +80,9 @@ public abstract class CustomerBookHarness : CrmHarness
         _ = this.Book.GetDetailsAsync(default, default).ReturnsForAnyArgs(_ => Task.FromResult(new CustomerDetailsOutcome(OpStatus.Ok, this.Details)));
         _ = this.Session.ChannelAccounts.ListChannelAccountsAsync(default)
             .ReturnsForAnyArgs(_ => Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Ok, [this.Account], false)));
-        _ = this.Data.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => this.PushConversation = cb))
+        _ = this.Data.Conversations.SubscribeConversationChanged(Arg.Do<Action<ConversationSnapshot>>(cb => this.PushConversation = cb))
             .Returns(this.ConversationSubscription);
-        _ = this.Data.Conversations.SubscribeConversationRemovals(Arg.Do<Action<Guid>>(cb => this.PushRemoval = cb))
+        _ = this.Data.Conversations.SubscribeConversationRemoved(Arg.Do<Action<Guid>>(cb => this.PushRemoval = cb))
             .Returns(Substitute.For<IDisposable>());
         _ = this.Data.Tags.SubscribeTagsChanged(Arg.Do<Action<IReadOnlyList<TagSnapshot>>>(cb => this.PushTags = cb))
             .Returns(Substitute.For<IDisposable>());

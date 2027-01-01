@@ -98,7 +98,7 @@ public sealed class PhoneDuplicatesHostIntegrationTests : IAsyncLifetime
                 Assert.Equal(OpStatus.Ok, signIn.Status);
 
                 Inbox<ConversationSnapshot> rows = new();
-                using IDisposable rowEvents = session.Conversations.SubscribeConversationChanges(rows.Add);
+                using IDisposable rowEvents = session.Conversations.SubscribeConversationChanged(rows.Add);
 
                 await this.EnqueueAsync(organization, account, "peer-1", "Khách Một").ConfigureAwait(true);
                 ConversationSnapshot first = await rows.NextAsync(static r => r.ContactDisplayName == "Khách Một", s_wait).ConfigureAwait(true);

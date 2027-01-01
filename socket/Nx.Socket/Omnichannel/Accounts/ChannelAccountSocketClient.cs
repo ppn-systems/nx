@@ -191,7 +191,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
             ct);
 
     /// <inheritdoc />
-    public IDisposable SubscribeChannelAccountStatusChanges(Action<ChannelAccountSnapshot> callback)
+    public IDisposable SubscribeChannelAccountStatusChanged(Action<ChannelAccountSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
         return _channel.Subscribe<ChannelAccountStatusChangedEvent>(pkt => callback(CopyChannelAccount(pkt.Account)));

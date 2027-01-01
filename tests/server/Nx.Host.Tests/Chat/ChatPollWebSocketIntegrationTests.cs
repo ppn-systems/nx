@@ -232,7 +232,7 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
             foreach (SocketSession reader in new[] { alice, owner, auditor })
             {
                 _ = reader.Messages.SubscribeRoomTimeline(push => received.Enqueue(push.Message));
-                _ = reader.Polls.SubscribePollChanges(push =>
+                _ = reader.Polls.SubscribePollChanged(push =>
                 {
                     received.Enqueue(push);
                     events.Enqueue(push);
@@ -322,7 +322,7 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
                 .ConfigureAwait(true);
             ConcurrentQueue<ChatPollPush> events = new();
             TaskCompletionSource first = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable subscription = alice.Polls.SubscribePollChanges(push =>
+            using IDisposable subscription = alice.Polls.SubscribePollChanged(push =>
             {
                 events.Enqueue(push);
                 _ = first.TrySetResult();
@@ -389,8 +389,8 @@ public sealed class ChatPollWebSocketIntegrationTests : IAsyncLifetime
 
             TaskCompletionSource seen = new(TaskCreationOptions.RunContinuationsAsynchronously);
             ConcurrentQueue<ChatPollPush> unseen = new();
-            using IDisposable forBob = bob.Polls.SubscribePollChanges(_ => seen.TrySetResult());
-            using IDisposable forOther = other.Polls.SubscribePollChanges(unseen.Enqueue);
+            using IDisposable forBob = bob.Polls.SubscribePollChanged(_ => seen.TrySetResult());
+            using IDisposable forOther = other.Polls.SubscribePollChanged(unseen.Enqueue);
 
             Assert.Equal(OpStatus.Ok, (await alice.Polls.VoteAsync(room.RoomId, created!.MessageId, 1).ConfigureAwait(true)).Status);
             _time.Advance(TimeSpan.FromSeconds(2));

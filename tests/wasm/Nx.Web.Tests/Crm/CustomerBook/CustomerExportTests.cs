@@ -23,7 +23,7 @@ namespace Nx.Web.Tests.Crm.CustomerBook;
 
 public sealed class CustomerExportTests
 {
-    private readonly ICustomerBookClient _client = Substitute.For<ICustomerBookClient>();
+    private readonly ICustomerBookSocketClient _client = Substitute.For<ICustomerBookSocketClient>();
     private readonly List<(Guid Id, CustomerBookFilter Filter)> _asked = [];
     private readonly HashSet<string> _permissions = [AdminPermissions.ExportMember, AdminPermissions.ConversationAssign];
     private readonly List<string> _saved = [];

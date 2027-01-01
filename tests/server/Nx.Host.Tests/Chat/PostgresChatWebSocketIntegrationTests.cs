@@ -216,7 +216,7 @@ public sealed class PostgresChatWebSocketIntegrationTests : IAsyncLifetime
             SendMessageOutcome second = await alice.Messages.SendMessageAsync(room.RoomId, Guid.CreateVersion7(), "hai").ConfigureAwait(true);
 
             TaskCompletionSource<Guid> hidden = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            using IDisposable sub = bobOnline.Rooms.SubscribeRoomListChanges(p =>
+            using IDisposable sub = bobOnline.Rooms.SubscribeRoomListChanged(p =>
             {
                 if (p.ChangeKind == RoomListChangeKind.HistoryHidden)
                 {

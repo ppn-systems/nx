@@ -64,7 +64,7 @@ public sealed class ChannelAccountsScreenTests
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);
         IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
         Action<ChannelAccountSnapshot>? callback = null;
-        _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
+        _ = client.SubscribeChannelAccountStatusChanged(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());
         using ChannelAccountsScreen screen = NewScreen(client, new FakeTimeProvider());
         await screen.SyncAsync();
@@ -119,7 +119,7 @@ public sealed class ChannelAccountsScreenTests
         IChannelAccountSocketClient other = ChannelTestSupport.ClientWithAccounts();
         using ChannelAccountsScreen denied = NewScreen(other, new FakeTimeProvider(), can: false);
         await denied.SyncAsync();
-        _ = other.DidNotReceive().SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>());
+        _ = other.DidNotReceive().SubscribeChannelAccountStatusChanged(Arg.Any<Action<ChannelAccountSnapshot>>());
         _ = await other.DidNotReceive().ListChannelAccountsAsync(Arg.Any<CancellationToken>());
     }
 
@@ -130,7 +130,7 @@ public sealed class ChannelAccountsScreenTests
         IChannelAccountSocketClient second = ChannelTestSupport.ClientWithAccounts(ChannelTestSupport.Account("B", ChannelAccountState.Active));
         IChannelAccountSocketClient current = first;
         IDisposable firstSub = Substitute.For<IDisposable>();
-        _ = first.SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>()).Returns(firstSub);
+        _ = first.SubscribeChannelAccountStatusChanged(Arg.Any<Action<ChannelAccountSnapshot>>()).Returns(firstSub);
         using ChannelAccountsScreen screen = new(() => current, _ => true, new FakeTimeProvider());
         await screen.SyncAsync();
         await screen.SyncAsync();
@@ -140,7 +140,7 @@ public sealed class ChannelAccountsScreenTests
         await screen.SyncAsync();
 
         firstSub.Received(1).Dispose();
-        _ = second.Received(1).SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>());
+        _ = second.Received(1).SubscribeChannelAccountStatusChanged(Arg.Any<Action<ChannelAccountSnapshot>>());
         Assert.Equal("B", Assert.Single(screen.Rows).DisplayName);
     }
 
@@ -158,7 +158,7 @@ public sealed class ChannelAccountsScreenTests
         current = client;
         await screen.SyncAsync();
 
-        _ = client.Received(2).SubscribeChannelAccountStatusChanges(Arg.Any<Action<ChannelAccountSnapshot>>());
+        _ = client.Received(2).SubscribeChannelAccountStatusChanged(Arg.Any<Action<ChannelAccountSnapshot>>());
         Assert.Equal("A", Assert.Single(screen.Rows).DisplayName);
     }
 
@@ -254,7 +254,7 @@ public sealed class ChannelAccountsScreenTests
         ChannelAccountSnapshot x = ChannelTestSupport.Account("X", ChannelAccountState.Active);
         (IChannelAccountSocketClient client, List<TaskCompletionSource<ListChannelAccountsOutcome>> gates) = GatedClient(x);
         Action<ChannelAccountSnapshot>? callback = null;
-        _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
+        _ = client.SubscribeChannelAccountStatusChanged(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());
         using ChannelAccountsScreen screen = NewScreen(client, time);
         await screen.SyncAsync();

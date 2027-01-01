@@ -32,7 +32,7 @@ public interface IStaffRecordSocketClient
     Task<(OpStatus Status, Guid RecordId)> EnsureRecordAsync(Guid accountMemberId, Guid recordId, CancellationToken ct = default);
 
     /// <summary>Makes the account of a person who has a record. Sent once; read the record after a lost answer.</summary>
-    Task<SignInGranted> GiveSignInAsync(Guid recordId, long version, SignInGrant grant, CancellationToken ct = default);
+    Task<GiveSignInOutcome> GiveSignInAsync(Guid recordId, long version, SignInGrant grant, CancellationToken ct = default);
 
     /// <summary>Makes one record of two; the answer names the one that stays.</summary>
     Task<(OpStatus Status, Guid RecordId)> MergeAsync(

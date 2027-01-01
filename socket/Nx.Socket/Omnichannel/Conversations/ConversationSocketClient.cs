@@ -149,21 +149,21 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
     }
 
     /// <inheritdoc />
-    public IDisposable SubscribeConversationChanges(Action<ConversationSnapshot> callback)
+    public IDisposable SubscribeConversationChanged(Action<ConversationSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
         return _channel.Subscribe<ConversationChangedEvent>(pkt => callback(CopyConversation(pkt.Conversation)));
     }
 
     /// <inheritdoc />
-    public IDisposable SubscribeConversationRemovals(Action<Guid> callback)
+    public IDisposable SubscribeConversationRemoved(Action<Guid> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
         return _channel.Subscribe<ConversationRemovedEvent>(pkt => callback(pkt.ConversationId));
     }
 
     /// <inheritdoc />
-    public IDisposable SubscribeConversationMarkerChanges(Action<ConversationMarkerSnapshot> callback)
+    public IDisposable SubscribeConversationMarkerChanged(Action<ConversationMarkerSnapshot> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
         return _channel.Subscribe<ConversationMarkerChangedEvent>(pkt => callback(CopyConversationMarker(pkt)));

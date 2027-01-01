@@ -149,7 +149,7 @@ public sealed class PersonPageScreenTests
     {
         StaffRecordScreen screen = await this.OpenAsync(this._staff.Add("Lan").RecordId).ConfigureAwait(true);
         _ = this._staff.Client.GiveSignInAsync(default, default, default!, default)
-            .ReturnsForAnyArgs(Task.FromResult(new SignInGranted(status, Guid.Empty, minimum)));
+            .ReturnsForAnyArgs(Task.FromResult(new GiveSignInOutcome(status, Guid.Empty, minimum)));
         GiveSignInForm form = Filled(screen);
 
         Assert.False(await screen.GiveSignInAsync().ConfigureAwait(true));
@@ -166,7 +166,7 @@ public sealed class PersonPageScreenTests
         _ = this._staff.Client.GiveSignInAsync(default, default, default!, default).ReturnsForAnyArgs(_ =>
         {
             this._staff.Change(record.RecordId, static r => r with { AccountMemberId = Guid.CreateVersion7() });
-            return Task.FromResult(new SignInGranted(OpStatus.Conflict, Guid.Empty, 0));
+            return Task.FromResult(new GiveSignInOutcome(OpStatus.Conflict, Guid.Empty, 0));
         });
         _ = Filled(screen);
 

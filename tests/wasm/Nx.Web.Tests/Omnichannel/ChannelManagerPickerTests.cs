@@ -281,7 +281,7 @@ public sealed class ChannelManagerPickerTests
         ChannelAccountSnapshot a = ChannelTestSupport.Account("A", ChannelAccountState.Active);
         IChannelAccountSocketClient client = ChannelTestSupport.ClientWithAccounts(a);
         Action<ChannelAccountSnapshot>? callback = null;
-        _ = client.SubscribeChannelAccountStatusChanges(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
+        _ = client.SubscribeChannelAccountStatusChanged(Arg.Do<Action<ChannelAccountSnapshot>>(cb => callback = cb))
             .Returns(Substitute.For<IDisposable>());
         using ChannelAccountsScreen screen = new(() => client, node => node == AdminPermissions.ChannelAccountManage, new FakeTimeProvider());
         await screen.SyncAsync();

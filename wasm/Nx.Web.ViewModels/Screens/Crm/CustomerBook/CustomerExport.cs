@@ -44,7 +44,7 @@ public sealed record CustomerExportNames(
 /// </summary>
 public sealed class CustomerExport
 {
-    private readonly Func<ICustomerBookClient?> _client;
+    private readonly Func<ICustomerBookSocketClient?> _client;
     private readonly Func<string, bool> _can;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private CustomerBookFilter _filter = new();
@@ -53,7 +53,7 @@ public sealed class CustomerExport
 
     /// <summary>Initializes with nothing asked.</summary>
     public CustomerExport(
-        Func<ICustomerBookClient?> client,
+        Func<ICustomerBookSocketClient?> client,
         Func<string, bool> can,
         Func<TimeSpan, CancellationToken, Task> delay)
     {
@@ -136,7 +136,7 @@ public sealed class CustomerExport
             int waits = 0;
             while (more && error is null)
             {
-                ICustomerBookClient? client = _client();
+                ICustomerBookSocketClient? client = _client();
                 if (!this.CanExport)
                 {
                     this.Abort();

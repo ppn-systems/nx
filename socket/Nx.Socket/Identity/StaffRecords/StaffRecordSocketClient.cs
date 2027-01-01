@@ -92,21 +92,21 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
     }
 
     /// <inheritdoc />
-    public async Task<SignInGranted> GiveSignInAsync(Guid recordId, long version, SignInGrant grant, CancellationToken ct = default)
+    public async Task<GiveSignInOutcome> GiveSignInAsync(Guid recordId, long version, SignInGrant grant, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(grant);
 
         try
         {
             // No retry: a second try would meet the account the first one made.
-            return await _channel.RequestPooledAsync<GiveSignIn, GiveSignInReply, SignInGranted>(
+            return await _channel.RequestPooledAsync<GiveSignIn, GiveSignInReply, GiveSignInOutcome>(
                 req => Populate(req, recordId, version, grant),
-                static reply => new SignInGranted(reply.Status, reply.MemberId, reply.MinPasswordLength),
+                static reply => new GiveSignInOutcome(reply.Status, reply.MemberId, reply.MinPasswordLength),
                 ct).ConfigureAwait(false);
         }
         catch (Exception ex) when (IsRefusal(ex))
         {
-            return new SignInGranted(RequestRejectionMapper.ToStatus(ex), Guid.Empty, 0);
+            return new GiveSignInOutcome(RequestRejectionMapper.ToStatus(ex), Guid.Empty, 0);
         }
     }
 

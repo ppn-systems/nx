@@ -94,7 +94,7 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
     {
         ISocketSession socket = Substitute.For<ISocketSession>();
         Action<ChatRoomListPush>? captured = null;
-        _ = socket.Rooms.SubscribeRoomListChanges(Arg.Do<Action<ChatRoomListPush>>(cb => captured = cb));
+        _ = socket.Rooms.SubscribeRoomListChanged(Arg.Do<Action<ChatRoomListPush>>(cb => captured = cb));
         _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(new SyncRoomsOutcome(
             OpStatus.Ok,
             [new ChatRoomSummarySnapshot(s_room, RoomKind.PublicChannel, "kenh", string.Empty, Guid.Empty, 1, 2, RoomMemberRole.Member, 0, 0, 0, 0, IsPinned: true, NotifyLevel: NotifyLevel.None)]));

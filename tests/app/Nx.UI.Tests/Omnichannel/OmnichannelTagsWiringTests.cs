@@ -59,7 +59,7 @@ internal sealed class ChannelSessionFixture : IAsyncDisposable
     private ChannelSessionFixture(string[] permissions)
     {
         this.Socket = Substitute.For<ISocketSession>();
-        _ = this.Socket.Conversations.SubscribeConversationChanges(Arg.Do<Action<ConversationSnapshot>>(cb => _conversation = cb));
+        _ = this.Socket.Conversations.SubscribeConversationChanged(Arg.Do<Action<ConversationSnapshot>>(cb => _conversation = cb));
         _ = this.Socket.Tags.SubscribeTagsChanged(Arg.Do<Action<IReadOnlyList<TagSnapshot>>>(cb => _tags = cb));
         _ = this.Socket.QuickReplies.SubscribeQuickRepliesChanged(Arg.Do<Action<QuickReplyScope>>(cb => _quickReplies = cb));
         _ = this.Socket.ChannelContacts.SubscribeChannelContactChanged(Arg.Do<Action<ChannelContactSnapshot>>(cb => _contact = cb));

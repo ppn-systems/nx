@@ -143,7 +143,7 @@ internal sealed class PollSocketClient : IPollSocketClient
     }
 
     /// <inheritdoc />
-    public IDisposable SubscribePollChanges(Action<ChatPollPush> callback)
+    public IDisposable SubscribePollChanged(Action<ChatPollPush> callback)
     {
         ArgumentNullException.ThrowIfNull(callback);
 

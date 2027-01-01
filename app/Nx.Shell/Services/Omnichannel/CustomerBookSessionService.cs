@@ -19,7 +19,7 @@ namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>Adapts the book of customers on the socket to <see cref="ICustomerBook"/>. Nothing is stored.</summary>
 internal sealed class CustomerBookSessionService(
-    ICustomerBookClient book,
+    ICustomerBookSocketClient book,
     IChannelContactSocketClient contacts,
     IWorkspaceSessionState state,
     ChannelAccountRegistry accounts) : ICustomerBook

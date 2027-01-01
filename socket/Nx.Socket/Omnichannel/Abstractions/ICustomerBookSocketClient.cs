@@ -10,7 +10,7 @@ using Nx.Socket.Omnichannel.Customers;
 namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>The book of all customers.</summary>
-public interface ICustomerBookClient
+public interface ICustomerBookSocketClient
 {
     /// <summary>
     /// Reads a page, from the start or after <paramref name="after"/>, the <c>Next</c> of the page before with the same query.

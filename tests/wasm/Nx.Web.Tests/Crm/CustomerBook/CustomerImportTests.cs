@@ -24,7 +24,7 @@ namespace Nx.Web.Tests.Crm.CustomerBook;
 
 public sealed class CustomerImportTests
 {
-    private readonly ICustomerBookClient _client = Substitute.For<ICustomerBookClient>();
+    private readonly ICustomerBookSocketClient _client = Substitute.For<ICustomerBookSocketClient>();
     private readonly List<IReadOnlyList<CustomerImportDraft>> _sent = [];
     private readonly HashSet<string> _permissions = [AdminPermissions.ConversationAssign];
     private Func<CancellationToken, Task> _wait = static _ => Task.CompletedTask;
