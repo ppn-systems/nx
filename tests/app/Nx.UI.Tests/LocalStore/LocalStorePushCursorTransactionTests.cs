@@ -104,6 +104,22 @@ public sealed class LocalStorePushCursorTransactionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task UpsertPushedMessage_CursorWriteFails_RollsBackTheMessage()
+    {
+        DiskLocalWorkspaceStore store = this._store!;
+        Guid room = Guid.NewGuid();
+        await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
+        await _disk.RefuseAsync(store).ConfigureAwait(true);
+
+        _ = await Assert.ThrowsAsync<IOException>(
+            () => store.UpsertPushedMessageAsync(room, new StoredMessage(Message(room, "five"), 5))).ConfigureAwait(true);
+
+        await _disk.FreeAsync(store).ConfigureAwait(true);
+        Assert.Empty(await store.LoadMessagesAsync(room, 10).ConfigureAwait(true));
+        Assert.Equal(4L, await store.GetHighestModSeqAsync(room).ConfigureAwait(true));
+    }
+
+    [Fact]
     public async Task UpsertPushedMessage_OneCall_WritesMessageAndCursorRowsOnly()
     {
         DiskLocalWorkspaceStore store = this._store!;
