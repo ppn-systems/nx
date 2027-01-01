@@ -161,8 +161,9 @@ internal static class StoreOpener
         }
     }
 
-    // The rescue skips what it cannot read without an error. After damage, the three tables carried over are whole only
-    // when the report counts every row of each: one damaged page of an encrypted image loses all that follows it.
+    // The rescue skips what it cannot read without an error; it keeps the intact rows behind a damaged page, of an
+    // encrypted image too. After damage, the three tables carried over are whole only when the report counts every row
+    // of each.
     private static bool CarriedEverything(DatabaseRescueReport report)
         => report.IsComplete
             || (report.Damages.All(static d => d.Kind == DatabaseRescueDamageKind.Snapshot)
