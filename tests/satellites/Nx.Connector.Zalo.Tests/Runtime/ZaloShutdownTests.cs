@@ -25,6 +25,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Friends;
@@ -533,6 +534,9 @@ public sealed class ZaloShutdownTests : IDisposable
         public ConnectorCommandState State(Guid id) => this.Row(id).State;
 
         public string Result(Guid id) => this.Row(id).PayloadJson;
+
+        public Task<ConnectorCommandRecord> CreateAuditedConnectorCommandAsync(ConnectorCommandRecord command, AuditLogEntry audit, CancellationToken ct = default)
+            => throw new NotSupportedException();
 
         public Task<ConnectorCommandRecord> CreateConnectorCommandAsync(ConnectorCommandRecord command, CancellationToken ct = default)
             => throw new NotSupportedException();

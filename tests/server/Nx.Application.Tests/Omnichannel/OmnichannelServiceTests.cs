@@ -137,6 +137,23 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(new BeginLoginRequest(4), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.BeginLoginRequest));
     }
 
+    [Theory]
+    [InlineData(false, "{\"channelKind\":1,\"warningVersion\":4}")]
+    [InlineData(true, "{\"channelKind\":1,\"warningVersion\":4,\"channelAccountId\":\"01930000-0000-7000-8000-00000000c201\"}")]
+    public async Task StartQrLogin_RecordsWhoAcceptedWhichWarning_AndTheAccountOnlyWhenItIsKnown(bool known, string detail)
+    {
+        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        Guid account = known ? s_accountId : Guid.Empty;
+
+        _ = await service
+            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, account, Guid.Empty)
+            .ConfigureAwait(true);
+
+        Assert.Equal(
+            new InMemoryOmnichannelStore.RecordedAudit(s_organizationA, s_admin, AuditAction.ChannelAccountWarningAccepted, account, detail),
+            Assert.Single(_store.Audits));
+    }
+
     [Fact]
     public async Task CancelQrLogin_OnlyTheRequesterOfAStartCommand_QueuesCancel()
     {
@@ -153,6 +170,7 @@ public sealed class OmnichannelServiceTests
 
         Assert.Equal(2, _store.Commands.Count);
         Assert.Contains(_store.Commands, static c => c.Kind == ConnectorCommandKind.CancelLogin && c.RequestedByMemberId == s_admin);
+        _ = Assert.Single(_store.Audits);
     }
 
     [Fact]
@@ -224,6 +242,7 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(OpStatus.NotFound, result.Status);
         Assert.Equal(Guid.Empty, result.LoginId);
         Assert.Empty(_store.Commands);
+        Assert.Empty(_store.Audits);
     }
 
     [Theory]
@@ -240,6 +259,7 @@ public sealed class OmnichannelServiceTests
 
         Assert.Equal(OpStatus.Invalid, result.Status);
         Assert.Empty(_store.Commands);
+        Assert.Empty(_store.Audits);
     }
 
     [Theory]
@@ -257,6 +277,7 @@ public sealed class OmnichannelServiceTests
 
         Assert.Equal(OpStatus.NotFound, result.Status);
         Assert.Empty(_store.Commands);
+        Assert.Empty(_store.Audits);
     }
 
     [Fact]
@@ -272,6 +293,7 @@ public sealed class OmnichannelServiceTests
 
         Assert.Equal(OpStatus.NotFound, result.Status);
         Assert.Empty(_store.Commands);
+        Assert.Empty(_store.Audits);
     }
 
     [Fact]

@@ -2295,6 +2295,10 @@
   <data name="Audit_Detail_sizeBytes" xml:space="preserve"><value>Dung lượng (byte)</value></data>
   <data name="Audit_Name_108" xml:space="preserve"><value>Xem số liệu thư viện tệp</value></data>
   <data name="Audit_Sentence_108" xml:space="preserve"><value>đã xem số liệu của thư viện tệp</value></data>
+  <data name="Audit_Name_109" xml:space="preserve"><value>Chấp nhận cảnh báo trước khi đăng nhập tài khoản kênh</value></data>
+  <data name="Audit_Sentence_109" xml:space="preserve"><value>đã chấp nhận cảnh báo trước khi đăng nhập một tài khoản kênh</value></data>
+  <data name="Audit_Detail_channelKind" xml:space="preserve"><value>Loại kênh</value></data>
+  <data name="Audit_Detail_warningVersion" xml:space="preserve"><value>Phiên bản cảnh báo</value></data>
   <data name="Audit_Detail_sort" xml:space="preserve"><value>Sắp xếp</value></data>
   <data name="Audit_Detail_placeKind" xml:space="preserve"><value>Nơi để tệp</value></data>
   <data name="Audit_Detail_mediaKind" xml:space="preserve"><value>Loại tệp đã lọc</value></data>

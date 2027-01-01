@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Accounts;
 
 namespace Nx.Abstractions.Persistence.Omnichannel.Accounts;
@@ -18,6 +19,11 @@ public interface IConnectorCommandStore
 {
     /// <summary>Creates a connector command.</summary>
     Task<ConnectorCommandRecord> CreateConnectorCommandAsync(ConnectorCommandRecord command, CancellationToken ct = default);
+
+    /// <summary>
+    /// Creates a connector command and writes <paramref name="audit"/> in the same transaction: both are stored or neither is.
+    /// </summary>
+    Task<ConnectorCommandRecord> CreateAuditedConnectorCommandAsync(ConnectorCommandRecord command, AuditLogEntry audit, CancellationToken ct = default);
 
     /// <summary>
     /// In one transaction first expires pending or running commands past <c>expires_at</c> plus <paramref name="expireGrace"/>,
