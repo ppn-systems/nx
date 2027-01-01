@@ -51,6 +51,7 @@ table.grid td :is(.badge, a, span) + .badge { margin-left: var(--space-2); }
 /* A choice other than "all" is a filter in use, and looks like one. */
 .toolbar select.is-set, .toolbar .btn.is-set { border-color: var(--accent); background-color: var(--accent-soft); color: var(--link); font-weight: 500; }
 .toolbar__end { display: flex; flex: none; align-items: center; gap: var(--space-2); margin-left: auto; }
+.toolbar__end p { margin: 0; }
 .search { position: relative; }
 .search::before { content: ""; position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); background: var(--text-secondary); pointer-events: none; -webkit-mask: url(../img/icon-search.svg) center / contain no-repeat; mask: url(../img/icon-search.svg) center / contain no-repeat; }
 .search input { padding-left: 36px; }
@@ -122,6 +123,11 @@ table.grid td :is(.badge, a, span) + .badge { margin-left: var(--space-2); }
 
 /* Below the width where the shell turns into its phone form, a row is a card: the name, "…" at the top right, what is
    filled in, and the buttons. */
+/* A short act in a column keeps to one line. */
+@media (min-width: 900px) {
+    table.grid td .btn--link { white-space: nowrap; }
+}
+
 @media (max-width: 899.98px) {
     table.grid, table.grid tbody, table.grid tr, table.grid td { display: block; }
     table.grid thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -135,6 +141,8 @@ table.grid td :is(.badge, a, span) + .badge { margin-left: var(--space-2); }
     table.grid td[data-label]::before { content: attr(data-label); grid-column: 1; grid-row: 1; color: var(--text-secondary); font-size: var(--text-label); }
     table.grid td[data-label] > * { grid-column: 2; justify-self: start; min-width: 0; }
     table.grid td.cell-num { text-align: left; }
+    /* A badge that says a whole sentence takes a second line rather than being cut at the card edge. */
+    table.grid td .badge { white-space: normal; }
     
     table.grid td:empty { display: none; }
     table.grid td.cell-name { font-size: var(--text-md); }

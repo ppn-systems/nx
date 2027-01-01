@@ -19,6 +19,10 @@
                 </button>
             }
         </h2>
+        @if (Folded && Summary is not null)
+        {
+            <span class="fold__summary">@Summary</span>
+        }
         @if (Count is > 0)
         {
             <span class="fold__count">@Count</span>
@@ -59,6 +63,9 @@
     [Parameter] public string? Id { get; set; }
 
     [Parameter] public string? TitleId { get; set; }
+
+    /// <summary>One line that says what is in the part, shown while it is folded.</summary>
+    [Parameter] public string? Summary { get; set; }
 
     /// <summary>The layout of the card.</summary>
     [Parameter] public string Class { get; set; } = "stack";

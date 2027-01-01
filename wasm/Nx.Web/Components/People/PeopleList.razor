@@ -191,7 +191,8 @@
         </tbody>
     </table>
     <ListState IsLoading="People.IsLoading && People.Rows.Count == 0" SkeletonRows="3" ErrorKey="@(People.Rows.Count == 0 ? People.ErrorKey : null)" OnRetry="RetryAsync"
-               IsEmpty="People.HasLoaded && People.Rows.Count == 0" EmptyText="@L[IsFiltered ? "Staff_NoMatch" : "Staff_Empty"]" />
+               IsEmpty="People.HasLoaded && People.Rows.Count == 0" EmptyText="@L[IsFiltered ? "Staff_NoMatch" : "Staff_Empty"]"
+               IsFiltered="IsFiltered" OnClear="ClearAllAsync" />
 </div>
 <PortraitWatch For="people-table" />
 
@@ -286,6 +287,12 @@
     {
         Portraits.Refresh();
         return People.LoadAsync();
+    }
+
+    private async Task ClearAllAsync()
+    {
+        await People.SetSearchAsync(string.Empty);
+        Choose(new StaffListFilter());
     }
 
     private bool Admin => AdminRights.CanListAccounts(Session.Can);

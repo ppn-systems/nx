@@ -4,8 +4,14 @@
 <div class="toast-region" aria-live="polite" aria-atomic="false">
     @foreach (ToastMessage toast in Toasts.Items)
     {
-        <div class="toast toast--success" role="status" @key="toast.Id">
+        <div class="toast toast--success" role="status" @key="toast.Id"
+             @onmouseenter="() => Toasts.Pause(toast.Id)" @onmouseleave="() => Toasts.Resume(toast.Id)"
+             @onfocusin="() => Toasts.Pause(toast.Id)" @onfocusout="() => Toasts.Resume(toast.Id)">
             <p class="toast__text">@L[toast.Key]</p>
+            @if (toast.Act is { } act)
+            {
+                <button type="button" class="btn btn--link btn--sm" @onclick="() => Run(toast.Id, act)">@L[act.Key]</button>
+            }
             <button type="button" class="btn btn--link btn--sm" aria-label="@L["Common_Close"]" @onclick="() => Toasts.Dismiss(toast.Id)">&times;</button>
         </div>
     }
@@ -13,6 +19,12 @@
 
 @code {
     protected override void OnInitialized() => Toasts.Changed += OnChanged;
+
+    private void Run(Guid id, ToastAct act)
+    {
+        Toasts.Dismiss(id);
+        act.Run();
+    }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 

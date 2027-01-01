@@ -72,12 +72,10 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="au-to">@L["Audit_To"]</label>
-                    <input id="au-to" type="date" value="@Iso(_screen.ToDate)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
+                    <FieldError For="au-to" Error="@(_screen.IsRangeInvalid ? L["Error_Invalid"].Value : null)" Context="wrong">
+                        <input id="au-to" type="date" @attributes="wrong" value="@Iso(_screen.ToDate)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
+                    </FieldError>
                 </div>
-                @if (_screen.IsRangeInvalid)
-                {
-                    <p class="error" role="alert">@L["Error_Invalid"]</p>
-                }
                 <button id="audit-apply" class="btn btn--secondary" type="submit">@L["Audit_Apply"]</button>
             </form>
         </Panel>

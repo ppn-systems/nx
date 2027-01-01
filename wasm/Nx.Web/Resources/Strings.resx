@@ -1532,7 +1532,7 @@
   <data name="Crm_Board" xml:space="preserve"><value>Bảng</value></data>
   <data name="Crm_Filter" xml:space="preserve"><value>Lọc khách hàng</value></data>
   <data name="Crm_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
-  <data name="Crm_Filter_Overdue" xml:space="preserve"><value>Quá hẹn</value></data>
+  <data name="Crm_Filter_Overdue" xml:space="preserve"><value>Quá hạn</value></data>
   <data name="Crm_Filter_Today" xml:space="preserve"><value>Hôm nay</value></data>
   <data name="Crm_Filter_None" xml:space="preserve"><value>Chưa hẹn</value></data>
   <data name="Crm_Step" xml:space="preserve"><value>Bước</value></data>
@@ -2440,4 +2440,16 @@
   <data name="Files_NoDelete_Export" xml:space="preserve"><value>Bản xuất dữ liệu không xóa ở đây.</value></data>
   <data name="Files_NoDelete_Unused" xml:space="preserve"><value>Tệp không dùng ở đâu chưa xóa được ở đây.</value></data>
   <data name="Storage_Library" xml:space="preserve"><value>Xem và dọn tệp</value></data>
+  <data name="Announcements_EndTitle" xml:space="preserve"><value>Kết thúc thông báo</value></data>
+  <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Rút thông báo</value></data>
+  <data name="Units_DeleteTitle" xml:space="preserve"><value>Xóa nhóm</value></data>
+  <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Lưu trữ bước</value></data>
+  <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Lưu trữ quy trình</value></data>
+  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Xóa vai trò</value></data>
+  <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Xóa câu trả lời nhanh</value></data>
+  <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Ngắt kết nối kênh</value></data>
+  <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Lưu trữ thẻ</value></data>
+  <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Xóa proxy</value></data>
+  <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Xóa mục</value></data>
+  <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Xóa tệp</value></data>
 </root>

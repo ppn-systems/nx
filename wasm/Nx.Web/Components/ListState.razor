@@ -24,6 +24,10 @@ else if (IsEmpty)
         {
             <p class="state__hint">@Hint</p>
         }
+        @if (IsFiltered)
+        {
+            <button type="button" class="btn btn--secondary btn--sm act-clear-filters" @onclick="OnClear">@L["Filter_Clear"]</button>
+        }
         @if (ActionText is not null)
         {
             <button type="button" class="btn btn--secondary btn--sm" @onclick="OnAction">@ActionText</button>
@@ -51,4 +55,9 @@ else if (IsEmpty)
     [Parameter] public string? ActionText { get; set; }
 
     [Parameter] public EventCallback OnAction { get; set; }
+
+    /// <summary>Nothing was found because of what is searched or filtered, not because there is nothing yet: "Xóa lọc" is offered.</summary>
+    [Parameter] public bool IsFiltered { get; set; }
+
+    [Parameter] public EventCallback OnClear { get; set; }
 }

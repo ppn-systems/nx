@@ -70,7 +70,8 @@
         {
             <div class="card">
                 <ListState IsLoading="screen.IsLoading" SkeletonRows="4" ErrorKey="@screen.ErrorKey" OnRetry="ReloadAsync"
-                           IsEmpty="true" EmptyText="@L[screen.Filter.IsAny ? "Files_EmptyFiltered" : "Files_Empty"]" />
+                           IsEmpty="true" EmptyText="@L[screen.Filter.IsAny ? "Files_EmptyFiltered" : "Files_Empty"]"
+                           IsFiltered="screen.Filter.IsAny" OnClear="() => Go(new LibraryFilter { Sort = screen.Filter.Sort })" />
             </div>
         }
 

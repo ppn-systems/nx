@@ -69,7 +69,7 @@
         <ListState IsLoading="_screen.IsLoading" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadListAsync"
                    IsEmpty="_screen.IsLoaded && _screen.Rooms.Count == 0" EmptyText="@L["Rooms_Empty"]"
                    Hint="@(FiltersInUse.Count > 0 ? L["Filter_Empty_Hint"].Value : null)"
-                   ActionText="@(FiltersInUse.Count > 0 ? L["Filter_Clear"].Value : null)" OnAction="ClearFiltersAsync" />
+                   IsFiltered="FiltersInUse.Count > 0" OnClear="ClearFiltersAsync" />
     </div>
     @if (_screen.HasMore)
     {
@@ -188,9 +188,8 @@ else
 
 @if (_screen.Pending is { } pending)
 {
-    <ConfirmDialog MessageId="room-confirm-text" Message="@Question(pending)"
+    <ConfirmDialog Title="@L[pending.ConfirmKey]" Danger="pending.IsDestructive" MessageId="room-confirm-text" Message="@Question(pending)"
                    ErrorKey="@_screen.ActionErrorKey" ConfirmText="@L[pending.ConfirmKey]" ConfirmId="room-confirm" IsBusy="_screen.IsBusy"
-                   ConfirmClass="@(pending.IsDestructive ? "btn btn--danger btn--solid" : "btn btn--primary")"
                    OnConfirm="ConfirmAsync" OnCancel="_screen.Cancel" />
 }
 

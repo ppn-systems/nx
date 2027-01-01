@@ -90,7 +90,6 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
 .chart__col:hover, .chart__col[aria-pressed="true"] { background: var(--accent-soft); }
 .chart__readout { min-height: 1.5em; margin: var(--space-2) 0; font-weight: 600; }
 .more > summary { min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
-.more > summary::before { content: "\25B8"; color: var(--text-secondary); }
 .more[open] > summary::before { content: "\25BE"; }
 .more > :not(summary) { margin-top: var(--space-3); }
 

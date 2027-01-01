@@ -5,7 +5,7 @@
 @* The filters. They are applied through the page's address. *@
 
 <ListToolbar ButtonId="files-filter-toggle" PanelId="files-filters" ClearId="files-panel-clear" ChipsClearId="files-clear"
-             ActiveCount="Chips.Count" Chips="Chips" OnClear="() => Set(new LibraryFilter { Sort = Filter.Sort })">
+             ActiveCount="Filter.Count - (Filter.Sort == LibrarySort.Newest ? 0 : 1)" Chips="Chips" OnClear="() => Set(new LibraryFilter { Sort = Filter.Sort })">
     <Quick Context="place">
         <select id="@("files-kind" + place)" class="@(Filter.Kind != LibraryFileKind.Any ? "is-set" : null)" aria-label="@L["Files_Filter_Kind"]"
                 value="@Filter.Kind" @onchange="e => Set(Filter with { Kind = Parse(e, LibraryFileKind.Any) })">

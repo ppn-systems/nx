@@ -31,6 +31,7 @@ label.check--perm { align-items: flex-start; padding-block: var(--space-2); }
 /* The first column stays in view while the role columns scroll sideways. */
 table.compare { width: 100%; border-collapse: collapse; }
 table.compare th, table.compare td { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
+table.compare th.cell-num, table.compare td.cell-num { text-align: right; font-variant-numeric: tabular-nums; }
 .table-wrap--compare { max-height: 70vh; overflow: auto; }
 table.compare thead th { position: sticky; top: 0; z-index: 2; border-top: 0; background: var(--state-hover); font-size: var(--text-label); }
 table.compare thead th:first-child { left: 0; z-index: 3; }
@@ -72,6 +73,9 @@ table.grid tr.audit-day th { background: var(--surface-2); color: var(--text-pri
     table.grid tr.audit-detail { padding-top: 0; }
     table.grid tbody tr.audit-day { padding: 0; }
     table.grid tbody tr.audit-day th { display: block; }
+    /* A few columns of numbers share the width of a phone. */
+    table.compare.compare--fit th, table.compare.compare--fit td { min-width: 0; padding-inline: var(--space-1); }
+    .compare--fit .btn { min-width: 44px; padding-inline: 0; text-align: inherit; }
 }
 
 @media (pointer: coarse) {

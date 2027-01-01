@@ -105,7 +105,8 @@
 }
 
 <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="4" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
-           IsEmpty="_screen.IsLoaded && !_screen.IsLoading && _screen.Customers.Count == 0" EmptyText="@L["Book_Empty"]" />
+           IsEmpty="_screen.IsLoaded && !_screen.IsLoading && _screen.Customers.Count == 0" EmptyText="@L["Book_Empty"]"
+           IsFiltered="_screen.Address.FilterCount > 0 || _screen.Text.Length > 0" OnClear="ClearAll" />
 
 @if (_screen.MoreErrorKey is not null)
 {
@@ -288,6 +289,12 @@
     private static string Shown(string value) => value.Length > 0 ? value : "—";
 
     private string Day(long unixMs) => unixMs == 0 ? string.Empty : CrmText.Date(unixMs, Time);
+
+    private void ClearAll()
+    {
+        _screen.SetText(string.Empty);
+        Ask(_screen.Address.WithoutFilters());
+    }
 
     private void Ask(CustomerBookQuery address) => Nav.NavigateTo(address.ToAddress());
 

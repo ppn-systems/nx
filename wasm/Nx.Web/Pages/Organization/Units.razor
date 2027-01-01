@@ -51,7 +51,8 @@
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && _screen.Units.Count == 0" SkeletonRows="2" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="!_screen.IsLoading && _screen.Units.Count == 0" EmptyText="@L[_screen.EmptyKey]" />
+               IsEmpty="!_screen.IsLoading && _screen.Units.Count == 0" EmptyText="@L[_screen.EmptyKey]"
+               IsFiltered="_screen.KindFilter != OrganizationUnitKind.None" OnClear="() => _screen.KindFilter = OrganizationUnitKind.None" />
 </div>
 
 @if (_screen.Draft is { } draft)
@@ -87,7 +88,7 @@
 
 @if (_screen.PendingDelete is { } pending)
 {
-    <ConfirmDialog MessageId="unit-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Units_DeleteConfirm"].Value, pending.Name)"
+    <ConfirmDialog Title="@L["Units_DeleteTitle"]" Danger MessageId="unit-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Units_DeleteConfirm"].Value, pending.Name)"
                    ErrorKey="@_screen.DeleteErrorKey" ConfirmText="@L["Common_Delete"]" IsBusy="_screen.IsBusy"
                    OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />
 }

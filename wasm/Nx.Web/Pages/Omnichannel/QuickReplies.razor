@@ -60,7 +60,8 @@
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="_screen.IsLoaded && _screen.Visible.Count == 0" EmptyText="@L[_screen.All.Count == 0 ? "QuickReplies_Empty" : "QuickReplies_NoMatch"]" />
+               IsEmpty="_screen.IsLoaded && _screen.Visible.Count == 0" EmptyText="@L[_screen.All.Count == 0 ? "QuickReplies_Empty" : "QuickReplies_NoMatch"]"
+               IsFiltered="_screen.All.Count > 0" OnClear="() => _screen.Query = string.Empty" />
 </div>
 
 @if (_screen.Draft is { } draft)
@@ -136,7 +137,7 @@
 
 @if (_screen.PendingDelete is { } pending)
 {
-    <ConfirmDialog MessageId="quick-delete-text" Message="@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_DeleteConfirm"].Value, pending.Title)"
+    <ConfirmDialog Title="@L["QuickReplies_DeleteTitle"]" Danger MessageId="quick-delete-text" Message="@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_DeleteConfirm"].Value, pending.Title)"
                    ErrorKey="@(_screen.DeleteErrorKey ?? (_screen.PendingDeleteChanged ? "QuickReplies_DeleteChanged" : null))" ConfirmText="@L["Common_Delete"]" ConfirmId="quick-delete-confirm" IsBusy="_screen.IsBusy"
                    OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />
 }

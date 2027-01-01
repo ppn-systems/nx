@@ -157,13 +157,13 @@
 
 @if (_logo.IsConfirmingRemoval)
 {
-    <ConfirmDialog Message="@L["Settings_Logo_Remove_Confirm"]" MessageId="settings-logo-confirm-text" ConfirmId="settings-logo-confirm"
+    <ConfirmDialog Title="@L["Settings_Logo_Remove"]" Danger Message="@L["Settings_Logo_Remove_Confirm"]" MessageId="settings-logo-confirm-text" ConfirmId="settings-logo-confirm"
                    ConfirmText="@L["Settings_Logo_Remove"]" ErrorKey="@_logo.ErrorKey" IsBusy="_logo.IsBusy" OnConfirm="RemoveLogoAsync" OnCancel="_logo.CancelRemoval" />
 }
 
 @if (_rules.IsConfirming)
 {
-    <ConfirmDialog Title="@L["SignInRules_Confirm_Title"]" TitleId="sr-confirm-title" Message="@WarningText()" ConfirmId="sr-confirm"
+    <ConfirmDialog Title="@L["SignInRules_Confirm_Title"]" Message="@WarningText()" ConfirmId="sr-confirm"
                    ConfirmText="@L["Common_Save"]" IsBusy="Saving" OnConfirm="SendAsync" OnCancel="_rules.Cancel" />
 }
 

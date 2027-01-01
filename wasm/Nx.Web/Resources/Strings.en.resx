@@ -2440,4 +2440,16 @@
   <data name="Files_NoDelete_Export" xml:space="preserve"><value>An export of data is not deleted here.</value></data>
   <data name="Files_NoDelete_Unused" xml:space="preserve"><value>A file nothing uses cannot be deleted here yet.</value></data>
   <data name="Storage_Library" xml:space="preserve"><value>View and clean up files</value></data>
+  <data name="Announcements_EndTitle" xml:space="preserve"><value>End the announcement</value></data>
+  <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Withdraw the announcement</value></data>
+  <data name="Units_DeleteTitle" xml:space="preserve"><value>Delete the group</value></data>
+  <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Archive the step</value></data>
+  <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Archive the pipeline</value></data>
+  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Delete the role</value></data>
+  <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Delete the quick reply</value></data>
+  <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Disconnect the channel</value></data>
+  <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Archive the tag</value></data>
+  <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Delete the proxy</value></data>
+  <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Delete the entry</value></data>
+  <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Delete the file</value></data>
 </root>

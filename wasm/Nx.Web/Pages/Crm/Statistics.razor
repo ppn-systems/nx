@@ -54,13 +54,15 @@ else
             </div>
             <div class="field">
                 <label class="field__label" for="stats-to">@L["Stats_To"]</label>
-                <input id="stats-to" type="date" value="@Iso(_screen.OwnTo)" @onchange="e => SetRangeAsync(e, first: false)" />
+                <FieldError For="stats-to" Error="@(_screen.Period == CarePeriodChoice.Own && !_screen.IsRangeValid ? L["Stats_RangeInvalid"].Value : null)" Context="wrong">
+                    <input id="stats-to" type="date" @attributes="wrong" value="@Iso(_screen.OwnTo)" @onchange="e => SetRangeAsync(e, first: false)" />
+                </FieldError>
             </div>
         </Panel>
     </ListToolbar>
     @if (_screen.Period == CarePeriodChoice.Own && !_screen.IsRangeValid)
     {
-        <p class="error" role="alert">@L["Stats_RangeInvalid"]</p>
+        <p class="error">@L["Stats_RangeInvalid"]</p>
     }
 
     @if (_screen.Report is not { } report)
@@ -122,9 +124,9 @@ else
                         <caption class="visually-hidden">@L["Stats_ByDay"]</caption>
                         <thead>
                             <tr>
-                                <th scope="col">@L["Stats_Col_Day"]</th><th scope="col">@L["Stats_NewConversations"]</th><th scope="col">@L["Stats_CustomerMessages"]</th>
-                                <th scope="col">@L["Stats_Replies"]</th><th scope="col">@L["Stats_AnsweredWaits"]</th><th scope="col">@L["Stats_Median"]</th>
-                                <th scope="col">@L["Stats_P90"]</th><th scope="col">@L["Stats_Within5"]</th><th scope="col">@L["Stats_Within15"]</th><th scope="col">@L["Stats_Within60"]</th>
+                                <th scope="col">@L["Stats_Col_Day"]</th><th scope="col" class="cell-num">@L["Stats_NewConversations"]</th><th scope="col" class="cell-num">@L["Stats_CustomerMessages"]</th>
+                                <th scope="col" class="cell-num">@L["Stats_Replies"]</th><th scope="col" class="cell-num">@L["Stats_AnsweredWaits"]</th><th scope="col" class="cell-num">@L["Stats_Median"]</th>
+                                <th scope="col" class="cell-num">@L["Stats_P90"]</th><th scope="col" class="cell-num">@L["Stats_Within5"]</th><th scope="col" class="cell-num">@L["Stats_Within15"]</th><th scope="col" class="cell-num">@L["Stats_Within60"]</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -132,9 +134,9 @@ else
                             {
                                 CareFiguresSnapshot f = day.Figures;
                                 <tr>
-                                    <th scope="row">@Day(day)</th><td>@Count(f.NewConversations)</td><td>@Count(f.CustomerMessages)</td>
-                                    <td>@Count(f.Replies)</td><td>@Count(f.AnsweredWaits)</td><td>@Wait(f, f.MedianWaitMs)</td>
-                                    <td>@Wait(f, f.P90WaitMs)</td><td>@Share(f.Within5Minutes, f)</td><td>@Share(f.Within15Minutes, f)</td><td>@Share(f.Within60Minutes, f)</td>
+                                    <th scope="row">@Day(day)</th><td class="cell-num">@Count(f.NewConversations)</td><td class="cell-num">@Count(f.CustomerMessages)</td>
+                                    <td class="cell-num">@Count(f.Replies)</td><td class="cell-num">@Count(f.AnsweredWaits)</td><td class="cell-num">@Wait(f, f.MedianWaitMs)</td>
+                                    <td class="cell-num">@Wait(f, f.P90WaitMs)</td><td class="cell-num">@Share(f.Within5Minutes, f)</td><td class="cell-num">@Share(f.Within15Minutes, f)</td><td class="cell-num">@Share(f.Within60Minutes, f)</td>
                                 </tr>
                             }
                         </tbody>
@@ -149,12 +151,12 @@ else
                     <p class="notice notice--info" role="status">@L["Stats_Truncated"]</p>
                 }
                 <div class="table-wrap" tabindex="0">
-                    <table class="compare" id="stats-members">
+                    <table class="compare compare--fit" id="stats-members">
                         <thead>
                             <tr>
                                 @foreach (CareMemberColumn column in Enum.GetValues<CareMemberColumn>())
                                 {
-                                    <th scope="col" aria-sort="@AriaSort(column)">
+                                    <th scope="col" class="@(column == CareMemberColumn.Name ? null : "cell-num")" aria-sort="@AriaSort(column)">
                                         <button type="button" class="@("btn btn--link act-sort-" + column)" @onclick="() => _screen.Sort(column)">@L["Stats_Col_" + column]</button>
                                     </th>
                                 }
@@ -165,10 +167,10 @@ else
                             {
                                 <tr @key="member.MemberId">
                                     <th scope="row">@(member.IsErased ? L["Stats_ErasedMember"].Value : member.DisplayName)</th>
-                                    <td>@Count(member.Replies)</td>
-                                    <td>@Count(member.AnsweredWaits)</td>
-                                    <td>@(member.AnsweredWaits == 0 ? "—" : Duration(TimeSpan.FromMilliseconds(member.MedianWaitMs)))</td>
-                                    <td>@Count(member.AssignedNow)</td>
+                                    <td class="cell-num">@Count(member.Replies)</td>
+                                    <td class="cell-num">@Count(member.AnsweredWaits)</td>
+                                    <td class="cell-num">@(member.AnsweredWaits == 0 ? "—" : Duration(TimeSpan.FromMilliseconds(member.MedianWaitMs)))</td>
+                                    <td class="cell-num">@Count(member.AssignedNow)</td>
                                 </tr>
                             }
                         </tbody>

@@ -107,7 +107,8 @@ else
         </tbody>
     </table>
     <ListState IsLoading="_screen.IsLoading && _screen.Visible.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L[_screen.EmptyKey]" />
+               IsEmpty="!_screen.IsLoading && _screen.Visible.Count == 0" EmptyText="@L[_screen.EmptyKey]"
+               IsFiltered="@(_screen.EmptyKey == "Members_NoMatch")" OnClear="ClearSearchAndFilters" />
 </div>
 <PortraitWatch For="members-table" />
 
@@ -399,6 +400,12 @@ else
         AccountCheck.Elevated => "Members_Check_Elevated",
         _ => "Members_CheckAll",
     };
+
+    private void ClearSearchAndFilters()
+    {
+        _screen.Query = string.Empty;
+        ClearFilters();
+    }
 
     private void ClearFilters()
     {

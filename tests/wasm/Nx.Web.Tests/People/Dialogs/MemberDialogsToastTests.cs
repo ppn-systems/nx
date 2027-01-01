@@ -65,13 +65,14 @@ public sealed class MemberDialogsToastTests
         _ = services.AddSingleton<TimeProvider>(new FakeTimeProvider());
         _ = services.AddSingleton(toastType);
         using ServiceProvider provider = services.BuildServiceProvider();
-        using ButtonRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), string.Empty);
+        using ButtonRenderer renderer = new(provider, provider.GetRequiredService<ILoggerFactory>(), "lock-confirm");
         await renderer.Dispatcher.InvokeAsync(() => renderer.RenderAsync<MemberDialogs>(ParameterView.FromDictionary(new Dictionary<string, object?>
         {
             [nameof(MemberDialogs.Screen)] = screen,
         }))).ConfigureAwait(true);
 
-        await renderer.SubmitAsync().ConfigureAwait(true);
+        // A lock is a question with one button; the other dialogs are forms.
+        await (action is "lock" or "unlock" ? renderer.ClickAsync() : renderer.SubmitAsync()).ConfigureAwait(true);
 
         object toasts = provider.GetRequiredService(toastType);
         IEnumerable items = (IEnumerable)toastType.GetProperty("Items")!.GetValue(toasts)!;

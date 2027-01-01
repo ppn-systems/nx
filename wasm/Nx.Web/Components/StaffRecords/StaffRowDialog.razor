@@ -121,7 +121,7 @@
 }
 @if (Screen.RowDeletion is { } deletion && Screen.Record is { } shown)
 {
-    <ConfirmDialog MessageId="sr-delete-message" Message="@Question(deletion, shown)" ErrorKey="@Screen.ActionErrorKey"
+    <ConfirmDialog Title="@L["Staff_DeleteRow_Title"]" Danger MessageId="sr-delete-message" Message="@Question(deletion, shown)" ErrorKey="@Screen.ActionErrorKey"
                    ConfirmId="sr-delete-confirm" ConfirmText="@L["Common_Delete"]" IsBusy="Screen.IsBusy"
                    OnConfirm="() => Screen.DeleteRowAsync()" OnCancel="Screen.Cancel" />
 }

@@ -65,7 +65,7 @@
 
             @if (form.IsConfirmingLeft)
             {
-                <ConfirmDialog MessageId="si-left-message" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Person_LeftQuestion"].Value, StaffDates.Show(record.Leaving.Date))"
+                <ConfirmDialog Title="@L["Person_GiveSignIn"]" MessageId="si-left-message" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Person_LeftQuestion"].Value, StaffDates.Show(record.Leaving.Date))"
                                ConfirmId="si-left-confirm" ConfirmText="@L["Person_GiveSignIn"]" IsBusy="Screen.IsBusy"
                                OnConfirm="() => SubmitAsync(true)" OnCancel="Screen.CancelLeftQuestion" />
             }

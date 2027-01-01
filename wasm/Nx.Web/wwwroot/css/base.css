@@ -73,10 +73,12 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 .fold > .card__head h2 { flex: 0 1 auto; max-width: calc(100% - var(--space-7)); }
 .fold__toggle { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--control-height); padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .fold__toggle[aria-disabled="true"] { cursor: default; }
-.fold__arrow { flex: none; width: 8px; height: 8px; margin-inline: 2px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--duration-dialog) ease-out; }
-.fold__toggle[aria-expanded="false"] .fold__arrow { transform: rotate(-45deg); }
+.fold__arrow, .more > summary::before { content: ""; flex: none; width: 8px; height: 8px; margin-inline: 2px; border: solid var(--text-secondary); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--duration-dialog) ease-out; }
+.fold__toggle[aria-expanded="false"] .fold__arrow, .more:not([open]) > summary::before { transform: rotate(-45deg); }
 .fold__count { color: var(--text-secondary); font-size: var(--text-label); font-weight: 500; }
 /* What a closed part holds, in one line, so that nobody opens it only to look. */
+/* What a closed part holds, in one line, so that nobody opens it only to look. */
+.fold__summary { flex: 1 1 170px; min-width: 0; overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; white-space: nowrap; }
 .fold__actions { margin-left: auto; }
 .fold__body { display: flex; flex-direction: column; gap: inherit; }
 .fold__body[hidden] { display: none; }
@@ -106,6 +108,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 
 @media (max-width: 899.98px) {
     .card { padding: var(--space-4); }
+    .fold__summary { order: 1; flex-basis: 100%; }
     /* Nice to have beside the rest where there is room; on a phone it is in the menu. */
     
     
@@ -122,7 +125,7 @@ h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
     /* A white logo on a forced white ground would be gone. */
     .brand-mark { forced-color-adjust: none; border: 1px solid CanvasText; }
     .back-link::before { border-color: LinkText; }
-    .fold__arrow { border-color: CanvasText; }
+    .fold__arrow, .more > summary::before { border-color: CanvasText; }
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }

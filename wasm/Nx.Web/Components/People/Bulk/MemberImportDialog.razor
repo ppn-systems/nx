@@ -54,11 +54,14 @@
                         break;
                     default:
                         <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Import_Help"].Value, AccountFileReader.MaxLines)</p>
-                        <div class="field">
-                            <label class="field__label" for="import-file">@L["Import_File"]</label>
-                            <InputFile id="import-file" accept=".csv,text/csv" OnChange="ReadAsync" />
+                        <div class="cluster file-row">
+                            <label class="btn btn--secondary btn--sm file-pick">
+                                @L["Import_File"]
+                                <InputFile id="import-file" class="visually-hidden" accept=".csv,text/csv" aria-describedby="import-filename" OnChange="ReadAsync" />
+                            </label>
+                            <span id="import-filename" class="file-row__name">@_fileName</span>
+                            <button id="import-sample" type="button" class="btn btn--link btn--sm file-row__sample" @onclick="SaveSampleAsync">@L["Import_Sample"]</button>
                         </div>
-                        <button id="import-sample" type="button" class="btn btn--link btn--sm" @onclick="SaveSampleAsync">@L["Import_Sample"]</button>
                         @if (Import.ErrorKey is not null)
                         {
                             <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Import.ErrorKey].Value, AccountFileReader.MaxLines)</p>
@@ -140,10 +143,13 @@
 
     [Parameter] public EventCallback OnConfirm { get; set; }
 
+    private string _fileName = string.Empty;
+
     protected override void OnParametersSet() => Import.RoleName = role => RoleText.Name(L, role);
 
     private async Task ReadAsync(InputFileChangeEventArgs e)
     {
+        _fileName = e.File.Name;
         _reading++;
         try
         {
