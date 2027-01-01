@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Files;
 
 /// <summary>Why a picked folder was refused as a whole.</summary>
 internal enum FolderRejection

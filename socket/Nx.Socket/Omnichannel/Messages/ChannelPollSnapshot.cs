@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Polls;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Messages;
 
 /// <summary>One option of a provider poll, as last read.</summary>
 public sealed record ChannelPollOptionSnapshot(string Text, int Votes, bool Chosen);

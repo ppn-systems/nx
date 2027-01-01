@@ -7,8 +7,8 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Capabilities;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Accounts;
 
 namespace Nx.Web.ViewModels.Screens.Omnichannel.Linking;
 

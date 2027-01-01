@@ -6,7 +6,7 @@ using System.Globalization;
 using System.Linq;
 using Microsoft.Extensions.Localization;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.StaffRecords;
 using Nx.Web.ViewModels.Screens.StaffRecords;
 
 namespace Nx.Web.Components.StaffRecords.RecordFiles;

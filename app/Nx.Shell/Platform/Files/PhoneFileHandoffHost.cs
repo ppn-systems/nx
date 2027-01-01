@@ -1,9 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using Nx.Shell.Platform.Abstractions;
+using Nx.Shell.Platform.Files.Abstractions;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Files;
 
 /// <summary>
 /// The Android and iOS heads set this before the shell starts; <see langword="null"/> keeps the desktop handling of files.

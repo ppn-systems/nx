@@ -7,7 +7,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Nx.UI.Storage;
-using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.ScopeKeys;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 

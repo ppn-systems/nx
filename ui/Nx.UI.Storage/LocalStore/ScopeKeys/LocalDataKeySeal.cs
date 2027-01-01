@@ -5,7 +5,7 @@ using System;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Nx.UI.Storage.LocalStore;
+namespace Nx.UI.Storage.LocalStore.ScopeKeys;
 
 /// <summary>
 /// The data key of an account sealed with the value the server keeps for the member:

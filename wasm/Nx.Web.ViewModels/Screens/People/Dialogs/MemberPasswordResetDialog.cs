@@ -4,8 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Identity.Members;
 
 namespace Nx.Web.ViewModels.Screens.People.Dialogs;
 

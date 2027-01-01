@@ -4,9 +4,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Socket.Connection;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Connection.Abstractions;
 
 /// <summary>
 /// Connection and <c>WireHello</c> negotiation lifecycle for an encrypted WebSocket client session.

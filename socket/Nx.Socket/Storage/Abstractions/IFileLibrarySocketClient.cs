@@ -6,9 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Storage;
-using Nx.Socket.Storage;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Storage.Abstractions;
 
 /// <summary>The files the organization keeps, for whoever may see them. The server audits every call.</summary>
 public interface IFileLibrarySocketClient

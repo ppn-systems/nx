@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Contacts;
 
 /// <summary>Immutable copy of a contact profile (identities are not surfaced).</summary>
 public sealed record ChannelContactSnapshot(

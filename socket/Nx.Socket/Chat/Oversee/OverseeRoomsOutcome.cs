@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Oversee;
 
 /// <summary>
 /// Client outcome of <c>ListOverseeRooms</c>.

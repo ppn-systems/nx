@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Messages;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

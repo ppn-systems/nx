@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Connection.Abstractions;
 
 /// <summary>
 /// Raised when a call ends in a rate-limit rejection (<c>RATE_LIMITED</c>) after the SDK's own retries, if any.

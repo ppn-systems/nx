@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Rooms;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Chat.Abstractions;
 
 /// <summary>Rooms: creation, membership, management, board and the room list.</summary>
 public interface IRoomSocketClient

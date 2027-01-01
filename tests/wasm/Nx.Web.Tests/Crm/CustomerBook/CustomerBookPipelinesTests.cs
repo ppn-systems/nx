@@ -5,7 +5,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading.Tasks;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Xunit;
 using static Nx.Web.Tests.Crm.DealStagesFake;
 

@@ -4,7 +4,7 @@
 using System;
 using System.Security.Cryptography;
 using Nx.Shell.Platform.Protection;
-using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.Shell.Platform.Protection.Abstractions.Abstractions;
 
 namespace Nx.UI.Tests.Protection;
 

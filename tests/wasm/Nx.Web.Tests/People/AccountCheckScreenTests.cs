@@ -10,7 +10,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Members;
 using Nx.Web.ViewModels;
 using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Omnichannel;

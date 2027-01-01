@@ -7,8 +7,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Conversations;
 using Nx.Web.ViewModels.Session;
 
 namespace Nx.Web.ViewModels.Screens.Omnichannel;

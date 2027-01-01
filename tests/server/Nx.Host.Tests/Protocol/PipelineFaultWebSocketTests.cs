@@ -331,7 +331,7 @@ public sealed partial class PipelineFaultWebSocketTests : IAsyncLifetime
     private async Task<SocketSession> SignInAsync()
     {
         SocketSession session = await this.ConnectAsync().ConfigureAwait(false);
-        Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
+        Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
             "faults", "owner@faults.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);
         return session;

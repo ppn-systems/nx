@@ -9,9 +9,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
 using Nx.Contracts.Identity.Announcements.C2S;
 using Nx.Contracts.Identity.Announcements.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Organizations;
 
 /// <summary>Announcements.</summary>
 internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient

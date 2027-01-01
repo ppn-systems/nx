@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Rooms;
 
 /// <summary>
 /// Immutable client-side snapshot of a chat room summary from <c>SyncRooms</c>.

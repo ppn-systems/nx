@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>Immutable copy of one step of the deals.</summary>
 public sealed record DealStageSnapshot(

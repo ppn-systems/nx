@@ -2,11 +2,11 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Shell.Platform.Abstractions;
+using Nx.Shell.Platform.Files.Abstractions;
 using Nx.Shell.Services.Storage;
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Files;
 
 /// <summary>Chooses the file services of the shell: those of the desktop, or over them those of a phone.</summary>
 internal static class PhoneFileServices

@@ -8,7 +8,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 

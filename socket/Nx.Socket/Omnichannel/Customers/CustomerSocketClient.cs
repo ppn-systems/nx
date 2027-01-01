@@ -7,10 +7,11 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Customers.C2S;
 using Nx.Contracts.Omnichannel.Customers.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>The customers in care.</summary>
 internal sealed class CustomerSocketClient : ICustomerSocketClient

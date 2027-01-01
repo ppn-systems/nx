@@ -4,9 +4,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>Customer-care figures.</summary>
 public interface ICareReportSocketClient

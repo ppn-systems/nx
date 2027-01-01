@@ -8,8 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Routing;
 using Nx.Web.ViewModels.Screens.People;
 
 namespace Nx.Web.ViewModels.Screens.Omnichannel;

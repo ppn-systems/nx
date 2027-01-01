@@ -7,7 +7,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Contacts.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Contacts;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

@@ -18,7 +18,7 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
 using Nx.UI.Components.Views.Details.Groups;
 using Nx.UI.Components.Views.Rooms;
 using Nx.UI.Core.Localization;

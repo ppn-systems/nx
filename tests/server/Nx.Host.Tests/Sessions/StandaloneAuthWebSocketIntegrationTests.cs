@@ -128,7 +128,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
         {
             Assert.True((await ownerSession.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
 
-            Nx.Socket.Identity.SignInWithPasswordOutcome ownerSignIn = await ownerSession.DeviceSessions.SignInWithPasswordAsync(
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome ownerSignIn = await ownerSession.DeviceSessions.SignInWithPasswordAsync(
                 "ppn",
                 "owner@ppn.vn",
                 "Owner-Password-123!",
@@ -150,7 +150,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             using IDisposable sub = memberSession.Subscribe<MemberPermissionsChangedEvent>(
                 p => permPushTcs.TrySetResult(([.. p.RoleSlugs], [.. p.EffectivePermissions], p.PermissionEpoch)));
 
-            Nx.Socket.Identity.SignInWithPasswordOutcome memberSignIn = await memberSession.DeviceSessions.SignInWithPasswordAsync(
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome memberSignIn = await memberSession.DeviceSessions.SignInWithPasswordAsync(
                 "ppn",
                 "alice@ppn.vn",
                 "Temp-Password-123!",
@@ -287,7 +287,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
 
             Guid deviceId = Guid.NewGuid();
             Assert.True((await signInSession.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await signInSession.DeviceSessions.SignInWithPasswordAsync(
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await signInSession.DeviceSessions.SignInWithPasswordAsync(
                 "ppn",
                 "bob@ppn.vn",
                 "Temp-Password-123!",
@@ -296,7 +296,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, signIn.Status);
 
             Assert.True((await resumeSession.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SessionAuthOutcome resumed = await resumeSession.DeviceSessions.AuthenticateSessionAsync(signIn.SessionToken, deviceId).ConfigureAwait(true);
+            Nx.Socket.Identity.Sessions.SessionAuthOutcome resumed = await resumeSession.DeviceSessions.AuthenticateSessionAsync(signIn.SessionToken, deviceId).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, resumed.Status);
             Assert.NotNull(resumed.EffectivePermissions);
@@ -318,7 +318,7 @@ public sealed class StandaloneAuthWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SessionAuthOutcome outcome = await session
+            Nx.Socket.Identity.Sessions.SessionAuthOutcome outcome = await session
                 .DeviceSessions.AuthenticateSessionAsync("nxs_not-a-real-token", Guid.NewGuid())
                 .ConfigureAwait(true);
 

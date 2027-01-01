@@ -8,10 +8,11 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FollowUps;
 using Nx.Contracts.Omnichannel.FollowUps.C2S;
 using Nx.Contracts.Omnichannel.FollowUps.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>Follow-ups.</summary>
 internal sealed class FollowUpSocketClient : IFollowUpSocketClient

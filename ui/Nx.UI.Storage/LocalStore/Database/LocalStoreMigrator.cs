@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 
-namespace Nx.UI.Storage.LocalStore;
+namespace Nx.UI.Storage.LocalStore.Database;
 
 /// <summary>Applies schema steps from the stored <c>user_version</c> up to the latest, in one transaction.</summary>
 internal static class LocalStoreMigrator

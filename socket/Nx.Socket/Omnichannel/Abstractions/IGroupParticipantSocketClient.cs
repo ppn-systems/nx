@@ -4,9 +4,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Contacts;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>Read-only listing of the people who have written in a group conversation.</summary>
 public interface IGroupParticipantSocketClient

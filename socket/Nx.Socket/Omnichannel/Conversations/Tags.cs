@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Conversations;
 
 /// <summary>Immutable copy of one omnichannel conversation tag.</summary>
 public sealed record TagSnapshot(

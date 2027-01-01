@@ -9,10 +9,11 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Push;
 using Nx.Contracts.Identity.Push.C2S;
 using Nx.Contracts.Identity.Push.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Sessions;
 
 /// <summary>Push device registration.</summary>
 internal sealed class PushDeviceSocketClient : IPushDeviceSocketClient

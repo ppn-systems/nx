@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Accounts;
 
 /// <summary>
 /// Client copy of a channel account. <paramref name="StateReason"/> and <paramref name="LastConnectedAtUnixMs"/> are

@@ -12,7 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 
-namespace Nx.UI.Storage.LocalStore;
+namespace Nx.UI.Storage.LocalStore.Database;
 
 /// <summary>
 /// Replaces a damaged workspace database with a new one that holds the drafts and unsent messages still readable. The

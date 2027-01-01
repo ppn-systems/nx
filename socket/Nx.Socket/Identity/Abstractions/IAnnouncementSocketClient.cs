@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Organizations;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Identity.Abstractions;
 
 /// <summary>Announcements to everybody in the organization over the encrypted session.</summary>
 public interface IAnnouncementSocketClient

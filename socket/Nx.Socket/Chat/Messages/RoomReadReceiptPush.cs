@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Messages;
 
 /// <summary>Immutable client-side snapshot of a read-receipt push for a small room.</summary>
 public sealed record RoomReadReceiptPush(Guid RoomId, Guid MemberId, long LastReadSeq);

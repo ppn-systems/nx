@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Contacts;
 
 /// <summary>Client snapshot of one person who has written in a group conversation.</summary>
 public sealed record GroupParticipantSnapshot(string ProviderUserId, string DisplayName, long LastMessageAtUnixMs);

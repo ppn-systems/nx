@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Messages;
 
 /// <summary>
 /// Outcome of loading the other members' read positions. <paramref name="MemberIds"/> is empty for aggregate (large-room) replies.

@@ -7,9 +7,9 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Administration;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Chat.Abstractions;
 
 /// <summary>
 /// Administration of the organization's channels (<c>chat.room.administer</c>). It reads and changes rooms and their

@@ -11,8 +11,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Storage;
 using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Storage.LocalStore.Database;
 
-namespace Nx.UI.Storage.LocalStore;
+namespace Nx.UI.Storage.LocalStore.ScopeKeys;
 
 /// <summary>
 /// File-backed <see cref="IScopeKeyStore"/>: <c>scopes/&lt;scopeKey&gt;/db.key</c>, optionally wrapped by protect/unprotect hooks (DPAPI on Windows).

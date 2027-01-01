@@ -6,9 +6,10 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
+using Nx.Socket.Chat.Polls;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Chat.Abstractions;
 
 /// <summary>Polls of internal rooms.</summary>
 public interface IPollSocketClient

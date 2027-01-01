@@ -13,6 +13,7 @@ using Nx.Android.Security;
 using Nx.Android.Updates;
 using Nx.Shell;
 using Nx.Shell.Platform;
+using Nx.Shell.Platform.Files;
 using Nx.Shell.Platform.Protection;
 using Nx.Shell.Push;
 using Nx.Shell.Updates;

@@ -6,7 +6,7 @@ using System.IO;
 using System.Threading.Tasks;
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Desktop;
 
 /// <summary>
 /// Desktop <see cref="INotificationService"/> playing a brief non-blocking audio cue on supported platforms.

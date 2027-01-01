@@ -4,7 +4,7 @@
 using System;
 
 #pragma warning disable IDE0130 // Client interfaces must live in an *.Abstractions namespace (architecture rule); the file stays beside its implementations.
-namespace Nx.Shell.Platform.Protection.Abstractions;
+namespace Nx.Shell.Platform.Protection.Abstractions.Abstractions;
 #pragma warning restore IDE0130
 
 /// <summary>The calls on the one Keystore entry that holds the wrap key. Every member may throw what the platform throws.</summary>

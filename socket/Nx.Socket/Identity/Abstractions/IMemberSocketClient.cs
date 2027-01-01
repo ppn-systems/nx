@@ -8,9 +8,9 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Members;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Identity.Abstractions;
 
 /// <summary>Member directory, profiles and member administration.</summary>
 public interface IMemberSocketClient

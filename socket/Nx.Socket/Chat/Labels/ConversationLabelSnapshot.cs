@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Labels;
 
 /// <summary>
 /// Immutable client snapshot of a personal conversation label and its assigned room IDs.

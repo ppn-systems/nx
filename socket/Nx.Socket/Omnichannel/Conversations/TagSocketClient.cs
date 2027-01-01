@@ -9,9 +9,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Omnichannel.Tags.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Conversations;
 
 /// <summary>Conversation tags.</summary>
 internal sealed class TagSocketClient : ITagSocketClient

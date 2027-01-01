@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.StaffRecords;
 
 /// <summary>The figures of one kind of reminder.</summary>
 public sealed record StaffReminderTally(StaffReminderKind Kind, int Due, int Over, int Hidden);

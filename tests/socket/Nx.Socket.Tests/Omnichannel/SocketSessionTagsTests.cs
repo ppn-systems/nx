@@ -6,7 +6,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Omnichannel.Tags.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Conversations;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

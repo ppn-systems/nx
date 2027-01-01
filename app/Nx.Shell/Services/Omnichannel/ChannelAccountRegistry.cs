@@ -10,8 +10,8 @@ using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Shell.Services.Abstractions;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Accounts;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 

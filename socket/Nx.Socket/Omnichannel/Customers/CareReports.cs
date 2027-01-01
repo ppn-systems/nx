@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>Counts and waits of a period or of one day; waits are in milliseconds.</summary>
 public sealed record CareFiguresSnapshot(

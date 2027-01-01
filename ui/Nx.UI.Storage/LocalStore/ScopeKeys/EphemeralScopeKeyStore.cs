@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Storage.Abstractions;
 
-namespace Nx.UI.Storage;
+namespace Nx.UI.Storage.LocalStore.ScopeKeys;
 
 /// <summary>In-memory key store: files written with it are unreadable after process exit (never plaintext).</summary>
 internal sealed class EphemeralScopeKeyStore : IScopeKeyStore

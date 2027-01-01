@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Polls;
 
 /// <summary>State of a poll copied out of a pooled wire packet.</summary>
 /// <param name="Options">Option texts.</param>

@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Contacts;
 
 /// <summary>The card of a friend request a channel account received.</summary>
 /// <param name="State">Where the card stands.</param>

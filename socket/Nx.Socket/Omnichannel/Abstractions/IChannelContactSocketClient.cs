@@ -6,9 +6,9 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Contacts;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>Customer contacts.</summary>
 public interface IChannelContactSocketClient

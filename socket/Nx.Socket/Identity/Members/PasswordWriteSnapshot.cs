@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Members;
 
 /// <summary>Result of setting a password.</summary>
 /// <param name="Status">Outcome.</param>

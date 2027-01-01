@@ -5,9 +5,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Contacts;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Chat.Abstractions;
 
 /// <summary>
 /// Segregated client socket port for intra-organization contacts, friend requests,

@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Messages;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>Quick replies.</summary>
 public interface IQuickReplySocketClient

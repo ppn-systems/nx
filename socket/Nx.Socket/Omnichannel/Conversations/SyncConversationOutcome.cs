@@ -3,8 +3,9 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.Socket.Omnichannel.Messages;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Conversations;
 
 /// <summary>
 /// Client outcome of <c>SyncConversation</c>.

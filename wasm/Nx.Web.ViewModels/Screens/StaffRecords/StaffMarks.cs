@@ -3,7 +3,7 @@
 
 using System;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.StaffRecords;
 
 namespace Nx.Web.ViewModels.Screens.StaffRecords;
 

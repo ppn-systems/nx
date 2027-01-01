@@ -4,8 +4,9 @@
 using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Messages;
+using Nx.Socket.Chat.Polls;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Messages;
 
 /// <summary>
 /// Immutable client-side snapshot of a chat message copied out of pooled wire packets.

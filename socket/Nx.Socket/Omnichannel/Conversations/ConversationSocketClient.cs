@@ -9,10 +9,11 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Conversations;
 
 /// <summary>Omnichannel conversations: list, assignment, markers and read state.</summary>
 internal sealed class ConversationSocketClient : IConversationSocketClient

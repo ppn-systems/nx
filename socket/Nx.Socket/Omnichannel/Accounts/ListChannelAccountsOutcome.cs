@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Accounts;
 
 /// <summary>
 /// Client outcome of <c>ListChannelAccounts</c>.

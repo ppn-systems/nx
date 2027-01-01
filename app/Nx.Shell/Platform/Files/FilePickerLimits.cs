@@ -3,7 +3,7 @@
 
 using Nx.UI.Core.Messages;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Files;
 
 /// <summary>The limits of what the file picker reads into memory. The server stays the authority on the attachment cap.</summary>
 internal static class FilePickerLimits

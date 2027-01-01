@@ -11,8 +11,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Accounts;
+using Nx.Socket.Omnichannel.Conversations;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.Pages.Crm;
 using static Nx.Web.Tests.Crm.DealStagesFake;
 

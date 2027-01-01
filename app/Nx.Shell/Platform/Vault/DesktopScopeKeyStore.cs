@@ -4,9 +4,9 @@
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions.Protection;
 using Nx.UI.Storage;
-using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.ScopeKeys;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Vault;
 
 /// <summary>
 /// Creates the desktop <see cref="Nx.UI.Core.Storage.Abstractions.IScopeKeyStore"/>. The per-scope database key stays in <c>db.key</c>, protected through

@@ -3,7 +3,7 @@
 
 using System.Collections.Generic;
 
-namespace Nx.UI.Storage.LocalStore;
+namespace Nx.UI.Storage.LocalStore.Database;
 
 /// <summary>Versioned DDL of the per-scope workspace database.</summary>
 internal static class LocalStoreSchema

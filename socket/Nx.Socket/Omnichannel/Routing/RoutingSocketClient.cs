@@ -9,9 +9,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.C2S;
 using Nx.Contracts.Omnichannel.Routing.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Routing;
 
 /// <summary>Conversation routing and agent availability.</summary>
 internal sealed class RoutingSocketClient : IRoutingSocketClient

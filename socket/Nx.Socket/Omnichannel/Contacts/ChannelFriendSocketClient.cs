@@ -8,9 +8,10 @@ using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Contacts;
 
 /// <summary>Channel friend requests and find-by-phone.</summary>
 internal sealed class ChannelFriendSocketClient : IChannelFriendSocketClient

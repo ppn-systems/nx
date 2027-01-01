@@ -10,9 +10,9 @@ using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Socket.Tests.Identity;

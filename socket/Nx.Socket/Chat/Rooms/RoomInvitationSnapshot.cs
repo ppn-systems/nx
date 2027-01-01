@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Rooms;
 
 /// <summary>
 /// Client snapshot of a pending group or channel invitation.

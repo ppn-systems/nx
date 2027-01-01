@@ -9,10 +9,11 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
 using Nx.Contracts.Identity.Roles.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Organizations;
 
 /// <summary>Organization roles, role grants and permission pushes.</summary>
 internal sealed class RoleSocketClient : IRoleSocketClient

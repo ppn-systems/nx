@@ -4,7 +4,7 @@
 using System.Collections.Generic;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Labels;
 
 /// <summary>
 /// Outcome returned by <c>SyncConversationLabels</c>.

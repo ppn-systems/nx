@@ -7,9 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Compliance;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Identity.Abstractions;
 
 /// <summary>Audit log, privacy notice and data-subject requests.</summary>
 public interface IComplianceSocketClient

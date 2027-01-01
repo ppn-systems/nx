@@ -10,9 +10,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Contacts.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Contacts;
 
 /// <summary>Customer contacts.</summary>
 internal sealed class ChannelContactSocketClient : IChannelContactSocketClient

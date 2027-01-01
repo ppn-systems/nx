@@ -21,9 +21,9 @@ public sealed class PersonalDataTokenScanTests
         { "ILogger LoggerMessage Console. Debug. Trace. File. LocalStore Preferences Storage", """
             server/Nx.Infrastructure/Persistence/Omnichannel/Conversations/PostgresGroupParticipantStore.cs
             server/Nx.Handlers/Omnichannel/OmnichannelGroupParticipantHandlers.cs
-            socket/Nx.Socket/Omnichannel/GroupParticipantSocketClient.cs
+            socket/Nx.Socket/Omnichannel/Contacts/GroupParticipantSocketClient.cs
             app/Nx.Shell/Services/Omnichannel/GroupParticipantSessionService.cs
-            socket/Nx.Socket/Abstractions/IGroupParticipantSocketClient.cs
+            socket/Nx.Socket/Omnichannel/Abstractions/IGroupParticipantSocketClient.cs
             ui/Nx.UI.Core/Omnichannel/Abstractions/IGroupParticipantClient.cs
             """ },
 
@@ -38,8 +38,8 @@ public sealed class PersonalDataTokenScanTests
 
         // The phone number of a friend request.
         { NoLogNoStore + " Telemetry Activity", """
-            socket/Nx.Socket/Abstractions/IChannelFriendSocketClient.cs
-            socket/Nx.Socket/Omnichannel/ChannelFriendSocketClient.cs
+            socket/Nx.Socket/Omnichannel/Abstractions/IChannelFriendSocketClient.cs
+            socket/Nx.Socket/Omnichannel/Contacts/ChannelFriendSocketClient.cs
             ui/Nx.UI.Core/Omnichannel/Abstractions/IChannelFriendRequestClient.cs
             app/Nx.Shell/Services/Omnichannel/ChannelFriendRequestSessionService.cs
             ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestModalViewModel.cs

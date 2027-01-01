@@ -12,7 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Shell.Platform;
+using Nx.Shell.Platform.Files;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform.Abstractions;

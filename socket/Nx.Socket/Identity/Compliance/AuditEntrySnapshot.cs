@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.Audit;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Compliance;
 
 /// <summary>
 /// Immutable audit log entry returned by <c>ListAuditLog</c>.

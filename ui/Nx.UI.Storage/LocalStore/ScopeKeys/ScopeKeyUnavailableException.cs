@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 
-namespace Nx.UI.Storage.LocalStore;
+namespace Nx.UI.Storage.LocalStore.ScopeKeys;
 
 /// <summary>
 /// An existing database key file cannot be read or is unusable. No new key is created and the file is left untouched.

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members.C2S;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Members;
 
 /// <summary>
 /// One page of <c>SearchOrganizationMembers</c>. When <see cref="HasMore"/> is true the two <c>Next</c> values ask for

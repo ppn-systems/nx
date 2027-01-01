@@ -7,7 +7,7 @@ using System.Linq;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Members;
 
 /// <summary>
 /// Immutable administrative member row returned by <c>ListMembersForAdmin</c>. <paramref name="LastSeenAtUnixMs"/> is the

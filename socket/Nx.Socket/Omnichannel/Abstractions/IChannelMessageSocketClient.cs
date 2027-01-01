@@ -7,9 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Conversations;
+using Nx.Socket.Omnichannel.Messages;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>Omnichannel conversation messages and notes.</summary>
 public interface IChannelMessageSocketClient

@@ -8,9 +8,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Contracts.Omnichannel.QuickReplies.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Messages;
 
 /// <summary>Quick replies.</summary>
 internal sealed class QuickReplySocketClient : IQuickReplySocketClient

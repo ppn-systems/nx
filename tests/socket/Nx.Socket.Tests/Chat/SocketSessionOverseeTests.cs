@@ -9,8 +9,8 @@ using Nx.Contracts.Chat.Oversee;
 using Nx.Contracts.Chat.Oversee.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Chat.Oversee;
 using Nx.Socket.Connection;
 using Xunit;
 

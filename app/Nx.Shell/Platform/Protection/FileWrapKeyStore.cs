@@ -5,7 +5,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
-using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.Shell.Platform.Protection.Abstractions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Storage;
 

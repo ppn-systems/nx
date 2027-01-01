@@ -16,9 +16,9 @@ using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 using Nx.UI.Core.Storage;
-using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.ScopeKeys;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Vault;
 
 /// <summary>
 /// File-backed <see cref="ISessionTokenVault"/>: one file holds the installation's device id and every stored session.

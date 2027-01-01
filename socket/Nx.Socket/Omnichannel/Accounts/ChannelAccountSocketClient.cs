@@ -14,9 +14,10 @@ using Nx.Contracts.Omnichannel.Linking.S2C;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Proxies.C2S;
 using Nx.Contracts.Omnichannel.Proxies.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Accounts;
 
 /// <summary>Channel accounts and their linking.</summary>
 internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient

@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Messages;
 
 /// <summary>Immutable copy of one quick reply. Attachment ids are carried so an edit can echo them back unchanged.</summary>
 public sealed record QuickReplySnapshot(

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Identity.Abstractions;
 
 /// <summary>Organization roles, role grants and permission pushes.</summary>
 public interface IRoleSocketClient

@@ -4,9 +4,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Oversee;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Chat.Abstractions;
 
 /// <summary>
 /// Read-only, server-audited oversee access to channels the signed-in member does not belong to.

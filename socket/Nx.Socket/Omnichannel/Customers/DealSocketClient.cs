@@ -13,9 +13,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Deals.C2S;
 using Nx.Contracts.Omnichannel.Deals.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>Deals of customers and their steps.</summary>
 internal sealed class DealSocketClient : IDealSocketClient

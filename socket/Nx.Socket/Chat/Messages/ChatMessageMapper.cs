@@ -5,8 +5,9 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Polls;
+using Nx.Socket.Chat.Polls;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Messages;
 
 /// <summary>Copies chat message wire types into snapshots.</summary>
 internal static class ChatMessageMapper

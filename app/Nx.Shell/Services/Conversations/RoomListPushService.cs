@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Chat.Rooms;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 

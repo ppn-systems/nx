@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Logging;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Desktop;
 
 /// <summary>
 /// One running app per user and data directory. The first start holds a lock file, which the system releases when the

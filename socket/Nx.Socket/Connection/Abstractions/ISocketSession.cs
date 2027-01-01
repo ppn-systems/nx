@@ -1,7 +1,12 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Socket.Abstractions;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Storage.Abstractions;
+
+namespace Nx.Socket.Connection.Abstractions;
 
 /// <summary>The encrypted connection plus one client per feature, created once per session.</summary>
 public interface ISocketSession : ISocketConnection

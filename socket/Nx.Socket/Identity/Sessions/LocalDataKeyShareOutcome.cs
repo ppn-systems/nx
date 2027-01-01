@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Sessions;
 
 /// <summary>How a request for the local data key share ended.</summary>
 public enum LocalDataKeyShareResult : byte

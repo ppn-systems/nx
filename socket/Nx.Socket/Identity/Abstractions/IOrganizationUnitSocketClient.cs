@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Units;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Identity.Abstractions;
 
 /// <summary>Organization unit (class / campus / team) administration over the encrypted session.</summary>
 public interface IOrganizationUnitSocketClient

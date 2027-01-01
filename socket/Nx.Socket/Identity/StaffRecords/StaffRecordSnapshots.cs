@@ -7,8 +7,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
+using Nx.Socket.Identity.Members;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.StaffRecords;
 
 // Dates are an int yyyymmdd; 0 is none.
 

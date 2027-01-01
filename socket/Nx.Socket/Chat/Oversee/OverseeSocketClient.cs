@@ -10,10 +10,12 @@ using Nx.Contracts.Chat.Oversee;
 using Nx.Contracts.Chat.Oversee.C2S;
 using Nx.Contracts.Chat.Oversee.S2C;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Chat.Messages;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Oversee;
 
 /// <summary>Read-only audited oversee.</summary>
 internal sealed class OverseeSocketClient : IOverseeSocketClient

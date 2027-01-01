@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Conversations;
 
 /// <summary>
 /// Immutable client-side snapshot of an omnichannel conversation copied out of pooled wire packets.

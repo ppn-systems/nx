@@ -7,9 +7,9 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
 using Nx.Socket.Storage;
+using Nx.Socket.Storage.Abstractions;
 
 namespace Nx.Web.ViewModels.Screens.FileLibrary;
 

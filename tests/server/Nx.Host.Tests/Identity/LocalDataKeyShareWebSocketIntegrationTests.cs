@@ -37,7 +37,7 @@ using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Host.Tests.Identity;
@@ -317,7 +317,7 @@ public sealed class LocalDataKeyShareWebSocketIntegrationTests : IAsyncLifetime
     {
         SocketSession session = this.CreateClient();
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-        Nx.Socket.Identity.SignInWithPasswordOutcome outcome = await session
+        Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome outcome = await session
             .DeviceSessions.SignInWithPasswordAsync(slug, email, Password, device ?? Guid.NewGuid(), "Desktop")
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, outcome.Status);

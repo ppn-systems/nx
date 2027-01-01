@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Chat.Rooms;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Oversee;
 
 /// <summary>
 /// Immutable client-side snapshot of a channel listed in read-only oversee mode.

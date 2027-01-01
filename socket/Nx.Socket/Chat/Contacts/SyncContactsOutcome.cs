@@ -3,11 +3,12 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.Socket.Chat.Rooms;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Contacts;
 
 /// <summary>
-/// Outcome of <see cref="Abstractions.IContactSocketClient.SyncContactsAsync"/>.
+/// Outcome of <see cref="Chat.Abstractions.IContactSocketClient.SyncContactsAsync"/>.
 /// </summary>
 public sealed record SyncContactsOutcome(
     OpStatus Status,

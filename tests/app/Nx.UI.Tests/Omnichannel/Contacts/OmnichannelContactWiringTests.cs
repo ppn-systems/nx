@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;

@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.StaffRecords;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Identity.Abstractions;
 
 /// <summary>
 /// Staff records over the encrypted session. A write names the version that was read and answers

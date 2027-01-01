@@ -8,10 +8,11 @@ using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Settings.C2S;
 using Nx.Contracts.Identity.Settings.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Organizations;
 
 /// <summary>Organization settings.</summary>
 internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSocketClient

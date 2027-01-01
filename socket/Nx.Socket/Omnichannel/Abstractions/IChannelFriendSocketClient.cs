@@ -5,9 +5,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Omnichannel.FriendRequests;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Contacts;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>
 /// Manual channel friend flow: look up one user by phone, send a friend request, withdraw it, and answer a received one. Start packets are

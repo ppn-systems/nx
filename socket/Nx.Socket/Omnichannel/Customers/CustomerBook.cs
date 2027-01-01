@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Customers;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>What a read of the book asks for: the filters, joined by AND, and the order.</summary>
 /// <param name="Text">A part of a name, or at least four digits of a phone; empty = any.</param>

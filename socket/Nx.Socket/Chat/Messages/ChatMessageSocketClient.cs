@@ -9,10 +9,11 @@ using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Messages;
 
 /// <summary>Room messages: send, sync, history, search, edit, recall, reactions, pins, typing and read receipts.</summary>
 internal sealed class ChatMessageSocketClient : IChatMessageSocketClient

@@ -10,10 +10,12 @@ using Nx.Contracts.Chat.Polls;
 using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Polls.S2C;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Chat.Messages;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Polls;
 
 /// <summary>Polls: create, vote, close, read and the change push.</summary>
 internal sealed class PollSocketClient : IPollSocketClient

@@ -14,7 +14,7 @@ using Avalonia.VisualTree;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Platform;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Rooms;
 using Nx.UI.Components.Views.Onboarding;
 using Nx.UI.Components.Views.Rooms;
 using Nx.UI.Components.Views.Shell;

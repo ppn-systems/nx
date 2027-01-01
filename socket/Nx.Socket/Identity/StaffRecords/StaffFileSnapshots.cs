@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.StaffRecords;
 
 /// <summary>One file of a staff record.</summary>
 public sealed record StaffFile(

@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.UI.Storage.LocalStore;
+namespace Nx.UI.Storage.LocalStore.Database;
 
 /// <summary>
 /// Raised when the local workspace database was written by a newer app version than this build supports.

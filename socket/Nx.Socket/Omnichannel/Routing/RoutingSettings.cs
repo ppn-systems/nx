@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Routing;
 
 /// <summary>One member of a routing pool.</summary>
 public sealed record RoutingAgentSnapshot(Guid MemberId, int Weight, int SortOrder);

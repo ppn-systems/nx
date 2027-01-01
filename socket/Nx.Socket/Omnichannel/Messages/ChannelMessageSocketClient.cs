@@ -13,9 +13,12 @@ using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Contracts.Omnichannel.Polls.C2S;
 using Nx.Contracts.Omnichannel.Polls.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Contacts;
+using Nx.Socket.Omnichannel.Conversations;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Messages;
 
 /// <summary>Omnichannel conversation messages and notes.</summary>
 internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient

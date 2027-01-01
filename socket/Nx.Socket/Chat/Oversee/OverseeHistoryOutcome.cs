@@ -3,8 +3,9 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Common;
+using Nx.Socket.Chat.Messages;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Oversee;
 
 /// <summary>
 /// Client outcome of <c>ReadOverseeRoomHistory</c>. Held in memory only; never persisted to the local store.

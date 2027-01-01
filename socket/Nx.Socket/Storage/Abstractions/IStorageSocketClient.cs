@@ -6,9 +6,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
-using Nx.Socket.Storage;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Storage.Abstractions;
 
 /// <summary>
 /// Private S3 object upload/download ticket negotiation.

@@ -5,7 +5,7 @@ using System.IO;
 using System.Runtime.Versioning;
 using Microsoft.Win32;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Desktop;
 
 /// <summary>
 /// The app's value under the Run key of the Windows user, with which it starts in the tray. A member who turns it off

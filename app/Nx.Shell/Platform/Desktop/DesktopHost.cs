@@ -3,7 +3,7 @@
 
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Desktop;
 
 /// <summary>What the desktop head fills before the shell starts.</summary>
 public static class DesktopHost

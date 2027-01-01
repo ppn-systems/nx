@@ -6,7 +6,7 @@ using System.Diagnostics.CodeAnalysis;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Sessions;
 
 /// <summary>
 /// Client-side outcome of signing in with organization slug, email, and password.

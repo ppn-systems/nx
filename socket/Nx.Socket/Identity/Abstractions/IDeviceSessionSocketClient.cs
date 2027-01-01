@@ -7,9 +7,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Members;
+using Nx.Socket.Identity.Sessions;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Identity.Abstractions;
 
 /// <summary>Sign-in, device sessions and the caller password.</summary>
 public interface IDeviceSessionSocketClient

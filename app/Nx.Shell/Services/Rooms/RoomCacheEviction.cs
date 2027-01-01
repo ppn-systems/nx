@@ -4,7 +4,7 @@
 using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Rooms;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Rooms;

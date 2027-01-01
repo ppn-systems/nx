@@ -16,7 +16,7 @@ using Nx.Shell.Theme;
 using Nx.UI.Core.Branding;
 using Nx.UI.ViewModels.Shell;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Desktop;
 
 /// <summary>
 /// The desktop around the main window: the tray icon where there is one, hiding instead of closing, and the one way the

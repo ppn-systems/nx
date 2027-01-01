@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Shell.Platform.ContentProtection;
-using Nx.Shell.Platform.ContentProtection.Abstractions;
+using Nx.Shell.Platform.ContentProtection.Abstractions.Abstractions;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;

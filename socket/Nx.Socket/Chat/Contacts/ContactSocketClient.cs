@@ -11,10 +11,12 @@ using Nx.Contracts.Chat.Contacts.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Chat.Rooms.C2S;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Contacts;
 
 /// <summary>Friends, friend requests and room invitations.</summary>
 internal sealed class ContactSocketClient : IContactSocketClient

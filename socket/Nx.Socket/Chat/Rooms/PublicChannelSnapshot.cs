@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Rooms;
 
 /// <summary>One public channel of a browse page.</summary>
 public sealed record PublicChannelSnapshot(Guid RoomId, string Name, string Topic, int MemberCount, bool IsJoined);

@@ -26,7 +26,7 @@ using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Host.Tests.Sessions;
@@ -131,7 +131,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await session.DeviceSessions.SignInWithPasswordAsync(
                 "push-ws", "owner@push.vn", "Test-Password-123!", Guid.NewGuid(), "Phone").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
 

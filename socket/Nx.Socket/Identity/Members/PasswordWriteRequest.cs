@@ -8,10 +8,10 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Members;
 
 internal static class PasswordWriteRequest
 {

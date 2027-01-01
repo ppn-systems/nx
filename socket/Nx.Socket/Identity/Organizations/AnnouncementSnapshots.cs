@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.Announcements;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Organizations;
 
 /// <summary>An active announcement as the signed-in member sees it.</summary>
 public sealed record AnnouncementSnapshot(

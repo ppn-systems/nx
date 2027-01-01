@@ -10,10 +10,12 @@ using Nx.Contracts.Chat.Administration.C2S;
 using Nx.Contracts.Chat.Administration.S2C;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Chat.Abstractions;
+using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Administration;
 
 /// <summary>Administration of channels.</summary>
 internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocketClient

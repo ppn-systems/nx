@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Members;
 
 /// <summary>
 /// Immutable active member directory entry returned by <c>SearchOrganizationMembers</c>.

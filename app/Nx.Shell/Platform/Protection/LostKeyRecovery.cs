@@ -6,8 +6,9 @@ using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Shell.Platform.Vault;
 using Nx.Socket.Sessions.Protection;
-using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.ScopeKeys;
 
 namespace Nx.Shell.Platform.Protection;
 

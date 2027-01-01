@@ -10,10 +10,12 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Identity.Members;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.StaffRecords;
 
 /// <summary>Staff records.</summary>
 internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient

@@ -9,8 +9,8 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Abstractions;
+using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Storage.Abstractions;
 

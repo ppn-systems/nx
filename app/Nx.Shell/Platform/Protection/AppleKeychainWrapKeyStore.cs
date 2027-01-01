@@ -7,7 +7,7 @@ using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
-using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.Shell.Platform.Protection.Abstractions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 
 namespace Nx.Shell.Platform.Protection;

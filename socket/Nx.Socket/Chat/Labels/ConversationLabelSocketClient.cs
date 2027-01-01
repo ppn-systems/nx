@@ -10,10 +10,11 @@ using Nx.Contracts.Chat.Labels;
 using Nx.Contracts.Chat.Labels.C2S;
 using Nx.Contracts.Chat.Labels.S2C;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Labels;
 
 /// <summary>Personal conversation labels.</summary>
 internal sealed class ConversationLabelSocketClient : IConversationLabelSocketClient

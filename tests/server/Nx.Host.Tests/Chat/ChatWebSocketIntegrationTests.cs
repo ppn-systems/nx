@@ -32,9 +32,12 @@ using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Nx.Server.TestDoubles.Storage;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Contacts;
+using Nx.Socket.Chat.Labels;
+using Nx.Socket.Chat.Messages;
+using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Host.Tests.Chat;
@@ -227,7 +230,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             Assert.Equal(OpStatus.Ok, download.Status);
             Assert.False(string.IsNullOrEmpty(download.PresignTicket));
 
-            (OpStatus profStatus, Nx.Socket.Identity.MemberProfileSnapshot? profile) = await alice.Members.UpdateOwnProfileAsync(
+            (OpStatus profStatus, Nx.Socket.Identity.Members.MemberProfileSnapshot? profile) = await alice.Members.UpdateOwnProfileAsync(
                 "Alice Updated",
                 "Backend Engineer",
                 MemberGender.Female,
@@ -694,7 +697,7 @@ public sealed class ChatWebSocketIntegrationTests : IAsyncLifetime
             _ = await this.SignInAsync(aliceDevice1, "alice", "alice@chata.vn", "Alice", "chat-a", Guid.CreateVersion7()).ConfigureAwait(true);
             _ = await this.SignInAsync(aliceDevice2, "alice", "alice@chata.vn", "Alice", "chat-a", Guid.CreateVersion7()).ConfigureAwait(true);
 
-            Nx.Socket.Identity.MemberSearchSnapshot directory = await aliceDevice1
+            Nx.Socket.Identity.Members.MemberSearchSnapshot directory = await aliceDevice1
                 .Members.SearchOrganizationMembersAsync(string.Empty, 50)
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, directory.Status);

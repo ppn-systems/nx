@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Chat.Rooms;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Rooms;
 
 /// <summary>
 /// Immutable client snapshot of a group room shared with a peer member.

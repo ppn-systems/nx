@@ -19,7 +19,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Omnichannel;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;

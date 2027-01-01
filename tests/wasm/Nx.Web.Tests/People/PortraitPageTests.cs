@@ -11,7 +11,7 @@ using NSubstitute;
 using Microsoft.AspNetCore.Components;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Members;
 using Nx.Socket.Storage;
 using Nx.Web.Pages.People;
 using Nx.Web.Tests.Crm;

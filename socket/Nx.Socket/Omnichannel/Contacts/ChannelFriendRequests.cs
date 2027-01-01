@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Contacts;
 
 /// <summary>Client outcome of a friend lookup, send or undo start packet.</summary>
 public sealed record ChannelFriendRequestStartOutcome(OpStatus Status, ChannelFriendRequestRefusal Refusal, Guid RequestId);

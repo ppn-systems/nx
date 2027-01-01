@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Conversations;
 
 /// <summary>Full marker state of a conversation as pushed by the server.</summary>
 /// <param name="ConversationId">Conversation the markers belong to.</param>

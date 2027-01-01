@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.Audit;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Compliance;
 
 /// <summary>
 /// Filter and paging cursor of one <c>ListAuditLog</c> request. Default (empty) fields mean "any".

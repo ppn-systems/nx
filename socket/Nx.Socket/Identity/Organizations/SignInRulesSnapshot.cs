@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Organizations;
 
 /// <summary>The organization's sign-in rules.</summary>
 /// <param name="MinPasswordLength">Shortest password that can be set.</param>

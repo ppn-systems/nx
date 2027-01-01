@@ -5,10 +5,10 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Sessions;
 
 /// <summary>
-/// Client-side result of <see cref="Abstractions.IDeviceSessionSocketClient.AuthenticateSessionAsync"/>.
+/// Client-side result of <see cref="Identity.Abstractions.IDeviceSessionSocketClient.AuthenticateSessionAsync"/>.
 /// </summary>
 public readonly record struct SessionAuthOutcome(
     OpStatus Status,

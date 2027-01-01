@@ -6,9 +6,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Routing;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>Conversation routing and agent availability.</summary>
 public interface IRoutingSocketClient

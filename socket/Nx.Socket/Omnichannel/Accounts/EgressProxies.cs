@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Proxies;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Accounts;
 
 /// <summary>Client copy of an egress proxy. Its credentials are never returned, only whether there are any.</summary>
 public sealed record EgressProxySnapshot(

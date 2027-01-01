@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
 using Xunit;
 
 namespace Nx.Socket.Tests.Chat;

@@ -10,7 +10,7 @@ using Microsoft.AspNetCore.Components.Web;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.Pages.Crm;
 using Nx.Web.ViewModels.Session;
 using Xunit;

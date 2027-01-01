@@ -8,7 +8,8 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Conversations;
+using Nx.Socket.Omnichannel.Messages;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

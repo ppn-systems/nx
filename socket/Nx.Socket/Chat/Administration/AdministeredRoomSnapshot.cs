@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using Nx.Contracts.Chat.Rooms;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Administration;
 
 /// <summary>One channel as room administration sees it: never a message, a topic or an unread count.</summary>
 public sealed record AdministeredRoomSnapshot(

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Rooms;
 
 /// <summary>
 /// Client outcome of <c>OpenDirectRoom</c> or <c>CreateChannel</c>.

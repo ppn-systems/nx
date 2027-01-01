@@ -21,7 +21,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.Shell.Platform;
+using Nx.Shell.Platform.Desktop;
 using Nx.UI.Components.Views.Settings;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform.Abstractions;

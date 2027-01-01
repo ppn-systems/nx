@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Messages;
 
 /// <summary>Immutable client-side snapshot of an ephemeral typing push.</summary>
 public sealed record RoomTypingPush(Guid RoomId, Guid MemberId, bool IsTyping);

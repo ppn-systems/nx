@@ -4,7 +4,7 @@
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.Shell.Platform.Abstractions;
+namespace Nx.Shell.Platform.Files.Abstractions;
 
 /// <summary>What a phone head does with a received file that only its operating system can do.</summary>
 public interface IPhoneFileHandoff

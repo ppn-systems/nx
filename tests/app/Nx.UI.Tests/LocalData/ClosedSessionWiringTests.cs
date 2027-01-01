@@ -3,7 +3,6 @@
 
 using System;
 using System.Threading;
-using Nx.Socket.Chat;
 using Nx.Contracts.Common;
 using Nx.Contracts.Chat.Rooms;
 using System.Collections.Generic;
@@ -12,6 +11,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Shell.Services.Session;
+using Nx.Socket.Chat.Messages;
+using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Sessions;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;

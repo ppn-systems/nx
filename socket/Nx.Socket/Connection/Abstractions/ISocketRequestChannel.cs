@@ -8,9 +8,8 @@ using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
-using Nx.Socket.Connection;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Connection.Abstractions;
 
 /// <summary>The request plumbing of <see cref="Connection.SocketSession"/> that the feature clients receive.</summary>
 internal interface ISocketRequestChannel

@@ -13,10 +13,12 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Identity.Sessions.C2S;
 using Nx.Contracts.Identity.Sessions.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
+using Nx.Socket.Identity.Members;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Sessions;
 
 /// <summary>Sign-in, device sessions and the caller password.</summary>
 internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient

@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Polls;
 
 /// <summary>One member who voted.</summary>
 /// <param name="MemberId">Voter.</param>

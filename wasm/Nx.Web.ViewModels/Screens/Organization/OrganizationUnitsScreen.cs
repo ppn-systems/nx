@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Units;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Web.ViewModels.Session;
 using Nx.Web.ViewModels.Text;
 

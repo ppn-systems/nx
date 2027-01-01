@@ -5,9 +5,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Organizations;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Identity.Abstractions;
 
 /// <summary>Organization settings administration over the encrypted session.</summary>
 public interface IOrganizationSettingsSocketClient

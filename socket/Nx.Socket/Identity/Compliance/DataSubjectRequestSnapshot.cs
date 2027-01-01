@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.DataSubjects;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Compliance;
 
 /// <summary>
 /// Immutable data-subject request returned by <c>ListDataSubjectRequests</c> (ids, enums, counters and timestamps only).

@@ -19,7 +19,7 @@ using Nx.UI.Core.Platform;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Storage;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Desktop;
 
 /// <summary>
 /// Desktop <see cref="IScreenCaptureService"/> supporting interactive region selection, resize, move,

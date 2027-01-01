@@ -8,7 +8,7 @@ using Nx.Contracts.Chat.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Storage.Abstractions;
 
-namespace Nx.UI.Storage.LocalStore;
+namespace Nx.UI.Storage.LocalStore.Database;
 
 // The files one write may leave without a message.
 internal sealed class FileRelease

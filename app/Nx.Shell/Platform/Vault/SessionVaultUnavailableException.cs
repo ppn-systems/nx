@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Vault;
 
 /// <summary>
 /// The session vault file exists but cannot be used right now. Callers treat it as "retry later", never as "signed out".

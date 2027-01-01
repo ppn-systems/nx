@@ -14,7 +14,7 @@ using Nalix.SDK.Options;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
 using Nx.Socket.Storage;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;

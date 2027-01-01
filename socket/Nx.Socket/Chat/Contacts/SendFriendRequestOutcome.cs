@@ -4,10 +4,10 @@
 using System;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Contacts;
 
 /// <summary>
-/// Outcome of <see cref="Abstractions.IContactSocketClient.SendFriendRequestAsync"/>.
+/// Outcome of <see cref="Chat.Abstractions.IContactSocketClient.SendFriendRequestAsync"/>.
 /// </summary>
 public sealed record SendFriendRequestOutcome(OpStatus Status, Guid RequestId, bool AutoAccepted)
 {

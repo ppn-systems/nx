@@ -10,9 +10,9 @@ using Nalix.Codec.DataFrames;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
 using Xunit;
 
 namespace Nx.Socket.Tests.Chat;

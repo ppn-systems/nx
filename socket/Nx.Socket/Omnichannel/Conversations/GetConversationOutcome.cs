@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Conversations;
 
 /// <summary>Client outcome of <c>GetConversation</c>; the conversation is set only with <see cref="OpStatus.Ok"/>.</summary>
 public sealed record GetConversationOutcome(OpStatus Status, ConversationSnapshot? Conversation);

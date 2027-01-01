@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Sessions;
 
 /// <summary>
 /// Immutable device session row returned by <c>ListMemberDeviceSessions</c>.

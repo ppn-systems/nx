@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Routing;
 
 /// <summary>Client snapshot of one agent's receive status and load.</summary>
 public sealed record AgentAvailabilitySnapshot(Guid MemberId, AgentAvailability Availability, bool IsOnline, int Unreplied);

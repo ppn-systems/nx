@@ -4,9 +4,9 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>The customers in care: those with an open deal, an open follow-up, or both.</summary>
 public interface ICustomerSocketClient

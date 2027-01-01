@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Linking;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Accounts;
 
 /// <summary>Client outcome of <c>StartQrLogin</c>.</summary>
 public sealed record StartQrLoginOutcome(OpStatus Status, Guid LoginId)

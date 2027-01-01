@@ -15,10 +15,11 @@ using Nx.Contracts.Identity.DataSubjects.C2S;
 using Nx.Contracts.Identity.DataSubjects.S2C;
 using Nx.Contracts.Identity.Privacy.C2S;
 using Nx.Contracts.Identity.Privacy.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Compliance;
 
 /// <summary>Audit log, privacy notice and data-subject requests.</summary>
 internal sealed class ComplianceSocketClient : IComplianceSocketClient

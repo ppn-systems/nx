@@ -3,7 +3,7 @@
 
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Labels;
 
 /// <summary>
 /// Outcome returned by <c>UpsertConversationLabel</c>.

@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Chat.Messages;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
 using Xunit;
 
 namespace Nx.Socket.Tests.Chat;

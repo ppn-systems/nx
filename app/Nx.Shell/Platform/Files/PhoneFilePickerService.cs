@@ -5,12 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Shell.Platform.Abstractions;
+using Nx.Shell.Platform.Files.Abstractions;
 using Nx.Shell.Services.Storage;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Files;
 
 /// <summary>
 /// The <see cref="IFilePickerService"/> of a phone. Picking stays with the Avalonia pickers; a received file is saved as a

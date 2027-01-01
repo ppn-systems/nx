@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Platform.Abstractions;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Desktop;
 
 /// <summary>
 /// Cross-platform <see cref="IStartupRegistrationService"/> managing user-level autostart entries.

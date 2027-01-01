@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Common;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Messages;
 
 /// <summary>
 /// Client outcome of <c>SendChannelMessage</c> or <c>AddInternalNote</c>.

@@ -7,9 +7,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Customers;
 
-namespace Nx.Socket.Abstractions;
+namespace Nx.Socket.Omnichannel.Abstractions;
 
 /// <summary>Deals of customers and the steps an organization works them through.</summary>
 public interface IDealSocketClient

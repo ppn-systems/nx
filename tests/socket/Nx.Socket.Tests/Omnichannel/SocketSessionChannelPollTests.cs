@@ -5,7 +5,7 @@ using System;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Polls.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Messages;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

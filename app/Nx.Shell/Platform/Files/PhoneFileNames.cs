@@ -5,7 +5,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Files;
 
 /// <summary>The one reading of a file name's extension that a phone uses, for refusing a package and for naming its type.</summary>
 public static class PhoneFileNames

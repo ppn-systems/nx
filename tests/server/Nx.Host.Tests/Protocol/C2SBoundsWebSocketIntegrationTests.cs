@@ -237,7 +237,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             Assert.NotNull(failure);
             Assert.Equal(0, _authThrottle.TrackedAccountCount);
 
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await client
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await client
                 .DeviceSessions.SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, OwnerPassword, Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
@@ -284,7 +284,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
             await SignInAsync(owner).ConfigureAwait(true);
             string atMax = new('a', ListAdministeredRoomMembers.MaxQuery);
 
-            Nx.Socket.Chat.AdministeredRoomMembersOutcome page = await owner.RoomAdministration
+            Nx.Socket.Chat.Administration.AdministeredRoomMembersOutcome page = await owner.RoomAdministration
                 .ListMembersAsync(room, atMax, after, RoomMemberRole.Moderator, 25).ConfigureAwait(true);
 
             Assert.Equal((OpStatus.Ok, true), (page.Status, page.HasMore));
@@ -340,7 +340,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
         try
         {
             Assert.True((await client.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
-            Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await client
+            Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await client
                 .DeviceSessions.SignInWithPasswordAsync(OrganizationSlug, email, OwnerPassword, Guid.NewGuid(), "Desktop")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, signIn.Status);
@@ -371,7 +371,7 @@ public sealed class C2SBoundsWebSocketIntegrationTests : IAsyncLifetime
     private static async Task SignInAsync(SocketSession session)
     {
         Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(false)).IsOk);
-        Nx.Socket.Identity.SignInWithPasswordOutcome signIn = await session
+        Nx.Socket.Identity.Sessions.SignInWithPasswordOutcome signIn = await session
             .DeviceSessions.SignInWithPasswordAsync(OrganizationSlug, OwnerEmail, OwnerPassword, Guid.NewGuid(), "Desktop")
             .ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, signIn.Status);

@@ -69,8 +69,8 @@ using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Nx.Server.TestDoubles.Storage;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Identity.Sessions;
+using Nx.Socket.Omnichannel.Messages;
 using Xunit;
 using WireOmni = Nx.Contracts.Omnichannel;
 

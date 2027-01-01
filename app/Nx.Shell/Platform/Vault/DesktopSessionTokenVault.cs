@@ -4,7 +4,7 @@
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions.Protection;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Vault;
 
 /// <summary>
 /// Creates the desktop session token vault. The vault file stays the container (atomic write, backup, quarantine); the OS secure store

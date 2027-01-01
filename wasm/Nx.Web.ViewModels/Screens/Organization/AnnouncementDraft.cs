@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using Nx.Contracts.Identity.Announcements;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Organizations;
 
 namespace Nx.Web.ViewModels.Screens.Organization;
 

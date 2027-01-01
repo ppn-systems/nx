@@ -6,7 +6,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.C2S;
 using Nx.Contracts.Omnichannel.Routing.S2C;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Omnichannel.Routing;
 using Xunit;
 
 namespace Nx.Socket.Tests.Omnichannel;

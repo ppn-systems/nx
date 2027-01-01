@@ -8,7 +8,7 @@ using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>Which customers a list asks for.</summary>
 /// <param name="EndOfDayAtUnixMs">The end of the caller's day, within the next 26 hours.</param>

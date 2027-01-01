@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Shell.Services.Session;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;

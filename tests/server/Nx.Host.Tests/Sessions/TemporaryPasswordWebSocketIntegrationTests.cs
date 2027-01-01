@@ -40,9 +40,11 @@ using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
-using Nx.Socket.Chat;
+using Nx.Socket.Chat.Messages;
+using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Identity.Members;
+using Nx.Socket.Identity.Sessions;
 using Xunit;
 
 namespace Nx.Host.Tests.Sessions;

@@ -7,7 +7,7 @@ using System.IO.Pipes;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Shell.Platform;
+using Nx.Shell.Platform.Desktop;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 

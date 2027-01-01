@@ -9,7 +9,7 @@ using Java.Security;
 using Javax.Crypto;
 using Javax.Crypto.Spec;
 using Nx.Shell.Platform.Protection;
-using Nx.Shell.Platform.Protection.Abstractions;
+using Nx.Shell.Platform.Protection.Abstractions.Abstractions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.Socket.Sessions.Protection;
 using JavaCipherMode = Javax.Crypto.CipherMode;

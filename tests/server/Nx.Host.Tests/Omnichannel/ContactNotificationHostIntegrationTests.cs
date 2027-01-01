@@ -33,8 +33,8 @@ using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
-using Nx.Socket.Omnichannel;
+using Nx.Socket.Identity.Sessions;
+using Nx.Socket.Omnichannel.Contacts;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel;

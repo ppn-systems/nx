@@ -8,9 +8,10 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Reports;
 using Nx.Contracts.Omnichannel.Reports.C2S;
 using Nx.Contracts.Omnichannel.Reports.S2C;
-using Nx.Socket.Abstractions;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Abstractions;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Customers;
 
 /// <summary>Customer-care figures.</summary>
 internal sealed class CareReportSocketClient : ICareReportSocketClient

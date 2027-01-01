@@ -17,7 +17,7 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform.Abstractions;
 using SkiaSharp;
 
-namespace Nx.Shell.Platform;
+namespace Nx.Shell.Platform.Files;
 
 /// <summary>Platform families the file-manager and default-app launches are built for.</summary>
 internal enum FileManagerPlatform

@@ -11,7 +11,7 @@ using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
 using Nx.Socket.Connection;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.StaffRecords;
 
 // Reminders of what is due.
 internal sealed partial class StaffRecordSocketClient

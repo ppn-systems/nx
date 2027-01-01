@@ -5,9 +5,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Sessions;
 using Nx.Web.ViewModels.Abstractions;
 
 namespace Nx.Web.ViewModels.Session;

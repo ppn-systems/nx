@@ -3,8 +3,9 @@
 
 using System;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.Socket.Omnichannel.Contacts;
 
-namespace Nx.Socket.Omnichannel;
+namespace Nx.Socket.Omnichannel.Messages;
 
 /// <summary>
 /// Immutable client-side snapshot of an omnichannel message or internal note.

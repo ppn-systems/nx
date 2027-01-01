@@ -8,8 +8,8 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Connection;
-using Nx.Socket.Abstractions;
-using Nx.Socket.Identity;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Compliance;
 using Nx.UI.Core.SignIn;
 using Xunit;
 

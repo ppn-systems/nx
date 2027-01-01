@@ -9,10 +9,11 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Units;
 using Nx.Contracts.Identity.Units.C2S;
 using Nx.Contracts.Identity.Units.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Organizations;
 
 /// <summary>Organization units.</summary>
 internal sealed class OrganizationUnitSocketClient : IOrganizationUnitSocketClient

@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Chat.Board;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Rooms;
 
 /// <summary>
 /// Immutable client snapshot of a note or reminder on a room board.

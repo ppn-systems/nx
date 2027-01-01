@@ -6,7 +6,7 @@ using Avalonia;
 using Avalonia.Labs.Notifications;
 using Nx.Desktop.Notifications;
 using Nx.Shell;
-using Nx.Shell.Platform;
+using Nx.Shell.Platform.Desktop;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Storage;
 

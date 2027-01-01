@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Identity.Members;
 
-namespace Nx.Socket.Identity;
+namespace Nx.Socket.Identity.Members;
 
 /// <summary>
 /// Immutable client snapshot of a member's profile.

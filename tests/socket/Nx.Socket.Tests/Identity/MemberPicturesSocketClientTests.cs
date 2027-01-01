@@ -12,9 +12,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Members.C2S;
 using Nx.Contracts.Identity.Members.S2C;
-using Nx.Socket.Abstractions;
 using Nx.Socket.Connection;
-using Nx.Socket.Identity;
+using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Members;
 using Xunit;
 
 namespace Nx.Socket.Tests.Identity;

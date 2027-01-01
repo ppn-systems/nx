@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Socket.Chat;
+namespace Nx.Socket.Chat.Polls;
 
 /// <summary>A pushed change of one poll.</summary>
 /// <param name="RoomId">Room.</param>
