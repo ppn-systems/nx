@@ -19,6 +19,7 @@ using Nx.UI.Core.Text;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Collections;
+using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations.Labels;
 using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
@@ -38,6 +39,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     private static readonly TimeSpan s_totalsGap = TimeSpan.FromSeconds(10);
 
     private readonly IWorkspaceSession _session;
+    private readonly IOmnichannelActions _omnichannel;
     private readonly IInboxClient? _client;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
@@ -88,9 +90,11 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         RoomStateCache cache,
         ConversationLabelManagerViewModel tags,
         Func<ConversationFilterKind> tab,
-        Action rowsChanged)
+        Action rowsChanged,
+        IOmnichannelActions omnichannel)
     {
         _session = session;
+        _omnichannel = omnichannel;
         _client = session.InboxClient;
         _dispatcher = dispatcher;
         _loc = localization;
@@ -222,7 +226,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     /// <summary>True when the last read got no usable answer.</summary>
     internal bool HasFailed { get; private set; }
 
-    private OmnichannelPermissionSet Permissions => _session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
+    private OmnichannelPermissionSet Permissions => _omnichannel.Permissions;
 
     private bool HasDates => _dates != Dates.Any && (_dates != Dates.Range || this.FromDate is not null || this.ToDate is not null);
 

@@ -25,10 +25,10 @@ using Nx.UI.ViewModels.Workspace.State;
 namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 
 /// <summary>
-/// The customer behind an omnichannel room: inline edit and copy, the member's omnichannel rights, the error line,
-/// the channel account notices and the assignment, merge and friend-request child ViewModels.
+/// The customer behind an omnichannel room: inline edit and copy, the channel account notices and the assignment,
+/// merge and friend-request child ViewModels. The error line is bound here and held by the omnichannel actions.
 /// </summary>
-public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichannelActions, IDisposable
+public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposable
 {
     private readonly IWorkspaceSession _session;
     private readonly RoomStateCache _cache;
@@ -38,6 +38,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     private readonly ActiveRoomViewModel _room;
     private readonly Func<string, Task>? _clipboardTextWriter;
     private readonly ActionNotice _actionBanner;
+    private readonly OmnichannelActions _omnichannel;
     private readonly Dictionary<Guid, int> _conversationPushes = [];
     private readonly Dictionary<Guid, string> _loadedPhones = [];
     private readonly Dictionary<Guid, (Guid Contact, Task Load)> _contactLoads = [];
@@ -61,7 +62,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         WorkspaceNavigationViewModel navigation,
         ActiveRoomViewModel room,
         Func<string, Task>? clipboardTextWriter,
-        ActionNotice actionBanner)
+        ActionNotice actionBanner,
+        OmnichannelActions omnichannel)
     {
         _session = session;
         _cache = cache;
@@ -71,11 +73,12 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _room = room;
         _clipboardTextWriter = clipboardTextWriter;
         _actionBanner = actionBanner;
-        _channelPermissions = session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty;
-        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => this.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => this.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => this.ShowError(OmnichannelAction.Assignment, roomId, message), time);
+        _omnichannel = omnichannel;
+        this.OmnichannelAssignment = new OmnichannelAssignmentViewModel(session, loc, room, () => session.Account, () => this.CanAssignOmnichannel, updated => this.RoomUpdated?.Invoke(updated), roomId => omnichannel.ClearError(OmnichannelAction.Assignment, roomId), (roomId, status) => omnichannel.Fail(OmnichannelAction.Assignment, roomId, status), (roomId, message) => omnichannel.ShowError(OmnichannelAction.Assignment, roomId, message), time);
         this.CustomerChannels = new CustomerChannelsViewModel(loc, time, room, () => cache.Rooms, () => this.CanMergeCustomer, roomId => this.ChannelOpened?.Invoke(roomId) ?? Task.CompletedTask);
         room.PropertyChanged += this.OnRoomPropertyChanged;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
+        omnichannel.PropertyChanged += (_, e) => this.OnPropertyChanged(e.PropertyName);
     }
 
     /// <summary>Raised when a customer edit changed what the conversation list shows.</summary>
@@ -90,27 +93,8 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>Raised when the name of a customer with the same number is tapped, with its conversation.</summary>
     public event Func<PhoneDuplicateItem, Task>? DuplicateOpened;
 
-    /// <summary>Raised after the omnichannel rights changed.</summary>
-    public event Action? PermissionsChanged;
-
     /// <summary>Raised after the channel account notices changed.</summary>
     public event Action? AccountNoticesChanged;
-
-    private event Action? ErrorShown;
-
-    event Action? IOmnichannelActions.ErrorShown
-    {
-        add => this.ErrorShown += value;
-        remove => this.ErrorShown -= value;
-    }
-
-    OmnichannelPermissionSet IOmnichannelActions.Permissions => _channelPermissions;
-
-    void IOmnichannelActions.ClearError(OmnichannelAction action, Guid roomId) => this.ClearError(action, roomId);
-
-    void IOmnichannelActions.ShowError(OmnichannelAction action, Guid roomId, string message) => this.ShowError(action, roomId, message);
-
-    void IOmnichannelActions.Fail(OmnichannelAction action, Guid roomId, OpStatus status) => this.Fail(action, roomId, status);
 
     /// <summary>Shows the customer fields of the room being opened and leaves inline editing.</summary>
     internal void ShowRoom(ConversationRoomItem room)
@@ -163,15 +147,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         {
             this.FollowCardOnScreen();
         }
-
-        if (e.PropertyName is nameof(WorkspaceNavigationViewModel.IsCompactLayout)
-            or nameof(WorkspaceNavigationViewModel.IsMobileConversationOpen)
-            or nameof(WorkspaceNavigationViewModel.IsMobileDetailsOpen)
-            or nameof(WorkspaceNavigationViewModel.ActiveSection))
-        {
-            _errorSeen |= this.IsErrorOnScreen();
-            this.NotifyErrorPlaces();
-        }
     }
 
     // The customer card is in the record of the customers section, and elsewhere in the details pane: a column of the
@@ -184,20 +159,6 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             : _navigation.IsCompactLayout ? _navigation.IsMobileDetailsOpen : _navigation.IsDetailsPaneOpen);
     }
 
-    // The strip of the conversation or of the list; on the compact details screen only the errors shown inline there.
-    private bool IsErrorOnScreen()
-        => _error is { } error
-            && !_navigation.IsContactsSection
-            && !_navigation.IsPersonalMeSection
-            && (!_navigation.IsCompactLayout
-                || !_navigation.IsMobileDetailsOpen
-                || error.Action is OmnichannelAction.Assignment or OmnichannelAction.Contact);
-
-    private string ErrorTextHere(Guid roomId, string message)
-        => roomId == Guid.Empty || roomId == _room.ActiveRoomId
-            ? message
-            : _loc.Format("OmnichannelErrorOtherConversationFormat", message);
-
     private void OnRoomPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId))
@@ -206,34 +167,11 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
             this.OmnichannelAssignment.ShowConversation(_room.ActiveRoomId);
         }
 
-        // Leaving for the list keeps the error; only another conversation ends it.
-        if (e.PropertyName == nameof(ActiveRoomViewModel.ActiveRoomId)
-            && _room.ActiveRoomId != Guid.Empty
-            && _room.ActiveRoomId != _lastOpenRoomId)
-        {
-            if (_lastOpenRoomId != Guid.Empty)
-            {
-                if (_errorSeen || _error is not { } unseen)
-                {
-                    this.DismissOmnichannelError();
-                }
-                else
-                {
-                    this.OmnichannelErrorText = this.ErrorTextHere(unseen.RoomId, unseen.Message);
-                    this.NotifyErrorPlaces();
-                }
-            }
-
-            _lastOpenRoomId = _room.ActiveRoomId;
-        }
-
         if (e.PropertyName == nameof(ActiveRoomViewModel.IsOmnichannelRoom))
         {
             this.OmnichannelAssignment.NotifyActiveRoomKindChanged();
         }
     }
-
-    private OmnichannelPermissionSet _channelPermissions = OmnichannelPermissionSet.Empty;
 
     /// <summary>True immediately after copying the customer contact handle.</summary>
     [ObservableProperty]
@@ -252,112 +190,44 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     [ObservableProperty]
     public partial string EditCustomerPhoneInput { get; set; } = string.Empty;
 
-    private (OmnichannelAction Action, Guid RoomId, string Message)? _error;
+    /// <inheritdoc cref="OmnichannelActions.OmnichannelErrorText" />
+    public string OmnichannelErrorText => _omnichannel.OmnichannelErrorText;
 
-    private Guid _lastOpenRoomId;
+    /// <inheritdoc cref="OmnichannelActions.HasOmnichannelError" />
+    public bool HasOmnichannelError => _omnichannel.HasOmnichannelError;
 
-    // False while the latest error has had no place on screen; opening a conversation then keeps it.
-    private bool _errorSeen;
+    /// <inheritdoc cref="OmnichannelActions.IsListErrorVisible" />
+    public bool IsListErrorVisible => _omnichannel.IsListErrorVisible;
 
-    /// <summary>Neutral localized error of the last failed omnichannel action; empty when there is none.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasOmnichannelError))]
-    public partial string OmnichannelErrorText { get; private set; } = string.Empty;
+    /// <inheritdoc cref="OmnichannelActions.ContactErrorText" />
+    public string ContactErrorText => _omnichannel.ContactErrorText;
 
-    /// <summary>True when <see cref="OmnichannelErrorText"/> is non-empty.</summary>
-    public bool HasOmnichannelError => !string.IsNullOrEmpty(this.OmnichannelErrorText);
+    /// <inheritdoc cref="OmnichannelActions.HasContactError" />
+    public bool HasContactError => _omnichannel.HasContactError;
 
-    /// <summary>True when the conversation list shows the error: the compact layout with no conversation on screen.</summary>
-    public bool IsListErrorVisible
-        => this.HasOmnichannelError && _navigation.IsCompactLayout && !_navigation.IsMobileConversationOpen;
+    /// <inheritdoc cref="OmnichannelActions.QuickReplyErrorText" />
+    public string QuickReplyErrorText => _omnichannel.QuickReplyErrorText;
 
-    /// <summary>The error of saving the customer, for its editor; empty when there is none.</summary>
-    public string ContactErrorText => this.OwnError(OmnichannelAction.Contact, _room.ActiveRoomId);
+    /// <inheritdoc cref="OmnichannelActions.HasQuickReplyError" />
+    public bool HasQuickReplyError => _omnichannel.HasQuickReplyError;
 
-    /// <summary>True when <see cref="ContactErrorText"/> is non-empty.</summary>
-    public bool HasContactError => this.ContactErrorText.Length > 0;
+    /// <inheritdoc cref="OmnichannelActions.CompactAssignmentErrorText" />
+    public string CompactAssignmentErrorText => _omnichannel.CompactAssignmentErrorText;
 
-    /// <summary>The error of saving a quick reply, for its editor; empty when there is none.</summary>
-    public string QuickReplyErrorText => this.OwnError(OmnichannelAction.QuickReplySave, Guid.Empty);
+    /// <inheritdoc cref="OmnichannelActions.HasCompactAssignmentError" />
+    public bool HasCompactAssignmentError => _omnichannel.HasCompactAssignmentError;
 
-    /// <summary>True when <see cref="QuickReplyErrorText"/> is non-empty.</summary>
-    public bool HasQuickReplyError => this.QuickReplyErrorText.Length > 0;
-
-    /// <summary>The assignment error for the compact details screen, which covers the conversation.</summary>
-    public string CompactAssignmentErrorText
-        => _navigation.IsCompactLayout ? this.OwnError(OmnichannelAction.Assignment, _room.ActiveRoomId) : string.Empty;
-
-    /// <summary>True when <see cref="CompactAssignmentErrorText"/> is non-empty.</summary>
-    public bool HasCompactAssignmentError => this.CompactAssignmentErrorText.Length > 0;
-
-    [RelayCommand]
-    private void DismissOmnichannelError()
-    {
-        _error = null;
-        this.OmnichannelErrorText = string.Empty;
-        this.NotifyErrorPlaces();
-    }
-
-    private string OwnError(OmnichannelAction action, Guid roomId)
-        => _error is { } error && error.Action == action && error.RoomId == roomId ? error.Message : string.Empty;
-
-    private void NotifyErrorPlaces()
-    {
-        this.OnPropertyChanged(nameof(this.IsListErrorVisible));
-        this.OnPropertyChanged(nameof(this.ContactErrorText));
-        this.OnPropertyChanged(nameof(this.HasContactError));
-        this.OnPropertyChanged(nameof(this.QuickReplyErrorText));
-        this.OnPropertyChanged(nameof(this.HasQuickReplyError));
-        this.OnPropertyChanged(nameof(this.CompactAssignmentErrorText));
-        this.OnPropertyChanged(nameof(this.HasCompactAssignmentError));
-    }
-
-    private void ClearError(OmnichannelAction action, Guid roomId)
-    {
-        if (_error is { } error && error.Action == action && error.RoomId == roomId)
-        {
-            this.DismissOmnichannelError();
-        }
-    }
-
-    private void ShowError(OmnichannelAction action, Guid roomId, string message)
-    {
-        // Cleared first, so the same text failing again is announced again.
-        this.OmnichannelErrorText = string.Empty;
-        _error = (action, roomId, message);
-        this.OmnichannelErrorText = this.ErrorTextHere(roomId, message);
-        _errorSeen = this.IsErrorOnScreen();
-        this.NotifyErrorPlaces();
-        this.ErrorShown?.Invoke();
-    }
-
-    private void Fail(OmnichannelAction action, Guid roomId, OpStatus status)
-    {
-        this.ShowError(action, roomId, action switch
-        {
-            _ when status == OpStatus.Forbidden => _loc.OmnichannelErrorNoPermission,
-            OmnichannelAction.Pin => _loc.OmnichannelErrorPin,
-            OmnichannelAction.Unread => _loc.OmnichannelErrorUnread,
-            OmnichannelAction.Assignment => _loc.OmnichannelErrorAssignment,
-            OmnichannelAction.QuickReplyDelete => _loc.OmnichannelErrorQuickReplyDelete,
-            OmnichannelAction.QuickReplySave => this.OmnichannelErrorFor(status, OmnichannelErrorKind.QuickReply),
-            OmnichannelAction.Contact => this.OmnichannelErrorFor(status, OmnichannelErrorKind.Contact),
-            OmnichannelAction.Tag or OmnichannelAction.Attachment or OmnichannelAction.Load or _ => this.OmnichannelErrorFor(status, OmnichannelErrorKind.Tag),
-        });
-        if (status == OpStatus.Forbidden)
-        {
-            this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
-        }
-    }
+    /// <summary>Takes the error line away.</summary>
+    public IRelayCommand DismissOmnichannelErrorCommand => _omnichannel.DismissOmnichannelErrorCommand;
 
     /// <summary>True when the member may tag and edit conversations (handle permission).</summary>
-    public bool CanHandleOmnichannel => _channelPermissions.CanHandle;
+    public bool CanHandleOmnichannel => _omnichannel.Permissions.CanHandle;
 
     /// <summary>True when the member may manage the organization tag catalog.</summary>
-    public bool CanAssignOmnichannel => _channelPermissions.CanAssign;
+    public bool CanAssignOmnichannel => _omnichannel.Permissions.CanAssign;
 
     /// <summary>True when the member may edit the customer name and phone.</summary>
-    public bool CanEditCustomerInfo => _channelPermissions.CanHandle;
+    public bool CanEditCustomerInfo => _omnichannel.Permissions.CanHandle;
 
     /// <summary>True when the open customer may be offered a merge: the member handles conversations and it is no group.</summary>
     public bool CanMergeCustomer => this.CanEditCustomerInfo && this.OmnichannelMerge.OffersOpenCustomer;
@@ -411,7 +281,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         // Not the title: without a name the title is a generated one, which must not be saved as the name.
         this.EditCustomerNameInput = _filledName = room.ContactName;
         this.EditCustomerPhoneInput = _filledHandle = room.CustomerHandle;
-        this.ClearError(OmnichannelAction.Contact, room.RoomId);
+        _omnichannel.ClearError(OmnichannelAction.Contact, room.RoomId);
         this.IsEditingCustomerInfo = true;
         if (!this.AreDetailsLoaded(room.RoomId))
         {
@@ -568,7 +438,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     [RelayCommand]
     private void CancelEditCustomerInfo()
     {
-        this.ClearError(OmnichannelAction.Contact, _room.ActiveRoomId);
+        _omnichannel.ClearError(OmnichannelAction.Contact, _room.ActiveRoomId);
         this.IsEditingCustomerInfo = false;
     }
 
@@ -593,7 +463,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         _ = _loadedPhones.Remove(roomId);
 
         // Optimistic: header, cache and details show the new values while the server call is in flight.
-        this.ClearError(OmnichannelAction.Contact, roomId);
+        _omnichannel.ClearError(OmnichannelAction.Contact, roomId);
         ConversationRoomItem saving = room with { Title = nextTitle, ContactName = nextName, CustomerHandle = nextPhone };
         _cache.UpdateRoom(saving);
         _room.ShowTitle(saving);
@@ -665,20 +535,20 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         {
             if (status is { } refused)
             {
-                this.Fail(OmnichannelAction.Contact, roomId, refused);
+                _omnichannel.Fail(OmnichannelAction.Contact, roomId, refused);
             }
             else
             {
-                this.ShowError(OmnichannelAction.Contact, roomId, thrown!);
+                _omnichannel.ShowError(OmnichannelAction.Contact, roomId, thrown!);
             }
 
             return;
         }
 
-        _actionBanner.Show(status is { } late ? this.OmnichannelErrorFor(late, OmnichannelErrorKind.Contact) : thrown!);
+        _actionBanner.Show(status is { } late ? _omnichannel.OmnichannelErrorFor(late, OmnichannelErrorKind.Contact) : thrown!);
         if (status == OpStatus.Forbidden)
         {
-            this.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+            _omnichannel.NotifyRightsChanged();
         }
     }
 
@@ -708,9 +578,9 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.AccountNoticesChanged?.Invoke();
     }
 
-    internal void ApplyOmnichannelPermissions(OmnichannelPermissionSet permissions)
+    /// <summary>The rights changed: what the contact panel itself offers. The first to hear of it.</summary>
+    internal void NotifyRights()
     {
-        _channelPermissions = permissions ?? OmnichannelPermissionSet.Empty;
         this.OmnichannelAssignment.NotifyAssignRightsChanged();
         this.OnPropertyChanged(nameof(this.CanHandleOmnichannel));
         this.OnPropertyChanged(nameof(this.CanAssignOmnichannel));
@@ -719,40 +589,18 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.PhoneDuplicates.RefreshRights();
         this.OnPropertyChanged(nameof(this.CanSaveCustomerInfo));
         this.SaveCustomerInfoCommand.NotifyCanExecuteChanged();
-        this.PermissionsChanged?.Invoke();
+    }
 
+    /// <summary>The rights changed: the cards and dialogs of the panel. The last to hear of it, after the workspace.</summary>
+    internal void NotifyCardRights()
+    {
         this.CustomerChannels.Refresh();
         _friendRequestDialog?.NotifyAvailabilityChanged();
         this.Export.Refresh();
     }
 
-    internal string OmnichannelErrorFor(OpStatus status, OmnichannelErrorKind kind)
-    {
-        if (status == OpStatus.Forbidden)
-        {
-            return _loc.OmnichannelErrorNoPermission;
-        }
-
-        if (status == OpStatus.RateLimited)
-        {
-            return _loc.RateLimitedNotice;
-        }
-
-        return (status, kind) switch
-        {
-            (OpStatus.Conflict, OmnichannelErrorKind.Contact) => _loc.OmnichannelErrorContactMerged,
-            (OpStatus.Conflict, OmnichannelErrorKind.QuickReply) => _loc.OmnichannelErrorQuickReplyDuplicate,
-            (OpStatus.Conflict, OmnichannelErrorKind.Tag) => _loc.OmnichannelErrorTagDuplicate,
-            (OpStatus.Invalid, OmnichannelErrorKind.QuickReply) => _loc.OmnichannelErrorQuickReplyInvalid,
-            (OpStatus.Invalid, OmnichannelErrorKind.Tag) => _loc.OmnichannelErrorTagInvalid,
-            (OpStatus.Invalid, OmnichannelErrorKind.Contact) => _loc.OmnichannelErrorPhoneInvalid,
-            (OpStatus.NotFound, OmnichannelErrorKind.Contact) => _loc.OmnichannelErrorContactNotFound,
-            _ => _loc.OmnichannelErrorGeneric,
-        };
-    }
-
     /// <summary>"Merge customers" flow of the omnichannel details pane.</summary>
-    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, _room, () => _channelPermissions.CanHandle, () => _cache.Rooms);
+    public OmnichannelMergeViewModel OmnichannelMerge => field ??= new(_session, _loc, _room, () => _omnichannel.Permissions.CanHandle, () => _cache.Rooms);
 
     /// <summary>The line on the customer card about other customers with the same phone number.</summary>
     public PhoneDuplicateViewModel PhoneDuplicates => field ??= new(
@@ -763,7 +611,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.OmnichannelMerge);
 
     /// <summary>Phone lookup and friend request dialog of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestDialogViewModel ChannelFriendRequestDialog => _friendRequestDialog ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
+    public ChannelFriendRequestDialogViewModel ChannelFriendRequestDialog => _friendRequestDialog ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _omnichannel.Permissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
 
     private ChannelFriendRequestDialogViewModel? _friendRequestDialog;
 
