@@ -37,7 +37,7 @@ public sealed class RoomListLocalStoreReloadTests
     [Fact]
     public async Task AListAskedForEarlier_DoesNotUndoWhatWasWrittenMeanwhile()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);
         await store.ReplaceRoomListAsync([Room(s_kept, "a"), Room(s_removed, "b"), Room(s_changed, "c")]).ConfigureAwait(true);
 
@@ -62,7 +62,7 @@ public sealed class RoomListLocalStoreReloadTests
         _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns(reply.Task);
         _ = socket.Conversations.SyncConversationsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(new SyncConversationsOutcome(OpStatus.Forbidden, []));
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.ReplaceRoomListAsync([Room(s_kept, "a"), Room(s_removed, "b")]).ConfigureAwait(true);
         SocketWorkspaceSession session = new(
             TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002")),

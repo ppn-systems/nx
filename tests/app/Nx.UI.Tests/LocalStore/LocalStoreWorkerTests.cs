@@ -27,7 +27,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     private static readonly DateTimeOffset s_t0 = new(2026, 12, 18, 8, 0, 0, TimeSpan.Zero);
 
     private readonly TempFolder _temp = new("nx-wk-");
-    private readonly List<DiskLocalWorkspaceStore> _stores = [];
+    private readonly List<LocalWorkspaceStore> _stores = [];
 
     private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
@@ -35,7 +35,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        foreach (DiskLocalWorkspaceStore store in this._stores)
+        foreach (LocalWorkspaceStore store in this._stores)
         {
             await store.DisposeAsync().ConfigureAwait(true);
         }
@@ -46,7 +46,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     [Fact]
     public async Task Calls_FromSynchronizationContext_DoNotRunTheEngineOnThatContext()
     {
-        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         using SingleThreadContext context = new();
         using SemaphoreSlim release = new(0);
         ConversationRoomItem room = Room("ctx", s_t0);
@@ -77,7 +77,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     [Fact]
     public async Task ConcurrentWrites_PreserveCallOrder()
     {
-        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         Guid roomId = Guid.NewGuid();
         Guid reusedId = Guid.NewGuid();
         List<Task> tasks = [];
@@ -105,7 +105,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     [Fact]
     public async Task Cancellation_BeforeStart_DoesNotTouchTheStore()
     {
-        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         using CancellationTokenSource cts = new();
         await cts.CancelAsync().ConfigureAwait(true);
 
@@ -120,7 +120,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     [Fact]
     public async Task Cancellation_WhileQueued_CompletesAsCancelledAndIsSkipped()
     {
-        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         List<Task> busy = [];
         for (int i = 0; i < 50; i++)
         {
@@ -141,7 +141,7 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
     [Fact]
     public async Task DisposeAsync_DrainsQueuedWrites_ThenRejectsNewWork()
     {
-        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         List<Task> writes = [];
         for (int i = 0; i < 100; i++)
         {
@@ -153,22 +153,22 @@ public sealed class LocalStoreWorkerTests : IAsyncLifetime
 
         _ = await Assert.ThrowsAsync<ObjectDisposedException>(async () => await store.UpsertRoomAsync(Room("late", s_t0)).ConfigureAwait(true)).ConfigureAwait(true);
 
-        DiskLocalWorkspaceStore reopened = await this.OpenAsync().ConfigureAwait(true);
+        LocalWorkspaceStore reopened = await this.OpenAsync().ConfigureAwait(true);
         Assert.Equal(100, (await reopened.LoadRoomsAsync().ConfigureAwait(true)).Count);
     }
 
     [Fact]
     public async Task DisposeAsync_KeepsTheStoreOnDisk()
     {
-        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        LocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
         await store.UpsertRoomAsync(Room("keep", s_t0)).ConfigureAwait(true);
         await store.DisposeAsync().ConfigureAwait(true);
         Assert.True(Directory.Exists(this.DbPath));
     }
 
-    private async Task<DiskLocalWorkspaceStore> OpenAsync()
+    private async Task<LocalWorkspaceStore> OpenAsync()
     {
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
         this._stores.Add(store);
         return store;
     }

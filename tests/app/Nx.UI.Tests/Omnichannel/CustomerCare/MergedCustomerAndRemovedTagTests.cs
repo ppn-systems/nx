@@ -173,7 +173,7 @@ public sealed class MergedCustomerAndRemovedTagTests
     [Fact]
     public async Task MergeFirstSeenByTheListAfterAStart_ShowsThePhoneOfTheNewContact()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(new ConversationRoomItem
         {
             RoomId = s_room,
@@ -424,7 +424,7 @@ public sealed class MergedCustomerAndRemovedTagTests
             return h;
         }
 
-        public static Inbox Create(DiskLocalWorkspaceStore store, Guid[] tags)
+        public static Inbox Create(LocalWorkspaceStore store, Guid[] tags)
         {
             Inbox h = new() { _tags = tags };
             ISocketSession socket = Substitute.For<ISocketSession>();

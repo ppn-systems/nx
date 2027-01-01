@@ -17,19 +17,19 @@ internal sealed class DraftDisk : IDisposable
 {
     private readonly DirectoryInfo _directory;
 
-    private DraftDisk(DirectoryInfo directory, DiskLocalWorkspaceStore store)
+    private DraftDisk(DirectoryInfo directory, LocalWorkspaceStore store)
     {
         _directory = directory;
         this.Store = store;
     }
 
-    public DiskLocalWorkspaceStore Store { get; }
+    public LocalWorkspaceStore Store { get; }
 
     public static async Task<DraftDisk> OpenAsync()
     {
         DirectoryInfo directory = Directory.CreateTempSubdirectory("nx-drafts-");
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
-            .OpenAsync("0123456789abcdef", Path.Combine(directory.FullName, "store-1")).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore
+            .OpenOnDiskAsync("0123456789abcdef", Path.Combine(directory.FullName, "store-1")).ConfigureAwait(true);
         return new DraftDisk(directory, store);
     }
 

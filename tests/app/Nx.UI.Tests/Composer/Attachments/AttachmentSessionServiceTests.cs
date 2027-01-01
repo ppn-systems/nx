@@ -262,7 +262,7 @@ public sealed class AttachmentSessionServiceTests
 
         public ISocketSession Socket { get; }
 
-        public DiskLocalWorkspaceStore Store { get; }
+        public LocalWorkspaceStore Store { get; }
 
         public ChannelRoomStore Rooms { get; }
 

@@ -154,7 +154,7 @@ public sealed class ChannelRoomStateBehaviourTests
         string path = Path.Combine(Path.GetTempPath(), "nx-room-" + Guid.NewGuid().ToString("N"), "store-1");
         try
         {
-            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+            LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync("0123456789abcdef", path).ConfigureAwait(true);
             SessionHarness h = new(s_readHandle, store: store);
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_room)).ConfigureAwait(true);
             _ = h.Socket.ChannelContacts.UpdateChannelContactAsync(ChannelSnapshots.Contact, "Lan", "0901", Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
@@ -162,7 +162,7 @@ public sealed class ChannelRoomStateBehaviourTests
             await h.DisposeAsync().ConfigureAwait(true);
 
             Assert.True(Directory.Exists(path));
-            DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
+            LocalWorkspaceStore reopened = await LocalWorkspaceStore.OpenOnDiskAsync("0123456789abcdef", path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {
                 ConversationRoomItem room = Assert.Single(await reopened.LoadRoomsAsync().ConfigureAwait(true), r => r.RoomId == s_room);

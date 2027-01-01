@@ -16,7 +16,7 @@ using Nx.UI.Storage.LocalStore.Database;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <content>Messages and the per-room sync cursor.</content>
-public sealed partial class DiskLocalWorkspaceStore
+public sealed partial class LocalWorkspaceStore
 {
     /// <inheritdoc />
     public event Action<ReleasedFiles>? FilesReleased;

@@ -98,7 +98,7 @@ public sealed partial class UnansweredSendTests
     [Fact]
     public async Task AnUnansweredCustomerReply_KeepsItsQuoteOverARestart()
     {
-        DiskLocalWorkspaceStore disk = MemoryStore.Open();
+        LocalWorkspaceStore disk = MemoryStore.Open();
         Guid quoted = Guid.Empty;
         await RunAsync(
             async h =>

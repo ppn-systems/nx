@@ -36,7 +36,7 @@ public sealed class LocalStoreInMemoryTests
     {
         const long budget = 16L * 1024 * 1024;
         string scope = Guid.NewGuid().ToString("N")[..16];
-        DiskLocalWorkspaceStore store = MemoryStore.Open(scope);
+        LocalWorkspaceStore store = MemoryStore.Open(scope);
         await using (store.ConfigureAwait(true))
         {
             // 24 MB of text in four rooms, none with so many rows that a trim would take some.
@@ -70,7 +70,7 @@ public sealed class LocalStoreInMemoryTests
     [Fact]
     public async Task EveryCall_HasRunWhenItReturns()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open();
+        LocalWorkspaceStore store = MemoryStore.Open();
         await using (store.ConfigureAwait(true))
         {
             ChatMessageItem message = Message(s_room, s_message, 1);
@@ -119,7 +119,7 @@ public sealed class LocalStoreInMemoryTests
     [Fact]
     public async Task AWriteThatFails_KeepsWhatIsHeld()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open();
+        LocalWorkspaceStore store = MemoryStore.Open();
         await using (store.ConfigureAwait(true))
         {
             RoomDraftState draft = new("đang gõ", null, ComposerMode.PublicReply);
@@ -134,7 +134,7 @@ public sealed class LocalStoreInMemoryTests
     [Fact]
     public async Task DamageMetInMemory_LeavesNoMarkOnTheDisk()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open();
+        LocalWorkspaceStore store = MemoryStore.Open();
         await using (store.ConfigureAwait(true))
         {
             _ = await Assert.ThrowsAsync<DatabaseCorruptionException>(
@@ -148,8 +148,8 @@ public sealed class LocalStoreInMemoryTests
     [Fact]
     public async Task TwoStoresInMemory_ShareNothing()
     {
-        DiskLocalWorkspaceStore one = MemoryStore.Open("0123456789abcdef");
-        DiskLocalWorkspaceStore other = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore one = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore other = MemoryStore.Open("0123456789abcdef");
         await using (one.ConfigureAwait(true))
         await using (other.ConfigureAwait(true))
         {
@@ -184,7 +184,7 @@ public sealed class LocalStoreInMemoryTests
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static async Task<WeakReference> OpenUseAndDisposeAsync()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open();
+        LocalWorkspaceStore store = MemoryStore.Open();
         await store.UpsertRoomAsync(Room()).ConfigureAwait(false);
         DatabaseDataSource engine = StoreProbe.Engine(store);
 
