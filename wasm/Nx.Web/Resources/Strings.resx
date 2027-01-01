@@ -2424,7 +2424,7 @@
   <data name="Files_Result_Freed" xml:space="preserve"><value>Khoảng {0} sẽ được giải phóng, sau một giờ hoặc lâu hơn.</value></data>
   <data name="Files_Result_Copies" xml:space="preserve"><value>Đã xóa {0} bản chuyển tiếp.</value></data>
   <data name="Files_Result_Elsewhere" xml:space="preserve"><value>Một số tệp vẫn còn được lưu ở nơi khác.</value></data>
-  <data name="Files_Result_Refused" xml:space="preserve"><value>Vai trò của bạn không cho phép xóa, hoặc một câu trả lời nhanh còn đang dùng: {0} tệp.</value></data>
+  <data name="Files_Result_Refused" xml:space="preserve"><value>Không xóa được {0} tệp: vai trò của bạn không cho phép, hoặc một câu trả lời nhanh còn dùng tệp.</value></data>
   <data name="Files_Result_Held" xml:space="preserve"><value>Đang bị giữ theo yêu cầu pháp lý: {0} tệp.</value></data>
   <data name="Files_Result_Gone" xml:space="preserve"><value>Đã không còn từ trước: {0} tệp.</value></data>
   <data name="Files_Result_Unreached" xml:space="preserve"><value>Chưa xử lý được: {0} tệp.</value></data>

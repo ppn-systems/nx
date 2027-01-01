@@ -2424,7 +2424,7 @@
   <data name="Files_Result_Freed" xml:space="preserve"><value>About {0} will be freed, in an hour or more.</value></data>
   <data name="Files_Result_Copies" xml:space="preserve"><value>Forwarded copies deleted: {0}.</value></data>
   <data name="Files_Result_Elsewhere" xml:space="preserve"><value>Some files are still kept elsewhere.</value></data>
-  <data name="Files_Result_Refused" xml:space="preserve"><value>Not allowed with your role, or a quick reply still uses the file: {0}.</value></data>
+  <data name="Files_Result_Refused" xml:space="preserve"><value>{0} not deleted: your role does not allow it, or a quick reply still uses the file.</value></data>
   <data name="Files_Result_Held" xml:space="preserve"><value>Under legal hold: {0}.</value></data>
   <data name="Files_Result_Gone" xml:space="preserve"><value>Already gone: {0}.</value></data>
   <data name="Files_Result_Unreached" xml:space="preserve"><value>Not reached: {0}.</value></data>
