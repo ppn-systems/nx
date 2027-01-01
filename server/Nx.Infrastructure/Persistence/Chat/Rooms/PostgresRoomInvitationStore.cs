@@ -132,11 +132,10 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
     }
 
     /// <inheritdoc />
-    public async Task<(bool Updated, RoomId RoomId, MemberId InviterId)> RespondRoomInvitationAsync(
+    public async Task<(bool Updated, RoomId RoomId, MemberId InviterId)> DeclineRoomInvitationAsync(
         OrganizationId organizationId,
         RoomInvitationId invitationId,
         MemberId inviteeId,
-        bool accept,
         DateTimeOffset nowUtc,
         CancellationToken ct = default)
     {
@@ -145,7 +144,7 @@ public sealed class PostgresRoomInvitationStore : IRoomInvitationStore
             .ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            short nextStatus = (short)RoomInvitationTransitions.TargetStatus(RoomInvitationTransitions.ActionFor(accept));
+            short nextStatus = (short)RoomInvitationTransitions.TargetStatus(RoomInvitationTransitions.ActionFor(accept: false));
 
             NpgsqlBatchCommand first = session.CreateFirstCommand(RoomInvitationSql.RespondRoomInvitation);
             _ = first.Parameters.AddWithValue(organizationId.Value);

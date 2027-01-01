@@ -183,7 +183,7 @@ public sealed class RoomInvitationService : IRoomInvitationService
         else
         {
             (bool updated, RoomId _, MemberId declinedInviterId) = await _invitationStore
-                .RespondRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, accept: false, nowUtc, ct)
+                .DeclineRoomInvitationAsync(context.OrganizationId, invitationId, context.MemberId, nowUtc, ct)
                 .ConfigureAwait(false);
             if (!updated)
             {

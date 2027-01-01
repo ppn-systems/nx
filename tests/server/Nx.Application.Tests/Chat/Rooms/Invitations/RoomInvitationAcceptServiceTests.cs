@@ -282,11 +282,10 @@ public sealed class RoomInvitationAcceptServiceTests
             return this.Throw is not null ? Task.FromException<RoomInvitationAcceptResult>(this.Throw) : Task.FromResult(result);
         }
 
-        public Task<(bool Updated, RoomId RoomId, MemberId InviterId)> RespondRoomInvitationAsync(
+        public Task<(bool Updated, RoomId RoomId, MemberId InviterId)> DeclineRoomInvitationAsync(
             OrganizationId organizationId,
             RoomInvitationId invitationId,
             MemberId inviteeId,
-            bool accept,
             DateTimeOffset nowUtc,
             CancellationToken ct = default)
         {
