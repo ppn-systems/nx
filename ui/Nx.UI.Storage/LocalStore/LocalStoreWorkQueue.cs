@@ -34,6 +34,9 @@ internal sealed class LocalStoreWorkQueue
         started.Task.GetAwaiter().GetResult();
     }
 
+    /// <summary>Whether work waits behind the item that is running.</summary>
+    public bool HasWaiting => _queue.Reader.TryPeek(out _);
+
     /// <summary>Queues <paramref name="body"/> and returns its result.</summary>
     /// <exception cref="ObjectDisposedException">The queue no longer accepts work.</exception>
     public Task<T> RunAsync<T>(Func<CancellationToken, Task<T>> body, CancellationToken ct)
@@ -82,7 +85,7 @@ internal sealed class LocalStoreWorkQueue
         if (!_queue.Writer.TryWrite(Item))
         {
             _ = registration.Unregister();
-            throw new ObjectDisposedException(nameof(SqliteLocalWorkspaceStore));
+            throw new ObjectDisposedException(nameof(DiskLocalWorkspaceStore));
         }
 
         return tcs.Task;

@@ -20,7 +20,7 @@ namespace Nx.Shell.Services.Storage;
 /// Opens a downloaded video in the OS default player through Avalonia's launcher. The plaintext copy is written to
 /// <c>scopes/&lt;scopeKey&gt;/video-open/&lt;guid&gt;/&lt;file name&gt;</c> under the client storage folder (owner-only: <c>0700</c> folders and
 /// <c>0600</c> files on Unix). A scope's folder is swept when that scope signs out; every scope's folder is swept on app start.
-/// No other local data (cache, SQLite store, keys) is ever touched by this service.
+/// No other local data (cache, local store, keys) is ever touched by this service.
 /// On a phone the same service makes the copy of every file shown in another app, under the head's own copies folder
 /// (<see cref="IPhoneFileHandoff.CopiesDirectory"/>) with the same layout.
 /// </summary>

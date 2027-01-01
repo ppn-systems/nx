@@ -77,9 +77,7 @@ public sealed partial class LayerDependencyTests
         ("Nalix.SDK", ["Nx.Socket"]),
         ("Npgsql", ["Nx.Infrastructure"]),
         ("Zalo.Net", ["Nx.Connector.Zalo"]),
-        ("Microsoft.Data.Sqlite", ["Nx.UI.Storage"]),
-        ("SQLitePCLRaw", ["Nx.UI.Storage"]),
-        ("SQLite3MC", ["Nx.UI.Storage"]),
+        ("Nalix.Database", ["Nx.UI.Storage"]),
         ("System.Security.Cryptography.ProtectedData", ["Nx.Shell"]),
         ("Avalonia", ["Nx.UI.Components", "Nx.Shell", "Nx.Desktop", "Nx.Android", "Nx.iOS"]),
     ];
@@ -90,6 +88,10 @@ public sealed partial class LayerDependencyTests
         "Newtonsoft.Json",
         "FluentAssertions",
         "Dapper",
+        // The local store is Nalix.Database; no project goes back to SQLite.
+        "Microsoft.Data.Sqlite",
+        "SQLitePCLRaw",
+        "SQLite3MC",
     ];
 
     [Fact]
@@ -310,7 +312,7 @@ public sealed partial class LayerDependencyTests
     public void StorageImplementations_AreNotNamedByCoreViewModelsOrComponents()
     {
         string[] roots = ["ui/Nx.UI.Core", "ui/Nx.UI.ViewModels", "ui/Nx.UI.Components"];
-        string[] forbidden = ["Nx.UI.Storage", "Microsoft.Data.Sqlite", "SQLitePCL"];
+        string[] forbidden = ["Nx.UI.Storage", "Nalix.Database"];
         List<string> violations = [];
 
         foreach (string root in roots)

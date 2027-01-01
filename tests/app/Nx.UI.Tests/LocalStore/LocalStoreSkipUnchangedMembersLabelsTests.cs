@@ -7,10 +7,10 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.Database;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -24,22 +24,17 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
 
     private readonly TempFolder _temp = new("nx-ws-");
 
-    private SqliteLocalWorkspaceStore? _store;
+    private readonly StoreProbe.RowCounter _written = new();
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private DiskLocalWorkspaceStore? _store;
+
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public async Task InitializeAsync()
     {
-        this._store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWrite;Pooling=False");
-        await raw.OpenAsync().ConfigureAwait(true);
-        Exec(raw, "CREATE TABLE IF NOT EXISTS write_log(t TEXT)");
-        foreach (string table in new[] { "members", "labels" })
-        {
-            Exec(raw, $"CREATE TRIGGER log_ins_{table} AFTER INSERT ON {table} BEGIN INSERT INTO write_log VALUES('{table}'); END");
-            Exec(raw, $"CREATE TRIGGER log_upd_{table} AFTER UPDATE ON {table} BEGIN INSERT INTO write_log VALUES('{table}'); END");
-            Exec(raw, $"CREATE TRIGGER log_del_{table} AFTER DELETE ON {table} BEGIN INSERT INTO write_log VALUES('{table}'); END");
-        }
+        this._store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        await StoreProbe.CountAsync<MemberListRow>(this._store, _written, deletes: true).ConfigureAwait(true);
+        await StoreProbe.CountAsync<LabelRow>(this._store, _written, deletes: true).ConfigureAwait(true);
     }
 
     public async Task DisposeAsync()
@@ -49,69 +44,68 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
             await this._store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
 
     [Fact]
     public async Task ReplaceMembers_IdenticalRepeat_WritesNothing()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         List<ConversationMemberItem> members = [Member("a"), Member("b"), Member("c")];
         await store.ReplaceMembersAsync(room, members).ConfigureAwait(true);
-        long baseline = this.LogCount();
-        Assert.Equal(3L, baseline);
+        long baseline = _written.Count;
+        Assert.Equal(1L, baseline);
 
         await store.ReplaceMembersAsync(room, [.. members.Select(m => m with { })]).ConfigureAwait(true);
 
-        Assert.Equal(baseline, this.LogCount());
+        Assert.Equal(baseline, _written.Count);
     }
 
     [Fact]
-    public async Task ReplaceMembers_OneMemberChanged_WritesExactlyOneRow()
+    public async Task ReplaceMembers_OneMemberChanged_WritesTheRoomsList()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         List<ConversationMemberItem> members = [Member("a"), Member("b"), Member("c")];
         await store.ReplaceMembersAsync(room, members).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceMembersAsync(room, [members[0], members[1] with { DisplayName = "b2" }, members[2]]).ConfigureAwait(true);
 
-        Assert.Equal(baseline + 1, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
         IReadOnlyList<ConversationMemberItem> loaded = await store.LoadMembersAsync(room).ConfigureAwait(true);
         Assert.Equal(["a", "b2", "c"], [.. loaded.Select(m => m.DisplayName)]);
     }
 
     [Fact]
-    public async Task ReplaceMembers_Reordered_WritesOnlyMovedRowsAndLoadsInNewOrder()
+    public async Task ReplaceMembers_Reordered_WritesTheRoomsListAndLoadsInNewOrder()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         List<ConversationMemberItem> members = [Member("a"), Member("b"), Member("c")];
         await store.ReplaceMembersAsync(room, members).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceMembersAsync(room, [members[1], members[0], members[2]]).ConfigureAwait(true);
 
-        Assert.Equal(baseline + 2, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
         IReadOnlyList<ConversationMemberItem> loaded = await store.LoadMembersAsync(room).ConfigureAwait(true);
         Assert.Equal(["b", "a", "c"], [.. loaded.Select(m => m.DisplayName)]);
     }
 
     [Fact]
-    public async Task ReplaceMembers_RemovedMember_DeletesOnlyThatRow()
+    public async Task ReplaceMembers_RemovedMember_WritesTheRoomsList()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         List<ConversationMemberItem> members = [Member("a"), Member("b"), Member("c")];
         await store.ReplaceMembersAsync(room, members).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceMembersAsync(room, [members[0], members[1]]).ConfigureAwait(true);
 
-        Assert.Equal(baseline + 1, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
         IReadOnlyList<ConversationMemberItem> loaded = await store.LoadMembersAsync(room).ConfigureAwait(true);
         Assert.Equal(["a", "b"], [.. loaded.Select(m => m.DisplayName)]);
     }
@@ -119,16 +113,16 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_EmptyList_ClearsRoom_AndOtherRoomUntouched()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room1 = Guid.NewGuid();
         Guid room2 = Guid.NewGuid();
         await store.ReplaceMembersAsync(room1, [Member("a"), Member("b")]).ConfigureAwait(true);
         await store.ReplaceMembersAsync(room2, [Member("z")]).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceMembersAsync(room1, []).ConfigureAwait(true);
 
-        Assert.Equal(baseline + 2, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
         Assert.Empty(await store.LoadMembersAsync(room1).ConfigureAwait(true));
         IReadOnlyList<ConversationMemberItem> other = await store.LoadMembersAsync(room2).ConfigureAwait(true);
         _ = Assert.Single(other);
@@ -138,7 +132,7 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_StripsAvatarBytes_AndRoundTripsFields()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ConversationMemberItem input = Member("a") with
         {
@@ -160,28 +154,28 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceLabels_IdenticalRepeat_WritesNothing()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         List<ConversationLabelItem> labels = [Label("a"), Label("b"), Label("c")];
         await store.ReplaceLabelsAsync(labels).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
         Assert.Equal(3L, baseline);
 
         await store.ReplaceLabelsAsync([.. labels.Select(l => l with { })]).ConfigureAwait(true);
 
-        Assert.Equal(baseline, this.LogCount());
+        Assert.Equal(baseline, _written.Count);
     }
 
     [Fact]
     public async Task ReplaceLabels_OneChanged_WritesExactlyOneRow()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         List<ConversationLabelItem> labels = [Label("a"), Label("b"), Label("c")];
         await store.ReplaceLabelsAsync(labels).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceLabelsAsync([labels[0], labels[1] with { Name = "b2" }, labels[2]]).ConfigureAwait(true);
 
-        Assert.Equal(baseline + 1, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
         IReadOnlyList<ConversationLabelItem> loaded = await store.LoadLabelsAsync().ConfigureAwait(true);
         Assert.Equal(["a", "b2", "c"], [.. loaded.Select(l => l.Name)]);
     }
@@ -189,14 +183,14 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceLabels_RemovedLabel_DeletesOnlyThatRow()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         List<ConversationLabelItem> labels = [Label("a"), Label("b"), Label("c")];
         await store.ReplaceLabelsAsync(labels).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceLabelsAsync([labels[0], labels[1]]).ConfigureAwait(true);
 
-        Assert.Equal(baseline + 1, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
         IReadOnlyList<ConversationLabelItem> loaded = await store.LoadLabelsAsync().ConfigureAwait(true);
         Assert.Equal(["a", "b"], [.. loaded.Select(l => l.Name)]);
     }
@@ -204,14 +198,14 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceLabels_Reordered_WritesOnlyMovedRowsAndLoadsInNewOrder()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         List<ConversationLabelItem> labels = [Label("a"), Label("b"), Label("c")];
         await store.ReplaceLabelsAsync(labels).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceLabelsAsync([labels[1], labels[0], labels[2]]).ConfigureAwait(true);
 
-        Assert.Equal(baseline + 2, this.LogCount());
+        Assert.Equal(baseline + 2, _written.Count);
         IReadOnlyList<ConversationLabelItem> loaded = await store.LoadLabelsAsync().ConfigureAwait(true);
         Assert.Equal(["b", "a", "c"], [.. loaded.Select(l => l.Name)]);
     }
@@ -219,32 +213,32 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceMembers_DuplicateIds_ThenRepeat_WritesNothing()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ConversationMemberItem a1 = Member("a1");
         ConversationMemberItem b = Member("b");
         ConversationMemberItem a2 = a1 with { DisplayName = "a2" };
         await store.ReplaceMembersAsync(room, [a1, b, a2]).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceMembersAsync(room, [a1, b, a2]).ConfigureAwait(true);
 
-        Assert.Equal(baseline, this.LogCount());
+        Assert.Equal(baseline, _written.Count);
     }
 
     [Fact]
     public async Task ReplaceLabels_DuplicateIds_ThenRepeat_WritesNothing()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         ConversationLabelItem a1 = Label("a1");
         ConversationLabelItem b = Label("b");
         ConversationLabelItem a2 = a1 with { Name = "a2" };
         await store.ReplaceLabelsAsync([a1, b, a2]).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.ReplaceLabelsAsync([a1, b, a2]).ConfigureAwait(true);
 
-        Assert.Equal(baseline, this.LogCount());
+        Assert.Equal(baseline, _written.Count);
     }
 
     private static ConversationMemberItem Member(string name) => new()
@@ -258,20 +252,4 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
         LabelId = Guid.NewGuid(),
         Name = name,
     };
-
-    private static void Exec(SqliteConnection connection, string sql)
-    {
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        _ = cmd.ExecuteNonQuery();
-    }
-
-    private long LogCount()
-    {
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
-        raw.Open();
-        using SqliteCommand cmd = raw.CreateCommand();
-        cmd.CommandText = "SELECT count(*) FROM write_log";
-        return (long)cmd.ExecuteScalar()!;
-    }
 }

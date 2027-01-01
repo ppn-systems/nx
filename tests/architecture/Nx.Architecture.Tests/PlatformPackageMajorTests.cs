@@ -18,7 +18,6 @@ public sealed partial class PlatformPackageMajorTests
     [
         "Microsoft.Extensions.*",
         "Microsoft.AspNetCore.*",
-        "Microsoft.Data.Sqlite*",
         "System.Security.Cryptography.ProtectedData",
         "Npgsql",
     ];

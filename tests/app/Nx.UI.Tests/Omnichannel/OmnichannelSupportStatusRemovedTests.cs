@@ -25,6 +25,6 @@ public sealed class OmnichannelSupportStatusRemovedTests
         Assert.NotNull(room);
         Assert.Equal(roomId, room.RoomId);
         Assert.Equal("Khách cũ", room.Title);
-        Assert.Equal("0901234567", room.CustomerHandle);
+        Assert.Equal(string.Empty, room.CustomerHandle); // No store holds a phone number.
     }
 }

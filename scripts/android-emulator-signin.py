@@ -198,7 +198,10 @@ def check_files(when):
     while True:
         paths = files()
         names = [os.path.basename(path) for path in paths]
-        missing = [name for name in ("sessions.bin", "db.key", "workspace.db") if name not in names]
+        missing = [name for name in ("sessions.bin", "db.key") if name not in names]
+        # The store is a folder; its vault is there from the first opening.
+        if not any(path.endswith("/store-1/db.vault") for path in paths):
+            missing.append("store-1/db.vault")
         lost = [name for name in names if "lost-key" in name]
         if not missing and not lost:
             return

@@ -60,7 +60,7 @@ Unused private members, unused parameters and production declarations that nothi
 
 - Versions live only in `Directory.Packages.props`; a `Version=` in a `.csproj` fails the restore.
 - A new package needs: an AOT publish without new warnings, a licence that allows use in a commercial product under the Business Source License 1.1 (permissive licences such as MIT, BSD or Apache-2.0; no copyleft such as GPL or AGPL, no commercial-only licence), and a line in the PR naming both. `LayerDependencyTests` pins which project may reference which package (Npgsql only in `Nx.Infrastructure`, `Zalo.Net` only in its connector, and so on) and bans EF Core, Dapper, Newtonsoft.Json and FluentAssertions.
-- The Nalix packages move together on one version. Nalix and `Zalo.Net` are separate repositories: never patch around them here; their source is not in this checkout, so learn an API from existing call sites and the package's XML docs, and mark anything you could not confirm.
+- The Nalix packages move together on one version; `Nalix.Database` is the exception and has its own. Nalix and `Zalo.Net` are separate repositories: never patch around them here; their source is not in this checkout, so learn an API from existing call sites and the package's XML docs, and mark anything you could not confirm.
 
 ## Logging
 

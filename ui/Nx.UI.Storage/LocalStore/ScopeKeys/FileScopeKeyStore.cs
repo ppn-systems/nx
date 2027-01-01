@@ -93,11 +93,20 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         }
     }
 
-    /// <summary>The database file of <paramref name="scopeKey"/>, beside its key.</summary>
+    /// <summary>The store folder of <paramref name="scopeKey"/>, beside its key.</summary>
     /// <param name="scopeKey">The scope.</param>
     /// <returns>The path.</returns>
-    public string GetWorkspaceDatabasePath(string scopeKey)
-        => Path.Combine(Path.GetDirectoryName(this.KeyPath(scopeKey))!, "workspace.db");
+    public string GetStoreDirectory(string scopeKey)
+        => Path.Combine(Path.GetDirectoryName(this.KeyPath(scopeKey))!, ClientStoragePaths.StoreFolderName);
+
+    /// <summary>The media cache of <paramref name="scopeKey"/>, beside the scopes.</summary>
+    /// <param name="scopeKey">The scope.</param>
+    /// <returns>The path.</returns>
+    public string GetMediaDirectory(string scopeKey)
+    {
+        _ = this.KeyPath(scopeKey);
+        return Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_root))!, "media", scopeKey);
+    }
 
     /// <summary>The scopes that have a folder here.</summary>
     /// <returns>Their scope keys.</returns>
@@ -134,12 +143,12 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
         ArgumentNullException.ThrowIfNull(moves);
         ArgumentNullException.ThrowIfNull(isGone);
         string path = this.KeyPath(scopeKey);
-        string database = this.GetWorkspaceDatabasePath(scopeKey);
+        string store = this.GetStoreDirectory(scopeKey);
         if (!File.Exists(path))
         {
             // An undo that could not put the key back: what it opened follows it.
             if (File.Exists(path + SetAsideMoves.Suffix)
-                && (File.Exists(database) || File.Exists(database + LocalStoreRecovery.ReplacementSuffix)))
+                && (Directory.Exists(store) || Directory.Exists(store + StoreOpener.DamagedSuffix)))
             {
                 this.MoveData(scopeKey, moves);
             }
@@ -186,16 +195,13 @@ public sealed partial class FileScopeKeyStore : IScopeKeyStore
 
     private void MoveData(string scopeKey, SetAsideMoves moves)
     {
-        string database = this.GetWorkspaceDatabasePath(scopeKey);
-        string root = Path.GetDirectoryName(Path.GetFullPath(_root))!;
-        moves.Move(Path.Combine(root, "media", scopeKey));
-        moves.Move(database + "-wal");
-        moves.Move(database + "-shm");
+        string store = this.GetStoreDirectory(scopeKey);
+        moves.Move(this.GetMediaDirectory(scopeKey));
 
-        // Before the database: a replacement left alone beside no database would take its place at the next open.
-        moves.Move(database + LocalStoreRecovery.ReplacementSuffix);
-        moves.Move(database + LocalStoreRecovery.MarkerSuffix);
-        moves.Move(database);
+        // Before the store: a rescue that was under way must not meet the next store.
+        moves.Move(store + StoreOpener.DamagedSuffix);
+        moves.Move(store + StoreOpener.DamageMarkSuffix);
+        moves.Move(store);
     }
 
     // Whether the stored bytes are still a key. A sealed key cannot be judged without the server's value, and stays.

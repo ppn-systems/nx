@@ -6,11 +6,11 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
+using Nx.UI.Storage.LocalStore.Database;
 using Nx.UI.Tests.Fixtures.Disk;
 using Xunit;
 
@@ -26,21 +26,17 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
 
     private readonly TempFolder _temp = new("nx-ws-");
 
-    private SqliteLocalWorkspaceStore? _store;
+    private readonly StoreProbe.RowCounter _written = new();
 
-    private string DbPath => Path.Combine(_temp.Path, "scope", "workspace.db");
+    private DiskLocalWorkspaceStore? _store;
+
+    private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public async Task InitializeAsync()
     {
-        this._store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadWrite;Pooling=False");
-        await raw.OpenAsync().ConfigureAwait(true);
-        foreach (string table in new[] { "rooms", "messages" })
-        {
-            Exec(raw, "CREATE TABLE IF NOT EXISTS write_log(t TEXT)");
-            Exec(raw, $"CREATE TRIGGER log_ins_{table} AFTER INSERT ON {table} BEGIN INSERT INTO write_log VALUES('{table}'); END");
-            Exec(raw, $"CREATE TRIGGER log_upd_{table} AFTER UPDATE ON {table} BEGIN INSERT INTO write_log VALUES('{table}'); END");
-        }
+        this._store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        await StoreProbe.CountAsync<RoomRow>(this._store, _written).ConfigureAwait(true);
+        await StoreProbe.CountAsync<MessageRow>(this._store, _written).ConfigureAwait(true);
     }
 
     public async Task DisposeAsync()
@@ -50,59 +46,58 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
             await this._store.DisposeAsync().ConfigureAwait(true);
         }
 
-        SqliteConnection.ClearAllPools();
         _temp.Dispose();
     }
 
     [Fact]
     public async Task ReplaceRooms_IdenticalRepeat_WritesNothing_ChangedRoomWritesOne()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         List<ConversationRoomItem> rooms = [Room("a"), Room("b")];
         await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
         Assert.Equal(2L, baseline);
 
         await store.ReplaceRoomListAsync([Room("a", rooms[0].RoomId), Room("b", rooms[1].RoomId)]).ConfigureAwait(true);
-        Assert.Equal(baseline, this.LogCount());
+        Assert.Equal(baseline, _written.Count);
 
         await store.ReplaceRoomListAsync([Room("a", rooms[0].RoomId), Room("b changed", rooms[1].RoomId)]).ConfigureAwait(true);
-        Assert.Equal(baseline + 1, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
     }
 
     [Fact]
     public async Task UpsertMessages_SameRowTwice_WritesOnce_EditWithHigherModSeqWrites_LowerIgnored()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "hello");
         await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5)]).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5)]).ConfigureAwait(true);
-        Assert.Equal(baseline, this.LogCount());
+        Assert.Equal(baseline, _written.Count);
 
         await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "edited" }, 6)]).ConfigureAwait(true);
-        Assert.Equal(baseline + 1, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
 
         await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "stale" }, 4)]).ConfigureAwait(true);
-        Assert.Equal(baseline + 1, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
     }
 
     [Fact]
     public async Task UpsertMessages_ContentChangeWithEqualModSeq_IsStillWritten()
     {
-        SqliteLocalWorkspaceStore store = this._store!;
+        DiskLocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "hello");
         await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5)]).ConfigureAwait(true);
-        long baseline = this.LogCount();
+        long baseline = _written.Count;
 
         await store.UpsertMessagesAsync(room, [new StoredMessage(message with { Body = "edited same mod" }, 5)]).ConfigureAwait(true);
-        Assert.Equal(baseline + 1, this.LogCount());
+        Assert.Equal(baseline + 1, _written.Count);
 
         await store.UpsertMessagesAsync(room, [new StoredMessage((message with { Body = "edited same mod" }).EndingAt(99_000), 5)]).ConfigureAwait(true);
-        Assert.Equal(baseline + 2, this.LogCount());
+        Assert.Equal(baseline + 2, _written.Count);
     }
 
     private static ConversationRoomItem Room(string title, Guid? id = null) => new()
@@ -124,20 +119,4 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
         Body = body,
         CreatedAtUtc = s_t0,
     };
-
-    private static void Exec(SqliteConnection connection, string sql)
-    {
-        using SqliteCommand cmd = connection.CreateCommand();
-        cmd.CommandText = sql;
-        _ = cmd.ExecuteNonQuery();
-    }
-
-    private long LogCount()
-    {
-        using SqliteConnection raw = new($"Data Source={this.DbPath};Mode=ReadOnly;Pooling=False");
-        raw.Open();
-        using SqliteCommand cmd = raw.CreateCommand();
-        cmd.CommandText = "SELECT count(*) FROM write_log";
-        return (long)cmd.ExecuteScalar()!;
-    }
 }

@@ -8,7 +8,6 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Messages;
@@ -53,7 +52,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     public async Task SyncWithNoNewMessage_RemovesRows_AlsoAfterARestart_AndLeavesAnUnchangedRoom()
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-unseen-" + Guid.NewGuid().ToString("N"));
-        string path = Path.Combine(dir, "workspace.db");
+        string path = Path.Combine(dir, "store-1");
         try
         {
             ISocketSession socket = CreateSocket(out _);
@@ -64,7 +63,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
                 .Returns(Ok() with { ClearedUpToSeq = 1, HiddenMessageIds = [Id(3)] });
             _ = socket.Messages.SyncRoomAsync(s_other, 1, 200, 1, Arg.Any<CancellationToken>()).Returns(Ok());
 
-            SqliteLocalWorkspaceStore store = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
             SocketWorkspaceSession session = CreateSession(socket, store);
             _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
             _ = await session.LoadMessagesAsync(s_other).ConfigureAwait(true);
@@ -82,7 +81,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
             await session.DisposeAsync().ConfigureAwait(true);
 
             Assert.Equal([Id(2), Id(4)], after.Select(static m => m.MessageId));
-            SqliteLocalWorkspaceStore reopened = await SqliteLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {
                 IReadOnlyList<ChatMessageItem> rows = await reopened.LoadMessagesAsync(s_room, 200).ConfigureAwait(true);
@@ -94,7 +93,6 @@ public sealed class SocketWorkspaceHiddenHistoryTests
         }
         finally
         {
-            SqliteConnection.ClearAllPools();
             if (Directory.Exists(dir))
             {
                 Directory.Delete(dir, recursive: true);
