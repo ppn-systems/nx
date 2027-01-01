@@ -19,18 +19,13 @@ internal sealed partial class StaffRecordSocketClient
     /// <inheritdoc />
     public async Task<(OpStatus Status, StaffReminderSummary? Summary)> CountRemindersAsync(CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<CountStaffReminders, CountStaffRemindersReply, (OpStatus, StaffReminderSummary?)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<CountStaffReminders, CountStaffRemindersReply, (OpStatus, StaffReminderSummary?)>(
                 static _ => { },
                 ToSummary,
                 ct,
-                RequestRetryMode.Idempotent).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), null);
-        }
+                RequestRetryMode.Idempotent),
+            status => (status, null)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -38,18 +33,13 @@ internal sealed partial class StaffRecordSocketClient
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        try
-        {
-            return await _channel.RequestPooledAsync<ListStaffReminders, ListStaffRemindersReply, (OpStatus, StaffReminderList?)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<ListStaffReminders, ListStaffRemindersReply, (OpStatus, StaffReminderList?)>(
                 req => Populate(req, query),
                 ToReminders,
                 ct,
-                RequestRetryMode.Idempotent).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), null);
-        }
+                RequestRetryMode.Idempotent),
+            status => (status, null)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />

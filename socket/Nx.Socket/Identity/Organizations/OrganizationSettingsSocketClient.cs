@@ -39,28 +39,16 @@ internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSo
         => _channel.SendMutationAsync<SetChatReceiptsEnabled>(req => PopulateSetChatReceiptsEnabled(req, enabled), ct);
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, SignInRulesSnapshot Rules, int Version)> GetSignInRulesAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<GetOrganizationSignInRules> lease = PacketFactory<GetOrganizationSignInRules>.Acquire();
-        try
-        {
-            using GetOrganizationSignInRulesReply reply = await _channel
-                .RequestAsync<GetOrganizationSignInRulesReply>(lease.Value, RequestTimeouts.Default, ct)
-                .ConfigureAwait(false);
-
-            return (
-                reply.Status,
-                new SignInRulesSnapshot(reply.MinPasswordLength, reply.SessionIdleDays, reply.SessionMaxDays, reply.MaxDevices),
-                reply.Version);
-        }
-        catch (Exception ex) when (RequestRejectionMapper.ToStatus(ex) is OpStatus.Unauthorized or OpStatus.Forbidden)
-        {
-            // The server refuses a request it does not allow with a FAIL directive, not with a reply.
-            return (RequestRejectionMapper.ToStatus(ex), default, 0);
-        }
-    }
+    public Task<(OpStatus Status, SignInRulesSnapshot Rules, int Version)> GetSignInRulesAsync(CancellationToken ct = default)
+        => RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<GetOrganizationSignInRules, GetOrganizationSignInRulesReply, (OpStatus, SignInRulesSnapshot, int)>(
+                static _ => { },
+                static reply => (
+                    reply.Status,
+                    new SignInRulesSnapshot(reply.MinPasswordLength, reply.SessionIdleDays, reply.SessionMaxDays, reply.MaxDevices),
+                    reply.Version),
+                ct),
+            static status => (status, default, 0));
 
     /// <inheritdoc />
     public Task<OpStatus> SetSignInRulesAsync(SignInRulesSnapshot rules, int expectedVersion, CancellationToken ct = default)
