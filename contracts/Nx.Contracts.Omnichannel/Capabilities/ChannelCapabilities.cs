@@ -7,174 +7,149 @@ using Nx.Contracts.Omnichannel.Conversations;
 
 namespace Nx.Contracts.Omnichannel.Capabilities;
 
-/// <summary>Immutable description of what one channel platform can do; equality is by <see cref="Kind"/> alone.</summary>
+/// <summary>
+/// Immutable description of what one channel platform can do; equality is by <see cref="Kind"/> alone. A member that a row
+/// does not set means the platform does not have that capability, except the limits <see cref="MaxTextChars"/> and
+/// <see cref="ReplyWindow"/>: <see langword="null"/> there means no limit, so a platform that has one must set it.
+/// <see cref="UnofficialInterface"/> must likewise be set by a platform without an official interface.
+/// </summary>
 public sealed record ChannelCapabilities
 {
-    /// <summary>Initializes the capabilities of one platform.</summary>
-    /// <param name="kind">The platform.</param>
-    /// <param name="recall">Recall capability, or <see langword="null"/> when the platform has no recall.</param>
-    /// <param name="maxTextChars">Longest caption sent as its own text part, or <see langword="null"/> for no cap.</param>
-    /// <param name="attachments">Outbound attachment rules; content types must be unique (case-insensitive).</param>
-    /// <param name="linking">How an account is linked to the provider.</param>
-    /// <param name="groups">Whether the platform has multi-party conversations the account belongs to.</param>
-    /// <param name="friendRequests">Whether the platform supports manual find-by-phone and friend requests.</param>
-    /// <param name="threadMarkers">Whether the platform can sync conversation pin, mute and manual-unread markers.</param>
-    /// <param name="mentions">Whether the platform can address a named group member with an outbound @mention.</param>
-    /// <param name="historyPaging">Which conversation kinds the provider can page older history for on demand.</param>
-    /// <param name="externalAccountIdFormat">Which characters the provider's own account id may hold.</param>
-    /// <param name="unofficialInterface">Whether the platform is connected without an official interface, so the account can be locked for it.</param>
-    /// <param name="replyWindow">
-    /// How long after the customer's last message the provider accepts a normal reply, or <see langword="null"/> when it has no such limit.
-    /// </param>
-    /// <param name="egressProxy">Whether the connector of the platform can send its traffic through a proxy of the account.</param>
-    /// <param name="quotes">Whether a reply can quote a message of the conversation.</param>
-    /// <param name="quoteNeedsCliMessageId">Whether a quote names the message by its client message id as well as its message id.</param>
-    /// <param name="homeCountry">
-    /// Two letters of the country the platform expects sign-ins from, or empty when it has no such expectation.
-    /// </param>
-    /// <param name="polls">Whether group polls of the platform are shown as polls and their results can be read.</param>
-    /// <param name="receivedFriendRequests">Whether the friend requests an account receives are shown and can be answered.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="attachments"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxTextChars"/> is not positive, or <paramref name="replyWindow"/> is.</exception>
-    public ChannelCapabilities(
-        ChannelKind kind,
-        RecallCapability? recall,
-        int? maxTextChars,
-        IReadOnlyList<ChannelAttachmentRule> attachments,
-        AccountLinking linking,
-        bool groups,
-        bool friendRequests,
-        bool threadMarkers,
-        bool mentions,
-        ChannelHistoryPaging historyPaging,
-        ExternalAccountIdFormat externalAccountIdFormat,
-        bool unofficialInterface,
-        TimeSpan? replyWindow = null,
-        bool egressProxy = false,
-        bool quotes = false,
-        bool quoteNeedsCliMessageId = false,
-        string homeCountry = "",
-        bool polls = false,
-        bool receivedFriendRequests = false)
-    {
-        ArgumentNullException.ThrowIfNull(attachments);
-        ArgumentNullException.ThrowIfNull(homeCountry);
-        if (maxTextChars is int cap && cap <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(maxTextChars), maxTextChars, "The text cap must be positive when set.");
-        }
-
-        if (replyWindow is TimeSpan window && window <= TimeSpan.Zero)
-        {
-            throw new ArgumentOutOfRangeException(nameof(replyWindow), replyWindow, "The reply window must be positive when set.");
-        }
-
-        ChannelAttachmentRule[] copy = new ChannelAttachmentRule[attachments.Count];
-        for (int i = 0; i < copy.Length; i++)
-        {
-            ChannelAttachmentRule rule = attachments[i];
-            for (int j = 0; j < i; j++)
-            {
-                if (string.Equals(copy[j].ContentType, rule.ContentType, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new ArgumentException("Attachment content types must be unique.", nameof(attachments));
-                }
-            }
-
-            copy[i] = rule;
-        }
-
-        this.Kind = kind;
-        this.Recall = recall;
-        this.MaxTextChars = maxTextChars;
-        this.Attachments = copy;
-        this.Linking = linking;
-        this.Groups = groups;
-        this.FriendRequests = friendRequests;
-        this.ThreadMarkers = threadMarkers;
-        this.Mentions = mentions;
-        this.HistoryPaging = historyPaging;
-        this.ExternalAccountIdFormat = externalAccountIdFormat;
-        this.UnofficialInterface = unofficialInterface;
-        this.ReplyWindow = replyWindow;
-        this.EgressProxy = egressProxy;
-        this.Quotes = quotes;
-        this.QuoteNeedsCliMessageId = quoteNeedsCliMessageId;
-        this.HomeCountry = homeCountry;
-        this.Polls = polls;
-        this.ReceivedFriendRequests = receivedFriendRequests;
-    }
+    private readonly int? _maxTextChars;
+    private readonly ChannelAttachmentRule[] _attachments = [];
+    private readonly TimeSpan? _replyWindow;
+    private readonly string _homeCountry = string.Empty;
 
     /// <summary>Gets the platform.</summary>
-    public ChannelKind Kind { get; }
+    public required ChannelKind Kind { get; init; }
 
     /// <summary>Gets the recall capability, or <see langword="null"/> when the platform has no recall.</summary>
-    public RecallCapability? Recall { get; }
+    public RecallCapability? Recall { get; init; }
 
     /// <summary>
-    /// Gets the longest text of one message to a customer, a caption sent on its own included, in UTF-16 code units, or
-    /// <see langword="null"/> for no cap of the platform's own.
+    /// Gets the longest text of one message to a customer, a caption sent on its own included, in UTF-16 code units.
+    /// <see langword="null"/> means Nx cuts off nothing for this platform: it does not mean unsupported, so a platform whose
+    /// provider limits the length must set it.
     /// </summary>
-    public int? MaxTextChars { get; }
+    /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
+    public int? MaxTextChars
+    {
+        get => _maxTextChars;
+        init
+        {
+            if (value is int cap && cap <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(this.MaxTextChars), value, "The text cap must be positive when set.");
+            }
 
-    /// <summary>Gets the outbound attachment rules.</summary>
-    public IReadOnlyList<ChannelAttachmentRule> Attachments { get; }
+            _maxTextChars = value;
+        }
+    }
+
+    /// <summary>Gets the outbound attachment rules; content types are unique (case-insensitive).</summary>
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">An attachment content type repeats.</exception>
+    public IReadOnlyList<ChannelAttachmentRule> Attachments
+    {
+        get => _attachments;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value, nameof(this.Attachments));
+            ChannelAttachmentRule[] copy = new ChannelAttachmentRule[value.Count];
+            for (int i = 0; i < copy.Length; i++)
+            {
+                ChannelAttachmentRule rule = value[i];
+                for (int j = 0; j < i; j++)
+                {
+                    if (string.Equals(copy[j].ContentType, rule.ContentType, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new ArgumentException("Attachment content types must be unique.", nameof(this.Attachments));
+                    }
+                }
+
+                copy[i] = rule;
+            }
+
+            _attachments = copy;
+        }
+    }
 
     /// <summary>Gets how an account is linked to the provider.</summary>
-    public AccountLinking Linking { get; }
+    public required AccountLinking Linking { get; init; }
 
     /// <summary>Gets a value indicating whether the platform has multi-party conversations the account belongs to.</summary>
-    public bool Groups { get; }
+    public bool Groups { get; init; }
 
     /// <summary>Gets a value indicating whether the platform supports manual find-by-phone and friend requests.</summary>
-    public bool FriendRequests { get; }
+    public bool FriendRequests { get; init; }
 
     /// <summary>Gets a value indicating whether the platform can sync conversation pin, mute and manual-unread markers.</summary>
-    public bool ThreadMarkers { get; }
+    public bool ThreadMarkers { get; init; }
 
     /// <summary>Gets a value indicating whether the platform can address a named group member with an outbound @mention.</summary>
-    public bool Mentions { get; }
+    public bool Mentions { get; init; }
 
     /// <summary>Gets which conversation kinds the provider can page older history for on demand.</summary>
-    public ChannelHistoryPaging HistoryPaging { get; }
+    public ChannelHistoryPaging HistoryPaging { get; init; } = ChannelHistoryPaging.None;
 
     /// <summary>Gets which characters the provider's own account id may hold.</summary>
-    public ExternalAccountIdFormat ExternalAccountIdFormat { get; }
+    public ExternalAccountIdFormat ExternalAccountIdFormat { get; init; }
 
-    /// <summary>Gets a value indicating whether the platform is connected without an official interface.</summary>
-    public bool UnofficialInterface { get; }
+    /// <summary>Gets a value indicating whether the platform is connected without an official interface, so the account can be locked for it.</summary>
+    public bool UnofficialInterface { get; init; }
 
     /// <summary>
     /// Gets how long after the customer's last message a normal reply is accepted, or <see langword="null"/> when the platform has no such limit.
     /// </summary>
-    public TimeSpan? ReplyWindow { get; }
+    /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
+    public TimeSpan? ReplyWindow
+    {
+        get => _replyWindow;
+        init
+        {
+            if (value is TimeSpan window && window <= TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(this.ReplyWindow), value, "The reply window must be positive when set.");
+            }
+
+            _replyWindow = value;
+        }
+    }
 
     /// <summary>Gets a value indicating whether an account of the platform may be given an egress proxy.</summary>
-    public bool EgressProxy { get; }
+    public bool EgressProxy { get; init; }
 
     /// <summary>Gets a value indicating whether a reply can quote a message of the conversation.</summary>
-    public bool Quotes { get; }
+    public bool Quotes { get; init; }
 
     /// <summary>Gets a value indicating whether only a message with the provider's client message id too can be quoted.</summary>
-    public bool QuoteNeedsCliMessageId { get; }
+    public bool QuoteNeedsCliMessageId { get; init; }
 
     /// <summary>
     /// Gets the two letters of the country the platform expects sign-ins from, or empty when it has no such expectation.
     /// </summary>
-    public string HomeCountry { get; }
+    /// <exception cref="ArgumentNullException">The value is <see langword="null"/>.</exception>
+    public string HomeCountry
+    {
+        get => _homeCountry;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value, nameof(this.HomeCountry));
+            _homeCountry = value;
+        }
+    }
 
     /// <summary>Gets a value indicating whether group polls of the platform are shown as polls and their results can be read.</summary>
-    public bool Polls { get; }
+    public bool Polls { get; init; }
 
     /// <summary>Gets a value indicating whether the friend requests an account receives are shown and can be answered.</summary>
-    public bool ReceivedFriendRequests { get; }
+    public bool ReceivedFriendRequests { get; init; }
 
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>
     /// <returns>The empty capabilities.</returns>
     public static ChannelCapabilities Unsupported(ChannelKind kind)
-        => new(kind, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false);
+        => new() { Kind = kind, Linking = AccountLinking.None };
 
     /// <summary>Gets whether the provider can page older history of a conversation of <paramref name="kind"/>.</summary>
     /// <param name="kind">The conversation kind.</param>

@@ -25,7 +25,7 @@ Owner decisions that apply: D3, D4, D14, D15, D16, D17. The two below are writte
 
 (d) A new platform that needs an inbound webhook requires an explicit owner amendment of the Sidecar list in D3 (today Facebook only). Nobody adds one by implication, and the route allow-list in `SidecarWebhookStructureTests` is not "fixed" by adding a string.
 
-When a platform differs, add a field to `ChannelCapabilities`, a value in every platform row and a default that means "unsupported", then read the capability. Architecture guard tests turn a `ChannelKind` branch red; this is the remedy they expect. The practical file list for a new platform is in [reference/new-platform.md](reference/new-platform.md).
+When a platform differs, add an init property to `ChannelCapabilities` whose default means "unsupported", set it in the rows of the platforms that have it and in the pinned rows of `ChannelCapabilitiesTableTests`, then read the capability. Architecture guard tests turn a `ChannelKind` branch red; this is the remedy they expect. The practical file list for a new platform is in [reference/new-platform.md](reference/new-platform.md).
 
 ## Zalo personal scope (D16, complete; owner decision 2026-12-20, amended 2026-12-31)
 

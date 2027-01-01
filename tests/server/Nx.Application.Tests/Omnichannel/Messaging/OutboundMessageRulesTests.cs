@@ -62,7 +62,7 @@ public sealed class OutboundMessageRulesTests
     {
         ChannelCapabilities zalo = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal);
         ChannelCapabilities messenger = ChannelCapabilitiesTable.For(ChannelKind.FacebookPage);
-        ChannelCapabilities none = new(ChannelKind.FacebookPage, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false);
+        ChannelCapabilities none = new() { Kind = ChannelKind.FacebookPage, Linking = AccountLinking.None };
         ChannelMessageRecord valid = Message(s_conversation, MessageDirection.Outbound, null, "m", "c");
         Assert.True(OutboundMessageRules.IsQuotable(valid, s_conversation, zalo));
         Assert.False(OutboundMessageRules.IsQuotable(valid, Guid.CreateVersion7(), zalo));

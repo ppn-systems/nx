@@ -71,6 +71,83 @@ public sealed class ChannelCapabilitiesTableTests
         Assert.All(rules, static r => Assert.False(r.AllowsCaption));
     }
 
+    public static TheoryData<ChannelKind> Platforms => new(Enum.GetValues<ChannelKind>());
+
+    // Every member of a row, so that one forgotten (which then means "not supported" or "no limit") shows here.
+    [Theory]
+    [MemberData(nameof(Platforms))]
+    public void Row_IsPinnedMemberByMember(ChannelKind kind)
+    {
+        ChannelCapabilities expected = kind switch
+        {
+            ChannelKind.ZaloPersonal => new()
+            {
+                Kind = ChannelKind.ZaloPersonal,
+                Recall = new RecallCapability(TimeSpan.FromHours(24)),
+                MaxTextChars = null,
+                Attachments =
+                [
+                    new ChannelAttachmentRule("image/jpeg", 25 * MiB, true),
+                    new ChannelAttachmentRule("image/png", 25 * MiB, true),
+                    new ChannelAttachmentRule("image/gif", 25 * MiB, true),
+                    new ChannelAttachmentRule("image/webp", 25 * MiB, true),
+                    new ChannelAttachmentRule("application/pdf", 25 * MiB, false),
+                ],
+                Linking = AccountLinking.QrLogin,
+                Groups = true,
+                FriendRequests = true,
+                ThreadMarkers = true,
+                Mentions = true,
+                HistoryPaging = ChannelHistoryPaging.Group,
+                ExternalAccountIdFormat = ExternalAccountIdFormat.Any,
+                UnofficialInterface = true,
+                ReplyWindow = null,
+                EgressProxy = true,
+                Quotes = true,
+                QuoteNeedsCliMessageId = true,
+                HomeCountry = "VN",
+                Polls = true,
+                ReceivedFriendRequests = true,
+            },
+            ChannelKind.FacebookPage => new()
+            {
+                Kind = ChannelKind.FacebookPage,
+                Recall = null,
+                MaxTextChars = 2000,
+                Attachments =
+                [
+                    new ChannelAttachmentRule("image/jpeg", 20 * MiB, false),
+                    new ChannelAttachmentRule("image/png", 20 * MiB, false),
+                    new ChannelAttachmentRule("image/gif", 20 * MiB, false),
+                    new ChannelAttachmentRule("application/pdf", 20 * MiB, false),
+                ],
+                Linking = AccountLinking.AccessToken,
+                Groups = false,
+                FriendRequests = false,
+                ThreadMarkers = false,
+                Mentions = false,
+                HistoryPaging = ChannelHistoryPaging.None,
+                ExternalAccountIdFormat = ExternalAccountIdFormat.Digits,
+                UnofficialInterface = false,
+                ReplyWindow = TimeSpan.FromHours(24),
+                EgressProxy = false,
+                Quotes = true,
+                QuoteNeedsCliMessageId = false,
+                HomeCountry = string.Empty,
+                Polls = false,
+                ReceivedFriendRequests = false,
+            },
+            _ => throw new InvalidOperationException($"No pinned row for {kind}."),
+        };
+
+        ChannelCapabilities row = ChannelCapabilitiesTable.For(kind);
+
+        // Equality of the record is by kind alone.
+        Assert.All(
+            typeof(ChannelCapabilities).GetProperties(BindingFlags.Public | BindingFlags.Instance),
+            property => Assert.Equal(property.GetValue(expected), property.GetValue(row)));
+    }
+
     [Fact]
     public void EveryDefinedChannelKind_HasExactlyOneRow()
     {
@@ -120,8 +197,8 @@ public sealed class ChannelCapabilitiesTableTests
     [Fact]
     public void AcceptsHistoryPaging_UsesTheKindFlag_AndRejectsAnUndefinedKind()
     {
-        ChannelCapabilities both = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct | ChannelHistoryPaging.Group, ExternalAccountIdFormat.Any, false);
-        ChannelCapabilities direct = new(ChannelKind.ZaloPersonal, null, null, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.Direct, ExternalAccountIdFormat.Any, false);
+        ChannelCapabilities both = new() { Kind = ChannelKind.ZaloPersonal, Linking = AccountLinking.None, HistoryPaging = ChannelHistoryPaging.Direct | ChannelHistoryPaging.Group };
+        ChannelCapabilities direct = new() { Kind = ChannelKind.ZaloPersonal, Linking = AccountLinking.None, HistoryPaging = ChannelHistoryPaging.Direct };
 
         Assert.True(both.AcceptsHistoryPaging(ChannelConversationKind.Direct));
         Assert.True(both.AcceptsHistoryPaging(ChannelConversationKind.Group));
@@ -144,13 +221,15 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
-    public void Constructor_RejectsDuplicateContentTypesNonPositiveCapAndNonPositiveRecallWindow()
+    public void Initializers_RejectDuplicateContentTypesNonPositiveCapAndNonPositiveWindows()
     {
         ChannelAttachmentRule[] duplicates = [new("image/png", 1, true), new("IMAGE/PNG", 2, false)];
 
-        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, duplicates, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false));
-        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, 0, [], AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false));
-        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities(ChannelKind.ZaloPersonal, null, null, null!, AccountLinking.None, false, false, false, false, ChannelHistoryPaging.None, ExternalAccountIdFormat.Any, false));
+        _ = Assert.Throws<ArgumentException>(() => new ChannelCapabilities { Kind = ChannelKind.ZaloPersonal, Linking = AccountLinking.None, Attachments = duplicates });
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities { Kind = ChannelKind.ZaloPersonal, Linking = AccountLinking.None, MaxTextChars = 0 });
+        _ = Assert.Throws<ArgumentOutOfRangeException>(() => new ChannelCapabilities { Kind = ChannelKind.ZaloPersonal, Linking = AccountLinking.None, ReplyWindow = TimeSpan.Zero });
+        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities { Kind = ChannelKind.ZaloPersonal, Linking = AccountLinking.None, HomeCountry = null! });
+        _ = Assert.Throws<ArgumentNullException>(() => new ChannelCapabilities { Kind = ChannelKind.ZaloPersonal, Linking = AccountLinking.None, Attachments = null! });
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.Zero));
         _ = Assert.Throws<ArgumentOutOfRangeException>(() => new RecallCapability(TimeSpan.FromSeconds(-1)));
     }
