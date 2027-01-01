@@ -89,13 +89,13 @@ public sealed partial class RoomActionsViewModel : ObservableObject
     /// </summary>
     public bool CanDissolve => _room.ActiveRoom is { } room && this.CanDissolveRoom(room);
 
-    /// <summary>Per-room notification level modal.</summary>
+    /// <summary>Per-room notification level dialog.</summary>
     public RoomNotifyLevelViewModel NotifyLevel { get; }
 
     /// <summary>"Block sharing" privacy toggle row.</summary>
     public RoomSharingBlockedViewModel SharingBlocked { get; }
 
-    /// <summary>Disappearing-message timer modal.</summary>
+    /// <summary>Disappearing-message timer dialog.</summary>
     public RoomDisappearingViewModel Disappearing { get; }
 
     /// <summary>True when the active room is pinned in the sidebar.</summary>

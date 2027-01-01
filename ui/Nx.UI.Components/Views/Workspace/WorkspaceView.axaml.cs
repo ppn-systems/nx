@@ -32,7 +32,7 @@ public sealed partial class WorkspaceView : UserControl
     private const double CompactBreakpointWidth = 780.0;
     private AppShellViewModel? _shell;
     private SettingsViewModel? _settings;
-    private ProfileModalViewModel? _profile;
+    private ProfileDialogViewModel? _profile;
     private WorkspaceViewModel? _workspace;
     private PhotoViewerWindow? _photoViewerWindow;
 
@@ -79,7 +79,7 @@ public sealed partial class WorkspaceView : UserControl
 
     private void OnProfilePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (string.Equals(e.PropertyName, nameof(ProfileModalViewModel.IsOpen), StringComparison.Ordinal)
+        if (string.Equals(e.PropertyName, nameof(ProfileDialogViewModel.IsOpen), StringComparison.Ordinal)
             && _profile?.IsOpen == true)
         {
             NavigationRail.HideFlyouts();

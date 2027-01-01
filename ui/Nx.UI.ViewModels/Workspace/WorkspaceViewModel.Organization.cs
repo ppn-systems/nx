@@ -49,7 +49,7 @@ public sealed partial class WorkspaceViewModel
         this.CanManageOrganizationProfile = _session.CanManageOrganizationProfile;
 
         // The permissions arrive with the sign-in, which raises the same event.
-        this.CanBrowseGroups = this.Account.EffectivePermissions.Contains(BrowseGroupsModalViewModel.Permission);
+        this.CanBrowseGroups = this.Account.EffectivePermissions.Contains(BrowseGroupsDialogViewModel.Permission);
         this.Oversee.RightsChanged();
         Guid logo = this.Account.OrganizationLogoObjectId;
         this.HasOrganizationLogo = logo != Guid.Empty;

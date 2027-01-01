@@ -106,7 +106,7 @@
                 </Grid>
             </Border>
             <Button Grid.Column="3"
-                    Command="{Binding CreateGroupModal.OpenCommand}"
+                    Command="{Binding CreateGroupDialog.OpenCommand}"
                     AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                     Width="44"
                     Height="44"
@@ -119,7 +119,7 @@
                 <PathIcon Data="{DynamicResource Nx.Icon.GroupPlus}" Width="18" Height="18" />
             </Button>
             <Button Grid.Column="5"
-                    Command="{Binding NewDirectChatModal.OpenCommand}"
+                    Command="{Binding NewDirectChatDialog.OpenCommand}"
                     AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
                     Width="44"
                     Height="44"

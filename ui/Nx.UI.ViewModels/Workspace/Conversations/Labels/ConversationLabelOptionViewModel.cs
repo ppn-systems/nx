@@ -9,7 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Nx.UI.ViewModels.Workspace.Conversations.Labels;
 
 /// <summary>
-/// Conversation label row shared by the sidebar <c>Labels</c> filter flyout and the Manage Labels modal.
+/// Conversation label row shared by the sidebar <c>Labels</c> filter flyout and the Manage Labels dialog.
 /// </summary>
 public sealed partial class ConversationLabelOptionViewModel : ObservableObject
 {

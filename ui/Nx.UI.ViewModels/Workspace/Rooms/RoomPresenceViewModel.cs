@@ -153,7 +153,7 @@ public sealed partial class RoomPresenceViewModel : ObservableObject, IDisposabl
         return label.Length == 0 ? null : label;
     }
 
-    /// <summary>"Seen by N" for a message of the caller in a large room, shown in the message-details modal; empty otherwise.</summary>
+    /// <summary>"Seen by N" for a message of the caller in a large room, shown in the message-details dialog; empty otherwise.</summary>
     public string SeenByDetailText(ChatMessageItem message)
     {
         ArgumentNullException.ThrowIfNull(message);

@@ -50,7 +50,7 @@ public sealed class ConversationDetailsActionRowHeadlessTests
         Assert.DoesNotContain(quick, b => IsBoundTo(b, vm.Room.RoomActions.NotifyLevel.OpenCommand));
         // Icon resources are not loaded in the headless host, so the bell is identified by its command; the AXAML
         // guard in ConversationInfoPanelGuardTests pins that only the mute button carries a bell glyph.
-        _ = Assert.Single(quick, b => IsBoundTo(b, vm.Room.MuteModal.OpenOrUnmuteCommand));
+        _ = Assert.Single(quick, b => IsBoundTo(b, vm.Room.MuteDialog.OpenOrUnmuteCommand));
 
         _ = Assert.Single(quick.Select(b => b.Bounds.Y).Distinct());
 
@@ -93,10 +93,10 @@ public sealed class ConversationDetailsActionRowHeadlessTests
                         else
                         {
                             // A group the caller created: they are its Owner, i.e. the worst case with Manage visible.
-                            await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                            vm.CreateGroupModal.Candidates[0].IsSelected = true;
-                            vm.CreateGroupModal.Name = "Nhóm kiểm thử";
-                            await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            await vm.CreateGroupDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                            vm.CreateGroupDialog.Candidates[0].IsSelected = true;
+                            vm.CreateGroupDialog.Name = "Nhóm kiểm thử";
+                            await vm.CreateGroupDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
                         }
 
                         Assert.True(isDirect || vm.Room.CanManageActiveRoom, "The fake must offer a group room the caller manages.");

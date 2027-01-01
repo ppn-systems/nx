@@ -232,7 +232,7 @@ public sealed class PhoneKeyboardHeadlessTests
             s.Shell.Profile.IsOpen = true;
             s.Shell.Profile.IsEditing = true;
             s.Pump();
-            TextBox last = s.View.GetVisualDescendants().OfType<ProfileModalView>().Single()
+            TextBox last = s.View.GetVisualDescendants().OfType<ProfileDialogView>().Single()
                 .GetVisualDescendants().OfType<TextBox>().Last(static box => box.IsEffectivelyVisible);
             _ = last.Focus();
             s.Pump();

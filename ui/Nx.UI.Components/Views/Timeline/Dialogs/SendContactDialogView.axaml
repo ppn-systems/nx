@@ -8,8 +8,8 @@
              x:Class="Nx.UI.Components.Views.Timeline.Dialogs.SendContactDialogView"
              x:DataType="vm:WorkspaceViewModel"
              ClipToBounds="False">
-    <Border IsVisible="{Binding MessageComposer.SendContactModal.IsOpen, FallbackValue=False}"
-            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageComposer.SendContactModal.CloseCommand}">
+    <Border IsVisible="{Binding MessageComposer.SendContactDialog.IsOpen, FallbackValue=False}"
+            Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding MessageComposer.SendContactDialog.CloseCommand}">
         <Border MaxWidth="380"
                 MaxHeight="480"
                 Margin="16"
@@ -24,18 +24,18 @@
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
                     <TextBlock Grid.Column="0" Text="{Binding L.ComposerContactModalTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Nx.TextPrimary}" />
-                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.SendContactModal.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
+                    <Button AutomationProperties.Name="{Binding L.CloseButton}" Grid.Column="1" Command="{Binding MessageComposer.SendContactDialog.CloseCommand}" Width="28" Height="28" Padding="0" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="Transparent" Foreground="{DynamicResource Nx.TextMuted}">
                         <PathIcon Data="{DynamicResource Nx.Icon.Close}" Width="14" Height="14" />
                     </Button>
                 </Grid>
                 <TextBox Classes="search"
                          Grid.Row="1"
                          Margin="0,0,0,8"
-                         Text="{Binding MessageComposer.SendContactModal.SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
+                         Text="{Binding MessageComposer.SendContactDialog.SearchQuery, Mode=TwoWay}" MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
                          PlaceholderText="{Binding L.MemberSearchPlaceholder}" />
-                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding MessageComposer.SendContactModal.Search.LoadMoreCommand}">
+                <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" behaviors:ScrollEndBehavior.Command="{Binding MessageComposer.SendContactDialog.Search.LoadMoreCommand}">
                     <StackPanel>
-                    <ItemsControl ItemsSource="{Binding MessageComposer.SendContactModal.Candidates}">
+                    <ItemsControl ItemsSource="{Binding MessageComposer.SendContactDialog.Candidates}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="conversations:DirectoryMemberItemViewModel">
                                 <Button Command="{Binding StartChatCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,7" Margin="0,2" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="Transparent">
@@ -56,7 +56,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                        <views:MemberSearchStatusView DataContext="{Binding MessageComposer.SendContactModal.Search}" />
+                        <views:MemberSearchStatusView DataContext="{Binding MessageComposer.SendContactDialog.Search}" />
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

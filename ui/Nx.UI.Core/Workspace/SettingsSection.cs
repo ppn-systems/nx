@@ -4,7 +4,7 @@
 namespace Nx.UI.Core.Workspace;
 
 /// <summary>
-/// Categories in the multi-section Settings modal.
+/// Categories in the multi-section Settings dialog.
 /// </summary>
 public enum SettingsSection
 {

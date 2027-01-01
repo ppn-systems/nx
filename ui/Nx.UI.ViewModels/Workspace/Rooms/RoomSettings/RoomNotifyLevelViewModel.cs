@@ -14,7 +14,7 @@ using Nx.UI.ViewModels.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 
-/// <summary>Per-room notification level modal of the internal room it was opened for.</summary>
+/// <summary>Per-room notification level dialog of the internal room it was opened for.</summary>
 public sealed partial class RoomNotifyLevelViewModel : RoomDialogViewModel
 {
     private readonly IRoomPreferenceWorkspaceSession _session;
@@ -46,7 +46,7 @@ public sealed partial class RoomNotifyLevelViewModel : RoomDialogViewModel
         _refreshConversationList = refreshConversationList;
     }
 
-    /// <summary>Level currently selected in the modal.</summary>
+    /// <summary>Level currently selected in the dialog.</summary>
     [ObservableProperty]
     public partial NotifyLevel SelectedLevel { get; set; }
 

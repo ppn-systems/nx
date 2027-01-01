@@ -77,8 +77,8 @@
                 <TextBlock.IsVisible>
                     <MultiBinding Converter="{x:Static BoolConverters.Or}">
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
-                            <Binding Path="Room.MuteModal.SaveFailed" />
-                            <Binding Path="!Room.MuteModal.IsOpen" />
+                            <Binding Path="Room.MuteDialog.SaveFailed" />
+                            <Binding Path="!Room.MuteDialog.IsOpen" />
                         </MultiBinding>
                         <Binding Path="Room.RoomActions.PinSaveFailed" />
                     </MultiBinding>

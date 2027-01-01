@@ -9,8 +9,8 @@
              x:Class="Nx.UI.Components.Views.Rooms.CreateGroupDialogView"
              x:DataType="shell:AppShellViewModel"
              ClipToBounds="False">
-    <Border DataContext="{Binding ActiveWorkspace.CreateGroupModal}"
-            x:DataType="conversations:CreateGroupModalViewModel"
+    <Border DataContext="{Binding ActiveWorkspace.CreateGroupDialog}"
+            x:DataType="conversations:CreateGroupDialogViewModel"
             IsVisible="{Binding IsOpen, FallbackValue=False}"
             Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}" Classes.page="{Binding $parent[UserControl].((shell:AppShellViewModel)DataContext).IsCompactLayout}"
             Classes.plain="True">
@@ -176,7 +176,7 @@
                                             <Binding Path="RoleLabel" />
                                             <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
                                                 <Binding Path="IsSelected" />
-                                                <Binding Path="$parent[ItemsControl].((conversations:CreateGroupModalViewModel)DataContext).L.SelectedState" />
+                                                <Binding Path="$parent[ItemsControl].((conversations:CreateGroupDialogViewModel)DataContext).L.SelectedState" />
                                             </MultiBinding>
                                         </MultiBinding>
                                     </AutomationProperties.Name>

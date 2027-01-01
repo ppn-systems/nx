@@ -38,7 +38,7 @@ public sealed class ProfileFreshReadTests
     public async Task APictureChangedElsewhere_StaysWhenANameIsSaved(bool cover)
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
         server.Stored = cover ? server.Stored with { CoverObjectId = s_elsewhere } : server.Stored with { AvatarObjectId = s_elsewhere };
         vm.Form.EditDisplayName = "Typed";
@@ -61,7 +61,7 @@ public sealed class ProfileFreshReadTests
     public async Task ANameChangedElsewhere_StaysWhenAPictureIsUploaded(bool cover)
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         server.Stored = server.Stored with { DisplayName = "Elsewhere" };
 
         await (cover ? vm.Changes.UploadCoverCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null).ConfigureAwait(true);
@@ -76,7 +76,7 @@ public sealed class ProfileFreshReadTests
     public async Task ABioChangedElsewhere_AndANameTypedHere_BothStay()
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
         server.Stored = server.Stored with { BioDescription = "Elsewhere" };
         vm.Form.EditDisplayName = "Typed";
@@ -91,7 +91,7 @@ public sealed class ProfileFreshReadTests
     public async Task AGenderAndBirthdayChangedElsewhere_AndANameTypedHere_AllStay()
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
         server.Stored = server.Stored with { Gender = MemberGender.Female, BirthDay = 3, BirthMonth = 4, BirthYear = 1991 };
         vm.Form.EditDisplayName = "Typed";
@@ -108,7 +108,7 @@ public sealed class ProfileFreshReadTests
     public async Task AFieldChangedOnBothSides_StoresTheTypedOne()
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
         server.Stored = server.Stored with { DisplayName = "Elsewhere", PhoneNumber = "111" };
         vm.Form.EditDisplayName = "Typed";
@@ -125,7 +125,7 @@ public sealed class ProfileFreshReadTests
     public async Task AReadThatFails_SendsNothingAndKeepsTheTypedText(OpStatus status, bool thrown)
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
         vm.Form.EditDisplayName = "Typed";
         if (thrown)
@@ -155,7 +155,7 @@ public sealed class ProfileFreshReadTests
     public async Task AnAccountThatGoesDuringTheRead_SendsNothing(bool switched, bool upload)
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         TaskCompletionSource<(OpStatus, MemberProfileModel?)> read = new();
         _ = server.Session.ReadOwnProfileAsync().ReturnsForAnyArgs(read.Task);
         Task change;
@@ -194,7 +194,7 @@ public sealed class ProfileFreshReadTests
     public async Task ASave_DownloadsNoPictureBeforeItIsSent()
     {
         Server server = await Server.StartAsync().ConfigureAwait(true);
-        ProfileModalViewModel vm = server.Dialog;
+        ProfileDialogViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
         vm.Form.EditDisplayName = "Typed";
         server.Session.ClearReceivedCalls();
@@ -216,7 +216,7 @@ public sealed class ProfileFreshReadTests
 
         public MemberProfileModel Stored { get; set; } = null!;
 
-        public required ProfileModalViewModel Dialog { get; set; }
+        public required ProfileDialogViewModel Dialog { get; set; }
 
         public MemberProfileModel? Announced { get; private set; }
 
@@ -227,7 +227,7 @@ public sealed class ProfileFreshReadTests
             FakeFilePickerService picker = new();
             picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
             Server server = new() { Dialog = null! };
-            server.Dialog = new ProfileModalViewModel(
+            server.Dialog = new ProfileDialogViewModel(
                 new LocalizationService(), picker, () => server.Session, () => server.Account, p => server.Announced = p);
             server.Stored = new MemberProfileModel
             {

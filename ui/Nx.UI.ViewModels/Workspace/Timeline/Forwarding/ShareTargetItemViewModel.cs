@@ -9,7 +9,7 @@ using Nx.UI.Core.Rooms;
 namespace Nx.UI.ViewModels.Workspace.Timeline.Forwarding;
 
 /// <summary>
-/// Selectable conversation destination row inside <see cref="ShareMessageModalViewModel"/>.
+/// Selectable conversation destination row inside <see cref="ShareMessageDialogViewModel"/>.
 /// </summary>
 public sealed partial class ShareTargetItemViewModel : ObservableObject
 {

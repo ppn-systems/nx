@@ -282,10 +282,10 @@ public sealed class ReminderClientTests
         NotifyLevelWorkspaceHarness h = await StartBoardAsync().ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            h.Vm.MessageComposer.QuickBoardModal.OpenReminderCommand.Execute(null);
-            h.Vm.MessageComposer.QuickBoardModal.Title = "Gọi lại";
+            h.Vm.MessageComposer.QuickBoardDialog.OpenReminderCommand.Execute(null);
+            h.Vm.MessageComposer.QuickBoardDialog.Title = "Gọi lại";
 
-            await h.Vm.MessageComposer.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await h.Vm.MessageComposer.QuickBoardDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await h.Session.Received(1).SendMessageAsync(
                 s_active,
@@ -315,12 +315,12 @@ public sealed class ReminderClientTests
                     window.Show();
                     try
                     {
-                        h.Vm.MessageComposer.QuickBoardModal.OpenNoteCommand.Execute(null);
+                        h.Vm.MessageComposer.QuickBoardDialog.OpenNoteCommand.Execute(null);
                         Pump();
                         Assert.Equal((0, 0), (Fields(pane), Fields(dialog)));
 
                         h.Vm.Room.Board.NewItemIsReminder = true;
-                        h.Vm.MessageComposer.QuickBoardModal.OpenReminderCommand.Execute(null);
+                        h.Vm.MessageComposer.QuickBoardDialog.OpenReminderCommand.Execute(null);
                         Pump();
                         Assert.Equal((2, 2), (Fields(pane), Fields(dialog)));
                     }

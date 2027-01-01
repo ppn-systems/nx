@@ -16,7 +16,7 @@ public sealed class ProfileBirthdayTests
     public async Task NameOnlySave_OfAMemberWithoutABirthday_SendsNone()
     {
         ProfileServer server = new();
-        ProfileModalViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
+        ProfileDialogViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
 
         vm.BeginEditCommand.Execute(null);
         Assert.Null(vm.Form.SelectedBirthDay);
@@ -43,7 +43,7 @@ public sealed class ProfileBirthdayTests
         }
 
         (int, int, int) stored = server.Birthday;
-        ProfileModalViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
+        ProfileDialogViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
 
         vm.BeginEditCommand.Execute(null);
         Assert.Equal(year, vm.Form.SelectedBirthYear);
@@ -58,7 +58,7 @@ public sealed class ProfileBirthdayTests
     public async Task YearsOffered_RunFromTheCurrentOneBack()
     {
         ProfileServer server = new();
-        ProfileModalViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
+        ProfileDialogViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
         server.Time.Advance(TimeSpan.FromDays(400));
 
         vm.BeginEditCommand.Execute(null);
@@ -77,7 +77,7 @@ public sealed class ProfileBirthdayTests
     public async Task APartialOrImpossibleDate_IsNotSent_AndTheFormSaysSo(int? day, int? month, int? year)
     {
         ProfileServer server = new();
-        ProfileModalViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
+        ProfileDialogViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
         vm.BeginEditCommand.Execute(null);
         vm.Form.SelectedBirthDay = day;
         vm.Form.SelectedBirthMonth = month;
@@ -95,7 +95,7 @@ public sealed class ProfileBirthdayTests
     public async Task RemovingAStoredBirthday_SendsNone()
     {
         ProfileServer server = new((5, 7, 1991));
-        ProfileModalViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
+        ProfileDialogViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
         vm.BeginEditCommand.Execute(null);
 
         vm.Form.RemoveBirthdayCommand.Execute(null);
@@ -109,7 +109,7 @@ public sealed class ProfileBirthdayTests
     public async Task ABirthdayChosenInFull_IsSent()
     {
         ProfileServer server = new();
-        ProfileModalViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
+        ProfileDialogViewModel vm = await server.OpenOwnAsync().ConfigureAwait(true);
         vm.BeginEditCommand.Execute(null);
         vm.Form.SelectedBirthDay = 29;
         vm.Form.SelectedBirthMonth = 2;

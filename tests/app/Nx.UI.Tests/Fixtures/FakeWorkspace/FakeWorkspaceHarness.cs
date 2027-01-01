@@ -38,9 +38,9 @@ internal static class FakeWorkspaceHarness
 
     public static async Task CreateOwnedGroupAsync(WorkspaceViewModel vm)
     {
-        await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-        vm.CreateGroupModal.Candidates[0].IsSelected = true;
-        vm.CreateGroupModal.Name = "Nhóm kiểm thử";
-        await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await vm.CreateGroupDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+        vm.CreateGroupDialog.Candidates[0].IsSelected = true;
+        vm.CreateGroupDialog.Name = "Nhóm kiểm thử";
+        await vm.CreateGroupDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
     }
 }

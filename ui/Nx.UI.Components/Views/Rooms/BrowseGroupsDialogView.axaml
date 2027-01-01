@@ -7,8 +7,8 @@
              x:DataType="shell:AppShellViewModel"
              ClipToBounds="False">
     <Border x:Name="BrowseGroupsOverlay"
-            DataContext="{Binding ActiveWorkspace.BrowseGroupsModal}"
-            x:DataType="conversations:BrowseGroupsModalViewModel"
+            DataContext="{Binding ActiveWorkspace.BrowseGroupsDialog}"
+            x:DataType="conversations:BrowseGroupsDialogViewModel"
             IsVisible="{Binding IsOpen, FallbackValue=False}"
             Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}">
         <Border Background="{DynamicResource Nx.SurfaceRaised}"
@@ -58,7 +58,7 @@
                         <TextBox Classes="search inline" x:Name="BrowseGroupsSearchInput"
                                  Grid.Column="1"
                                  Text="{Binding SearchQuery, Mode=TwoWay}"
-                                 MaxLength="{x:Static conversations:BrowseGroupsModalViewModel.MaxQueryLength}"
+                                 MaxLength="{x:Static conversations:BrowseGroupsDialogViewModel.MaxQueryLength}"
                                  PlaceholderText="{Binding L.BrowseGroupsSearchPlaceholder}"
                                  FontSize="13" />
                     </Grid>
@@ -85,7 +85,7 @@
                                         </StackPanel>
                                         <Panel Grid.Column="2" VerticalAlignment="Center">
                                             <Button IsVisible="{Binding IsJoined}"
-                                                    Command="{Binding $parent[ItemsControl].((conversations:BrowseGroupsModalViewModel)DataContext).SelectCommand}"
+                                                    Command="{Binding $parent[ItemsControl].((conversations:BrowseGroupsDialogViewModel)DataContext).SelectCommand}"
                                                     CommandParameter="{Binding}"
                                                     Content="{Binding ActionText}"
                                                     AutomationProperties.Name="{Binding ActionName}"
@@ -95,7 +95,7 @@
                                                     Foreground="{DynamicResource Nx.TextPrimary}" />
                                             <Button Classes="primary"
                                                     IsVisible="{Binding !IsJoined}"
-                                                    Command="{Binding $parent[ItemsControl].((conversations:BrowseGroupsModalViewModel)DataContext).SelectCommand}"
+                                                    Command="{Binding $parent[ItemsControl].((conversations:BrowseGroupsDialogViewModel)DataContext).SelectCommand}"
                                                     CommandParameter="{Binding}"
                                                     Content="{Binding ActionText}"
                                                     AutomationProperties.Name="{Binding ActionName}"

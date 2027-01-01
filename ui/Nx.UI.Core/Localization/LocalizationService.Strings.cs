@@ -73,7 +73,7 @@ public sealed partial class LocalizationService
     public string PreProvisionedNotice => this.Get(nameof(this.PreProvisionedNotice));
 
 
-    /// <summary>Localized SSH TOFU modal title.</summary>
+    /// <summary>Localized SSH TOFU dialog title.</summary>
     public string TofuModalTitle => this.Get(nameof(this.TofuModalTitle));
 
     /// <summary>Localized SSH TOFU endpoint label.</summary>
@@ -157,7 +157,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized send button accessible name.</summary>
     public string SendButtonAccessibleName => this.Get(nameof(this.SendButtonAccessibleName));
 
-    /// <summary>Localized create-channel modal title.</summary>
+    /// <summary>Localized create-channel dialog title.</summary>
     public string CreateChannelModalTitle => this.Get(nameof(this.CreateChannelModalTitle));
 
     /// <summary>Localized channel name placeholder.</summary>
@@ -262,7 +262,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized new direct chat tooltip.</summary>
     public string NewDirectChatTooltip => this.Get(nameof(this.NewDirectChatTooltip));
 
-    /// <summary>Localized new direct chat modal title.</summary>
+    /// <summary>Localized new direct chat dialog title.</summary>
     public string NewDirectChatModalTitle => this.Get(nameof(this.NewDirectChatModalTitle));
 
     /// <summary>Localized new direct chat search placeholder.</summary>
@@ -286,7 +286,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized clear label filter menu item.</summary>
     public string ClearLabelFilterMenuLabel => this.Get(nameof(this.ClearLabelFilterMenuLabel));
 
-    /// <summary>Localized manage labels modal title.</summary>
+    /// <summary>Localized manage labels dialog title.</summary>
     public string ManageLabelsModalTitle => this.Get(nameof(this.ManageLabelsModalTitle));
 
     /// <summary>Localized your labels subtitle.</summary>
@@ -322,7 +322,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized quit menu label.</summary>
     public string MenuQuitLabel => this.Get(nameof(this.MenuQuitLabel));
 
-    /// <summary>Localized settings modal title.</summary>
+    /// <summary>Localized settings dialog title.</summary>
     public string SettingsModalTitle => this.Get(nameof(this.SettingsModalTitle));
 
     /// <summary>Localized settings General nav label.</summary>
@@ -623,7 +623,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized clipboard link insert button label.</summary>
     public string ClipboardInsertLinkButton => this.Get(nameof(this.ClipboardInsertLinkButton));
 
-    /// <summary>Localized profile modal title.</summary>
+    /// <summary>Localized profile dialog title.</summary>
     public string ProfileModalTitle => this.Get(nameof(this.ProfileModalTitle));
 
     /// <summary>Localized edit personal info title.</summary>
@@ -956,10 +956,10 @@ public sealed partial class LocalizationService
     /// <summary>Localized hide hidden conversations menu.</summary>
     public string HideHiddenConversationsMenu => this.Get(nameof(this.HideHiddenConversationsMenu));
 
-    /// <summary>Localized mute modal title.</summary>
+    /// <summary>Localized mute dialog title.</summary>
     public string MuteModalTitle => this.Get(nameof(this.MuteModalTitle));
 
-    /// <summary>Localized mute modal prompt.</summary>
+    /// <summary>Localized mute dialog prompt.</summary>
     public string MuteModalPrompt => this.Get(nameof(this.MuteModalPrompt));
 
     /// <summary>Localized mute 1 hour option.</summary>
@@ -977,7 +977,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized confirm accept button.</summary>
     public string ConfirmAcceptButton => this.Get(nameof(this.ConfirmAcceptButton));
 
-    /// <summary>Localized add members modal title.</summary>
+    /// <summary>Localized add members dialog title.</summary>
     public string AddMembersModalTitle => this.Get(nameof(this.AddMembersModalTitle));
 
     /// <summary>Who manages the members of a unit's group.</summary>
@@ -995,7 +995,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized add members confirm button.</summary>
     public string AddMembersConfirmButton => this.Get(nameof(this.AddMembersConfirmButton));
 
-    /// <summary>Localized edit group modal title.</summary>
+    /// <summary>Localized edit group dialog title.</summary>
     public string EditGroupModalTitle => this.Get(nameof(this.EditGroupModalTitle));
 
     /// <summary>Localized edit group name label.</summary>
@@ -1070,7 +1070,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized delete for me action.</summary>
     public string MessageActionDeleteForMe => this.Get(nameof(this.MessageActionDeleteForMe));
 
-    /// <summary>Localized message details modal title.</summary>
+    /// <summary>Localized message details dialog title.</summary>
     public string MessageDetailsModalTitle => this.Get(nameof(this.MessageDetailsModalTitle));
 
     /// <summary>Localized message details sender label.</summary>
@@ -1085,7 +1085,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized message details status label.</summary>
     public string MessageDetailsStatusLabel => this.Get(nameof(this.MessageDetailsStatusLabel));
 
-    /// <summary>Localized share modal title.</summary>
+    /// <summary>Localized share dialog title.</summary>
     public string ShareModalTitle => this.Get(nameof(this.ShareModalTitle));
 
     /// <summary>Localized share search placeholder.</summary>
@@ -1133,7 +1133,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized send contact card tooltip.</summary>
     public string ComposerSendContactTooltip => this.Get(nameof(this.ComposerSendContactTooltip));
 
-    /// <summary>Localized send contact card modal title.</summary>
+    /// <summary>Localized send contact card dialog title.</summary>
     public string ComposerContactModalTitle => this.Get(nameof(this.ComposerContactModalTitle));
 
     /// <summary>Localized screenshot toolbar tooltip.</summary>
@@ -1169,7 +1169,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized remove all pending attachments label.</summary>
     public string ComposerRemoveAllAttachments => this.Get(nameof(this.ComposerRemoveAllAttachments));
 
-    /// <summary>Localized create poll modal title.</summary>
+    /// <summary>Localized create poll dialog title.</summary>
     public string PollModalTitle => this.Get(nameof(this.PollModalTitle));
 
     /// <summary>Localized poll question label.</summary>
@@ -1184,10 +1184,10 @@ public sealed partial class LocalizationService
     /// <summary>Localized create poll submit button.</summary>
     public string PollCreateButton => this.Get(nameof(this.PollCreateButton));
 
-    /// <summary>Localized quick reminder modal title.</summary>
+    /// <summary>Localized quick reminder dialog title.</summary>
     public string BoardQuickReminderTitle => this.Get(nameof(this.BoardQuickReminderTitle));
 
-    /// <summary>Localized quick note modal title.</summary>
+    /// <summary>Localized quick note dialog title.</summary>
     public string BoardQuickNoteTitle => this.Get(nameof(this.BoardQuickNoteTitle));
 
     /// <summary>Localized contact card message prefix.</summary>
@@ -1472,7 +1472,7 @@ public sealed partial class LocalizationService
     /// <summary>Localized search messages quick action label.</summary>
     public string QuickActionSearchMessagesLabel => this.Get(nameof(this.QuickActionSearchMessagesLabel));
 
-    /// <summary>Localized organization-shared labels modal title.</summary>
+    /// <summary>Localized organization-shared labels dialog title.</summary>
     public string ManageOrganizationLabelsModalTitle => this.Get(nameof(this.ManageOrganizationLabelsModalTitle));
 
     /// <summary>Localized organization-shared labels subtitle.</summary>

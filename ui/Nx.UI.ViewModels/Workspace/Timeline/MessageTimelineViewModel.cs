@@ -147,7 +147,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             onBulkDownloadSaved: _attachments.TellSaved);
         this.ActionSheet = new MessageActionSheetViewModel(this.TimelineEntries);
         this.PollVoters = new PollVotersViewModel(_loc, this.MemberPicture);
-        this.MessageDetails = new MessageDetailsModalViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
+        this.MessageDetails = new MessageDetailsDialogViewModel(_loc, roomId => _cache.FindRoom(roomId)?.Title ?? _room.ActiveRoomTitle, _room.Presence.SeenByDetailText, roomId => _cache.FindRoom(roomId)?.ExternalChannel);
         this.InChatSearch = new RoomMessageSearchViewModel(_session, _loc, _time, _room, new MessageJumpCoordinator(_room, selectRoom, this.TryJumpToMessage, (roomId, roomSeq, messageId) => this.Intake!.LoadMessageWindowAsync(roomId, roomSeq, messageId))
         {
             BeginJump = this.BeginJump,
@@ -590,7 +590,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             RoomAvatarBytes = room.AvatarBytes ?? _room.ActiveRoomAvatarBytes,
             MemberPictureIds = this.MemberPictureIds(),
             PictureOf = this.SenderPicture,
-            OpenInviteMembers = _room.MayAddMembers(room) ? () => _room.AddMembersModal.OpenCommand.Execute(null) : null,
+            OpenInviteMembers = _room.MayAddMembers(room) ? () => _room.AddMembersDialog.OpenCommand.Execute(null) : null,
             SavedPathOf = messageId => _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null,
             SeenByLabelOf = _room.Presence.SeenByLabel,
             IsCachedLocally = _session.IsObjectCachedLocally,
@@ -1154,8 +1154,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     /// <summary>Raised when the View should scroll a specific timeline entry into view.</summary>
     public event Action<TimelineEntryViewModel>? ScrollToEntryRequested;
 
-    /// <summary>Multi-destination message forwarding / share modal controller.</summary>
-    public ShareMessageModalViewModel ShareModal => _forwarder.Modal;
+    /// <summary>Multi-destination message forwarding / share dialog controller.</summary>
+    public ShareMessageDialogViewModel ShareDialog => _forwarder.Dialog;
 
     /// <summary>Gets the older-history strip state of the active conversation.</summary>
     public ConversationHistoryViewModel History { get; }
@@ -1163,8 +1163,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     /// <summary>Shared photos, videos, files and links of the active room.</summary>
     public RoomSharedMediaViewModel SharedMedia { get; }
 
-    /// <summary>Message Details modal.</summary>
-    public MessageDetailsModalViewModel MessageDetails { get; }
+    /// <summary>Message Details dialog.</summary>
+    public MessageDetailsDialogViewModel MessageDetails { get; }
 
     /// <summary>The sheet of actions on one message of a narrow layout.</summary>
     public MessageActionSheetViewModel ActionSheet { get; }

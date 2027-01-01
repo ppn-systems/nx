@@ -26,7 +26,7 @@ public sealed partial class NotificationToastViewModel : ObservableObject
     /// <param name="notificationService">Plays the notification sound.</param>
     /// <param name="activateScopeIfKnown">Activates the scope with the given key and returns <see langword="true"/> when it is attached.</param>
     /// <param name="selectRoomInActiveWorkspace">Selects a room in the active workspace, if any.</param>
-    /// <param name="closeSettings">Closes the Settings modal.</param>
+    /// <param name="closeSettings">Closes the Settings dialog.</param>
     public NotificationToastViewModel(
         INotificationSoundPlayer notificationService,
         Func<string, bool> activateScopeIfKnown,

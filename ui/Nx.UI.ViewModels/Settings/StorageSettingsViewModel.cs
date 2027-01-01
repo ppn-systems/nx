@@ -14,7 +14,7 @@ using Nx.UI.Core.Text;
 namespace Nx.UI.ViewModels.Settings;
 
 /// <summary>
-/// ViewModel for the Storage Management section of the Settings modal: local usage measurement,
+/// ViewModel for the Storage Management section of the Settings dialog: local usage measurement,
 /// cache clearing and locale-aware formatting of the last measured snapshot.
 /// </summary>
 public sealed partial class StorageSettingsViewModel : ObservableObject

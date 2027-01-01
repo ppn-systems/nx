@@ -42,7 +42,7 @@ public sealed class PersonalDataTokenScanTests
             socket/Nx.Socket/Omnichannel/Contacts/ChannelFriendSocketClient.cs
             ui/Nx.UI.Core/Omnichannel/Abstractions/IChannelFriendRequestClient.cs
             app/Nx.Shell/Services/Omnichannel/ChannelFriendRequestSessionService.cs
-            ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestModalViewModel.cs
+            ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestDialogViewModel.cs
             ui/Nx.UI.ViewModels/Workspace/Omnichannel/Contacts/ChannelFriendRequestPoller.cs
             """ },
     };

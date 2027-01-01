@@ -39,7 +39,7 @@
                 </Border>
 
                 <Button Grid.Column="2"
-                        Command="{Binding NewDirectChatModal.OpenCommand}"
+                        Command="{Binding NewDirectChatDialog.OpenCommand}"
                         AutomationProperties.Name="{Binding L.NewDirectChatTooltip}"
                         ToolTip.Tip="{Binding L.NewDirectChatTooltip}"
                         Width="30"
@@ -54,7 +54,7 @@
                 </Button>
 
                 <Button Grid.Column="4"
-                        Command="{Binding CreateGroupModal.OpenCommand}"
+                        Command="{Binding CreateGroupDialog.OpenCommand}"
                         AutomationProperties.Name="{Binding L.CreateChannelTooltip}"
                         ToolTip.Tip="{Binding L.CreateChannelTooltip}"
                         Width="30"

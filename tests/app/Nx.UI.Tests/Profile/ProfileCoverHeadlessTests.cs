@@ -30,7 +30,7 @@ public sealed class ProfileCoverHeadlessTests
         using ManualResetEventSlim held = new();
         _ = await SharedHeadlessSession.Instance.Dispatch(async () =>
         {
-            ProfileModalView view = new();
+            ProfileDialogView view = new();
             ThumbnailImage cover = Assert.Single(view.GetLogicalDescendants().OfType<ThumbnailImage>());
             Dispatcher ui = Dispatcher.UIThread;
             WriteableBitmap[] pictures = [Bitmap(2, 2), Bitmap(2, 2)];

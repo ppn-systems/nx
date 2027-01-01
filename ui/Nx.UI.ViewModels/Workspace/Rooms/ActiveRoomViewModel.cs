@@ -88,7 +88,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             id => avatars.TryGet(id, out byte[]? bytes) ? bytes : null,
             avatars.Request,
             cache.SetActiveMembers);
-        this.AddMembersModal = new AddRoomMembersModalViewModel(
+        this.AddMembersDialog = new AddRoomMembersDialogViewModel(
             session,
             loc,
             () => this.MayAddMembers(cache.FindRoom(this.ActiveRoomId)),
@@ -99,8 +99,8 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             ct => this.RoomMembers.ReloadAndCountAsync(ct),
             time,
             this.MayAddMembers);
-        this.MuteModal = new MuteConversationModalViewModel(session, loc, time, this, cache.FindRoom, this.ApplyRoomMuteChanged);
-        this.EditRoomProfileModal = new EditRoomProfileModalViewModel(session, loc, cache.FindRoom, filePicker.PickImageAsync, this.ApplyRoomProfileSaved);
+        this.MuteDialog = new MuteConversationDialogViewModel(session, loc, time, this, cache.FindRoom, this.ApplyRoomMuteChanged);
+        this.EditRoomProfileDialog = new EditRoomProfileDialogViewModel(session, loc, cache.FindRoom, filePicker.PickImageAsync, this.ApplyRoomProfileSaved);
         this.GroupParticipants = new GroupParticipantsViewModel(session.GroupParticipantClient, loc, () => navigation.IsCompactLayout ? navigation.IsMobileDetailsOpen : navigation.IsDetailsPaneOpen, time);
         this.Board = new RoomBoardViewModel(session, loc, time, this);
         this.Presence = new RoomPresenceViewModel(session.Presence, this, () => cache.ActiveMembers, session.Account.MemberId, () => preferences.Current.SendTypingIndicator, dispatcher, time, loc, room => this.TimelineInvalidated?.Invoke(room));
@@ -349,9 +349,9 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         bool changed = _addRightRoomId == room.RoomId && may != this.CanAddMembers;
         _addRightRoomId = room.RoomId;
         this.CanAddMembers = may;
-        if (!may && this.AddMembersModal.IsOpen)
+        if (!may && this.AddMembersDialog.IsOpen)
         {
-            this.AddMembersModal.CloseCommand.Execute(null);
+            this.AddMembersDialog.CloseCommand.Execute(null);
         }
 
         return changed;
@@ -394,10 +394,10 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     {
         this.RoomActions.ForgetSaveFailures();
         this.RoomMembers.Notice.Clear();
-        this.AddMembersModal.Notice.Clear();
+        this.AddMembersDialog.Notice.Clear();
         this.Board.Notice.Clear();
         this.QuickLabels.Notice.Clear();
-        this.MuteModal.SaveFailed = false;
+        this.MuteDialog.SaveFailed = false;
         this.Management.SaveFailed = false;
     }
 
@@ -431,7 +431,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.IsManagedRoom = false;
         this.CanAddMembers = false;
         _addRightRoomId = Guid.Empty;
-        this.AddMembersModal.CloseCommand.Execute(null);
+        this.AddMembersDialog.CloseCommand.Execute(null);
         this.HasPinnedBanner = false;
         this.PinnedBannerText = string.Empty;
         this.PinnedBannerMessageId = Guid.Empty;
@@ -460,7 +460,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.ShowPinnedAndSubtitle(room);
         this.RoomActions.DisappearingSeconds = room.DisappearingSeconds;
         bool addRightChanged = this.ShowRights(room);
-        this.EditRoomProfileModal.Follow(room);
+        this.EditRoomProfileDialog.Follow(room);
 
         // The list on screen may be older than the new count, so it does not count here.
         if (before.MemberCount != room.MemberCount)
@@ -728,14 +728,14 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Quick-assign conversation label toggles of the active room.</summary>
     public RoomQuickLabelsViewModel QuickLabels { get; }
 
-    /// <summary>Add Members modal controller for the active group or channel.</summary>
-    public AddRoomMembersModalViewModel AddMembersModal { get; }
+    /// <summary>Add Members dialog controller for the active group or channel.</summary>
+    public AddRoomMembersDialogViewModel AddMembersDialog { get; }
 
-    /// <summary>Mute Conversation duration modal and the unmute shortcut of the active room.</summary>
-    public MuteConversationModalViewModel MuteModal { get; }
+    /// <summary>Mute Conversation duration dialog and the unmute shortcut of the active room.</summary>
+    public MuteConversationDialogViewModel MuteDialog { get; }
 
-    /// <summary>Edit Group Profile modal (name, topic, avatar) of the active group or channel.</summary>
-    public EditRoomProfileModalViewModel EditRoomProfileModal { get; }
+    /// <summary>Edit Group Profile dialog (name, topic, avatar) of the active group or channel.</summary>
+    public EditRoomProfileDialogViewModel EditRoomProfileDialog { get; }
 
     /// <summary>Read-only participants of the active group conversation, loaded in memory while the details are open.</summary>
     public GroupParticipantsViewModel GroupParticipants { get; }

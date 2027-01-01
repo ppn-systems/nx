@@ -13,13 +13,13 @@ namespace Nx.UI.ViewModels.Workspace.Profile;
 /// <summary>What can be done about a colleague from their profile: a message or a friend request.</summary>
 public sealed partial class ProfileMemberActions : ObservableObject
 {
-    private readonly ProfileModalViewModel _dialog;
+    private readonly ProfileDialogViewModel _dialog;
     private readonly Func<Guid, Task>? _onStartDirectChat;
     private readonly Func<Guid, ContactRelationshipKind>? _getRelationship;
     private readonly Func<Guid, Task<OpStatus>>? _onSendFriendRequest;
 
     internal ProfileMemberActions(
-        ProfileModalViewModel dialog,
+        ProfileDialogViewModel dialog,
         Func<Guid, Task>? onStartDirectChat,
         Func<Guid, ContactRelationshipKind>? getRelationship,
         Func<Guid, Task<OpStatus>>? onSendFriendRequest)

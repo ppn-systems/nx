@@ -208,7 +208,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             theme => this.ThemePreference = theme,
             this.Settings);
 
-        this.Profile = new ProfileModalViewModel(
+        this.Profile = new ProfileDialogViewModel(
             _loc,
             _filePickerService,
             () => this.ProfileWorkspace?.Session,
@@ -216,7 +216,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
             this.OnOwnProfileUpdated,
             this.StartDirectChatFromProfileAsync,
             id => this.ActiveWorkspace?.Contacts.GetRelationship(id).Kind ?? ContactRelationshipKind.Friend,
-            id => ProfileModalFactory.AddFriendAsync(this.ActiveWorkspace, _loc, id),
+            id => ProfileDialogFactory.AddFriendAsync(this.ActiveWorkspace, _loc, id),
             _time);
 
         _workspaceFactory = new WorkspaceFactory(
@@ -271,14 +271,14 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     /// <summary>In-app notification toast banner.</summary>
     public NotificationToastViewModel Toast { get; }
 
-    /// <summary>Multi-category Settings modal ViewModel.</summary>
+    /// <summary>Multi-category Settings dialog ViewModel.</summary>
     public SettingsViewModel Settings { get; }
 
     /// <summary>The measurement of how smooth the app runs, a page of the settings.</summary>
     public PerformanceViewModel Performance { get; }
 
-    /// <summary>User and colleague profile modal ViewModel.</summary>
-    public ProfileModalViewModel Profile { get; }
+    /// <summary>User and colleague profile dialog ViewModel.</summary>
+    public ProfileDialogViewModel Profile { get; }
 
     /// <summary>Downloaded avatar image bytes for the active signed-in user, or <see langword="null"/> to fall back to initials.</summary>
     [ObservableProperty]
@@ -625,7 +625,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
-    /// <summary>Opens the Profile modal for the active signed-in user.</summary>
+    /// <summary>Opens the Profile dialog for the active signed-in user.</summary>
     [RelayCommand]
     private async Task OpenOwnProfileAsync()
     {
@@ -690,7 +690,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
-    /// <summary>Opens the Settings modal at the specified <paramref name="section"/>.</summary>
+    /// <summary>Opens the Settings dialog at the specified <paramref name="section"/>.</summary>
     [RelayCommand]
     private void OpenSettingsSection(SettingsSection section) => this.Settings.OpenAt(section);
 

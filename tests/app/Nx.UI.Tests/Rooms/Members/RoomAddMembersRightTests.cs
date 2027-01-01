@@ -97,8 +97,8 @@ public sealed class RoomAddMembersRightTests
             Assert.Equal(may ? 2 : 0, scene.AddButtons());
             Assert.Equal(who == "unit group", scene.Shows(scene.Vm.L.ManagedRoomMembersNotice));
 
-            await scene.Vm.Room.AddMembersModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.Equal(may, scene.Vm.Room.AddMembersModal.IsOpen);
+            await scene.Vm.Room.AddMembersDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Equal(may, scene.Vm.Room.AddMembersDialog.IsOpen);
         });
 
     [Fact]
@@ -115,8 +115,8 @@ public sealed class RoomAddMembersRightTests
 
             Assert.True(vm.Room.IsOverseeReadOnly);
             Assert.False(vm.Room.CanAddMembers);
-            await vm.Room.AddMembersModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.False(vm.Room.AddMembersModal.IsOpen);
+            await vm.Room.AddMembersDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.False(vm.Room.AddMembersDialog.IsOpen);
             // Only oversee stands in the way.
             Assert.True(vm.Room.MayAddMembers(owned));
         }
@@ -209,13 +209,13 @@ public sealed class RoomAddMembersRightTests
             Guid other = Guid.Parse("01930000-0000-7000-8000-000000001004");
             scene.Session.ChangeRoomElsewhere(other, r => r with { MyRole = RoomMemberRole.Owner });
             await scene.OpenRoomAsync().ConfigureAwait(true);
-            await scene.Vm.Room.AddMembersModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(scene.Vm.Room.AddMembersModal.IsOpen);
+            await scene.Vm.Room.AddMembersDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(scene.Vm.Room.AddMembersDialog.IsOpen);
 
             await scene.Vm.SelectRoomAsync(other).ConfigureAwait(true);
 
             Assert.True(scene.Vm.Room.CanAddMembers);
-            Assert.False(scene.Vm.Room.AddMembersModal.IsOpen);
+            Assert.False(scene.Vm.Room.AddMembersDialog.IsOpen);
         });
 
     [Theory]
@@ -234,13 +234,13 @@ public sealed class RoomAddMembersRightTests
 
             await scene.OpenRoomAsync().ConfigureAwait(true);
             Assert.True(scene.InviteLink());
-            await scene.Vm.Room.AddMembersModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            Assert.True(scene.Vm.Room.AddMembersModal.IsOpen);
+            await scene.Vm.Room.AddMembersDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.True(scene.Vm.Room.AddMembersDialog.IsOpen);
 
             Set(scene, how, false);
             Pump();
 
-            Assert.False(scene.Vm.Room.AddMembersModal.IsOpen);
+            Assert.False(scene.Vm.Room.AddMembersDialog.IsOpen);
             Assert.False(scene.InviteLink());
             Assert.Equal(0, scene.AddButtons());
 
@@ -294,7 +294,7 @@ public sealed class RoomAddMembersRightTests
         {
             scene.Change(r => r with { ManagedUnitKind = OrganizationUnitKind.Class, Title = "Lớp 7C" });
             await scene.OpenRoomAsync().ConfigureAwait(true);
-            EditRoomProfileModalViewModel edit = scene.Vm.Room.EditRoomProfileModal;
+            EditRoomProfileDialogViewModel edit = scene.Vm.Room.EditRoomProfileDialog;
 
             await scene.Vm.HeaderEditOrProfileCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
@@ -393,7 +393,7 @@ public sealed class RoomAddMembersRightTests
 
         public int AddButtons()
             => view.GetVisualDescendants().OfType<Button>()
-                .Count(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, this.Vm.Room.AddMembersModal.OpenCommand));
+                .Count(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, this.Vm.Room.AddMembersDialog.OpenCommand));
 
         public bool InviteLink()
         {

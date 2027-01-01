@@ -141,15 +141,15 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     }
 
     /// <summary>Re-evaluates the friend-request action for the room being opened.</summary>
-    internal void NotifyFriendRequestAvailability() => _friendRequestModal?.NotifyAvailabilityChanged();
+    internal void NotifyFriendRequestAvailability() => _friendRequestDialog?.NotifyAvailabilityChanged();
 
     /// <summary>Re-evaluates the friend-request action after the rows of the open conversation were built.</summary>
-    internal void NotifyFriendInviteCards() => _friendRequestModal?.NotifyCardChanged();
+    internal void NotifyFriendInviteCards() => _friendRequestDialog?.NotifyCardChanged();
 
     /// <summary>Releases the dialogs that listen for events.</summary>
     public void Dispose()
     {
-        _friendRequestModal?.Dispose();
+        _friendRequestDialog?.Dispose();
         _export?.Dispose();
     }
 
@@ -722,7 +722,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         this.PermissionsChanged?.Invoke();
 
         this.CustomerChannels.Refresh();
-        _friendRequestModal?.NotifyAvailabilityChanged();
+        _friendRequestDialog?.NotifyAvailabilityChanged();
         this.Export.Refresh();
     }
 
@@ -762,10 +762,10 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
         duplicate => this.DuplicateOpened?.Invoke(duplicate) ?? Task.CompletedTask,
         this.OmnichannelMerge);
 
-    /// <summary>Phone lookup and friend request modal of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestModalViewModel ChannelFriendRequestModal => _friendRequestModal ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
+    /// <summary>Phone lookup and friend request dialog of the omnichannel conversation drawer.</summary>
+    public ChannelFriendRequestDialogViewModel ChannelFriendRequestDialog => _friendRequestDialog ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _channelPermissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
 
-    private ChannelFriendRequestModalViewModel? _friendRequestModal;
+    private ChannelFriendRequestDialogViewModel? _friendRequestDialog;
 
     /// <summary>Gets the export of the open customer's personal data.</summary>
     public CustomerExportViewModel Export => _export ??= new(_session, _loc, () => _cache.FindRoom(_room.ActiveRoomId));

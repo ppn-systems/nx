@@ -42,9 +42,9 @@ public sealed class PhoneMenuHeadlessTests
         {
             Button plus = Named<Button>(view, "MobileListPlusButton");
             Tap(window, plus);
-            Tap(window, Entry(window, vm.CreateGroupModal.OpenCommand));
+            Tap(window, Entry(window, vm.CreateGroupDialog.OpenCommand));
 
-            Assert.True(vm.CreateGroupModal.IsOpen);
+            Assert.True(vm.CreateGroupDialog.IsOpen);
             Assert.False(plus.Flyout!.IsOpen);
             Assert.Empty(Popups(window));
 
@@ -55,7 +55,7 @@ public sealed class PhoneMenuHeadlessTests
             Tap(window, name);
             Assert.True(name.IsFocused);
 
-            vm.CreateGroupModal.CloseCommand.Execute(null);
+            vm.CreateGroupDialog.CloseCommand.Execute(null);
             HeadlessPump.Run(4);
             Assert.True(plus.IsFocused, "the focus did not go back to the button of the menu");
         });
@@ -65,9 +65,9 @@ public sealed class PhoneMenuHeadlessTests
         => RunAsync(true, (vm, view, window) =>
         {
             Tap(window, Named<Button>(view, "MobileListPlusButton"));
-            Tap(window, Entry(window, vm.NewDirectChatModal.OpenCommand));
+            Tap(window, Entry(window, vm.NewDirectChatDialog.OpenCommand));
 
-            Assert.True(vm.NewDirectChatModal.IsOpen);
+            Assert.True(vm.NewDirectChatDialog.IsOpen);
             Assert.Empty(Popups(window));
         });
 
@@ -77,12 +77,12 @@ public sealed class PhoneMenuHeadlessTests
         {
             Button plus = Named<Button>(view, "MobileListPlusButton");
             Tap(window, plus);
-            Assert.True(Entry(window, vm.CreateGroupModal.OpenCommand).Focus(NavigationMethod.Tab));
+            Assert.True(Entry(window, vm.CreateGroupDialog.OpenCommand).Focus(NavigationMethod.Tab));
             window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             window.KeyRelease(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);
             HeadlessPump.Run(4);
 
-            Assert.True(vm.CreateGroupModal.IsOpen);
+            Assert.True(vm.CreateGroupDialog.IsOpen);
             Assert.Empty(Popups(window));
         });
 
@@ -161,7 +161,7 @@ public sealed class PhoneMenuHeadlessTests
             Assert.True(manage.IsEffectivelyVisible);
             Tap(window, manage);
 
-            Assert.True(vm.ConversationList.ActiveLabels.IsModalOpen);
+            Assert.True(vm.ConversationList.ActiveLabels.IsDialogOpen);
             Assert.False(flyout.IsOpen);
         });
 

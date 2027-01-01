@@ -61,12 +61,12 @@ public sealed class ForwardCurrentMessageTests
         {
             h.OpenShare();
             h.Select(s_customer);
-            h.Modal.DescriptionText = "note";
+            h.Dialog.DescriptionText = "note";
 
             h.Push(h.Source with { IsRecalled = true, Body = string.Empty, ModSeq = 2 });
 
-            Assert.False(h.Modal.IsOpen);
-            Assert.Equal(string.Empty, h.Modal.SourcePreviewText);
+            Assert.False(h.Dialog.IsOpen);
+            Assert.Equal(string.Empty, h.Dialog.SourcePreviewText);
             Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
             Assert.Empty(h.Sent);
@@ -85,7 +85,7 @@ public sealed class ForwardCurrentMessageTests
 
             h.Entry.DeleteForMeCommand.Execute(null);
 
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
             Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
             Assert.Empty(h.Sent);
@@ -104,7 +104,7 @@ public sealed class ForwardCurrentMessageTests
 
             h.Time.Advance(TimeSpan.FromMinutes(2));
 
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
             Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
             Assert.Empty(h.Sent);
@@ -123,7 +123,7 @@ public sealed class ForwardCurrentMessageTests
 
             h.Time.Advance(TimeSpan.FromMinutes(2));
 
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
             Assert.Empty(h.Sent);
         }
@@ -140,7 +140,7 @@ public sealed class ForwardCurrentMessageTests
 
             h.OpenShare();
 
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
             Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
             h.Select(s_customer);
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
@@ -160,8 +160,8 @@ public sealed class ForwardCurrentMessageTests
 
             h.Push(h.Source with { Body = "corrected", IsEdited = true, ModSeq = 2 });
 
-            Assert.True(h.Modal.IsOpen);
-            Assert.Equal("corrected", h.Modal.SourcePreviewText);
+            Assert.True(h.Dialog.IsOpen);
+            Assert.Equal("corrected", h.Dialog.SourcePreviewText);
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
             Assert.Equal([(s_customer, "corrected")], h.Sent);
         }
@@ -182,7 +182,7 @@ public sealed class ForwardCurrentMessageTests
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Equal("original", Assert.Single(h.Sent).Body);
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
             Assert.Equal(h.Loc.Get(StoppedKey), h.Vm.ActionBanner.Text);
         }
     }
@@ -222,7 +222,7 @@ public sealed class ForwardCurrentMessageTests
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Empty(h.Sent);
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
             Assert.Equal(h.Loc.Get(GoneKey), h.Vm.ActionBanner.Text);
         }
     }
@@ -244,7 +244,7 @@ public sealed class ForwardCurrentMessageTests
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Empty(h.Sent);
-            Assert.True(h.Modal.IsOpen);
+            Assert.True(h.Dialog.IsOpen);
             Assert.Equal("Chưa chuyển tiếp được vì danh thiếp đồng nghiệp không gửi cho khách hàng.", h.Vm.ActionBanner.Text);
         }
     }
@@ -284,7 +284,7 @@ public sealed class ForwardCurrentMessageTests
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Empty(h.Sent);
-            Assert.True(h.Modal.IsOpen);
+            Assert.True(h.Dialog.IsOpen);
             Assert.Equal("Chưa chuyển tiếp được vì ghi chú nội bộ không gửi cho khách hàng.", h.Vm.ActionBanner.Text);
         }
     }
@@ -357,13 +357,13 @@ public sealed class ForwardCurrentMessageTests
             h.Select(s_first);
             h.Select(s_customer);
             h.Select(s_page);
-            h.Modal.DescriptionText = new string('t', typed);
+            h.Dialog.DescriptionText = new string('t', typed);
 
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Empty(h.Sent);
-            Assert.True(h.Modal.IsOpen);
-            Assert.Equal(new string('t', typed), h.Modal.DescriptionText);
+            Assert.True(h.Dialog.IsOpen);
+            Assert.Equal(new string('t', typed), h.Dialog.DescriptionText);
             Assert.Equal("Tin nhắn quá dài: tối đa 2000 ký tự.", h.Vm.ActionBanner.Text);
         }
     }
@@ -379,12 +379,12 @@ public sealed class ForwardCurrentMessageTests
         {
             h.OpenShare();
             h.Select(s_page);
-            h.Modal.DescriptionText = typed;
+            h.Dialog.DescriptionText = typed;
 
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Equal([(s_page, source), (s_page, typed)], h.Sent);
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
         }
     }
 
@@ -399,7 +399,7 @@ public sealed class ForwardCurrentMessageTests
         {
             h.OpenShare();
             h.Select(s_customer);
-            h.Modal.DescriptionText = new string('t', length);
+            h.Dialog.DescriptionText = new string('t', length);
 
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
@@ -418,7 +418,7 @@ public sealed class ForwardCurrentMessageTests
         {
             h.OpenShare();
             h.Select(s_page);
-            h.Modal.DescriptionText = decomposed;
+            h.Dialog.DescriptionText = decomposed;
 
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
@@ -436,7 +436,7 @@ public sealed class ForwardCurrentMessageTests
         {
             h.OpenShare();
             h.Select(s_customer);
-            h.Modal.DescriptionText = new string('t', 2001);
+            h.Dialog.DescriptionText = new string('t', 2001);
             h.Remove(s_customer);
 
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
@@ -457,12 +457,12 @@ public sealed class ForwardCurrentMessageTests
         {
             h.OpenShare();
             h.Select(s_first);
-            h.Modal.DescriptionText = new string('t', length);
+            h.Dialog.DescriptionText = new string('t', length);
 
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Equal(sent ? 2 : 0, h.Sent.Count);
-            Assert.Equal(!sent, h.Modal.IsOpen);
+            Assert.Equal(!sent, h.Dialog.IsOpen);
             Assert.Equal(sent ? string.Empty : "Lời nhắn quá dài nên chưa chuyển tiếp được.", h.Vm.ActionBanner.Text);
         }
     }
@@ -503,7 +503,7 @@ public sealed class ForwardCurrentMessageTests
 
             h.OpenShare();
 
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
         }
     }
 
@@ -517,7 +517,7 @@ public sealed class ForwardCurrentMessageTests
 
             h.OpenShare();
 
-            Assert.False(h.Modal.IsOpen);
+            Assert.False(h.Dialog.IsOpen);
         }
     }
 
@@ -548,13 +548,13 @@ public sealed class ForwardCurrentMessageTests
         {
             h.OpenShare();
             h.Select(toACustomer ? s_customer : s_first);
-            h.Modal.DescriptionText = "note";
+            h.Dialog.DescriptionText = "note";
             h.Push(h.Source with { Body = "[unsupported]", IsEdited = true, ModSeq = 2 });
 
             await h.ConfirmAsync(timeout.Token).ConfigureAwait(true);
 
             Assert.Empty(h.Sent);
-            Assert.True(h.Modal.IsOpen);
+            Assert.True(h.Dialog.IsOpen);
             Assert.Equal("Chưa chuyển tiếp được vì tin này không có nội dung để gửi đi.", h.Vm.ActionBanner.Text);
         }
     }
@@ -620,16 +620,16 @@ public sealed class ForwardCurrentMessageTests
 
         public Action? AfterFirstSend { get; set; }
 
-        public ShareMessageModalViewModel Modal => this.Vm.MessageTimeline.ShareModal;
+        public ShareMessageDialogViewModel Dialog => this.Vm.MessageTimeline.ShareDialog;
 
         public MessageEntryViewModel Entry
             => this.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single(m => m.MessageId == s_message);
 
         public void OpenShare() => this.Entry.ShareCommand.Execute(null);
 
-        public void Select(Guid roomId) => this.Modal.FilteredTargets.Single(t => t.RoomId == roomId).IsSelected = true;
+        public void Select(Guid roomId) => this.Dialog.FilteredTargets.Single(t => t.RoomId == roomId).IsSelected = true;
 
-        public Task ConfirmAsync(CancellationToken ct) => this.Modal.ConfirmShareCommand.ExecuteAsync(null).WaitAsync(ct);
+        public Task ConfirmAsync(CancellationToken ct) => this.Dialog.ConfirmShareCommand.ExecuteAsync(null).WaitAsync(ct);
 
         public void Remove(Guid roomId) => _session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
 

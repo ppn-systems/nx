@@ -16,11 +16,11 @@ internal static class KeystoreFailureClassifier
     private const int KeyDoesNotExist = 6;
     private const int KeyCorrupted = 7;
 
-    /// <summary>Sorts one failure.</summary>
+    /// <summary>Classifies one failure.</summary>
     /// <param name="fault">What was thrown.</param>
     /// <param name="apiLevel">The API level of the device.</param>
     /// <returns>How it is treated.</returns>
-    internal static KeystoreFailureKind Sort(KeystoreFault fault, int apiLevel)
+    internal static KeystoreFailureKind Classify(KeystoreFault fault, int apiLevel)
         => fault switch
         {
             { Error: KeystoreError.Invalidated } => KeystoreFailureKind.KeyLost,

@@ -1,0 +1,33 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:omnichannel="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Customers.CustomerExportDialogView"
+             x:DataType="omnichannel:CustomerExportViewModel">
+    <Border Background="{DynamicResource Nx.BackdropScrim}" behaviors:DialogBehavior.IsDialog="True" behaviors:DialogBehavior.Close="{Binding CloseCommand}"
+            behaviors:DialogBehavior.CloseOnTapBeside="True">
+        <Border MaxWidth="420"
+                Margin="16"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Center"
+                Background="{DynamicResource Nx.SidebarBg}"
+                BorderBrush="{DynamicResource Nx.BorderStrong}"
+                BorderThickness="1"
+                CornerRadius="{DynamicResource Nx.RadiusLarge}"
+                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+            <StackPanel Margin="16" Spacing="12">
+                <TextBlock Text="{Binding EntryText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                <TextBlock x:Name="CustomerExportExplanation" Text="{Binding ExplanationText}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                <TextBlock x:Name="CustomerExportStatus" Text="{Binding StatusText}" IsVisible="{Binding HasStatusText}" FontSize="13" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" Foreground="{DynamicResource Nx.TextPrimary}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                    <Button x:Name="CustomerExportClose" Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Elevated}">
+                        <TextBlock Text="{Binding CloseText}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                    </Button>
+                    <Button x:Name="CustomerExportConfirm" Classes="primary" Command="{Binding ConfirmCommand}" IsVisible="{Binding !IsRequested}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                        <TextBlock Text="{Binding ConfirmText}" FontSize="13" FontWeight="SemiBold" />
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Border>
+</UserControl>

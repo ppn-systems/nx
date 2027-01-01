@@ -28,16 +28,16 @@ public sealed partial class DisappearingOptionViewModel : ObservableObject
     /// <summary>Localized label.</summary>
     public string Label { get; }
 
-    /// <summary>True when this option is the one currently chosen in the modal.</summary>
+    /// <summary>True when this option is the one currently chosen in the dialog.</summary>
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 }
 
-/// <summary>Disappearing-message timer modal of the internal room it was opened for: radio list with cancel / confirm.</summary>
+/// <summary>Disappearing-message timer dialog of the internal room it was opened for: radio list with cancel / confirm.</summary>
 public sealed partial class RoomDisappearingViewModel : RoomDialogViewModel
 {
     private readonly Func<Guid, int, Task<bool>> _commit;
-    /// <summary>Creates the modal over the active-room context.</summary>
+    /// <summary>Creates the dialog over the active-room context.</summary>
     /// <param name="localization">Localized resource accessor.</param>
     /// <param name="room">Read-only view of the active room.</param>
     /// <param name="findRoom">The room as the host holds it now; null when it is not listed.</param>
@@ -66,7 +66,7 @@ public sealed partial class RoomDisappearingViewModel : RoomDialogViewModel
     [RelayCommand]
     private void DismissLateFailure() => this.IsLateFailureVisible = false;
 
-    /// <summary>Interval currently chosen in the modal.</summary>
+    /// <summary>Interval currently chosen in the dialog.</summary>
     [ObservableProperty]
     public partial int SelectedSeconds { get; set; }
 

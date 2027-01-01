@@ -58,7 +58,7 @@ public sealed class DetailsSaveNoticeHeadlessTests
     public async Task FailedUnmute_ShowsOneNoticeByTheQuickActions(bool customer)
         => await RunAsync(customer, muted: true, async (vm, view) =>
         {
-            await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.MuteDialog.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 
             AssertOneNotice<IdentityCardView>(vm, view);
@@ -70,12 +70,12 @@ public sealed class DetailsSaveNoticeHeadlessTests
     public async Task FailedMute_LeavesTheNoticeToTheDialog_UntilItCloses(bool customer)
         => await RunAsync(customer, muted: false, async (vm, view) =>
         {
-            await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
-            await vm.Room.MuteModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.MuteDialog.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.MuteDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
             Assert.Empty(Notices(vm, view));
 
-            vm.Room.MuteModal.CloseCommand.Execute(null);
+            vm.Room.MuteDialog.CloseCommand.Execute(null);
             Pump();
 
             AssertOneNotice<IdentityCardView>(vm, view);
@@ -87,7 +87,7 @@ public sealed class DetailsSaveNoticeHeadlessTests
     public async Task FailedMuteAndPin_ShareOneNotice(bool customer)
         => await RunAsync(customer, muted: true, async (vm, view) =>
         {
-            await vm.Room.MuteModal.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.Room.MuteDialog.OpenOrUnmuteCommand.ExecuteAsync(null).ConfigureAwait(true);
             await vm.Room.RoomActions.TogglePinCommand.ExecuteAsync(null).ConfigureAwait(true);
             Pump();
 

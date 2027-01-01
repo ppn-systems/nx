@@ -36,7 +36,7 @@ public sealed class SearchFieldAlignmentHeadlessTests
     private static readonly Dictionary<string, (Func<Control> Create, int Fields)> s_views = new(StringComparer.Ordinal)
     {
         ["ConversationList"] = (static () => new ConversationListView(), 1),
-        ["ShareMessage"] = (static () => new ShareMessageModalView(), 1),
+        ["ShareMessage"] = (static () => new ShareMessageDialogView(), 1),
         ["NewDirectChat"] = (static () => new NewDirectChatDialogView(), 1),
         ["CreateGroup"] = (static () => new CreateGroupDialogView(), 1),
         ["BrowseGroups"] = (static () => new BrowseGroupsDialogView(), 1),
@@ -47,7 +47,7 @@ public sealed class SearchFieldAlignmentHeadlessTests
         ["StickerEmoji"] = (static () => new StickerEmojiFlyoutView(), 1),
         ["QuickReply"] = (static () => new QuickReplyFlyoutView(), 1),
         ["Assignee"] = (static () => new AssigneeSectionView(), 1),
-        ["AddRoomMembers"] = (static () => new AddRoomMembersModalView(), 1),
+        ["AddRoomMembers"] = (static () => new AddRoomMembersDialogView(), 1),
         ["SendContact"] = (static () => new SendContactDialogView(), 1),
         ["CustomerMerge"] = (static () => new CustomerMergeView(), 1),
         ["SearchInChat"] = (static () => new SearchInChatPaneView(), 3),

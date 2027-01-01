@@ -62,7 +62,7 @@
             </Button>
 
             <!-- Mute / Unmute -->
-            <Button Command="{Binding Room.MuteModal.OpenOrUnmuteCommand}"
+            <Button Command="{Binding Room.MuteDialog.OpenOrUnmuteCommand}"
                     MaxWidth="72"
                     HorizontalAlignment="Stretch"
                     HorizontalContentAlignment="Center"
@@ -149,7 +149,7 @@
             </Button>
 
             <!-- Add members (Group only) -->
-            <Button Command="{Binding Room.AddMembersModal.OpenCommand}"
+            <Button Command="{Binding Room.AddMembersDialog.OpenCommand}"
                     AutomationProperties.Name="{Binding L.QuickActionAddMembersLabel}"
                     IsVisible="{Binding Room.CanAddMembers}"
                     MaxWidth="72"

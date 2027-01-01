@@ -139,12 +139,12 @@ public sealed class RefusedActionTests
             _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                 async _ => (await Failing(timesOut).ConfigureAwait(true), Guid.Empty, false));
         }).ConfigureAwait(true);
-        await vm.NewDirectChatModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await vm.NewDirectChatDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        await vm.NewDirectChatModal.Colleagues.Single().AddFriendCommand.ExecuteAsync(null).ConfigureAwait(true);
+        await vm.NewDirectChatDialog.Colleagues.Single().AddFriendCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         LocalizationService loc = new();
-        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, vm.NewDirectChatModal.Notice.Text);
+        Assert.Equal(timesOut ? loc.ActionUnconfirmedNotice : loc.OmnichannelErrorNoPermission, vm.NewDirectChatDialog.Notice.Text);
         Assert.Empty(vm.Room.Relationship.Notice.Text);
     }
 
@@ -487,7 +487,7 @@ public sealed class RefusedActionTests
             DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
             _ = session.AddRoomMembersAsync(default, default!).ReturnsForAnyArgs(_ => answer);
             int added = 0;
-            AddRoomMembersModalViewModel vm = new(
+            AddRoomMembersDialogViewModel vm = new(
                 session,
                 loc,
                 static () => true,
@@ -539,7 +539,7 @@ public sealed class RefusedActionTests
             _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (RoomBoardEntryItem?)null));
             int posted = 0;
-            QuickBoardModalViewModel vm = new(
+            QuickBoardDialogViewModel vm = new(
                 session,
                 loc,
                 new FakeTimeProvider(),
@@ -636,7 +636,7 @@ public sealed class RefusedActionTests
             _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), Guid.Empty));
             FakeFilePickerService picker = new();
             picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
-            ProfileModalViewModel vm = new(loc, picker, () => session, () => account);
+            ProfileDialogViewModel vm = new(loc, picker, () => session, () => account);
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);
             if (act == Act.SaveProfile)
             {
@@ -688,7 +688,7 @@ public sealed class RefusedActionTests
             _ = session.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
             _ = session.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
             int refreshes = 0;
-            NewDirectChatModalViewModel vm = new(
+            NewDirectChatDialogViewModel vm = new(
                 session,
                 loc,
                 () => session.Account,

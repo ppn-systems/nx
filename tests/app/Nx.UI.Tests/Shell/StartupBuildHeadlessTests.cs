@@ -141,7 +141,7 @@ public sealed class StartupBuildHeadlessTests
         => RunAsync(width, (view, _) =>
         {
             ILogical[] built = [.. view.GetLogicalDescendants()];
-            Assert.Empty(built.OfType<SettingsModalView>());
+            Assert.Empty(built.OfType<SettingsDialogView>());
             Assert.Empty(built.OfType<ContactsView>());
             Assert.Empty(built.OfType<MobileMeView>());
 
@@ -155,7 +155,7 @@ public sealed class StartupBuildHeadlessTests
         {
             shell.Settings.IsOpen = true;
             HeadlessPump.Run(4);
-            SettingsModalView settings = view.GetLogicalDescendants().OfType<SettingsModalView>().Single();
+            SettingsDialogView settings = view.GetLogicalDescendants().OfType<SettingsDialogView>().Single();
             KeptPart[] sections = SectionsOf<GeneralSettingsView>(view);
             _ = Assert.Single(sections, static section => section.Child is not null);
             GeneralSettingsView general = settings.GetLogicalDescendants().OfType<GeneralSettingsView>().Single();
@@ -170,7 +170,7 @@ public sealed class StartupBuildHeadlessTests
             shell.Settings.IsOpen = true;
             shell.Settings.ActiveSection = SettingsSection.General;
             HeadlessPump.Run(4);
-            Assert.Same(settings, view.GetLogicalDescendants().OfType<SettingsModalView>().Single());
+            Assert.Same(settings, view.GetLogicalDescendants().OfType<SettingsDialogView>().Single());
             Assert.Same(general, view.GetLogicalDescendants().OfType<GeneralSettingsView>().Single());
             Assert.True(general.IsEffectivelyVisible);
         });
@@ -182,7 +182,7 @@ public sealed class StartupBuildHeadlessTests
             shell.Settings.IsOpen = true;
             HeadlessPump.Run(4);
 
-            SettingsModalView settings = view.GetLogicalDescendants().OfType<SettingsModalView>().Single();
+            SettingsDialogView settings = view.GetLogicalDescendants().OfType<SettingsDialogView>().Single();
             Assert.Empty(settings.GetLogicalDescendants().OfType<GeneralSettingsView>());
         });
 

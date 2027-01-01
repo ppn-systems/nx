@@ -190,7 +190,7 @@ public sealed class DialogConversationTests
     public Task AddMembers_AnotherRoomShown_AddsToTheRoomTheDialogWasOpenedFor()
         => RunAsync(s_groupA, async (vm, session) =>
         {
-            AddRoomMembersModalViewModel add = vm.Room.AddMembersModal;
+            AddRoomMembersDialogViewModel add = vm.Room.AddMembersDialog;
             await add.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             add.Candidates.Single().IsSelected = true;
 
@@ -209,17 +209,17 @@ public sealed class DialogConversationTests
         {
             if (reminder)
             {
-                vm.MessageComposer.QuickBoardModal.OpenReminderCommand.Execute(null);
+                vm.MessageComposer.QuickBoardDialog.OpenReminderCommand.Execute(null);
             }
             else
             {
-                vm.MessageComposer.QuickBoardModal.OpenNoteCommand.Execute(null);
+                vm.MessageComposer.QuickBoardDialog.OpenNoteCommand.Execute(null);
             }
 
-            vm.MessageComposer.QuickBoardModal.Title = "Nhắc";
+            vm.MessageComposer.QuickBoardDialog.Title = "Nhắc";
 
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
-            await vm.MessageComposer.QuickBoardModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageComposer.QuickBoardDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1).UpsertRoomBoardItemAsync(
                 Guid.Empty, s_groupA, reminder ? RoomBoardItemKind.Reminder : RoomBoardItemKind.Note, "Nhắc", string.Empty,
@@ -232,12 +232,12 @@ public sealed class DialogConversationTests
         => RunAsync(s_groupA, async (vm, session) =>
         {
             vm.MessageComposer.OpenCreatePollCommand.Execute(null);
-            vm.MessageComposer.PollModal.Question = "Giờ nào?";
-            vm.MessageComposer.PollModal.Options[0].Text = "Sáng";
-            vm.MessageComposer.PollModal.Options[1].Text = "Chiều";
+            vm.MessageComposer.PollDialog.Question = "Giờ nào?";
+            vm.MessageComposer.PollDialog.Options[0].Text = "Sáng";
+            vm.MessageComposer.PollDialog.Options[1].Text = "Chiều";
 
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
-            await vm.MessageComposer.PollModal.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
+            await vm.MessageComposer.PollDialog.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             _ = await session.Received(1).CreatePollAsync(s_groupA, Arg.Any<Guid>(), Arg.Any<NewPoll>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = await session.ReceivedWithAnyArgs(1).CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
@@ -248,7 +248,7 @@ public sealed class DialogConversationTests
     public Task Poll_ForARoomThatLeftTheList_MakesNothingAndStaysOpen()
         => RunAsync(s_groupA, async (vm, session) =>
         {
-            CreatePollModalViewModel poll = FilledPoll(vm);
+            CreatePollDialogViewModel poll = FilledPoll(vm);
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
 
@@ -273,7 +273,7 @@ public sealed class DialogConversationTests
                     : unanswered ? Task.FromException<OpStatus>(new TimeoutException())
                     : Task.FromResult(OpStatus.Conflict);
             });
-            CreatePollModalViewModel poll = FilledPoll(vm);
+            CreatePollDialogViewModel poll = FilledPoll(vm);
 
             await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -308,7 +308,7 @@ public sealed class DialogConversationTests
                 ids.Add(call.ArgAt<Guid>(1));
                 return Task.FromException<OpStatus>(new TimeoutException());
             });
-            CreatePollModalViewModel poll = FilledPoll(vm);
+            CreatePollDialogViewModel poll = FilledPoll(vm);
             await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
             switch (edited)
             {
@@ -330,8 +330,8 @@ public sealed class DialogConversationTests
     public Task Poll_AForcedDialogOverACustomerConversation_MakesNothing()
         => RunAsync(s_customerA, async (vm, session) =>
         {
-            vm.MessageComposer.PollModal.Open();
-            CreatePollModalViewModel poll = vm.MessageComposer.PollModal;
+            vm.MessageComposer.PollDialog.Open();
+            CreatePollDialogViewModel poll = vm.MessageComposer.PollDialog;
             poll.Question = "Giờ nào?";
             poll.Options[0].Text = "Sáng";
             poll.Options[1].Text = "Chiều";
@@ -341,10 +341,10 @@ public sealed class DialogConversationTests
             _ = await session.DidNotReceiveWithAnyArgs().CreatePollAsync(default, default, default!, default).ConfigureAwait(true);
         });
 
-    private static CreatePollModalViewModel FilledPoll(WorkspaceViewModel vm)
+    private static CreatePollDialogViewModel FilledPoll(WorkspaceViewModel vm)
     {
         vm.MessageComposer.OpenCreatePollCommand.Execute(null);
-        CreatePollModalViewModel poll = vm.MessageComposer.PollModal;
+        CreatePollDialogViewModel poll = vm.MessageComposer.PollDialog;
         poll.Question = "Giờ nào?";
         poll.Options[0].Text = "Sáng";
         poll.Options[1].Text = "Chiều";
@@ -356,8 +356,8 @@ public sealed class DialogConversationTests
         => RunAsync(s_customerA, async (vm, session) =>
         {
             vm.MessageComposer.SetInternalNoteModeCommand.Execute(null);
-            await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactModal.Candidates.Single();
+            await vm.MessageComposer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactDialog.Candidates.Single();
 
             await vm.SelectRoomAsync(s_customerB).ConfigureAwait(true);
             await card.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -369,8 +369,8 @@ public sealed class DialogConversationTests
     public Task ContactCard_AnotherRoomShown_IsSentToTheRoomTheDialogWasOpenedFor()
         => RunAsync(s_groupA, async (vm, session) =>
         {
-            await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactModal.Candidates.Single();
+            await vm.MessageComposer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactDialog.Candidates.Single();
 
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             await card.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -462,8 +462,8 @@ public sealed class DialogConversationTests
     public Task ContactCard_ForARoomThatLeftTheList_SendsNothingAndSaysSo()
         => RunAsync(s_groupA, async (vm, session) =>
         {
-            await vm.MessageComposer.SendContactModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactModal.Candidates.Single();
+            await vm.MessageComposer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+            DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactDialog.Candidates.Single();
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
 

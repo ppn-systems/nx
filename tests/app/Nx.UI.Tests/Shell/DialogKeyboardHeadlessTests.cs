@@ -62,25 +62,25 @@ public sealed class DialogKeyboardHeadlessTests
         Dialog("settings", (s, v) => s.Shell.Settings.IsOpen = v, s => s.Shell.Settings.IsOpen),
         Dialog(
             "share",
-            (s, v) => s.Vm.MessageTimeline.ShareModal.IsOpen = v,
-            s => s.Vm.MessageTimeline.ShareModal.IsOpen,
-            s => s.Vm.MessageTimeline.ShareModal.ConfirmShareCommand),
-        Dialog("add members", (s, v) => s.Vm.Room.AddMembersModal.IsOpen = v, s => s.Vm.Room.AddMembersModal.IsOpen),
+            (s, v) => s.Vm.MessageTimeline.ShareDialog.IsOpen = v,
+            s => s.Vm.MessageTimeline.ShareDialog.IsOpen,
+            s => s.Vm.MessageTimeline.ShareDialog.ConfirmShareCommand),
+        Dialog("add members", (s, v) => s.Vm.Room.AddMembersDialog.IsOpen = v, s => s.Vm.Room.AddMembersDialog.IsOpen),
         Dialog(
             "friend request",
-            (s, v) => s.Vm.CustomerInfo.ChannelFriendRequestModal.IsOpen = v,
-            s => s.Vm.CustomerInfo.ChannelFriendRequestModal.IsOpen,
-            s => s.Vm.CustomerInfo.ChannelFriendRequestModal.FindCommand,
-            s => s.Vm.CustomerInfo.ChannelFriendRequestModal.SendCommand),
+            (s, v) => s.Vm.CustomerInfo.ChannelFriendRequestDialog.IsOpen = v,
+            s => s.Vm.CustomerInfo.ChannelFriendRequestDialog.IsOpen,
+            s => s.Vm.CustomerInfo.ChannelFriendRequestDialog.FindCommand,
+            s => s.Vm.CustomerInfo.ChannelFriendRequestDialog.SendCommand),
         Dialog("customer export", (s, v) => s.Vm.CustomerInfo.Export.IsOpen = v, s => s.Vm.CustomerInfo.Export.IsOpen),
         Dialog("notify level", (s, v) => s.Vm.Room.RoomActions.NotifyLevel.IsOpen = v, s => s.Vm.Room.RoomActions.NotifyLevel.IsOpen),
         Dialog(
             "edit room",
-            (s, v) => s.Vm.Room.EditRoomProfileModal.IsOpen = v,
-            s => s.Vm.Room.EditRoomProfileModal.IsOpen,
-            s => s.Vm.Room.EditRoomProfileModal.SaveCommand),
+            (s, v) => s.Vm.Room.EditRoomProfileDialog.IsOpen = v,
+            s => s.Vm.Room.EditRoomProfileDialog.IsOpen,
+            s => s.Vm.Room.EditRoomProfileDialog.SaveCommand),
         Dialog("disappearing", (s, v) => s.Vm.Room.RoomActions.Disappearing.IsOpen = v, s => s.Vm.Room.RoomActions.Disappearing.IsOpen),
-        Dialog("mute", (s, v) => s.Vm.Room.MuteModal.IsOpen = v, s => s.Vm.Room.MuteModal.IsOpen),
+        Dialog("mute", (s, v) => s.Vm.Room.MuteDialog.IsOpen = v, s => s.Vm.Room.MuteDialog.IsOpen),
         Dialog("danger confirmation", (s, v) => s.Vm.Room.RoomActions.Confirmation.IsOpen = v, s => s.Vm.Room.RoomActions.Confirmation.IsOpen),
         Dialog(
             "profile",
@@ -93,28 +93,28 @@ public sealed class DialogKeyboardHeadlessTests
             s => s.Vm.MessageTimeline.ActionSheet.IsOpen),
         Dialog(
             "poll",
-            (s, v) => s.Vm.MessageComposer.PollModal.IsOpen = v,
-            s => s.Vm.MessageComposer.PollModal.IsOpen,
-            s => s.Vm.MessageComposer.PollModal.ConfirmCreateCommand),
+            (s, v) => s.Vm.MessageComposer.PollDialog.IsOpen = v,
+            s => s.Vm.MessageComposer.PollDialog.IsOpen,
+            s => s.Vm.MessageComposer.PollDialog.ConfirmCreateCommand),
         Dialog(
             "reminder",
-            (s, v) => s.Vm.MessageComposer.QuickBoardModal.IsOpen = v,
-            s => s.Vm.MessageComposer.QuickBoardModal.IsOpen,
-            s => s.Vm.MessageComposer.QuickBoardModal.ConfirmCommand),
-        Dialog("new direct chat", (s, v) => s.Vm.NewDirectChatModal.IsOpen = v, s => s.Vm.NewDirectChatModal.IsOpen),
+            (s, v) => s.Vm.MessageComposer.QuickBoardDialog.IsOpen = v,
+            s => s.Vm.MessageComposer.QuickBoardDialog.IsOpen,
+            s => s.Vm.MessageComposer.QuickBoardDialog.ConfirmCommand),
+        Dialog("new direct chat", (s, v) => s.Vm.NewDirectChatDialog.IsOpen = v, s => s.Vm.NewDirectChatDialog.IsOpen),
         Dialog(
             "create group",
-            (s, v) => s.Vm.CreateGroupModal.IsOpen = v,
-            s => s.Vm.CreateGroupModal.IsOpen,
-            s => s.Vm.CreateGroupModal.ConfirmCommand),
+            (s, v) => s.Vm.CreateGroupDialog.IsOpen = v,
+            s => s.Vm.CreateGroupDialog.IsOpen,
+            s => s.Vm.CreateGroupDialog.ConfirmCommand),
         Dialog("poll voters", (s, v) => s.Vm.MessageTimeline.PollVoters.IsOpen = v, s => s.Vm.MessageTimeline.PollVoters.IsOpen),
         Dialog("message details", (s, v) => s.Vm.MessageTimeline.MessageDetails.IsOpen = v, s => s.Vm.MessageTimeline.MessageDetails.IsOpen),
-        Dialog("browse groups", (s, v) => s.Vm.BrowseGroupsModal.IsOpen = v, s => s.Vm.BrowseGroupsModal.IsOpen),
-        Dialog("send contact", (s, v) => s.Vm.MessageComposer.SendContactModal.IsOpen = v, s => s.Vm.MessageComposer.SendContactModal.IsOpen),
+        Dialog("browse groups", (s, v) => s.Vm.BrowseGroupsDialog.IsOpen = v, s => s.Vm.BrowseGroupsDialog.IsOpen),
+        Dialog("send contact", (s, v) => s.Vm.MessageComposer.SendContactDialog.IsOpen = v, s => s.Vm.MessageComposer.SendContactDialog.IsOpen),
         Dialog(
             "labels",
-            (s, v) => s.Vm.ConversationList.ActiveLabels.IsModalOpen = v,
-            s => s.Vm.ConversationList.ActiveLabels.IsModalOpen,
+            (s, v) => s.Vm.ConversationList.ActiveLabels.IsDialogOpen = v,
+            s => s.Vm.ConversationList.ActiveLabels.IsDialogOpen,
             s => s.Vm.ConversationList.ActiveLabels.SaveLabelCommand),
         Dialog("edit message", (s, v) => s.Vm.MessageTimeline.MessageActions.IsEditOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsEditOpen),
         Dialog("recall", (s, v) => s.Vm.MessageTimeline.MessageActions.IsRecallOpen = v, s => s.Vm.MessageTimeline.MessageActions.IsRecallOpen),
@@ -283,14 +283,14 @@ public sealed class DialogKeyboardHeadlessTests
             scene.Pump();
             Control locked = scene.OpenRoot("lock");
 
-            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Vm.Room.MuteDialog.IsOpen = true;
             scene.Pump();
 
             Control mute = scene.OpenRoots().Single(root => !ReferenceEquals(root, locked));
             Assert.True(scene.FocusIsIn(locked));
             Assert.False(mute.Focus());
             scene.Press(Key.Escape, PhysicalKey.Escape);
-            Assert.True(scene.Vm.Room.MuteModal.IsOpen);
+            Assert.True(scene.Vm.Room.MuteDialog.IsOpen);
         });
 
     [Fact]
@@ -340,8 +340,8 @@ public sealed class DialogKeyboardHeadlessTests
     public Task Enter_InASingleLineInput_Confirms_OnlyWhenItCanRun_AndNotInAMultiLineInput()
         => RunAsync(scene =>
         {
-            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
-            CreatePollModalViewModel poll = scene.Vm.MessageComposer.PollModal;
+            QuickBoardDialogViewModel reminder = scene.Vm.MessageComposer.QuickBoardDialog;
+            CreatePollDialogViewModel poll = scene.Vm.MessageComposer.PollDialog;
 
             _ = scene.FocusComposer();
             poll.Open();
@@ -384,7 +384,7 @@ public sealed class DialogKeyboardHeadlessTests
             _ = scene.FocusComposer();
             int entries = scene.Vm.MessageTimeline.TimelineEntries.Count;
 
-            ShareMessageModalViewModel share = scene.Vm.MessageTimeline.ShareModal;
+            ShareMessageDialogViewModel share = scene.Vm.MessageTimeline.ShareDialog;
             scene.Vm.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Last().ShareCommand.Execute(null);
             scene.Pump();
             share.FilteredTargets[0].IsSelected = true;
@@ -395,7 +395,7 @@ public sealed class DialogKeyboardHeadlessTests
             EnterIn(scene, "share", share.L.ShareDescriptionPlaceholder);
             Assert.False(share.IsOpen);
 
-            CreateGroupModalViewModel group = scene.Vm.CreateGroupModal;
+            CreateGroupDialogViewModel group = scene.Vm.CreateGroupDialog;
             group.OpenCommand.Execute(null);
             scene.Pump();
             group.Name = "Group";
@@ -411,7 +411,7 @@ public sealed class DialogKeyboardHeadlessTests
             EnterIn(scene, "create group", group.L.ChannelNamePlaceholder);
             Assert.False(group.IsOpen);
 
-            AddRoomMembersModalViewModel add = scene.Vm.Room.AddMembersModal;
+            AddRoomMembersDialogViewModel add = scene.Vm.Room.AddMembersDialog;
             scene.Vm.ConversationList.SelectedConversation = scene.Vm.ConversationList.Conversations
                 .First(static room => room.Kind is ConversationKind.PublicChannel or ConversationKind.PrivateChannel);
             scene.Pump();
@@ -423,7 +423,7 @@ public sealed class DialogKeyboardHeadlessTests
             Assert.True(add.IsOpen);
             add.CloseCommand.Execute(null);
 
-            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            QuickBoardDialogViewModel reminder = scene.Vm.MessageComposer.QuickBoardDialog;
             reminder.OpenReminderCommand.Execute(null);
             scene.Pump();
             reminder.Title = "Title";
@@ -435,22 +435,22 @@ public sealed class DialogKeyboardHeadlessTests
             entries = scene.Vm.MessageTimeline.TimelineEntries.Count;
 
             // These have no confirm at all.
-            scene.Vm.BrowseGroupsModal.IsOpen = true;
+            scene.Vm.BrowseGroupsDialog.IsOpen = true;
             scene.Pump();
-            EnterIn(scene, "browse groups", scene.Vm.BrowseGroupsModal.L.BrowseGroupsSearchPlaceholder);
-            Assert.True(scene.Vm.BrowseGroupsModal.IsOpen);
-            scene.Vm.BrowseGroupsModal.IsOpen = false;
+            EnterIn(scene, "browse groups", scene.Vm.BrowseGroupsDialog.L.BrowseGroupsSearchPlaceholder);
+            Assert.True(scene.Vm.BrowseGroupsDialog.IsOpen);
+            scene.Vm.BrowseGroupsDialog.IsOpen = false;
 
-            scene.Vm.NewDirectChatModal.IsOpen = true;
+            scene.Vm.NewDirectChatDialog.IsOpen = true;
             scene.Pump();
-            EnterIn(scene, "new direct chat", scene.Vm.NewDirectChatModal.L.NewDirectChatSearchPlaceholder);
-            Assert.True(scene.Vm.NewDirectChatModal.IsOpen);
-            scene.Vm.NewDirectChatModal.IsOpen = false;
+            EnterIn(scene, "new direct chat", scene.Vm.NewDirectChatDialog.L.NewDirectChatSearchPlaceholder);
+            Assert.True(scene.Vm.NewDirectChatDialog.IsOpen);
+            scene.Vm.NewDirectChatDialog.IsOpen = false;
 
-            scene.Vm.MessageComposer.SendContactModal.IsOpen = true;
+            scene.Vm.MessageComposer.SendContactDialog.IsOpen = true;
             scene.Pump();
             EnterIn(scene, "send contact", scene.Vm.L.MemberSearchPlaceholder);
-            Assert.True(scene.Vm.MessageComposer.SendContactModal.IsOpen);
+            Assert.True(scene.Vm.MessageComposer.SendContactDialog.IsOpen);
             Assert.Equal(entries, scene.Vm.MessageTimeline.TimelineEntries.Count);
         });
 
@@ -466,7 +466,7 @@ public sealed class DialogKeyboardHeadlessTests
     public Task APointerOnBlankSpaceOfADialog_LeavesTheFocusInItsInput(bool touch, bool onHeading, bool composing)
         => RunAsync(scene =>
         {
-            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            QuickBoardDialogViewModel reminder = scene.Vm.MessageComposer.QuickBoardDialog;
             reminder.OpenNoteCommand.Execute(null);
             scene.Pump();
             Border root = Assert.IsType<Border>(scene.OpenRoot("note"));
@@ -478,7 +478,7 @@ public sealed class DialogKeyboardHeadlessTests
             scene.Pump();
 
             Control target = onHeading
-                ? root.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == reminder.ModalTitle)
+                ? root.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Text == reminder.DialogTitle)
                 : root.Child!;
             Point at = target.TranslatePoint(new Point(4, 4), scene.Window)!.Value;
             scene.Click(at, touch);
@@ -506,7 +506,7 @@ public sealed class DialogKeyboardHeadlessTests
     public Task Enter_OnAFocusedButton_PressesThatButton()
         => RunAsync(scene =>
         {
-            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            QuickBoardDialogViewModel reminder = scene.Vm.MessageComposer.QuickBoardDialog;
             reminder.OpenNoteCommand.Execute(null);
             scene.Pump();
             reminder.Title = "Title";
@@ -523,7 +523,7 @@ public sealed class DialogKeyboardHeadlessTests
     public Task Escape_AndEnter_WaitForTheInputMethod()
         => RunAsync(scene =>
         {
-            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            QuickBoardDialogViewModel reminder = scene.Vm.MessageComposer.QuickBoardDialog;
             reminder.OpenNoteCommand.Execute(null);
             scene.Pump();
             reminder.Title = "Title";
@@ -550,7 +550,7 @@ public sealed class DialogKeyboardHeadlessTests
             composer.FindDescendantOfType<TextPresenter>()!.PreeditText = "chào";
             scene.Pump();
 
-            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Vm.Room.MuteDialog.IsOpen = true;
             scene.Pump();
 
             Assert.Equal("xin chào", scene.Vm.MessageComposer.ComposerText);
@@ -561,7 +561,7 @@ public sealed class DialogKeyboardHeadlessTests
     public Task Tab_GoesRound_InBothDirections()
         => RunAsync(scene =>
         {
-            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Vm.Room.MuteDialog.IsOpen = true;
             scene.Pump();
             Button[] buttons = [.. scene.OpenRoot("mute").GetVisualDescendants().OfType<Button>().Where(static b => b.IsEffectivelyVisible)];
 
@@ -580,7 +580,7 @@ public sealed class DialogKeyboardHeadlessTests
     public Task Escape_ClosesTheDropDown_TheDatePicker_AndTheFlyout_BeforeTheDialog()
         => RunAsync(scene =>
         {
-            CreatePollModalViewModel poll = scene.Vm.MessageComposer.PollModal;
+            CreatePollDialogViewModel poll = scene.Vm.MessageComposer.PollDialog;
             poll.Open();
             scene.Pump();
             ComboBox end = scene.OpenRoot("poll").GetVisualDescendants().OfType<ComboBox>().Single();
@@ -592,7 +592,7 @@ public sealed class DialogKeyboardHeadlessTests
             scene.Press(Key.Escape, PhysicalKey.Escape);
             Assert.False(poll.IsOpen);
 
-            QuickBoardModalViewModel reminder = scene.Vm.MessageComposer.QuickBoardModal;
+            QuickBoardDialogViewModel reminder = scene.Vm.MessageComposer.QuickBoardDialog;
             reminder.OpenReminderCommand.Execute(null);
             scene.Pump();
             Control root = scene.OpenRoot("reminder");
@@ -616,7 +616,7 @@ public sealed class DialogKeyboardHeadlessTests
             scene.Press(Key.Escape, PhysicalKey.Escape);
             Assert.False(reminder.IsOpen);
 
-            ShareMessageModalViewModel share = scene.Vm.MessageTimeline.ShareModal;
+            ShareMessageDialogViewModel share = scene.Vm.MessageTimeline.ShareDialog;
             share.IsOpen = true;
             scene.Pump();
             Control shareRoot = scene.OpenRoot("share");
@@ -655,8 +655,8 @@ public sealed class DialogKeyboardHeadlessTests
 
             scene.Pump();
             Control[] open = scene.OpenRoots();
-            Control profile = open.Single(static r => r.FindLogicalAncestorOfType<ProfileModalView>() is not null);
-            Control settings = open.Single(static r => r.FindLogicalAncestorOfType<SettingsModalView>() is not null);
+            Control profile = open.Single(static r => r.FindLogicalAncestorOfType<ProfileDialogView>() is not null);
+            Control settings = open.Single(static r => r.FindLogicalAncestorOfType<SettingsDialogView>() is not null);
             Assert.True(scene.FocusIsIn(settings));
             Assert.False(profile.Focus());
 
@@ -717,7 +717,7 @@ public sealed class DialogKeyboardHeadlessTests
             TextBox composer = scene.FocusComposer();
             scene.Vm.MessageComposer.ComposerText = Draft;
             int entries = scene.Vm.MessageTimeline.TimelineEntries.Count;
-            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Vm.Room.MuteDialog.IsOpen = true;
             scene.Pump();
             Control root = scene.OpenRoot("mute");
 
@@ -730,7 +730,7 @@ public sealed class DialogKeyboardHeadlessTests
 
             _ = scene.Window.FocusManager!.Focus(null);
             scene.Press(Key.Escape, PhysicalKey.Escape);
-            Assert.False(scene.Vm.Room.MuteModal.IsOpen);
+            Assert.False(scene.Vm.Room.MuteDialog.IsOpen);
         });
 
     [Fact]
@@ -739,7 +739,7 @@ public sealed class DialogKeyboardHeadlessTests
         {
             scene.Clipboard.ClipboardMediaFiles.Add(new() { FileName = "a.png", ContentType = "image/png", Data = [1, 2, 3] });
             _ = scene.FocusComposer();
-            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Vm.Room.MuteDialog.IsOpen = true;
             scene.Pump();
             Control root = scene.OpenRoot("mute");
 
@@ -809,7 +809,7 @@ public sealed class DialogKeyboardHeadlessTests
             DialogBehavior.KeepsSoftKeyboardClosed = true;
             try
             {
-                scene.Vm.MessageComposer.QuickBoardModal.OpenNoteCommand.Execute(null);
+                scene.Vm.MessageComposer.QuickBoardDialog.OpenNoteCommand.Execute(null);
                 scene.Pump();
                 Assert.Same(scene.OpenRoot("note"), scene.Focused);
             }
@@ -825,7 +825,7 @@ public sealed class DialogKeyboardHeadlessTests
         {
             scene.Shell.Settings.LockOnIdle = true;
             _ = scene.FocusComposer();
-            scene.Vm.Room.MuteModal.IsOpen = true;
+            scene.Vm.Room.MuteDialog.IsOpen = true;
             scene.Pump();
             _ = scene.Shell.EvaluateIdleLock();
 

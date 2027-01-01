@@ -31,7 +31,7 @@ namespace Nx.UI.Tests.Rooms.Details;
 public sealed class ProfileAndRoomDetailsTests
 {
     [Fact]
-    public async Task ProfileModalViewModel_UpdatesOwnProfileAndUploadsImages()
+    public async Task ProfileDialogViewModel_UpdatesOwnProfileAndUploadsImages()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
         LocalizationService loc = new();
@@ -49,7 +49,7 @@ public sealed class ProfileAndRoomDetailsTests
             });
 
             MemberProfileModel? lastUpdated = null;
-            ProfileModalViewModel vm = new(
+            ProfileDialogViewModel vm = new(
                 loc,
                 picker,
                 () => session,
@@ -88,7 +88,7 @@ public sealed class ProfileAndRoomDetailsTests
     }
 
     [Fact]
-    public async Task CreateGroupModal_CreatesInviteOnlyGroupWithoutHashPrefix_AndAddsSelectedMembers()
+    public async Task CreateGroupDialog_CreatesInviteOnlyGroupWithoutHashPrefix_AndAddsSelectedMembers()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 9, 0, 0, TimeSpan.Zero));
         LocalizationService loc = new();
@@ -101,16 +101,16 @@ public sealed class ProfileAndRoomDetailsTests
                 await vm.InitializeAsync().ConfigureAwait(true);
                 Assert.False(vm.Room.ActiveRoomTitle.StartsWith('#'));
 
-                await vm.CreateGroupModal.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
-                Assert.True(vm.CreateGroupModal.IsOpen);
-                Assert.NotEmpty(vm.CreateGroupModal.Candidates);
+                await vm.CreateGroupDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
+                Assert.True(vm.CreateGroupDialog.IsOpen);
+                Assert.NotEmpty(vm.CreateGroupDialog.Candidates);
 
-                vm.CreateGroupModal.Candidates[0].IsSelected = true;
-                vm.CreateGroupModal.Name = "Nhóm Dự án mới";
-                vm.CreateGroupModal.Topic = "Triển khai Q1";
-                await vm.CreateGroupModal.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
+                vm.CreateGroupDialog.Candidates[0].IsSelected = true;
+                vm.CreateGroupDialog.Name = "Nhóm Dự án mới";
+                vm.CreateGroupDialog.Topic = "Triển khai Q1";
+                await vm.CreateGroupDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-                Assert.False(vm.CreateGroupModal.IsOpen);
+                Assert.False(vm.CreateGroupDialog.IsOpen);
                 Assert.Equal("Nhóm Dự án mới", vm.Room.ActiveRoomTitle);
                 Assert.Contains(vm.ConversationList.Conversations, c => c.Title == "Nhóm Dự án mới" && c.Kind == ConversationKind.PrivateChannel);
                 Assert.True(vm.Room.RoomMembers.Entries.Count >= 2);
