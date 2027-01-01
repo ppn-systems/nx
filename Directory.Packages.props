@@ -6,17 +6,17 @@
 
     <!-- Nalix -->
     <ItemGroup>
-        <PackageVersion Include="Nalix.Abstractions" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Codec" Version="14.4.7" />
+        <PackageVersion Include="Nalix.Abstractions" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Codec" Version="14.4.8" />
         <!-- The client's local store (scopes/<account>/store-1). The number is the file format: a later package that cannot
              read it needs the next number (ClientStoragePaths.StoreFolderName). -->
-        <PackageVersion Include="Nalix.Database" Version="14.4.12" />
-        <PackageVersion Include="Nalix.Environment" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Framework" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Hosting" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Network" Version="14.4.7" />
-        <PackageVersion Include="Nalix.Runtime" Version="14.4.7" />
-        <PackageVersion Include="Nalix.SDK" Version="14.4.7" />
+        <PackageVersion Include="Nalix.Database" Version="14.4.13" />
+        <PackageVersion Include="Nalix.Environment" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Framework" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Hosting" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Network" Version="14.4.8" />
+        <PackageVersion Include="Nalix.Runtime" Version="14.4.8" />
+        <PackageVersion Include="Nalix.SDK" Version="14.4.8" />
     </ItemGroup>
 
     <!-- Microsoft Extensions & Data -->
