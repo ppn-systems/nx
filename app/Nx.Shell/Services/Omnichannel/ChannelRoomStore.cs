@@ -378,6 +378,16 @@ internal sealed class ChannelRoomStore
         }
     }
 
+    /// <summary>The server refused because the account cannot send: the room keeps that, and the listeners are told.</summary>
+    internal async Task MarkSendUnavailableAsync(Guid roomId, CancellationToken ct)
+    {
+        await this.UpdateAsync(roomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
+        if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        {
+            this.RaiseRoomChanged(room);
+        }
+    }
+
     /// <summary>The reply deadline the room shows now; a send keeps it to say which deadline a refusal was decided for.</summary>
     internal DateTimeOffset? ReplyDeadlineOf(Guid roomId)
         => _rooms.TryGetValue(roomId, out ConversationRoomItem? room) ? room.ReplyDeadlineUtc : null;
