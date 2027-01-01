@@ -178,7 +178,8 @@ public sealed partial class DiskLocalWorkspaceStore : ILocalWorkspaceStore
             }, CancellationToken.None);
             await _queue.CompleteAsync().ConfigureAwait(false);
             await last.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            await this.Trimming.ConfigureAwait(false);
+            // A trim that failed has nothing to tell the one who closes: the engine is closed all the same.
+            await this.Trimming.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             _trimStop.Dispose();
             _source?.Dispose();
             _source = null;

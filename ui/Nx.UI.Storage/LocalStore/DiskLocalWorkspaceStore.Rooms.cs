@@ -47,6 +47,9 @@ public sealed partial class DiskLocalWorkspaceStore
         }, ct);
     }
 
+    /// <summary>Tests only: told of each stored room that is decoded.</summary>
+    internal Action? RoomDecoded { get; set; }
+
     // Newest activity first.
     private List<ConversationRoomItem> ReadRooms()
     {
@@ -55,7 +58,7 @@ public sealed partial class DiskLocalWorkspaceStore
             List<ConversationRoomItem> read = [];
             foreach (RoomRow row in s.Scan<RoomRow>())
             {
-                if (Parse(row) is { } room)
+                if (this.Parse(row) is { } room)
                 {
                     read.Add(room);
                 }
@@ -90,17 +93,20 @@ public sealed partial class DiskLocalWorkspaceStore
     // Writes the stored room again under the preview rule, after a message of the room was written or removed.
     private void ScrubRoom(StoreWrite w, Guid roomId)
     {
-        if (ReadRoom(w, roomId) is { } room && StoredRoomPreview.Applies(room))
+        if (this.ReadRoom(w, roomId) is { } room && StoredRoomPreview.Applies(room))
         {
             this.PutRoom(w, room);
         }
     }
 
-    private static ConversationRoomItem? Parse(in RoomRow row)
-        => JsonSerializer.Deserialize(row.Payload, LocalStoreJsonContext.Default.ConversationRoomItem);
+    private ConversationRoomItem? Parse(in RoomRow row)
+    {
+        this.RoomDecoded?.Invoke();
+        return JsonSerializer.Deserialize(row.Payload, LocalStoreJsonContext.Default.ConversationRoomItem);
+    }
 
-    private static ConversationRoomItem? ReadRoom(StoreWrite w, Guid roomId)
-        => w.Table<RoomRow>().TryFindByKey(roomId, out RoomRow row) ? Parse(row) : null;
+    private ConversationRoomItem? ReadRoom(StoreWrite w, Guid roomId)
+        => w.Table<RoomRow>().TryFindByKey(roomId, out RoomRow row) ? this.Parse(row) : null;
 
     private ConversationRoomItem Sanitize(StoreWrite w, ConversationRoomItem room)
     {
@@ -156,7 +162,7 @@ public sealed partial class DiskLocalWorkspaceStore
                 foreach (RoomRow row in w.Table<RoomRow>().Scan())
                 {
                     existing.Add(row.Id);
-                    if (Parse(row) is { IsStranger: true })
+                    if (this.Parse(row) is { IsStranger: true })
                     {
                         _ = strangers.Add(row.Id);
                     }
@@ -215,7 +221,7 @@ public sealed partial class DiskLocalWorkspaceStore
             this.Write(w =>
             {
                 // A room as the server gives it does not say who is a stranger: the flag the store has stays.
-                bool keeps = !room.IsStranger && ReadRoom(w, room.RoomId) is { IsStranger: true };
+                bool keeps = !room.IsStranger && this.ReadRoom(w, room.RoomId) is { IsStranger: true };
                 this.PutRoom(w, keeps ? room with { IsStranger = true } : room);
             });
             return Task.CompletedTask;

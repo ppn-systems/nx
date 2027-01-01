@@ -209,6 +209,25 @@ public sealed class LocalStoreTrimTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ATrimThatFails_DoesNotKeepTheStoreOpen()
+    {
+        Guid room = await this.SeedRoomAsync(1500).ConfigureAwait(true);
+        DiskLocalWorkspaceStore store = await this.OpenAsync().ConfigureAwait(true);
+        store.TrimBatchDone = static _ => throw new NotSupportedException("Invented failure.");
+
+        _time.Advance(DiskLocalWorkspaceStore.TrimDelay);
+        _ = await Assert.ThrowsAsync<NotSupportedException>(() => store.Trimming.WaitAsync(s_patience)).ConfigureAwait(true);
+        await store.DisposeAsync().AsTask().WaitAsync(s_patience).ConfigureAwait(true);
+
+        // The folder opens again: the engine let go of it.
+        DiskLocalWorkspaceStore next = await this.OpenAsync().ConfigureAwait(true);
+        await using (next.ConfigureAwait(true))
+        {
+            Assert.NotEmpty(await next.GetRoomSeqsAsync(room).ConfigureAwait(true));
+        }
+    }
+
+    [Fact]
     public async Task DisposeDuringATrim_ReturnsAfterTheBatchAtWork_AndTheNextOpenFinishes()
     {
         Guid room = await this.SeedRoomAsync(1500).ConfigureAwait(true);

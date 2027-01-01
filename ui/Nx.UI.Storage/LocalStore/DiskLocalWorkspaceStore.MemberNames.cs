@@ -60,7 +60,7 @@ public sealed partial class DiskLocalWorkspaceStore
                     }
                 }
 
-                if (erased.Count > 0 && (ScrubNames(w, erased) || newlyErased))
+                if (erased.Count > 0 && (this.ScrubNames(w, erased) || newlyErased))
                 {
                     w.NoteErasure();
                 }
@@ -70,7 +70,7 @@ public sealed partial class DiskLocalWorkspaceStore
     }
 
     // Every other stored place that holds a member's name, in the transaction that records the erasure.
-    private static bool ScrubNames(StoreWrite w, HashSet<Guid> erased)
+    private bool ScrubNames(StoreWrite w, HashSet<Guid> erased)
     {
         List<MemberListRow> members = [];
         foreach (MemberListRow row in w.Table<MemberListRow>().Scan())
@@ -103,7 +103,7 @@ public sealed partial class DiskLocalWorkspaceStore
         List<RoomRow> rooms = [];
         foreach (RoomRow row in w.Table<RoomRow>().Scan())
         {
-            if (Parse(row) is not { } room)
+            if (this.Parse(row) is not { } room)
             {
                 continue;
             }
