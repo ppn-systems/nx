@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -14,7 +13,7 @@ namespace Nx.Application.Tests.Internal;
 /// A caller who stops waiting the moment the store has taken the write. Every port bound to it refuses a cancelled token,
 /// as a database or a socket would, so a step that still carries the caller's token does not happen.
 /// </summary>
-internal sealed class LeavingCaller : IDisposable
+public sealed class LeavingCaller : IDisposable
 {
     private readonly CancellationTokenSource _source = new();
     private readonly List<string> _reached = [];
@@ -43,7 +42,6 @@ internal sealed class LeavingCaller : IDisposable
     public void Dispose() => _source.Dispose();
 
     /// <summary>The proxy behind <see cref="Bind{T}"/>.</summary>
-    [SuppressMessage("Performance", "CA1812:Avoid uninstantiated internal classes", Justification = "DispatchProxy creates it.")]
     public class BoundPort : DispatchProxy
     {
         internal LeavingCaller Caller { get; set; } = null!;
