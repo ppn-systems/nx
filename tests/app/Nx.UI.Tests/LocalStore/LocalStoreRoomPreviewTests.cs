@@ -65,7 +65,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     public async Task LoadRooms_WithoutAServer_ShowsNoTextOfAWithdrawnMessage(string what, bool listWrittenAfter)
     {
         ArgumentNullException.ThrowIfNull(what);
-        DiskLocalWorkspaceStore store = this.OpenInMemory();
+        LocalWorkspaceStore store = this.OpenInMemory();
         await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
         if (!what.EndsWith("never opened", StringComparison.Ordinal))
         {
@@ -102,7 +102,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     [Fact]
     public async Task LoadRooms_AfterTheMessageExpired_HasDroppedItsPreview()
     {
-        DiskLocalWorkspaceStore store = this.OpenInMemory();
+        LocalWorkspaceStore store = this.OpenInMemory();
         await store.ReplaceRoomListAsync([Room() with { LastMessageExpiresAtUtc = s_t0.AddMinutes(1) }]).ConfigureAwait(true);
         Assert.Equal(Secret, Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessagePreview);
 
@@ -116,7 +116,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
     [Fact]
     public async Task LoadRooms_WhenTheStoredMessageStillSaysWhatTheRowSays_KeepsThePreview()
     {
-        DiskLocalWorkspaceStore store = this.OpenInMemory();
+        LocalWorkspaceStore store = this.OpenInMemory();
         await store.ReplaceRoomListAsync([Room()]).ConfigureAwait(true);
 
         // Listed after its edit, then synced with a reaction; and an older message of the room removed.
@@ -128,7 +128,7 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
         Assert.Equal(Secret, Assert.Single(await store.LoadRoomsAsync().ConfigureAwait(true)).LastMessagePreview);
     }
 
-    private static async Task AssertNotStoredAsync(DiskLocalWorkspaceStore store)
+    private static async Task AssertNotStoredAsync(LocalWorkspaceStore store)
     {
         RoomRow row = Assert.Single(await StoreProbe.RowsAsync<RoomRow>(store).ConfigureAwait(true));
         string payload = System.Text.Encoding.UTF8.GetString(row.Payload);
@@ -137,9 +137,9 @@ public sealed class LocalStoreRoomPreviewTests : IAsyncLifetime
         Assert.DoesNotContain(Secret, System.Text.RegularExpressions.Regex.Unescape(payload), StringComparison.Ordinal);
     }
 
-    private DiskLocalWorkspaceStore OpenInMemory()
+    private LocalWorkspaceStore OpenInMemory()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey, _time);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey, _time);
         _stores.Add(store);
         return store;
     }

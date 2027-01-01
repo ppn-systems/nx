@@ -50,7 +50,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task SentMessage_Draft_AndKeptMessage_AreStoredWithoutTheQuotedName()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = new([], store: store);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         _ = h.Socket.Messages.SendMessageAsync(default, default, default!, default, default, default, default, default)
@@ -137,7 +137,7 @@ public sealed class MemberNameErasureTests
     [Fact]
     public async Task Lookups_OfAnAppStartedAgainEachTime_ReachEveryMember()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         Guid[] ids = [.. Enumerable.Range(1, 40).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000002{i:x2}"))];
         await store.SaveMemberNamesAsync([.. ids.Select(static id => new MemberNameEntry(id, "Ten", false))]).ConfigureAwait(true);
         ISocketSession socket = Substitute.For<ISocketSession>();
@@ -284,7 +284,7 @@ public sealed class MemberNameErasureTests
     public async Task Disk_SavingAnErasure_TakesTheNameOutOfEveryStoredRow()
     {
         string dir = Path.Combine(Path.GetTempPath(), "nx-er-" + Guid.NewGuid().ToString("N"));
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", Path.Combine(dir, "store-1"), TimeProvider.System).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync("0123456789abcdef", Path.Combine(dir, "store-1"), TimeProvider.System).ConfigureAwait(true);
         try
         {
             await using ConfiguredAsyncDisposable scope = store.ConfigureAwait(true);

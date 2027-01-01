@@ -9,6 +9,6 @@ namespace Nx.UI.Tests.Fixtures;
 /// <summary>The local store of a test that needs no disk: the app's own store, opened in memory.</summary>
 internal static class MemoryStore
 {
-    public static DiskLocalWorkspaceStore Open(string scopeKey = "0000000000000000", TimeProvider? time = null)
-        => DiskLocalWorkspaceStore.OpenInMemory(scopeKey, time);
+    public static LocalWorkspaceStore Open(string scopeKey = "0000000000000000", TimeProvider? time = null)
+        => LocalWorkspaceStore.OpenInMemory(scopeKey, time);
 }

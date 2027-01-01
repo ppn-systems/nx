@@ -776,7 +776,7 @@ public sealed class CustomerAccessTests
     [Fact]
     public async Task RestoredSessionAnsweredWithoutTheRight_WithholdsWhatTheDeviceHeld()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
         ISocketSession socket = Substitute.For<ISocketSession>();
         _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
@@ -926,7 +926,7 @@ public sealed class CustomerAccessTests
     [Fact]
     public async Task BeforeTheServerSaidAnything_CachedConversationsAreShownOffline()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
         SessionHarness h = new([], store: store);
         await using (h.ConfigureAwait(true))
@@ -939,7 +939,7 @@ public sealed class CustomerAccessTests
     [Fact]
     public async Task SignInAnsweredWithoutTheRight_WithholdsWhatTheDeviceHeld()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
         ISocketSession socket = Substitute.For<ISocketSession>();
         _ = socket.ConnectAndNegotiateAsync(Arg.Any<CancellationToken>()).Returns(new WireHelloOutcome(WireHelloStatus.Ok, 0));
@@ -967,7 +967,7 @@ public sealed class CustomerAccessTests
     [Fact]
     public async Task Gate_TakesNothingInAndKeepsTheDraftWithoutTheQuote()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         CustomerStoreGate gate = new(store, "0123456789abcdef", TimeProvider.System);
         await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
         QuoteReplyPreview quote = new(Guid.NewGuid(), "Khách", "lời khách");
@@ -1004,7 +1004,7 @@ public sealed class CustomerAccessTests
     [Fact]
     public async Task Gate_ListReplacementBegunBeforeTheLossAndWrittenAfterIt_StoresNoCustomerConversation()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         CustomerStoreGate gate = new(store, "0123456789abcdef", TimeProvider.System);
         using IRoomListReplacement replacement = gate.BeginRoomListReplacement();
 
@@ -1017,7 +1017,7 @@ public sealed class CustomerAccessTests
     [Fact]
     public async Task Gate_PurgeThatRunsAfterTheRightIsBack_RemovesNothing()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         CustomerStoreGate gate = new(store, "0123456789abcdef", TimeProvider.System);
         await store.UpsertRoomAsync(CachedCustomer()).ConfigureAwait(true);
         gate.Withhold([s_customer]);

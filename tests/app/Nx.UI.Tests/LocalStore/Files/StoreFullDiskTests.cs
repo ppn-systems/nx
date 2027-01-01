@@ -28,7 +28,7 @@ public sealed class StoreFullDiskTests : IDisposable
 
         Assert.Equal(["store-1"], _folder.Entries());
         _disk.FreeNow();
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key, _disk.Settings).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key, _disk.Settings).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await StoreFolder.FillAsync(store, 3).ConfigureAwait(true);
@@ -39,7 +39,7 @@ public sealed class StoreFullDiskTests : IDisposable
     [Fact]
     public async Task AtAWrite_WhatWasThereStays_AndTheNextWriteWorks()
     {
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key, _disk.Settings).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key, _disk.Settings).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await StoreFolder.FillAsync(store, 3).ConfigureAwait(true);
@@ -53,7 +53,7 @@ public sealed class StoreFullDiskTests : IDisposable
             await store.UpsertMessagesAsync(StoreFolder.Room, [StoreFolder.Message(4, "m4")]).ConfigureAwait(true);
         }
 
-        DiskLocalWorkspaceStore next = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+        LocalWorkspaceStore next = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
         await using (next.ConfigureAwait(true))
         {
             Assert.Equal(4, (await next.LoadMessagesAsync(StoreFolder.Room, 400).ConfigureAwait(true)).Count);
@@ -67,7 +67,7 @@ public sealed class StoreFullDiskTests : IDisposable
     public async Task AtACheckpoint_ItIsTriedAgainAfterAboutAMinute()
     {
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 8, 0, 0, TimeSpan.Zero));
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key, _disk.SettingsAt(time)).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key, _disk.SettingsAt(time)).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await StoreFolder.FillAsync(store, 3).ConfigureAwait(true);

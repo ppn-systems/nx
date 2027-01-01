@@ -50,7 +50,7 @@ public sealed class MakeConversationKnownTests
     [Fact]
     public async Task UnheldConversation_IsAskedOnce_Raised_Stored_AndKeepsItsCount()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = new(s_read, store: store) { Directory = [new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")] };
         await using (h.ConfigureAwait(true))
         {
@@ -95,7 +95,7 @@ public sealed class MakeConversationKnownTests
     [Fact]
     public async Task ConversationRemovedWhileAsked_IsNotFound_AndNotKept()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {
@@ -142,7 +142,7 @@ public sealed class MakeConversationKnownTests
     [Fact]
     public async Task ConversationRemovedBeforeAsking_AndGivenBack_IsStoredAgain()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {

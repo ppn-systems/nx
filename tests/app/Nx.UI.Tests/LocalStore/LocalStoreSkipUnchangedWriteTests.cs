@@ -28,13 +28,13 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
 
     private readonly StoreProbe.RowCounter _written = new();
 
-    private DiskLocalWorkspaceStore? _store;
+    private LocalWorkspaceStore? _store;
 
     private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
     public async Task InitializeAsync()
     {
-        this._store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
+        this._store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath).ConfigureAwait(true);
         await StoreProbe.CountAsync<RoomRow>(this._store, _written).ConfigureAwait(true);
         await StoreProbe.CountAsync<MessageRow>(this._store, _written).ConfigureAwait(true);
     }
@@ -52,7 +52,7 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
     [Fact]
     public async Task ReplaceRooms_IdenticalRepeat_WritesNothing_ChangedRoomWritesOne()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         List<ConversationRoomItem> rooms = [Room("a"), Room("b")];
         await store.ReplaceRoomListAsync(rooms).ConfigureAwait(true);
         long baseline = _written.Count;
@@ -68,7 +68,7 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
     [Fact]
     public async Task UpsertMessages_SameRowTwice_WritesOnce_EditWithHigherModSeqWrites_LowerIgnored()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "hello");
         await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5)]).ConfigureAwait(true);
@@ -87,7 +87,7 @@ public sealed class LocalStoreSkipUnchangedWriteTests : IAsyncLifetime
     [Fact]
     public async Task UpsertMessages_ContentChangeWithEqualModSeq_IsStillWritten()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         ChatMessageItem message = Message(room, "hello");
         await store.UpsertMessagesAsync(room, [new StoredMessage(message, 5)]).ConfigureAwait(true);

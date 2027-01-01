@@ -47,7 +47,7 @@ public sealed class RoomManagementSessionServiceTests
         LocalizationService? localization = null)
     {
         transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         return new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store, static (_, _) => { });
     }
 

@@ -16,7 +16,7 @@ using Nx.UI.Storage.LocalStore.Database;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <content>Rooms, and the removal of everything that belongs to a room.</content>
-public sealed partial class DiskLocalWorkspaceStore
+public sealed partial class LocalWorkspaceStore
 {
     private readonly RoomWriteWatches _roomWrites = new();
 

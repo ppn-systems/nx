@@ -29,7 +29,7 @@ internal sealed class LocalStoreInlineRunner(Action<Exception> faulted) : LocalS
 
         lock (_lock)
         {
-            ObjectDisposedException.ThrowIf(_completed, typeof(DiskLocalWorkspaceStore));
+            ObjectDisposedException.ThrowIf(_completed, typeof(LocalWorkspaceStore));
             Task<T> done;
             try
             {
