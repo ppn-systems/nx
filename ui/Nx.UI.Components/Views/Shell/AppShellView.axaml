@@ -19,20 +19,46 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid x:Name="ShellContent">
-        <workspace:WorkspaceView x:Name="Workspace" IsVisible="{Binding IsShowingWorkspace}" />
-        <views:ClosedAccountView IsVisible="{Binding IsShowingClosedData}" />
-        <controls:LazyPart IsShown="{Binding IsShowingStartScreen}">
+    <UserControl.Styles>
+        <!-- The update notice floats over the top of the page. -->
+        <Style Selector="Border#UpdateBanner">
+            <Setter Property="Grid.RowSpan" Value="2" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="16,14,16,0" />
+            <Setter Property="MaxWidth" Value="520" />
+            <Setter Property="CornerRadius" Value="{DynamicResource Nx.RadiusLarge}" />
+            <Setter Property="Background" Value="{DynamicResource Nx.SurfaceRaised}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BoxShadow" Value="{DynamicResource Nx.ShadowFloat}" />
+        </Style>
+        <!-- On a phone it would cover the header: there it has the row above the page, in the header's colour. -->
+        <Style Selector="Border#UpdateBanner.ownRow">
+            <Setter Property="Grid.RowSpan" Value="1" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="MaxWidth" Value="Infinity" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="Background" Value="{DynamicResource Nx.SidebarBg}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="BoxShadow" Value="none" />
+        </Style>
+    </UserControl.Styles>
+    <!-- Row 0 holds the update notice of a phone and has no height otherwise; the page is row 1. -->
+    <Grid x:Name="ShellContent" RowDefinitions="Auto,*">
+        <workspace:WorkspaceView x:Name="Workspace" Grid.Row="1" IsVisible="{Binding IsShowingWorkspace}" />
+        <views:ClosedAccountView Grid.Row="1" IsVisible="{Binding IsShowingClosedData}" />
+        <controls:LazyPart Grid.Row="1" IsShown="{Binding IsShowingStartScreen}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
                 <shellParts:StartScreenView />
             </DataTemplate>
         </controls:LazyPart>
-        <controls:KeptPart IsShown="{Binding IsShowingSignInForm}">
+        <controls:KeptPart Grid.Row="1" IsShown="{Binding IsShowingSignInForm}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
                 <views:ChooseServerView DataContext="{Binding ChooseServer}" />
             </DataTemplate>
         </controls:KeptPart>
-        <controls:KeptPart IsShown="{Binding Settings.IsOpen}">
+        <controls:KeptPart Grid.Row="1" IsShown="{Binding Settings.IsOpen}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
                 <settings:SettingsDialogView DataContext="{Binding Settings}" />
             </DataTemplate>
@@ -40,17 +66,10 @@
 
         <!-- Release Update Banner -->
         <Border x:Name="UpdateBanner"
+                Classes.ownRow="{Binding Settings.IsPhone}"
                 IsVisible="{Binding IsUpdateBannerVisible}"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top"
-                Margin="16,14,16,0"
-                MaxWidth="520"
-                CornerRadius="{DynamicResource Nx.RadiusLarge}"
-                Background="{DynamicResource Nx.SurfaceRaised}"
                 BorderBrush="{DynamicResource Nx.BorderStrong}"
-                BorderThickness="1"
-                Padding="14,8"
-                BoxShadow="{DynamicResource Nx.ShadowFloat}">
+                Padding="14,8">
             <!-- The space is each button's margin: a hidden button leaves no gap. -->
             <Grid ColumnDefinitions="*,Auto,Auto">
                 <TextBlock Grid.Column="0"
@@ -87,7 +106,8 @@
         </Border>
 
         <!-- In-App Notification & Screen Capture Toast -->
-        <Border IsVisible="{Binding Toast.IsVisible}"
+        <Border Grid.RowSpan="2"
+                IsVisible="{Binding Toast.IsVisible}"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
                 Margin="16,18,16,0"
@@ -155,7 +175,7 @@
         </Border>
 
         <!-- Full-Window Idle/Manual Workspace Lock Overlay -->
-        <controls:KeptPart IsShown="{Binding IsWorkspaceLocked}">
+        <controls:KeptPart Grid.RowSpan="2" IsShown="{Binding IsWorkspaceLocked}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
             <Border behaviors:DialogBehavior.IsDialog="True"
                     Background="{DynamicResource Nx.Surface}">
@@ -233,7 +253,7 @@
         </controls:KeptPart>
 
         <!-- The one question before signing out, asked over whatever offered it. Never confirmed by Enter. -->
-        <controls:KeptPart IsShown="{Binding IsAskingSignOut}">
+        <controls:KeptPart Grid.RowSpan="2" IsShown="{Binding IsAskingSignOut}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
             <Border x:Name="SignOutQuestion"
                     Background="{DynamicResource Nx.BackdropScrim}"
@@ -297,14 +317,14 @@
         </controls:KeptPart>
 
         <!-- Blocking privacy notice gate: above every other overlay -->
-        <controls:KeptPart IsShown="{Binding PrivacyNotice.IsBlocking}">
+        <controls:KeptPart Grid.RowSpan="2" IsShown="{Binding PrivacyNotice.IsBlocking}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
                 <views:PrivacyNoticeGateView DataContext="{Binding PrivacyNotice}" />
             </DataTemplate>
         </controls:KeptPart>
 
         <!-- A temporary password comes before the notice: the account is held here until it is changed -->
-        <controls:KeptPart IsShown="{Binding RequiredPassword.IsBlocking}">
+        <controls:KeptPart Grid.RowSpan="2" IsShown="{Binding RequiredPassword.IsBlocking}">
             <DataTemplate x:DataType="shell:AppShellViewModel">
                 <views:RequiredPasswordView DataContext="{Binding RequiredPassword}" />
             </DataTemplate>

@@ -9,11 +9,16 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Nx.UI.Components.Views.Shell;
+using Nx.UI.Components.Views.Timeline;
+using Nx.UI.Components.Views.Workspace;
 using Nx.UI.Core.Branding;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
@@ -25,6 +30,7 @@ using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Settings;
 using Nx.UI.ViewModels.Shell;
+using Nx.UI.ViewModels.Workspace;
 using Xunit;
 
 namespace Nx.UI.Tests.Updates;
@@ -139,7 +145,7 @@ public sealed class PhoneAppUpdateTests : IDisposable
     [InlineData("newer", "Đã có phiên bản 99.0.0", "Version 99.0.0 is available")]
     [InlineData("below the minimum", "Đã có phiên bản 99.0.0. Cần cập nhật ứng dụng để tiếp tục kết nối máy chủ", "Version 99.0.0 is available. Update the app to stay compatible with the server")]
     [InlineData("refused by the server", "Đã có phiên bản 99.0.0. Cần cập nhật ứng dụng để tiếp tục kết nối máy chủ", "Version 99.0.0 is available. Update the app to stay compatible with the server")]
-    public async Task OnAPhone_NoStateShowsAButtonThatGetsTheVersion(string state, string? vietnamese, string? english)
+    public async Task OnAPhone_InEveryState_OnlyCheckAndCloseAreButtons(string state, string? vietnamese, string? english)
     {
         if (state != "no answer")
         {
@@ -196,6 +202,123 @@ public sealed class PhoneAppUpdateTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task OnAPhone_TheNoticeHasItsOwnRow_AndCoversNothingOfAnOpenChat(bool mandatory)
+    {
+        OfferedService phone = new(AppUpdateSnapshot.Initial("1.0.0"));
+
+        await this.ShowAsync(phone, async (shell, window, view) =>
+        {
+            Border banner = Named<Border>(view, "UpdateBanner");
+            Control page = Named<WorkspaceView>(view, "Workspace");
+            await OpenChatAsync(shell).ConfigureAwait(true);
+            TextBox composer = Named<TextBox>(view, "ComposerInput");
+            _ = composer.Focus();
+            composer.Text = "Chiều nay họp lúc 3 giờ";
+            Pump();
+            Button back = Back(view);
+            ScrollViewer messages = Named<MessageListView>(view, "Messages").GetVisualDescendants().OfType<ScrollViewer>().First();
+            messages.Offset = new Vector(0, 40);
+            Pump();
+            Assert.Equal(40, messages.Offset.Y);
+            Rect without = InWindow(page, window);
+            Assert.False(banner.IsVisible);
+            Assert.Equal(0, without.Top);
+
+            phone.Publish(Offer(mandatory, canAutoInstall: false));
+            Pump();
+
+            Rect notice = InWindow(banner, window);
+            Assert.True(banner.IsVisible);
+            Assert.Equal(new Rect(0, 0, window.Width, notice.Height), notice);
+            Assert.Equal(new Rect(0, notice.Bottom, without.Width, without.Height - notice.Height), InWindow(page, window));
+            AssertHit(window, back);
+            AssertKept(view, composer, back);
+            Assert.Equal(40, messages.Offset.Y);
+            ViewPictures.Save(window, $"phone-chat-{(mandatory ? "mandatory" : "newer")}");
+
+            phone.Publish(AppUpdateSnapshot.Initial("1.0.0"));
+            Pump();
+
+            Assert.Equal(without, InWindow(page, window));
+            AssertKept(view, composer, back);
+            Assert.Equal(40, messages.Offset.Y);
+        }).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OnAComputer_TheNoticeFloatsOverThePage(bool mandatory)
+    {
+        OfferedService windows = new(AppUpdateSnapshot.Initial("1.0.0"));
+
+        await this.ShowAsync(
+            windows,
+            async (shell, window, view) =>
+            {
+                await OpenChatAsync(shell).ConfigureAwait(true);
+                Control page = Named<WorkspaceView>(view, "Workspace");
+                Rect without = InWindow(page, window);
+
+                windows.Publish(Offer(mandatory, canAutoInstall: true));
+                Pump();
+
+                Border banner = Named<Border>(view, "UpdateBanner");
+                Rect notice = InWindow(banner, window);
+                Assert.Equal(without, InWindow(page, window));
+                Assert.Equal(14, notice.Top);
+                Assert.True(notice.Width <= 520);
+                Assert.Equal(window.Width / 2, notice.Center.X, 1.0);
+                ViewPictures.Save(window, $"desktop-chat-{(mandatory ? "mandatory" : "newer")}");
+            },
+            phone: false,
+            width: 1100).ConfigureAwait(true);
+    }
+
+    private static AppUpdateSnapshot Offer(bool mandatory, bool canAutoInstall)
+        => new(AppUpdateStatus.Available, "1.0.0", Newer, ReleaseNotesUrl: null, 0d, mandatory, canAutoInstall, ErrorMessage: null);
+
+    private static async Task OpenChatAsync(AppShellViewModel shell)
+    {
+        Pump();
+        WorkspaceViewModel workspace = shell.ActiveWorkspace!;
+        await workspace.SelectRoomAsync(workspace.ConversationList.Conversations[0].RoomId).ConfigureAwait(true);
+        Pump();
+    }
+
+    private static Button Back(AppShellView view)
+        => view.GetVisualDescendants().OfType<Button>().Single(b => b.IsEffectivelyVisible
+            && ReferenceEquals(b.Command, ((AppShellViewModel)view.DataContext!).ActiveWorkspace!.BackToConversationListCommand));
+
+    private static Rect InWindow(Control control, Window window)
+        => new(control.TranslatePoint(default, window)!.Value, control.Bounds.Size);
+
+    // A finger in the middle of the button, where it is drawn, reaches that button.
+    private static void AssertHit(Window window, Button button)
+    {
+        // The hit test reads the last drawn frame.
+        for (int i = 0; i < 8; i++)
+        {
+            Pump();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+        }
+
+        Visual? hit = window.InputHitTest(InWindow(button, window).Center) as Visual;
+        Assert.Same(button, hit?.FindAncestorOfType<Button>(includeSelf: true));
+    }
+
+    // The same controls with the same words and the same focus: the page was neither built again nor reset.
+    private static void AssertKept(AppShellView view, TextBox composer, Button back)
+    {
+        Assert.Same(composer, Named<TextBox>(view, "ComposerInput"));
+        Assert.Same(back, Back(view));
+        Assert.Equal("Chiều nay họp lúc 3 giờ", composer.Text);
+        Assert.True(composer.IsFocused);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task OnWindows_TheBannerAndSettingsKeepTheirButtons(bool mandatory)
     {
         OfferedService windows = new(new AppUpdateSnapshot(
@@ -233,21 +356,34 @@ public sealed class PhoneAppUpdateTests : IDisposable
             .Select(static t => t.Text!)];
 
     // The whole app at the width of a phone; the service already holds the state to show.
-    private async Task ShowAsync(IAppUpdateService service, Action<AppShellViewModel, Window, AppShellView> assert)
+    private Task ShowAsync(IAppUpdateService service, Action<AppShellViewModel, Window, AppShellView> assert)
+        => this.ShowAsync(
+            service,
+            (shell, window, view) =>
+            {
+                assert(shell, window, view);
+                return Task.CompletedTask;
+            });
+
+    private async Task ShowAsync(
+        IAppUpdateService service,
+        Func<AppShellViewModel, Window, AppShellView, Task> assert,
+        bool phone = true,
+        int width = 390)
         => _ = await SharedHeadlessSession.Instance.Dispatch(
             async () =>
             {
                 AppShellViewModel shell = FakeWorkspaceShell.Create(new ImmediateDispatcher(), appUpdateService: service);
-                shell.Settings.IsPhone = true;
+                shell.Settings.IsPhone = phone;
                 AppShellView view = new() { DataContext = shell };
-                Window window = HeadlessWindows.Track(new Window { Width = 390, Height = 844, Content = view }).Themed();
+                Window window = HeadlessWindows.Track(new Window { Width = width, Height = 844, Content = view }).Themed();
                 Uri styles = new("avares://Nx.UI.Components/Themes/ControlStyles.axaml");
                 window.Styles.Add(new StyleInclude(styles) { Source = styles });
                 try
                 {
                     window.Show();
                     Pump();
-                    assert(shell, window, view);
+                    await assert(shell, window, view).ConfigureAwait(true);
                 }
                 finally
                 {
@@ -268,12 +404,14 @@ public sealed class PhoneAppUpdateTests : IDisposable
 
     private sealed class OfferedService(AppUpdateSnapshot current) : IAppUpdateService
     {
-        public AppUpdateSnapshot Current { get; } = current;
+        public AppUpdateSnapshot Current { get; private set; } = current;
 
-        public event Action<AppUpdateSnapshot>? SnapshotChanged
+        public event Action<AppUpdateSnapshot>? SnapshotChanged;
+
+        public void Publish(AppUpdateSnapshot snapshot)
         {
-            add { }
-            remove { }
+            this.Current = snapshot;
+            this.SnapshotChanged?.Invoke(snapshot);
         }
 
         public Task CheckForUpdatesAsync(bool userInitiated, CancellationToken cancellationToken) => Task.CompletedTask;
