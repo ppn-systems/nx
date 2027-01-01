@@ -135,6 +135,56 @@ public sealed class RetentionPurgeService
     /// <summary>How long the customer-care figures (figures about members at work) are kept.</summary>
     public static readonly TimeSpan CareFiguresRetention = TimeSpan.FromDays(400);
 
+    // The purges of records that all run the same way: RecordBatchSize rows at a time, older than an age.
+    private static readonly RecordPurge[] s_recordPurges =
+    [
+        new(
+            RetentionStep.DeviceSessions,
+            static policy => policy.SignInRecordRetention,
+            static (store, organization, cutoff, _, ct) => store.PurgeDeviceSessionsAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.SessionsDeleted += deleted),
+        new(
+            RetentionStep.AuditLog,
+            static policy => policy.AuditRetention,
+            static (store, organization, cutoff, signInCutoff, ct) => store.PurgeAuditLogAsync(organization, signInCutoff, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.AuditDeleted += deleted),
+
+        // Ended announcements and their receipts are kept as long as the audit rows about them.
+        new(
+            RetentionStep.Announcements,
+            static policy => policy.AuditRetention,
+            static (store, organization, cutoff, _, ct) => store.PurgeAnnouncementsAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.AnnouncementsDeleted += deleted),
+        new(
+            RetentionStep.NotificationOutbox,
+            static _ => NotificationOutboxRetention,
+            static (store, organization, cutoff, _, ct) => store.PurgeNotificationOutboxAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.NotificationsDeleted += deleted),
+        new(
+            RetentionStep.ConnectorCommands,
+            static _ => ConnectorCommandRetention,
+            static (store, organization, cutoff, _, ct) => store.PurgeConnectorCommandsAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.CommandsDeleted += deleted),
+
+        // The ledger of poll acts holds ids only; it is kept longer than the commands it wrote, for the questions about a warning
+        // from the provider. It counts with the commands.
+        new(
+            RetentionStep.PollActions,
+            static _ => PollActionRetention,
+            static (store, organization, cutoff, _, ct) => store.PurgePollActionsAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.CommandsDeleted += deleted),
+        new(
+            RetentionStep.PushDevices,
+            static _ => InvalidatedPushDeviceRetention,
+            static (store, organization, cutoff, _, ct) => store.PurgeInvalidatedPushDevicesAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.DevicesDeleted += deleted),
+        new(
+            RetentionStep.CareFigures,
+            static _ => CareFiguresRetention,
+            static (store, organization, cutoff, _, ct) => store.PurgeCareFiguresAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.CareDeleted += deleted),
+    ];
+
     // Batches of queued objects are small: this many for each batch of the cap lets a pass delete as much per organization as the
     // other steps handle in batches of 100.
     private const int ObjectBatchMultiplier = 5;
@@ -236,72 +286,18 @@ public sealed class RetentionPurgeService
                 ct).ConfigureAwait(false);
         }
 
-        // 3. Sign-in records and audit rows.
+        // 3. Records past their age, in the order of the table.
         DateTimeOffset signInCutoff = now - policy.SignInRecordRetention;
-        await this.RunStepAsync(organizationId, RetentionStep.DeviceSessions, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
+        foreach (RecordPurge purge in s_recordPurges)
         {
-            int deleted = await _retention.PurgeDeviceSessionsAsync(organizationId, signInCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            counts.SessionsDeleted += deleted;
-            return deleted;
-        }), ct).ConfigureAwait(false);
-
-        DateTimeOffset auditCutoff = now - policy.AuditRetention;
-        await this.RunStepAsync(organizationId, RetentionStep.AuditLog, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
-        {
-            int deleted = await _retention.PurgeAuditLogAsync(organizationId, signInCutoff, auditCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            counts.AuditDeleted += deleted;
-            return deleted;
-        }), ct).ConfigureAwait(false);
-
-        // Ended announcements and their receipts are kept as long as the audit rows about them.
-        await this.RunStepAsync(organizationId, RetentionStep.Announcements, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
-        {
-            int deleted = await _retention.PurgeAnnouncementsAsync(organizationId, auditCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            counts.AnnouncementsDeleted += deleted;
-            return deleted;
-        }), ct).ConfigureAwait(false);
-
-        DateTimeOffset notificationCutoff = now - NotificationOutboxRetention;
-        await this.RunStepAsync(organizationId, RetentionStep.NotificationOutbox, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
-        {
-            int deleted = await _retention.PurgeNotificationOutboxAsync(organizationId, notificationCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            counts.NotificationsDeleted += deleted;
-            return deleted;
-        }), ct).ConfigureAwait(false);
-
-        DateTimeOffset commandCutoff = now - ConnectorCommandRetention;
-        await this.RunStepAsync(organizationId, RetentionStep.ConnectorCommands, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
-        {
-            int deleted = await _retention.PurgeConnectorCommandsAsync(organizationId, commandCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            counts.CommandsDeleted += deleted;
-            return deleted;
-        }), ct).ConfigureAwait(false);
-
-        // The ledger of poll acts holds ids only; it is kept longer than the commands it wrote, for the questions about a warning
-        // from the provider.
-        DateTimeOffset pollActionCutoff = now - PollActionRetention;
-        await this.RunStepAsync(organizationId, RetentionStep.ConnectorCommands, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
-        {
-            int deleted = await _retention.PurgePollActionsAsync(organizationId, pollActionCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            counts.CommandsDeleted += deleted;
-            return deleted;
-        }), ct).ConfigureAwait(false);
-
-        DateTimeOffset deviceCutoff = now - InvalidatedPushDeviceRetention;
-        await this.RunStepAsync(organizationId, RetentionStep.PushDevices, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
-        {
-            int deleted = await _retention.PurgeInvalidatedPushDevicesAsync(organizationId, deviceCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            counts.DevicesDeleted += deleted;
-            return deleted;
-        }), ct).ConfigureAwait(false);
-
-        DateTimeOffset careCutoff = now - CareFiguresRetention;
-        await this.RunStepAsync(organizationId, RetentionStep.CareFigures, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
-        {
-            int deleted = await _retention.PurgeCareFiguresAsync(organizationId, careCutoff, RecordBatchSize, ct).ConfigureAwait(false);
-            counts.CareDeleted += deleted;
-            return deleted;
-        }), ct).ConfigureAwait(false);
+            DateTimeOffset cutoff = now - purge.Age(policy);
+            await this.RunStepAsync(organizationId, purge.Step, counts, () => this.RunBatchesAsync(RecordBatchSize, async () =>
+            {
+                int deleted = await purge.Delete(_retention, organizationId, cutoff, signInCutoff, ct).ConfigureAwait(false);
+                purge.Count(counts, deleted);
+                return deleted;
+            }), ct).ConfigureAwait(false);
+        }
 
         // 3b. Recalled attachments whose grace has passed join the delete queue.
         DateTimeOffset recalledBefore = now - RecalledAttachmentGrace;
@@ -364,6 +360,7 @@ public sealed class RetentionPurgeService
                 pass.DeviceSessionsDeleted,
                 pass.NotificationsDeleted,
                 pass.CareFiguresDeleted,
+                pass.AnnouncementsDeleted,
                 pass.ConnectorCommandsDeleted,
                 pass.PushDevicesDeleted);
         }
@@ -619,6 +616,13 @@ public sealed class RetentionPurgeService
             return false;
         }
     }
+
+    /// <summary>One purge of records older than an age; <c>Delete</c> takes the cutoff and the cutoff of sign-in records.</summary>
+    private sealed record RecordPurge(
+        RetentionStep Step,
+        Func<RetentionPolicy, TimeSpan> Age,
+        Func<IRetentionStore, OrganizationId, DateTimeOffset, DateTimeOffset, CancellationToken, Task<int>> Delete,
+        Action<PassCounts, int> Count);
 
     /// <summary>What one pass knows about the store, across its organizations.</summary>
     private sealed class StoreReach

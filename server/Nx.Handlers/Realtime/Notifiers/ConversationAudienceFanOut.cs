@@ -102,6 +102,17 @@ internal sealed class ConversationAudienceFanOut
         return audiences;
     }
 
+    // Who hears of a change of a contact: who may see one of its conversations, one audience per conversation. Without one, the
+    // managers and the member who added the contact.
+    internal async Task<IReadOnlyList<Audience>> ResolveContactAudiencesAsync(
+        OrganizationId organizationId,
+        IReadOnlyList<ConversationSummary> conversations,
+        Guid addedBy,
+        CancellationToken ct)
+        => conversations.Count == 0
+            ? [new Audience(VisibilityMode.AssignedOnly, addedBy == Guid.Empty ? [] : [addedBy])]
+            : await this.ResolveAudiencesAsync(organizationId, [.. conversations.Select(static c => c.Conversation)], ct).ConfigureAwait(false);
+
     // To those who could see the conversation before its assignees were replaced and cannot now; managers always can. An
     // audience that cannot be resolved tells nobody, so it is thrown to the caller instead of falling back. Returns
     // whether the assignees moved on while the packet was being sent.
