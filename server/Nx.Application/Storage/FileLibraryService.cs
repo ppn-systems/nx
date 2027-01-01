@@ -87,6 +87,7 @@ public sealed class FileLibraryService : IFileLibraryService
             || filter.MinSizeBytes < 0
             || filter.AfterSizeBytes < 0
             || filter.Limit < 0
+            || HasMixedFilters(filter)
             || (filter.FromUtc is { } from && filter.ToUtc is { } to && from >= to))
         {
             return LibraryListOutcome.Refused(OpStatus.Invalid);
@@ -263,6 +264,12 @@ public sealed class FileLibraryService : IFileLibraryService
 
     /// <summary>Drops the held figures of an organization, after files of it were deleted.</summary>
     public void Forget(OrganizationId organizationId) => _figures.Forget(organizationId);
+
+    // A conversation and a contact each stand alone, beside none of each other, a room or a member.
+    private static bool HasMixedFilters(LibraryListFilter filter)
+        => (filter.ConversationId != Guid.Empty || filter.SenderContactId != Guid.Empty)
+            && (filter.RoomId != Guid.Empty || filter.SenderId != Guid.Empty
+                || (filter.ConversationId != Guid.Empty && filter.SenderContactId != Guid.Empty));
 
     private static OpStatus Guard(RequestContext context)
     {

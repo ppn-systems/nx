@@ -18,17 +18,26 @@ public enum FileDeletionState
     /// <summary>No such file of the organization, or it is already gone.</summary>
     NotFound = 0,
 
-    /// <summary>A file that may not be deleted: not one of a chat message that can be seen.</summary>
+    /// <summary>
+    /// A file that may not be deleted: not one of a message, held by a room and a customer conversation both, or held by a
+    /// quick reply.
+    /// </summary>
     NotAllowed = 1,
 
-    /// <summary>A committed chat attachment of a message that can still be seen.</summary>
+    /// <summary>A committed file of a message that can still be seen.</summary>
     Deletable = 2,
 }
 
-/// <summary>A message that shows a file.</summary>
+/// <summary>
+/// A message that shows a file. <paramref name="SenderId"/> is empty when no member sent it: a customer, a member of a
+/// customer group, or somebody who wrote from the platform's own app.
+/// </summary>
 public sealed record FileHolder(Guid SenderId, bool SenderIsErased);
 
-/// <summary>A file asked to be deleted.</summary>
+/// <summary>
+/// A file asked to be deleted. <paramref name="RoomId"/> is the room of a file of chat messages, and empty for a file of
+/// customer conversations.
+/// </summary>
 public sealed record FileDeletionCandidate(FileDeletionState State, RoomId RoomId, IReadOnlyList<FileHolder> Holders);
 
 /// <summary>What the removal of one file is allowed by.</summary>
@@ -53,6 +62,9 @@ public enum FileRemovalStatus
 
     /// <summary>The organization or the room is under legal hold.</summary>
     UnderHold = 3,
+
+    /// <summary>A message with the file is still waiting to be sent to its platform.</summary>
+    Pending = 4,
 }
 
 /// <summary>A message that lost its file, as it is now, and who must not be sent it.</summary>
@@ -71,12 +83,35 @@ public sealed record FileRemovalResult(
     public override string ToString() => nameof(FileRemovalResult);
 }
 
+/// <summary>What the removal of one file of customer conversations is allowed by.</summary>
+/// <param name="ObjectId">The file.</param>
+/// <param name="AllowedSenders">Member senders the caller may act on; a visible holder of another one refuses the removal.</param>
+/// <param name="ActorId">Who removes it.</param>
+/// <param name="NowUtc">Current time.</param>
+public sealed record CustomerFileRemoval(Guid ObjectId, IReadOnlySet<Guid> AllowedSenders, MemberId ActorId, DateTimeOffset NowUtc);
+
+/// <summary>A customer message that lost its file. <paramref name="SenderMemberId"/> is empty when no member sent it.</summary>
+public sealed record CustomerFileHolder(Guid MessageId, Guid ConversationId, Guid SenderMemberId);
+
+/// <summary>What the removal of a file of customer conversations did.</summary>
+public sealed record CustomerFileRemovalResult(
+    FileRemovalStatus Status,
+    string ObjectKey,
+    IReadOnlyList<CustomerFileHolder> Messages)
+{
+    /// <summary>A removal that changed nothing.</summary>
+    public static CustomerFileRemovalResult Refused(FileRemovalStatus status) => new(status, string.Empty, []);
+
+    /// <summary>The type's name only: the key stays out of logs.</summary>
+    public override string ToString() => nameof(CustomerFileRemovalResult);
+}
+
 /// <summary>What the removal of files frees.</summary>
 /// <param name="FreedBytes">Bytes of the files whose last row is gone.</param>
 /// <param name="KeptElsewhere">Another committed row still holds one of the files.</param>
 public sealed record FileRemovalSum(long FreedBytes, bool KeptElsewhere);
 
-/// <summary>Organization-isolated persistence port of the deletion of files of chat messages.</summary>
+/// <summary>Organization-isolated persistence port of the deletion of files of messages.</summary>
 public interface IFileDeletionStore
 {
     /// <summary>Reads what a file is and who sent the messages that show it.</summary>
@@ -95,6 +130,18 @@ public interface IFileDeletionStore
         OrganizationId organizationId,
         FileRemoval removal,
         Func<Guid, Guid, long, AuditLogEntry> audit,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// In one transaction: takes the file from every customer message that shows it, recalled ones too, retires the stored
+    /// object and writes the audit row that <paramref name="audit"/> builds for each message from the message and the file's
+    /// size. Nothing changes under a legal hold of the organization, while one of the messages waits to be sent, or when a
+    /// quick reply holds the file. Repeating it changes nothing.
+    /// </summary>
+    Task<CustomerFileRemovalResult> RemoveFromConversationsAsync(
+        OrganizationId organizationId,
+        CustomerFileRemoval removal,
+        Func<CustomerFileHolder, long, AuditLogEntry> audit,
         CancellationToken ct = default);
 
     /// <summary>

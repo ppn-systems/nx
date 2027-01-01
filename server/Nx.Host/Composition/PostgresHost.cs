@@ -116,12 +116,14 @@ internal static class PostgresHost
                 storageService: storage.Service,
                 storageUsageService: storage.Usage,
                 fileLibraryService: storage.Library,
-                fileDeletionFactory: (realtime, permissions) => new FileDeletionService(
+                fileDeletionFactory: (realtime, notifiers, permissions) => new FileDeletionService(
                     stores.FileDeletion,
                     stores.Library,
                     stores.Members,
                     permissions,
                     realtime,
+                    stores.Omnichannel.Messages,
+                    notifiers.Conversations,
                     storage.ForgetFigures,
                     TimeProvider.System,
                     loggerFactory.CreateLogger("Nx.Application.Storage")),

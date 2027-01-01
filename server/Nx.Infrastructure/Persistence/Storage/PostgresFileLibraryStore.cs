@@ -91,6 +91,16 @@ public sealed class PostgresFileLibraryStore : IFileLibraryStore
                     _ = command.Parameters.AddWithValue(filter.SenderId);
                 }
 
+                if (filter.ConversationId != Guid.Empty)
+                {
+                    _ = command.Parameters.AddWithValue(filter.ConversationId);
+                }
+
+                if (filter.SenderContactId != Guid.Empty)
+                {
+                    _ = command.Parameters.AddWithValue(filter.SenderContactId);
+                }
+
                 NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
@@ -270,10 +280,20 @@ public sealed class PostgresFileLibraryStore : IFileLibraryStore
         }
     }
 
-    // The room and the sender have their own index; after them the place or the kind that only few files have.
+    // A conversation and a contact are read from their messages. The room and the sender have their own index; after them the place or the kind that only few files have.
     private static string Statement(LibraryListFilter filter)
     {
         bool biggest = filter.Sort == LibrarySort.Biggest;
+        if (filter.ConversationId != Guid.Empty)
+        {
+            return biggest ? FileLibrarySql.ListBiggestOfConversation : FileLibrarySql.ListNewestOfConversation;
+        }
+
+        if (filter.SenderContactId != Guid.Empty)
+        {
+            return biggest ? FileLibrarySql.ListBiggestOfContact : FileLibrarySql.ListNewestOfContact;
+        }
+
         if (filter.RoomId != Guid.Empty)
         {
             return filter.SenderId != Guid.Empty

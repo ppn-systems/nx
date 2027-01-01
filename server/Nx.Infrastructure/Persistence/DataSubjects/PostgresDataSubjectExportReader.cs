@@ -362,7 +362,8 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
                 r.GetString(8),
                 r.GetString(9),
                 r.GetInt64(10),
-                r.IsDBNull(11) ? [] : r.GetFieldValue<string[]>(11)),
+                r.IsDBNull(11) ? [] : r.GetFieldValue<string[]>(11),
+                r.IsDBNull(12) ? null : r.GetFieldValue<DateTimeOffset>(12)),
             ct);
     }
 
@@ -568,7 +569,7 @@ public sealed class PostgresDataSubjectExportReader : IDataSubjectExportReader
                 _ = cmd.Parameters.AddWithValue(afterSeq);
                 _ = cmd.Parameters.AddWithValue(limit);
             },
-            static r => new DataSubjectExportContactAttachment(r.GetGuid(0), r.GetInt64(1), r.GetGuid(2), r.IsDBNull(3) ? null : r.GetGuid(3), r.GetString(4), r.GetString(5), r.GetInt64(6)),
+            static r => new DataSubjectExportContactAttachment(r.GetGuid(0), r.GetInt64(1), r.GetGuid(2), r.IsDBNull(3) ? null : r.GetGuid(3), r.GetString(4), r.GetString(5), r.GetInt64(6), r.IsDBNull(7) ? null : r.GetFieldValue<DateTimeOffset>(7)),
             ct);
 
     /// <inheritdoc />

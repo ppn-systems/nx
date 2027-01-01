@@ -77,7 +77,7 @@ internal static class Startup
         Func<IChannelPollService>? omniPollFactory = null,
         Func<IChannelPollActionService>? omniPollActionFactory = null,
         Func<IChannelFriendInviteService>? omniFriendInviteFactory = null,
-        Func<IRealtimePublisher, IMemberPermissionResolver, IFileDeletionService>? fileDeletionFactory = null)
+        Func<IRealtimePublisher, OmnichannelNotifiers, IMemberPermissionResolver, IFileDeletionService>? fileDeletionFactory = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(logger);
@@ -139,7 +139,7 @@ internal static class Startup
         IDataSubjectService? dataSubjectService = dataSubjectFactory is not null ? dataSubjectFactory(realtimePublisher) : null;
 
         IFileDeletionService? fileDeletionService = fileDeletionFactory is not null && identityServices is not null
-            ? fileDeletionFactory(realtimePublisher, identityServices.PermissionResolver)
+            ? fileDeletionFactory(realtimePublisher, notifiers, identityServices.PermissionResolver)
             : null;
 
         HostServices services = new()

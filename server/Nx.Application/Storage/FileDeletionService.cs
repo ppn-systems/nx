@@ -4,13 +4,16 @@
 using System;
 using System.Collections.Generic;
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.Roles;
+using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
@@ -21,12 +24,14 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
+using Nx.Domain.Omnichannel.Messaging;
 
 namespace Nx.Application.Storage;
 
 /// <summary>
-/// Deletes files of chat messages, of any room, for whoever holds both file rights. A message keeps its text; each file is one
-/// transaction with its audit row, and the changed messages are pushed after it commits.
+/// Deletes files of messages, of any room and of customer conversations, for whoever holds both file rights. A message keeps
+/// its text; each file is one transaction with its audit rows, and the changed messages are pushed after it commits. Nothing
+/// is sent to a platform: it keeps its own copy.
 /// </summary>
 public sealed class FileDeletionService : IFileDeletionService
 {
@@ -48,6 +53,8 @@ public sealed class FileDeletionService : IFileDeletionService
     private readonly IMemberDirectoryReader _members;
     private readonly IMemberPermissionResolver _permissions;
     private readonly IChatRealtimeNotifier _notifier;
+    private readonly IChannelMessageStore _channelMessages;
+    private readonly IConversationRealtimeNotifier _conversations;
     private readonly Action<OrganizationId> _forgetFigures;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
@@ -58,7 +65,9 @@ public sealed class FileDeletionService : IFileDeletionService
     /// <param name="audit">Writes the audit row of the hour's limit.</param>
     /// <param name="members">Senders of the files.</param>
     /// <param name="permissions">Their rank.</param>
-    /// <param name="notifier">Pushes the changed messages.</param>
+    /// <param name="notifier">Pushes the changed messages of rooms.</param>
+    /// <param name="channelMessages">Reads a changed customer message again.</param>
+    /// <param name="conversations">Pushes the changed customer messages.</param>
     /// <param name="forgetFigures">Drops the held figures and quota of an organization.</param>
     /// <param name="time">Clock.</param>
     /// <param name="logger">Says that the database failed.</param>
@@ -68,6 +77,8 @@ public sealed class FileDeletionService : IFileDeletionService
         IMemberDirectoryReader members,
         IMemberPermissionResolver permissions,
         IChatRealtimeNotifier notifier,
+        IChannelMessageStore channelMessages,
+        IConversationRealtimeNotifier conversations,
         Action<OrganizationId> forgetFigures,
         TimeProvider time,
         ILogger logger)
@@ -77,6 +88,8 @@ public sealed class FileDeletionService : IFileDeletionService
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(permissions);
         ArgumentNullException.ThrowIfNull(notifier);
+        ArgumentNullException.ThrowIfNull(channelMessages);
+        ArgumentNullException.ThrowIfNull(conversations);
         ArgumentNullException.ThrowIfNull(forgetFigures);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
@@ -86,6 +99,8 @@ public sealed class FileDeletionService : IFileDeletionService
         _members = members;
         _permissions = permissions;
         _notifier = notifier;
+        _channelMessages = channelMessages;
+        _conversations = conversations;
         _forgetFigures = forgetFigures;
         _time = time;
         _logger = logger;
@@ -227,56 +242,29 @@ public sealed class FileDeletionService : IFileDeletionService
                 return OpStatus.Unavailable;
             }
 
-            FileRemovalResult? result = null;
+            FileRemovalStatus? status = null;
             try
             {
-                DateTimeOffset now = _time.GetUtcNow();
-                result = await _store
-                    .RemoveAsync(
-                        context.OrganizationId,
-                        new FileRemoval(objectId, candidate.RoomId, allowed, context.MemberId, now),
-                        (messageId, senderId, sizeBytes) => Audit(
-                            context,
-                            AuditDetail.FileDeleted(objectId, messageId, candidate.RoomId.Value, sizeBytes),
-                            now,
-                            new MemberId(senderId),
-                            messageId),
-                        limited)
-                    .ConfigureAwait(false);
+                status = candidate.RoomId.Value == Guid.Empty
+                    ? await this.RemoveFromConversationsAsync(run, objectId, allowed, limited).ConfigureAwait(false)
+                    : await this.RemoveFromRoomAsync(run, objectId, candidate.RoomId, allowed, limited).ConfigureAwait(false);
             }
             finally
             {
-                if (result is not { Status: FileRemovalStatus.Removed })
+                if (status != FileRemovalStatus.Removed)
                 {
                     _limiter.GiveBack(context.OrganizationId, context.MemberId, grant);
                 }
             }
 
-            if (result.Status != FileRemovalStatus.Removed)
+            return status switch
             {
-                return result.Status switch
-                {
-                    FileRemovalStatus.NotFound => OpStatus.NotFound,
-                    FileRemovalStatus.UnderHold => OpStatus.Conflict,
-                    FileRemovalStatus.NotAllowed or FileRemovalStatus.Removed or _ => OpStatus.Forbidden,
-                };
-            }
-
-            _ = run.Keys.Add(result.ObjectKey);
-            _forgetFigures(context.OrganizationId);
-            foreach (FileRemovedMessage removed in result.Messages)
-            {
-                // The change is committed: it is pushed whatever became of the caller.
-                await _notifier.PublishRoomMessageChangedAsync(
-                    context.OrganizationId,
-                    removed.Message,
-                    removed.HiddenFrom,
-                    RoomTimelineEventKind.MessageEdited,
-                    excludeConnectionKey: null,
-                    ct: CancellationToken.None).ConfigureAwait(false);
-            }
-
-            return OpStatus.Ok;
+                FileRemovalStatus.Removed => OpStatus.Ok,
+                FileRemovalStatus.NotFound => OpStatus.NotFound,
+                FileRemovalStatus.UnderHold => OpStatus.Conflict,
+                FileRemovalStatus.Pending => OpStatus.Unavailable,
+                FileRemovalStatus.NotAllowed or null or _ => OpStatus.Forbidden,
+            };
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -291,10 +279,113 @@ public sealed class FileDeletionService : IFileDeletionService
         }
     }
 
-    // One's own file, an erased sender's, and a sender whose rank is strictly lower; a standing owner acts on everyone.
+    private async Task<FileRemovalStatus> RemoveFromRoomAsync(
+        Run run,
+        Guid objectId,
+        RoomId roomId,
+        HashSet<Guid> allowed,
+        CancellationToken limited)
+    {
+        RequestContext context = run.Context;
+        DateTimeOffset now = _time.GetUtcNow();
+        FileRemovalResult result = await _store
+            .RemoveAsync(
+                context.OrganizationId,
+                new FileRemoval(objectId, roomId, allowed, context.MemberId, now),
+                (messageId, senderId, sizeBytes) => Audit(
+                    context,
+                    AuditDetail.FileDeleted(objectId, messageId, roomId.Value, sizeBytes),
+                    now,
+                    new MemberId(senderId),
+                    messageId),
+                limited)
+            .ConfigureAwait(false);
+        if (result.Status != FileRemovalStatus.Removed)
+        {
+            return result.Status;
+        }
+
+        this.Removed(run, result.ObjectKey);
+        foreach (FileRemovedMessage removed in result.Messages)
+        {
+            // The change is committed: it is pushed whatever became of the caller.
+            await _notifier.PublishRoomMessageChangedAsync(
+                context.OrganizationId,
+                removed.Message,
+                removed.HiddenFrom,
+                RoomTimelineEventKind.MessageEdited,
+                excludeConnectionKey: null,
+                ct: CancellationToken.None).ConfigureAwait(false);
+        }
+
+        return FileRemovalStatus.Removed;
+    }
+
+    private async Task<FileRemovalStatus> RemoveFromConversationsAsync(
+        Run run,
+        Guid objectId,
+        HashSet<Guid> allowed,
+        CancellationToken limited)
+    {
+        RequestContext context = run.Context;
+        DateTimeOffset now = _time.GetUtcNow();
+        CustomerFileRemovalResult result = await _store
+            .RemoveFromConversationsAsync(
+                context.OrganizationId,
+                new CustomerFileRemoval(objectId, allowed, context.MemberId, now),
+                (holder, sizeBytes) => Audit(
+                    context,
+                    AuditDetail.FileDeleted(objectId, holder.MessageId, holder.ConversationId, sizeBytes),
+                    now,
+                    holder.SenderMemberId == Guid.Empty ? null : new MemberId(holder.SenderMemberId),
+                    holder.MessageId),
+                limited)
+            .ConfigureAwait(false);
+        if (result.Status != FileRemovalStatus.Removed)
+        {
+            return result.Status;
+        }
+
+        this.Removed(run, result.ObjectKey);
+        for (int i = 0; i < result.Messages.Count; i++)
+        {
+            await this.PushAsync(context.OrganizationId, result.Messages[i].MessageId).ConfigureAwait(false);
+        }
+
+        return FileRemovalStatus.Removed;
+    }
+
+    private void Removed(Run run, string objectKey)
+    {
+        _ = run.Keys.Add(objectKey);
+        _forgetFigures(run.Context.OrganizationId);
+    }
+
+    [SuppressMessage("Design", "CA1031", Justification = "The file is deleted; a device that misses the push catches up by its change cursor.")]
+    private async Task PushAsync(OrganizationId organizationId, Guid messageId)
+    {
+        try
+        {
+            ChannelMessageRecord? message = await _channelMessages
+                .GetMessageAsync(organizationId, messageId, CancellationToken.None)
+                .ConfigureAwait(false);
+            if (message is not null)
+            {
+                await _conversations.PublishChannelMessageAsync(organizationId, message, CancellationToken.None).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.FileRemovalPushFailed(organizationId.Value, ex.GetType().Name);
+        }
+    }
+
+    // One's own file, an erased sender's, a file no member sent, and a sender whose rank is strictly lower; a standing owner
+    // acts on everyone.
     private async Task<bool> MayActOnAsync(Run run, FileHolder holder, CancellationToken ct)
     {
-        if (holder.SenderId == run.Context.MemberId.Value
+        if (holder.SenderId == Guid.Empty
+            || holder.SenderId == run.Context.MemberId.Value
             || holder.SenderIsErased
             || RoleAuthorizationPolicy.IsStandingOwner(run.Context.Permissions))
         {

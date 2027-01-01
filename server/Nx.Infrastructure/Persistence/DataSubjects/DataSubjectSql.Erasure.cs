@@ -392,7 +392,9 @@ internal static partial class DataSubjectSql
                 attachment_object_id = NULL,
                 attachment_file_name = '',
                 attachment_content_type = '',
-                attachment_size_bytes = 0
+                attachment_size_bytes = 0,
+                attachment_removed_at = NULL,
+                attachment_removed_by = NULL
             FROM victims v
             WHERE m.organization_id = $1 AND m.conversation_id = v.conversation_id AND m.seq = v.seq
             RETURNING v.attachment_object_id),

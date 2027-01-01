@@ -2299,6 +2299,7 @@
   <data name="Audit_Detail_mediaKind" xml:space="preserve"><value>Loại tệp đã lọc</value></data>
   <data name="Audit_Detail_senderId" xml:space="preserve"><value>Mã người gửi</value></data>
   <data name="Audit_Detail_roomId" xml:space="preserve"><value>Mã phòng hoặc hội thoại</value></data>
+  <data name="Audit_Detail_contactId" xml:space="preserve"><value>Mã khách hàng</value></data>
   <data name="Audit_Detail_fromUnixMs" xml:space="preserve"><value>Từ lúc</value></data>
   <data name="Audit_Detail_toUnixMs" xml:space="preserve"><value>Đến trước</value></data>
   <data name="Audit_Detail_minSizeBytes" xml:space="preserve"><value>Dung lượng tối thiểu</value></data>

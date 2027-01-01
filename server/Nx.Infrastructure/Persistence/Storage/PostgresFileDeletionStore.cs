@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Storage;
+using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
@@ -22,8 +23,9 @@ namespace Nx.Infrastructure.Persistence.Storage;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IFileDeletionStore"/>. Lock order: organization (shared), room row, messages, stored
-/// object, as send and recall lock them after the room. A removal that does not end in <see cref="FileRemovalStatus.Removed"/>
-/// rolls back, so the room's numbers have no holes.
+/// object, as send and recall lock them after the room. Customer messages are locked in the order of conversation and number,
+/// as the erasure of a contact locks them. A removal that does not end in <see cref="FileRemovalStatus.Removed"/> rolls back,
+/// so the room's numbers have no holes.
 /// </summary>
 public sealed class PostgresFileDeletionStore : IFileDeletionStore
 {
@@ -46,8 +48,9 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            Guid roomId;
-            bool held;
+            Guid roomId = Guid.Empty;
+            bool held = false;
+            bool customer;
             using (NpgsqlCommand file = Command(db, FileDeletionSql.GetFile, organizationId.Value, objectId))
             {
                 NpgsqlDataReader reader = await file.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -59,16 +62,32 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
                         return Candidate(FileDeletionState.NotFound);
                     }
 
-                    if ((StorageObjectPurpose)reader.GetInt16(1) != StorageObjectPurpose.ChatAttachment
-                        || await reader.IsDBNullAsync(2, ct).ConfigureAwait(false)
-                        || reader.GetBoolean(3))
+                    StorageObjectPurpose purpose = (StorageObjectPurpose)reader.GetInt16(1);
+                    customer = reader.GetBoolean(3);
+                    if (customer)
+                    {
+                        if (reader.GetBoolean(4)
+                            || purpose is not (StorageObjectPurpose.ChatAttachment or StorageObjectPurpose.OmniMedia))
+                        {
+                            return Candidate(FileDeletionState.NotAllowed);
+                        }
+                    }
+                    else if (purpose != StorageObjectPurpose.ChatAttachment
+                        || await reader.IsDBNullAsync(2, ct).ConfigureAwait(false))
                     {
                         return Candidate(FileDeletionState.NotAllowed);
                     }
-
-                    roomId = reader.GetGuid(2);
-                    held = reader.GetBoolean(4);
+                    else
+                    {
+                        roomId = reader.GetGuid(2);
+                        held = reader.GetBoolean(4);
+                    }
                 }
+            }
+
+            if (customer)
+            {
+                return await InspectCustomerFileAsync(db, organizationId, objectId, ct).ConfigureAwait(false);
             }
 
             List<FileHolder> holders = [];
@@ -183,6 +202,123 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
     }
 
     /// <inheritdoc />
+    public async Task<CustomerFileRemovalResult> RemoveFromConversationsAsync(
+        OrganizationId organizationId,
+        CustomerFileRemoval removal,
+        Func<CustomerFileHolder, long, AuditLogEntry> audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(removal);
+        ArgumentNullException.ThrowIfNull(audit);
+
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
+        await using (db.ConfigureAwait(false))
+        {
+            bool organizationHeld;
+            using (NpgsqlCommand hold = Command(db, FileDeletionSql.LockOrganizationHold, organizationId.Value))
+            {
+                organizationHeld = await hold.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
+            }
+
+            List<CustomerFileHolder> holders = [];
+            List<Guid> shown = [];
+            bool pending = false;
+            using (NpgsqlCommand list = Command(db, FileDeletionSql.LockCustomerHolders, organizationId.Value, removal.ObjectId))
+            {
+                NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        Guid sender = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) ? Guid.Empty : reader.GetGuid(2);
+                        holders.Add(new CustomerFileHolder(reader.GetGuid(0), reader.GetGuid(1), sender));
+                        if (reader.GetBoolean(3))
+                        {
+                            shown.Add(sender);
+                        }
+
+                        pending |= (DeliveryState)reader.GetInt16(4) == DeliveryState.Pending;
+                    }
+                }
+            }
+
+            if (shown.Count == 0)
+            {
+                return CustomerFileRemovalResult.Refused(FileRemovalStatus.NotFound);
+            }
+
+            if (shown.Any(s => s != Guid.Empty && !removal.AllowedSenders.Contains(s)))
+            {
+                return CustomerFileRemovalResult.Refused(FileRemovalStatus.NotAllowed);
+            }
+
+            if (organizationHeld)
+            {
+                return CustomerFileRemovalResult.Refused(FileRemovalStatus.UnderHold);
+            }
+
+            if (pending)
+            {
+                return CustomerFileRemovalResult.Refused(FileRemovalStatus.Pending);
+            }
+
+            // Waits for a send or a quick reply that is storing the file now; what they stored is seen below.
+            string objectKey;
+            long sizeBytes;
+            using (NpgsqlCommand retire = Command(db, FileDeletionSql.RetireCustomerObject, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime))
+            {
+                NpgsqlDataReader reader = await retire.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        return CustomerFileRemovalResult.Refused(FileRemovalStatus.NotFound);
+                    }
+
+                    objectKey = reader.GetString(0);
+                    sizeBytes = reader.GetInt64(1);
+                }
+            }
+
+            using (NpgsqlCommand quick = Command(db, FileDeletionSql.IsHeldByQuickReply, organizationId.Value, removal.ObjectId))
+            {
+                if (await quick.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
+                {
+                    return CustomerFileRemovalResult.Refused(FileRemovalStatus.NotAllowed);
+                }
+            }
+
+            int marked = 0;
+            using (NpgsqlCommand mark = Command(
+                db, FileDeletionSql.RemoveCustomerMessageFiles, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime, removal.ActorId.Value))
+            {
+                NpgsqlDataReader reader = await mark.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                await using (reader.ConfigureAwait(false))
+                {
+                    while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        marked++;
+                    }
+                }
+            }
+
+            if (marked > holders.Count)
+            {
+                return CustomerFileRemovalResult.Refused(FileRemovalStatus.Pending);
+            }
+
+            for (int i = 0; i < holders.Count; i++)
+            {
+                await AuditLogWriter.InsertAuditLogAsync(db, organizationId, audit(holders[i], sizeBytes), ct).ConfigureAwait(false);
+            }
+
+            // Not cancelled: a commit that is under way is waited for, so the answer says what happened.
+            await db.CommitAsync(CancellationToken.None).ConfigureAwait(false);
+            return new CustomerFileRemovalResult(FileRemovalStatus.Removed, objectKey, holders);
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Guid>> ListCopiesAsync(
         OrganizationId organizationId,
         IReadOnlyList<string> objectKeys,
@@ -232,6 +368,43 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
                 return new FileRemovalSum(reader.GetInt64(0), reader.GetBoolean(1));
             }
         }
+    }
+
+    // A quick reply keeps its file; a recalled message shows none.
+    private static async Task<FileDeletionCandidate> InspectCustomerFileAsync(
+        OrganizationDbSession db,
+        OrganizationId organizationId,
+        Guid objectId,
+        CancellationToken ct)
+    {
+        using (NpgsqlCommand quick = Command(db, FileDeletionSql.IsHeldByQuickReply, organizationId.Value, objectId))
+        {
+            if (await quick.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
+            {
+                return Candidate(FileDeletionState.NotAllowed);
+            }
+        }
+
+        List<FileHolder> holders = [];
+        using (NpgsqlCommand list = Command(db, FileDeletionSql.ListCustomerHolders, organizationId.Value, objectId))
+        {
+            NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    if (reader.GetBoolean(4))
+                    {
+                        Guid sender = await reader.IsDBNullAsync(2, ct).ConfigureAwait(false) ? Guid.Empty : reader.GetGuid(2);
+                        holders.Add(new FileHolder(sender, reader.GetBoolean(3)));
+                    }
+                }
+            }
+        }
+
+        return holders.Count > 0
+            ? new FileDeletionCandidate(FileDeletionState.Deletable, default, holders)
+            : Candidate(FileDeletionState.NotFound);
     }
 
     private static FileDeletionCandidate Candidate(FileDeletionState state) => new(state, default, []);

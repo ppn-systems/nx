@@ -33,7 +33,8 @@ internal static class FileLibrarySql
             ORDER BY visible DESC, m.created_at LIMIT 1) AS msg ON true
         LEFT JOIN LATERAL (
             SELECT x.id, x.conversation_id, x.sender_member_id, x.direction, COALESCE(x.body, '') <> '' AS has_text,
-                   x.attachment_file_name AS file_name, x.recalled_at IS NULL AS visible, x.sender_display_name AS member_name,
+                   x.attachment_file_name AS file_name,
+                   x.recalled_at IS NULL AND x.attachment_removed_at IS NULL AS visible, x.sender_display_name AS member_name,
                    x.sender_provider_user_id IS NOT NULL AND EXISTS (
                        SELECT 1 FROM omni_conversation AS g
                        WHERE g.organization_id = $1 AND g.id = x.conversation_id AND g.kind = {ChannelConversationKindGroup}) AS by_member
@@ -95,7 +96,8 @@ internal static class FileLibrarySql
         """;
 
     // $3 from, $4 before, $5 least size, $6 the places, $7 the kinds, $8 and $9 the row after which the page starts, $10 rows,
-    // $11 the room or the sender, $12 the sender beside the room. A file that names nobody is of no room or sender.
+    // $11 the room, the sender, the conversation or the contact, $12 the sender beside the room. A file that names nobody is
+    // of no room, sender, conversation or contact.
     // Conditions of the partial indexes are written as the indexes write them. A bound inside CASE is one the
     // planner neither searches an index for nor counts on: a generic plan takes a bound for a handful of rows and would then
     // read and sort every file, so each order offers the bounds of its own column only.
@@ -317,6 +319,63 @@ internal static class FileLibrarySql
         ORDER BY p.size_bytes DESC, p.id DESC;
         """;
 
+    // The files of one customer conversation, by the message the row shows. The array reads them by the primary key, and
+    // only the files of the conversation, whatever the organization keeps.
+    private const string OfConversation = """
+        o.id = ANY (ARRAY(SELECT s.attachment_object_id FROM omni_message AS s
+                          WHERE s.organization_id = $1 AND s.conversation_id = $11 AND s.attachment_object_id IS NOT NULL))
+              AND om.visible AND om.conversation_id = $11
+        """;
+
+    // What one contact sent in their direct conversations, by the message the row shows.
+    private const string OfContact = $"""
+        o.id = ANY (ARRAY(SELECT s.attachment_object_id
+                          FROM omni_conversation AS d
+                          JOIN omni_message AS s ON s.organization_id = $1 AND s.conversation_id = d.id
+                          WHERE d.organization_id = $1 AND d.contact_id = $11 AND d.kind = {ChannelConversationKindDirect}
+                            AND s.direction = {MessageDirectionInbound} AND s.attachment_object_id IS NOT NULL))
+              AND om.visible AND om.direction = {MessageDirectionInbound}
+              AND EXISTS (SELECT 1 FROM omni_conversation AS d
+                          WHERE d.organization_id = $1 AND d.id = om.conversation_id AND d.contact_id = $11
+                            AND d.kind = {ChannelConversationKindDirect})
+        """;
+
+    internal const string ListNewestOfConversation = $"""
+        {PageHead}
+            SELECT {Picked} FROM storage_object AS o {Holders} {Place}
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND {OfConversation}
+            ORDER BY o.created_at DESC, o.id DESC LIMIT $10
+        {PageTail}
+        ORDER BY p.created_at DESC, p.id DESC;
+        """;
+
+    internal const string ListBiggestOfConversation = $"""
+        {PageHead}
+            SELECT {Picked} FROM storage_object AS o {Holders} {Place}
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND {OfConversation}
+            ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
+        {PageTail}
+        ORDER BY p.size_bytes DESC, p.id DESC;
+        """;
+
+    internal const string ListNewestOfContact = $"""
+        {PageHead}
+            SELECT {Picked} FROM storage_object AS o {Holders} {Place}
+            WHERE {HeldNewest} AND (o.created_at, o.id) < ($8::timestamptz, $9::uuid) AND {OfContact}
+            ORDER BY o.created_at DESC, o.id DESC LIMIT $10
+        {PageTail}
+        ORDER BY p.created_at DESC, p.id DESC;
+        """;
+
+    internal const string ListBiggestOfContact = $"""
+        {PageHead}
+            SELECT {Picked} FROM storage_object AS o {Holders} {Place}
+            WHERE {HeldBiggest} AND (o.size_bytes, o.id) < ($8::bigint, $9::uuid) AND {OfContact}
+            ORDER BY o.size_bytes DESC, o.id DESC LIMIT $10
+        {PageTail}
+        ORDER BY p.size_bytes DESC, p.id DESC;
+        """;
+
     // The exact time of the last row of a page: the wire carries milliseconds only.
     internal const string GetCursorTime = """
         SELECT created_at FROM storage_object WHERE organization_id = $1 AND id = $2;
@@ -384,7 +443,7 @@ internal static class FileLibrarySql
                 WHERE m.organization_id = $1 AND m.attachment_object_id IS NOT NULL) AS msg ON msg.object_id = o.id
             LEFT JOIN (
                 SELECT x.attachment_object_id AS object_id, x.conversation_id, x.sender_member_id, x.direction,
-                       x.recalled_at IS NULL AS visible,
+                       x.recalled_at IS NULL AND x.attachment_removed_at IS NULL AS visible,
                        x.sender_provider_user_id IS NOT NULL AND g.kind = {ChannelConversationKindGroup} AS by_member
                 FROM omni_message AS x
                 JOIN omni_conversation AS g ON g.organization_id = $1 AND g.id = x.conversation_id

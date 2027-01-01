@@ -35,6 +35,8 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
                 packet.Kind = query.Kind;
                 packet.SenderMemberId = query.SenderMemberId;
                 packet.RoomId = query.RoomId;
+                packet.ConversationId = query.ConversationId;
+                packet.SenderContactId = query.SenderContactId;
                 packet.FromUnixMs = query.FromUnixMs;
                 packet.ToUnixMs = query.ToUnixMs;
                 packet.MinSizeBytes = query.MinSizeBytes;

@@ -54,7 +54,8 @@ internal static partial class DataSubjectSql
         """;
 
     internal const string ListExportContactAttachments = """
-        SELECT conversation_id, seq, id, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes
+        SELECT conversation_id, seq, id, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes,
+               attachment_removed_at
         FROM omni_message
         WHERE organization_id = $1 AND conversation_id = ANY($2::uuid[])
           AND (conversation_id, seq) > ($3::uuid, $4::bigint)

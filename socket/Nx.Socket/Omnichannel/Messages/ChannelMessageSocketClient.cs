@@ -186,7 +186,8 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
             w.ModSeq,
             w.FailureReason,
             CopyChannelPoll(w.Poll),
-            ChannelFriendSocketClient.CopyChannelFriendInvite(w.FriendInvite));
+            ChannelFriendSocketClient.CopyChannelFriendInvite(w.FriendInvite),
+            w.RemovedFile);
 
     internal static ChannelPollSnapshot? CopyChannelPoll(ChannelPollWire? w)
     {

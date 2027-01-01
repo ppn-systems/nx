@@ -462,6 +462,7 @@ internal sealed class ContactExportWriter
         w.WriteString("fileName", a.FileName);
         w.WriteString("contentType", a.ContentType);
         w.WriteNumber("sizeBytes", a.SizeBytes);
+        WriteDate(w, "attachmentRemovedByAdministratorAt", a.AttachmentRemovedAt);
         w.WriteEndObject();
     }
 

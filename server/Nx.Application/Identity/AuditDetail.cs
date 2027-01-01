@@ -282,6 +282,17 @@ internal static class AuditDetail
                 w.WriteString("roomId", filter.RoomId);
             }
 
+            // A customer conversation stands under the key of a room, as on the rows of one file.
+            if (filter.ConversationId != Guid.Empty)
+            {
+                w.WriteString("roomId", filter.ConversationId);
+            }
+
+            if (filter.SenderContactId != Guid.Empty)
+            {
+                w.WriteString("contactId", filter.SenderContactId);
+            }
+
             if (filter.FromUtc is { } from)
             {
                 w.WriteNumber("fromUnixMs", from.ToUnixTimeMilliseconds());

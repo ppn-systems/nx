@@ -6,6 +6,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Nx.Contracts.Chat\Nx.Contracts.Chat.csproj" />
         <ProjectReference Include="..\Nx.Contracts.Common\Nx.Contracts.Common.csproj" />
         <ProjectReference Include="..\Nx.Contracts.Identity\Nx.Contracts.Identity.csproj" />
     </ItemGroup>
