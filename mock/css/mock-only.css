@@ -1,0 +1,8 @@
+/* Only to lay open in a still picture what the real page opens. Not to be taken over. */
+.mock-dialog { width: 100%; max-height: none; animation: none; }
+.mock-menu { position: static; width: 260px; }
+.dialog, .toast { animation: none !important; }
+@media (min-width: 900px) { .mock-filter { top: 168px; left: 1000px; } }
+.mock-filter { z-index: 30; }
+@media (min-width: 900px) { .mock-filter { top: 176px; } }
+@media (max-width: 899.98px) { .mock-filter { box-shadow: 0 0 0 100vmax var(--scrim); } }

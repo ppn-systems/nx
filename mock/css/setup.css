@@ -1,0 +1,118 @@
+/* Setting things up: roles and permissions, the audit log, tags, quick replies and the organization's settings. */
+
+.settings-logo { width: 96px; height: 96px; object-fit: contain; }
+
+/* Settings of one page: what is not saved yet and its one button stay in view while the page scrolls. */
+.save-bar { position: sticky; bottom: var(--space-3); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); min-height: 56px; margin-top: var(--space-4); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-1); box-shadow: var(--shadow-float); }
+.save-bar__text { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.save-bar p { margin: 0; }
+.save-bar .error { flex: 1 0 100%; }
+/* A field that takes focus is scrolled clear of the bar. */
+html:has(.save-bar) { scroll-padding-bottom: 12rem; }
+
+/* One part of the settings: what it is about at the left, its fields at the right. */
+.setting { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4) var(--space-6); padding-block: var(--space-5); border-top: 1px solid var(--border-subtle); }
+.setting:first-child { padding-top: 0; border-top: 0; }
+.setting:last-child { padding-bottom: 0; }
+.setting > * { min-width: 0; }
+.setting__words p { margin-top: var(--space-1); padding-left: 24px; color: var(--text-secondary); }
+.setting__fields { max-width: var(--form-max); }
+.setting__fields > :last-child { margin-bottom: 0; }
+.setting__closed { display: flex; align-items: center; min-height: var(--control-height); }
+
+/* What to do, in order. */
+.steps { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding-left: var(--space-5); }
+.steps__title { font-weight: 600; }
+
+.storage-sentence { margin: 0; font-size: var(--text-md); font-weight: 600; }
+
+/* Roles: a permission with its words, and the comparison of roles. */
+.perm-group { margin-bottom: var(--space-3); }
+.perm-group h3 { margin: var(--space-3) 0 var(--space-2); }
+.perm-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.perm { display: block; }
+.perm__name, .perm__text, .perm__risk, .perm__node { display: block; overflow-wrap: anywhere; }
+.perm__name { font-weight: 600; }
+.perm__name .badge, .dialog__header h2 .badge { margin-left: var(--space-2); }
+.perm__text { font-size: var(--text-xs); font-weight: 400; color: var(--text-secondary); }
+.perm__risk { font-size: var(--text-xs); font-weight: 500; color: var(--warning); }
+.perm__node { font-size: var(--text-xs); font-weight: 400; color: var(--text-secondary); }
+label.check--perm { align-items: flex-start; padding-block: var(--space-2); }
+/* The first column stays in view while the role columns scroll sideways. */
+table.compare { width: 100%; border-collapse: collapse; }
+table.compare th, table.compare td { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border-subtle); text-align: left; vertical-align: top; }
+.table-wrap--compare { max-height: 70vh; overflow: auto; }
+table.compare thead th { position: sticky; top: 0; z-index: 2; border-top: 0; background: var(--state-hover); font-size: var(--text-label); }
+table.compare thead th:first-child { left: 0; z-index: 3; }
+table.compare tbody th { position: sticky; left: 0; z-index: 1; width: 40%; min-width: 180px; max-width: 320px; background: var(--surface-1); font-weight: 400; }
+table.compare td { position: relative; min-width: 96px; }
+table.compare .compare__group th { position: static; max-width: none; background: var(--surface-2); font-weight: 600; }
+.compare__group span { position: sticky; left: var(--space-3); }
+
+/* Audit log: filters, one heading per day, people that can be filtered by, and labelled detail. */
+table.grid tr.audit-detail td { background: var(--state-hover); }
+/* One quiet line per day. */
+table.grid tr.audit-day th { height: 36px; padding-block: 0; border-top: 1px solid var(--border-subtle); background: var(--state-hover); color: var(--text-secondary); font-size: var(--text-label); font-weight: 600; }
+table.grid tbody tr.audit-day:first-child th { border-top: 0; }
+.audit-person { display: inline; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-weight: 500; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.audit-person:hover { color: var(--link); text-decoration: underline; text-underline-offset: 3px; }
+/* The group of an act in a column of its own; only security has a colour. */
+.audit-mark { color: var(--text-secondary); font-size: var(--text-label); }
+.audit-open { width: 8px; height: 8px; border: solid var(--text-secondary); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.audit-values { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; overflow-wrap: anywhere; }
+.audit-values dt { color: var(--text-secondary); }
+.audit-values dd { margin: 0; }
+
+/* Channels: the proxy is one press away in the row's menu where the name needs the room. */
+@media (min-width: 900px) and (max-width: 1279.98px) {
+    .grid .channel-proxy { display: none; }
+}
+
+/* Tags and quick replies (channels area). A swatch never stands alone: the colour's name is beside it. */
+.swatch { display: inline-block; flex: none; width: 14px; height: 14px; margin-right: var(--space-2); border-radius: 50%; vertical-align: -2px; border: 1px solid var(--control-border); }
+.swatch--red { background: #e53935; }
+.swatch--purple { background: #8e24aa; }
+.swatch--teal { background: #00bfa5; }
+.swatch--blue { background: #1e88e5; }
+.swatch--orange { background: #fb8c00; }
+.swatch--green { background: #43a047; }
+.swatch--pink { background: #d81b60; }
+.swatch--indigo { background: #3949ab; }
+
+@media (min-width: 900px) {
+    .setting { grid-template-columns: 300px minmax(0, 1fr); }
+    table.compare tbody th { min-width: 260px; }
+}
+
+@media (max-width: 899.98px) {
+    .setting { row-gap: var(--space-2); }
+    .setting__closed { min-height: 0; padding-left: 24px; }
+    .save-bar { padding-left: var(--space-3); }
+    .save-bar__text { flex-basis: 100%; }
+    .save-bar .btn { flex: 1 1 0; }
+    .shell--tabbed .save-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
+    html:has(.shell--tabbed .save-bar) { scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 12rem); }
+    /* The reply text stands first in its card, so it keeps clear of the card's "…" button. */
+    table.grid td.quick-text { padding-right: 52px; }
+    table.grid tr.audit-detail { padding-top: 0; }
+    table.grid tbody tr.audit-day { padding: 0; }
+    table.grid tbody tr.audit-day th { display: flex; align-items: center; }
+    /* An entry on a phone: who and when on the first line, then what. */
+    table.grid tbody tr.audit-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); }
+    .audit-row > .cell-date { grid-area: 1 / 2; }
+    .audit-row > .audit-who { grid-area: 1 / 1; font-weight: 600; }
+    .audit-row > .audit-what { grid-column: 1 / -1; }
+    /* The way into the detail stays: a row with more keeps its arrow. */
+    .audit-row > td:nth-child(4) { grid-area: 3 / 1; align-self: center; }
+    .audit-row > td:last-child { grid-area: 3 / 2; justify-self: end; margin: -12px -18px -12px 0; }
+    .audit-row > .cell-date { text-align: right; }
+    .grid .channel-proxy:has(.muted) { display: none; }
+}
+
+@media (pointer: coarse) {
+    .audit-person { padding-block: 10px; margin-block: -10px; }
+}
+
+@media (forced-colors: active) {
+    .swatch { forced-color-adjust: none; }
+}

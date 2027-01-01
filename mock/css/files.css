@@ -1,0 +1,46 @@
+/* The file library: the figures, the filters, the cards and the open file. */
+
+.files-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--space-4); }
+.files-top__list { margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.files-top__list button { text-align: left; }
+.files-top__list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+.files-top__size { color: var(--text-secondary); font-size: var(--text-sm); white-space: nowrap; }
+
+.files-totals { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+
+.file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); margin-block: 0; padding: 0; list-style: none; }
+.file-grid li { position: relative; display: flex; min-width: 0; }
+.file-card { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-1); box-shadow: var(--shadow-card); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.file-card:hover { background: var(--state-hover); }
+.file-card__view { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; aspect-ratio: 3 / 2; margin-bottom: var(--space-2); overflow: hidden; border-radius: var(--radius); background: var(--surface-2); color: var(--text-secondary); }
+.file-card__view canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.file-card__view canvas[hidden] { display: none; }
+.file-card__press { font-size: var(--text-sm); }
+.file-card__name { max-width: 100%; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.file-card__kind { color: var(--text-secondary); font-size: var(--text-sm); }
+.file-card__where { max-width: 100%; overflow: hidden; color: var(--text-secondary); font-size: var(--text-label); text-overflow: ellipsis; white-space: nowrap; }
+
+/* Choosing: a box at the corner of a card, beside its button, and big enough to press with a thumb. */
+.file-grid li.is-chosen .file-card { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.file-tick { position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.file-tick span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface-1); }
+.file-tick[aria-checked="true"] span { border-color: var(--accent); background: var(--accent); }
+.file-tick[aria-checked="true"] span::after { content: ""; width: 6px; height: 12px; margin-bottom: 3px; border: solid var(--accent-contrast); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+.file-mark { width: 40px; height: 40px; flex: none; background: currentColor; -webkit-mask: var(--file-mark) center / contain no-repeat; mask: var(--file-mark) center / contain no-repeat; }
+.file-mark--picture { --file-mark: url(../img/file-picture.svg); }
+.file-mark--video { --file-mark: url(../img/file-video.svg); }
+.file-mark--audio { --file-mark: url(../img/file-audio.svg); }
+.file-mark--document { --file-mark: url(../img/file-document.svg); }
+.file-mark--lock { --file-mark: url(../img/file-lock.svg); }
+
+.files-detail__name { overflow-wrap: anywhere; }
+.files-detail__view { display: flex; justify-content: center; min-height: 80px; }
+.files-detail__view canvas { max-width: 100%; max-height: 55vh; height: auto; object-fit: contain; }
+.files-detail__view canvas[hidden] { display: none; }
+.files-detail__mark { display: flex; justify-content: center; padding: var(--space-4); border-radius: var(--radius); background: var(--surface-2); color: var(--text-secondary); }
+
+@media (max-width: 599.98px) {
+    .toolbar__end select { width: 168px; }
+    .file-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+}
