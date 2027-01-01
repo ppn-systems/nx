@@ -17,6 +17,7 @@ using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
+using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Composer;
 
 namespace Nx.Shell.Services.Composer;
@@ -175,7 +176,7 @@ internal sealed class ChatMessageSendService(
             ClientMessageId = clientMessageId,
             SenderId = state.Account.MemberId,
             SenderName = state.Account.DisplayName,
-            SenderColorIndex = 0,
+            SenderColorIndex = channelRooms.Contains(roomId) ? 0 : AvatarPalette.FromId(state.Account.MemberId),
             IsMine = true,
             IsInternalNote = isInternalNote,
             Body = body,
