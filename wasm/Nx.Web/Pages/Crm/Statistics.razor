@@ -5,16 +5,20 @@
 @inject IStringLocalizer<Strings> L
 @using System.Globalization
 
-<div class="page-header">
-    <h1>@L["Nav_Statistics"]</h1>
-    <div class="page-header__actions">
-        @if (Allowed)
-        {
-            <button id="stats-export" type="button" class="btn btn--secondary" disabled="@(_screen.Report is null)" @onclick="ExportAsync">@L["Stats_Export"]</button>
-        }
+<FoldGroup>
+<Head Context="foldAll">
+    <div class="page-header">
+        <h1>@L["Nav_Statistics"]</h1>
+        <div class="page-header__actions">
+            @if (Allowed)
+            {
+                <button id="stats-export" type="button" class="btn btn--secondary" disabled="@(_screen.Report is null)" @onclick="ExportAsync">@L["Stats_Export"]</button>
+            }
+            @foldAll
+        </div>
     </div>
-</div>
-
+</Head>
+<ChildContent>
 @if (!Allowed)
 {
     <p class="notice notice--info" id="stats-refused" role="status">@L["Stats_NoRight"]</p>
@@ -77,7 +81,6 @@ else
     else
     {
         <div class="stack">
-        <FoldGroup>
             <Fold Kind="stats.now" Title="@L["Stats_Now"]" TitleId="stats-now" Class="stack stack--sm">
                 <dl class="figures">
                     <OverviewFigure Label="@L["Stats_Open"]" Value="@Count(report.OpenNow)" />
@@ -181,10 +184,11 @@ else
                     }
                 </div>
             </Fold>
-        </FoldGroup>
         </div>
     }
 }
+</ChildContent>
+</FoldGroup>
 
 @code {
     private CareReportScreen _screen = default!;
