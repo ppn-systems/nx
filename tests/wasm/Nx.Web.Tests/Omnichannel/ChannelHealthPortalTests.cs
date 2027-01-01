@@ -157,7 +157,7 @@ public sealed class ChannelHealthPortalTests : IAsyncLifetime
         {
             string shell = await this.RenderAsync<MainLayout>(admin, channels, translated: true).ConfigureAwait(true);
 
-            Assert.Matches("id=\"relogin-notice\"[^>]*>Channel accounts that need attention: 2<", shell);
+            Assert.Matches("id=\"relogin-notice\"[^>]*>Channel accounts that need attention: 2\\. Messages with customers through them may not be sent or received\\.<", shell);
         }
         finally
         {

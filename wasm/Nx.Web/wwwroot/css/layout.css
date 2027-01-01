@@ -49,6 +49,8 @@
 .area--organization { --nav-icon: url(../img/nav-settings.svg); }
 .area--oversight { --nav-icon: url(../img/nav-audit.svg); }
 .area .nav__badge { position: absolute; top: 0; left: calc(50% + 10px); }
+/* The open area's number stands on its page: in the menu or in the line. */
+.area .nav__badge--folded { display: none; }
 
 .content { flex: 1; min-width: 0; padding: var(--space-5) var(--page-gutter) var(--space-7); }
 /* Everything stands on one left edge, at every width: a page never starts further right than the one before. */
@@ -98,7 +100,6 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
     .area:hover, .area-pages a:hover { background: var(--hero-active); color: var(--hero-text); }
     .area .nav__badge { position: static; margin-left: auto; }
     /* The open area shows the number beside the page it is about. */
-    .area .nav__badge--folded { display: none; }
     .area[aria-current="page"] { background: var(--hero-active); }
     .area-pages { display: flex; flex-direction: column; gap: 2px; margin-bottom: var(--space-2); }
     .area-pages a { position: relative; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 36px; padding: var(--space-1) var(--space-3) var(--space-1) 44px; border-radius: var(--radius); color: var(--hero-muted); text-decoration: none; }

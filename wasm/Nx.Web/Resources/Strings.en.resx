@@ -601,7 +601,7 @@
   <data name="Nav_Channels" xml:space="preserve"><value>Channel accounts</value></data>
   <data name="Nav_Channels_Badge" xml:space="preserve"><value>Channel accounts that need attention</value></data>
   <data name="Nav_Alerts_Words" xml:space="preserve"><value>to see to</value></data>
-  <data name="Layout_ChannelNotice" xml:space="preserve"><value>Channel accounts that need attention: {0}</value></data>
+  <data name="Layout_ChannelNotice" xml:space="preserve"><value>Channel accounts that need attention: {0}. Messages with customers through them may not be sent or received.</value></data>
   <data name="Channels_AddZalo" xml:space="preserve"><value>Add a Zalo account</value></data>
   <data name="Channels_Col_Name" xml:space="preserve"><value>Account</value></data>
   <data name="Channels_Col_State" xml:space="preserve"><value>Status</value></data>

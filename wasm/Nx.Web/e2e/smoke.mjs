@@ -4676,6 +4676,7 @@ async function frameFlow(browser, base, watch) {
                     const bar = document.querySelector('.areas').getBoundingClientRect();
                     const links = [...document.querySelectorAll('.strip a, .area-pages a')].filter(a => a.checkVisibility());
                     // From 1280 px the pages stand in the menu, all seen; below, the line scrolls and shows the page one is on.
+                    // A link of the line that is scrolled past an edge is meant to be: only the present page must be in view.
                     const outside = a => {
                         const r = a.getBoundingClientRect();
                         return a.closest('.area-pages') ? r.right > bar.right + 0.5
@@ -5750,6 +5751,14 @@ async function main() {
                 && (await page.locator('#alerts-menu a').count()) === 1
                 && (await page.locator('.areas a.area .nav__badge').evaluateAll(badges => badges.reduce((sum, b) => sum + Number(b.textContent), 0))) === 1);
             await page.keyboard.press('Escape');
+            // The red numbers a person sees, at each of the three widths: none may be drawn twice.
+            const wide = page.viewportSize();
+            for (const width of [1280, 1000, 390]) {
+                await page.setViewportSize({ width, height: 768 });
+                const seen = await page.locator('.nav__badge').evaluateAll(badges => badges.filter(b => b.checkVisibility()).map(b => Number(b.textContent)));
+                check(`at ${width} px the red numbers seen add up to the number of the button`, seen.reduce((sum, n) => sum + n, 0) === 1, seen.join(', '));
+            }
+            await page.setViewportSize(wide);
             check('the nav badge reads 1', (await page.locator('.areas a.area--channels .nav__badge').innerText()).trim() === '1');
             await page.click('nav a[href="overview"]:visible');
             const reloginItem = page.locator('#overview-verdict .verdict-list a[href="channels"]');
