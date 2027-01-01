@@ -161,7 +161,7 @@ public sealed class ChannelRoomStateBehaviourTests
             _ = await h.Session.UpdateOmnichannelCustomerInfoAsync(s_room, "Lan", "0901").ConfigureAwait(true);
             await h.DisposeAsync().ConfigureAwait(true);
 
-            Assert.True(File.Exists(path));
+            Assert.True(Directory.Exists(path));
             DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync("0123456789abcdef", path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {

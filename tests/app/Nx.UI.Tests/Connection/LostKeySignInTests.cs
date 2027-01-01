@@ -121,7 +121,7 @@ public sealed class LostKeySignInTests : IDisposable
         foreach (string key in before.Keys.Where(static name => name.EndsWith("db.key", StringComparison.Ordinal)))
         {
             string folder = Path.GetDirectoryName(Path.Combine(_root, key))!;
-            Assert.True(File.Exists(Path.Combine(folder, "workspace.db.lost-key")));
+            Assert.True(Directory.Exists(Path.Combine(folder, "store-1.lost-key")));
             Assert.True(File.Exists(Path.Combine(_root, "media", Path.GetFileName(folder) + ".lost-key", "object")));
         }
 
@@ -530,7 +530,7 @@ public sealed class LostKeySignInTests : IDisposable
 
         string database = Path.Combine(Path.GetDirectoryName(stuck)!, "store-1");
         Assert.True(File.Exists(stuck + ".lost-key"));
-        Assert.True(File.Exists(database));
+        Assert.True(Directory.Exists(database));
         _ = Assert.Single(Directory.GetFiles(this.ScopesPath, "db.key.lost-key", SearchOption.AllDirectories));
 
         Directory.Delete(stuck!);
@@ -540,7 +540,7 @@ public sealed class LostKeySignInTests : IDisposable
         await session.DisposeAsync().ConfigureAwait(true);
 
         // The database that was left without its key has followed it.
-        Assert.True(File.Exists(database + ".lost-key"));
+        Assert.True(Directory.Exists(database + ".lost-key"));
         IWorkspaceSession? restored = (await this.Gateway().RestoreAccountAsync(scope).ConfigureAwait(true)).Session;
         Assert.NotNull(restored);
         await LocalDataKey.OpenAsync(restored).ConfigureAwait(true);

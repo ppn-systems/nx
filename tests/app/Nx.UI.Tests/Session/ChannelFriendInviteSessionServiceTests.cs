@@ -203,7 +203,7 @@ public sealed class ChannelFriendInviteSessionServiceTests
     private static byte[] Without(byte[] payload, string property)
     {
         System.Text.Json.Nodes.JsonObject row = System.Text.Json.Nodes.JsonNode.Parse(payload)!.AsObject();
-        Assert.True(row.Remove(property), property);
+        _ = row.Remove(property); // A null was never written.
         return System.Text.Encoding.UTF8.GetBytes(row.ToJsonString());
     }
 

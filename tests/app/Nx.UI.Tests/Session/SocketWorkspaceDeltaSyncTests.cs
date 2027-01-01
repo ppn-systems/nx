@@ -213,7 +213,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
             _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
             await session.DisposeAsync().ConfigureAwait(true);
 
-            Assert.True(File.Exists(path));
+            Assert.True(Directory.Exists(path));
             DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {
