@@ -31,7 +31,6 @@ public sealed class CustomerBookPipelinesTests : CustomerBookHarness
         Assert.Contains("Bán hàng · Mới", table, StringComparison.Ordinal);
         Assert.Contains("Chăm sóc lại · Mới", table, StringComparison.Ordinal);
 
-        await ClickAsync(page, "book-filter").ConfigureAwait(true);
         DomNode step = await page.ByIdAsync("book-step").ConfigureAwait(true);
         Assert.Equal(["Bán hàng", "Chăm sóc lại"], step.All().Where(static n => n.Tag == "optgroup").Select(static n => n.Attribute("label")));
 
@@ -52,7 +51,6 @@ public sealed class CustomerBookPipelinesTests : CustomerBookHarness
 
         Assert.Contains("Bán hàng (Pipeline_AMember) · Mới", (await page.ByIdAsync("book-table").ConfigureAwait(true)).Text, StringComparison.Ordinal);
 
-        await ClickAsync(page, "book-filter").ConfigureAwait(true);
         DomNode step = await page.ByIdAsync("book-step").ConfigureAwait(true);
         Assert.Equal(["Bán hàng", "Bán hàng (Pipeline_AMember)"], step.All().Where(static n => n.Tag == "optgroup").Select(static n => n.Attribute("label")));
     }

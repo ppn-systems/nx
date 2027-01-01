@@ -44,47 +44,8 @@ else
 }
 
 @* Only the admin list has filters; without it there is the search alone, and no button for a panel that is not there. *@
-@if (_screen.IsAdminList)
-{
-    <CustomerFilterBar ButtonId="members-filter-toggle" PanelId="members-filter-panel" @bind-Open="_filtering" Count="Chips.Count" Chips="Chips" OnClear="ClearFilters">
-        <Start>
-            @SearchBox
-        </Start>
-        <Panel>
-            <div id="members-filter-panel" class="filter-panel" role="group" aria-label="@L["Filter_Button"]" hidden="@(!_filtering)">
-                <div class="field">
-                    <label class="field__label" for="members-status-filter">@L["Members_Status"]</label>
-                    <select id="members-status-filter" value="@(_screen.StatusFilter?.ToString() ?? string.Empty)" @onchange="OnStatusFilter">
-                        <option value="">@L["Members_StatusAll"]</option>
-                        <option value="Active">@L["Members_Status_Active"]</option>
-                        <option value="Invited">@L["Members_Status_Invited"]</option>
-                        <option value="Disabled">@L["Members_Status_Disabled"]</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <label class="field__label" for="members-check">@L["Members_Check"]</label>
-                    <select id="members-check" value="@AccountCheckRules.Value(_screen.AppliedCheck)" @onchange="OnCheck">
-                        <option value="">@L["Members_CheckAll"]</option>
-                        <option value="@AccountCheckRules.Value(AccountCheck.NotYetIn)">@L["Overview_NotYetIn"]</option>
-                        <option value="@AccountCheckRules.Value(AccountCheck.Unseen30Days)">@L["Members_Check_Unseen30"]</option>
-                        <option value="@AccountCheckRules.Value(AccountCheck.Unseen90Days)">@L["Members_Check_Unseen90"]</option>
-                        <option value="@AccountCheckRules.Value(AccountCheck.RoleEnding)">@L["Members_Check_RoleEnding"]</option>
-                        @if (_screen.CanCheckElevated)
-                        {
-                            <option value="@AccountCheckRules.Value(AccountCheck.Elevated)">@L["Members_Check_Elevated"]</option>
-                        }
-                    </select>
-                </div>
-            </div>
-        </Panel>
-    </CustomerFilterBar>
-}
-else
-{
-    <div class="toolbar crm-bar">
-        @SearchBox
-    </div>
-}
+<ListToolbar ButtonId="members-filter-toggle" PanelId="members-filter-panel" ActiveCount="Chips.Count" Chips="Chips" OnClear="ClearFilters"
+             Search="SearchBox" Panel="@(_screen.IsAdminList ? AccountFilters : null)" />
 
 <div class="table-wrap">
     <table class="@("grid people-grid" + (_screen.Bulk.CanSelect ? " people-grid--selects" : string.Empty) + (_screen.IsAdminList ? " people-grid--admin" : string.Empty))" id="members-table">
@@ -185,7 +146,6 @@ else
 
     [Inject] private TimeProvider Clock { get; set; } = default!;
 
-    private bool _filtering;
     private EventCallback<ChangeEventArgs> _onFilter;
 
     private RenderFragment SearchBox => @<div class="field field--search">
@@ -194,6 +154,32 @@ else
             <input id="members-filter" type="search" placeholder="@L["Members_Filter"]" value="@_screen.Query" @oninput="_onFilter" />
         </div>
     </div>;
+
+    private RenderFragment AccountFilters => @<text>
+            <div class="field">
+                <label class="field__label" for="members-status-filter">@L["Members_Status"]</label>
+                <select id="members-status-filter" value="@(_screen.StatusFilter?.ToString() ?? string.Empty)" @onchange="OnStatusFilter">
+                    <option value="">@L["Members_StatusAll"]</option>
+                    <option value="Active">@L["Members_Status_Active"]</option>
+                    <option value="Invited">@L["Members_Status_Invited"]</option>
+                    <option value="Disabled">@L["Members_Status_Disabled"]</option>
+                </select>
+            </div>
+            <div class="field">
+                <label class="field__label" for="members-check">@L["Members_Check"]</label>
+                <select id="members-check" value="@AccountCheckRules.Value(_screen.AppliedCheck)" @onchange="OnCheck">
+                    <option value="">@L["Members_CheckAll"]</option>
+                    <option value="@AccountCheckRules.Value(AccountCheck.NotYetIn)">@L["Overview_NotYetIn"]</option>
+                    <option value="@AccountCheckRules.Value(AccountCheck.Unseen30Days)">@L["Members_Check_Unseen30"]</option>
+                    <option value="@AccountCheckRules.Value(AccountCheck.Unseen90Days)">@L["Members_Check_Unseen90"]</option>
+                    <option value="@AccountCheckRules.Value(AccountCheck.RoleEnding)">@L["Members_Check_RoleEnding"]</option>
+                    @if (_screen.CanCheckElevated)
+                    {
+                        <option value="@AccountCheckRules.Value(AccountCheck.Elevated)">@L["Members_Check_Elevated"]</option>
+                    }
+                </select>
+            </div>
+    </text>;
 
     private bool ReadsStaff => AdminRights.CanReadStaffRecords(Session.Can);
 
@@ -380,11 +366,11 @@ else
     private int NoSignInShown => ReadsStaff && AdminRights.CanListAccounts(Session.Can) ? _people.Rows.Count(static r => r.AccountMemberId == Guid.Empty) : 0;
 
     // One chip for each filter in use.
-    private IReadOnlyList<CustomerFilterBar.Chip> Chips
+    private IReadOnlyList<ListToolbar.Chip> Chips
     {
         get
         {
-            List<CustomerFilterBar.Chip> chips = [];
+            List<ListToolbar.Chip> chips = [];
             if (!_screen.IsAdminList)
             {
                 return chips;

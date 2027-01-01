@@ -14,12 +14,16 @@
     </div>
 </div>
 
-<div class="toolbar">
-    <div class="field field--search">
-        <label class="field__label visually-hidden" for="unit-members-filter">@L["Members_Filter"]</label>
-        <input id="unit-members-filter" type="search" placeholder="@L["Members_Filter"]" @bind="_screen.Query" @bind:event="oninput" />
-    </div>
-</div>
+<ListToolbar>
+    <Search>
+        <div class="field field--search">
+            <label class="field__label visually-hidden" for="unit-members-filter">@L["Members_Filter"]</label>
+            <div class="search">
+                <input id="unit-members-filter" type="search" placeholder="@L["Members_Filter"]" @bind="_screen.Query" @bind:event="oninput" />
+            </div>
+        </div>
+    </Search>
+</ListToolbar>
 
 @if (_screen.ListErrorKey is not null || _screen.IsLoading)
 {

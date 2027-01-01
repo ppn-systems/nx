@@ -5,13 +5,10 @@
 .files-top__list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
 .files-top__size { color: var(--text-secondary); font-size: var(--text-sm); white-space: nowrap; }
 
-.files-filters__toggle { display: none; align-self: flex-start; }
-.files-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); }
-.filter-panel.files-filters .field { min-width: 0; }
 .files-totals { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
 
 .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(184px, 1fr)); gap: var(--space-3); margin-block: 0; padding: 0; list-style: none; }
-.file-grid li { display: flex; min-width: 0; }
+.file-grid li { position: relative; display: flex; min-width: 0; }
 .file-card { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: var(--space-2); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-1); box-shadow: var(--shadow-card); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
 .file-card:hover { background: var(--state-hover); }
 .file-card__view { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-2); width: 100%; aspect-ratio: 1; margin-bottom: var(--space-1); overflow: hidden; border-radius: var(--radius); background: var(--surface-2); color: var(--text-secondary); }
@@ -24,7 +21,6 @@
 
 /* Choosing: a box at the corner of a card, beside its button, and big enough to press with a thumb. */
 .files-choose { display: flex; justify-content: flex-end; }
-.file-grid li { position: relative; }
 .file-grid li.is-chosen .file-card { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .file-tick { position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .file-tick span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 2px solid var(--control-border); border-radius: var(--radius-sm); background: var(--surface-1); }
@@ -46,6 +42,4 @@
 
 @media (max-width: 599.98px) {
     .file-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-    .files-filters__toggle { display: inline-flex; }
-    .files-filters:not(.is-open) { display: none; }
 }

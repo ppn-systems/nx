@@ -17,12 +17,16 @@
 
 <p class="muted">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Intro"].Value, _screen.All.Count, QuickRepliesScreen.MaxShared)</p>
 
-<div class="toolbar">
-    <div class="field field--search">
-        <label class="field__label visually-hidden" for="quick-replies-search">@L["QuickReplies_Search"]</label>
-        <input id="quick-replies-search" type="search" placeholder="@L["QuickReplies_Search"]" @bind="_screen.Query" @bind:event="oninput" />
-    </div>
-</div>
+<ListToolbar>
+    <Search>
+        <div class="field field--search">
+            <label class="field__label visually-hidden" for="quick-replies-search">@L["QuickReplies_Search"]</label>
+            <div class="search">
+                <input id="quick-replies-search" type="search" placeholder="@L["QuickReplies_Search"]" @bind="_screen.Query" @bind:event="oninput" />
+            </div>
+        </div>
+    </Search>
+</ListToolbar>
 
 <div class="table-wrap">
     <table class="grid" id="quick-replies-table">

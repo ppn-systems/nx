@@ -39,16 +39,9 @@ table.compare td { position: relative; min-width: 96px; }
 table.compare .compare__group th { position: static; max-width: none; background: var(--surface-2); font-weight: 600; }
 .compare__group span { position: sticky; left: var(--space-3); }
 
-/* Audit log: filters, one heading per day, people that can be filtered by, and labelled detail. */
+/* Audit log: one heading per day, people that can be filtered by, and labelled detail. */
 table.grid tr.audit-detail td { background: var(--state-hover); }
-.audit-filters { margin-bottom: var(--space-4); }
-.audit-filters .toolbar { margin: 0; }
-/* The people results grow downwards, so these fields line up at the top; the date row keeps its button on the inputs. */
-.audit-filters .audit-pickers { align-items: flex-start; }
-.audit-chip { max-width: 100%; overflow-wrap: anywhere; }
-.person-filter { flex: 1 1 200px; }
 .person-results { max-height: 280px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); }
-.person-filter .field__help:empty { display: none; }
 table.grid tr.audit-day th { background: var(--surface-2); color: var(--text-primary); font-size: var(--text-label); font-weight: 600; }
 .audit-person { display: inline; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--control-border); text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
 .audit-mark { margin-right: var(--space-2); }

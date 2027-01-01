@@ -14,17 +14,16 @@
     }
 </div>
 
-<div class="toolbar">
-    <div class="field">
-        <label class="field__label visually-hidden" for="units-kind-filter">@L["Units_Kind"]</label>
-        <select id="units-kind-filter" @onchange="OnKindFilter">
+<ListToolbar>
+    <Quick Context="place">
+        <select id="@("units-kind-filter" + place)" class="@(Kind != "0" ? "is-set" : null)" aria-label="@L["Units_Kind"]" value="@Kind" @onchange="OnKindFilter">
             <option value="0">@L["Units_KindAll"]</option>
             <option value="1">@L["UnitKind_Class"]</option>
             <option value="2">@L["UnitKind_Campus"]</option>
             <option value="3">@L["UnitKind_Team"]</option>
         </select>
-    </div>
-</div>
+    </Quick>
+</ListToolbar>
 
 <div class="table-wrap">
     <table class="grid" id="units-table">
@@ -107,6 +106,8 @@
     protected override string BusyKey => "units";
 
     protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDelete is not null;
+
+    private string Kind => ((int)_screen.KindFilter).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private void OnKindFilter(ChangeEventArgs e)
         => _screen.KindFilter = int.TryParse(e.Value?.ToString(), out int v) && v is >= 1 and <= 3 ? (OrganizationUnitKind)v : OrganizationUnitKind.None;

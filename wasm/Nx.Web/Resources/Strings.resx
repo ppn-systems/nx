@@ -565,8 +565,9 @@
   <data name="Availability_NoNameRight" xml:space="preserve"><value>Bạn không có quyền xem tên thành viên, nên tài khoản đã khóa cũng có thể đang được tính.</value></data>
   <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>Bạn không có quyền xem ai đang nhận khách.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Tìm theo tên</value></data>
-  <data name="Availability_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Availability_Filter_AllStates" xml:space="preserve"><value>Tất cả trạng thái</value></data>
+  <data name="Availability_Filter_AllLists" xml:space="preserve"><value>Tất cả kênh</value></data>
   <data name="Availability_Col_Name" xml:space="preserve"><value>Nhân viên</value></data>
   <data name="Availability_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
   <data name="Availability_Col_Online" xml:space="preserve"><value>Trực tuyến</value></data>
@@ -1061,7 +1062,6 @@
   <data name="Rooms_Kind_Any" xml:space="preserve"><value>Tất cả</value></data>
   <data name="Rooms_Kind_Public" xml:space="preserve"><value>Công khai</value></data>
   <data name="Rooms_Kind_Private" xml:space="preserve"><value>Riêng tư</value></data>
-  <data name="Rooms_Only" xml:space="preserve"><value>Chỉ hiện</value></data>
   <data name="Rooms_WithoutOwner" xml:space="preserve"><value>Chưa có trưởng nhóm</value></data>
   <data name="Rooms_Inactive" xml:space="preserve"><value>Không hoạt động 90 ngày</value></data>
   <data name="Rooms_Closed" xml:space="preserve"><value>Đã đóng</value></data>
@@ -1629,7 +1629,6 @@
   <data name="Book_AddedFrom" xml:space="preserve"><value>Thêm từ ngày</value></data>
   <data name="Book_AddedTo" xml:space="preserve"><value>Đến ngày</value></data>
   <data name="Book_Order" xml:space="preserve"><value>Sắp xếp</value></data>
-  <data name="Book_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
   <data name="Book_Name" xml:space="preserve"><value>Tên khách</value></data>
   <data name="Book_More" xml:space="preserve"><value>Thêm thông tin</value></data>
   <data name="Book_SeeHolder" xml:space="preserve"><value>Xem khách đó</value></data>
@@ -1912,6 +1911,7 @@
   <data name="Merge_Error_Conflict" xml:space="preserve"><value>Không gộp được: đang có lệnh tạm giữ pháp lý, người sẽ mất đi đang là quản lý trực tiếp của ai đó, hoặc đã có tệp giấy tờ.</value></data>
   <data name="Merge_Error_Stale" xml:space="preserve"><value>Một trong hai người vừa được người khác sửa. Chọn lại.</value></data>
   <data name="Filter_Button" xml:space="preserve"><value>Lọc</value></data>
+  <data name="Filter_Done" xml:space="preserve"><value>Xong</value></data>
   <data name="Filter_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
   <data name="Filter_Remove" xml:space="preserve"><value>Bỏ lọc {0}</value></data>
   <data name="Filter_Empty_Hint" xml:space="preserve"><value>Thử bỏ bớt bộ lọc.</value></data>
@@ -2331,7 +2331,8 @@
   <data name="Files_Top" xml:space="preserve"><value>Người gửi và nơi chiếm nhiều nhất</value></data>
   <data name="Files_Top_Senders" xml:space="preserve"><value>Người gửi</value></data>
   <data name="Files_Top_Places" xml:space="preserve"><value>Nơi lưu</value></data>
-  <data name="Files_All" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Files_Kind_Any" xml:space="preserve"><value>Mọi loại tệp</value></data>
+  <data name="Files_Where_Any" xml:space="preserve"><value>Mọi nơi</value></data>
   <data name="Files_Filter_Kind" xml:space="preserve"><value>Loại tệp</value></data>
   <data name="Files_Filter_Where" xml:space="preserve"><value>Nơi lưu</value></data>
   <data name="Files_Filter_Sort" xml:space="preserve"><value>Sắp xếp</value></data>
@@ -2344,7 +2345,6 @@
   <data name="Files_Chip_Room" xml:space="preserve"><value>Kênh đã chọn</value></data>
   <data name="Files_Chip_Conversation" xml:space="preserve"><value>Cuộc trò chuyện đã chọn</value></data>
   <data name="Files_Chip_Contact" xml:space="preserve"><value>Khách hàng đã chọn</value></data>
-  <data name="Files_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
   <data name="Files_Kind_Picture" xml:space="preserve"><value>Ảnh</value></data>
   <data name="Files_Kind_Video" xml:space="preserve"><value>Video</value></data>
   <data name="Files_Kind_Audio" xml:space="preserve"><value>Âm thanh</value></data>

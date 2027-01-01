@@ -48,8 +48,8 @@
 
 /* One rhythm: --space-4 between blocks that belong together. A block in a wrapper with a gap adds no margin of its own;
    the gap of .stack--sm is half a step, so the second of two blocks in it adds the other half. */
-:is(.stack, .person-sections, .record, .fold__body) > :is(.card, .fold, .table-wrap, .notice, .toolbar, .filter-panel, .chips) { margin-block: 0; }
-.stack--sm > :is(.card, .table-wrap, .notice, .toolbar, .filter-panel) + :is(.card, .table-wrap, .notice, .toolbar, .filter-panel) { margin-top: var(--space-2); }
+:is(.stack, .person-sections, .record, .fold__body) > :is(.card, .fold, .table-wrap, .notice, .chips) { margin-block: 0; }
+.stack--sm > :is(.card, .table-wrap, .notice) + :is(.card, .table-wrap, .notice) { margin-top: var(--space-2); }
 /* A dialog backdrop is fixed to the viewport: it must not inherit the content column width. */
 .content > .backdrop { max-width: none; margin: 0; }
 
@@ -96,7 +96,6 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
     /* The title and the add button share a line. */
     .page-header:has(> .page-header__actions > .btn--add:only-child) { flex-wrap: nowrap; align-items: flex-start; }
     .page-header__actions > .btn--add:only-child { white-space: nowrap; }
-    .toolbar .field--search { max-width: none; }
     .shell--tabbed { padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom)); }
     .shell--tabbed .toast-region { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
     html:has(.shell) { scroll-padding-top: var(--space-4); }

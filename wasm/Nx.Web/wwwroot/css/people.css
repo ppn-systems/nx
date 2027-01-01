@@ -46,7 +46,6 @@
 #role-form .choices + * { margin-top: var(--space-3); }
 
 /* The log and the requests for personal data: one search beside the filter button, and a row that opens. */
-.audit-filters .person-filter { max-width: 420px; }
 table.grid tr.dsr-detail td { background: var(--state-hover); }
 
 @media (max-width: 899.98px) {

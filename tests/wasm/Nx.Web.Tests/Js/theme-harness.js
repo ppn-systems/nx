@@ -31,7 +31,7 @@ const storage = {
     removeItem: key => (scenario.blocked ? refuse() : void delete stored[key]),
 };
 
-const openMenu = { contains: () => true, querySelectorAll: () => [{ focus() {} }], id: 'menu' };
+const openMenu = { getAttribute: () => null, contains: () => true, querySelectorAll: () => [{ focus() {} }], id: 'menu' };
 const document = {
     documentElement: {
         setAttribute: (name, value) => { attributes[name] = String(value); },

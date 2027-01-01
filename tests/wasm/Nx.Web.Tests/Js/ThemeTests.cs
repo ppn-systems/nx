@@ -203,8 +203,8 @@ public sealed partial class ThemeTests
 
         Assert.Contains("<span class=\"segmented\">", component, StringComparison.Ordinal);
         Assert.Matches(@"\.segmented input\[type=""radio""\] \{ position: absolute; inset: 0;[^}]* opacity: 0;", sheet);
-        // Chosen is an edge and the soft ground, never a shadow; the others have an unseen edge as wide.
-        Assert.Matches(@"\.segmented input:checked \+ span \{ border-color: var\(--accent\); background: var\(--accent-soft\); color: var\(--link\);", sheet);
+        // Chosen is an edge and a raised ground, never a shadow; the others have an unseen edge as wide.
+        Assert.Matches(@"\.segmented input:checked \+ span \{ border-color: var\(--button-border\); background: var\(--surface-1\); color: var\(--link\);", sheet);
         Assert.Matches(@"\.segmented label span \{[^}]*border: 1px solid transparent;", sheet);
         Assert.Matches(@"\.segmented input:focus-visible \+ span \{[^}]*box-shadow: var\(--focus-ring\)", sheet);
         Assert.Matches(@"\.segmented button, \.segmented label span \{ min-height: 44px; \}", sheet);
