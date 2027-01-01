@@ -6,6 +6,10 @@
 
 <div class="page-header">
     <h1>@L["Nav_Roles"]</h1>
+    @if (_screen.Roles.Count > 0)
+    {
+        <span class="page-header__count" role="status">@(string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_Total"].Value, _screen.Roles.Count))</span>
+    }
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">

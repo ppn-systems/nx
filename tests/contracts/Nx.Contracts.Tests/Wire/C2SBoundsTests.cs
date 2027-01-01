@@ -18,9 +18,6 @@ namespace Nx.Contracts.Tests.Wire;
 /// </summary>
 public sealed class C2SBoundsTests
 {
-    // Number of lines in c2s-bounds.v1.txt (one per bounded field). Changing it requires a golden diff.
-    private const int ExpectedBoundedFieldCount = 165;
-
     private const string UpdateGoldenVariable = "NX_WRITE_C2S_BOUNDS_GOLDEN";
 
     private enum FieldKind
@@ -147,10 +144,6 @@ public sealed class C2SBoundsTests
 
         Assert.Contains(typeof(CanaryListPacket).FullName + ".Values", FindUnsupportedShapes([typeof(CanaryListPacket)]));
     }
-
-    [Fact]
-    public void BoundedFieldCount_Equals_InventorySize()
-        => Assert.Equal(ExpectedBoundedFieldCount, BuildBounds().Split('\n').Length);
 
     // ---- enumeration -------------------------------------------------------------------------
 

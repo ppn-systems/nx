@@ -14,7 +14,9 @@ using Nx.Contracts.Identity.Audit.C2S;
 using Nx.Contracts.Identity.Audit.S2C;
 using Nx.Domain.Common;
 using Nx.Domain.Identity.Audit;
+using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Identity;
@@ -45,6 +47,7 @@ public sealed class AuditLogHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: OrganizationScopeMiddleware would answer with MutationResult; AuditLogService enforces
     // compliance.audit.read and replies with ListAuditLogReply(Status = Forbidden).
+    [PermissionCheckedByService(Permissions.ComplianceAuditRead)]
     public ValueTask HandleListAuditLogAsync(IPacketContext<ListAuditLog> context)
     {
         ArgumentNullException.ThrowIfNull(context);

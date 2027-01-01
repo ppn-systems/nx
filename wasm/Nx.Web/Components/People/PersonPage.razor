@@ -33,6 +33,8 @@
     else
     {
         <a class="back-link" href="@("members" + ListQuery)">@L["Staff_Back"]</a>
+        <FoldGroup>
+        <Head Context="foldAll">
         <div class="page-header">
             <div class="page-header__who">
                 @if (_screen.Record is { } person)
@@ -83,9 +85,11 @@
                         }
                     </ActionMenu>
                 }
+                @foldAll
             </div>
         </div>
-
+        </Head>
+        <ChildContent>
         @if ((RecordId == Guid.Empty && AccountId == Guid.Empty) || _screen.State == StaffRecordState.NotFound)
         {
             <div id="staff-not-found" class="card">
@@ -132,14 +136,12 @@
                 }
             </div>
 
-            <div class="person-sections">
-                <FoldGroup @key="Current.Id">
-                    <DynamicComponent Type="Current.Component" Parameters="TabParameters" />
-                    @if (Current.Key == StaffRoutes.PersonalTab)
-                    {
-                        <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
-                    }
-                </FoldGroup>
+            <div @key="Current.Id" class="person-sections">
+                <DynamicComponent Type="Current.Component" Parameters="TabParameters" />
+                @if (Current.Key == StaffRoutes.PersonalTab)
+                {
+                    <StaffDeleteSection Screen="_screen" ListsBareAccounts="Session.Can(AdminPermissions.MemberRead)" OnDeleted="BackToList" />
+                }
             </div>
 
             @if (_screen.IsConfirmingUnlink)
@@ -150,6 +152,8 @@
             }
             <PersonMergeDialog Flow="_merge!" />
         }
+        </ChildContent>
+        </FoldGroup>
     }
 }
 

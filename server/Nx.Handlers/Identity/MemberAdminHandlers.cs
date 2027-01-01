@@ -52,6 +52,7 @@ public sealed class MemberAdminHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: a denial there is answered with MutationResult; MemberAdminService enforces
     // the member-administration permissions and replies ListMembersForAdminReply(Status = Forbidden).
+    [PermissionCheckedByService(Permissions.OrganizationMemberRead, Permissions.OrganizationMemberUpdate, Permissions.OrganizationMemberDisable)]
     public ValueTask HandleListMembersForAdminAsync(IPacketContext<ListMembersForAdmin> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -158,6 +159,7 @@ public sealed class MemberAdminHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: a denial there is answered with MutationResult; MemberAdminService enforces
     // session.manage_own / organization.session.revoke_any and replies ListMemberDeviceSessionsReply(Status = Forbidden).
+    [PermissionCheckedByService(Permissions.SessionManageOwn, Permissions.OrganizationSessionRevokeAny)]
     public ValueTask HandleListMemberDeviceSessionsAsync(IPacketContext<ListMemberDeviceSessions> context)
     {
         ArgumentNullException.ThrowIfNull(context);

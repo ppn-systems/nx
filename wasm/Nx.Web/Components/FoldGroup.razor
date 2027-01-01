@@ -2,14 +2,17 @@
 @inject PageFolds Folds
 @inject IStringLocalizer<Strings> L
 
-@* The parts of one page. With three or more, one button folds or opens them all. *@
+@* The parts of one page. With three or more, one button folds or opens them all: in the head of the page where the group
+   is given one, otherwise on a line of its own above the parts. *@
 
 <CascadingValue Value="this" IsFixed="true">
-    @if (_parts.Count(static p => p.Foldable) >= 3)
+    @if (Head is not null)
     {
-        <div class="fold-all">
-            <button type="button" class="btn btn--link btn--sm act-fold-all" @onclick="All">@L[AllFolded ? "Fold_OpenAll" : "Fold_CloseAll"]</button>
-        </div>
+        @Head(Shown ? Button : null)
+    }
+    else if (Shown)
+    {
+        <div class="fold-all">@Button</div>
     }
     @ChildContent
 </CascadingValue>
@@ -19,6 +22,13 @@
     private bool _disposed;
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>The head of the page, drawn before the parts. It is handed the button, or null while there is none.</summary>
+    [Parameter] public RenderFragment<RenderFragment?>? Head { get; set; }
+
+    private bool Shown => _parts.Count(static p => p.Foldable) >= 3;
+
+    private RenderFragment Button => @<button type="button" class="btn btn--link btn--sm act-fold-all" @onclick="All">@L[AllFolded ? "Fold_OpenAll" : "Fold_CloseAll"]</button>;
 
     private bool AllFolded => _parts.Where(static p => p.Foldable).All(p => Folds.IsFolded(p.Kind, p.FoldedAtFirst));
 
