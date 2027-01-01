@@ -19,6 +19,9 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
+using System.Runtime.CompilerServices;
+using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Rooms;
 using Xunit;
 
 namespace Nx.UI.Tests.LocalData;
@@ -44,6 +47,33 @@ public sealed class ClosedSessionWiringTests : IDisposable
         gate.Open(store);
 
         Assert.Equal(stored, Assert.Single(await names.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true)));
+    }
+
+    [Fact]
+    public async Task AGateNothingWasAskedOf_HoldsNoStore_UntilOneIsPutIn()
+    {
+        CustomerStoreGate gate = new(local: null, "0123456789abcdef", _app.Time, isClosedAtStart: true);
+        await using ConfiguredAsyncDisposable scope = gate.ConfigureAwait(true);
+
+        Assert.Equal("0123456789abcdef", gate.ScopeKey);
+        Assert.False(gate.HasStore);
+        gate.Open(MemoryStore.Open("0123456789abcdef", _app.Time));
+        Assert.True(gate.HasStore);
+    }
+
+    [Fact]
+    public async Task AWriteBeforeTheStoreIsOpen_IsHeldInMemory_AndNotCarriedIntoIt()
+    {
+        CustomerStoreGate gate = new(local: null, "0123456789abcdef", _app.Time, isClosedAtStart: true);
+        await using ConfiguredAsyncDisposable scope = gate.ConfigureAwait(true);
+        Guid room = Guid.CreateVersion7();
+
+        await gate.SaveDraftAsync(room, new RoomDraftState("nhap", null, ComposerMode.PublicReply)).ConfigureAwait(true);
+
+        Assert.True(gate.HasStore);
+        Assert.Equal("nhap", (await gate.LoadDraftsAsync().ConfigureAwait(true))[room].Text);
+        gate.Open(MemoryStore.Open("0123456789abcdef", _app.Time));
+        Assert.Empty(await gate.LoadDraftsAsync().ConfigureAwait(true));
     }
 
     [Fact]
