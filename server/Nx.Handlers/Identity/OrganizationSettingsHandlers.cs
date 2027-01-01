@@ -46,6 +46,7 @@ public sealed class OrganizationSettingsHandlers
     [PacketTimeout(5_000)]
     // No [RequirePermission]: OrganizationScopeMiddleware would answer with MutationResult; the service enforces
     // organization.settings.manage and the reply carries Status = Forbidden.
+    [PermissionCheckedByService(Permissions.OrganizationSettingsManage)]
     public ValueTask HandleGetOrganizationChatSettingsAsync(IPacketContext<GetOrganizationChatSettings> context)
     {
         ArgumentNullException.ThrowIfNull(context);

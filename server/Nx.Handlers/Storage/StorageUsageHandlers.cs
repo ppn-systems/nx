@@ -48,6 +48,7 @@ public sealed class StorageUsageHandlers
     [PacketTimeout(15_000)]
     // No [RequirePermission]: the middleware would answer with MutationResult; the service enforces
     // organization.settings.manage and the reply carries Status = Forbidden.
+    [PermissionCheckedByService(Permissions.OrganizationSettingsManage)]
     public ValueTask HandleRequestStorageUsageAsync(IPacketContext<RequestStorageUsage> context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -68,6 +69,7 @@ public sealed class StorageUsageHandlers
     [PacketRateLimit(5, 10)]
     [PacketTimeout(5_000)]
     // No [RequirePermission], as above.
+    [PermissionCheckedByService(Permissions.OrganizationSettingsManage)]
     public ValueTask HandleRequestStorageLevelAsync(IPacketContext<RequestStorageLevel> context)
     {
         ArgumentNullException.ThrowIfNull(context);
