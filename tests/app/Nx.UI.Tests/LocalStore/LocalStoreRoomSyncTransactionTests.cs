@@ -28,7 +28,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
 
     private readonly TestDisk _disk = new();
 
-    private DiskLocalWorkspaceStore? _store;
+    private LocalWorkspaceStore? _store;
 
     private string DbPath => Path.Combine(_temp.Path, "scope", "store-1");
 
@@ -48,7 +48,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_Upsert_StoresMessagesAndAdvancesCursorToTheHighestModSeq()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
 
         await store.ApplyRoomSyncAsync(room, Page(room, 3, 7, 5), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
@@ -60,7 +60,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_NeverMovesTheCursorBackwards()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 10).ConfigureAwait(true);
 
@@ -72,7 +72,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_EmptyPage_LeavesCursorAndMessagesUntouched()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.ApplyRoomSyncAsync(room, Page(room, 4), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
@@ -85,7 +85,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_Replace_DropsPreviousRowsAndSetsCursor()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.ApplyRoomSyncAsync(room, Page(room, 1), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
         StoredMessage[] fresh = Page(room, 9);
@@ -100,7 +100,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_EmptyReplace_ClearsTheRoomAndKeepsTheCursor()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.ApplyRoomSyncAsync(room, Page(room, 6), replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
 
@@ -113,7 +113,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_CursorWriteFails_RollsBackTheMessageUpsert()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         await _disk.RefuseAsync(store).ConfigureAwait(true);
@@ -129,7 +129,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_CursorWriteFails_RollsBackTheReplaceDelete()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         StoredMessage[] old = Page(room, 4);
         await store.ApplyRoomSyncAsync(room, old, replaceRoomMessages: false, new RoomRemovals(0, [])).ConfigureAwait(true);
@@ -147,7 +147,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_MessageWriteFails_LeavesCursorUntouched()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         await store.SeedCursorAsync(room, 4).ConfigureAwait(true);
         await _disk.RefuseAsync(store).ConfigureAwait(true);
@@ -162,7 +162,7 @@ public sealed class LocalStoreRoomSyncTransactionTests : IAsyncLifetime
     [Fact]
     public async Task ApplyRoomSync_UpsertsReplaces_AndMovesTheCursor()
     {
-        DiskLocalWorkspaceStore store = this._store!;
+        LocalWorkspaceStore store = this._store!;
         Guid room = Guid.NewGuid();
         StoredMessage[] first = Page(room, 3, 7, 5);
         StoredMessage[] second = Page(room, 9);

@@ -54,7 +54,7 @@ public sealed class HideMessageForMeTests
         StoredMessage[] rows = [.. ids.Select((id, i) => new StoredMessage(Message(room, id, i + 1), i + 1))];
         try
         {
-            DiskLocalWorkspaceStore disk = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            LocalWorkspaceStore disk = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             await using (disk.ConfigureAwait(true))
             {
                 await disk.UpsertMessagesAsync(room, rows).ConfigureAwait(true);
@@ -64,7 +64,7 @@ public sealed class HideMessageForMeTests
                 await disk.DeleteMessageAsync(room, Guid.NewGuid()).ConfigureAwait(true);
             }
 
-            disk = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            disk = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             await using (disk.ConfigureAwait(true))
             {
                 Assert.Equal([ids[0], ids[2]], (await disk.LoadMessagesAsync(room, 50).ConfigureAwait(true)).Select(static m => m.MessageId));
@@ -123,7 +123,7 @@ public sealed class HideMessageForMeTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         _ = socket.Messages.HideMessageForMeAsync(room, ok, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = socket.Messages.HideMessageForMeAsync(room, denied, Arg.Any<CancellationToken>()).Returns(OpStatus.NotFound);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, ok, 1), 1), new StoredMessage(Message(room, denied, 2), 2)]).ConfigureAwait(true);
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
@@ -141,7 +141,7 @@ public sealed class HideMessageForMeTests
     {
         Guid room = Guid.NewGuid();
         ISocketSession socket = Substitute.For<ISocketSession>();
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         ChannelRoomStore channels = new(store);
         _ = channels.Restore(new ConversationRoomItem { RoomId = room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "Zalo" });
         using HttpClient http = new(new FakeSidecarHandler());

@@ -45,7 +45,7 @@ public sealed class FullDiskLoadTests : IAsyncLifetime
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("nx-full-");
     private readonly List<RoomHistoryRemoval> _removals = [];
     private readonly TestDisk _disk = new();
-    private DiskLocalWorkspaceStore _store = null!;
+    private LocalWorkspaceStore _store = null!;
     private SessionHarness _harness = null!;
 
     public async Task InitializeAsync()

@@ -222,7 +222,7 @@ public sealed class ConversationMarkerSessionTests
         private Action<ConversationMarkerSnapshot>? _markerCb;
         private Action<ConversationSnapshot>? _conversationCb;
 
-        private Fixture(ISocketSession socket, DiskLocalWorkspaceStore store, SocketWorkspaceSession session, IReadOnlyList<ConversationRoomItem> rooms)
+        private Fixture(ISocketSession socket, LocalWorkspaceStore store, SocketWorkspaceSession session, IReadOnlyList<ConversationRoomItem> rooms)
         {
             this.Socket = socket;
             this.Store = store;
@@ -232,7 +232,7 @@ public sealed class ConversationMarkerSessionTests
 
         public ISocketSession Socket { get; }
 
-        public DiskLocalWorkspaceStore Store { get; }
+        public LocalWorkspaceStore Store { get; }
 
         public SocketWorkspaceSession Session { get; }
 
@@ -261,7 +261,7 @@ public sealed class ConversationMarkerSessionTests
             _ = socket.Rooms.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
 
-            DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+            LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
             SocketWorkspaceSession session = new(
                 new ServerAccountDescriptor
                 {

@@ -217,8 +217,8 @@ internal sealed class ClosedDataHarness : IDisposable
         FileScopeKeyStore keys = this.Keys();
         using IDisposable lease = keys.Unlock(scopeKey, LocalDataKey.Share);
         byte[] key = await keys.GetOrCreateDatabaseKeyAsync(scopeKey).ConfigureAwait(true);
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
-            .OpenAsync(scopeKey, keys.GetStoreDirectory(scopeKey), databaseKey: key)
+        LocalWorkspaceStore store = await LocalWorkspaceStore
+            .OpenOnDiskAsync(scopeKey, keys.GetStoreDirectory(scopeKey), databaseKey: key)
             .ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {

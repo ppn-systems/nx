@@ -63,7 +63,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
                 .Returns(Ok() with { ClearedUpToSeq = 1, HiddenMessageIds = [Id(3)] });
             _ = socket.Messages.SyncRoomAsync(s_other, 1, 200, 1, Arg.Any<CancellationToken>()).Returns(Ok());
 
-            DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             SocketWorkspaceSession session = CreateSession(socket, store);
             _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
             _ = await session.LoadMessagesAsync(s_other).ConfigureAwait(true);
@@ -81,7 +81,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
             await session.DisposeAsync().ConfigureAwait(true);
 
             Assert.Equal([Id(2), Id(4)], after.Select(static m => m.MessageId));
-            DiskLocalWorkspaceStore reopened = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, path).ConfigureAwait(true);
+            LocalWorkspaceStore reopened = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, path).ConfigureAwait(true);
             await using (reopened.ConfigureAwait(true))
             {
                 IReadOnlyList<ChatMessageItem> rows = await reopened.LoadMessagesAsync(s_room, 200).ConfigureAwait(true);
@@ -105,7 +105,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
         _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(Snap(s_room, 1), Snap(s_room, 2)));
         _ = socket.Messages.SyncRoomAsync(s_room, long.MaxValue, 200, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Ok() with { HiddenMessageIds = [Id(2)] });
@@ -252,7 +252,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
         _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(Snap(s_room, 1), Snap(s_room, 2), Snap(s_room, 3)));
         _ = socket.Messages.SyncRoomAsync(s_room, long.MaxValue, 200, 1, Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, true, [Snap(s_room, 3)]));
@@ -275,7 +275,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     public async Task EmptyLimitedPage_TakesEveryHeldRowOffTheStoreAndTheScreen()
     {
         ISocketSession socket = CreateSocket(out _);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(Snap(s_room, 1), Snap(s_room, 2)));
         _ = socket.Messages.SyncRoomAsync(s_room, 2, 200, 1, Arg.Any<CancellationToken>()).Returns(new SyncRoomOutcome(OpStatus.Ok, true, []));
         await using SocketWorkspaceSession session = CreateSession(socket, store);
@@ -295,7 +295,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
         Action<ChatTimelinePush>? timeline = null;
         _ = socket.Messages.SubscribeRoomTimeline(Arg.Do<Action<ChatTimelinePush>>(cb => timeline = cb));
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
         TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<SyncRoomOutcome> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(Snap(s_room, 1), Snap(s_room, 2), Snap(s_room, 3)));
@@ -329,7 +329,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
         _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(Snap(s_room, 3)));
         _ = socket.Messages.GetRoomHistoryAsync(s_room, 3, 50, Arg.Any<CancellationToken>())
             .Returns(new RoomHistoryOutcome(OpStatus.Ok, false, [Snap(s_room, 1), Snap(s_room, 2)]));
@@ -360,7 +360,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
         TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource<SyncRoomOutcome> first = new(TaskCreationOptions.RunContinuationsAsynchronously);
         TaskCompletionSource second = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -398,7 +398,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
     {
         SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
-        DiskLocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
+        LocalWorkspaceStore store = MemoryStore.Open(ScopeKey, time);
         _ = socket.Messages.SyncRoomAsync(s_room, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(Snap(s_room, 1)));
         _ = socket.Messages.SyncRoomAsync(s_other, 0, 200, 0, Arg.Any<CancellationToken>()).Returns(Ok(Snap(s_other, 1)));
         _ = socket.Messages.SyncRoomAsync(s_room, long.MaxValue, 200, 1, Arg.Any<CancellationToken>()).Returns<SyncRoomOutcome>(_ => throw new IOException("down"));

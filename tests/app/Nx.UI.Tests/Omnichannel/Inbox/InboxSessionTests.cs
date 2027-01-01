@@ -39,7 +39,7 @@ public sealed class InboxSessionTests
     [Fact]
     public async Task APage_AsksWithEveryFilter_AndMapsTheAnswer_WithoutKeepingIt()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = new(s_read, store: store) { Directory = [new OrganizationMemberSnapshot(SessionHarness.Other, "Lan", "lan@example.test")] };
         await using (h.ConfigureAwait(true))
         {
@@ -195,7 +195,7 @@ public sealed class InboxSessionTests
     [Fact]
     public async Task PinAndMarkUnread_OnARowOnlyTheFilterHolds_AreMarkers_AndNothingIsStored()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         SessionHarness h = new(s_read, store: store);
         await using (h.ConfigureAwait(true))
         {

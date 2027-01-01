@@ -163,7 +163,7 @@ public sealed class ChannelRecallSessionServiceTests
 
         public static Fixture Create(ChannelKind? kind = ChannelKind.ZaloPersonal, bool register = true, bool oversee = false)
         {
-            DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+            LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
             ChannelRoomStore rooms = new(store);
             if (register)
             {
