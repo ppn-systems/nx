@@ -2,16 +2,26 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Messages;
+using Nx.Contracts.Storage;
 using Nx.Shell.Services.Composer;
 using Nx.Shell.Services.Omnichannel;
+using Nx.Shell.Services.Storage;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Omnichannel.Messages;
+using Nx.Socket.Storage;
+using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
 using Nx.UI.Storage.LocalStore;
 using Nx.UI.Tests.Fixtures;
@@ -56,5 +66,52 @@ public sealed class SentRowTests : IAsyncDisposable
         ChatMessageItem sent = await service.SendInternalAsync(Guid.CreateVersion7(), Guid.CreateVersion7(), "hello", null, false, [], false, default).ConfigureAwait(true);
 
         Assert.Equal(AvatarPalette.FromId(member), sent.SenderColorIndex);
+    }
+
+    // The same answer, to the text and to the file: only what carried a quote says the quote was refused.
+    [Theory]
+    [InlineData(false, MessageFailureReason.QuoteRefused)]
+    [InlineData(true, MessageFailureReason.None)]
+    public async Task AQuoteIsCalledRefused_OnlyWhenItWentWithTheReply(bool withFile, MessageFailureReason expected)
+    {
+        Guid conversation = Guid.CreateVersion7();
+        ChannelRoomStore rooms = new(_store);
+        _ = rooms.Restore(new ConversationRoomItem
+        {
+            RoomId = conversation,
+            Section = WorkspaceSection.Omnichannel,
+            Kind = ConversationKind.ExternalCustomer,
+            ExternalChannel = ChannelKind.ZaloPersonal,
+            Title = "Khách",
+        });
+        _ = _socket.ChannelMessages.SendChannelMessageAsync(
+                Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<Guid?>(), Arg.Any<CancellationToken>())
+            .Returns(new SendChannelMessageOutcome(OpStatus.Invalid, Guid.Empty, 0, 0));
+        _ = _socket.Storage.RequestObjectUploadAsync(
+                Arg.Any<StorageObjectPurpose>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(),
+                Arg.Any<long>(), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new ObjectUploadTicketOutcome(OpStatus.Ok, Guid.CreateVersion7(), "https://sidecar.example.test", "ticket"));
+        _ = _socket.Storage.CompleteObjectUploadAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        QuoteReplyPreview quote = new(Guid.CreateVersion7(), "An", "earlier");
+
+        ChatMessageItem sent;
+        if (withFile)
+        {
+            using HttpClient http = new(new FakeSidecarHandler());
+            using WorkspaceObjectTransferService transfer = new(_socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
+            AttachmentSessionService files = new(_socket.Messages, _socket.ChannelMessages, transfer, rooms, _store, _state, TimeProvider.System);
+            PickedMediaFile file = new() { FileName = "a.png", ContentType = "image/png", Data = new byte[10] };
+
+            // A repeat: a first send of a file with a quote is refused on the device.
+            sent = await files.SendAsync(conversation, Guid.CreateVersion7(), file, string.Empty, quote, [], false, default, repeat: true).ConfigureAwait(true);
+        }
+        else
+        {
+            ChatMessageSendService texts = new(_socket.Messages, _socket.ChannelMessages, _store, TimeProvider.System, _state, rooms);
+            sent = await texts.SendChannelAsync(conversation, Guid.CreateVersion7(), "hello", quote, false, [], default).ConfigureAwait(true);
+        }
+
+        Assert.Equal(MessageDeliveryState.Failed, sent.DeliveryState);
+        Assert.Equal(expected, sent.FailureReason);
     }
 }
