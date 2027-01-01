@@ -8,12 +8,16 @@ documents they moved content into:
   1. every path written in backticks or used as a markdown link exists;
   2. every identifier written in backticks (type, member, attribute, SQL
      object, environment variable, job name) occurs somewhere in the
-     repository outside the instruction files;
+     repository outside the instruction files; of a Python script under
+     scripts/, the names it assigns or defines at its top level count;
   3. every project or script named in a fenced command exists;
   4. every skill has valid front matter, and AGENTS.md lists exactly the
      skills that exist.
+A file name also counts as existing when it is, whole, a quoted string in C# code
+(a file the program writes, such as an entry of an export). Comments do not count.
 Exit code 0 means no finding. The script reads only; it changes nothing.
 """
+import ast
 import fnmatch
 import os
 import re
@@ -71,6 +75,9 @@ COMMAND = re.compile(r"(^|[\s;&|(])(dotnet|bash|node|python3)\s")
 PROJECT = re.compile(r"^Nx(\.[A-Za-z0-9]+)+$")
 IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*")
 HEX = re.compile(r"^0x[0-9A-Fa-f]{4}$")
+# Comments, raw strings and character literals are matched so that a quote inside one does not start a string.
+CSHARP_TOKEN = re.compile(
+    r'//[^\n]*|/\*.*?\*/|("{3,}).*?\1|@"(?:[^"]|"")*"|"((?:\\.|[^"\\\n])*)"|\'(?:\\.|[^\'\\\n])+\'', re.S)
 
 
 def read(path):
@@ -85,11 +92,32 @@ def instruction_files():
     return found
 
 
+def python_definitions(source):
+    """The names a Python script assigns or defines at its top level."""
+    defined = set()
+    for node in ast.parse(source).body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            defined.add(node.name)
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            defined.update(leaf.id for target in targets for leaf in ast.walk(target)
+                           if isinstance(leaf, ast.Name) and isinstance(leaf.ctx, ast.Store))
+    return defined
+
+
+def quoted_file_names(source):
+    """The file names that stand as a whole string literal in C# code."""
+    literals = (match.group(2) for match in CSHARP_TOKEN.finditer(source))
+    return {text for text in literals if text and FILE_NAME.search(text)}
+
+
 def repository_words():
-    """Every identifier-like word and every file or folder name in the tree, outside the instruction files."""
+    """Every identifier-like word and every file or folder name in the tree, outside the instruction files,
+    and the file names that C# code writes as strings."""
     words = set()
     names = set()
     namespaces = set()
+    quoted = set()
     for folder, dirs, files in os.walk(ROOT):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         rel_folder = os.path.relpath(folder, ROOT).replace(os.sep, "/")
@@ -100,16 +128,20 @@ def repository_words():
             if name in SKIP_FILES or rel.startswith(SKIP_PREFIXES):
                 continue
             ext = os.path.splitext(name)[1]
+            if ext == ".py" and rel.startswith("scripts/"):
+                words.update(python_definitions(read(os.path.join(folder, name))))
             if ext not in TEXT_EXT and not name.startswith("."):
                 continue
             try:
                 text = read(os.path.join(folder, name))
             except (UnicodeDecodeError, OSError):
                 continue
+            if ext == ".cs":
+                quoted.update(quoted_file_names(text))
             words.update(IDENT.findall(text))
             words.update(re.findall(r"0x[0-9A-Fa-f]{4}", text))
             namespaces.update(re.findall(r"\bNx(?:\.[A-Za-z0-9]+)+", text))
-    return words, names, namespaces
+    return words, names, namespaces, quoted
 
 
 def expand(pattern):
@@ -144,7 +176,7 @@ def path_exists(candidate, base):
 
 
 def main():
-    words, names, namespaces = repository_words()
+    words, names, namespaces, quoted = repository_words()
     findings = []
     checked = {"paths": 0, "identifiers": 0, "commands": 0, "links": 0, "skills": 0}
 
@@ -212,7 +244,7 @@ def main():
                     if "/" not in span and FILE_NAME.search(span) and "<" not in span:
                         checked["paths"] += 1
                         pattern = "*" + span if span.startswith(".") and span not in names else span
-                        if span not in ALLOWED_FILES and not any(fnmatch.fnmatch(name, pattern) for name in names):
+                        if span not in ALLOWED_FILES and span not in quoted and not any(fnmatch.fnmatch(name, pattern) for name in names):
                             findings.append(f"{rel}:{number}: no file of this name in the tree: {span}")
                         continue
                 partial = bool(re.search(r"<[^>]*>|\*|\.\.\.", span))
