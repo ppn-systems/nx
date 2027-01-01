@@ -25,6 +25,9 @@ public sealed record AdministeredRoomQuery(
     int Limit,
     DateTimeOffset InactiveBefore)
 {
+    /// <inheritdoc />
+    public override string ToString() => $"{nameof(AdministeredRoomQuery)} {this.Filter}";
+
     /// <summary>Whether a page is asked by number: then <see cref="Offset"/>, <see cref="Sort"/> and the total count.</summary>
     public bool Numbered { get; init; }
 

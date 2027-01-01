@@ -268,6 +268,27 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheLastSignInOrder_FollowsASessionThatIsNewerThanTheMemberRow()
+    {
+        Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
+        Guid bySession = await this.MemberAsync(organization, "aa").ConfigureAwait(true);
+        Guid byRow = await this.MemberAsync(organization, "bb").ConfigureAwait(true);
+        await this.ExecAsync(
+            $"""
+            UPDATE member SET last_seen_at = '{Stamp(s_now.AddDays(-9))}' WHERE id = '{bySession}';
+            UPDATE member SET last_seen_at = '{Stamp(s_now.AddDays(-2))}' WHERE id = '{byRow}';
+            INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, last_seen_at, idle_expires_at, absolute_expires_at)
+            VALUES ('{organization.Id.Value}', gen_random_uuid(), '{bySession}', gen_random_uuid(), 'x', '\\x01', '{Stamp(s_now.AddDays(-1))}', '{Stamp(s_now.AddDays(1))}', '{Stamp(s_now.AddDays(1))}')
+            """).ConfigureAwait(true);
+
+        PeopleOutcome page = await this.Service()
+            .ListPeopleAsync(Caller(organization, "owner"), Query() with { Page = 1, Sort = PeopleSort.LastSignIn, Descending = true })
+            .ConfigureAwait(true);
+
+        Assert.Equal([bySession, byRow, organization.Actor], page.Rows.Select(static r => r.AccountMemberId));
+    }
+
+    [Fact]
     public async Task PagesStopAtTheRowCap_AndAPagePastTheEndIsEmptyWithTheTrueTotal()
     {
         Organization organization = await this.SeedCrowdAsync().ConfigureAwait(true);
