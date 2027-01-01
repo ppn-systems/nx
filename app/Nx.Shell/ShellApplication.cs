@@ -2,6 +2,8 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using Nx.UI.Storage.LocalStore.Database;
+using System.Threading.Tasks;
 using System.ComponentModel;
 using System.IO;
 using Avalonia;
@@ -49,6 +51,7 @@ namespace Nx.Shell;
 public sealed class ShellApplication : Application
 {
     private AppShellViewModel? _shellViewModel;
+    private ServerConnectionGateway? _gateway;
     private AppShellView? _rootView;
     private Window? _mainWindow;
 
@@ -59,7 +62,15 @@ public sealed class ShellApplication : Application
     internal UIFaultBoundary? FaultBoundary { get; private set; }
 
     /// <summary>Tells the shell whether the app is in front.</summary>
-    public void SetAppInFront(bool isInFront) => _shellViewModel?.SetAppInFront(isInFront);
+    public void SetAppInFront(bool isInFront)
+    {
+        _shellViewModel?.SetAppInFront(isInFront);
+        if (!isInFront)
+        {
+            // A phone may end the app without a word: what was removed leaves the disk now.
+            _ = _gateway?.CheckpointOpenStoresAsync();
+        }
+    }
 
     /// <inheritdoc />
     public override void Initialize()
@@ -91,6 +102,10 @@ public sealed class ShellApplication : Application
         JsonFileKnownHostStore knownHosts = new();
         ISessionTokenVault vault = SessionVaultHost.Vault ?? DesktopSessionTokenVaultFactory.Create();
         ServerConnectionGateway gateway = new(knownHosts, localization: localization, scopeKeyStore: DesktopScopeKeyStoreFactory.Create(), sessionVault: vault);
+        _gateway = gateway;
+
+        // What an earlier version left of its local data goes; nothing of it is read again.
+        _ = Task.Run(static () => OldStoreSweep.Run(ClientStoragePaths.ScopesDirectory));
         JsonFileUserPreferencesStore preferencesStore = new(this.PreferencesFilePath);
         JsonFilePrivacyAckStore privacyAckStore = new();
         LocalStorageUsageService storageService = new();
@@ -165,7 +180,8 @@ public sealed class ShellApplication : Application
                 desktop,
                 hasTray: OperatingSystem.IsWindows() || OperatingSystem.IsMacOS(),
                 this.TryGetFeature<IActivatableLifetime>(),
-                DesktopHost.Instance);
+                DesktopHost.Instance,
+                gateway.CheckpointOpenStoresAsync);
             _mainWindow.Opened += (_, _) => ContentProtectionHost.Reapply();
             AppForegroundBinder.BindWindow(_mainWindow, this.SetAppInFront);
             DesktopShell.Place(desktop, _mainWindow, _shellViewModel, DesktopHost.StartsInTray);

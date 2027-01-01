@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Threading.Tasks;
 using System.ComponentModel;
 using System.IO;
 using Avalonia;
@@ -27,6 +28,7 @@ internal sealed class DesktopShell : IDisposable
     private static string AppName => ClientBrand.DisplayName;
     private const int IconSize = 64;
     private static readonly TimeSpan s_storeLimit = TimeSpan.FromSeconds(2);
+    private Func<Task>? _checkpointStores;
 
     private readonly Application _application;
     private readonly Window _window;
@@ -59,6 +61,7 @@ internal sealed class DesktopShell : IDisposable
     /// <param name="hasTray">True on Windows and macOS.</param>
     /// <param name="activatable">Reports a click on the Dock icon, or <see langword="null"/>.</param>
     /// <param name="instance">Reports a second start, or <see langword="null"/>.</param>
+    /// <param name="checkpointStores">Folds the local stores' logs in after the drafts at the end, or <see langword="null"/>.</param>
     public static DesktopShell Attach(
         Application application,
         Window window,
@@ -66,9 +69,10 @@ internal sealed class DesktopShell : IDisposable
         IControlledApplicationLifetime lifetime,
         bool hasTray,
         IActivatableLifetime? activatable,
-        SingleInstance? instance)
+        SingleInstance? instance,
+        Func<Task>? checkpointStores = null)
     {
-        DesktopShell desktop = new(application, window, shell);
+        DesktopShell desktop = new(application, window, shell) { _checkpointStores = checkpointStores };
         window.Closing += desktop.OnClosing;
         window.PropertyChanged += desktop.OnWindowPropertyChanged;
         lifetime.Exit += desktop.OnExit;
@@ -201,7 +205,15 @@ internal sealed class DesktopShell : IDisposable
     {
         try
         {
+            long start = TimeProvider.System.GetTimestamp();
             _ = _shell.StoreDraftsAsync().Wait(s_storeLimit);
+
+            // The drafts first. A checkpoint that does not fit in what is left of the wait is not waited for.
+            TimeSpan left = s_storeLimit - TimeProvider.System.GetElapsedTime(start);
+            if (_checkpointStores is not null && left > TimeSpan.Zero)
+            {
+                _ = _checkpointStores().Wait(left);
+            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
