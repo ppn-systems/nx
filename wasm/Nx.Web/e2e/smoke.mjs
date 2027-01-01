@@ -1229,6 +1229,8 @@ async function layoutPages(page, base, visit) {
         await go(routing[0], '#routing-form');
         await visit('routing');
     }
+    await go('files', '#files-grid [data-card]');
+    await visit('files');
     await go('rooms', '#rooms-table tbody tr');
     await visit('rooms');
     await page.locator('#rooms-table tbody tr .act-open').first().click();
@@ -1262,6 +1264,164 @@ async function newLayoutPage(browser, base, watch, width, height) {
     return { context, page };
 }
 
+// The layout check of every page (831): what is in one line stands at one height, nothing goes sideways, no text is cut
+// without a title, cards, bars and buttons do not touch, and the first row of data shows without scrolling far.
+function measureLines() {
+    const vw = document.documentElement.clientWidth;
+    const shown = e => {
+        const r = e.getBoundingClientRect();
+        return r.width > 2 && r.height > 2 && r.right > 0 && r.left < vw && e.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+            && !e.closest('[popover], .backdrop, .toast-region, .save-bar, .visually-hidden, [hidden]');
+    };
+    const name = e => {
+        const own = n => n.tagName.toLowerCase() + (n.id && !/[0-9a-f]{8}-/.test(n.id) ? `#${n.id}` : '') + [...n.classList].slice(0, 3).map(c => `.${c}`).join('');
+        const parent = e.parentElement;
+        return `${parent && !e.id ? `${own(parent)}>` : ''}${own(e)}`;
+    };
+    const content = document.querySelector('.content');
+    const page = document.documentElement.scrollWidth - vw;
+
+    // Controls of one row: each against its nearest neighbour to the right under a common parent.
+    const controls = [...content.querySelectorAll('button, a.btn, select, textarea, input:not([type=checkbox], [type=radio], [type=hidden], [type=file]), summary.btn, .segmented')]
+        .filter(e => shown(e) && !e.parentElement.closest('.segmented, .menu, .search__found'));
+    const lines = [];
+    for (const first of controls) {
+        const a = first.getBoundingClientRect();
+        let best = null;
+        for (const second of controls) {
+            const b = second.getBoundingClientRect();
+            const gap = b.left - a.right;
+            if (first === second || gap < -1 || gap > 320 || (best && gap >= best.gap)) { continue; }
+            let common = first.parentElement;
+            while (!common.contains(second)) { common = common.parentElement; }
+            if (['TR', 'TBODY', 'TABLE', 'THEAD'].includes(common.tagName) || common.matches('.content, .board, .record')) { continue; }
+            const branch = element => { let n = element; while (n.parentElement !== common) { n = n.parentElement; } return n.getBoundingClientRect(); };
+            const wa = branch(first), wb = branch(second);
+            const overlap = Math.min(wa.bottom, wb.bottom) - Math.max(wa.top, wb.top);
+            if (overlap < Math.min(wa.height, wb.height) * 0.5 || Math.min(wa.height, wb.height) > 160 || wb.left < wa.right - 1) { continue; }
+            best = { second, b, gap };
+        }
+        if (best && (Math.abs(best.b.top - a.top) > 1 || Math.abs(best.b.height - a.height) > 1)) {
+            lines.push(`${name(first)} ${Math.round(a.top)}+${Math.round(a.height)} / ${name(best.second)} ${Math.round(best.b.top)}+${Math.round(best.b.height)}`);
+        }
+    }
+
+    const wide = [...content.querySelectorAll('.table-wrap > table')].filter(shown)
+        .filter(table => table.scrollWidth > table.parentElement.clientWidth + 1)
+        .map(table => `${name(table)} ${table.scrollWidth} in ${table.parentElement.clientWidth}`);
+
+    const cut = [...content.querySelectorAll('*')].filter(e => shown(e) && !e.matches('input, select, textarea, canvas') && !e.closest('[aria-hidden="true"]') && e.innerText?.trim())
+        .filter(e => {
+            const c = getComputedStyle(e);
+            return ['hidden', 'clip'].includes(c.overflowX) && e.scrollWidth > e.clientWidth + 1 && !e.closest('[title]');
+        }).map(name);
+
+    // Cards, bars and buttons beside or under one another under one parent.
+    const blocks = '.card, .notice, .table-wrap, .toolbar, .chips, .btn, .segmented, .tabs';
+    const stuck = [];
+    for (const parent of [content, ...content.querySelectorAll('*')]) {
+        if (!parent.matches('.segmented, .tabs, .menu') && !parent.closest('table')) {
+            const kids = [...parent.children].filter(e => e.matches(blocks) && shown(e));
+            for (let i = 1; i < kids.length; i++) {
+                const a = kids[i - 1].getBoundingClientRect(), b = kids[i].getBoundingClientRect();
+                const beside = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > Math.min(a.height, b.height) * 0.5;
+                const gap = beside ? b.left - a.right : b.top - a.bottom;
+                if (gap > -0.5 && gap < 7.5) { stuck.push(`${name(kids[i - 1])} / ${name(kids[i])}: ${Math.round(gap)}px`); }
+            }
+        }
+    }
+
+    const rows = [...content.querySelectorAll('tbody tr, .crm-card, [data-card], .task-row, .activity li, .stat, .announcement, article')]
+        .filter(shown).map(e => e.getBoundingClientRect().top + scrollY).sort((a, b) => a - b);
+    return {
+        lines: [...new Set(lines)], sideways: [...(page > 0 ? [`the page by ${page}px`] : []), ...wide], cut: [...new Set(cut)], stuck: [...new Set(stuck)],
+        first: rows.length ? Math.round(rows[0]) : null,
+        // What stands above the rows, for the line in the table that says why a page starts low.
+        above: [...content.children].filter(shown).filter(e => !rows.length || e.getBoundingClientRect().top + scrollY < rows[0])
+            .map(e => `${name(e)} ${Math.round(e.getBoundingClientRect().height)}`),
+        tabs: content.querySelector('.tabs, [id$="-tabs"]') !== null,
+    };
+}
+
+// One line for a page of layoutPages: its name there, and what it is excused from. "pending" is a page not redone yet: what
+// the check finds there is printed and does not fail. "tall" says why its first row may stand lower.
+// The frame of today puts the sign-in warning (45px in this run), the page title and its line of controls above the rows;
+// prompt 832 replaces the frame. No entry is "pending": the line, sideways, cut and spacing rules hold on every page.
+const FRAME = 'the sign-in warning and the title of today\'s frame stand above';
+const LAYOUT_PAGES = {
+    members: { tall: `${FRAME}, then the bar and how long records are kept` },
+    'person-sign-in': { tall: `${FRAME}; a record has the way back, the missing papers, its tabs and cards before its first table` },
+    'person-contracts': { tall: `${FRAME}; a record has the way back, the missing papers and its tabs before its first row` },
+    overview: { tall: 'figures and cards, not a list' },
+    'staff-reminders': { tall: `${FRAME}, then the heading of the reminders` },
+    roles: { tall: `${FRAME}, then the tabs of roles` },
+    units: { tall: `${FRAME}, then the bar` },
+    channels: { tall: FRAME },
+    availability: { tall: `${FRAME}, then the caveat and the number of agents ready` },
+    tags: { tall: `${FRAME}, then the sentence about tags` },
+    announcements: { tall: `${FRAME}, then the intro and the running and planned announcements` },
+    storage: { tall: `${FRAME}; the use and the limit are figures before the first row` },
+    audit: { tall: `${FRAME}, then the bar` },
+    sessions: { tall: FRAME },
+    'quick-replies': { tall: `${FRAME}, then the sentence about replies and the bar` },
+    proxies: { tall: `${FRAME}, then the sentence about proxies` },
+    'data-requests': { tall: FRAME },
+    room: { tall: `${FRAME}, then the way back, the facts of the room and the field that adds a member` },
+    account: { tall: `${FRAME}; an account has the way back and its cards before its first table` },
+    statistics: { tall: `${FRAME}, then the help, the bar and the figures` },
+    tasks: { tall: `${FRAME}, then the heading of the first list` },
+    'deal-stages': { tall: `${FRAME}, then the intro and the head of the pipeline` },
+    'unit-members': { tall: `${FRAME}, then the way back, the bar and the list of members before the first row` },
+    files: { tall: `${FRAME}; the figures of the library and the bar stand before the files` },
+    rooms: { tall: `${FRAME}, then the intro and the bar` },
+    board: { tall: `${FRAME}, then the bar and the head of a column` },
+    book: { tall: `${FRAME}, then the bar and the head of the table` },
+};
+
+// With NX_SMOKE_SHOTS only: each page of the check as it was measured, and the audit page also dark and in the other brand.
+async function layoutShot(page, name, width) {
+    if (!process.env.NX_SMOKE_SHOTS) { return; }
+    const dir = `${process.env.NX_SMOKE_SHOTS}/layout`;
+    mkdirSync(dir, { recursive: true });
+    // A change of colours fades in; the picture waits for it.
+    const save = async suffix => { await sleep(400); await page.screenshot({ path: `${dir}/${name}-${width}${suffix}.png`, fullPage: true }); };
+    await save('');
+    if (name !== 'audit') { return; }
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await save('-dark');
+    await page.emulateMedia({ colorScheme: 'light' });
+    const brand = await page.evaluate(() => document.documentElement.getAttribute('data-brand'));
+    await page.evaluate(() => document.documentElement.setAttribute('data-brand', 'sto'));
+    await save('-sto');
+    await page.evaluate(value => value === null ? document.documentElement.removeAttribute('data-brand') : document.documentElement.setAttribute('data-brand', value), brand);
+}
+
+async function layoutCheck(browser, base, watch) {
+    for (const [width, height] of [[1440, 900], [1366, 768], [1000, 768], [390, 844]]) {
+        const { context, page } = await newLayoutPage(browser, base, watch, width, height);
+        const faults = [], pending = [];
+        let pages = 0;
+        await layoutPages(page, base, async name => {
+            const found = await page.evaluate(measureLines);
+            await layoutShot(page, name, width);
+            const entry = LAYOUT_PAGES[name.replace(/^person-\d+-/, 'person-')] ?? {};
+            const out = entry.pending ? pending : faults;
+            pages += 1;
+            for (const [rule, list] of [['not in line', found.lines], ['sideways', found.sideways], ['cut', found.cut], ['stuck', found.stuck]]) {
+                out.push(...list.map(item => `${name}: ${rule}: ${item}`));
+            }
+            const most = width === 390 ? 300 : width === 1366 ? (found.tabs ? 275 : 230) : null;
+            if (most !== null && found.first !== null && found.first > most) {
+                log(`layout at ${width} px: ${name} starts at ${found.first}px (${entry.tall ?? 'no reason in the table'}): ${found.above.join(', ')}`);
+                if (!entry.tall) { out.push(`${name}: first row at ${found.first}px, at most ${most}`); }
+            }
+        });
+        if (pending.length) { log(`layout at ${width} px, pages not redone yet:\n  ${pending.join('\n  ')}`); }
+        check(`at ${width} px the ${pages} pages are in line, not sideways, not cut, not stuck and start high`, pages >= 40 && faults.length === 0, faults.join('; '));
+        await context.close();
+    }
+}
+
 async function layoutFlow(browser, base, watch, pg) {
     seedCustomers(pg);
     seedStorage(pg);
@@ -1287,6 +1447,7 @@ async function layoutFlow(browser, base, watch, pg) {
         check(`at ${width} px no two blocks are nearer than 12 px`, pages >= 40 && near.length === 0, [...new Set(near)].join('; '));
         await context.close();
     }
+    await layoutCheck(browser, base, watch);
     removeCustomers(pg);
     clearStorage(pg);
 }
@@ -1381,9 +1542,16 @@ async function tallDialogClearOfToasts(page) {
     await page.setViewportSize(size);
 }
 
+// A panel of filters lies over the rows until it is closed.
+async function closePanel(page) {
+    await page.keyboard.press('Escape');
+    await page.locator('.filter-panel:popover-open').waitFor({ state: 'detached', timeout: 15000 });
+}
+
 async function openPeopleFilter(page) {
     await page.waitForSelector('#people-filter');
     if (await page.locator('#people-filters').isHidden()) { await page.click('#people-filter'); }
+    await page.locator('#people-filters').waitFor();
 }
 
 async function openImport(page) {
@@ -1951,6 +2119,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.locator('#people-retention').check();
     await page.waitForFunction(() => /retention=over/.test(location.search)
         && document.querySelectorAll('#people-table tbody tr').length === 1, null, { timeout: 30000 });
+    await closePanel(page);
     check('the filter shows who is past the term', (await page.innerText('#people-table')).includes(name));
     await detailsPicture(page, 'list-retention');
     await page.locator(`tr:has(td.person-name a:text-is("${name}")) td.person-name a`).click();
@@ -1961,6 +2130,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.waitForSelector('#people-filter', { timeout: 30000 });
     await openPeopleFilter(page);
     await page.locator('#people-retention').uncheck();
+    await closePanel(page);
     await page.waitForSelector('#people-table tbody tr');
     check('a deleted record leaves the list', !(await page.innerText('#people-table')).includes(name));
     await own.close();
@@ -2752,7 +2922,7 @@ async function memberPage(page, pg, base) {
     check('the member page lists the audit entry about the member', true);
 
     await page.click('a:has-text("Mở nhật ký hoạt động")');
-    await page.waitForSelector('#audit-active .audit-chip:has-text("Smoke Member")', { timeout: 30000 });
+    await page.waitForSelector('#audit-active .chip:has-text("Smoke Member")', { timeout: 30000 });
     check('the member page opens the audit log filtered to that member', /[?&]target=[0-9a-f-]{36}/.test(page.url()), page.url());
     await page.goBack();
     await page.waitForSelector('#member-audit-table tbody tr', { timeout: 30000 });
@@ -3555,12 +3725,13 @@ async function bookFlow(page, pg) {
     const bought = Number(psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(DISTINCT contact_id) FROM omni_deal WHERE outcome = 1'));
     await shows(bought);
     check('a filter narrows the book, is counted and is in the address', (await page.locator('#book-filter-count').innerText()).trim() === '1' && page.url().includes('bought=yes'), page.url());
+    await closePanel(page);
 
     await page.click('#book-sort-Name');
     await page.waitForSelector('th[aria-sort="ascending"] #book-sort-Name', { timeout: 15000 });
     await shows(bought);
     check('a head orders the book and says which way', (await names())[0] === 'Zyx An' && page.url().includes('order=name'), (await names())[0]);
-    await page.click('#book-clear');
+    await page.click('#book-filter-chips-clear');
     await shows(known());
 
     await page.click('#book-add');
@@ -3611,7 +3782,7 @@ const BOOK_FILE = 'Tên khách,Số điện thoại\r\nZyx Tệp Một,0900 000 
     + ',0900000883\r\nZyx Tệp Trùng,0900000001\r\nZyx Tệp Lặp,0900000881\r\n';
 
 async function chooseBookFile(page, content) {
-    await openRowMenu(page.locator('.crm-bar'));
+    await openRowMenu(page.locator('.toolbar__end'));
     await page.click('#book-import');
     await page.setInputFiles('#book-import-file', { name: 'khach.csv', mimeType: 'text/csv', buffer: Buffer.from(content, 'utf8') });
     await page.waitForSelector('#book-import-summary', { timeout: 30000 });
@@ -3648,7 +3819,8 @@ async function bookFileFlow(page, pg) {
     const bought = Number(psqlScalar(pg, 'nx_admin_smoke', 'SELECT count(DISTINCT contact_id) FROM omni_deal WHERE outcome = 1'));
     await page.waitForFunction(n => document.querySelectorAll('#book-table tbody tr').length === n
         && document.querySelector('#book-table').getAttribute('aria-busy') === 'false', bought, { timeout: 15000 });
-    await openRowMenu(page.locator('.crm-bar'));
+    await closePanel(page);
+    await openRowMenu(page.locator('.toolbar__end'));
     await page.click('#book-export');
     await page.waitForSelector('#book-export-warning');
     const saved = await savedText(page, '#book-export-confirm');
@@ -3658,7 +3830,7 @@ async function bookFileFlow(page, pg) {
     const audit = psqlScalar(pg, 'nx_admin_smoke', 'SELECT string_agg(detail_json::text, \' \' ORDER BY action) FROM audit_log WHERE action IN (78, 79)');
     check('the audit log holds how many and which filters, and no name or number', audit.includes('bought') && !audit.includes('Zyx')
         && !audit.includes('0900'), audit);
-    await page.click('#book-clear');
+    await page.click('#book-filter-chips-clear');
 }
 
 async function bookShots(browser, base, watch) {
@@ -3700,7 +3872,7 @@ async function bookShots(browser, base, watch) {
             await shoot('import-result', false);
             await page.click('#book-import-close');
             await closed(page);
-            await openRowMenu(page.locator('.crm-bar'));
+            await openRowMenu(page.locator('.toolbar__end'));
             await page.click('#book-export');
             await page.waitForSelector('#book-export-warning');
             await shoot('export-confirm', false);
@@ -3972,7 +4144,7 @@ async function crmFlow(browser, page, pg, base, watch) {
     check('a card shows no amount and no phone number', !(await card('Zyx Lan').innerText()).includes('₫')
         && !(await page.locator('#crm-board').innerText()).includes(CRM_PHONE));
 
-    const middles = await page.locator('.crm-bar .segmented, #crm-more-filters')
+    const middles = await page.locator('.toolbar__quick .segmented, #crm-more-filters')
         .evaluateAll(items => items.map(item => { const box = item.getBoundingClientRect(); return box.top + box.height / 2; }));
     check('the filters stand on one line, centred on each other', middles.length === 2 && Math.max(...middles) - Math.min(...middles) <= 1.5, middles.join());
 
@@ -4026,9 +4198,12 @@ async function crmFlow(browser, page, pg, base, watch) {
     await page.waitForSelector('#crm-board .crm-card', { state: 'attached', timeout: 30000 });
     check('at 360 px one step shows at a time', (await page.locator('#crm-board .board__col:visible').count()) === 1
         && (await page.locator('.board-steps').isVisible()));
-    const tops = await page.locator('.crm-bar__due button').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
-    check('at 360 px the filter chips stay on one row', tops.length === 4 && new Set(tops).size === 1, tops.join());
     check('at 360 px the board has no step select', !(await page.locator('#crm-step').isVisible()));
+    await page.click('#crm-more-filters');
+    await page.locator('#crm-filter-All-panel').waitFor();
+    check('at 360 px the choices of the bar are in "Lọc"', await page.locator('#crm-filter-All-panel').isVisible()
+        && !(await page.locator('#crm-filter-All').isVisible()));
+    await closePanel(page);
     await page.click('.board-steps button:has-text("Báo giá")');
     check('at 360 px the step is chosen above the board', (await column('Báo giá').isVisible()) && !(await column('Mới').isVisible()));
     check('at 360 px the customers page does not scroll sideways', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -4151,6 +4326,7 @@ async function roomsFlow(page, pg) {
     check('the filter keeps only channels without an owner', (await row('Tổ Toán').count()) === 1);
     await page.uncheck('#rooms-no-owner');
     await row('Lớp 10A').waitFor({ timeout: 15000 });
+    await closePanel(page);
     await shoot('rooms-list');
 
     await row('Lớp 11B').locator('.act-open').click();
@@ -4221,13 +4397,20 @@ async function auditFlow(page, base, memberName, watch) {
     const settled = () => page.waitForFunction(() => !document.querySelector('.state--loading'), null, { timeout: 30000 });
     const filters = async () => {
         if (!(await page.locator('#audit-filter-panel').isVisible())) { await page.click('#audit-filter'); }
+        await page.locator('#audit-filter-panel').waitFor();
+    };
+    // A ready question and a single action are one choice; "own range" opens the panel with the two days.
+    const what = value => page.selectOption('#au-action', value);
+    const chosen = () => page.inputValue('#au-action');
+    const custom = async () => {
+        await page.selectOption('#au-range', 'Custom');
+        await filters();
     };
 
     check('/audit opens with one person search and the filters closed', (await page.locator('#au-person').count()) === 1
         && !(await page.locator('#audit-filter-panel').isVisible()));
     check('/audit groups entries under a day heading', (await page.locator('tr.audit-day').first().innerText()).includes('Hôm nay'));
-    await filters();
-    await page.click('#audit-q-roles');
+    await what('q-Roles');
     await page.waitForURL(/[?&]question=roles/);
     await settled();
     await page.locator('tr.audit-row').first().waitFor();
@@ -4237,12 +4420,13 @@ async function auditFlow(page, base, memberName, watch) {
 
     await page.reload();
     await page.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
-    check('a reload shows the same view, with the filter counted', (await page.innerText('#audit-filter .filter-count')) === '1' && (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'true' && await onlyRoles());
+    check('a reload shows the same view, with the filter counted', (await page.innerText('#audit-filter .filter-count')) === '1' && (await chosen()) === 'q-Roles' && await onlyRoles());
 
     await page.click('#audit-clear');
     await page.waitForURL(/\/audit$/);
     await filters();
     await page.click('#audit-side-target');
+    await closePanel(page);
     await page.fill('#au-person', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
     await page.click(`.person-results button:text-is("${memberName}")`);
     await page.waitForURL(/[?&]target=[0-9a-f-]{36}/);
@@ -4252,6 +4436,7 @@ async function auditFlow(page, base, memberName, watch) {
     await filters();
     await page.click('#audit-side-actor');
     await page.waitForURL(/[?&]actor=[0-9a-f-]{36}/);
+    await closePanel(page);
     check('changing the side moves the person picked', !page.url().includes('target='), page.url());
     await page.goBack();
     await page.waitForURL(/[?&]target=/);
@@ -4260,28 +4445,25 @@ async function auditFlow(page, base, memberName, watch) {
     await page.waitForFunction(() => !document.getElementById('audit-active'), null, { timeout: 30000 });
     check('the back button returns to the view before', true);
 
-    await filters();
-    for (const range of ['today', 'month', 'week']) {
-        await page.click(`#audit-range-${range}`);
-        await page.waitForFunction(id => document.getElementById(id)?.getAttribute('aria-pressed') === 'true', `audit-range-${range}`);
+    for (const range of ['Today', 'Month', 'Week']) {
+        await page.selectOption('#au-range', range);
+        await page.waitForFunction(value => document.getElementById('au-range').value === value, range);
     }
     await settled();
     check('each quick range can be chosen, and seven days is the plain view', page.url().endsWith('/audit'), page.url());
 
     await rows.first().locator('.audit-actor button').click();
     await page.waitForURL(/[?&]actor=/);
-    check('a person in a row filters by them', (await page.locator('.audit-chip').count()) === 1);
+    check('a person in a row filters by them', (await page.locator('#audit-active .chip').count()) === 1);
 
-    await filters();
-    await page.click('#audit-q-oversee');
+    await what('q-Oversee');
     await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
     check('an empty result names the filters and offers to clear them', (await page.locator('.state--empty').innerText()).includes(OWNER_NAME));
     await page.click('#audit-empty-clear');
     await page.waitForURL(/\/audit$/);
 
     // Back and forward move every control of the filter bar with the address, also a select the user has touched.
-    await filters();
-    await page.selectOption('#au-action', '13');
+    await what('13');
     await page.waitForURL(/[?&]action=13/);
     await page.click('#audit-clear');
     await page.waitForURL(/\/audit$/);
@@ -4300,18 +4482,17 @@ async function auditFlow(page, base, memberName, watch) {
     await settled();
     check('forward shows the next action in the select', (await page.inputValue('#au-action')) === '6', await page.inputValue('#au-action'));
 
-    await page.click('#audit-q-roles');
+    await what('q-Roles');
     await page.waitForURL(/[?&]question=roles/);
     await page.fill('#au-person', 'typed and left');
     await page.goBack();
     await page.waitForURL(/[?&]action=6/);
     await settled();
     check('back releases the question button and empties a people search',
-        (await page.getAttribute('#audit-q-roles', 'aria-pressed')) === 'false' && (await page.inputValue('#au-person')) === '',
+        (await chosen()) === '6' && (await page.inputValue('#au-person')) === '',
         await page.inputValue('#au-person'));
 
-    await filters();
-    await page.click('#audit-range-custom');
+    await custom();
     await page.fill('#au-from', '2021-03-04');
     await page.click('#audit-apply');
     await page.waitForURL(/from=2021-03-04/);
@@ -4322,11 +4503,11 @@ async function auditFlow(page, base, memberName, watch) {
     await page.waitForURL(/from=2021-03-04/);
     await settled();
     check('back and forward bring the dates of the address into the date fields', (await page.inputValue('#au-from')) === '2021-03-04', await page.inputValue('#au-from'));
+    await closePanel(page);
     await page.click('#audit-clear');
     await page.waitForURL(/\/audit$/);
 
-    await filters();
-    await page.click('#audit-range-custom');
+    await custom();
     await page.fill('#au-from', '2020-01-01');
     await page.fill('#au-to', '2020-01-02');
     await page.click('#audit-apply');
@@ -4954,6 +5135,15 @@ async function customerFilesFlow(page, base, store, pg, shots) {
     const { contact, conversation, name } = CUSTOMER_FILES;
     await page.goto(`${base}/files`);
     await page.waitForSelector('#files-top', { timeout: 60000 });
+
+    // With the figures of senders and places open, a phone does not scroll sideways.
+    const wide = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('#files-top button[aria-expanded]').first().click();
+    await page.waitForSelector(`.act-sender[data-id="${contact}"]`, { state: 'visible' });
+    check('the files page with its figures open fits a phone', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+    await page.setViewportSize(wide);
+
     const press = async row => {
         if (!(await page.locator(row).isVisible())) { await page.locator('#files-top button[aria-expanded]').first().click(); }
         await page.click(row);
@@ -5733,6 +5923,7 @@ async function main() {
             check('the member table says how it is sorted', (await page.locator('#stats-members th[aria-sort="descending"]').count()) === 1);
             await page.click('.act-period-Own');
             await page.waitForSelector('#stats-from');
+            await closePanel(page);
             await page.click('.act-period-Month');
             await page.waitForFunction(() => document.querySelectorAll('#stats-day-table tbody tr').length === 30);
             await stateShots('statistics');

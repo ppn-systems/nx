@@ -2,35 +2,35 @@
 
 @if (Search is not null)
 {
-    <MemberSearchBox Id="@Id" Label="@Label" Search="Search" OnPick="OnPick" />
+    <MemberSearchBox Id="@Id" Label="@Label" Search="Search" Placeholder="@Label" OnPick="OnPick" />
 }
 else
 {
-<div class="field person-filter">
+<div class="field field--search person-filter">
     <label class="field__label" for="@Id">@Label</label>
-    <input id="@Id" type="search" autocomplete="off" placeholder="@L["Audit_SearchPerson"]" value="@Picker.Query"
-           @oninput="e => Picker.Search(e.Value?.ToString())" />
-    @if (Picker.Matches.Count > 0)
-    {
-        <ul class="person-results">
-            @foreach (var member in Picker.Matches)
-            {
-                <li @key="member.MemberId">
-                    <button type="button" class="menu__item" @onclick="() => OnPick.InvokeAsync(member.MemberId)">@member.DisplayName</button>
-                </li>
-            }
-        </ul>
-    }
-    <p class="field__help" role="status">
-        @if (Picker.NothingFound)
+    <div class="search">
+        <input id="@Id" type="search" autocomplete="off" placeholder="@Label" value="@Picker.Query"
+               @oninput="e => Picker.Search(e.Value?.ToString())" />
+    </div>
+    <div class="search__found">
+        @if (Picker.Matches.Count > 0)
         {
-            @L["Audit_NoPerson"]
+            <ul class="person-results">
+                @foreach (var member in Picker.Matches)
+                {
+                    <li @key="member.MemberId">
+                        <button type="button" class="menu__item" @onclick="() => OnPick.InvokeAsync(member.MemberId)">@member.DisplayName</button>
+                    </li>
+                }
+            </ul>
         }
-        else if (Picker.MoreCount > 0)
+        @if (Picker.NothingFound || Picker.MoreCount > 0)
         {
-            @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Audit_MorePeople"].Value, Picker.MoreCount)
+            <p class="field__help" role="status">
+                @(Picker.NothingFound ? L["Audit_NoPerson"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Audit_MorePeople"].Value, Picker.MoreCount))
+            </p>
         }
-    </p>
+    </div>
 </div>
 }
 

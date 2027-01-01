@@ -84,59 +84,36 @@ else
         <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.ChangeErrorKey].Value)</p>
     }
 
-    <div class="toolbar">
-        <div class="field field--search">
-            <label class="field__label visually-hidden" for="availability-search">@L["Availability_Search"]</label>
-            <div class="search">
-                <input id="availability-search" type="search" placeholder="@L["Availability_Search"]" disabled="@_screen.NamesUnavailable" value="@_screen.Query" @oninput="e => _screen.Query = e.Value?.ToString() ?? string.Empty" />
+    <ListToolbar ButtonId="availability-filter" PanelId="availability-filters" ChipsId="availability-chips" ChipsClearId="availability-clear"
+                 ActiveCount="FiltersInUse.Count" Chips="Chips" OnClear="ClearFilters">
+        <Search>
+            <div class="field field--search">
+                <label class="field__label visually-hidden" for="availability-search">@L["Availability_Search"]</label>
+                <div class="search">
+                    <input id="availability-search" type="search" placeholder="@L["Availability_Search"]" disabled="@_screen.NamesUnavailable" value="@_screen.Query" @oninput="e => _screen.Query = e.Value?.ToString() ?? string.Empty" />
+                </div>
             </div>
-        </div>
-        <button id="availability-filter" class="btn btn--secondary" type="button" aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="availability-filters" @onclick="() => _filtersOpen = !_filtersOpen">
-            @L["Filter_Button"]
-            @if (FiltersInUse.Count > 0)
-            {
-                <span class="filter-count">@FiltersInUse.Count</span>
-            }
-        </button>
-    </div>
-    <div id="availability-filters" class="filter-panel" role="group" aria-label="@L["Filter_Button"]" hidden="@(!_filtersOpen)">
-        <div class="field">
-            <label class="field__label" for="availability-state">@L["Availability_Col_State"]</label>
-            <select id="availability-state" @onchange="OnStateFilter">
-                <option value="" selected="@(_screen.StateFilter is null)">@L["Availability_Filter_All"]</option>
+        </Search>
+        <Quick Context="place">
+            <select id="@("availability-state" + place)" class="@(_screen.StateFilter is not null ? "is-set" : null)" aria-label="@L["Availability_Col_State"]" @onchange="OnStateFilter">
+                <option value="" selected="@(_screen.StateFilter is null)">@L["Availability_Filter_AllStates"]</option>
                 @foreach (AgentAvailability state in Enum.GetValues<AgentAvailability>())
                 {
                     <option value="@((byte)state)" selected="@(_screen.StateFilter == state)">@L["Availability_State_" + state]</option>
                 }
             </select>
-        </div>
-        @if (_screen.Lists.Count > 0)
-        {
-            <div class="field">
-                <label class="field__label" for="availability-list">@L["Availability_Filter_List"]</label>
-                <select id="availability-list" @onchange="OnListFilter">
-                    <option value="" selected="@(_screen.ListFilter is null)">@L["Availability_Filter_All"]</option>
+            @if (_screen.Lists.Count > 0)
+            {
+                <select id="@("availability-list" + place)" class="@(_screen.ListFilter is not null ? "is-set" : null)" aria-label="@L["Availability_Filter_List"]" @onchange="OnListFilter">
+                    <option value="" selected="@(_screen.ListFilter is null)">@L["Availability_Filter_AllLists"]</option>
                     @foreach (AvailabilityList list in _screen.Lists)
                     {
                         <option value="@list.ChannelAccountId.ToString("D")" selected="@(_screen.ListFilter == list.ChannelAccountId)">@list.Name</option>
                     }
                 </select>
-            </div>
-        }
-    </div>
-    @if (FiltersInUse.Count > 0)
-    {
-        <div id="availability-chips" class="chips">
-            @foreach ((string label, Action remove) in FiltersInUse)
-            {
-                <button type="button" class="chip" aria-label="@Format("Filter_Remove", label)" @onclick="remove">
-                    <span>@label</span>
-                    <span class="chip__cross" aria-hidden="true">×</span>
-                </button>
             }
-            <button id="availability-clear" type="button" class="btn btn--link btn--sm" @onclick="ClearFilters">@L["Filter_Clear"]</button>
-        </div>
-    }
+        </Quick>
+    </ListToolbar>
 
     @{ IReadOnlyList<AvailabilityRow> rows = _screen.VisibleRows; }
     <div class="table-wrap">
@@ -194,7 +171,7 @@ else
         </table>
         @if (rows.Count == 0)
         {
-            <div class="state state--empty"><p class="state__title">@L[_screen.EmptyKey]</p></div>
+            <ListState IsEmpty="true" EmptyText="@L[_screen.EmptyKey]" IsFiltered="@(_screen.Query.Length > 0 || FiltersInUse.Count > 0)" OnClear="ClearAll" />
         }
     </div>
     </div>
@@ -202,14 +179,12 @@ else
 
 @if (_screen.Pending is not null)
 {
-    <ConfirmDialog MessageId="availability-confirm-text" Message="@ConfirmText(_screen.Pending)" ConfirmId="availability-confirm"
+    <ConfirmDialog Title="@L["Availability_Set_" + _screen.Pending.State]" MessageId="availability-confirm-text" Message="@ConfirmText(_screen.Pending)" ConfirmId="availability-confirm"
                    ConfirmText="@L["Availability_Set_" + _screen.Pending.State]" IsBusy="_screen.IsBusy" OnConfirm="ConfirmAsync" OnCancel="_screen.CancelPending" />
 }
 
 @code {
     private AvailabilityScreen _screen = default!;
-    private bool _filtersOpen;
-
     // Each filter in use, with its words and how it is taken off.
     private List<(string Label, Action Remove)> FiltersInUse
     {
@@ -229,6 +204,14 @@ else
 
             return inUse;
         }
+    }
+
+    private IReadOnlyList<ListToolbar.Chip> Chips => [.. FiltersInUse.Select(static f => new ListToolbar.Chip(f.Label, f.Remove))];
+
+    private void ClearAll()
+    {
+        _screen.Query = string.Empty;
+        ClearFilters();
     }
 
     private void ClearFilters()

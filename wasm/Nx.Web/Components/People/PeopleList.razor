@@ -9,63 +9,61 @@
 
 @* The one list of people for somebody who reads staff records. Search, filters and order are the server's. *@
 
-<CustomerFilterBar ButtonId="people-filter" PanelId="people-filters" @bind-Open="_filtering" Count="Chips.Count" Chips="Chips" OnClear="() => Choose(new StaffListFilter())">
-    <Start>
+<ListToolbar ButtonId="people-filter" PanelId="people-filters" ActiveCount="Chips.Count" Chips="Chips" OnClear="() => Choose(new StaffListFilter())">
+    <Search>
         <div class="field field--search">
             <label class="field__label visually-hidden" for="people-search">@L["Staff_Search"]</label>
             <div class="search">
                 <input id="people-search" type="search" autocomplete="off" placeholder="@L["Staff_Search"]" value="@People.Search" @oninput="OnSearch" />
             </div>
         </div>
-    </Start>
+    </Search>
     <Panel>
-        <div id="people-filters" class="filter-panel" role="group" aria-label="@L["Filter_Button"]" hidden="@(!_filtering)">
-            <div class="field">
-                <label class="field__label" for="people-work">@L["Staff_Filter_Work"]</label>
-                <select id="people-work" value="@People.Filter.Employment" @onchange="OnWork">
-                    <option value="@StaffEmploymentFilter.Working">@L["Staff_Filter_Working"]</option>
-                    <option value="@StaffEmploymentFilter.Left">@L["Staff_Filter_Left"]</option>
-                    <option value="@StaffEmploymentFilter.All">@L["Staff_Filter_All"]</option>
-                </select>
-            </div>
-            <div class="field">
-                <label class="field__label" for="people-contract">@L["Staff_Filter_Contract"]</label>
-                <select id="people-contract" value="@People.Filter.ExpiringDays" @onchange="OnContract">
-                    <option value="0">@L["Staff_Filter_AnyContract"]</option>
-                    <option value="30">@L["Staff_Filter_Contract30"]</option>
-                    <option value="60">@L["Staff_Filter_Contract60"]</option>
-                </select>
-            </div>
-            <div class="field">
-                <label class="field__label" for="people-sign-in">@L["People_SignIn"]</label>
-                <select id="people-sign-in" value="@People.Filter.SignIn" @onchange="OnSignIn">
-                    <option value="@PeopleSignInFilter.All">@L["People_SignIn_All"]</option>
-                    <option value="@PeopleSignInFilter.NoSignIn">@L["People_NoSignIn"]</option>
-                    @if (Admin)
-                    {
-                        <option value="@PeopleSignInFilter.NotYetIn">@L["Overview_NotYetIn"]</option>
-                        <option value="@PeopleSignInFilter.Locked">@L["Members_Status_Disabled"]</option>
-                        <option value="@PeopleSignInFilter.Unseen30Days">@L["Members_Check_Unseen30"]</option>
-                        <option value="@PeopleSignInFilter.Unseen90Days">@L["Members_Check_Unseen90"]</option>
-                        <option value="@PeopleSignInFilter.RoleEnding">@L["Members_Check_RoleEnding"]</option>
-                        @if (Session.Can(AdminPermissions.RoleRead))
-                        {
-                            <option value="@PeopleSignInFilter.Elevated">@L["Members_Check_Elevated"]</option>
-                        }
-                    }
-                </select>
-            </div>
-            <label class="check">
-                <input id="people-retention" type="checkbox" checked="@People.Filter.RetentionOver" @onchange="e => ChooseRetention(e.Value is true)" />
-                <span>@L["Staff_Filter_RetentionOver"]</span>
-            </label>
-            <label class="check">
-                <input id="people-missing" type="checkbox" checked="@People.Filter.MissingOnly" @onchange="e => Choose(People.Filter with { MissingOnly = e.Value is true })" />
-                <span>@L["Staff_Filter_Missing"]</span>
-            </label>
+        <div class="field">
+            <label class="field__label" for="people-work">@L["Staff_Filter_Work"]</label>
+            <select id="people-work" value="@People.Filter.Employment" @onchange="OnWork">
+                <option value="@StaffEmploymentFilter.Working">@L["Staff_Filter_Working"]</option>
+                <option value="@StaffEmploymentFilter.Left">@L["Staff_Filter_Left"]</option>
+                <option value="@StaffEmploymentFilter.All">@L["Staff_Filter_All"]</option>
+            </select>
         </div>
+        <div class="field">
+            <label class="field__label" for="people-contract">@L["Staff_Filter_Contract"]</label>
+            <select id="people-contract" value="@People.Filter.ExpiringDays" @onchange="OnContract">
+                <option value="0">@L["Staff_Filter_AnyContract"]</option>
+                <option value="30">@L["Staff_Filter_Contract30"]</option>
+                <option value="60">@L["Staff_Filter_Contract60"]</option>
+            </select>
+        </div>
+        <div class="field">
+            <label class="field__label" for="people-sign-in">@L["People_SignIn"]</label>
+            <select id="people-sign-in" value="@People.Filter.SignIn" @onchange="OnSignIn">
+                <option value="@PeopleSignInFilter.All">@L["People_SignIn_All"]</option>
+                <option value="@PeopleSignInFilter.NoSignIn">@L["People_NoSignIn"]</option>
+                @if (Admin)
+                {
+                    <option value="@PeopleSignInFilter.NotYetIn">@L["Overview_NotYetIn"]</option>
+                    <option value="@PeopleSignInFilter.Locked">@L["Members_Status_Disabled"]</option>
+                    <option value="@PeopleSignInFilter.Unseen30Days">@L["Members_Check_Unseen30"]</option>
+                    <option value="@PeopleSignInFilter.Unseen90Days">@L["Members_Check_Unseen90"]</option>
+                    <option value="@PeopleSignInFilter.RoleEnding">@L["Members_Check_RoleEnding"]</option>
+                    @if (Session.Can(AdminPermissions.RoleRead))
+                    {
+                        <option value="@PeopleSignInFilter.Elevated">@L["Members_Check_Elevated"]</option>
+                    }
+                }
+            </select>
+        </div>
+        <label class="check">
+            <input id="people-retention" type="checkbox" checked="@People.Filter.RetentionOver" @onchange="e => ChooseRetention(e.Value is true)" />
+            <span>@L["Staff_Filter_RetentionOver"]</span>
+        </label>
+        <label class="check">
+            <input id="people-missing" type="checkbox" checked="@People.Filter.MissingOnly" @onchange="e => Choose(People.Filter with { MissingOnly = e.Value is true })" />
+            <span>@L["Staff_Filter_Missing"]</span>
+        </label>
     </Panel>
-</CustomerFilterBar>
+</ListToolbar>
 
 <StaffRetentionLine Retention="Retention" Can="Session.Can" />
 
@@ -193,7 +191,8 @@
         </tbody>
     </table>
     <ListState IsLoading="People.IsLoading && People.Rows.Count == 0" SkeletonRows="3" ErrorKey="@(People.Rows.Count == 0 ? People.ErrorKey : null)" OnRetry="RetryAsync"
-               IsEmpty="People.HasLoaded && People.Rows.Count == 0" EmptyText="@L[IsFiltered ? "Staff_NoMatch" : "Staff_Empty"]" />
+               IsEmpty="People.HasLoaded && People.Rows.Count == 0" EmptyText="@L[IsFiltered ? "Staff_NoMatch" : "Staff_Empty"]"
+               IsFiltered="IsFiltered" OnClear="ClearAllAsync" />
 </div>
 <PortraitWatch For="people-table" />
 
@@ -221,15 +220,13 @@
     // The bar of the bulk actions belongs to the page, which has to draw it.
     [Parameter] public EventCallback OnSelected { get; set; }
 
-    private bool _filtering;
-
     // One chip for each filter that is not the default.
-    private IReadOnlyList<CustomerFilterBar.Chip> Chips
+    private IReadOnlyList<ListToolbar.Chip> Chips
     {
         get
         {
             StaffListFilter filter = People.Filter;
-            List<CustomerFilterBar.Chip> chips = [];
+            List<ListToolbar.Chip> chips = [];
             void Add(string about, string choice, StaffListFilter without) => chips.Add(new(about + ": " + choice, () => Choose(without)));
             if (filter.Employment != StaffEmploymentFilter.Working)
             {
@@ -290,6 +287,12 @@
     {
         Portraits.Refresh();
         return People.LoadAsync();
+    }
+
+    private async Task ClearAllAsync()
+    {
+        await People.SetSearchAsync(string.Empty);
+        Choose(new StaffListFilter());
     }
 
     private bool Admin => AdminRights.CanListAccounts(Session.Can);

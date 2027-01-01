@@ -24,7 +24,7 @@
 
     @if (Screen.IsConfirmingDelete)
     {
-        <ConfirmDialog MessageId="staff-delete-message" Message="@Format("Staff_Delete_Question", record.Personal.Name)" ErrorKey="@Screen.ActionErrorKey"
+        <ConfirmDialog Title="@L["Staff_Delete_Title"]" Danger MessageId="staff-delete-message" Message="@Format("Staff_Delete_Question", record.Personal.Name)" ErrorKey="@Screen.ActionErrorKey"
                        ConfirmId="staff-delete-confirm" ConfirmText="@L["Common_Delete"]" IsBusy="Screen.IsBusy"
                        OnConfirm="ConfirmAsync" OnCancel="Screen.Cancel">
             <p id="staff-delete-effect">@Effect(record)</p>

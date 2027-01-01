@@ -144,7 +144,7 @@
 
             @if (_screen.IsConfirmingUnlink)
             {
-                <ConfirmDialog MessageId="staff-unlink-message" Message="@L["Staff_Unlink_Body"]" ErrorKey="@_screen.ActionErrorKey"
+                <ConfirmDialog Title="@L["Staff_Unlink"]" MessageId="staff-unlink-message" Message="@L["Staff_Unlink_Body"]" ErrorKey="@_screen.ActionErrorKey"
                                ConfirmId="staff-unlink-confirm" ConfirmText="@L["Staff_Unlink"]" IsBusy="_screen.IsBusy"
                                OnConfirm="() => _screen.UnlinkAsync()" OnCancel="_screen.CancelUnlink" />
             }

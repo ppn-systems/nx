@@ -217,6 +217,34 @@ public sealed class PortalPageInputTests : IAsyncLifetime
         Assert.Equal("status", empty.Attributes.GetValueOrDefault("role") as string);
     }
 
+    [Fact]
+    public async Task Rooms_AsksInRed_OnlyBeforeRemovingAMember()
+    {
+        AdministeredRoomSnapshot listed = new(Guid.CreateVersion7(), RoomKind.PrivateChannel, "Lop", 1, 0, [], 1, 1, false, false, false);
+        _ = this._client.RoomAdministration
+            .ListRoomsAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed], false)));
+        _ = this._client.RoomAdministration
+            .ListMembersAsync(listed.RoomId, string.Empty, Guid.Empty, default, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AdministeredRoomMembersOutcome(
+                OpStatus.Ok, [new RoomMemberSnapshot(Guid.CreateVersion7(), "An", RoomMemberRole.Member, Guid.Empty)], false)));
+        AdminSession admin = await this.SignInAsync(["*"]).ConfigureAwait(true);
+        using ServiceProvider provider = this.Services(admin);
+        using PageRenderer renderer = new(provider);
+        await renderer.RenderAsync<Rooms>().ConfigureAwait(true);
+        await renderer.RaiseAsync(static e => e.Class.Contains("act-open", StringComparison.Ordinal), "onclick", new MouseEventArgs()).ConfigureAwait(true);
+
+        async Task<string> AskAsync(Func<Element, bool> act)
+        {
+            await renderer.RaiseAsync(act, "onclick", new MouseEventArgs()).ConfigureAwait(true);
+            return (await renderer.ElementsAsync().ConfigureAwait(true)).Single(static e => e.Id == "room-confirm").Class;
+        }
+
+        Assert.Contains("btn--danger", await AskAsync(static e => e.Class.Contains("act-remove", StringComparison.Ordinal)).ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.DoesNotContain("btn--danger", await AskAsync(static e => e.Class.Contains("act-appoint", StringComparison.Ordinal)).ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.DoesNotContain("btn--danger", await AskAsync(static e => e.Id == "room-close").ConfigureAwait(true), StringComparison.Ordinal);
+    }
+
     private void ServeRequests()
     {
         static DataSubjectRequestSnapshot About(Guid member)

@@ -84,7 +84,7 @@
 }
 @if (Screen.Files is { Deletion: { } gone } deleting)
 {
-    <ConfirmDialog MessageId="sf-delete-message" Message="@Question(gone)" ErrorKey="@deleting.ActionErrorKey"
+    <ConfirmDialog Title="@L["StaffFile_Delete_Title"]" Danger MessageId="sf-delete-message" Message="@Question(gone)" ErrorKey="@deleting.ActionErrorKey"
                    ConfirmId="sf-delete-confirm" ConfirmText="@L["Common_Delete"]" IsBusy="deleting.IsBusy"
                    OnConfirm="() => deleting.DeleteAsync()" OnCancel="deleting.CancelChange" />
 }

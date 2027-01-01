@@ -46,7 +46,6 @@
 #role-form .choices + * { margin-top: var(--space-3); }
 
 /* The log and the requests for personal data: one search beside the filter button, and a row that opens. */
-.audit-filters .person-filter { max-width: 420px; }
 table.grid tr.dsr-detail td { background: var(--state-hover); }
 
 @media (max-width: 899.98px) {
@@ -137,7 +136,7 @@ table.grid.people-grid tbody tr { min-height: 56px; }
 table.grid.people-grid tbody tr + tr { border-top: 1px solid var(--border-subtle); }
 table.grid.people-grid tbody tr:hover { background: var(--state-hover); }
 table.grid.people-grid th,
-table.grid.people-grid td { width: auto; min-width: 0; padding: 0; border: 0; background: transparent; white-space: normal; overflow-wrap: anywhere; }
+table.grid.people-grid td { width: auto; height: auto; min-width: 0; padding: 0; border: 0; background: transparent; white-space: normal; overflow-wrap: anywhere; }
 .people-grid td::after { content: none; }
 .people-grid .cell-select { grid-column: 1; grid-row: 1 / span 2; }
 .people-grid .cell-portrait { grid-column: 2; grid-row: 1 / span 2; }

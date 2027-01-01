@@ -19,8 +19,6 @@
 .record { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); align-items: start; gap: var(--space-4); }
 .record > .stack { min-width: 0; }
 .history-amount { margin-inline-start: var(--space-2); }
-.crm-bar { align-items: center; }
-.crm-bar__count { margin: 0 auto 0 0; }
 .tag-chip .swatch { margin: 0; }
 .task-row__text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .task-row__name { font-weight: 600; }
@@ -72,19 +70,11 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
     table.book td.book__person:not(.cell-empty) ~ td.book__last::before { content: "· "; color: var(--text-secondary); }
     table.grid.book td.book__tags { order: 1; flex: 1 1 100%; }
     .task-row .btn { min-height: 44px; }
-    .crm-bar__count { min-width: 0; }
 }
 
 /* One column at a time where only one fits; the line of steps above chooses it. The board keeps its own width. */
 @media (max-width: 699.98px) {
     .board-steps { display: inline-flex; }
-    .crm-bar__due { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; overflow-x: auto; }
-    .crm-bar__due button { flex: 1 0 auto; padding-inline: var(--space-3); white-space: nowrap; }
-    /* On a phone the search and "Lọc" share a line, and the bar stands close, so that the customers show sooner. */
-    .crm-bar { gap: var(--space-2); }
-    /* A phone shows no title here, only the choice of view: it and the bar belong together. */
-    .page-header:has(+ .crm-bar) { margin-bottom: var(--space-4); }
-    .crm-bar .field--search { flex: 1 1 calc(100% - 7rem); }
     .board { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: minmax(0, 1fr); }
     .board__col:not(.board__col--shown) { display: none; }
 }
@@ -100,12 +90,10 @@ th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
 .chart__col:hover, .chart__col[aria-pressed="true"] { background: var(--accent-soft); }
 .chart__readout { min-height: 1.5em; margin: var(--space-2) 0; font-weight: 600; }
 .more > summary { min-height: var(--control-height); display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-weight: 600; }
-.more > summary::before { content: "\25B8"; color: var(--text-secondary); }
 .more[open] > summary::before { content: "\25BE"; }
 .more > :not(summary) { margin-top: var(--space-3); }
 
 /* The period buttons stand on the line of the fields, which carry a label above them. */
-.stats-bar > .segmented { align-self: flex-end; }
 
 /* The days as a table: ten short columns, so that it fits without scrolling inside on a laptop. */
 #stats-day-table th, #stats-day-table td { padding-inline: var(--space-2); }

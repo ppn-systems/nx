@@ -1,0 +1,39 @@
+@inject IJSRuntime Js
+
+@* A field and, under it, what is wrong with it. The field takes the attributes handed to it, so that a screen reader reads
+   the words with the field, and the first wrong field takes the focus when its words appear. *@
+
+@ChildContent(Attributes)
+@if (Error is not null)
+{
+    <p id="@ErrorId" class="error" role="alert">@Error</p>
+}
+
+@code {
+    private string? _shown;
+
+    /// <summary>The id of the field.</summary>
+    [Parameter, EditorRequired] public string For { get; set; } = default!;
+
+    /// <summary>What is wrong, in the reader's words; null when nothing is.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>The field, which splats the attributes it is given.</summary>
+    [Parameter, EditorRequired] public RenderFragment<IReadOnlyDictionary<string, object>> ChildContent { get; set; } = default!;
+
+    private string ErrorId => For + "-error";
+
+    private IReadOnlyDictionary<string, object> Attributes => Error is null
+        ? new Dictionary<string, object>()
+        : new Dictionary<string, object> { ["aria-invalid"] = "true", ["aria-describedby"] = ErrorId };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        bool appeared = Error is not null && Error != _shown;
+        _shown = Error;
+        if (appeared)
+        {
+            await Js.InvokeVoidAsync("nxField.focusInvalid");
+        }
+    }
+}

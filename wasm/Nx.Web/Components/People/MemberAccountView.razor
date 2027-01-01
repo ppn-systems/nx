@@ -215,7 +215,7 @@
     @if (_page.IsConfirmingEndAll && _page.Member is { } target)
     {
         bool own = _page.Directory.IsSelf(target);
-        <ConfirmDialog TitleId="end-all-title" Title="@L["Member_EndAll_Title"]"
+        <ConfirmDialog Title="@L["Member_EndAll_Title"]"
                        Message="@(own ? L["Member_EndAll_OwnBody"].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Member_EndAll_Body"].Value, target.DisplayName, _page.Devices.Rows.Count))"
                        ErrorKey="@_page.EndAllErrorKey" ConfirmId="end-all-confirm" ConfirmText="@L["Member_EndAll"]" IsBusy="_page.IsEndingOwn"
                        OnConfirm="EndAllAsync" OnCancel="_page.CancelEndAll" />

@@ -349,6 +349,7 @@
   <data name="Bulk_RemoveRole" xml:space="preserve"><value>Remove a role</value></data>
   <data name="Bulk_Clear" xml:space="preserve"><value>Clear selection</value></data>
   <data name="Bulk_Role" xml:space="preserve"><value>Role</value></data>
+  <data name="Bulk_ChooseRole" xml:space="preserve"><value>Choose a role…</value></data>
   <data name="Bulk_Run" xml:space="preserve"><value>Run</value></data>
   <data name="Bulk_Stop" xml:space="preserve"><value>Stop</value></data>
   <data name="Bulk_Stopping" xml:space="preserve"><value>Stopping after the current request…</value></data>
@@ -444,7 +445,7 @@
   <data name="Audit_Target" xml:space="preserve"><value>Affected member</value></data>
   <data name="Audit_From" xml:space="preserve"><value>From</value></data>
   <data name="Audit_To" xml:space="preserve"><value>To</value></data>
-  <data name="Audit_Any" xml:space="preserve"><value>Any</value></data>
+  <data name="Audit_Any" xml:space="preserve"><value>Any action</value></data>
   <data name="Audit_Apply" xml:space="preserve"><value>Filter</value></data>
   <data name="Audit_Time" xml:space="preserve"><value>Time</value></data>
   <data name="Audit_What" xml:space="preserve"><value>What happened</value></data>
@@ -564,8 +565,9 @@
   <data name="Availability_NoNameRight" xml:space="preserve"><value>You may not read member names, so disabled accounts may be counted too.</value></data>
   <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>You may not see who can receive customers.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Search by name</value></data>
-  <data name="Availability_Filter_All" xml:space="preserve"><value>All</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Channel</value></data>
+  <data name="Availability_Filter_AllStates" xml:space="preserve"><value>All states</value></data>
+  <data name="Availability_Filter_AllLists" xml:space="preserve"><value>All channels</value></data>
   <data name="Availability_Col_Name" xml:space="preserve"><value>Agent</value></data>
   <data name="Availability_Col_State" xml:space="preserve"><value>State</value></data>
   <data name="Availability_Col_Online" xml:space="preserve"><value>Online</value></data>
@@ -1060,7 +1062,6 @@
   <data name="Rooms_Kind_Any" xml:space="preserve"><value>All</value></data>
   <data name="Rooms_Kind_Public" xml:space="preserve"><value>Public</value></data>
   <data name="Rooms_Kind_Private" xml:space="preserve"><value>Private</value></data>
-  <data name="Rooms_Only" xml:space="preserve"><value>Show only</value></data>
   <data name="Rooms_WithoutOwner" xml:space="preserve"><value>Without an owner</value></data>
   <data name="Rooms_Inactive" xml:space="preserve"><value>Inactive for 90 days</value></data>
   <data name="Rooms_Closed" xml:space="preserve"><value>Closed</value></data>
@@ -1628,7 +1629,6 @@
   <data name="Book_AddedFrom" xml:space="preserve"><value>Added from</value></data>
   <data name="Book_AddedTo" xml:space="preserve"><value>Added until</value></data>
   <data name="Book_Order" xml:space="preserve"><value>Order by</value></data>
-  <data name="Book_Clear" xml:space="preserve"><value>Clear filters</value></data>
   <data name="Book_Name" xml:space="preserve"><value>Customer name</value></data>
   <data name="Book_More" xml:space="preserve"><value>More details</value></data>
   <data name="Book_SeeHolder" xml:space="preserve"><value>Open that customer</value></data>
@@ -1911,6 +1911,7 @@
   <data name="Merge_Error_Conflict" xml:space="preserve"><value>Not merged: there is a legal hold, or the entry that would go is somebody's direct manager or already holds files.</value></data>
   <data name="Merge_Error_Stale" xml:space="preserve"><value>Somebody changed one of the two. Choose again.</value></data>
   <data name="Filter_Button" xml:space="preserve"><value>Filter</value></data>
+  <data name="Filter_Done" xml:space="preserve"><value>Done</value></data>
   <data name="Filter_Clear" xml:space="preserve"><value>Clear filters</value></data>
   <data name="Filter_Remove" xml:space="preserve"><value>Remove filter {0}</value></data>
   <data name="Filter_Empty_Hint" xml:space="preserve"><value>Try removing a filter.</value></data>
@@ -2330,7 +2331,8 @@
   <data name="Files_Top" xml:space="preserve"><value>Largest senders and places</value></data>
   <data name="Files_Top_Senders" xml:space="preserve"><value>Senders</value></data>
   <data name="Files_Top_Places" xml:space="preserve"><value>Places</value></data>
-  <data name="Files_All" xml:space="preserve"><value>All</value></data>
+  <data name="Files_Kind_Any" xml:space="preserve"><value>All kinds of file</value></data>
+  <data name="Files_Where_Any" xml:space="preserve"><value>Everywhere</value></data>
   <data name="Files_Filter_Kind" xml:space="preserve"><value>Kind of file</value></data>
   <data name="Files_Filter_Where" xml:space="preserve"><value>Where</value></data>
   <data name="Files_Filter_Sort" xml:space="preserve"><value>Order</value></data>
@@ -2343,7 +2345,6 @@
   <data name="Files_Chip_Room" xml:space="preserve"><value>Chosen channel</value></data>
   <data name="Files_Chip_Conversation" xml:space="preserve"><value>Chosen conversation</value></data>
   <data name="Files_Chip_Contact" xml:space="preserve"><value>Chosen customer</value></data>
-  <data name="Files_Clear" xml:space="preserve"><value>Clear filters</value></data>
   <data name="Files_Kind_Picture" xml:space="preserve"><value>Picture</value></data>
   <data name="Files_Kind_Video" xml:space="preserve"><value>Video</value></data>
   <data name="Files_Kind_Audio" xml:space="preserve"><value>Sound</value></data>
@@ -2439,4 +2440,16 @@
   <data name="Files_NoDelete_Export" xml:space="preserve"><value>An export of data is not deleted here.</value></data>
   <data name="Files_NoDelete_Unused" xml:space="preserve"><value>A file nothing uses cannot be deleted here yet.</value></data>
   <data name="Storage_Library" xml:space="preserve"><value>View and clean up files</value></data>
+  <data name="Announcements_EndTitle" xml:space="preserve"><value>End the announcement</value></data>
+  <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Withdraw the announcement</value></data>
+  <data name="Units_DeleteTitle" xml:space="preserve"><value>Delete the group</value></data>
+  <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Archive the step</value></data>
+  <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Archive the pipeline</value></data>
+  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Delete the role</value></data>
+  <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Delete the quick reply</value></data>
+  <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Disconnect the channel</value></data>
+  <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Archive the tag</value></data>
+  <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Delete the proxy</value></data>
+  <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Delete the entry</value></data>
+  <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Delete the file</value></data>
 </root>

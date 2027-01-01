@@ -10,10 +10,9 @@
 @if (Screen.Lock.Target is not null)
 {
     bool unlock = Screen.Lock.Target.Status == MemberStatus.Disabled;
-    <ConfirmDialog TitleId="lock-title" Title="@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])"
+    <ConfirmDialog Title="@(unlock ? L["MemberAdmin_UnlockTitle"] : L["MemberAdmin_LockTitle"])"
                    Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, (unlock ? L["MemberAdmin_UnlockBody"] : L["MemberAdmin_LockBody"]).Value, Screen.Lock.Target.DisplayName)"
-                   ErrorKey="@Screen.Lock.ErrorKey" ConfirmId="lock-confirm" ConfirmText="@(unlock ? L["Members_Unlock"] : L["Members_Lock"])"
-                   ConfirmClass="@(unlock ? "btn btn--primary" : "btn btn--danger btn--solid")" IsBusy="Screen.IsBusy"
+                   ErrorKey="@Screen.Lock.ErrorKey" ConfirmId="lock-confirm" ConfirmText="@(unlock ? L["Members_Unlock"] : L["Members_Lock"])" IsBusy="Screen.IsBusy"
                    OnConfirm="ConfirmLockAsync" OnCancel="Screen.Lock.Close" />
 }
 

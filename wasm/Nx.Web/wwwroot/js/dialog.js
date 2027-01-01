@@ -181,3 +181,11 @@
     new MutationObserver(sync).observe(document.body,
         { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'aria-busy', 'aria-modal'] });
 })();
+
+// Called by FieldError.razor when the words of a wrong field appear: the first wrong field takes the focus.
+window.nxField = {
+    focusInvalid: function () {
+        var field = document.querySelector('[aria-invalid="true"]');
+        if (field) { field.focus(); }
+    }
+};

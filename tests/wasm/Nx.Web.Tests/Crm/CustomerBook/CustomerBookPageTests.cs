@@ -200,14 +200,24 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     }
 
     [Fact]
+    public async Task TheFilterButton_OpensThePanelThatHoldsTheFilters()
+    {
+        DomRenderer page = await this.ShowBookAsync(Lead).ConfigureAwait(true);
+
+        string? target = (await page.ByIdAsync("book-filter").ConfigureAwait(true)).Attribute("popovertarget");
+        DomNode? panel = await page.FindAsync(n => n.Attribute("popover") == "auto" && n.Attribute("id") == target).ConfigureAwait(true);
+
+        Assert.NotNull(panel);
+        Assert.Contains(panel.All(), static n => n.Attribute("id") == "book-step");
+        Assert.Contains(panel.All(), static n => n.Attribute("id") == "book-bought");
+    }
+
+    [Fact]
     public async Task EachFilter_GoesToTheAddressAndTheServer_IsCounted_AndIsCleared()
     {
         DomRenderer page = await this.ShowBookAsync(Lead).ConfigureAwait(true);
-        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-filters").ConfigureAwait(true));
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-filter-count").ConfigureAwait(true));
 
-        await ClickAsync(page, "book-filter").ConfigureAwait(true);
-        Assert.Equal("true", (await page.ByIdAsync("book-filter").ConfigureAwait(true)).Attribute("aria-expanded"));
         await TypeAsync(page, "book-step", Advise.StageId.ToString()).ConfigureAwait(true);
         await this.CheckAsync(page, this.Data.Tag.TagId).ConfigureAwait(true);
         await TypeAsync(page, "book-person", "none").ConfigureAwait(true);
@@ -253,8 +263,6 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     public async Task AColleagueFoundByName_IsAskedFor()
     {
         DomRenderer page = await this.ShowBookAsync(Lead).ConfigureAwait(true);
-        await ClickAsync(page, "book-filter").ConfigureAwait(true);
-
         await TypeAsync(page, "book-member", "Đồng", "oninput").ConfigureAwait(true);
         DomNode? colleague = null;
         for (int i = 0; i < 100 && colleague is null; i++)
@@ -273,7 +281,6 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     public async Task APersonInTheAddress_IsNamed_AlsoWhenNoRowNamesThem()
     {
         DomRenderer page = await this.ShowBookAsync(Lead, $"{Address}&person={Me}", () => this.Entries.RemoveAt(0)).ConfigureAwait(true);
-        await ClickAsync(page, "book-filter").ConfigureAwait(true);
         await TypeAsync(page, "book-person", Colleague.ToString()).ConfigureAwait(true);
 
         DomNode select = await page.ByIdAsync("book-person").ConfigureAwait(true);
@@ -514,7 +521,6 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
                 _ = this.Session.ChannelAccounts.ListChannelAccountsAsync(default)
                     .ReturnsForAnyArgs(Task.FromResult(new ListChannelAccountsOutcome(OpStatus.Ok, accounts, false)));
             }).ConfigureAwait(true);
-        await ClickAsync(page, "book-filter").ConfigureAwait(true);
         Assert.False(await BoxDisabledAsync(page, all[most]).ConfigureAwait(true));
 
         await this.CheckAsync(page, all[most - 1]).ConfigureAwait(true);
@@ -527,7 +533,6 @@ public sealed class CustomerBookPageTests : CustomerBookHarness
     public async Task TheDirection_CanBeChangedInTheFilters_WhereTheServerKnowsBoth()
     {
         DomRenderer page = await this.ShowBookAsync(Reader).ConfigureAwait(true);
-        await ClickAsync(page, "book-filter").ConfigureAwait(true);
         Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "book-direction").ConfigureAwait(true));
 
         await TypeAsync(page, "book-order", nameof(CustomerBookOrder.Name)).ConfigureAwait(true);

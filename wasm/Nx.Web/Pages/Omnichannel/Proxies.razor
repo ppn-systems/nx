@@ -187,10 +187,9 @@ else
 @if (_screen.PendingDelete is { } pending)
 {
     bool used = pending.AccountCount > 0;
-    <ConfirmDialog MessageId="proxy-delete-text"
+    <ConfirmDialog Title="@L["Proxy_DeleteTitle"]" Danger="!used" MessageId="proxy-delete-text"
                    Message="@string.Format(CultureInfo.CurrentCulture, L[used ? "Proxy_Delete_InUse" : "Proxy_Delete_Confirm"].Value, pending.Name, pending.AccountCount)"
-                   ErrorKey="@_screen.DeleteErrorKey" ConfirmId="proxy-delete-confirm" ConfirmText="@L[used ? "Proxy_Delete_ShowAccounts" : "Common_Delete"]"
-                   ConfirmClass="@(used ? "btn btn--primary" : "btn btn--danger btn--solid")" IsBusy="_screen.IsBusy"
+                   ErrorKey="@_screen.DeleteErrorKey" ConfirmId="proxy-delete-confirm" ConfirmText="@L[used ? "Proxy_Delete_ShowAccounts" : "Common_Delete"]" IsBusy="_screen.IsBusy"
                    OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />
 }
 

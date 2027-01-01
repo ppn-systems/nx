@@ -10,17 +10,20 @@
 @using Nx.Contracts.Omnichannel.Conversations
 @using Nx.Contracts.Omnichannel.Customers
 
-<CustomerFilterBar ButtonId="book-filter" PanelId="book-filters" @bind-Open="_filtering" Count="_screen.Address.FilterCount" Chips="Chips" OnClear="() => Ask(_screen.Address.WithoutFilters())">
-    <Start>
+<ListToolbar ButtonId="book-filter" PanelId="book-filters" ClearId="book-clear" ActiveCount="_screen.Address.FilterCount" Chips="Chips" OnClear="() => Ask(_screen.Address.WithoutFilters())">
+    <Search>
         <div class="field field--search">
             <div class="search">
                 <input id="book-search" type="search" autocomplete="off" maxlength="100" aria-label="@L["Book_Search"]" placeholder="@L["Book_Search"]"
                        value="@_screen.Text" @oninput="e => _screen.SetText(e.Value as string)" />
             </div>
         </div>
-    </Start>
+    </Search>
+    <Panel>
+        <CustomerBookFilters Screen="_screen" Members="_members" CanSearchMembers="Session.Can(AdminPermissions.MemberRead)" MeId="Session.MemberId" Ask="Ask" />
+    </Panel>
     <End>
-        <p id="book-count" class="muted crm-bar__count" role="status">@Count</p>
+        <p id="book-count" class="muted" role="status">@Count</p>
         @if (_add.CanAdd)
         {
             <button id="book-add" type="button" class="btn btn--primary btn--add" @onclick="_add.Open">@L["Book_Add"]</button>
@@ -39,13 +42,7 @@
             </ActionMenu>
         }
     </End>
-    <Panel>
-        @if (_filtering)
-        {
-            <CustomerBookFilters Screen="_screen" Members="_members" CanSearchMembers="Session.Can(AdminPermissions.MemberRead)" MeId="Session.MemberId" Ask="Ask" />
-        }
-    </Panel>
-</CustomerFilterBar>
+</ListToolbar>
 
 @if (_screen.IsLoaded && _screen.Customers.Count > 0)
 {
@@ -108,7 +105,8 @@
 }
 
 <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="4" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
-           IsEmpty="_screen.IsLoaded && !_screen.IsLoading && _screen.Customers.Count == 0" EmptyText="@L["Book_Empty"]" />
+           IsEmpty="_screen.IsLoaded && !_screen.IsLoading && _screen.Customers.Count == 0" EmptyText="@L["Book_Empty"]"
+           IsFiltered="_screen.Address.FilterCount > 0 || _screen.Text.Length > 0" OnClear="ClearAll" />
 
 @if (_screen.MoreErrorKey is not null)
 {
@@ -141,7 +139,6 @@
     private CustomerExport _export = default!;
     private MemberSearch _members = default!;
     private string? _asked;
-    private bool _filtering;
 
     [Parameter, EditorRequired] public CustomerBookQuery Address { get; set; } = new();
 
@@ -158,7 +155,6 @@
         _import.Abort();
         _export.Abort();
         _members.Close();
-        _filtering = false;
         View.Opened = default;
         StateHasChanged();
     }
@@ -220,12 +216,12 @@
             : string.Format(CultureInfo.CurrentCulture, L["Book_TimesLast"].Value, row.TimesBought, Day(row.LastPurchaseAtUnixMs));
 
     // One chip for each filter in use; its cross takes that filter away.
-    private IReadOnlyList<CustomerFilterBar.Chip> Chips
+    private IReadOnlyList<ListToolbar.Chip> Chips
     {
         get
         {
             CustomerBookQuery address = _screen.Address;
-            List<CustomerFilterBar.Chip> chips = [];
+            List<ListToolbar.Chip> chips = [];
             void Add(string label, CustomerBookQuery without) => chips.Add(new(label, () => Ask(without)));
             if (address.StageId != Guid.Empty)
             {
@@ -293,6 +289,12 @@
     private static string Shown(string value) => value.Length > 0 ? value : "—";
 
     private string Day(long unixMs) => unixMs == 0 ? string.Empty : CrmText.Date(unixMs, Time);
+
+    private void ClearAll()
+    {
+        _screen.SetText(string.Empty);
+        Ask(_screen.Address.WithoutFilters());
+    }
 
     private void Ask(CustomerBookQuery address) => Nav.NavigateTo(address.ToAddress());
 

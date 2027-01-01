@@ -4,7 +4,7 @@
 @using Nx.Contracts.Omnichannel.Customers.C2S
 @using Nx.Contracts.Omnichannel.Deals
 
-<section id="book-filters" class="card book-filters" aria-label="@L["Book_Filter"]">
+<section class="book-filters" aria-label="@L["Book_Filter"]">
     <div class="book-filters__fields">
         <div class="field">
             <label class="field__label" for="book-step">@L["Crm_Step"]</label>
@@ -118,8 +118,6 @@
             }
         </fieldset>
     }
-
-    <div><button id="book-clear" type="button" class="btn btn--secondary" disabled="@(Address.FilterCount == 0)" @onclick="() => Set(Address.WithoutFilters())">@L["Book_Clear"]</button></div>
 </section>
 
 @code {

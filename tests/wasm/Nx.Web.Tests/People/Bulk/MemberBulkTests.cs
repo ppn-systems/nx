@@ -197,8 +197,33 @@ public sealed class MemberBulkTests
         await screen.Bulk.ConfirmAsync().ConfigureAwait(true);
 
         Assert.Equal("Bulk_Changed", screen.Bulk.ErrorKey);
-        Assert.Equal("member", screen.Bulk.RoleSlug);
+        Assert.Equal(string.Empty, screen.Bulk.RoleSlug);
+        Assert.True(screen.Bulk.NeedsRole);
         _ = await fake.Client.Roles.DidNotReceiveWithAnyArgs().SetMemberRolesAsync(default, default!, default!, default).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(BulkAction.AddRole)]
+    [InlineData(BulkAction.RemoveRole)]
+    public async Task RoleDialog_ChoosesNoRoleByItself_AndSendsNothingUntilOneIsChosen(BulkAction action)
+    {
+        FakeMembers fake = new();
+        _ = fake.Add("Lan", "lan@acme.vn", roles: ["member", "teacher"]);
+        MembersScreen screen = await fake.ScreenAsync().ConfigureAwait(true);
+        screen.Bulk.SetAllVisible(true);
+
+        screen.Bulk.Open(action);
+
+        Assert.Equal(string.Empty, screen.Bulk.RoleSlug);
+        Assert.True(screen.Bulk.NeedsRole);
+        await screen.Bulk.ConfirmAsync().ConfigureAwait(true);
+
+        Assert.True(screen.Bulk.IsOpen);
+        Assert.False(screen.Bulk.HasResult);
+        _ = await fake.Client.Roles.DidNotReceiveWithAnyArgs().SetMemberRolesAsync(default, default!, default!, default).ConfigureAwait(true);
+
+        screen.Bulk.RoleSlug = "teacher";
+        Assert.False(screen.Bulk.NeedsRole);
     }
 
     [Theory]

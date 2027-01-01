@@ -250,7 +250,7 @@
 
 @if (_screen.PendingArchive is { } pending)
 {
-    <ConfirmDialog MessageId="stage-archive-text" Message="@Named("DealStages_ArchiveConfirm", pending)"
+    <ConfirmDialog Title="@L["DealStages_ArchiveTitle"]" MessageId="stage-archive-text" Message="@Named("DealStages_ArchiveConfirm", pending)"
                    ErrorKey="@(_screen.ArchiveErrorKey ?? (_screen.PendingArchiveChanged ? "DealStages_ArchiveChanged" : null))"
                    ConfirmText="@L[_screen.NeedsMoveTarget ? "DealStages_ArchiveMove" : "DealStages_Archive"]" ConfirmId="stage-archive-confirm" IsBusy="_screen.IsBusy"
                    OnConfirm="ArchiveAsync" OnCancel="_screen.CancelArchive">
@@ -372,7 +372,7 @@
 
 @if (_screen.PendingPipeline is { } leaving)
 {
-    <ConfirmDialog MessageId="pipeline-archive-text" Message="@Named("Pipelines_ArchiveConfirm", leaving)"
+    <ConfirmDialog Title="@L["Pipelines_ArchiveTitle"]" MessageId="pipeline-archive-text" Message="@Named("Pipelines_ArchiveConfirm", leaving)"
                    ErrorKey="@(_screen.PipelineArchiveErrorKey ?? (_screen.PendingPipelineChanged ? "Pipelines_ArchiveChanged" : null))"
                    ConfirmText="@L[_screen.NeedsPipelineTarget ? "DealStages_ArchiveMove" : "DealStages_Archive"]" ConfirmId="pipeline-archive-confirm" IsBusy="_screen.IsBusy"
                    OnConfirm="ArchivePipelineAsync" OnCancel="_screen.CancelPipelineArchive">

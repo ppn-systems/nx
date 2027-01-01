@@ -89,12 +89,15 @@ internal sealed class RecordingJs : IJSRuntime
 
     public List<string> Focused { get; } = [];
 
+    public List<string> Called { get; } = [];
+
     public bool Busy(string key) => this.Reports.FindLast(r => r.Key == key) is { Key: not null } report
         ? report.Busy
         : throw new KeyNotFoundException(key);
 
     public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args)
     {
+        this.Called.Add(identifier);
         if (identifier == "nxUpdate.setBusy")
         {
             this.Reports.Add(((string)args![0]!, (bool)args[1]!));

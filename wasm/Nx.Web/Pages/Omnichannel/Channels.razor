@@ -182,7 +182,7 @@
 
 @if (_pendingDisconnect is { } pending)
 {
-    <ConfirmDialog Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Disconnect_Confirm"].Value, pending.DisplayName)"
+    <ConfirmDialog Title="@L["Channels_Disconnect_Title"]" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Disconnect_Confirm"].Value, pending.DisplayName)"
                    MessageId="channel-disconnect-text" Note="@(ChannelAccountsScreen.DisconnectNoteKey(pending) is { } noteKey ? L[noteKey].Value : null)"
                    ConfirmId="channel-disconnect-confirm" ConfirmText="@L["Channels_Disconnect"]" IsBusy="Screen.IsBusy"
                    OnConfirm="DisconnectAsync" OnCancel="() => _pendingDisconnect = null" />

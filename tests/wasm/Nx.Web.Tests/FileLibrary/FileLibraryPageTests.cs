@@ -341,7 +341,7 @@ public sealed class FileLibraryPageTests : CrmHarness
         Assert.True((await page.ByIdAsync("files-next").ConfigureAwait(true)).Has("disabled"));
 
         Task back = page.RaiseAsync(
-            await page.FindAsync(static n => n.Attribute("role") == "dialog").ConfigureAwait(true) ?? throw new InvalidOperationException(),
+            await page.FindAsync(static n => n.Attribute("aria-modal") == "true").ConfigureAwait(true) ?? throw new InvalidOperationException(),
             "onkeydown",
             new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "ArrowLeft" });
         this.Time.Advance(FileLibraryScreen.Rest);

@@ -4,28 +4,20 @@
 
 @* The filters. They are applied through the page's address. *@
 
-<button id="files-filter-toggle" type="button" class="btn btn--secondary files-filters__toggle" aria-expanded="@(_open ? "true" : "false")" aria-controls="files-filters" @onclick="() => _open = !_open">
-    @L["Filter_Button"]
-    @if (Filter.Count > 0)
-    {
-        <span class="filter-count">@Filter.Count</span>
-    }
-</button>
-<div id="files-filters" class="@("filter-panel files-filters" + (_open ? " is-open" : string.Empty))" role="group" aria-label="@L["Filter_Button"]">
-    <div class="field">
-        <label class="field__label" for="files-kind">@L["Files_Filter_Kind"]</label>
-        <select id="files-kind" value="@Filter.Kind" @onchange="e => Set(Filter with { Kind = Parse(e, LibraryFileKind.Any) })">
-            <option value="@LibraryFileKind.Any">@L["Files_All"]</option>
+<ListToolbar ButtonId="files-filter-toggle" PanelId="files-filters" ClearId="files-panel-clear" ChipsClearId="files-clear"
+             ActiveCount="Filter.Count - (Filter.Sort == LibrarySort.Newest ? 0 : 1)" Chips="Chips" OnClear="() => Set(new LibraryFilter { Sort = Filter.Sort })">
+    <Quick Context="place">
+        <select id="@("files-kind" + place)" class="@(Filter.Kind != LibraryFileKind.Any ? "is-set" : null)" aria-label="@L["Files_Filter_Kind"]"
+                value="@Filter.Kind" @onchange="e => Set(Filter with { Kind = Parse(e, LibraryFileKind.Any) })">
+            <option value="@LibraryFileKind.Any">@L["Files_Kind_Any"]</option>
             <option value="@LibraryFileKind.Picture">@L["Files_Kind_Picture"]</option>
             <option value="@LibraryFileKind.Video">@L["Files_Kind_Video"]</option>
             <option value="@LibraryFileKind.Audio">@L["Files_Kind_Audio"]</option>
             <option value="@LibraryFileKind.Document">@L["Files_Kind_Document"]</option>
         </select>
-    </div>
-    <div class="field">
-        <label class="field__label" for="files-where">@L["Files_Filter_Where"]</label>
-        <select id="files-where" value="@Filter.Place" @onchange="e => Set(Filter with { Place = Parse(e, LibraryPlace.Any) })">
-            <option value="@LibraryPlace.Any">@L["Files_All"]</option>
+        <select id="@("files-where" + place)" class="@(Filter.Place != LibraryPlace.Any ? "is-set" : null)" aria-label="@L["Files_Filter_Where"]"
+                value="@Filter.Place" @onchange="e => Set(Filter with { Place = Parse(e, LibraryPlace.Any) })">
+            <option value="@LibraryPlace.Any">@L["Files_Where_Any"]</option>
             <option value="@LibraryPlace.Channel">@L["Files_Where_Channels"]</option>
             <option value="@LibraryPlace.Direct">@L["Files_Where_Directs"]</option>
             <option value="@LibraryPlace.Customer">@L["Files_Where_Customers"]</option>
@@ -34,53 +26,30 @@
             <option value="@LibraryPlace.DataExport">@L["Files_Where_Export"]</option>
             <option value="@LibraryPlace.Unused">@L["Files_Where_Unused"]</option>
         </select>
-    </div>
-    <div class="field">
-        <label class="field__label" for="files-sort">@L["Files_Filter_Sort"]</label>
-        <select id="files-sort" value="@Filter.Sort" @onchange="e => Set(Filter with { Sort = Parse(e, LibrarySort.Newest) })">
+    </Quick>
+    <Panel>
+        <div class="field">
+            <label class="field__label" for="files-from">@L["Files_Filter_From"]</label>
+            <input id="files-from" type="date" value="@Iso(Filter.From)" @onchange="e => Set(Filter with { From = Day(e) })" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="files-to">@L["Files_Filter_To"]</label>
+            <input id="files-to" type="date" value="@Iso(Filter.To)" @onchange="e => Set(Filter with { To = Day(e) })" />
+        </div>
+        <div class="field">
+            <label class="field__label" for="files-min">@L["Files_Filter_Min"]</label>
+            <input id="files-min" type="number" min="0" step="1" value="@(Filter.MinMegabytes > 0 ? Filter.MinMegabytes.ToString(CultureInfo.InvariantCulture) : string.Empty)" @onchange="e => Set(Filter with { MinMegabytes = Number(e) })" />
+        </div>
+    </Panel>
+    <End>
+        <select id="files-sort" aria-label="@L["Files_Filter_Sort"]" value="@Filter.Sort" @onchange="e => Set(Filter with { Sort = Parse(e, LibrarySort.Newest) })">
             <option value="@LibrarySort.Newest">@L["Files_Sort_Newest"]</option>
             <option value="@LibrarySort.Biggest">@L["Files_Sort_Biggest"]</option>
         </select>
-    </div>
-    <div class="field">
-        <label class="field__label" for="files-from">@L["Files_Filter_From"]</label>
-        <input id="files-from" type="date" value="@Iso(Filter.From)" @onchange="e => Set(Filter with { From = Day(e) })" />
-    </div>
-    <div class="field">
-        <label class="field__label" for="files-to">@L["Files_Filter_To"]</label>
-        <input id="files-to" type="date" value="@Iso(Filter.To)" @onchange="e => Set(Filter with { To = Day(e) })" />
-    </div>
-    <div class="field">
-        <label class="field__label" for="files-min">@L["Files_Filter_Min"]</label>
-        <input id="files-min" type="number" min="0" step="1" value="@(Filter.MinMegabytes > 0 ? Filter.MinMegabytes.ToString(CultureInfo.InvariantCulture) : string.Empty)" @onchange="e => Set(Filter with { MinMegabytes = Number(e) })" />
-    </div>
-</div>
-@if (Filter.IsAny)
-{
-    <div class="chips">
-        @if (Filter.SenderId != Guid.Empty)
-        {
-            <button id="files-chip-sender" type="button" class="chip" @onclick="() => Set(Filter with { SenderId = Guid.Empty })">@(SenderName ?? L["Files_Chip_Sender"].Value)<span class="chip__cross" aria-hidden="true">×</span></button>
-        }
-        @if (Filter.RoomId != Guid.Empty)
-        {
-            <button id="files-chip-room" type="button" class="chip" @onclick="() => Set(Filter with { RoomId = Guid.Empty })">@(RoomName ?? L["Files_Chip_Room"].Value)<span class="chip__cross" aria-hidden="true">×</span></button>
-        }
-        @if (Filter.ConversationId != Guid.Empty)
-        {
-            <button id="files-chip-conversation" type="button" class="chip" @onclick="() => Set(Filter with { ConversationId = Guid.Empty })">@(ConversationName ?? L["Files_Chip_Conversation"].Value)<span class="chip__cross" aria-hidden="true">×</span></button>
-        }
-        @if (Filter.ContactId != Guid.Empty)
-        {
-            <button id="files-chip-contact" type="button" class="chip" @onclick="() => Set(Filter with { ContactId = Guid.Empty })">@(ContactName ?? L["Files_Chip_Contact"].Value)<span class="chip__cross" aria-hidden="true">×</span></button>
-        }
-        <button id="files-clear" type="button" class="btn btn--link btn--sm" @onclick="() => Set(new LibraryFilter())">@L["Files_Clear"]</button>
-    </div>
-}
+    </End>
+</ListToolbar>
 
 @code {
-    private bool _open;
-
     [Parameter, EditorRequired] public LibraryFilter Filter { get; set; } = default!;
 
     /// <summary>The names behind the ids of the filter, when the figures gave them. Page text only.</summary>
@@ -93,6 +62,73 @@
     [Parameter] public string? ContactName { get; set; }
 
     [Parameter] public EventCallback<LibraryFilter> OnChange { get; set; }
+
+    // One chip for each filter in use; the order of the list is not a filter.
+    private IReadOnlyList<ListToolbar.Chip> Chips
+    {
+        get
+        {
+            List<ListToolbar.Chip> chips = [];
+            void Add(string label, LibraryFilter without, string? id = null) => chips.Add(new(label, () => _ = Set(without), id));
+            if (Filter.Kind != LibraryFileKind.Any)
+            {
+                Add(L["Files_Kind_" + Filter.Kind], Filter with { Kind = LibraryFileKind.Any });
+            }
+
+            if (Filter.Place != LibraryPlace.Any)
+            {
+                Add(L[PlaceKey(Filter.Place)], Filter with { Place = LibraryPlace.Any });
+            }
+
+            if (Filter.SenderId != Guid.Empty)
+            {
+                Add(SenderName ?? L["Files_Chip_Sender"].Value, Filter with { SenderId = Guid.Empty }, "files-chip-sender");
+            }
+
+            if (Filter.RoomId != Guid.Empty)
+            {
+                Add(RoomName ?? L["Files_Chip_Room"].Value, Filter with { RoomId = Guid.Empty }, "files-chip-room");
+            }
+
+            if (Filter.ConversationId != Guid.Empty)
+            {
+                Add(ConversationName ?? L["Files_Chip_Conversation"].Value, Filter with { ConversationId = Guid.Empty }, "files-chip-conversation");
+            }
+
+            if (Filter.ContactId != Guid.Empty)
+            {
+                Add(ContactName ?? L["Files_Chip_Contact"].Value, Filter with { ContactId = Guid.Empty }, "files-chip-contact");
+            }
+
+            if (Filter.From is { } from)
+            {
+                Add($"{L["Files_Filter_From"]}: {from.ToString("d", CultureInfo.CurrentCulture)}", Filter with { From = null });
+            }
+
+            if (Filter.To is { } to)
+            {
+                Add($"{L["Files_Filter_To"]}: {to.ToString("d", CultureInfo.CurrentCulture)}", Filter with { To = null });
+            }
+
+            if (Filter.MinMegabytes > 0)
+            {
+                Add($"{L["Files_Filter_Min"]}: {Filter.MinMegabytes.ToString(CultureInfo.CurrentCulture)}", Filter with { MinMegabytes = 0 });
+            }
+
+            return chips;
+        }
+    }
+
+    private static string PlaceKey(LibraryPlace place) => place switch
+    {
+        LibraryPlace.Channel => "Files_Where_Channels",
+        LibraryPlace.Direct => "Files_Where_Directs",
+        LibraryPlace.Customer => "Files_Where_Customers",
+        LibraryPlace.Profile => "Files_Where_Profile",
+        LibraryPlace.StaffRecord => "Files_Where_Staff",
+        LibraryPlace.DataExport => "Files_Where_Export",
+        _ => "Files_Where_Unused",
+    };
 
     private Task Set(LibraryFilter filter) => OnChange.InvokeAsync(filter);
 

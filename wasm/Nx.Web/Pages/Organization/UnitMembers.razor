@@ -14,12 +14,16 @@
     </div>
 </div>
 
-<div class="toolbar">
-    <div class="field field--search">
-        <label class="field__label visually-hidden" for="unit-members-filter">@L["Members_Filter"]</label>
-        <input id="unit-members-filter" type="search" placeholder="@L["Members_Filter"]" @bind="_screen.Query" @bind:event="oninput" />
-    </div>
-</div>
+<ListToolbar>
+    <Search>
+        <div class="field field--search">
+            <label class="field__label visually-hidden" for="unit-members-filter">@L["Members_Filter"]</label>
+            <div class="search">
+                <input id="unit-members-filter" type="search" placeholder="@L["Members_Filter"]" @bind="_screen.Query" @bind:event="oninput" />
+            </div>
+        </div>
+    </Search>
+</ListToolbar>
 
 @if (_screen.ListErrorKey is not null || _screen.IsLoading)
 {
@@ -60,7 +64,8 @@ else
                 }
             </tbody>
         </table>
-        <ListState IsEmpty="_screen.Assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]" />
+        <ListState IsEmpty="_screen.Assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]"
+                   IsFiltered="_screen.Query.Trim().Length > 0" OnClear="() => _screen.Query = string.Empty" />
     </div>
     @if (_screen.HasUnreadNames)
     {
@@ -86,7 +91,8 @@ else
                     }
                 </tbody>
             </table>
-            <ListState IsEmpty="_screen.ShowsCandidatesEmpty" EmptyText="@L[_screen.CandidatesEmptyKey]" />
+            <ListState IsEmpty="_screen.ShowsCandidatesEmpty" EmptyText="@L[_screen.CandidatesEmptyKey]"
+                       IsFiltered="_screen.Query.Trim().Length > 0" OnClear="() => _screen.Query = string.Empty" />
         </div>
         @if (_screen.Search is { } search)
         {

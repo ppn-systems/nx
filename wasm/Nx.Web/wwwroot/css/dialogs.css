@@ -8,8 +8,10 @@
 .dialog--md { width: min(520px, 100%); }
 .dialog--lg { width: min(720px, 100%); }
 .dialog__header { padding: var(--space-5) var(--space-5) var(--space-2); overflow-wrap: anywhere; }
+/* The side sheet: the same dialog at the right edge, full height, to look at one row without losing the list. */
 .dialog__body { min-height: 0; padding: var(--space-3) var(--space-5) var(--space-2); overflow-y: auto; }
 .dialog__body:first-child { padding-top: var(--space-5); font-size: var(--text-md); }
+/* What the server refused stands between the body and the buttons, where it cannot scroll away. */
 .dialog__footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); padding: var(--space-4) var(--space-5) var(--space-5); }
 
 .toast-region { position: fixed; z-index: 60; right: var(--space-4); bottom: var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); width: min(380px, calc(100vw - 2 * var(--space-4))); pointer-events: none; }
@@ -17,6 +19,7 @@
 .toast::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--info); }
 .toast--success::before { background: var(--success); }
 .toast__text { flex: 1 1 auto; margin: 0; }
+.toast .btn { min-height: 32px; }
 /* A dialog keeps its buttons at the bottom: while one is open only the newest message shows, at the top of the
    window, in the room the backdrop keeps above the dialog. */
 body:has(.backdrop) .toast-region { top: calc(env(safe-area-inset-top) + var(--space-2)); bottom: auto; }

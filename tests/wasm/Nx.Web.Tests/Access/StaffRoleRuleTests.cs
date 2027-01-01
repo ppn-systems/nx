@@ -88,6 +88,7 @@ public sealed class StaffRoleRuleTests
 
         screen.Bulk.SetAllVisible(true);
         screen.Bulk.Open(BulkAction.AddRole);
+        screen.Bulk.RoleSlug = "teacher";
 
         Assert.DoesNotContain(screen.Bulk.Targets, static m => m.DisplayName == "Lan");
         Assert.Contains(screen.Bulk.Targets, static m => m.DisplayName == "Minh");

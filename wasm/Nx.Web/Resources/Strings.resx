@@ -349,6 +349,7 @@
   <data name="Bulk_RemoveRole" xml:space="preserve"><value>Bỏ vai trò</value></data>
   <data name="Bulk_Clear" xml:space="preserve"><value>Bỏ chọn</value></data>
   <data name="Bulk_Role" xml:space="preserve"><value>Vai trò</value></data>
+  <data name="Bulk_ChooseRole" xml:space="preserve"><value>Chọn vai trò…</value></data>
   <data name="Bulk_Run" xml:space="preserve"><value>Thực hiện</value></data>
   <data name="Bulk_Stop" xml:space="preserve"><value>Dừng lại</value></data>
   <data name="Bulk_Stopping" xml:space="preserve"><value>Đang dừng sau yêu cầu hiện tại…</value></data>
@@ -444,7 +445,7 @@
   <data name="Audit_Target" xml:space="preserve"><value>Thành viên bị tác động</value></data>
   <data name="Audit_From" xml:space="preserve"><value>Từ ngày</value></data>
   <data name="Audit_To" xml:space="preserve"><value>Đến ngày</value></data>
-  <data name="Audit_Any" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Audit_Any" xml:space="preserve"><value>Mọi hành động</value></data>
   <data name="Audit_Apply" xml:space="preserve"><value>Lọc</value></data>
   <data name="Audit_Time" xml:space="preserve"><value>Thời gian</value></data>
   <data name="Audit_What" xml:space="preserve"><value>Nội dung</value></data>
@@ -564,8 +565,9 @@
   <data name="Availability_NoNameRight" xml:space="preserve"><value>Bạn không có quyền xem tên thành viên, nên tài khoản đã khóa cũng có thể đang được tính.</value></data>
   <data name="Routing_AvailabilityForbidden" xml:space="preserve"><value>Bạn không có quyền xem ai đang nhận khách.</value></data>
   <data name="Availability_Search" xml:space="preserve"><value>Tìm theo tên</value></data>
-  <data name="Availability_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
   <data name="Availability_Filter_List" xml:space="preserve"><value>Kênh</value></data>
+  <data name="Availability_Filter_AllStates" xml:space="preserve"><value>Tất cả trạng thái</value></data>
+  <data name="Availability_Filter_AllLists" xml:space="preserve"><value>Tất cả kênh</value></data>
   <data name="Availability_Col_Name" xml:space="preserve"><value>Nhân viên</value></data>
   <data name="Availability_Col_State" xml:space="preserve"><value>Trạng thái</value></data>
   <data name="Availability_Col_Online" xml:space="preserve"><value>Trực tuyến</value></data>
@@ -1060,7 +1062,6 @@
   <data name="Rooms_Kind_Any" xml:space="preserve"><value>Tất cả</value></data>
   <data name="Rooms_Kind_Public" xml:space="preserve"><value>Công khai</value></data>
   <data name="Rooms_Kind_Private" xml:space="preserve"><value>Riêng tư</value></data>
-  <data name="Rooms_Only" xml:space="preserve"><value>Chỉ hiện</value></data>
   <data name="Rooms_WithoutOwner" xml:space="preserve"><value>Chưa có trưởng nhóm</value></data>
   <data name="Rooms_Inactive" xml:space="preserve"><value>Không hoạt động 90 ngày</value></data>
   <data name="Rooms_Closed" xml:space="preserve"><value>Đã đóng</value></data>
@@ -1531,7 +1532,7 @@
   <data name="Crm_Board" xml:space="preserve"><value>Bảng</value></data>
   <data name="Crm_Filter" xml:space="preserve"><value>Lọc khách hàng</value></data>
   <data name="Crm_Filter_All" xml:space="preserve"><value>Tất cả</value></data>
-  <data name="Crm_Filter_Overdue" xml:space="preserve"><value>Quá hẹn</value></data>
+  <data name="Crm_Filter_Overdue" xml:space="preserve"><value>Quá hạn</value></data>
   <data name="Crm_Filter_Today" xml:space="preserve"><value>Hôm nay</value></data>
   <data name="Crm_Filter_None" xml:space="preserve"><value>Chưa hẹn</value></data>
   <data name="Crm_Step" xml:space="preserve"><value>Bước</value></data>
@@ -1628,7 +1629,6 @@
   <data name="Book_AddedFrom" xml:space="preserve"><value>Thêm từ ngày</value></data>
   <data name="Book_AddedTo" xml:space="preserve"><value>Đến ngày</value></data>
   <data name="Book_Order" xml:space="preserve"><value>Sắp xếp</value></data>
-  <data name="Book_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
   <data name="Book_Name" xml:space="preserve"><value>Tên khách</value></data>
   <data name="Book_More" xml:space="preserve"><value>Thêm thông tin</value></data>
   <data name="Book_SeeHolder" xml:space="preserve"><value>Xem khách đó</value></data>
@@ -1911,6 +1911,7 @@
   <data name="Merge_Error_Conflict" xml:space="preserve"><value>Không gộp được: đang có lệnh tạm giữ pháp lý, người sẽ mất đi đang là quản lý trực tiếp của ai đó, hoặc đã có tệp giấy tờ.</value></data>
   <data name="Merge_Error_Stale" xml:space="preserve"><value>Một trong hai người vừa được người khác sửa. Chọn lại.</value></data>
   <data name="Filter_Button" xml:space="preserve"><value>Lọc</value></data>
+  <data name="Filter_Done" xml:space="preserve"><value>Xong</value></data>
   <data name="Filter_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
   <data name="Filter_Remove" xml:space="preserve"><value>Bỏ lọc {0}</value></data>
   <data name="Filter_Empty_Hint" xml:space="preserve"><value>Thử bỏ bớt bộ lọc.</value></data>
@@ -2330,7 +2331,8 @@
   <data name="Files_Top" xml:space="preserve"><value>Người gửi và nơi chiếm nhiều nhất</value></data>
   <data name="Files_Top_Senders" xml:space="preserve"><value>Người gửi</value></data>
   <data name="Files_Top_Places" xml:space="preserve"><value>Nơi lưu</value></data>
-  <data name="Files_All" xml:space="preserve"><value>Tất cả</value></data>
+  <data name="Files_Kind_Any" xml:space="preserve"><value>Mọi loại tệp</value></data>
+  <data name="Files_Where_Any" xml:space="preserve"><value>Mọi nơi</value></data>
   <data name="Files_Filter_Kind" xml:space="preserve"><value>Loại tệp</value></data>
   <data name="Files_Filter_Where" xml:space="preserve"><value>Nơi lưu</value></data>
   <data name="Files_Filter_Sort" xml:space="preserve"><value>Sắp xếp</value></data>
@@ -2343,7 +2345,6 @@
   <data name="Files_Chip_Room" xml:space="preserve"><value>Kênh đã chọn</value></data>
   <data name="Files_Chip_Conversation" xml:space="preserve"><value>Cuộc trò chuyện đã chọn</value></data>
   <data name="Files_Chip_Contact" xml:space="preserve"><value>Khách hàng đã chọn</value></data>
-  <data name="Files_Clear" xml:space="preserve"><value>Xóa lọc</value></data>
   <data name="Files_Kind_Picture" xml:space="preserve"><value>Ảnh</value></data>
   <data name="Files_Kind_Video" xml:space="preserve"><value>Video</value></data>
   <data name="Files_Kind_Audio" xml:space="preserve"><value>Âm thanh</value></data>
@@ -2439,4 +2440,16 @@
   <data name="Files_NoDelete_Export" xml:space="preserve"><value>Bản xuất dữ liệu không xóa ở đây.</value></data>
   <data name="Files_NoDelete_Unused" xml:space="preserve"><value>Tệp không dùng ở đâu chưa xóa được ở đây.</value></data>
   <data name="Storage_Library" xml:space="preserve"><value>Xem và dọn tệp</value></data>
+  <data name="Announcements_EndTitle" xml:space="preserve"><value>Kết thúc thông báo</value></data>
+  <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Rút thông báo</value></data>
+  <data name="Units_DeleteTitle" xml:space="preserve"><value>Xóa nhóm</value></data>
+  <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Lưu trữ bước</value></data>
+  <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Lưu trữ quy trình</value></data>
+  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Xóa vai trò</value></data>
+  <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Xóa câu trả lời nhanh</value></data>
+  <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Ngắt kết nối kênh</value></data>
+  <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Lưu trữ thẻ</value></data>
+  <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Xóa proxy</value></data>
+  <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Xóa mục</value></data>
+  <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Xóa tệp</value></data>
 </root>

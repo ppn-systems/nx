@@ -213,7 +213,7 @@ else if (_screen is not null)
 
 @if (_confirmReset)
 {
-    <ConfirmDialog Message="@L["Routing_ResetConfirm"]" MessageId="routing-reset-text" ConfirmId="routing-reset-confirm"
+    <ConfirmDialog Title="@L["Routing_ResetCycle"]" Message="@L["Routing_ResetConfirm"]" MessageId="routing-reset-text" ConfirmId="routing-reset-confirm"
                    ConfirmText="@L["Routing_ResetCycle"]" IsBusy="@(_screen?.IsBusy == true)" OnConfirm="ResetAsync" OnCancel="() => _confirmReset = false" />
 }
 

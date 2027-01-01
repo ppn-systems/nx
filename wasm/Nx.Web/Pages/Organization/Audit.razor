@@ -17,8 +17,10 @@
     DateOnly today = _screen.Today;
     AuditRange range = _customOpen ? AuditRange.Custom : query.RangeOn(today);
 
-    <div class="audit-filters stack">
-        <form class="toolbar audit-pickers" role="search" @onsubmit:preventDefault @onsubmit="Ignore" autocomplete="off">
+    <ListToolbar ButtonId="audit-filter" PanelId="audit-filter-panel" ActiveCount="Chips(query, today).Count()"
+                 Chips="@(query == AuditQuery.Default(today) ? null : ChipsOf(query, today))" OnClear="() => Go(AuditQuery.Default(today))"
+                 OnSubmit="Ignore" ChipsId="audit-active" ChipsClearId="audit-clear">
+        <Search>
             @if (_screen.CanPickPeople)
             {
                 <PersonFilter @key="_screen.IsPickingTarget" Id="au-person" Label="@L[_screen.IsPickingTarget ? "Audit_Person_Target" : "Audit_Person_Actor"]"
@@ -26,84 +28,65 @@
                               Search="(_screen.SearchesServer ? (_screen.IsPickingTarget ? _screen.TargetSearch : _screen.ActorSearch) : null)"
                               OnPick="id => Go(_screen.WithPerson(id))" />
             }
-            <button id="audit-filter" class="btn btn--secondary" type="button" aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="audit-filter-panel" @onclick="() => _filtersOpen = !_filtersOpen">
-                @L["Filter_Button"]
-                @if (Chips(query, today).Any())
-                {
-                    <span class="filter-count">@Chips(query, today).Count()</span>
-                }
-            </button>
-        </form>
-        @if (_screen.MembersFailed)
-        {
-            <div class="notice notice--warning" role="alert">
-                <span>@L["Audit_MembersFailed"]</span>
-                <button type="button" class="btn btn--sm" @onclick="() => _screen.LoadMembersAsync()">@L["State_Retry"]</button>
-            </div>
-        }
-
-        <div id="audit-filter-panel" class="filter-panel" role="group" aria-label="@L["Filter_Button"]" hidden="@(!_filtersOpen)">
-            @if (_screen.CanPickPeople)
-            {
-                <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_Side"]">
-                    <button type="button" id="audit-side-actor" aria-pressed="@(_screen.IsPickingTarget ? "false" : "true")" @onclick="() => PickSide(false)">@L["Audit_Actor"]</button>
-                    <button type="button" id="audit-side-target" aria-pressed="@(_screen.IsPickingTarget ? "true" : "false")" @onclick="() => PickSide(true)">@L["Audit_Target"]</button>
-                </div>
-            }
-            <div class="cluster" role="group" aria-label="@L["Audit_Questions"]">
-                @foreach (AuditQuestion question in AuditQuery.Questions)
-                {
-                    <button type="button" id="@("audit-q-" + question.ToString().ToLowerInvariant())" class="btn btn--sm" aria-pressed="@(query.Question == question ? "true" : "false")" @onclick="() => Go(_screen.WithQuestion(question))">@L[QuestionKey(question)]</button>
-                }
-            </div>
-            <div class="field">
-                <label class="field__label" for="au-action">@L["Audit_Action"]</label>
-                <select id="au-action" value="@(query.Action == AuditAction.None ? string.Empty : ((byte)query.Action).ToString(CultureInfo.InvariantCulture))" @onchange="e => Go(_screen.WithAction(e.Value?.ToString()))">
-                    <option value="" selected="@(query.Action == AuditAction.None)">@L["Audit_Any"]</option>
+        </Search>
+        <Quick Context="place">
+            <select id="@("au-action" + place)" class="@(query.Question != AuditQuestion.None || query.Action != AuditAction.None ? "is-set" : null)"
+                    aria-label="@L["Audit_Action"]" value="@Choice(query)" @onchange="e => ChooseWhat(e.Value?.ToString())">
+                <option value="" selected="@(query.Question == AuditQuestion.None && query.Action == AuditAction.None)">@L["Audit_Any"]</option>
+                <optgroup label="@L["Audit_Questions"]">
+                    @foreach (AuditQuestion question in AuditQuery.Questions)
+                    {
+                        <option id="@("audit-q-" + question.ToString().ToLowerInvariant() + place)" value="@("q-" + question)" selected="@(query.Question == question)">@L[QuestionKey(question)]</option>
+                    }
+                </optgroup>
+                <optgroup label="@L["Audit_Action"]">
                     @foreach (AuditAction action in AuditText.KnownActions)
                     {
                         <option value="@((byte)action)" selected="@(action == query.Action)">@L[AuditText.NameKey(action)]</option>
                     }
-                </select>
-            </div>
-            <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_RangeLabel"]">
+                </optgroup>
+            </select>
+            <select id="@("au-range" + place)" class="@(range != AuditRange.Week ? "is-set" : null)" aria-label="@L["Audit_RangeLabel"]"
+                    value="@range" @onchange="e => ChooseRange(e.Value?.ToString())">
                 @foreach (AuditRange quick in Enum.GetValues<AuditRange>())
                 {
-                    <button type="button" id="@("audit-range-" + quick.ToString().ToLowerInvariant())" aria-pressed="@(range == quick ? "true" : "false")" @onclick="() => PickRange(quick)">@L[RangeKey(quick)]</button>
+                    <option id="@("audit-range-" + quick.ToString().ToLowerInvariant() + place)" value="@quick" selected="@(range == quick)"
+                            data-opens="@(quick == AuditRange.Custom ? "audit-filter-panel" : null)">@L[RangeKey(quick)]</option>
                 }
-            </div>
-            @if (range == AuditRange.Custom)
+            </select>
+        </Quick>
+        <Panel>
+            @if (_screen.CanPickPeople)
             {
-                <form class="toolbar" @key="query" @onsubmit="ApplyOwnRange" @onsubmit:preventDefault>
-                    <div class="field">
-                        <label class="field__label" for="au-from">@L["Audit_From"]</label>
-                        <input id="au-from" type="date" value="@Iso(_screen.FromDate)" @onchange="e => _screen.SetFrom(e.Value?.ToString())" />
+                <div class="field">
+                    <div class="segmented segmented--wrap" role="group" aria-label="@L["Audit_Side"]">
+                        <button type="button" id="audit-side-actor" aria-pressed="@(_screen.IsPickingTarget ? "false" : "true")" @onclick="() => PickSide(false)">@L["Audit_Actor"]</button>
+                        <button type="button" id="audit-side-target" aria-pressed="@(_screen.IsPickingTarget ? "true" : "false")" @onclick="() => PickSide(true)">@L["Audit_Target"]</button>
                     </div>
-                    <div class="field">
-                        <label class="field__label" for="au-to">@L["Audit_To"]</label>
-                        <input id="au-to" type="date" value="@Iso(_screen.ToDate)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
-                    </div>
-                    <button id="audit-apply" class="btn btn--primary" type="submit">@L["Audit_Apply"]</button>
-                </form>
-                @if (_screen.IsRangeInvalid)
-                {
-                    <p class="error" role="alert">@L["Error_Invalid"]</p>
-                }
+                </div>
             }
+            <form class="stack stack--sm" @key="query" @onsubmit="ApplyOwnRange" @onsubmit:preventDefault>
+                <div class="field">
+                    <label class="field__label" for="au-from">@L["Audit_From"]</label>
+                    <input id="au-from" type="date" value="@Iso(_screen.FromDate)" @onchange="e => _screen.SetFrom(e.Value?.ToString())" />
+                </div>
+                <div class="field">
+                    <label class="field__label" for="au-to">@L["Audit_To"]</label>
+                    <FieldError For="au-to" Error="@(_screen.IsRangeInvalid ? L["Error_Invalid"].Value : null)" Context="wrong">
+                        <input id="au-to" type="date" @attributes="wrong" value="@Iso(_screen.ToDate)" @onchange="e => _screen.SetTo(e.Value?.ToString())" />
+                    </FieldError>
+                </div>
+                <button id="audit-apply" class="btn btn--secondary" type="submit">@L["Audit_Apply"]</button>
+            </form>
+        </Panel>
+    </ListToolbar>
+    @if (_screen.MembersFailed)
+    {
+        <div class="notice notice--warning" role="alert">
+            <span>@L["Audit_MembersFailed"]</span>
+            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.LoadMembersAsync()">@L["State_Retry"]</button>
         </div>
-
-        @if (query != AuditQuery.Default(today))
-        {
-            <div id="audit-active" class="cluster">
-                <span class="muted">@L["Audit_Filtered"]</span>
-                @foreach (var (label, without) in Chips(query, today))
-                {
-                    <button type="button" class="btn btn--sm audit-chip" aria-label="@string.Format(CultureInfo.CurrentCulture, L["Audit_RemoveFilter"].Value, label)" @onclick="() => Go(without)">@label <span aria-hidden="true">×</span></button>
-                }
-                <button type="button" id="audit-clear" class="btn btn--link btn--sm" @onclick="() => Go(AuditQuery.Default(today))">@L["Audit_ClearAll"]</button>
-            </div>
-        }
-    </div>
+    }
 
     <div class="table-wrap">
         <table class="grid" id="audit-table">
@@ -215,7 +198,6 @@
 @code {
     private AuditLogScreen? _screen;
     private bool _customOpen;
-    private bool _filtersOpen;
 
     protected override async Task OnInitializedAsync()
     {
@@ -267,6 +249,37 @@
         }
 
         Nav.NavigateTo(address);
+    }
+
+    private IReadOnlyList<ListToolbar.Chip> ChipsOf(AuditQuery query, DateOnly today)
+        => [.. Chips(query, today).Select(c => new ListToolbar.Chip(c.Label, () => Go(c.Without)))];
+
+    private static string Choice(AuditQuery query)
+        => query.Question != AuditQuestion.None ? "q-" + query.Question
+            : query.Action != AuditAction.None ? ((byte)query.Action).ToString(CultureInfo.InvariantCulture) : string.Empty;
+
+    // The ready questions and the single actions are one choice: a question is named, an action is its number.
+    private void ChooseWhat(string? value)
+    {
+        if (value is not null && value.StartsWith("q-", StringComparison.Ordinal) && Enum.TryParse(value[2..], out AuditQuestion question))
+        {
+            if (_screen!.Query.Question != question)
+            {
+                Go(_screen.WithQuestion(question));
+            }
+
+            return;
+        }
+
+        Go(_screen!.WithAction(value));
+    }
+
+    private void ChooseRange(string? value)
+    {
+        if (Enum.TryParse(value, out AuditRange range))
+        {
+            PickRange(range);
+        }
     }
 
     private void PickRange(AuditRange range)

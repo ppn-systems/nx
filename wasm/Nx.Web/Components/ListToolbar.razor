@@ -1,0 +1,108 @@
+@* The one line of controls over a list, for every page. It is the only place that writes the class of the bar, so no page
+   can lay out a line of its own: a page hands over parts. Order: the search, the one or two choices used most, "Lọc", and
+   at the far end the order of the list. Below 900 px the choices move into the panel of "Lọc". The panel is a .menu that
+   js/menu.js places; see there for how it differs from a menu of acts. *@
+@inject IStringLocalizer<Strings> L
+@using System.Globalization
+
+@if (OnSubmit.HasDelegate)
+{
+    <form class="toolbar@(HasPanel ? " toolbar--folds" : string.Empty)" role="search" autocomplete="off" @onsubmit="OnSubmit" @onsubmit:preventDefault>@Line</form>
+}
+else
+{
+    <div class="toolbar@(HasPanel ? " toolbar--folds" : string.Empty)">@Line</div>
+}
+
+@if (HasPanel)
+{
+    <div id="@PanelId" class="menu filter-panel" popover="auto" role="dialog" aria-label="@L["Filter_Button"]">
+        <div class="filter-panel__body">
+            @if (Quick is not null && Search is not null || Quick is not null && Panel is not null)
+            {
+                <div class="filter-panel__phone">@Quick("-panel")</div>
+            }
+            @Panel
+        </div>
+        <div class="filter-panel__foot">
+            <button id="@(ClearId ?? ButtonId + "-clear")" type="button" class="btn btn--link btn--sm btn--edge" disabled="@(ActiveCount == 0)" @onclick="OnClear">@L["Filter_Clear"]</button>
+            <button type="button" class="btn btn--primary btn--sm filter-panel__done" popovertarget="@PanelId" popovertargetaction="hide">@L["Filter_Done"]</button>
+        </div>
+    </div>
+}
+
+@if (Chips is { Count: > 0 })
+{
+    <div id="@(ChipsId ?? ButtonId + "-chips")" class="chips">
+        @foreach (Chip chip in Chips)
+        {
+            <button id="@chip.Id" type="button" class="chip" aria-label="@string.Format(CultureInfo.CurrentCulture, L["Filter_Remove"].Value, chip.Label)" @onclick="chip.Remove">
+                <span>@chip.Label</span>
+                <span class="chip__cross" aria-hidden="true">×</span>
+            </button>
+        }
+        <button id="@(ChipsClearId ?? ButtonId + "-chips-clear")" type="button" class="btn btn--link btn--sm" @onclick="OnClear">@L["Filter_Clear"]</button>
+    </div>
+}
+
+@code {
+    /// <summary>One filter in use: what it says and how it is taken away.</summary>
+    public sealed record Chip(string Label, Action Remove, string? Id = null);
+
+    /// <summary>The id of the "Lọc" button; the ids of the chips and of the panel's clear button follow from it.</summary>
+    [Parameter] public string? ButtonId { get; set; }
+
+    [Parameter] public string? PanelId { get; set; }
+
+    [Parameter] public RenderFragment? Search { get; set; }
+
+    /// <summary>The choices used most. Drawn twice, so it is given a suffix for its ids: empty in the bar.</summary>
+    [Parameter] public RenderFragment<string>? Quick { get; set; }
+
+    /// <summary>The filters behind "Lọc".</summary>
+    [Parameter] public RenderFragment? Panel { get; set; }
+
+    [Parameter] public RenderFragment? End { get; set; }
+
+    /// <summary>The number of filters in use, said on the button.</summary>
+    [Parameter] public int ActiveCount { get; set; }
+
+    [Parameter] public IReadOnlyList<Chip>? Chips { get; set; }
+
+    [Parameter] public EventCallback OnClear { get; set; }
+
+    [Parameter] public EventCallback OnSubmit { get; set; }
+
+    [Parameter] public string? ClearId { get; set; }
+
+    [Parameter] public string? ChipsId { get; set; }
+
+    [Parameter] public string? ChipsClearId { get; set; }
+
+    // Choices beside a search need somewhere to go on a phone, even where the page has no further filter.
+    private bool HasPanel => Panel is not null || (Quick is not null && Search is not null);
+
+    private RenderFragment Line => @<text>
+        @Search
+        @if (Quick is not null)
+        {
+            <div class="toolbar__quick">@Quick(string.Empty)</div>
+        }
+        @if (HasPanel)
+        {
+            <button id="@ButtonId" type="button" class="@("btn btn--secondary" + (ActiveCount > 0 ? " is-set" : string.Empty) + (Panel is null ? " toolbar__phone" : string.Empty))"
+                    popovertarget="@PanelId" aria-haspopup="dialog" aria-expanded="false" aria-controls="@PanelId">
+                <span class="btn__glyph btn__glyph--filter" aria-hidden="true"></span>
+                @L["Filter_Button"]
+                @if (ActiveCount > 0)
+                {
+                    <span id="@(ButtonId + "-count")" class="filter-count">@ActiveCount</span>
+                }
+            </button>
+        }
+        @if (End is not null)
+        {
+            <div class="toolbar__end">@End</div>
+        }
+    </text>;
+}

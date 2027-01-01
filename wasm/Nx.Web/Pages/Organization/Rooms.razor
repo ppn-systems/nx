@@ -19,48 +19,30 @@
 {
     <p class="muted">@L["Rooms_Intro"]</p>
 
-    <form class="toolbar" role="search" @onsubmit="ReloadListAsync" @onsubmit:preventDefault autocomplete="off">
-        <div class="field field--search">
-            <label class="field__label visually-hidden" for="rooms-query">@L["Rooms_Search"]</label>
-            <div class="search">
-                <input id="rooms-query" type="search" placeholder="@L["Rooms_Search"]" maxlength="@RoomsScreen.MaxQueryLength" @bind="_screen.Query" @bind:event="oninput" />
+    <ListToolbar ButtonId="rooms-filter" PanelId="rooms-filters" ChipsId="rooms-chips" ChipsClearId="rooms-clear"
+                 ActiveCount="FiltersInUse.Count" Chips="Chips" OnClear="ClearFiltersAsync" OnSubmit="ReloadListAsync">
+        <Search>
+            <div class="field field--search">
+                <label class="field__label visually-hidden" for="rooms-query">@L["Rooms_Search"]</label>
+                <div class="search">
+                    <input id="rooms-query" type="search" placeholder="@L["Rooms_Search"]" maxlength="@RoomsScreen.MaxQueryLength" @bind="_screen.Query" @bind:event="oninput" />
+                </div>
             </div>
-        </div>
-        <button id="rooms-find" class="btn btn--secondary" type="submit">@L["Rooms_Find"]</button>
-        <button id="rooms-filter" class="btn btn--secondary" type="button" aria-expanded="@(_filtersOpen ? "true" : "false")" aria-controls="rooms-filters" @onclick="() => _filtersOpen = !_filtersOpen">
-            @L["Filter_Button"]
-            @if (FiltersInUse.Count > 0)
-            {
-                <span class="filter-count">@FiltersInUse.Count</span>
-            }
-        </button>
-    </form>
-    <div id="rooms-filters" class="filter-panel" role="group" aria-label="@L["Rooms_Only"]" hidden="@(!_filtersOpen)">
-        <div class="field">
-            <label class="field__label" for="rooms-kind">@L["Rooms_Kind"]</label>
-            <select id="rooms-kind" value="@_screen.Kind" @onchange="SetKindAsync">
+            <button id="rooms-find" class="btn btn--secondary" type="submit">@L["Rooms_Find"]</button>
+        </Search>
+        <Quick Context="place">
+            <select id="@("rooms-kind" + place)" class="@(_screen.Kind != AdministeredRoomKindFilter.Any ? "is-set" : null)" aria-label="@L["Rooms_Kind"]" value="@_screen.Kind" @onchange="SetKindAsync">
                 <option value="@AdministeredRoomKindFilter.Any">@L["Rooms_Kind_Any"]</option>
                 <option value="@AdministeredRoomKindFilter.Public">@L["Rooms_Kind_Public"]</option>
                 <option value="@AdministeredRoomKindFilter.Private">@L["Rooms_Kind_Private"]</option>
             </select>
-        </div>
-        <label class="check"><input id="rooms-no-owner" type="checkbox" checked="@Has(AdministeredRoomFilter.WithoutOwner)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.WithoutOwner, e)" /><span>@L["Rooms_WithoutOwner"]</span></label>
-        <label class="check"><input id="rooms-inactive" type="checkbox" checked="@Has(AdministeredRoomFilter.Inactive)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Inactive, e)" /><span>@L["Rooms_Inactive"]</span></label>
-        <label class="check"><input id="rooms-closed" type="checkbox" checked="@Has(AdministeredRoomFilter.Closed)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Closed, e)" /><span>@L["Rooms_Closed"]</span></label>
-    </div>
-    @if (FiltersInUse.Count > 0)
-    {
-        <div id="rooms-chips" class="chips">
-            @foreach ((string label, Func<Task> remove) in FiltersInUse)
-            {
-                <button type="button" class="chip" aria-label="@string.Format(CultureInfo.CurrentCulture, L["Filter_Remove"].Value, label)" @onclick="remove">
-                    <span>@label</span>
-                    <span class="chip__cross" aria-hidden="true">×</span>
-                </button>
-            }
-            <button id="rooms-clear" type="button" class="btn btn--link btn--sm" @onclick="ClearFiltersAsync">@L["Filter_Clear"]</button>
-        </div>
-    }
+        </Quick>
+        <Panel>
+            <label class="check"><input id="rooms-no-owner" type="checkbox" checked="@Has(AdministeredRoomFilter.WithoutOwner)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.WithoutOwner, e)" /><span>@L["Rooms_WithoutOwner"]</span></label>
+            <label class="check"><input id="rooms-inactive" type="checkbox" checked="@Has(AdministeredRoomFilter.Inactive)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Inactive, e)" /><span>@L["Rooms_Inactive"]</span></label>
+            <label class="check"><input id="rooms-closed" type="checkbox" checked="@Has(AdministeredRoomFilter.Closed)" @onchange="e => SetFilterAsync(AdministeredRoomFilter.Closed, e)" /><span>@L["Rooms_Closed"]</span></label>
+        </Panel>
+    </ListToolbar>
 
     <div class="table-wrap">
         <table class="grid" id="rooms-table">
@@ -87,7 +69,7 @@
         <ListState IsLoading="_screen.IsLoading" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadListAsync"
                    IsEmpty="_screen.IsLoaded && _screen.Rooms.Count == 0" EmptyText="@L["Rooms_Empty"]"
                    Hint="@(FiltersInUse.Count > 0 ? L["Filter_Empty_Hint"].Value : null)"
-                   ActionText="@(FiltersInUse.Count > 0 ? L["Filter_Clear"].Value : null)" OnAction="ClearFiltersAsync" />
+                   IsFiltered="FiltersInUse.Count > 0" OnClear="ClearFiltersAsync" />
     </div>
     @if (_screen.HasMore)
     {
@@ -206,15 +188,13 @@ else
 
 @if (_screen.Pending is { } pending)
 {
-    <ConfirmDialog MessageId="room-confirm-text" Message="@Question(pending)"
+    <ConfirmDialog Title="@L[pending.ConfirmKey]" Danger="pending.Kind == RoomActionKind.RemoveMember" MessageId="room-confirm-text" Message="@Question(pending)"
                    ErrorKey="@_screen.ActionErrorKey" ConfirmText="@L[pending.ConfirmKey]" ConfirmId="room-confirm" IsBusy="_screen.IsBusy"
-                   ConfirmClass="@(pending.IsDestructive ? "btn btn--danger btn--solid" : "btn btn--primary")"
                    OnConfirm="ConfirmAsync" OnCancel="_screen.Cancel" />
 }
 
 @code {
     private RoomsScreen _screen = default!;
-    private bool _filtersOpen;
 
     // Each filter in use, with its words and how it is taken off.
     private List<(string Label, Func<Task> Remove)> FiltersInUse
@@ -244,6 +224,8 @@ else
             return inUse;
         }
     }
+
+    private IReadOnlyList<ListToolbar.Chip> Chips => [.. FiltersInUse.Select(f => new ListToolbar.Chip(f.Label, () => _ = f.Remove()))];
 
     private async Task ClearFiltersAsync()
     {

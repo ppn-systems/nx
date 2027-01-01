@@ -66,6 +66,7 @@ description: >-
 - No page text names a server variable or shows a raw placeholder; the words are a shop's words ("mã truy cập Trang", not "token").
 - A page of the menu has its menu word as title. The words are a shop's words, not the product's: the areas are Overview, Customers, People, Channels, Company and Log.
 - The overview shows no contact, message or phone number, its green line claims only what was checked, and its customer figures are no part of that verdict.
+- A line of controls over a list is `ListToolbar`, nothing else: no page lays out its own. A question before an act is `ConfirmDialog`, red (`Danger`) only where the act cannot be taken back.
 - Blocks that belong together stand `--space-4` apart, one rule in `css/layout.css`; a new wrapper with a gap is added to that rule. The way back stands on the title's left edge, above it. The smoke run measures both.
 - A part folds (`Fold`) only where a page has two or more long parts. Folding hides what is already there: it asks the server nothing, shows no secret again, keeps a part with a form or an error open, and remembers by kind of part in memory only.
 - Components, tokens, breakpoints and the steps for a new page are in `wasm/Nx.Web/README.md`. Keep the element ids and `act-*` classes the smoke script uses.

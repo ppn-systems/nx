@@ -11,7 +11,8 @@
     --surface-2: #e9edf2;        /* wells, tonal chips */
     --state-hover: #f6f8fb;      /* hover, table heads, inner tiles */
     --border-subtle: #dbe1e8;    /* card edges and hairlines */
-    --control-border: #76818d;   /* 3:1 against both the page and a panel */
+    --control-border: #76818d;   /* 3:1 against both the page and a panel: what is filled in or ticked */
+    --button-border: #c3ccd6;    /* a button is known by its words, so its edge may be quiet (WCAG 1.4.11) */
 
     --text-primary: #16202b;
     --text-secondary: #4d5967;
@@ -41,9 +42,9 @@
     --shadow-card: 0 1px 2px rgb(22 32 43 / 0.06);
     --shadow-float: 0 12px 32px rgb(22 32 43 / 0.16);
 
-    --radius-sm: 8px;            /* menu items, small blocks */
-    --radius: 10px;              /* buttons, inputs, menus */
-    --radius-lg: 16px;           /* cards, tables, dialogs */
+    --radius-sm: 6px;            /* menu items, small blocks */
+    --radius: 8px;               /* buttons, inputs, menus */
+    --radius-lg: 12px;           /* cards, tables, dialogs */
     --radius-pill: 999px;        /* badges, counters, switches, avatars */
     --control-height: 36px;
 
@@ -55,7 +56,7 @@
     --space-6: 32px;
     --space-7: 48px;
 
-    --font-sans: "IBM Plex Sans", "Be Vietnam Pro", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --font-sans: "Be Vietnam Pro", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
     --text-xs: 0.75rem;          /* badges, area names, chart scales, permission notes */
     --text-label: 0.8125rem;
@@ -66,17 +67,13 @@
     --text-2xl: 1.75rem;
 
     --page-gutter: clamp(16px, 2.2vw, 32px);
-    --content-max: 1360px;
-    --rail-width: 88px;
-    --bar-height: 60px;
+    --content-max: 1600px;       /* lists and boards */
+    --rail-width: 88px;          /* 900 to 1279 px */
+    --bar-height: 56px;
     --tabbar-height: 75px;
     --focus-ring: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--accent);
     --duration: 140ms;
     --duration-dialog: 200ms;
-}
-
-:root:lang(vi) {
-    --font-sans: "Be Vietnam Pro", "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 /* A chosen theme also turns form controls and scroll bars. */
@@ -92,6 +89,7 @@
         --state-hover: #1e252e;
         --border-subtle: #303a45;
         --control-border: #7b8896;
+        --button-border: #46525f;
 
         --text-primary: #e9edf2;
         --text-secondary: #a8b3bf;
@@ -131,6 +129,7 @@
     --state-hover: #1e252e;
     --border-subtle: #303a45;
     --control-border: #7b8896;
+    --button-border: #46525f;
 
     --text-primary: #e9edf2;
     --text-secondary: #a8b3bf;
