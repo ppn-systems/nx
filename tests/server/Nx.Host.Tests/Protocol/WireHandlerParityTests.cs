@@ -236,6 +236,33 @@ public sealed class WireHandlerParityTests
         Assert.True(missing.Length == 0, $"Handler methods without [PacketRateLimit]: {string.Join(", ", missing)}.");
     }
 
+    // The dispatcher treats a handler without either attribute as one that asks for nothing, so nothing else would notice.
+    [Fact]
+    public void EveryHandlerMethod_RequiresEncryption()
+    {
+        IReadOnlyList<(MethodInfo Method, ushort OpCode)> methods = GetHandlerMethods();
+        Assert.NotEmpty(methods);
+
+        string[] missing = [.. methods
+            .Where(static m => m.Method.GetCustomAttribute<PacketEncryptionAttribute>() is not { IsEncrypted: true })
+            .Select(static m => $"{m.Method.DeclaringType!.Name}.{m.Method.Name}")];
+
+        Assert.True(missing.Length == 0, $"Handler methods without [PacketEncryption(true)]: {string.Join(", ", missing)}.");
+    }
+
+    [Fact]
+    public void EveryHandlerMethod_DeclaresATimeout()
+    {
+        IReadOnlyList<(MethodInfo Method, ushort OpCode)> methods = GetHandlerMethods();
+        Assert.NotEmpty(methods);
+
+        string[] missing = [.. methods
+            .Where(static m => m.Method.GetCustomAttribute<PacketTimeoutAttribute>() is null)
+            .Select(static m => $"{m.Method.DeclaringType!.Name}.{m.Method.Name}")];
+
+        Assert.True(missing.Length == 0, $"Handler methods without [PacketTimeout]: {string.Join(", ", missing)}.");
+    }
+
     private static IReadOnlyList<Type> GetPackets(string namespaceSuffix)
         => [.. Directory.GetFiles(AppContext.BaseDirectory, "Nx.Contracts.*.dll")
             .Select(static f => Assembly.LoadFrom(f))

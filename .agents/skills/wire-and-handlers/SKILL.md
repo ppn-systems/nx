@@ -56,7 +56,7 @@ Review the golden diff like code: it is the wire change.
 ## Handler rules
 
 - Shape: `[PacketHandler("Nx.<Module>.<Area>")] public sealed class XHandlers` with an `internal` constructor and one public method per opcode taking `IPacketContext<TPacket>`.
-- Each method carries `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption(true)]`, `[PacketRateLimit]` and `[PacketTimeout]`. Only the first two are test-enforced; a missing encryption, rate-limit or timeout attribute is silent, so copy a neighbouring handler and check all five.
+- Each method carries `[PacketOpcode]`, `[PacketPermission]`, `[PacketEncryption(true)]`, `[PacketRateLimit]` and `[PacketTimeout]`. `WireHandlerParityTests` requires all five; the dispatcher alone would not miss the last three.
 - Fine-grained permission: `[RequirePermission(Permissions.<Node>)]`, or an entry with a reason in `s_handlersWithoutRbacNode` of `WireHandlerParityTests` when the service checks instead. A denial is a `FAIL` directive for every reply shape; the socket session returns it as the status of a mutation and throws `RequestRejectedException` for a typed request.
 - Reply through `PacketReplies` (`ExecuteAuthenticatedMutationAsync`, `ExecuteAuthenticatedReplyAsync`). Copy what you need out of `context.Packet` first and pass `static` lambdas: packet and context return to the pool when the handler returns. One request, exactly one reply. An expected failure is an `OpStatus`, not an exception.
 - A handler method and a middleware's `InvokeAsync` allocate nothing themselves (`NALIX037`): a copy of a packet or result array, or a wire object, is made in a wire mapper (`server/Nx.Handlers/Internal`) or a private static helper. Do not rent or cache it: it outlives the pooled packet.
