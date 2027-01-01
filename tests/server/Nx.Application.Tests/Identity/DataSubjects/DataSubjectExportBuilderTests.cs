@@ -165,6 +165,21 @@ public sealed class DataSubjectExportBuilderTests
         Assert.DoesNotContain(next, f.Store.WrittenSectionReads);
     }
 
+    // No writer has to remember the cap: the archive measures itself after each entry.
+    [Fact]
+    public async Task Archive_EntryOverTheCap_ThrowsAsItIsWritten()
+    {
+        using MemoryStream buffer = new();
+        ExportArchive archive = new(buffer, maxBytes: 10);
+        await using (archive.ConfigureAwait(true))
+        {
+            _ = await Assert.ThrowsAsync<DataSubjectExportTooLargeException>(
+                () => archive.WriteObjectAsync("a.json", "a", 0, static w => { w.WriteStartObject(); w.WriteEndObject(); }, CancellationToken.None)).ConfigureAwait(true);
+            _ = await Assert.ThrowsAsync<DataSubjectExportTooLargeException>(
+                () => archive.WriteListAsync("b.json", "b", [1], static (w, n) => w.WriteNumberValue(n), note: null, CancellationToken.None)).ConfigureAwait(true);
+        }
+    }
+
     // Without a flush the writer keeps the whole list, and nothing of it reaches the archive until the last row is written.
     [Fact]
     public async Task Export_LongList_ReachesTheArchiveWhileItIsWritten()
@@ -240,7 +255,7 @@ public sealed class DataSubjectExportBuilderTests
     public async Task Export_MessagesPagedAcrossFiles_NoDuplicatesNoGaps()
     {
         Fixture f = new();
-        f.SeedMessages((DataSubjectExportBuilder.MessagesPerFile * 2) + 1, recalled: false);
+        f.SeedMessages((ExportArchive.MessagesPerFile * 2) + 1, recalled: false);
 
         (Dictionary<string, string> entries, DataSubjectExportResult result) = await f.BuildAsync().ConfigureAwait(true);
 
@@ -253,8 +268,8 @@ public sealed class DataSubjectExportBuilderTests
             seqs.AddRange(doc.RootElement.EnumerateArray().Select(static e => e.GetProperty("roomSeq").GetInt64()));
         }
 
-        Assert.Equal((DataSubjectExportBuilder.MessagesPerFile * 2) + 1, result.MessageCount);
-        Assert.Equal(Enumerable.Range(1, (DataSubjectExportBuilder.MessagesPerFile * 2) + 1).Select(static i => (long)i), seqs);
+        Assert.Equal((ExportArchive.MessagesPerFile * 2) + 1, result.MessageCount);
+        Assert.Equal(Enumerable.Range(1, (ExportArchive.MessagesPerFile * 2) + 1).Select(static i => (long)i), seqs);
     }
 
     [Fact]
