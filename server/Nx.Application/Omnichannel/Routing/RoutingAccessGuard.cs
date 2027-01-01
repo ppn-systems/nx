@@ -23,6 +23,6 @@ public sealed class RoutingAccessGuard
     }
 
     /// <summary>Returns <see cref="OpStatus.Unauthorized"/> for an inactive caller, <see cref="OpStatus.Forbidden"/> without the permission, otherwise <see cref="OpStatus.Ok"/>.</summary>
-    public Task<OpStatus> GateAsync(RequestContext context, string permission, CancellationToken ct)
-        => ConversationAccess.GateAsync(_members, context, permission, ct);
+    public Task<OpStatus> RequirePermissionAsync(RequestContext context, string permission, CancellationToken ct)
+        => OmnichannelAccess.RequirePermissionAsync(_members, context, permission, ct);
 }

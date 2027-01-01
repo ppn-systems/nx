@@ -82,7 +82,7 @@ public sealed class ContactService : IContactService
     /// <inheritdoc />
     public async Task<ContactResult> GetContactAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ContactResult(gate, null);
@@ -94,7 +94,7 @@ public sealed class ContactService : IContactService
         }
 
         ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        if (profile is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false))
+        if (profile is null || !await OmnichannelAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false))
         {
             return new ContactResult(OpStatus.NotFound, null);
         }
@@ -126,7 +126,7 @@ public sealed class ContactService : IContactService
         string phone,
         CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -151,7 +151,7 @@ public sealed class ContactService : IContactService
         }
 
         ContactProfile? existing = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        if (existing is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, existing, ct).ConfigureAwait(false))
+        if (existing is null || !await OmnichannelAccess.CanSeeContactAsync(_inbox, context, existing, ct).ConfigureAwait(false))
         {
             return OpStatus.NotFound;
         }
@@ -177,7 +177,7 @@ public sealed class ContactService : IContactService
         IReadOnlyList<Guid> sourceContactIds,
         CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -198,7 +198,7 @@ public sealed class ContactService : IContactService
         foreach (Guid contactId in (Guid[])[targetContactId, .. sources])
         {
             ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-            if (profile is null || !await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false))
+            if (profile is null || !await OmnichannelAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false))
             {
                 return OpStatus.NotFound;
             }

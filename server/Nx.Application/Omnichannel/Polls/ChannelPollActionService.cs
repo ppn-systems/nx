@@ -179,7 +179,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
     /// <inheritdoc />
     public async Task<ChannelPollActionResult> GetAsync(RequestContext context, Guid clientRequestId, CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ChannelPollActionResult(gate);
@@ -214,7 +214,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
     // answers Ok here, whatever happened to the poll since.
     private async Task<(Caller? Caller, OpStatus Status)> OpenAsync(RequestContext context, Guid clientRequestId, Guid conversationId, CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return (null, gate);

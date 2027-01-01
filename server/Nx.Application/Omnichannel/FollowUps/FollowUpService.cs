@@ -80,7 +80,7 @@ public sealed class FollowUpService : IFollowUpService
     /// <inheritdoc />
     public async Task<FollowUpListResult> GetAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new FollowUpListResult(gate, null, []);
@@ -101,7 +101,7 @@ public sealed class FollowUpService : IFollowUpService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new FollowUpResult(gate, null);
@@ -147,7 +147,7 @@ public sealed class FollowUpService : IFollowUpService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new FollowUpResult(gate, null);
@@ -211,7 +211,7 @@ public sealed class FollowUpService : IFollowUpService
     /// <inheritdoc />
     public async Task<FollowUpResult> FinishAsync(RequestContext context, Guid followUpId, int version, FollowUpRequest? following, CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new FollowUpResult(gate, null);
@@ -262,7 +262,7 @@ public sealed class FollowUpService : IFollowUpService
     /// <inheritdoc />
     public async Task<OpStatus> CancelAsync(RequestContext context, Guid followUpId, int version, CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -299,7 +299,7 @@ public sealed class FollowUpService : IFollowUpService
         }
 
         ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        return profile is not null && await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false) ? profile : null;
+        return profile is not null && await OmnichannelAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false) ? profile : null;
     }
 
     private async Task<(FollowUpRecord FollowUp, ContactProfile Contact)?> FindVisibleAsync(RequestContext context, Guid followUpId, CancellationToken ct)
@@ -361,7 +361,7 @@ public sealed class FollowUpService : IFollowUpService
             return direct[0].Conversation.Id;
         }
 
-        IReadOnlyList<Guid> visible = await ConversationAccess
+        IReadOnlyList<Guid> visible = await OmnichannelAccess
             .ListVisibleAsync(_inbox, organizationId, new MemberId(memberId), contact.ConversationIds, firstFound: false, ct)
             .ConfigureAwait(false);
         return (direct.FirstOrDefault(r => visible.Contains(r.Conversation.Id)) ?? direct[0]).Conversation.Id;
@@ -384,12 +384,12 @@ public sealed class FollowUpService : IFollowUpService
         }
 
         MemberId member = new(memberId);
-        if ((await ConversationAccess.ListVisibleAsync(_inbox, organizationId, member, [preferred], firstFound: true, ct).ConfigureAwait(false)).Count > 0)
+        if ((await OmnichannelAccess.ListVisibleAsync(_inbox, organizationId, member, [preferred], firstFound: true, ct).ConfigureAwait(false)).Count > 0)
         {
             return preferred;
         }
 
-        IReadOnlyList<Guid> visible = await ConversationAccess
+        IReadOnlyList<Guid> visible = await OmnichannelAccess
             .ListVisibleAsync(_inbox, organizationId, member, contact.ConversationIds, firstFound: false, ct)
             .ConfigureAwait(false);
         IReadOnlyList<ConversationSummary> rows = await _inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, visible, ct).ConfigureAwait(false);

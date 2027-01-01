@@ -80,7 +80,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
         Reaction reaction,
         CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -139,7 +139,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
     /// <inheritdoc />
     public async Task<OpStatus> RecallMessageAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -232,7 +232,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
     /// <inheritdoc />
     public async Task<OpStatus> MarkReadAsync(RequestContext context, Guid conversationId, long upToSeq, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;

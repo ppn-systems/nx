@@ -24,7 +24,7 @@ namespace Nx.Application.Omnichannel.Customers;
 
 /// <summary>
 /// The book of all customers. Who sees which customer is decided by the store's statements for the list and by
-/// <see cref="ConversationAccess.CanSeeContactAsync"/> for one customer. Names, phone numbers, e-mails, birthdays and
+/// <see cref="OmnichannelAccess.CanSeeContactAsync"/> for one customer. Names, phone numbers, e-mails, birthdays and
 /// search texts are never logged.
 /// </summary>
 public sealed partial class CustomerBookService : ICustomerBookService
@@ -61,7 +61,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerBookResult(gate, null, null);
@@ -88,7 +88,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     /// <inheritdoc />
     public async Task<CustomerDetailsResult> GetDetailsAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerDetailsResult(gate, null);
@@ -121,7 +121,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerDetailsResult(gate, null);
@@ -163,7 +163,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     {
         ArgumentNullException.ThrowIfNull(input);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerCreateResult(gate, Guid.Empty);
@@ -287,7 +287,7 @@ public sealed partial class CustomerBookService : ICustomerBookService
     private async Task<ContactProfile?> SeenContactAsync(RequestContext context, Guid contactId, CancellationToken ct)
     {
         ContactProfile? profile = await _inbox.GetContactAsync(context.OrganizationId, contactId, ct).ConfigureAwait(false);
-        return profile is not null && await ConversationAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false)
+        return profile is not null && await OmnichannelAccess.CanSeeContactAsync(_inbox, context, profile, ct).ConfigureAwait(false)
             ? profile
             : null;
     }

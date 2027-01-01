@@ -94,7 +94,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return Failed(gate);
@@ -279,7 +279,7 @@ public sealed class OutboundMessageService : IOutboundMessageService
         string body,
         CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelNoteWrite, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelNoteWrite, ct).ConfigureAwait(false);
         if (gate == OpStatus.Ok && !context.Permissions.HasPermission(Permissions.OmnichannelConversationRead))
         {
             gate = OpStatus.Forbidden;

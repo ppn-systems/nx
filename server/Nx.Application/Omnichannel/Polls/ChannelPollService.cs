@@ -87,7 +87,7 @@ public sealed class ChannelPollService : IChannelPollService
     /// <inheritdoc />
     public async Task<RefreshChannelPollResult> RefreshAsync(RequestContext context, Guid conversationId, Guid messageId, CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return Refused(gate);

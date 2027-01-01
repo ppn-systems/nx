@@ -76,7 +76,7 @@ public sealed class ConversationHistoryService : IConversationHistoryService
         int limit,
         CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return Empty(gate, ConversationHistoryLoadState.Unavailable);

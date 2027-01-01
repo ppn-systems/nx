@@ -19,11 +19,11 @@ using Nx.Domain.Omnichannel.Inbox;
 
 namespace Nx.Application.Omnichannel;
 
-/// <summary>The one caller gate shared by the routing and caller access guards and the inbox, tag and quick-reply services.</summary>
-internal static class ConversationAccess
+/// <summary>The one permission check of a caller, shared by the routing and caller access guards and the contact, tag and quick-reply services.</summary>
+internal static class OmnichannelAccess
 {
     /// <summary>Requires an active caller holding <paramref name="permission"/>.</summary>
-    public static async Task<OpStatus> GateAsync(
+    public static async Task<OpStatus> RequirePermissionAsync(
         IMemberDirectoryReader members,
         RequestContext context,
         string permission,

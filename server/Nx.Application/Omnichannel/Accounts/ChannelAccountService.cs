@@ -76,7 +76,7 @@ public sealed class ChannelAccountService : IChannelAccountService
     /// <inheritdoc />
     public async Task<StartQrLoginResult> StartQrLoginAsync(RequestContext context, ChannelKind kind, Guid channelAccountId, Guid proxyId, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new StartQrLoginResult(gate, Guid.Empty);
@@ -145,7 +145,7 @@ public sealed class ChannelAccountService : IChannelAccountService
     /// <inheritdoc />
     public async Task<OpStatus> CancelQrLoginAsync(RequestContext context, Guid loginId, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -179,7 +179,7 @@ public sealed class ChannelAccountService : IChannelAccountService
     /// <inheritdoc />
     public async Task<ListChannelAccountsResult> ListChannelAccountsAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ListChannelAccountsResult(gate, [], false);
@@ -224,7 +224,7 @@ public sealed class ChannelAccountService : IChannelAccountService
         ConnectorCommandKind kind,
         CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;

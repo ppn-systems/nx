@@ -58,7 +58,7 @@ public sealed class ChannelAccountManagerService : IChannelAccountManagerService
         Guid managerMemberId,
         CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;

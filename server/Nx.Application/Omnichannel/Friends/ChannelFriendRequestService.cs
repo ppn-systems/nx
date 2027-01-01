@@ -157,7 +157,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
     /// <inheritdoc />
     public async Task<ChannelFriendRequestOutcome> GetOutcomeAsync(RequestContext context, Guid requestId, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelFriendRequestSend, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelFriendRequestSend, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ChannelFriendRequestOutcome(gate, ChannelFriendRequestStatus.Pending, string.Empty, string.Empty);
@@ -298,7 +298,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
         Guid channelAccountId,
         CancellationToken ct)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelFriendRequestSend, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelFriendRequestSend, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return (null, new ChannelFriendRequestStarted(gate, ChannelFriendRequestRefusal.None, Guid.Empty), default);

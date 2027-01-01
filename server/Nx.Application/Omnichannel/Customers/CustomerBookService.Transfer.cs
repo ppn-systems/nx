@@ -32,7 +32,7 @@ public sealed partial class CustomerBookService
     {
         ArgumentNullException.ThrowIfNull(lines);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerImportResult(gate, []);
@@ -87,7 +87,7 @@ public sealed partial class CustomerBookService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.ComplianceExport, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.ComplianceExport, ct).ConfigureAwait(false);
         if (gate == OpStatus.Ok && !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
         {
             gate = OpStatus.Forbidden;

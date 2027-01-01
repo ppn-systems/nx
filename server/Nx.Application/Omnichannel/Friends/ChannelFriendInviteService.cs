@@ -87,7 +87,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
         ChannelFriendInviteAnswer answer,
         CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.GateAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new ChannelFriendAnswerResult(gate);

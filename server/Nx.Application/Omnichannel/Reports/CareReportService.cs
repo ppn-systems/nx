@@ -41,7 +41,7 @@ public sealed class CareReportService : ICareReportService
         Guid channelAccountId,
         CancellationToken ct = default)
     {
-        OpStatus gate = await ConversationAccess.GateAsync(_members, context, Permissions.OmnichannelReportRead, ct).ConfigureAwait(false);
+        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelReportRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CareReportResult(gate, null);
