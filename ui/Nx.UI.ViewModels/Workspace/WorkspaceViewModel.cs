@@ -820,6 +820,11 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         {
             notice.Late += this.ActionBanner.Show;
         }
+
+        // These dialogs have no notice of their own: they say only what comes after they were closed.
+        this.CreateGroupDialog.Late += this.ActionBanner.Show;
+        this.Room.EditRoomProfileDialog.Late += this.ActionBanner.Show;
+        this.Room.RoomActions.Disappearing.Late += this.ActionBanner.Show;
     }
 
     /// <summary>True exactly while the session is restoring or re-establishing its connection.</summary>

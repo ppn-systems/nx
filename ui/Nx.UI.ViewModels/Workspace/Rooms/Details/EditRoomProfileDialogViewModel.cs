@@ -87,12 +87,8 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
     [ObservableProperty]
     public partial int ColorIndex { get; set; }
 
-    /// <summary>True after a save failed although the dialog had been closed.</summary>
-    [ObservableProperty]
-    public partial bool IsLateFailureVisible { get; set; }
-
-    [RelayCommand]
-    private void DismissLateFailure() => this.IsLateFailureVisible = false;
+    /// <summary>Raised with what to say when a save failed although the dialog that asked for it had been closed.</summary>
+    internal event Action<string>? Late;
 
     /// <summary>True after the picture or the profile was not saved.</summary>
     [ObservableProperty]
@@ -129,7 +125,6 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
         this.Initials = initials;
         this.ColorIndex = colorIndex;
         this.SaveFailed = false;
-        this.IsLateFailureVisible = false;
         _dialog++;
         this.IsOpen = true;
     }
@@ -245,7 +240,11 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
 
         if (opened != _dialog)
         {
-            this.IsLateFailureVisible = status != OpStatus.Ok;
+            if (status != OpStatus.Ok)
+            {
+                this.Late?.Invoke(_loc.SaveFailedNotice);
+            }
+
             return;
         }
 
