@@ -783,7 +783,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IOmnichann
     /// <summary>"Customer channels" card of the omnichannel details.</summary>
     public CustomerChannelsViewModel CustomerChannels { get; }
 
-    /// <summary>Customer handle for the omnichannel details drawer.</summary>
+    /// <summary>Phone number of the customer for the omnichannel details drawer.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCustomerPhone))]
     public partial string CustomerPhone { get; set; } = string.Empty;
