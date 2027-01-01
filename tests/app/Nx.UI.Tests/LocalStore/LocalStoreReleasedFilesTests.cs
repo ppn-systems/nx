@@ -193,7 +193,7 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
         CustomerStoreGate gate = new(null, ScopeKey, _time, isClosedAtStart: true);
 #pragma warning restore CA2000
         gate.FilesReleased += _released.Add;
-        DiskLocalWorkspaceStore opened = MemoryStore.Open(ScopeKey, _time);
+        LocalWorkspaceStore opened = MemoryStore.Open(ScopeKey, _time);
         _stores.Add(opened);
         gate.Open(opened);
 
@@ -203,7 +203,7 @@ public sealed class LocalStoreReleasedFilesTests : IAsyncLifetime
     }
 
     private async Task<ILocalWorkspaceStore> OpenAsync()
-        => this.Watch(await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, Path.Combine(_dir, "scope", "store-1"), _time).ConfigureAwait(true));
+        => this.Watch(await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, Path.Combine(_dir, "scope", "store-1"), _time).ConfigureAwait(true));
 
     [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "DisposeAsync disposes every store.")]
     private ILocalWorkspaceStore OpenInMemory() => this.Watch(MemoryStore.Open(ScopeKey, _time));

@@ -136,7 +136,7 @@ public sealed class LocalStoreEncryptionTests : IDisposable
 
     private async Task WriteRoomAsync(byte[]? key)
     {
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, databaseKey: key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath, databaseKey: key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertRoomAsync(new ConversationRoomItem
@@ -152,7 +152,7 @@ public sealed class LocalStoreEncryptionTests : IDisposable
 
     private async Task<string[]> ReadTitlesAsync(byte[]? key)
     {
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore.OpenAsync(ScopeKey, this.DbPath, databaseKey: key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await LocalWorkspaceStore.OpenOnDiskAsync(ScopeKey, this.DbPath, databaseKey: key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             return [.. (await store.LoadRoomsAsync().ConfigureAwait(true)).Select(static r => r.Title)];

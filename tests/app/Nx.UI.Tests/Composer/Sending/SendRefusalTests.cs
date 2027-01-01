@@ -32,7 +32,7 @@ namespace Nx.UI.Tests.Composer.Sending;
 public sealed class SendRefusalTests : IAsyncDisposable
 {
     private readonly ISocketSession _socket = Substitute.For<ISocketSession>();
-    private readonly DiskLocalWorkspaceStore _store = MemoryStore.Open("0123456789abcdef");
+    private readonly LocalWorkspaceStore _store = MemoryStore.Open("0123456789abcdef");
     private readonly ChatMessageSendService _service;
 
     public SendRefusalTests()

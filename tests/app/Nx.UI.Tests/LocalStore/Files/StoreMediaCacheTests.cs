@@ -86,8 +86,8 @@ public sealed class StoreMediaCacheTests : IDisposable
 
     private async Task OpenAndCloseAsync(string? media)
     {
-        DiskLocalWorkspaceStore store = await DiskLocalWorkspaceStore
-            .OpenAsync(StoreFolder.Scope, _folder.Path_, databaseKey: StoreFolder.Key, mediaDirectory: media).ConfigureAwait(false);
+        LocalWorkspaceStore store = await LocalWorkspaceStore
+            .OpenOnDiskAsync(StoreFolder.Scope, _folder.Path_, databaseKey: StoreFolder.Key, mediaDirectory: media).ConfigureAwait(false);
         await store.DisposeAsync().ConfigureAwait(false);
     }
 }

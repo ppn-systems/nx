@@ -31,7 +31,7 @@ public sealed class RoomListLastMessageTests
     [Fact]
     public async Task LoadRooms_AfterAReload_OrderAndPreviewsAreThoseOfTheServer()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await using (store.ConfigureAwait(true))
         {
             SessionHarness harness = new([], store: store);
@@ -69,7 +69,7 @@ public sealed class RoomListLastMessageTests
     [Fact]
     public async Task ClearRoomHistory_TakesTheTextFromTheStoreAndAsksForTheListAgain()
     {
-        DiskLocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
+        LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         await using (store.ConfigureAwait(true))
         {
             SessionHarness harness = new([], store: store);

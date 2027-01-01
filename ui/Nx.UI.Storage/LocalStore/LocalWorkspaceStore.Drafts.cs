@@ -12,7 +12,7 @@ using Nx.UI.Storage.LocalStore.Database;
 namespace Nx.UI.Storage.LocalStore;
 
 /// <content>Drafts and the local paths of saved attachments.</content>
-public sealed partial class DiskLocalWorkspaceStore
+public sealed partial class LocalWorkspaceStore
 {
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default)

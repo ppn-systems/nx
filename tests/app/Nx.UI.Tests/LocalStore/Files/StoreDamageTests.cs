@@ -41,7 +41,7 @@ public sealed class StoreDamageTests : IDisposable
         await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
         await FlipFileAsync(Path.Combine(_folder.Path_, file), 0.5).ConfigureAwait(true);
 
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(StoreFolder.Key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             Assert.Equal(200, (await store.LoadMessagesAsync(StoreFolder.Room, 400).ConfigureAwait(true)).Count);
@@ -62,7 +62,7 @@ public sealed class StoreDamageTests : IDisposable
 
         // The drafts and the unsent message stand behind the damaged page, and are carried over.
         await this.FlipAsync("snap", encrypted ? 0.5 : 0.1).ConfigureAwait(true);
-        DiskLocalWorkspaceStore running = await _folder.OpenAsync(key).ConfigureAwait(true);
+        LocalWorkspaceStore running = await _folder.OpenAsync(key).ConfigureAwait(true);
         await using (running.ConfigureAwait(true))
         {
             _ = await Assert.ThrowsAsync<DatabasePageDamagedException>(() => running.LoadMessagesAsync(StoreFolder.Room, 5000)).ConfigureAwait(true);
@@ -82,7 +82,7 @@ public sealed class StoreDamageTests : IDisposable
         await this.SeedImageAsync(key).ConfigureAwait(true);
 
         // Two commits behind the image, the first of them damaged: not a torn end.
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await store.UpsertMessagesAsync(StoreFolder.Room, [.. Enumerable.Range(3000, 50).Select(static n => StoreFolder.Message(n, "late"))]).ConfigureAwait(true);
@@ -118,8 +118,8 @@ public sealed class StoreDamageTests : IDisposable
     {
         await _folder.SeedAsync(StoreFolder.Key).ConfigureAwait(true);
         Directory.Move(_folder.Path_, _folder.Path_ + ".damaged");
-        DiskLocalWorkspaceStore unfinished = await DiskLocalWorkspaceStore
-            .OpenAsync(StoreFolder.Scope, Path.Combine(_folder.Root, "other", "store-1"), databaseKey: StoreFolder.Key).ConfigureAwait(true);
+        LocalWorkspaceStore unfinished = await LocalWorkspaceStore
+            .OpenOnDiskAsync(StoreFolder.Scope, Path.Combine(_folder.Root, "other", "store-1"), databaseKey: StoreFolder.Key).ConfigureAwait(true);
         await unfinished.DisposeAsync().ConfigureAwait(true);
         Directory.Move(Path.Combine(_folder.Root, "other", "store-1"), _folder.Path_);
         Directory.Delete(Path.Combine(_folder.Root, "other"));
@@ -161,7 +161,7 @@ public sealed class StoreDamageTests : IDisposable
     // Enough to leave the messages in pages of the image, with nothing after it in the log.
     private async Task SeedImageAsync(byte[]? key)
     {
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             await StoreFolder.FillAsync(store, 2000).ConfigureAwait(true);
@@ -197,7 +197,7 @@ public sealed class StoreDamageTests : IDisposable
 
     private async Task AssertNewStoreAsync(byte[]? key, bool carried)
     {
-        DiskLocalWorkspaceStore store = await _folder.OpenAsync(key).ConfigureAwait(true);
+        LocalWorkspaceStore store = await _folder.OpenAsync(key).ConfigureAwait(true);
         await using (store.ConfigureAwait(true))
         {
             Assert.Empty(await store.LoadMessagesAsync(StoreFolder.Room, 400).ConfigureAwait(true));
