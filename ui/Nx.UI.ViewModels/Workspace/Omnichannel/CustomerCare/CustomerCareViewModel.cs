@@ -19,6 +19,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Common;
+using Nx.UI.ViewModels.Workspace.Customers;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
 
@@ -51,7 +52,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     // Another customer on the card starts a new generation; an answer of an older one changes nothing.
     private int _generation;
     // Contacts with a write under way, here or in the customer list: neither lets a second one out.
-    private readonly HashSet<Guid> _busy;
+    private readonly CustomerWrites _writes;
 
     // The deal an editor was opened on, with the version a save of it is checked against.
     private (Guid DealId, long Version)? _edited;
@@ -82,9 +83,9 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         ActiveRoomViewModel room,
         CustomerStageCatalog stages,
         Func<OmnichannelPermissionSet> permissions,
-        HashSet<Guid> busy)
+        CustomerWrites writes)
     {
-        _busy = busy;
+        _writes = writes;
         _client = session.CustomerCareClient;
         _dispatcher = dispatcher;
         _loc = localization;
@@ -685,7 +686,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         bool lost = !this.CanEdit || deal is null || (_edited is { } edited && edited.DealId != deal.DealId);
 
         // While a write of this member is under way the deal may close because of it: its answer decides.
-        if (!editing || !lost || _busy.Contains(_contactId))
+        if (!editing || !lost || _writes.IsBusy(_contactId))
         {
             return;
         }
@@ -783,15 +784,6 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         this.Notice = key.Length == 0 ? string.Empty : _loc.Get(key);
     }
 
-    private static string RefusalKey(OpStatus status) => status switch
-    {
-        OpStatus.Stale or OpStatus.Conflict => "CareStale",
-        OpStatus.Forbidden => "CareForbidden",
-        OpStatus.Ok or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.Invalid or OpStatus.RateLimited
-            or OpStatus.Unavailable or OpStatus.Fault => "CareWriteFailed",
-        _ => "CareWriteFailed",
-    };
-
     private void CloseEditors()
     {
         this.IsEditingNeed = false;
@@ -808,7 +800,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             return false;
         }
 
-        if (_busy.Contains(_contactId))
+        if (_writes.IsBusy(_contactId))
         {
             this.SetNotice("CareBusy");
             return false;
@@ -823,17 +815,20 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     {
         int generation = _generation;
         Guid contact = _contactId;
-        if (!this.MayWrite())
+        if (!this.CanEdit)
         {
             return false;
         }
 
-        _ = _busy.Add(contact);
-        this.SetNotice(string.Empty);
-        CustomerDealWriteOutcome answer = await SessionCallGuard
-            .RunAsync(() => write(_client!), new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
+        CustomerDealWriteOutcome? answer = await _writes
+            .TryDealAsync(contact, () => write(_client!), () => this.SetNotice(string.Empty))
             .ConfigureAwait(true);
-        _ = _busy.Remove(contact);
+        if (answer is null)
+        {
+            this.SetNotice("CareBusy");
+            return false;
+        }
+
         if (generation != _generation || _disposed)
         {
             this.ReadAgainIfBack(contact);
@@ -860,7 +855,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
 
         if (!ok)
         {
-            this.SetNotice(answer.Status == OpStatus.Conflict && conflict is not null ? conflict : RefusalKey(answer.Status));
+            this.SetNotice(answer.Status == OpStatus.Conflict && conflict is not null ? conflict : CustomerWrites.RefusalKey(answer.Status));
         }
         else if (_noticeKey == "CareBusy")
         {
@@ -875,17 +870,20 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
     {
         int generation = _generation;
         Guid contact = _contactId;
-        if (!this.MayWrite())
+        if (!this.CanEdit)
         {
             return false;
         }
 
-        _ = _busy.Add(contact);
-        this.SetNotice(string.Empty);
-        CustomerTaskWriteOutcome answer = await SessionCallGuard
-            .RunAsync(() => write(_client!), new CustomerTaskWriteOutcome(OpStatus.Unavailable, null))
+        CustomerTaskWriteOutcome? answer = await _writes
+            .TryTaskAsync(contact, () => write(_client!), () => this.SetNotice(string.Empty))
             .ConfigureAwait(true);
-        _ = _busy.Remove(contact);
+        if (answer is null)
+        {
+            this.SetNotice("CareBusy");
+            return false;
+        }
+
         if (generation != _generation || _disposed)
         {
             this.ReadAgainIfBack(contact);
@@ -905,7 +903,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
             return true;
         }
 
-        this.SetNotice(RefusalKey(answer.Status));
+        this.SetNotice(CustomerWrites.RefusalKey(answer.Status));
         _ = this.LoadAsync();
         return false;
     }
