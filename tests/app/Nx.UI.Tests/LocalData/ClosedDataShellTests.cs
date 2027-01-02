@@ -137,8 +137,10 @@ public sealed class ClosedDataShellTests : IDisposable
             await _app.AdvanceAsync(AppShellViewModel.OfflineCloseAfter - TimeSpan.FromSeconds(1)).ConfigureAwait(true);
             await _app.Socket.DidNotReceive().DisposeAsync().ConfigureAwait(true);
 
+            // The session goes after the writes of the store, on other threads: waited for, not looked at once.
             await _app.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
-            await _app.Socket.Received().DisposeAsync().ConfigureAwait(true);
+            await _app.UntilAsync(() => _app.Socket.ReceivedCalls().Any(static call => call.GetMethodInfo().Name == nameof(IAsyncDisposable.DisposeAsync)))
+                .ConfigureAwait(true);
         }
     }
 
