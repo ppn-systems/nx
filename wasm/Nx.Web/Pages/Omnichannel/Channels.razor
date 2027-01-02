@@ -125,7 +125,7 @@
                     </td>
                     @if (Screen.CanManage)
                     {
-                        <td class="channel-proxy" data-label="@L["Channels_Col_Proxy"]">
+                        <td class="channel-proxy cell-fix" data-label="@L["Channels_Col_Proxy"]">
                             @if (AccountProxyFlow.Supports(row))
                             {
                                 <span class="@(row.EgressProxyId == Guid.Empty ? "muted" : null)">@ProxyText(row)</span>

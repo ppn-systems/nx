@@ -181,7 +181,7 @@ else
                                 @name
                             }
                         </td>
-                        <td data-label="@L["Availability_Col_State"]">
+                        <td class="duty-state" data-label="@L["Availability_Col_State"]">
                             @if (StateShown(row) is { } state)
                             {
                                 <span class="@("badge agent-state badge--" + Tone(state))">@L["Availability_Duty_" + state]</span>

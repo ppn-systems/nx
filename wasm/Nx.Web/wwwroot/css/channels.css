@@ -6,7 +6,7 @@
 }
 @media (max-width: 899.98px) {
     /* On a phone a proxy is named only where there is one. */
-    table.grid td.channel-proxy:not(:has(*)), table.grid td.channel-proxy:has(> .muted) { display: none; }
+    table.grid.grid--brief tbody tr > td.channel-proxy[data-label]:not(:has(*)), table.grid.grid--brief tbody tr > td.channel-proxy[data-label]:has(> .muted) { display: none; }
 }
 
 .manager-chip { display: flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; font-weight: 400; }
@@ -19,9 +19,9 @@ table.grid .cell-fix { width: 1%; white-space: nowrap; }
     table.grid.grid--brief tbody tr { display: flex; flex-wrap: wrap; column-gap: var(--space-4); }
     table.grid.grid--brief tbody tr > td:not([data-label]) { flex: 1 1 100%; }
     table.grid.grid--brief tbody tr > td[data-label] { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-    table.grid.grid--brief tbody tr > td.channel-state { flex: 1 1 100%; }
+    table.grid.grid--brief tbody tr > td.channel-state, table.grid.grid--brief tbody tr > td.duty-state { flex: 1 1 100%; }
     table.grid.grid--brief tbody tr > td.cell-check { flex: 0 0 auto; }
-    table.grid.grid--brief tbody tr > td.cell-check + td { flex: 1 1 0; }
+    table.grid.grid--brief tbody tr > td.cell-check + td { flex: 1 1 60%; padding-right: 48px; }
 }
 
 /* Ticking rows for a change of several. On a phone the head is out of sight, so the box for the whole page stays in view. */
@@ -29,7 +29,7 @@ table.grid .cell-fix { width: 1%; white-space: nowrap; }
 @media (max-width: 899.98px) {
     table.grid.grid--selects thead { position: static; display: block; width: auto; height: auto; overflow: visible; clip: auto; }
     table.grid.grid--selects thead tr, table.grid.grid--selects thead th.cell-fix { display: block; width: auto; padding: var(--space-2) var(--space-4); }
-    table.grid.grid--selects thead th:not(.cell-fix) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    table.grid.grid--selects thead th:not(.cell-fix) { display: none; }
     .grid--selects .select-words { position: static; width: auto; height: auto; overflow: visible; clip: auto; font-weight: 500; }
 }
 
