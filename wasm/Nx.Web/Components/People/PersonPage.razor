@@ -95,7 +95,7 @@
                             <ActionMenu Id="person-menu" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, shown.Personal.Name)">
                                 @if (accountItems)
                                 {
-                                    <AccountMenuItems Member="account!" Directory="_account!.Directory" />
+                                    <AccountMenuItems Member="account!" Directory="_account!.Directory" OnPressed="Redraw" />
                                 }
                                 @if (merges && shown.RecordId != Guid.Empty && shown.Leaving.Date == 0)
                                 {
@@ -107,7 +107,7 @@
                                 }
                                 @if (accountItems)
                                 {
-                                    <AccountEraseItem Member="account!" Directory="_account!.Directory" />
+                                    <AccountEraseItem Member="account!" Directory="_account!.Directory" OnPressed="Redraw" />
                                 }
                                 @if (merges)
                                 {
@@ -219,7 +219,7 @@
             </div>
             @if (record.AccountMemberId != Guid.Empty && Session.Can(AdminPermissions.MemberRead))
             {
-                <MemberAccountView @key="(record.AccountMemberId, _accountRound)" MemberId="record.AccountMemberId" Embedded="true"
+                <MemberAccountView @ref="_view" @key="(record.AccountMemberId, _accountRound)" MemberId="record.AccountMemberId" Embedded="true"
                                    Body="Current.Key == StaffRoutes.SignInTab" FocusDevices="Current.Key == StaffRoutes.SignInTab && Devices"
                                    OnState="Keep" OnChanged="ReloadAsync" />
             }
@@ -276,6 +276,7 @@
 
     // What the account view below knows, when it is the account of the record shown.
     private MemberPageScreen? _account;
+    private MemberAccountView? _view;
     private int _accountRound;
 
     private MemberRow? Account => _account is { State: MemberPageState.Ready, Member: { } member }
@@ -607,7 +608,14 @@
 
     private void Keep(MemberPageScreen account) => _account = account;
 
-    private void OpenReset(MemberRow member) => _account!.Directory.Reset.Open(member);
+    // The account view draws the dialogs, and nothing of what it was given changes when one is opened here.
+    private void Redraw() => _view?.Redraw();
+
+    private void OpenReset(MemberRow member)
+    {
+        _account!.Directory.Reset.Open(member);
+        Redraw();
+    }
 
     private async Task<OpStatus> LockAsync(Guid memberId, CancellationToken ct)
     {

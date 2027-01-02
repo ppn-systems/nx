@@ -1225,7 +1225,7 @@ async function layoutPages(page, base, visit) {
     for (const [label, person] of people.slice(0, 40).filter(href => href.includes('records/')).entries()) {
         if (label > 3) { break; }
         await go(person, '#staff-tabs');
-        for (const tab of ['personal', 'work', 'contracts', 'pay', 'history', 'files', 'sign-in']) {
+        for (const tab of ['personal', 'contracts', 'history', 'files', 'sign-in']) {
             await page.click(`#staff-tab-${tab}`);
             await page.waitForSelector(`#staff-tab-${tab}[aria-pressed="true"]`);
             await settled(page);
@@ -1373,8 +1373,6 @@ function measureLines() {
 // because of what stands inside them, above their first row, which the frame does not move; every other page starts high.
 const LAYOUT_PAGES = {
     members: { tall: 'the bar and how long records are kept' },
-    'person-sign-in': { tall: 'a record has the way back, the missing papers, its tabs and cards before its first table' },
-    'person-contracts': { tall: 'a record has the way back, the missing papers and its tabs before its first row' },
     overview: { tall: 'figures and cards, not a list' },
     'staff-reminders': { tall: 'the heading of the reminders' },
     'quick-replies': { tall: 'the sentence about replies and the bar, when the list has a row' },
@@ -1889,12 +1887,11 @@ async function staffRecords(browser, base, watch, pg) {
     await page.fill('#sp-birth', '1990-01-02');
     await page.click('#staff-save');
     await page.waitForSelector('#staff-edit', { timeout: 30000 });
-    await page.click('#staff-tab-work');
-    await page.click('#staff-edit');
+    await page.click('#staff-work-edit');
     await page.fill('#sw-code', 'NV-THU-01');
     await page.fill('#sw-position', 'Giáo viên');
     await page.click('#staff-save');
-    await page.waitForSelector('#staff-edit', { timeout: 30000 });
+    await page.waitForSelector('#staff-work-edit', { timeout: 30000 });
     await page.reload();
     await page.waitForSelector('#staff-edit', { timeout: 60000 });
     check('a reload on the person shows what was saved', (await page.innerText('main')).includes('NV-THU-01'));
@@ -2148,7 +2145,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.keyboard.press('Escape');
     await page.waitForSelector('#sr-delete-confirm', { state: 'detached' });
 
-    await tab('pay');
+    await tab('contracts');
     await page.click('#staff-insurance-edit');
     await page.selectOption('#si-social', 'Yes');
     await page.fill('#si-since', '2025-01-02');
@@ -2196,7 +2193,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await tab('personal');
     await detailsPicture(page, 'personal');
     await opened('#reveal-IdNumber', secrets.idNumber);
-    await tab('pay');
+    await tab('contracts');
     await opened('#reveal-TaxCode', secrets.taxCode);
     await opened('#reveal-AccountNumber', secrets.account);
     await opened('#reveal-Salary', salaryShown);
@@ -2240,8 +2237,10 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     await page.click('#rt-save');
     await page.waitForSelector('#rt-save', { state: 'detached', timeout: 30000 });
     await page.goto(recordUrl);
-    await page.waitForSelector('#staff-delete', { timeout: 60000 });
+    await page.waitForSelector('#staff-delete', { state: 'attached', timeout: 60000 });
+    await page.locator('#person-menu').evaluate(menu => menu.showPopover());
     await detailsPicture(page, 'delete-not-yet');
+    await page.keyboard.press('Escape');
     await tab('history');
     await page.click('#staff-leaving-edit');
     await page.fill('#sl-date', '2020-01-02');
@@ -2261,6 +2260,7 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
     check('the filter shows who is past the term', (await page.innerText('#people-table')).includes(name));
     await detailsPicture(page, 'list-retention');
     await page.locator(`tr:has(td.person-name a:text-is("${name}")) td.person-name a`).click();
+    await page.click('.page-header__actions .menu__trigger');
     await page.click('#staff-delete-ask');
     await page.waitForSelector('#staff-delete-confirm');
     await detailsPicture(page, 'delete-dialog', false);
@@ -5165,8 +5165,8 @@ async function memberPictures(browser, base, store, watch, pg, consoleLines) {
     await drawn('the head of a person', page.locator('#person-head canvas'), 5, 5, green);
     await pictureShots(page, 'person');
 
-    await page.click('#staff-tab-work');
-    await page.click('#staff-edit');
+    await page.click('#staff-tab-personal');
+    await page.click('#staff-work-edit');
     await page.click('#sw-manager-pick');
     await page.waitForSelector('#pp-results li', { timeout: 30000 });
     const found = page.locator('#pp-results li', { hasText: PICTURE_OWNERS.turned }).first().locator('.portrait canvas');

@@ -6,26 +6,35 @@
 
 @if (Directory.CanAssignRoles)
 {
-    <button type="button" class="menu__item act-roles" @onclick="() => Directory.RoleAssignment.Open(Member)">@L["Members_Roles"]</button>
+    <button type="button" class="menu__item act-roles" @onclick="() => PressAsync(() => Directory.RoleAssignment.Open(Member))">@L["Members_Roles"]</button>
 }
 @if (Directory.CanEdit(Member))
 {
-    <button type="button" class="menu__item act-edit" @onclick="() => Directory.Edit.Open(Member)">@L["Person_EditAccount"]</button>
-    <button type="button" class="menu__item act-reset-item person-phone-only" @onclick="() => Directory.Reset.Open(Member)">@L["Members_Reset"]</button>
+    <button type="button" class="menu__item act-edit" @onclick="() => PressAsync(() => Directory.Edit.Open(Member))">@L["Person_EditAccount"]</button>
+    <button type="button" class="menu__item act-reset-item person-phone-only" @onclick="() => PressAsync(() => Directory.Reset.Open(Member))">@L["Members_Reset"]</button>
 }
 @if (Directory.CanExport(Member))
 {
-    <button type="button" class="menu__item act-export" @onclick="() => Directory.Export.Open(Member)">@L["Dsr_Action_Export"]</button>
+    <button type="button" class="menu__item act-export" @onclick="() => PressAsync(() => Directory.Export.Open(Member))">@L["Dsr_Action_Export"]</button>
 }
 @if (Directory.CanLock(Member))
 {
-    <button type="button" class="@("menu__item act-lock" + (Member.Status == MemberStatus.Disabled ? string.Empty : " menu__item--danger"))" @onclick="() => Directory.Lock.Open(Member)">@(Member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
+    <button type="button" class="@("menu__item act-lock" + (Member.Status == MemberStatus.Disabled ? string.Empty : " menu__item--danger"))" @onclick="() => PressAsync(() => Directory.Lock.Open(Member))">@(Member.Status == MemberStatus.Disabled ? L["Members_Unlock"] : L["Members_Lock"])</button>
 }
 
 @code {
     [Parameter, EditorRequired] public MemberRow Member { get; set; } = default!;
 
     [Parameter, EditorRequired] public MembersScreen Directory { get; set; } = default!;
+
+    /// <summary>After a press opened a dialog, which another component draws.</summary>
+    [Parameter, EditorRequired] public EventCallback OnPressed { get; set; }
+
+    private Task PressAsync(Action open)
+    {
+        open();
+        return OnPressed.InvokeAsync();
+    }
 
     /// <summary>Returns whether any item would be drawn.</summary>
     public static bool Any(MembersScreen directory, MemberRow member)

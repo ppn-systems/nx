@@ -318,6 +318,9 @@
         }
     });
 
+    /// <summary>Draws again: a dialog was opened by something this view did not draw.</summary>
+    public void Redraw() => StateHasChanged();
+
     private async Task ChangedAsync()
     {
         await ReloadAsync();
@@ -382,8 +385,8 @@
             <button type="button" class="btn btn--secondary btn--sm act-reset person-wide-only" @onclick="() => directory.Reset.Open(member)">@L["Members_Reset"]</button>
         }
         <ActionMenu Id="member-more" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, member.DisplayName)">
-            <AccountMenuItems Member="member" Directory="directory" />
-            <AccountEraseItem Member="member" Directory="directory" />
+            <AccountMenuItems Member="member" Directory="directory" OnPressed="Redraw" />
+            <AccountEraseItem Member="member" Directory="directory" OnPressed="Redraw" />
         </ActionMenu>
     </div>
     }</text>;

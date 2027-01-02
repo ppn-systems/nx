@@ -157,6 +157,21 @@ public sealed partial class StaffDetailsPageTests
         Assert.False(await HasAsync(page, "staff-leave-confirm").ConfigureAwait(true));
     }
 
+    [Theory]
+    [InlineData("act-lock", "lock-confirm")]
+    [InlineData("act-roles", "mr-title")]
+    [InlineData("act-edit", "ed-name")]
+    [InlineData("act-reset", "rs-password")]
+    public async Task AnAccountActOfTheHead_OpensItsDialog(string act, string shows)
+    {
+        DomRenderer page = await this.OpenAsync([.. s_locker, AdminPermissions.RoleAssign], "personal").ConfigureAwait(true);
+        Assert.False(await HasAsync(page, shows).ConfigureAwait(true));
+
+        await page.ClickAsync((await page.NodesAsync().ConfigureAwait(true)).SelectMany(static n => n.All()).First(n => n.HasClass(act))).ConfigureAwait(true);
+
+        Assert.True(await HasAsync(page, shows).ConfigureAwait(true));
+    }
+
     [Fact]
     public void TheWayBack_KeepsThePlaceInTheList_AndCarriesNoWords()
     {

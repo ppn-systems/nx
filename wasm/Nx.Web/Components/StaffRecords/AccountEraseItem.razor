@@ -4,11 +4,20 @@
 
 @if (Directory.CanErase(Member))
 {
-    <button type="button" class="menu__item menu__item--danger act-erase" @onclick="() => Directory.Erase.Open(Member)">@L["Dsr_Action_Erase"]</button>
+    <button type="button" class="menu__item menu__item--danger act-erase" @onclick="() => PressAsync(() => Directory.Erase.Open(Member))">@L["Dsr_Action_Erase"]</button>
 }
 
 @code {
     [Parameter, EditorRequired] public MemberRow Member { get; set; } = default!;
 
     [Parameter, EditorRequired] public MembersScreen Directory { get; set; } = default!;
+
+    /// <summary>After a press opened a dialog, which another component draws.</summary>
+    [Parameter, EditorRequired] public EventCallback OnPressed { get; set; }
+
+    private Task PressAsync(Action open)
+    {
+        open();
+        return OnPressed.InvokeAsync();
+    }
 }
