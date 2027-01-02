@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:media="clr-namespace:Nx.UI.Components.Media"
              xmlns:shell="clr-namespace:Nx.UI.ViewModels.Shell;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Shell.StartScreenView"
              x:DataType="shell:AppShellViewModel"
@@ -14,7 +15,7 @@
             Background="{DynamicResource Nx.BrandTile}"
             BorderBrush="{DynamicResource Nx.BorderStrong}"
             BorderThickness="1">
-        <Image Source="avares://Nx.UI.Components/Assets/logo.png"
+        <Image Source="{x:Static media:BrandLogoAssets.LogoBitmap}"
                AutomationProperties.Name="{Binding L.WindowTitle}"
                Stretch="UniformToFill"
                RenderOptions.BitmapInterpolationMode="HighQuality" />

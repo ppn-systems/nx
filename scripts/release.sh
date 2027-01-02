@@ -4,8 +4,8 @@
 #
 #   release.sh plan-images      the version and the images a run builds
 #   release.sh summary-images   writes the summary of that run
-#   release.sh plan-apps        the version, the apps and brands a run builds, and whether that is a prerelease
-#   release.sh publish          puts the apps on the release of the version, with the update manifests on an official one
+#   release.sh plan-apps        the version, the apps and brands a run builds
+#   release.sh publish          puts the apps and update manifests on the release of the version (kept as a draft unless already published)
 #   release.sh summary-apps     writes the summary of that run
 #
 # Every command takes its values from the environment, as the workflow sets them, and runs at the repository root.
@@ -39,21 +39,16 @@ plan_images() {
 }
 
 plan_apps() {
-  local version tag android windows brand asked prerelease brands_matrix
-  if [ "$EVENT_NAME" = "release" ]; then
-    tag="$RELEASE_TAG"
-    version="${RELEASE_TAG#v}"
-    android=true windows=true brand="" asked="$RELEASE_PRERELEASE"
-  else
-    version="${INPUT_VERSION#v}"
-    tag="v$version"
-    android="$INPUT_ANDROID" windows="$INPUT_WINDOWS" asked="$INPUT_PRERELEASE"
-    brand="${INPUT_BRAND:-}"
-    brand="${brand,,}"
-  fi
+  local version tag android windows brand brands_matrix
+  version="${INPUT_VERSION#v}"
+  tag="v$version"
+  android="$INPUT_ANDROID" windows="$INPUT_WINDOWS"
+  brand="${INPUT_BRAND:-}"
+  brand="${brand#"${brand%%[![:space:]]*}"}"
+  brand="${brand%"${brand##*[![:space:]]}"}"
+  brand="${brand,,}"
 
   check_version "$version"
-  [[ "$brand" =~ ^([a-z0-9]+(-[a-z0-9]+)*)?$ ]] || die "Invalid brand '$brand'"
   if [ "$android" != true ] && [ "$windows" != true ]; then
     die "Nothing is selected: tick android or windows"
   fi
@@ -63,42 +58,47 @@ plan_apps() {
     die "The Windows app needs a version like 1.2.3 or 1.2.3-rc.1, not '$version'"
   fi
 
-  # The one answer to "is it a prerelease": for the release and the update manifests.
-  prerelease=false
-  if [ "$asked" = true ] || [[ "$version" == *-* ]]; then
-    prerelease=true
-  fi
+  local available=("nx") json slug
+  for json in brands/*/brand.json; do
+    [ -f "$json" ] || continue
+    slug="$(basename "$(dirname "$json")")"
+    [ "$slug" = "nx" ] || available+=("$slug")
+  done
 
-  # A test build would replace the files under the official release and take Latest away from it.
-  if [ "$EVENT_NAME" != release ] && [ "$prerelease" = true ]; then
-    local state error
-    error="$(mktemp)"
-    if state="$(gh release view "$tag" --json isDraft,isPrerelease 2> "$error")"; then
-      [ "$(jq -r '.isDraft or .isPrerelease' <<<"$state")" = true ] ||
-        die "$tag is already an official release: use a new version, or untick prerelease to build it again"
-    else
-      grep -q "release not found" "$error" || die "Cannot read release $tag: $(cat "$error")"
-    fi
-  fi
-
+  local selected=() normalized_brand=""
   if [ -n "$brand" ]; then
-    brands_matrix="$(jq -cn --arg b "$brand" '[$b]')"
-  else
-    local brands=("nx") json slug
-    for json in brands/*/brand.json; do
-      [ -f "$json" ] || continue
-      slug="$(basename "$(dirname "$json")")"
-      [ "$slug" = "nx" ] || brands+=("$slug")
+    local -A seen=()
+    local raw item available_list
+    available_list="$(printf '%s, ' "${available[@]}")"
+    available_list="${available_list%, }"
+    IFS=',' read -ra raw <<<"$brand"
+    # A trailing comma is dropped by `read -ra`; reject it explicitly.
+    [[ "$brand" != *, ]] || die "Invalid brand list '$INPUT_BRAND': empty entry"
+    for item in "${raw[@]}"; do
+      item="${item#"${item%%[![:space:]]*}"}"
+      item="${item%"${item##*[![:space:]]}"}"
+      [ -n "$item" ] || die "Invalid brand list '$INPUT_BRAND': empty entry"
+      [[ "$item" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || die "Invalid brand '$item'"
+      if [ "$item" != "nx" ] && [ ! -f "brands/$item/brand.json" ]; then
+        die "Unknown brand '$item' (available: $available_list)"
+      fi
+      if [ -z "${seen[$item]:-}" ]; then
+        seen[$item]=1
+        selected+=("$item")
+      fi
     done
-    brands_matrix="$(printf '%s\n' "${brands[@]}" | jq -R . | jq -cs .)"
+    normalized_brand="$(IFS=','; echo "${selected[*]}")"
+  else
+    selected=("${available[@]}")
   fi
+
+  brands_matrix="$(printf '%s\n' "${selected[@]}" | jq -R . | jq -cs .)"
 
   output version "$version"
   output tag "$tag"
-  output prerelease "$prerelease"
   output android "$android"
   output windows "$windows"
-  output brand "$brand"
+  output brand "$normalized_brand"
   output brands_matrix "$brands_matrix"
 }
 
@@ -288,7 +288,7 @@ publish() {
 
   # "release not found" is the only failure that means there is none: on any other, creating one would be a guess.
   local state=""
-  if ! state="$(gh release view "$TAG" --json isDraft,isPrerelease,assets,body 2> "$work/view.err")"; then
+  if ! state="$(gh release view "$TAG" --json isDraft,assets,body 2> "$work/view.err")"; then
     grep -q "release not found" "$work/view.err" || die "Cannot read release $TAG: $(cat "$work/view.err")"
     state=""
   fi
@@ -297,24 +297,20 @@ publish() {
   RETIRED="$(retired_files "$state" "${files[@]}")"
   checksums "$state" "$sums" "${files[@]}"
 
-  local flags=(--prerelease=false --latest)
-  if [ "$PRERELEASE" = true ]; then
-    flags=(--prerelease --latest=false)
-  fi
-
+  local is_draft=true
   if [ -z "$state" ]; then
     [ -n "${NOTES:-}" ] || die "Release $TAG does not exist and there are no notes for it (job notes)"
     printf '%s\n' "$NOTES" > "$work/notes.md"
     gh release create "$TAG" "${files[@]}" "$sums" --title "$TAG" --target "$GITHUB_SHA" \
-      --notes-file "$work/notes.md" "${flags[@]}"
+      --notes-file "$work/notes.md" --draft
   else
     gh release upload "$TAG" "${files[@]}" "$sums" --clobber
     if [ "$(jq -r .isDraft <<<"$state")" = true ]; then
-      # Its notes stay. --target places a tag that does not exist yet; one that does stays where it is.
+      # Stays a draft for the owner to publish; its notes stay.
       warn_of_another_commit
-      gh release edit "$TAG" --draft=false --target "$GITHUB_SHA" "${flags[@]}"
-    elif [ "$(jq -r .isPrerelease <<<"$state")" != "$PRERELEASE" ]; then
-      gh release edit "$TAG" "${flags[@]}"
+      gh release edit "$TAG" --draft --target "$GITHUB_SHA"
+    else
+      is_draft=false
     fi
   fi
 
@@ -337,11 +333,11 @@ publish() {
     echo "FILES"
   } >> "$GITHUB_OUTPUT"
 
-  if [ "$PRERELEASE" != true ]; then
-    app_files "$work/apps" "$state" "$sums" "${files[@]}"
+  app_files "$work/apps" "$state" "$sums" "${files[@]}"
+  if [ "$is_draft" != true ]; then
     downloadable "$work/apps"/*
-    publish_manifests "$work/apps"
   fi
+  publish_manifests "$work/apps"
 }
 
 summary_apps() {
@@ -349,7 +345,6 @@ summary_apps() {
     echo "## Apps $VERSION"
     echo
     echo "- Commit: \`$GITHUB_SHA\`"
-    echo "- Prerelease: $PRERELEASE"
     echo
     if [ -n "${FILES:-}" ]; then
       echo "| File | Bytes | Digest |"

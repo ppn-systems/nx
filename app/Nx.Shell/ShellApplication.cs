@@ -11,7 +11,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
-using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Nx.Shell.Faults;
@@ -28,6 +27,7 @@ using Nx.Shell.Theme;
 using Nx.Shell.Updates;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Sessions.Abstractions;
+using Nx.UI.Components.Media;
 using Nx.UI.Components.Services;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Components.Windows;
@@ -167,7 +167,7 @@ public sealed class ShellApplication : Application
             _mainWindow = new Window
             {
                 Title = _shellViewModel.L.WindowTitle,
-                Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Nx.UI.Components/Assets/logo.ico"))),
+                Icon = LoadWindowIcon(),
                 Width = 1320,
                 Height = 840,
                 MinWidth = 360,
@@ -300,6 +300,12 @@ public sealed class ShellApplication : Application
         {
             this.ApplyContentProtectionLevel();
         }
+    }
+
+    private static WindowIcon LoadWindowIcon()
+    {
+        using Stream stream = BrandLogoAssets.OpenIcoStream();
+        return new WindowIcon(stream);
     }
 
     private void ApplyThemePreference(ThemePreference preference)

@@ -1,4 +1,4 @@
-name: Server images
+name: "Release: Server images"
 
 # The images are built ONLY when a release is published or when run by hand; the apps are built by packages.yml.
 # Never add push / pull_request triggers here (slow + costly by owner decision).
