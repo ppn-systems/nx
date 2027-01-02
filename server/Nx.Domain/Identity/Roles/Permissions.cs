@@ -246,11 +246,11 @@ public static class Permissions
 
         if (trimmed.EndsWith(".*", StringComparison.Ordinal))
         {
-            string prefix = trimmed[..^1];
+            ReadOnlySpan<char> prefix = trimmed.AsSpan(0, trimmed.Length - 1);
             foreach (string known in s_allNodes)
             {
                 if (!IsSensitiveExplicitOnly(known)
-                    && known.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    && known.AsSpan().StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }

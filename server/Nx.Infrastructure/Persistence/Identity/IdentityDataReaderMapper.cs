@@ -35,11 +35,16 @@ internal static class IdentityDataReaderMapper
             Priority = reader.GetInt16(4),
             AuthorityTier = (PermissionLevel)(byte)Math.Clamp(reader.GetInt16(5), (short)PermissionLevel.GUEST, (short)PermissionLevel.OWNER),
             IsSystem = reader.GetBoolean(6),
-            Permissions = await reader.GetFieldValueAsync<string[]>(7, ct).ConfigureAwait(false),
+            Permissions = GrantsStillValid(await reader.GetFieldValueAsync<string[]>(7, ct).ConfigureAwait(false)),
             Inherits = await reader.GetFieldValueAsync<string[]>(8, ct).ConfigureAwait(false),
             CreatedAt = await reader.GetFieldValueAsync<DateTimeOffset>(9, ct).ConfigureAwait(false),
             Revision = reader.GetInt64(10),
         };
+
+    // A row may keep a node that no longer exists, which would have the next save of the role refused. Leaving it out can
+    // only take a grant away; the row loses it at that save.
+    private static string[] GrantsStillValid(string[] stored)
+        => Array.TrueForAll(stored, Permissions.IsValidGrantEntry) ? stored : Array.FindAll(stored, Permissions.IsValidGrantEntry);
 
     public static async Task<OrganizationRecord> ReadOrganizationAsync(NpgsqlDataReader reader, CancellationToken ct)
         => new()
