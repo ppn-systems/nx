@@ -530,7 +530,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
     }
 
     private StaffReminderService Reminders()
-        => new(new PostgresStaffRecordStore(_runtime), _time);
+        => new(new PostgresStaffReminderStore(_runtime), _time);
 
     private StaffRecordService Service()
         => new(

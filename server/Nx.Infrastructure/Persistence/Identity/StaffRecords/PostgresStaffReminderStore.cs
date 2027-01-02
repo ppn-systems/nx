@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
@@ -16,17 +17,30 @@ using Nx.Infrastructure.Persistence.Identity.Audit;
 
 namespace Nx.Infrastructure.Persistence.Identity.StaffRecords;
 
-// Reminders: what is due comes from the dates of the records; only what was hidden is stored.
-public sealed partial class PostgresStaffRecordStore
+/// <summary>
+/// PostgreSQL <see cref="IStaffReminderStore"/> under forced RLS. What is due comes from the dates of the records; only what
+/// was hidden is stored.
+/// </summary>
+public sealed class PostgresStaffReminderStore : IStaffReminderStore
 {
+    private readonly NpgsqlDataSource _dataSource;
+
+    /// <summary>Initializes a new <see cref="PostgresStaffReminderStore"/>.</summary>
+    public PostgresStaffReminderStore(NpgsqlDataSource dataSource)
+    {
+        ArgumentNullException.ThrowIfNull(dataSource);
+        _dataSource = dataSource;
+    }
+
     /// <inheritdoc />
     public Task<StaffReminderCounts> CountRemindersAsync(OrganizationId organizationId, DateOnly today, CancellationToken ct = default)
-        => this.InSessionAsync(
+        => StaffRecordSession.RunAsync(
+            _dataSource,
             organizationId,
             async db =>
             {
                 Dictionary<StaffReminderKind, StaffReminderCount> found = [];
-                using (NpgsqlCommand count = Command(db, StaffRecordSql.CountReminders, organizationId.Value))
+                using (NpgsqlCommand count = StaffRecordSession.Command(db, StaffRecordSql.CountReminders, organizationId.Value))
                 {
                     _ = count.Parameters.AddWithValue(today);
                     NpgsqlDataReader r = await count.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -41,7 +55,7 @@ public sealed partial class PostgresStaffRecordStore
                 }
 
                 StaffReminderSilence silence = StaffReminderSilence.None;
-                using (NpgsqlCommand select = Command(db, StaffRecordSql.SelectReminderSilence, organizationId.Value))
+                using (NpgsqlCommand select = StaffRecordSession.Command(db, StaffRecordSql.SelectReminderSilence, organizationId.Value))
                 {
                     _ = select.Parameters.AddWithValue(today);
                     NpgsqlDataReader r = await select.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -67,17 +81,18 @@ public sealed partial class PostgresStaffRecordStore
     public Task<StaffReminderPage> ListRemindersAsync(OrganizationId organizationId, StaffReminderFilter filter, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        return this.InSessionAsync(
+        return StaffRecordSession.RunAsync(
+            _dataSource,
             organizationId,
             async db =>
             {
-                using NpgsqlCommand list = Command(db, StaffRecordSql.ListReminders, organizationId.Value);
+                using NpgsqlCommand list = StaffRecordSession.Command(db, StaffRecordSql.ListReminders, organizationId.Value);
                 _ = list.Parameters.AddWithValue(filter.Today);
                 _ = list.Parameters.AddWithValue((short)filter.Kind);
                 _ = list.Parameters.AddWithValue(filter.HiddenOnly);
-                _ = list.Parameters.Add(Nullable(filter.After?.Due, NpgsqlDbType.Date));
-                _ = list.Parameters.Add(Nullable(filter.After?.RecordId, NpgsqlDbType.Uuid));
-                _ = list.Parameters.Add(Nullable((short?)filter.After?.Kind, NpgsqlDbType.Smallint));
+                _ = list.Parameters.Add(StaffRecordSession.Nullable(filter.After?.Due, NpgsqlDbType.Date));
+                _ = list.Parameters.Add(StaffRecordSession.Nullable(filter.After?.RecordId, NpgsqlDbType.Uuid));
+                _ = list.Parameters.Add(StaffRecordSession.Nullable((short?)filter.After?.Kind, NpgsqlDbType.Smallint));
                 _ = list.Parameters.AddWithValue(filter.PageSize + 1);
                 List<StaffReminderRow> rows = await ReadRemindersAsync(list, ct).ConfigureAwait(false);
                 bool hasMore = rows.Count > filter.PageSize;
@@ -101,12 +116,13 @@ public sealed partial class PostgresStaffRecordStore
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(decide);
-        return this.InSessionAsync(
+        return StaffRecordSession.RunStatusAsync(
+            _dataSource,
             organizationId,
             async db =>
             {
                 // The record first: a deletion or a new date at the same moment is waited for.
-                using (NpgsqlCommand record = Command(db, StaffRecordSql.LockRecord, organizationId.Value, recordId))
+                using (NpgsqlCommand record = StaffRecordSession.Command(db, StaffRecordSql.LockRecord, organizationId.Value, recordId))
                 {
                     if (await record.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                     {
@@ -115,7 +131,7 @@ public sealed partial class PostgresStaffRecordStore
                 }
 
                 StaffReminderRow? item;
-                using (NpgsqlCommand select = Command(db, StaffRecordSql.SelectReminder, organizationId.Value))
+                using (NpgsqlCommand select = StaffRecordSession.Command(db, StaffRecordSql.SelectReminder, organizationId.Value))
                 {
                     _ = select.Parameters.AddWithValue(today);
                     _ = select.Parameters.AddWithValue(recordId);
@@ -129,7 +145,7 @@ public sealed partial class PostgresStaffRecordStore
                     return decision.Status;
                 }
 
-                using (NpgsqlCommand write = Command(
+                using (NpgsqlCommand write = StaffRecordSession.Command(
                     db,
                     decision.ReturnOn is null ? StaffRecordSql.ShowReminder : StaffRecordSql.HideReminder,
                     organizationId.Value,
@@ -149,7 +165,8 @@ public sealed partial class PostgresStaffRecordStore
                 await db.CommitAsync(ct).ConfigureAwait(false);
                 return OpStatus.Ok;
             },
-            ct);
+            ct,
+            StaffRecordSession.TakenOrMissing);
     }
 
     private static async Task<List<StaffReminderRow>> ReadRemindersAsync(NpgsqlCommand command, CancellationToken ct)

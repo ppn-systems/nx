@@ -142,7 +142,7 @@ internal static class IdentityComposition
     {
         ArgumentNullException.ThrowIfNull(loggerFactory);
         return new PeopleService(
-            new PostgresStaffRecordStore(dataSource),
+            new PostgresPeopleStore(dataSource),
             protector,
             TimeProvider.System,
             loggerFactory.CreateLogger<PeopleService>());
@@ -150,7 +150,7 @@ internal static class IdentityComposition
 
     /// <summary>Creates the staff reminder service over PostgreSQL.</summary>
     internal static IStaffReminderService CreateStaffReminderService(NpgsqlDataSource dataSource)
-        => new StaffReminderService(new PostgresStaffRecordStore(dataSource), TimeProvider.System);
+        => new StaffReminderService(new PostgresStaffReminderStore(dataSource), TimeProvider.System);
 
     /// <summary>Creates the organization chat privacy settings service.</summary>
     internal static IOrganizationSettingsService CreateOrganizationSettingsService(

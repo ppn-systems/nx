@@ -471,7 +471,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         => new(new PostgresStaffRecordStore(_runtime), this.Protector(key), new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), TimeProvider.System), TimeProvider.System, _log);
 
     private PeopleService People(int? key = 1)
-        => new(new PostgresStaffRecordStore(_runtime), this.Protector(key), TimeProvider.System, NullLogger<PeopleService>.Instance);
+        => new(new PostgresPeopleStore(_runtime), this.Protector(key), TimeProvider.System, NullLogger<PeopleService>.Instance);
 
     private ChaChaStaffValueProtector? Protector(int? key)
     {

@@ -321,7 +321,7 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
         {
             Numbered = true,
         };
-        PostgresStaffRecordStore store = new(_runtime);
+        PostgresPeopleStore store = new(_runtime);
 
         PeoplePage capped = await store.ListPeopleAsync(organization.Id, filter with { CountCap = everybody - 1 }).ConfigureAwait(true);
         PeoplePage exact = await store.ListPeopleAsync(organization.Id, filter with { CountCap = everybody }).ConfigureAwait(true);
@@ -478,7 +478,7 @@ public sealed class PeoplePagingIntegrationTests : IAsyncLifetime
     }
 
     private PeopleService People()
-        => new(new PostgresStaffRecordStore(_runtime), null, _time, NullLogger<PeopleService>.Instance);
+        => new(new PostgresPeopleStore(_runtime), null, _time, NullLogger<PeopleService>.Instance);
 
     private static RequestContext Caller(Organization organization, params string[] who)
     {

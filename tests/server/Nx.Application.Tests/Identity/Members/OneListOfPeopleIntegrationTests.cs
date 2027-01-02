@@ -209,7 +209,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
                 };
             }
 
-            PeoplePage full = await new PostgresStaffRecordStore(_runtime).ListPeopleAsync(organization.Id, this.Full(query)).ConfigureAwait(true);
+            PeoplePage full = await new PostgresPeopleStore(_runtime).ListPeopleAsync(organization.Id, this.Full(query)).ConfigureAwait(true);
             Assert.NotEmpty(full.Rows);
             Assert.Equal(full.Rows.Select(static r => (r.RecordId, r.AccountMemberId)), paged);
             Assert.Equal(paged.Count, paged.Distinct().Count());
@@ -891,7 +891,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
         => new(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), _time);
 
     private PeopleService People()
-        => new(new PostgresStaffRecordStore(_runtime), null, _time, NullLogger<PeopleService>.Instance);
+        => new(new PostgresPeopleStore(_runtime), null, _time, NullLogger<PeopleService>.Instance);
 
     private StaffRecordService Service(IStaffRecordStore? store = null)
         => new(store ?? new PostgresStaffRecordStore(_runtime), null, this.Provisioning(), _time, NullLogger<StaffRecordService>.Instance);
