@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
 using Nx.Shell.Services.Session;
 using Nx.Shell.Services.Storage;
@@ -18,8 +19,6 @@ namespace Nx.Shell.Services.Organization;
 /// <summary>The organization's logo over the socket, and who may change its name and logo.</summary>
 internal sealed class OrganizationProfileSessionService : IOrganizationProfileWorkspaceSession
 {
-    private const string OrganizationSettingsManage = "organization.settings.manage";
-
     private readonly IOrganizationSettingsSocketClient _settings;
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private volatile bool _canManage;
@@ -64,7 +63,7 @@ internal sealed class OrganizationProfileSessionService : IOrganizationProfileWo
     {
         foreach (string node in permissions)
         {
-            if (string.Equals(node, OrganizationSettingsManage, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(node, PermissionNames.OrganizationSettingsManage, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

@@ -49,6 +49,10 @@ public sealed partial class PermissionUseGuardTests
     [Theory]
     [InlineData("server/Nx.Application/S.cs", "_ = p.HasPermission(Permissions.ChatMessagePin);", true)]
     [InlineData("server/Nx.Application/S.cs", "_ = p.HasPermission(\"chat.message.pin\");", true)]
+    [InlineData("server/Nx.Application/S.cs", "_ = p.HasPermission(PermissionNames.ChatMessagePin);", true)]
+    [InlineData("server/Nx.Application/S.cs", "Log(\"see https://x\", Permissions.ChatMessagePin);", true)]
+    [InlineData("server/Nx.Application/S.cs", "Log(nameof(Permissions.ChatMessagePin));", false)]
+    [InlineData("server/Nx.Application/S.cs", "Log(nameof(PermissionNames.ChatMessagePin));", false)]
     [InlineData("server/Nx.Application/S.cs", "/// <see cref=\"Permissions.ChatMessagePin\"/>", false)]
     [InlineData("server/Nx.Application/S.cs", "_ = p.HasPermission(Permissions.ChatMessagePinned);", false)]
     [InlineData("server/Nx.Domain/Identity/Roles/Permissions.cs", "Permissions.ChatMessagePin", false)]
@@ -72,7 +76,7 @@ public sealed partial class PermissionUseGuardTests
         string[] code =
         [
             .. sources.Where(static s => !s_notUses.Contains(s.Path, StringComparer.Ordinal))
-                .Select(static s => Comment().Replace(s.Text, string.Empty)),
+                .Select(static s => NameOf().Replace(CSharpSource.WithoutComments(s.Text), " ")),
         ];
 
         return
@@ -80,7 +84,7 @@ public sealed partial class PermissionUseGuardTests
             .. nodes
                 .Where(node =>
                 {
-                    Regex use = new(@"\bPermissions\." + node.Key + @"\b|""" + Regex.Escape(node.Value) + '"', RegexOptions.CultureInvariant);
+                    Regex use = new(@"\bPermission(?:s|Names)\." + node.Key + @"\b|""" + Regex.Escape(node.Value) + '"', RegexOptions.CultureInvariant);
                     return !code.Any(use.IsMatch);
                 })
                 .Select(static node => node.Value)
@@ -88,6 +92,7 @@ public sealed partial class PermissionUseGuardTests
         ];
     }
 
-    [GeneratedRegex(@"/\*.*?\*/|//[^\r\n]*", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
-    private static partial Regex Comment();
+    // A node's name asked for as text checks nothing.
+    [GeneratedRegex(@"\bnameof\s*\([^()]*\)", RegexOptions.CultureInvariant)]
+    private static partial Regex NameOf();
 }

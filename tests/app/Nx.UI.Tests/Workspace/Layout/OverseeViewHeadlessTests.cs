@@ -20,6 +20,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.Shell.Platform;
 using Nx.Shell.Services.Rooms;
 using Nx.Socket.Chat.Abstractions;
@@ -44,7 +45,7 @@ namespace Nx.UI.Tests.Workspace.Layout;
 [Collection("Headless")]
 public sealed class OverseeViewHeadlessTests
 {
-    private const string Permission = OverseeViewModel.Permission;
+    private const string Permission = PermissionNames.ComplianceOverseeRead;
 
     [Theory]
     [InlineData(true)]

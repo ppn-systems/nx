@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
@@ -22,8 +23,6 @@ namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 /// <summary>Create Group dialog: a group with selected colleagues, an optional avatar and, with the right, open to all.</summary>
 public sealed partial class CreateGroupDialogViewModel : ObservableObject
 {
-    private const string CreatePublicPermission = "chat.channel.create_public";
-
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Func<Guid> _selfMemberId;
@@ -157,7 +156,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         this.Name = string.Empty;
         this.Topic = string.Empty;
         this.IsPublic = false;
-        this.CanCreatePublic = _session.Account.EffectivePermissions.Contains(CreatePublicPermission);
+        this.CanCreatePublic = _session.Account.EffectivePermissions.Contains(PermissionNames.ChatChannelCreatePublic);
         this.AvatarBytes = null;
         _avatarFile = null;
         this.Search.Close();

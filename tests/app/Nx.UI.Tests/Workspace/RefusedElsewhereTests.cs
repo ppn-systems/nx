@@ -12,6 +12,7 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
@@ -93,7 +94,7 @@ public sealed class RefusedElsewhereTests
         _ = session.MessageActions.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(_ => Answer());
         _ = session.MessageActions.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(_ => Answer());
         _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(Contacts()));
-        ServerAccountDescriptor account = session.Account with { EffectivePermissions = new HashSet<string> { OverseeViewModel.Permission } };
+        ServerAccountDescriptor account = session.Account with { EffectivePermissions = new HashSet<string> { PermissionNames.ComplianceOverseeRead } };
         _ = session.Account.Returns(account);
         bool listed = false;
         _ = session.Oversee.ListRoomsAsync(default, default, default).ReturnsForAnyArgs(async call =>

@@ -56,7 +56,7 @@ description: >-
 |:--|:--|
 | New `AuditAction` | `Audit_Name_<N>` and `Audit_Sentence_<N>` in both resx files, and a row in the table of `AuditText` (its place in the filter, its mark, whether it has a sentence without a name, which then needs `Audit_SentenceUnnamed_<N>`) |
 | New permission node | a row in `PermissionCatalog`, `Perm_Name_*` and `Perm_Text_*` (and `Perm_Risk_*` when it needs care) in both resx files; a test compares the catalog with the server's |
-| New permission node the portal gates on | `AdminPermissions` as well |
+| New permission node the portal gates on | `AdminPermissions` as well; every node is taken from `PermissionNames` of the contracts, never written as text |
 | New platform | a row in `ChannelPresentationTable` with its text keys |
 | Portal served from a new origin | the Host's `NX_WS_ALLOWED_ORIGINS` (exact origins, no wildcard), and the CORS policy of an R2 bucket |
 

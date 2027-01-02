@@ -5,16 +5,31 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Nx.Contracts.Omnichannel;
 using Xunit;
 
 namespace Nx.Architecture.Tests.Omnichannel;
 
 /// <summary>
 /// Keeps the contracts platform neutral (D15): no identifier under <c>contracts/</c> names a platform, outside
-/// <c>ChannelKind</c> and the capability table. Comments and texts may name one.
+/// <c>ChannelKind</c> and the capability table. Comments and texts may name one. The platforms are the first word of each
+/// member of <c>ChannelKind</c> and the name of each connector satellite.
 /// </summary>
 public sealed partial class ContractNeutralityGuardTests
 {
+    private const string Connector = "Nx.Connector.";
+
+    // "ZaloPersonal" gives Zalo. A connector may go by the product's name, as Messenger does for a Facebook Page.
+    private static readonly string[] s_platforms =
+    [
+        .. Enum.GetNames<ChannelKind>()
+            .Select(static member => FirstWord().Match(member).Value)
+            .Concat(RepositoryLayout.Projects
+                .Where(static project => project.ProjectName.StartsWith(Connector, StringComparison.Ordinal))
+                .Select(static project => project.ProjectName[Connector.Length..]))
+            .Distinct(StringComparer.OrdinalIgnoreCase),
+    ];
+
     [Fact]
     public void ContractIdentifiers_NameNoPlatform()
     {
@@ -43,7 +58,7 @@ public sealed partial class ContractNeutralityGuardTests
     private static IEnumerable<string> PlatformIdentifiers(string source)
         => TokenPattern().Matches(source)
             .Select(static m => m.Groups["identifier"].Value)
-            .Where(static identifier => identifier.Length > 0 && PlatformName().IsMatch(identifier));
+            .Where(static identifier => s_platforms.Any(platform => identifier.Contains(platform, StringComparison.OrdinalIgnoreCase)));
 
     // Comments, texts and a member of ChannelKind are consumed whole, so that only what is left counts as an identifier.
     [GeneratedRegex(
@@ -52,6 +67,6 @@ public sealed partial class ContractNeutralityGuardTests
         matchTimeoutMilliseconds: 1000)]
     private static partial Regex TokenPattern();
 
-    [GeneratedRegex("Zalo|Facebook|Messenger", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex PlatformName();
+    [GeneratedRegex("^[A-Z][a-z0-9]*", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex FirstWord();
 }

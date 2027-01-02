@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Identity.Roles;
 
 namespace Nx.Web.ViewModels.Screens.Access;
 
@@ -25,54 +26,54 @@ public static class PermissionCatalog
     public const int AdminPriority = 200;
 
     /// <summary>The basic right to use the app; almost every chat request asks for it.</summary>
-    public const string UseApp = "session.manage_own";
+    public const string UseApp = PermissionNames.SessionManageOwn;
 
     /// <summary>Every known node, in the order it is listed.</summary>
     public static IReadOnlyList<PermissionInfo> All { get; } =
     [
-        new("session.manage_own", "account"),
-        new("profile.password.change_own", "account"),
-        new("organization.member.read", "people"),
-        new("organization.member.create", "people", NeedsAdminRank: true),
-        new("organization.member.update", "people", Sensitive: true, NeedsAdminRank: true),
-        new("organization.member.disable", "people", Sensitive: true, NeedsAdminRank: true),
-        new("organization.unit.manage", "people"),
-        new("staff.record.read", "people", Sensitive: true, ExplicitOnly: true),
-        new("staff.record.manage", "people", Sensitive: true, ExplicitOnly: true),
-        new("staff.record.reveal", "people", Sensitive: true, ExplicitOnly: true),
-        new("organization.role.read", "roles"),
-        new("organization.role.manage", "roles", Sensitive: true, NeedsAdminRank: true),
-        new("organization.role.assign", "roles", Sensitive: true, NeedsAdminRank: true),
-        new("organization.session.revoke_any", "organization", Sensitive: true),
-        new("organization.settings.manage", "organization"),
-        new("chat.room.administer", "organization", Sensitive: true, ExplicitOnly: true),
-        new("organization.announcement.manage", "organization"),
-        new("chat.direct.open", "rooms"),
-        new("chat.channel.join_public", "rooms"),
-        new("chat.channel.create_public", "rooms"),
-        new("chat.channel.create_private", "rooms"),
-        new("chat.room.manage_members", "rooms"),
-        new("chat.message.post", "messages"),
-        new("chat.message.edit_own", "messages"),
-        new("chat.message.delete_own", "messages"),
-        new("chat.message.delete_any", "messages", Sensitive: true),
-        new("chat.message.pin", "messages"),
-        new("chat.mention.all", "messages"),
-        new("omnichannel.conversation.read", "omnichannel", Sensitive: true),
-        new("omnichannel.conversation.handle", "omnichannel"),
-        new("omnichannel.pipeline.own", "omnichannel"),
-        new("omnichannel.conversation.assign", "omnichannel", Sensitive: true),
-        new("omnichannel.note.write", "omnichannel"),
-        new("omnichannel.quick_reply.manage", "omnichannel"),
-        new("omnichannel.channel_account.manage", "omnichannel", Sensitive: true),
-        new("omnichannel.friend_request.send", "omnichannel", Sensitive: true, ExplicitOnly: true),
-        new("omnichannel.report.read", "omnichannel", Sensitive: true),
-        new("compliance.oversee.read", "compliance", Sensitive: true, ExplicitOnly: true),
-        new("compliance.audit.read", "compliance", Sensitive: true),
-        new("compliance.export", "compliance", Sensitive: true),
-        new("compliance.file.read", "compliance", Sensitive: true, ExplicitOnly: true),
-        new("compliance.file.delete", "compliance", Sensitive: true, ExplicitOnly: true),
-        new("compliance.erase", "compliance", Sensitive: true, ExplicitOnly: true, NeedsAdminRank: true),
+        new(PermissionNames.SessionManageOwn, "account"),
+        new(PermissionNames.PasswordChangeOwn, "account"),
+        new(PermissionNames.OrganizationMemberRead, "people"),
+        new(PermissionNames.OrganizationMemberCreate, "people", NeedsAdminRank: true),
+        new(PermissionNames.OrganizationMemberUpdate, "people", Sensitive: true, NeedsAdminRank: true),
+        new(PermissionNames.OrganizationMemberDisable, "people", Sensitive: true, NeedsAdminRank: true),
+        new(PermissionNames.OrganizationUnitManage, "people"),
+        new(PermissionNames.StaffRecordRead, "people", Sensitive: true, ExplicitOnly: true),
+        new(PermissionNames.StaffRecordManage, "people", Sensitive: true, ExplicitOnly: true),
+        new(PermissionNames.StaffRecordReveal, "people", Sensitive: true, ExplicitOnly: true),
+        new(PermissionNames.OrganizationRoleRead, "roles"),
+        new(PermissionNames.OrganizationRoleManage, "roles", Sensitive: true, NeedsAdminRank: true),
+        new(PermissionNames.OrganizationRoleAssign, "roles", Sensitive: true, NeedsAdminRank: true),
+        new(PermissionNames.OrganizationSessionRevokeAny, "organization", Sensitive: true),
+        new(PermissionNames.OrganizationSettingsManage, "organization"),
+        new(PermissionNames.ChatRoomAdminister, "organization", Sensitive: true, ExplicitOnly: true),
+        new(PermissionNames.OrganizationAnnouncementManage, "organization"),
+        new(PermissionNames.ChatDirectOpen, "rooms"),
+        new(PermissionNames.ChatChannelJoinPublic, "rooms"),
+        new(PermissionNames.ChatChannelCreatePublic, "rooms"),
+        new(PermissionNames.ChatChannelCreatePrivate, "rooms"),
+        new(PermissionNames.ChatRoomManageMembers, "rooms"),
+        new(PermissionNames.ChatMessagePost, "messages"),
+        new(PermissionNames.ChatMessageEditOwn, "messages"),
+        new(PermissionNames.ChatMessageDeleteOwn, "messages"),
+        new(PermissionNames.ChatMessageDeleteAny, "messages", Sensitive: true),
+        new(PermissionNames.ChatMessagePin, "messages"),
+        new(PermissionNames.ChatMentionAll, "messages"),
+        new(PermissionNames.OmnichannelConversationRead, "omnichannel", Sensitive: true),
+        new(PermissionNames.OmnichannelConversationHandle, "omnichannel"),
+        new(PermissionNames.OmnichannelPipelineOwn, "omnichannel"),
+        new(PermissionNames.OmnichannelConversationAssign, "omnichannel", Sensitive: true),
+        new(PermissionNames.OmnichannelNoteWrite, "omnichannel"),
+        new(PermissionNames.OmnichannelQuickReplyManage, "omnichannel"),
+        new(PermissionNames.OmnichannelChannelAccountManage, "omnichannel", Sensitive: true),
+        new(PermissionNames.OmnichannelFriendRequestSend, "omnichannel", Sensitive: true, ExplicitOnly: true),
+        new(PermissionNames.OmnichannelReportRead, "omnichannel", Sensitive: true),
+        new(PermissionNames.ComplianceOverseeRead, "compliance", Sensitive: true, ExplicitOnly: true),
+        new(PermissionNames.ComplianceAuditRead, "compliance", Sensitive: true),
+        new(PermissionNames.ComplianceExport, "compliance", Sensitive: true),
+        new(PermissionNames.ComplianceFileRead, "compliance", Sensitive: true, ExplicitOnly: true),
+        new(PermissionNames.ComplianceFileDelete, "compliance", Sensitive: true, ExplicitOnly: true),
+        new(PermissionNames.ComplianceErase, "compliance", Sensitive: true, ExplicitOnly: true, NeedsAdminRank: true),
     ];
 
     /// <summary>The headings in the order they are listed.</summary>

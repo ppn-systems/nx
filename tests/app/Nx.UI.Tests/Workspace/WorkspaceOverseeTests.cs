@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
@@ -103,7 +104,7 @@ public sealed class WorkspaceOverseeTests
 
     private static async Task WithListAsync(Func<EmptyListSession, WorkspaceViewModel, Task> body, bool compact = false)
     {
-        EmptyListSession list = new(OverseeViewModel.Permission);
+        EmptyListSession list = new(PermissionNames.ComplianceOverseeRead);
         list.Served(s_own, s_other);
         Pages(list, Guid.Empty, true, s_seen, s_gone);
         WorkspaceViewModel ws = list.Create();
@@ -407,7 +408,7 @@ public sealed class WorkspaceOverseeTests
     [Fact]
     public async Task EntryLabel_FollowsTheLanguage()
     {
-        EmptyListSession list = new(OverseeViewModel.Permission);
+        EmptyListSession list = new(PermissionNames.ComplianceOverseeRead);
         LocalizationService loc = new() { Locale = AppLocale.Vietnamese };
         WorkspaceViewModel ws = list.Create(loc);
         await using (ws.ConfigureAwait(true))

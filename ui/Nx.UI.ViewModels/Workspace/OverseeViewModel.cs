@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
@@ -22,9 +23,6 @@ namespace Nx.UI.ViewModels.Workspace;
 /// </summary>
 public sealed partial class OverseeViewModel : ObservableObject
 {
-    /// <summary>Explicit-only permission that gates the oversee entry.</summary>
-    public const string Permission = "compliance.oversee.read";
-
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Action<IReadOnlyList<ConversationRoomItem>> _apply;
@@ -56,7 +54,7 @@ public sealed partial class OverseeViewModel : ObservableObject
     public event Action? Listed;
 
     /// <summary>True when the signed-in account holds the oversee permission.</summary>
-    public bool IsAvailable => _session.Account.EffectivePermissions.Contains(Permission);
+    public bool IsAvailable => _session.Account.EffectivePermissions.Contains(PermissionNames.ComplianceOverseeRead);
 
     /// <summary>Rooms returned by the last audited listing (in memory only).</summary>
     public IReadOnlyList<ConversationRoomItem> Rooms { get; private set; } = [];

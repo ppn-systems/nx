@@ -3,8 +3,8 @@
 
 using System;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Nx.Contracts.Identity.Roles;
 using Nx.UI.Core.Text.Search;
-using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
 namespace Nx.UI.ViewModels.Workspace;
 
@@ -49,7 +49,7 @@ public sealed partial class WorkspaceViewModel
         this.CanManageOrganizationProfile = _session.OrganizationProfile.CanManageOrganizationProfile;
 
         // The permissions arrive with the sign-in, which raises the same event.
-        this.CanBrowseGroups = this.Account.EffectivePermissions.Contains(BrowseGroupsDialogViewModel.Permission);
+        this.CanBrowseGroups = this.Account.EffectivePermissions.Contains(PermissionNames.ChatChannelJoinPublic);
         this.Oversee.RightsChanged();
         Guid logo = this.Account.OrganizationLogoObjectId;
         this.HasOrganizationLogo = logo != Guid.Empty;

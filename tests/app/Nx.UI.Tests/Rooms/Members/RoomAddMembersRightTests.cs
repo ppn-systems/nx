@@ -14,6 +14,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
@@ -105,7 +106,7 @@ public sealed class RoomAddMembersRightTests
     public async Task AnOverseenRoom_OffersNothing_EvenToAnOwner()
     {
         ConversationRoomItem owned = EmptyListSession.Chat("Phòng 1", 1) with { Kind = ConversationKind.PrivateChannel, MyRole = RoomMemberRole.Owner };
-        EmptyListSession list = new("chat.room.manage_members", OverseeViewModel.Permission);
+        EmptyListSession list = new("chat.room.manage_members", PermissionNames.ComplianceOverseeRead);
         list.Served(owned with { IsOverseeReadOnly = true });
         WorkspaceViewModel vm = list.Create();
         await using (vm.ConfigureAwait(true))

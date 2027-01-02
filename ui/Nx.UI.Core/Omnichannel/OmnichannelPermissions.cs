@@ -3,35 +3,36 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.Contracts.Identity.Roles;
 
 namespace Nx.UI.Core.Omnichannel;
 
 /// <summary>
-/// Omnichannel permission node names. Duplicated from <c>server/Nx.Domain/Identity/Roles/Permissions.cs</c>
-/// (lines 90-102): the client cannot reference <c>server/</c>.
+/// The omnichannel permission nodes the client asks about, by what each lets a member do. The names are those of
+/// <see cref="PermissionNames"/>.
 /// </summary>
 public static class OmnichannelPermissions
 {
     /// <summary>View conversations, tags and quick replies.</summary>
-    public const string Read = "omnichannel.conversation.read";
+    public const string Read = PermissionNames.OmnichannelConversationRead;
 
     /// <summary>Handle conversations: tag them, edit contacts, write personal quick replies.</summary>
-    public const string Handle = "omnichannel.conversation.handle";
+    public const string Handle = PermissionNames.OmnichannelConversationHandle;
 
     /// <summary>Manage the tag catalog.</summary>
-    public const string Assign = "omnichannel.conversation.assign";
+    public const string Assign = PermissionNames.OmnichannelConversationAssign;
 
     /// <summary>Make and change pipelines of one's own.</summary>
-    public const string OwnPipeline = "omnichannel.pipeline.own";
+    public const string OwnPipeline = PermissionNames.OmnichannelPipelineOwn;
 
     /// <summary>Manage organization-shared quick replies.</summary>
-    public const string QuickReplyManage = "omnichannel.quick_reply.manage";
+    public const string QuickReplyManage = PermissionNames.OmnichannelQuickReplyManage;
 
     /// <summary>
-    /// Look up users by phone and send or withdraw friend requests. Duplicated from
-    /// <c>server/Nx.Domain/Identity/Roles/Permissions.cs</c>; explicit-only on the server (never implied by a wildcard).
+    /// Look up users by phone and send or withdraw friend requests; explicit-only on the server (never implied by a
+    /// wildcard).
     /// </summary>
-    public const string FriendRequestSend = "omnichannel.friend_request.send";
+    public const string FriendRequestSend = PermissionNames.OmnichannelFriendRequestSend;
 }
 
 /// <summary>

@@ -34,6 +34,7 @@ The build is the judge: `TreatWarningsAsErrors`, code style and analyzers all ru
 ## Names
 
 - A type name never starts with `Nx`, never contains `Nalix` or `Avalonia`, and spells `UI` in capitals. `Nx.*` is for namespaces and assemblies.
+- A permission node is named through `PermissionNames` (`contracts/Nx.Contracts.Identity`) and never written as text elsewhere (`PermissionNameGuardTests`).
 - The word Organization is never shortened: identifiers, files, SQL objects, resource keys, environment variables, comments, docs (`NamingTests`).
 - Server interfaces live in `server/Nx.Abstractions`; client interfaces live in a `*.Abstractions` namespace and have no default members.
 

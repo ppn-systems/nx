@@ -32,7 +32,7 @@ A service takes its caller check from `server/Nx.Application/Access/CallerAccess
 
 Adding a permission node touches:
 
-1. `server/Nx.Domain/Identity/Roles/Permissions.cs`: the constant and the set of all nodes in the same file.
+1. `contracts/Nx.Contracts.Identity/Roles/PermissionNames.cs`: the name, the one place production code writes a node as text (`PermissionNameGuardTests`); its value never changes, since stored roles hold it. `PermissionNamesTests` lists every one. Then `server/Nx.Domain/Identity/Roles/Permissions.cs`: a member that takes the value, and its entry in the set of all nodes.
 2. `SystemRoleCatalog`: which system roles get it. Only system roles are re-synced; custom roles are never touched.
 3. `wasm/Nx.Web.ViewModels/Session/AdminPermissions.cs`, when the portal shows or hides something by it.
 4. `wasm/Nx.Web.ViewModels/Screens/Access/PermissionCatalog.cs` and its `Perm_*` texts in both portal resx files, for every new node (`PermissionCatalogTests`).

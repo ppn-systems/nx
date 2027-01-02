@@ -23,9 +23,6 @@ namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 /// </summary>
 public sealed partial class BrowseGroupsDialogViewModel : ObservableObject
 {
-    /// <summary>The permission node the dialog and its entry points ask for.</summary>
-    internal const string Permission = "chat.channel.join_public";
-
     /// <summary>Longest text one search can carry.</summary>
     public const int MaxQueryLength = ComposerLimits.RoomName;
 

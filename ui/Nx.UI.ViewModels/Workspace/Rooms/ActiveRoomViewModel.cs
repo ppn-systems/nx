@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform;
@@ -320,8 +321,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.QuickLabels.Rebuild(room);
     }
 
-    private const string ManageMembersPermission = "chat.room.manage_members";
-
     // The room CanAddMembers was last computed for.
     private Guid _addRightRoomId;
 
@@ -339,7 +338,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             IsOverseeReadOnly: false,
         }
             && ((room.MyRole is RoomMemberRole.Owner or RoomMemberRole.Moderator
-                    && _session.Account.EffectivePermissions.Contains(ManageMembersPermission))
+                    && _session.Account.EffectivePermissions.Contains(PermissionNames.ChatRoomManageMembers))
                 || (room.Kind == ConversationKind.PublicChannel && _session.Account.IsOrganizationAdmin));
 
     // True when the answer changed for the room that was already shown.

@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Frozen;
+using Nx.Contracts.Identity.Roles;
 
 namespace Nx.Domain.Identity.Roles;
 
@@ -14,144 +15,134 @@ public static class Permissions
     /// <summary>Wildcard granting all non-sensitive permissions.</summary>
     public const string WildcardAll = "*";
 
-    /// <summary>Manage and sign out the caller's own device sessions.</summary>
-    public const string SessionManageOwn = "session.manage_own";
+    /// <inheritdoc cref="PermissionNames.SessionManageOwn"/>
+    public const string SessionManageOwn = PermissionNames.SessionManageOwn;
 
-    /// <summary>Change the caller's own password.</summary>
-    public const string PasswordChangeOwn = "profile.password.change_own";
+    /// <inheritdoc cref="PermissionNames.PasswordChangeOwn"/>
+    public const string PasswordChangeOwn = PermissionNames.PasswordChangeOwn;
 
-    /// <summary>Read organization member directory.</summary>
-    public const string OrganizationMemberRead = "organization.member.read";
+    /// <inheritdoc cref="PermissionNames.OrganizationMemberRead"/>
+    public const string OrganizationMemberRead = PermissionNames.OrganizationMemberRead;
 
-    /// <summary>Pre-provision new member accounts in the organization.</summary>
-    public const string OrganizationMemberCreate = "organization.member.create";
+    /// <inheritdoc cref="PermissionNames.OrganizationMemberCreate"/>
+    public const string OrganizationMemberCreate = PermissionNames.OrganizationMemberCreate;
 
-    /// <summary>Update member profile or status in the organization.</summary>
-    public const string OrganizationMemberUpdate = "organization.member.update";
+    /// <inheritdoc cref="PermissionNames.OrganizationMemberUpdate"/>
+    public const string OrganizationMemberUpdate = PermissionNames.OrganizationMemberUpdate;
 
-    /// <summary>Disable or suspend member accounts in the organization.</summary>
-    public const string OrganizationMemberDisable = "organization.member.disable";
+    /// <inheritdoc cref="PermissionNames.OrganizationMemberDisable"/>
+    public const string OrganizationMemberDisable = PermissionNames.OrganizationMemberDisable;
 
-    /// <summary>Read organization RBAC role definitions.</summary>
-    public const string OrganizationRoleRead = "organization.role.read";
+    /// <inheritdoc cref="PermissionNames.OrganizationRoleRead"/>
+    public const string OrganizationRoleRead = PermissionNames.OrganizationRoleRead;
 
-    /// <summary>Create, update, and delete custom organization RBAC roles.</summary>
-    public const string OrganizationRoleManage = "organization.role.manage";
+    /// <inheritdoc cref="PermissionNames.OrganizationRoleManage"/>
+    public const string OrganizationRoleManage = PermissionNames.OrganizationRoleManage;
 
-    /// <summary>Manage organization units (class, campus, team) and their assigned members; never implied by <c>organization.member.update</c>.</summary>
-    public const string OrganizationUnitManage = "organization.unit.manage";
+    /// <inheritdoc cref="PermissionNames.OrganizationUnitManage"/>
+    public const string OrganizationUnitManage = PermissionNames.OrganizationUnitManage;
 
-    /// <summary>Assign or remove RBAC roles on members.</summary>
-    public const string OrganizationRoleAssign = "organization.role.assign";
+    /// <inheritdoc cref="PermissionNames.OrganizationRoleAssign"/>
+    public const string OrganizationRoleAssign = PermissionNames.OrganizationRoleAssign;
 
-    /// <summary>Revoke any member's device sessions in the organization.</summary>
-    public const string OrganizationSessionRevokeAny = "organization.session.revoke_any";
+    /// <inheritdoc cref="PermissionNames.OrganizationSessionRevokeAny"/>
+    public const string OrganizationSessionRevokeAny = PermissionNames.OrganizationSessionRevokeAny;
 
-    /// <summary>Manage organization-wide configuration and authentication settings.</summary>
-    public const string OrganizationSettingsManage = "organization.settings.manage";
+    /// <inheritdoc cref="PermissionNames.OrganizationSettingsManage"/>
+    public const string OrganizationSettingsManage = PermissionNames.OrganizationSettingsManage;
 
-    /// <summary>Write, correct, end and withdraw announcements to everybody in the organization.</summary>
-    public const string OrganizationAnnouncementManage = "organization.announcement.manage";
+    /// <inheritdoc cref="PermissionNames.OrganizationAnnouncementManage"/>
+    public const string OrganizationAnnouncementManage = PermissionNames.OrganizationAnnouncementManage;
 
-    /// <summary>Open 1-1 direct rooms inside the organization.</summary>
-    public const string ChatDirectOpen = "chat.direct.open";
+    /// <inheritdoc cref="PermissionNames.ChatDirectOpen"/>
+    public const string ChatDirectOpen = PermissionNames.ChatDirectOpen;
 
-    /// <summary>Join public organization channels.</summary>
-    public const string ChatChannelJoinPublic = "chat.channel.join_public";
+    /// <inheritdoc cref="PermissionNames.ChatChannelJoinPublic"/>
+    public const string ChatChannelJoinPublic = PermissionNames.ChatChannelJoinPublic;
 
-    /// <summary>Create public organization channels.</summary>
-    public const string ChatChannelCreatePublic = "chat.channel.create_public";
+    /// <inheritdoc cref="PermissionNames.ChatChannelCreatePublic"/>
+    public const string ChatChannelCreatePublic = PermissionNames.ChatChannelCreatePublic;
 
-    /// <summary>Create private invite-only channels.</summary>
-    public const string ChatChannelCreatePrivate = "chat.channel.create_private";
+    /// <inheritdoc cref="PermissionNames.ChatChannelCreatePrivate"/>
+    public const string ChatChannelCreatePrivate = PermissionNames.ChatChannelCreatePrivate;
 
-    /// <summary>Post messages or reactions inside rooms where the member participates.</summary>
-    public const string ChatMessagePost = "chat.message.post";
+    /// <inheritdoc cref="PermissionNames.ChatMessagePost"/>
+    public const string ChatMessagePost = PermissionNames.ChatMessagePost;
 
-    /// <summary>Edit the caller's own messages.</summary>
-    public const string ChatMessageEditOwn = "chat.message.edit_own";
+    /// <inheritdoc cref="PermissionNames.ChatMessageEditOwn"/>
+    public const string ChatMessageEditOwn = PermissionNames.ChatMessageEditOwn;
 
-    /// <summary>Recall or delete the caller's own messages.</summary>
-    public const string ChatMessageDeleteOwn = "chat.message.delete_own";
+    /// <inheritdoc cref="PermissionNames.ChatMessageDeleteOwn"/>
+    public const string ChatMessageDeleteOwn = PermissionNames.ChatMessageDeleteOwn;
 
-    /// <summary>Delete or moderate any message in a moderated room.</summary>
-    public const string ChatMessageDeleteAny = "chat.message.delete_any";
+    /// <inheritdoc cref="PermissionNames.ChatMessageDeleteAny"/>
+    public const string ChatMessageDeleteAny = PermissionNames.ChatMessageDeleteAny;
 
-    /// <summary>Pin or unpin messages in a room.</summary>
-    public const string ChatMessagePin = "chat.message.pin";
+    /// <inheritdoc cref="PermissionNames.ChatMessagePin"/>
+    public const string ChatMessagePin = PermissionNames.ChatMessagePin;
 
-    /// <summary>Use <c>@all</c> mentions in rooms.</summary>
-    public const string ChatMentionAll = "chat.mention.all";
+    /// <inheritdoc cref="PermissionNames.ChatMentionAll"/>
+    public const string ChatMentionAll = PermissionNames.ChatMentionAll;
 
-    /// <summary>Add or remove members in a channel.</summary>
-    public const string ChatRoomManageMembers = "chat.room.manage_members";
+    /// <inheritdoc cref="PermissionNames.ChatRoomManageMembers"/>
+    public const string ChatRoomManageMembers = PermissionNames.ChatRoomManageMembers;
 
-    /// <summary>
-    /// Administer the organization's channels without reading them: list them, change owners and members, close and
-    /// reopen. Never grants access to messages; never granted implicitly by wildcard.
-    /// </summary>
-    public const string ChatRoomAdminister = "chat.room.administer";
+    /// <inheritdoc cref="PermissionNames.ChatRoomAdminister"/>
+    public const string ChatRoomAdminister = PermissionNames.ChatRoomAdminister;
 
-    /// <summary>View omnichannel inbox conversations.</summary>
-    public const string OmnichannelConversationRead = "omnichannel.conversation.read";
+    /// <inheritdoc cref="PermissionNames.OmnichannelConversationRead"/>
+    public const string OmnichannelConversationRead = PermissionNames.OmnichannelConversationRead;
 
-    /// <summary>Reply to and handle assigned omnichannel conversations.</summary>
-    public const string OmnichannelConversationHandle = "omnichannel.conversation.handle";
+    /// <inheritdoc cref="PermissionNames.OmnichannelConversationHandle"/>
+    public const string OmnichannelConversationHandle = PermissionNames.OmnichannelConversationHandle;
 
-    /// <summary>Assign or reassign omnichannel conversations across agents.</summary>
-    public const string OmnichannelConversationAssign = "omnichannel.conversation.assign";
+    /// <inheritdoc cref="PermissionNames.OmnichannelConversationAssign"/>
+    public const string OmnichannelConversationAssign = PermissionNames.OmnichannelConversationAssign;
 
-    /// <summary>Make pipelines of one's own and change their steps; used together with <see cref="OmnichannelConversationHandle"/>.</summary>
-    public const string OmnichannelPipelineOwn = "omnichannel.pipeline.own";
+    /// <inheritdoc cref="PermissionNames.OmnichannelPipelineOwn"/>
+    public const string OmnichannelPipelineOwn = PermissionNames.OmnichannelPipelineOwn;
 
-    /// <summary>Write internal agent notes on omnichannel conversations.</summary>
-    public const string OmnichannelNoteWrite = "omnichannel.note.write";
+    /// <inheritdoc cref="PermissionNames.OmnichannelNoteWrite"/>
+    public const string OmnichannelNoteWrite = PermissionNames.OmnichannelNoteWrite;
 
-    /// <summary>Manage shared omnichannel quick-reply templates.</summary>
-    public const string OmnichannelQuickReplyManage = "omnichannel.quick_reply.manage";
+    /// <inheritdoc cref="PermissionNames.OmnichannelQuickReplyManage"/>
+    public const string OmnichannelQuickReplyManage = PermissionNames.OmnichannelQuickReplyManage;
 
-    /// <summary>Connect or manage external Zalo and Facebook Messenger channel accounts.</summary>
-    public const string OmnichannelChannelAccountManage = "omnichannel.channel_account.manage";
+    /// <inheritdoc cref="PermissionNames.OmnichannelChannelAccountManage"/>
+    public const string OmnichannelChannelAccountManage = PermissionNames.OmnichannelChannelAccountManage;
 
-    /// <summary>Look up one Zalo user by phone and send a friend request from a channel account (never granted implicitly by wildcard).</summary>
-    public const string OmnichannelFriendRequestSend = "omnichannel.friend_request.send";
+    /// <inheritdoc cref="PermissionNames.OmnichannelFriendRequestSend"/>
+    public const string OmnichannelFriendRequestSend = PermissionNames.OmnichannelFriendRequestSend;
 
-    /// <summary>Read the customer-care figures: waits, replies and load per member.</summary>
-    public const string OmnichannelReportRead = "omnichannel.report.read";
+    /// <inheritdoc cref="PermissionNames.OmnichannelReportRead"/>
+    public const string OmnichannelReportRead = PermissionNames.OmnichannelReportRead;
 
-    /// <summary>Audited read-only oversee access (never granted implicitly by wildcard).</summary>
-    public const string ComplianceOverseeRead = "compliance.oversee.read";
+    /// <inheritdoc cref="PermissionNames.ComplianceOverseeRead"/>
+    public const string ComplianceOverseeRead = PermissionNames.ComplianceOverseeRead;
 
-    /// <summary>Read organization security audit logs.</summary>
-    public const string ComplianceAuditRead = "compliance.audit.read";
+    /// <inheritdoc cref="PermissionNames.ComplianceAuditRead"/>
+    public const string ComplianceAuditRead = PermissionNames.ComplianceAuditRead;
 
-    /// <summary>Export organization compliance archives.</summary>
-    public const string ComplianceExport = "compliance.export";
+    /// <inheritdoc cref="PermissionNames.ComplianceExport"/>
+    public const string ComplianceExport = PermissionNames.ComplianceExport;
 
-    /// <summary>Irreversibly erase a member's or customer contact's personal data (never granted implicitly by wildcard).</summary>
-    public const string ComplianceErase = "compliance.erase";
+    /// <inheritdoc cref="PermissionNames.ComplianceErase"/>
+    public const string ComplianceErase = PermissionNames.ComplianceErase;
 
-    /// <summary>Read staff records without their protected values (never granted implicitly by wildcard).</summary>
-    public const string StaffRecordRead = "staff.record.read";
+    /// <inheritdoc cref="PermissionNames.StaffRecordRead"/>
+    public const string StaffRecordRead = PermissionNames.StaffRecordRead;
 
-    /// <summary>Create, change and delete staff records; works only with <see cref="StaffRecordRead"/> (never granted implicitly).</summary>
-    public const string StaffRecordManage = "staff.record.manage";
+    /// <inheritdoc cref="PermissionNames.StaffRecordManage"/>
+    public const string StaffRecordManage = PermissionNames.StaffRecordManage;
 
-    /// <summary>Open the protected values of staff records; works only with <see cref="StaffRecordRead"/> (never granted implicitly).</summary>
-    public const string StaffRecordReveal = "staff.record.reveal";
+    /// <inheritdoc cref="PermissionNames.StaffRecordReveal"/>
+    public const string StaffRecordReveal = PermissionNames.StaffRecordReveal;
 
-    /// <summary>
-    /// See the list of every stored file in the file library and open those of public channels and of conversations with
-    /// customers, profile pictures and logos. Of a file of a private channel or of a 1-1 message only the sender, time, kind
-    /// and size show (never granted implicitly by wildcard or inheritance).
-    /// </summary>
-    public const string ComplianceFileRead = "compliance.file.read";
+    /// <inheritdoc cref="PermissionNames.ComplianceFileRead"/>
+    public const string ComplianceFileRead = PermissionNames.ComplianceFileRead;
 
-    /// <summary>
-    /// Delete files of messages in the file library, those that are not opened there included; works only with
-    /// <see cref="ComplianceFileRead"/> (never granted implicitly).
-    /// </summary>
-    public const string ComplianceFileDelete = "compliance.file.delete";
+    /// <inheritdoc cref="PermissionNames.ComplianceFileDelete"/>
+    public const string ComplianceFileDelete = PermissionNames.ComplianceFileDelete;
 
     private static readonly FrozenSet<string> s_allNodes = FrozenSet.ToFrozenSet(
         [

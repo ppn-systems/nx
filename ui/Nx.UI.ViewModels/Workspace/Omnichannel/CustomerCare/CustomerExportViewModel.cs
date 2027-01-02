@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Roles;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace.Abstractions;
@@ -20,8 +21,6 @@ namespace Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 /// </summary>
 public sealed partial class CustomerExportViewModel : ObservableObject, IDisposable
 {
-    private const string Permission = "compliance.export";
-
     private readonly IWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly Func<ConversationRoomItem?> _activeRoom;
@@ -46,7 +45,7 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
 
     /// <summary>Gets a value indicating whether the open conversation offers the export to this member.</summary>
     public bool CanOffer
-        => _session.Account.EffectivePermissions.Contains(Permission)
+        => _session.Account.EffectivePermissions.Contains(PermissionNames.ComplianceExport)
             && this.CustomerOfActiveRoom() != Guid.Empty;
 
     /// <summary>Gets a value indicating whether this customer's request is on its way.</summary>
