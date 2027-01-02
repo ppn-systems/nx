@@ -42,7 +42,8 @@
     function fail() {
         painting = false;
         var boot = document.getElementById('boot');
-        if (!boot || !text) { return; }
+        // The app's own splash (Splash.razor) has the same id: it says how the server is reached and is left alone.
+        if (!boot || !text || boot.classList.contains('boot-blazor')) { return; }
         boot.classList.add('boot-failed');
         root.classList.add('boot-visible');
         var label = document.getElementById('boot-text');
@@ -105,17 +106,23 @@
         registerWorker();
     }
 
+    // A runtime that does not start: Blazor.start() never answers then, and Blazor throws this where nobody catches it.
+    // Any other error nobody caught says nothing about the start, and a good one must never show the failure.
+    function platformFailed(reason) {
+        if (String((reason && reason.message) || reason).indexOf('Failed to start platform') >= 0) { fail(); }
+    }
+
     // A script that cannot be fetched says so on its own element only: caught on the way down. Without one of them the app
-    // is not started at all. A runtime that fails to start throws what nobody catches, and Blazor.start() never answers.
+    // is not started at all.
     window.addEventListener('error', function (event) {
         if (event.target && event.target.tagName === 'SCRIPT') {
             broken = true;
             fail();
         } else if (event.target === window) {
-            fail();
+            platformFailed(event.error || event.message);
         }
     }, true);
-    window.addEventListener('unhandledrejection', fail);
+    window.addEventListener('unhandledrejection', function (event) { platformFailed(event.reason); });
     document.addEventListener('DOMContentLoaded', start);
 
     // Program.cs calls this when the start throws after Blazor has begun it.

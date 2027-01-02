@@ -35,7 +35,15 @@
     if (!window.nxBoot) {
         var boot = document.getElementById('boot');
         var retry = document.getElementById('boot-retry');
-        if (boot && retry) {
+        var label = document.getElementById('boot-text');
+        if (boot && retry && label) {
+            // boot.js is not there to choose the words: the same choice as its own.
+            var stored = null;
+            try { stored = window.localStorage.getItem('nx.admin.lang'); } catch (e) { /* storage blocked */ }
+            var vietnamese = stored ? stored === 'vi' : (navigator.language || '').toLowerCase().indexOf('vi') === 0;
+            document.documentElement.lang = vietnamese ? 'vi' : 'en';
+            label.textContent = vietnamese ? 'Không tải được ứng dụng' : 'Could not load the app';
+            retry.textContent = vietnamese ? 'Tải lại' : 'Reload';
             boot.classList.add('boot-failed');
             document.documentElement.classList.add('boot-visible');
             retry.hidden = false;
