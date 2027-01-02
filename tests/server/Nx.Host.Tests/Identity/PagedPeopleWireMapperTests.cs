@@ -2,14 +2,14 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.Abstractions.Identity.StaffRecords;
+using Nx.Abstractions.Identity.People;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.People;
+using Nx.Contracts.Identity.People.C2S;
+using Nx.Contracts.Identity.People.S2C;
 using Nx.Contracts.Identity.StaffRecords;
-using Nx.Contracts.Identity.StaffRecords.C2S;
-using Nx.Contracts.Identity.StaffRecords.S2C;
 using Nx.Domain.Common;
-using Nx.Domain.Identity.StaffRecords;
+using Nx.Domain.Identity.People;
 using Nx.Handlers.Internal;
 using Xunit;
 

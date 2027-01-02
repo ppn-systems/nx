@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Globalization;
 using Npgsql;
 
 namespace Nx.Host.Configuration;
@@ -23,19 +22,7 @@ internal static class ResumeAdmissionSizing
 
     /// <summary>Empty means derived; otherwise an integer 1..256. Errors name the variable only, never the value.</summary>
     internal static int? ParseOverride(string? raw)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return null;
-        }
-
-        if (!int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) || value < 1 || value > 256)
-        {
-            throw new InvalidOperationException($"{OverrideVariable} must be an integer from 1 to 256.");
-        }
-
-        return value;
-    }
+        => string.IsNullOrWhiteSpace(raw) ? null : HostEnvironmentReader.ReadInt(raw, OverrideVariable, 0, 1, 256);
 
     /// <summary>Reads <c>Maximum Pool Size</c> from the connection string (Npgsql default 100); never echoes the string.</summary>
     internal static int ResolvePoolMax(string? connectionString)

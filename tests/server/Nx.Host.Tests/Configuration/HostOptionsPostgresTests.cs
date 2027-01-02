@@ -1,6 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
 using Nx.Host.Configuration;
 using Nx.Infrastructure.Persistence;
 using Xunit;
@@ -28,14 +29,17 @@ public sealed class HostOptionsPostgresTests
     }
 
     [Theory]
-    [InlineData("abc")]
-    [InlineData("-1")]
-    [InlineData("5000")]
-    public void ParsePostgresDataSourceOptions_Invalid_KeepsDefault(string raw)
+    [InlineData("abc", null, "NX_POSTGRES_MAX_AUTO_PREPARE")]
+    [InlineData("-1", null, "NX_POSTGRES_MAX_AUTO_PREPARE")]
+    [InlineData("1025", null, "NX_POSTGRES_MAX_AUTO_PREPARE")]
+    [InlineData(null, "abc", "NX_POSTGRES_AUTO_PREPARE_MIN_USAGES")]
+    [InlineData(null, "1", "NX_POSTGRES_AUTO_PREPARE_MIN_USAGES")]
+    [InlineData(null, "1001", "NX_POSTGRES_AUTO_PREPARE_MIN_USAGES")]
+    public void ParsePostgresDataSourceOptions_Invalid_StopsTheStartNamingTheVariable(string? max, string? minUsages, string variable)
     {
-        PostgresDataSourceOptions options = HostOptions.ParsePostgresDataSourceOptions(raw, raw);
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+            () => HostOptions.ParsePostgresDataSourceOptions(max, minUsages));
 
-        Assert.Equal(64, options.MaxAutoPrepare);
-        Assert.Equal(5, options.AutoPrepareMinUsages);
+        Assert.Contains(variable, error.Message, StringComparison.Ordinal);
     }
 }

@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Globalization;
 using Nx.Domain.Retention;
 
 namespace Nx.Host.Configuration;
@@ -59,44 +58,16 @@ internal sealed class RetentionOptions
         string? purgeClearedHistory)
         => new()
         {
-            Enabled = ParseBool(enabled, EnabledVariable, true),
-            Interval = TimeSpan.FromMinutes(ParseInt(intervalMinutes, IntervalVariable, 60, 5, 1440)),
-            BatchSize = ParseInt(batchSize, BatchSizeVariable, 500, 50, 5000),
-            ExpiredMessageGrace = TimeSpan.FromMinutes(ParseInt(graceMinutes, GraceVariable, (int)RetentionPolicy.Defaults.ExpiredMessageGrace.TotalMinutes, 0, (int)RetentionPolicy.MaximumExpiredMessageGrace.TotalMinutes)),
-            SignInRecordRetention = TimeSpan.FromDays(ParseInt(signInDays, SignInDaysVariable, (int)RetentionPolicy.Defaults.SignInRecordRetention.TotalDays, (int)RetentionPolicy.MinimumLogRetention.TotalDays, (int)RetentionPolicy.MaximumLogRetention.TotalDays)),
-            AuditRetention = TimeSpan.FromDays(ParseInt(auditDays, AuditDaysVariable, (int)RetentionPolicy.Defaults.AuditRetention.TotalDays, (int)RetentionPolicy.MinimumLogRetention.TotalDays, (int)RetentionPolicy.MaximumLogRetention.TotalDays)),
-            PurgeClearedHistory = ParseBool(purgeClearedHistory, ClearedHistoryVariable, RetentionPolicy.Defaults.PurgeClearedHistory),
+            Enabled = HostEnvironmentReader.ReadBool(enabled, EnabledVariable, true),
+            Interval = TimeSpan.FromMinutes(HostEnvironmentReader.ReadInt(intervalMinutes, IntervalVariable, 60, 5, 1440)),
+            BatchSize = HostEnvironmentReader.ReadInt(batchSize, BatchSizeVariable, 500, 50, 5000),
+            ExpiredMessageGrace = TimeSpan.FromMinutes(HostEnvironmentReader.ReadInt(graceMinutes, GraceVariable, (int)RetentionPolicy.Defaults.ExpiredMessageGrace.TotalMinutes, 0, (int)RetentionPolicy.MaximumExpiredMessageGrace.TotalMinutes)),
+            SignInRecordRetention = TimeSpan.FromDays(HostEnvironmentReader.ReadInt(signInDays, SignInDaysVariable, (int)RetentionPolicy.Defaults.SignInRecordRetention.TotalDays, (int)RetentionPolicy.MinimumLogRetention.TotalDays, (int)RetentionPolicy.MaximumLogRetention.TotalDays)),
+            AuditRetention = TimeSpan.FromDays(HostEnvironmentReader.ReadInt(auditDays, AuditDaysVariable, (int)RetentionPolicy.Defaults.AuditRetention.TotalDays, (int)RetentionPolicy.MinimumLogRetention.TotalDays, (int)RetentionPolicy.MaximumLogRetention.TotalDays)),
+            PurgeClearedHistory = HostEnvironmentReader.ReadBool(purgeClearedHistory, ClearedHistoryVariable, RetentionPolicy.Defaults.PurgeClearedHistory),
         };
 
     /// <summary>The global policy these options describe.</summary>
     internal RetentionPolicy ToPolicy()
         => new(this.ExpiredMessageGrace, this.SignInRecordRetention, this.AuditRetention, this.PurgeClearedHistory);
-
-    private static bool ParseBool(string? raw, string variable, bool fallback)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return fallback;
-        }
-
-        return bool.TryParse(raw.Trim(), out bool value)
-            ? value
-            : throw new InvalidOperationException($"Invalid {variable}: must be true or false.");
-    }
-
-    private static int ParseInt(string? raw, string variable, int fallback, int min, int max)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return fallback;
-        }
-
-        if (!int.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) || value < min || value > max)
-        {
-            throw new InvalidOperationException(
-                $"Invalid {variable}: must be an integer from {min.ToString(CultureInfo.InvariantCulture)} to {max.ToString(CultureInfo.InvariantCulture)}.");
-        }
-
-        return value;
-    }
 }
