@@ -67,7 +67,6 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
     private static OmnichannelStores AllStores(InMemoryOmnichannelStore x)
         => new()
         {
-            Registry = x,
             Accounts = x,
             Commands = x,
             InboundEvents = x,

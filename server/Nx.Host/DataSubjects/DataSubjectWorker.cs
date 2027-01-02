@@ -7,7 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Identity.DataSubjects;
 using Nx.Domain.Identifiers;
 using Nx.Host.Configuration;
@@ -19,7 +19,7 @@ namespace Nx.Host.DataSubjects;
 /// <see cref="DataSubjectJobRunner"/>. A failing organization is logged by id and exception type only and never stops the loop.
 /// </summary>
 internal sealed class DataSubjectWorker(
-    IStorageObjectStore organizations,
+    IOrganizationDirectory organizations,
     DataSubjectJobRunner runner,
     DataSubjectOptions options,
     TimeProvider time,

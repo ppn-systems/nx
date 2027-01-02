@@ -19,7 +19,7 @@
     </Target>
 
     <Target Name="GenerateClientBrandSource"
-            Condition="'$(MSBuildProjectName)' == 'Nx.UI.Core'"
+            Condition="'$(MSBuildProjectName)' == 'Nx.Releases'"
             BeforeTargets="CoreCompile;GenerateMSBuildEditorConfigFileShouldRun">
         <PropertyGroup>
             <_ClientBrandGeneratedFile>$(IntermediateOutputPath)ClientBrand.g.cs</_ClientBrandGeneratedFile>
@@ -48,7 +48,7 @@
         <ItemGroup>
             <_ClientBrandLine Include="// Copyright (c) 2026 PPN Systems. All rights reserved." />
             <_ClientBrandLine Include="// Licensed under the Business Source License 1.1. See LICENSE in the repository root." />
-            <_ClientBrandLine Include="namespace Nx.UI.Core.Branding%3B" />
+            <_ClientBrandLine Include="namespace Nx.Releases.Branding%3B" />
             <_ClientBrandLine Include="internal static class ClientBrandValues" />
             <_ClientBrandLine Include="{" />
             <_ClientBrandLine Include="    internal const string Slug = &quot;$(_EscSlug)&quot;%3B" />

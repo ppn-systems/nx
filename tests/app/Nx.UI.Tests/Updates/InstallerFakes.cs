@@ -12,7 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Install.Abstractions;
 using Nx.Install.Domain;
-using Nx.UI.Core.Updates;
+using Nx.Releases;
 
 namespace Nx.UI.Tests.Updates;
 

@@ -12,6 +12,7 @@ using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Roles;
 
 namespace Nx.Infrastructure.Persistence.Identity.Sessions;

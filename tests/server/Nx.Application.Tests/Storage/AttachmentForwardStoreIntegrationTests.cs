@@ -4,7 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Retention;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Application.Tests.Retention;
@@ -130,7 +130,7 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
         (OrganizationId other, _, _, _, _) = await this.ArrangeAsync("stranger", 2).ConfigureAwait(true);
         await this.QueueAsync(organization, sourceId).ConfigureAwait(true);
 
-        IReadOnlyList<PendingObjectDeletion> due = await _store.ListObjectsPendingDeletionAsync(other, _db.Now, 10).ConfigureAwait(true);
+        IReadOnlyList<PendingObjectDeletion> due = await new PostgresStorageObjectDeletionQueue(_db.Runtime).ListObjectsPendingDeletionAsync(other, _db.Now, 10).ConfigureAwait(true);
 
         Assert.Empty(due);
     }
@@ -142,7 +142,7 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
         Assert.True(await _store.CloneCommittedObjectAsync(organization, new StorageObjectId(sourceId), StorageObjectId.NewVersion7(), destination, member, _db.Now).ConfigureAwait(true));
         await this.QueueAsync(organization, sourceId).ConfigureAwait(true);
 
-        IReadOnlyList<PendingObjectDeletion> due = await _store.ListObjectsPendingDeletionAsync(organization, _db.Now, 10).ConfigureAwait(true);
+        IReadOnlyList<PendingObjectDeletion> due = await new PostgresStorageObjectDeletionQueue(_db.Runtime).ListObjectsPendingDeletionAsync(organization, _db.Now, 10).ConfigureAwait(true);
 
         PendingObjectDeletion item = Assert.Single(due);
         Assert.True(item.BlobShared);
@@ -171,7 +171,7 @@ public sealed class AttachmentForwardStoreIntegrationTests : IAsyncLifetime
     private RetentionPurgeService Service()
         => new(
             new PostgresRetentionStore(_db.Runtime),
-            _store,
+            new PostgresStorageObjectDeletionQueue(_db.Runtime),
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _db.Time,

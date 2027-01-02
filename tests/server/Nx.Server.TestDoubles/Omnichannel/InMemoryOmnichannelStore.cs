@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
@@ -37,6 +38,7 @@ namespace Nx.Server.TestDoubles.Omnichannel;
 /// </summary>
 public sealed class InMemoryOmnichannelStore :
     IChannelRegistryStore,
+    IOrganizationDirectory,
     IChannelAccountStore,
     IEgressProxyStore,
     IAccessTokenAccountStore,

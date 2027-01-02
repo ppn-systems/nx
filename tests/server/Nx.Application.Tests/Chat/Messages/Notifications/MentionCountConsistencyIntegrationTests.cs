@@ -331,7 +331,7 @@ public sealed class MentionCountConsistencyIntegrationTests : IAsyncLifetime
     private RetentionPurgeService Service(bool clearedHistory = false)
         => new(
             new PostgresRetentionStore(_db.Runtime),
-            new PostgresStorageObjectStore(_db.Runtime),
+            new PostgresStorageObjectDeletionQueue(_db.Runtime),
             new FakeStoredObjectClient(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults with { PurgeClearedHistory = clearedHistory }),
             _db.Time,

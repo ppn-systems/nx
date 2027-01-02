@@ -4,8 +4,8 @@
 using System;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Realtime;
-using Nx.Abstractions.Storage;
 using Nx.Application.Chat;
 using Nx.Application.Chat.Board;
 using Nx.Application.Chat.Messages;

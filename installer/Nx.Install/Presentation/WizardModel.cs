@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Nx.Install.Abstractions;
 using Nx.Install.Application;
 using Nx.Install.Domain;
-using Nx.UI.Core.Updates;
+using Nx.Releases;
 
 namespace Nx.Install.Presentation;
 

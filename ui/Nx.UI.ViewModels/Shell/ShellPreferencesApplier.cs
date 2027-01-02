@@ -2,7 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.UI.Core.Branding;
+using Nx.Releases.Branding;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Workspace;
 using Nx.UI.ViewModels.Onboarding;

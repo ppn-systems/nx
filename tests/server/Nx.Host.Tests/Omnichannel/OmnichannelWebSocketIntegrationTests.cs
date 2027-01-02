@@ -64,6 +64,7 @@ using Nx.Host.Tests.Realtime;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Omnichannel;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
@@ -238,8 +239,8 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, Guid account) = await this.SeedAccountAsync("run-a").ConfigureAwait(true);
         using OmnichannelInboundWorker worker = new(
-            _stores!.Registry,
-            _stores.InboundEvents,
+            new PostgresOrganizationDirectory(_runtimeDataSource!),
+            _stores!.InboundEvents,
             _stores.InboundMessages,
             _stores.Media,
             _stores.Conversations,
@@ -457,8 +458,8 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
 
     private OmnichannelInboundWorker CreateWorker()
         => new(
-            _stores!.Registry,
-            _stores.InboundEvents,
+            new PostgresOrganizationDirectory(_runtimeDataSource!),
+            _stores!.InboundEvents,
             _stores.InboundMessages,
             _stores.Media,
             _stores.Conversations,
@@ -702,7 +703,6 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
     private OmnichannelStores AllStores(InMemoryOmnichannelStore x)
         => new()
         {
-            Registry = x,
             Accounts = x,
             Commands = x,
             InboundEvents = x,

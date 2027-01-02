@@ -11,7 +11,7 @@ using Nx.Infrastructure.Storage;
 
 namespace Nx.Host.Composition;
 
-/// <summary>Composes the storage ticket signer, stored-object client, storage service and object writer.</summary>
+/// <summary>Composes the storage ticket signer, stored-object client, storage service, staff file transfer and object writer.</summary>
 internal static class StorageComposition
 {
     private static readonly Action<ILogger, Exception?> s_storageVerificationOff = LoggerMessage.Define(
@@ -66,6 +66,9 @@ internal static class StorageComposition
                 storageInspector,
                 quota,
                 sidecarWriter);
+        Nx.Abstractions.Storage.IStaffFileTransfer staffFiles = storageSigner is null
+            ? new UnavailableStaffFileTransfer()
+            : new StaffFileTransfer(stores.StorageObjects, stores.Members, TimeProvider.System, storageInspector, quota, sidecarWriter);
         Nx.Abstractions.Storage.IStoredObjectWriter storageWriter = sidecarWriter is null
             ? new UnavailableStoredObjectWriter()
             : sidecarWriter;
@@ -75,6 +78,7 @@ internal static class StorageComposition
         {
             Inspector = storageInspector,
             Service = storageService,
+            StaffFiles = staffFiles,
             Usage = usage,
             Library = library,
             ForgetFigures = organizationId =>

@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Npgsql;
 using NpgsqlTypes;
 using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -20,7 +20,7 @@ using Nx.Infrastructure.Persistence.Chat;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
 using Nx.Infrastructure.Persistence.Identity.Audit;
 
-namespace Nx.Infrastructure.Persistence.OrganizationUnits;
+namespace Nx.Infrastructure.Persistence.Identity.Organizations;
 
 /// <summary>
 /// PostgreSQL implementation of <see cref="IOrganizationUnitStore"/>. Every mutation is a single transaction under forced row-level security;

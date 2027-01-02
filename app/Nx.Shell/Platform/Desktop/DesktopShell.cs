@@ -13,8 +13,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Nx.Releases.Branding;
 using Nx.Shell.Theme;
-using Nx.UI.Core.Branding;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.Shell.Platform.Desktop;
