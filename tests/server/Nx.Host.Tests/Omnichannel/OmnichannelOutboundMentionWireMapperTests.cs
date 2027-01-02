@@ -6,7 +6,7 @@ using Nx.Abstractions.Omnichannel.Messaging;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Domain.Omnichannel.Messaging;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel;
@@ -29,7 +29,7 @@ public sealed class OmnichannelOutboundMentionWireMapperTests
             ],
         };
 
-        SendChannelMessageCommand command = OmnichannelWireMapper.ToSendChannelMessageCommand(packet);
+        SendChannelMessageCommand command = ConversationWireMapper.ToSendChannelMessageCommand(packet);
 
         Assert.Equal([new ChannelMention("u-1", 0, 3), new ChannelMention("u-2", 4, 5)], command.Mentions);
         Assert.Equal(packet.Body, command.Body);
@@ -41,7 +41,7 @@ public sealed class OmnichannelOutboundMentionWireMapperTests
         using SendChannelMessage packet = new() { Body = "xin chào" };
         using SendChannelMessage nullMentions = new() { Body = "xin chào", Mentions = null! };
 
-        Assert.Empty(OmnichannelWireMapper.ToSendChannelMessageCommand(packet).Mentions);
-        Assert.Empty(OmnichannelWireMapper.ToSendChannelMessageCommand(nullMentions).Mentions);
+        Assert.Empty(ConversationWireMapper.ToSendChannelMessageCommand(packet).Mentions);
+        Assert.Empty(ConversationWireMapper.ToSendChannelMessageCommand(nullMentions).Mentions);
     }
 }

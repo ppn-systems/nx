@@ -13,6 +13,7 @@ using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -49,7 +50,7 @@ public sealed class OmnichannelInboxFilterHandlers
         ListInboxConversations packet = context.Packet;
         (bool NotAnswered, bool Unread, InboxPhoneFilter Phone, Guid Assignee, bool Unassigned, Guid[] Tags, Guid[] Accounts,
             long From, long To, Guid Stage, Guid AfterConversation, long AfterPosition, int Limit) asked =
-            (packet.NotAnswered, packet.Unread, packet.Phone, packet.AssigneeMemberId, packet.Unassigned, OmnichannelWireMapper.CopyIds(packet.TagIds), OmnichannelWireMapper.CopyIds(packet.ChannelAccountIds),
+            (packet.NotAnswered, packet.Unread, packet.Phone, packet.AssigneeMemberId, packet.Unassigned, ConversationWireMapper.CopyIds(packet.TagIds), ConversationWireMapper.CopyIds(packet.ChannelAccountIds),
                 packet.LastMessageFromUnixMs, packet.LastMessageToUnixMs, packet.StageId, packet.AfterConversationId, packet.AfterPosition, packet.Limit);
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
@@ -59,7 +60,7 @@ public sealed class OmnichannelInboxFilterHandlers
             static (ListInboxConversationsReply reply, InboxListResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Conversations = state.Status == OpStatus.Ok ? OmnichannelWireMapper.ToWire(state.Conversations) : [];
+                reply.Conversations = state.Status == OpStatus.Ok ? ConversationWireMapper.ToWire(state.Conversations) : [];
                 reply.NextConversationId = state.NextConversationId;
                 reply.NextPosition = state.NextPosition;
             },
@@ -76,7 +77,7 @@ public sealed class OmnichannelInboxFilterHandlers
     public ValueTask HandleCountsAsync(IPacketContext<GetInboxCounts> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        Guid[] accounts = OmnichannelWireMapper.CopyIds(context.Packet.ChannelAccountIds);
+        Guid[] accounts = ConversationWireMapper.CopyIds(context.Packet.ChannelAccountIds);
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,

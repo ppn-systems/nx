@@ -8,7 +8,7 @@ using Nalix.Codec.Pooling;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.S2C;
 using Nx.Domain.Identifiers;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 
 namespace Nx.Handlers.Realtime.Notifiers;
 
@@ -43,6 +43,6 @@ internal sealed class RoutingRealtimeNotifier : IRoutingRealtimeNotifier
             organizationId,
             static () => PacketFactory<AgentAvailabilityChangedEvent>.Acquire(),
             agent,
-            static (packet, row) => packet.Agent = OmnichannelWireMapper.ToWire(row),
+            static (packet, row) => packet.Agent = RoutingWireMapper.ToWire(row),
             ct);
 }

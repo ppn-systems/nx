@@ -22,7 +22,7 @@ using Nx.Domain.Chat.Board;
 using Nx.Domain.Chat.Contacts;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime.Notifiers;

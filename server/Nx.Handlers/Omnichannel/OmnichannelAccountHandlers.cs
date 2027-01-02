@@ -15,6 +15,7 @@ using Nx.Contracts.Omnichannel.Linking.C2S;
 using Nx.Contracts.Omnichannel.Linking.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -111,7 +112,7 @@ public sealed class OmnichannelAccountHandlers
             {
                 reply.Status = state.Status;
                 reply.Accounts = state.Status == OpStatus.Ok
-                    ? OmnichannelWireMapper.ToWire(state.Accounts)
+                    ? ChannelAccountWireMapper.ToWire(state.Accounts)
                     : [];
                 reply.CallerCanManage = state.Status == OpStatus.Ok && state.CallerCanManage;
                 reply.PollFeatures = state.Status == OpStatus.Ok ? state.PollFeatures : ChannelPollFeatures.None;
