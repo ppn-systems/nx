@@ -11,7 +11,7 @@
 
 @if (Watch.CanSee)
 {
-    <div class="stack" tabindex="-1" @ref="_top">
+    <div class="stack stack--sm" tabindex="-1" @ref="_top">
         @if (Watch.Summary?.Silence == StaffReminderSilence.NoTerm)
         {
             <p id="reminders-no-term" class="notice notice--info">
