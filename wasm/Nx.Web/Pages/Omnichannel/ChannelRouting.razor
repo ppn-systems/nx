@@ -2,12 +2,14 @@
 @inherits ReconnectingPage
 @inject ChannelAccountsScreen Channels
 @inject ToastService Toasts
+@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
+@using Microsoft.AspNetCore.Components.Routing
 @using Nx.Contracts.Omnichannel.Routing
 
 <a class="back-link" href="channels">@L["Routing_Back"]</a>
 <div class="page-header">
-    <h1>@L["Routing_Title"]@if (_accountName is not null) { <span class="muted"> — @_accountName</span> }</h1>
+    <h1 @ref="_heading" tabindex="-1">@L["Routing_Title"]@if (_accountName is not null) { <span class="muted"> — @_accountName</span> }</h1>
 </div>
 
 @if (_invalidId)
@@ -44,73 +46,14 @@ else if (_screen is not null)
         </div>
     }
 
-    <form id="routing-form" class="stack stack--lg form-column" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
-        <section class="card stack">
-            <fieldset class="choices">
-                <legend>@L["Routing_Mode"]</legend>
-                @foreach ((RoutingMode mode, string key) in s_modes)
-                {
-                    <div class="choice">
-                        <label class="check">
-                            <input type="radio" name="routing-mode" id="@("routing-mode-" + key)" checked="@(_screen.Mode == mode)" @onchange="() => SetMode(mode)" />
-                            <span>@L["Routing_Mode_" + key]</span>
-                        </label>
-                        <p class="field__help">@L["Routing_Mode_" + key + "_Help"]</p>
-                    </div>
-                }
-            </fieldset>
+    <NavigationLock ConfirmExternalNavigation="_screen.IsChanged" OnBeforeInternalNavigation="ConfirmLeave" />
 
-            <div class="field">
-                <label class="field__label" for="routing-visibility">@L["Routing_Visibility"]</label>
-                <select id="routing-visibility" @onchange="OnVisibility">
-                    @foreach ((VisibilityMode visibility, string key) in s_visibility)
-                    {
-                        <option value="@((byte)visibility)" selected="@(_screen.Visibility == visibility)">@L["Routing_Visibility_" + key]</option>
-                    }
-                </select>
-                <p class="field__help">@L["Routing_Visibility_Help"]</p>
-            </div>
-
-            @if (_screen.OffersFirstReplier)
-            {
-                <label class="check"><input id="routing-first-replier" type="checkbox" checked="@_screen.AutoAssignFirstReplier" @onchange="e => _screen.AutoAssignFirstReplier = e.Value is true" /><span>@L["Routing_AutoFirstReplier"]</span></label>
-            }
-
-            @if (_screen.AssignsAutomatically)
-            {
-                <div class="field">
-                    <label class="field__label" for="routing-online">@L["Routing_OnlinePolicy"]</label>
-                    <select id="routing-online" @onchange="OnOnlinePolicy">
-                        @foreach ((OnlinePolicy policy, string key) in s_policies)
-                        {
-                            <option value="@((byte)policy)" selected="@(_screen.OnlinePolicy == policy)">@L["Routing_Online_" + key]</option>
-                        }
-                    </select>
-                </div>
-
-                <details id="routing-more" class="more">
-                    <summary>@L["Common_More"]</summary>
-                    <div class="stack stack--sm">
-                        <label class="check"><input id="routing-keep-returning" type="checkbox" checked="@_screen.KeepReturningCustomerAgent" @onchange="e => _screen.KeepReturningCustomerAgent = e.Value is true" /><span>@L["Routing_KeepReturning"]</span></label>
-                        <div class="field">
-                            <label class="field__label" for="routing-max-unreplied">@L["Routing_MaxUnreplied"]</label>
-                            <input id="routing-max-unreplied" type="number" min="0" max="@RoutingScreen.MaxUnrepliedLimit" @bind="_screen.MaxUnrepliedPerAgent" />
-                            <p class="field__help">@L["Routing_MaxUnreplied_Help"]</p>
-                        </div>
-                        @if (_screen.TakesTurns)
-                        {
-                            <label class="check"><input id="routing-shuffle" type="checkbox" checked="@_screen.ShuffleEachCycle" @onchange="e => _screen.ShuffleEachCycle = e.Value is true" /><span>@L["Routing_Shuffle"]</span></label>
-                            <label class="check"><input id="routing-apply-now" type="checkbox" checked="@_screen.ApplyNewWeightsNow" @onchange="e => _screen.ApplyNewWeightsNow = e.Value is true" /><span>@L["Routing_ApplyWeightsNow"]</span></label>
-                            <div><button id="routing-reset" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="() => _confirmReset = true">@L["Routing_ResetCycle"]</button></div>
-                        }
-                    </div>
-                </details>
-            }
-        </section>
-
+    <form id="routing-form" class="stack stack--lg" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate autocomplete="off">
+        @* People at the left, rules at the right; a mode that shares nothing by itself has only rules. *@
+        <div class="@(_screen.AssignsAutomatically ? "routing-columns" : "form-column")">
         @if (_screen.AssignsAutomatically)
         {
-        <section class="card stack">
+        <section class="card stack routing-people">
             <h2>@L["Routing_Pool"]</h2>
             @if (!Session.IsOffline && _screen.PoolCannotReceive)
             {
@@ -169,7 +112,11 @@ else if (_screen is not null)
                                 </td>
                                 @if (_screen.TakesTurns)
                                 {
-                                    <td data-label="@L["Routing_Pool_Weight"]"><input class="agent-weight" type="number" min="1" max="@RoutingScreen.MaxWeight" aria-label="@L["Routing_Pool_Weight"]" @bind="agent.Weight" /></td>
+                                    <td data-label="@L["Routing_Pool_Weight"]" class="@(WeightError(agent) is null ? null : "field--invalid")">
+                                        <FieldError For="@("weight-" + agent.MemberId.ToString("N"))" Error="@WeightError(agent)" Context="wrong">
+                                            <input class="agent-weight" type="number" min="1" max="@RoutingScreen.MaxWeight" aria-label="@L["Routing_Pool_Weight"]" @attributes="wrong" @bind="agent.Weight" />
+                                        </FieldError>
+                                    </td>
                                 }
                                 <td class="actions">
                                     @if (_screen.TakesTurns)
@@ -187,9 +134,14 @@ else if (_screen is not null)
                 </table>
                 @if (_screen.Agents.Count == 0)
                 {
-                    <div class="state state--empty"><p class="state__title">@L["Routing_Pool_Empty"]</p></div>
+                    <ListState IsEmpty="true" EmptyText="@L["Routing_Pool_Empty"]" />
                 }
             </div>
+
+            @if (_screen.TakesTurns)
+            {
+                <p class="field__help">@L["Routing_Pool_Weight_Help"]</p>
+            }
 
             <MemberSearchBox Id="routing-add-member" Label="@L["Routing_AddMember"]" Search="_screen.Search" Disabled="_screen.MembersUnavailable"
                              Exclude="id => _screen.Agents.Any(a => a.MemberId == id)" OnPick="id => _screen.AddAgent(id)" />
@@ -200,15 +152,100 @@ else if (_screen is not null)
         </section>
         }
 
-        @if (_screen.ErrorKey is not null)
+        <section class="card stack routing-rules">
+            <fieldset class="choices">
+                <legend>@L["Routing_Mode"]</legend>
+                @foreach ((RoutingMode mode, string key) in s_modes)
+                {
+                    <div class="choice">
+                        <label class="check">
+                            <input type="radio" name="routing-mode" id="@("routing-mode-" + key)" checked="@(_screen.Mode == mode)" @onchange="() => SetMode(mode)" />
+                            <span>@L["Routing_Mode_" + key]</span>
+                        </label>
+                        <p class="field__help">@L["Routing_Mode_" + key + "_Help"]</p>
+                    </div>
+                }
+            </fieldset>
+
+            <div class="field">
+                <label class="field__label" for="routing-visibility">@L["Routing_Visibility"]</label>
+                <select id="routing-visibility" @onchange="OnVisibility">
+                    @foreach ((VisibilityMode visibility, string key) in s_visibility)
+                    {
+                        <option value="@((byte)visibility)" selected="@(_screen.Visibility == visibility)">@L["Routing_Visibility_" + key]</option>
+                    }
+                </select>
+                <p class="field__help">@L["Routing_Visibility_Help"]</p>
+            </div>
+
+            @if (_screen.OffersFirstReplier)
+            {
+                <label class="check"><input id="routing-first-replier" type="checkbox" checked="@_screen.AutoAssignFirstReplier" @onchange="e => _screen.AutoAssignFirstReplier = e.Value is true" /><span>@L["Routing_AutoFirstReplier"]</span></label>
+            }
+
+            @if (_screen.AssignsAutomatically)
+            {
+                <div class="field">
+                    <label class="field__label" for="routing-online">@L["Routing_OnlinePolicy"]</label>
+                    <select id="routing-online" @onchange="OnOnlinePolicy">
+                        @foreach ((OnlinePolicy policy, string key) in s_policies)
+                        {
+                            <option value="@((byte)policy)" selected="@(_screen.OnlinePolicy == policy)">@L["Routing_Online_" + key]</option>
+                        }
+                    </select>
+                </div>
+
+                <details id="routing-more" class="more" open="@(MaxUnrepliedError is null ? null : true)">
+                    <summary>@L["Common_More"]</summary>
+                    <div class="stack stack--sm">
+                        <label class="check"><input id="routing-keep-returning" type="checkbox" checked="@_screen.KeepReturningCustomerAgent" @onchange="e => _screen.KeepReturningCustomerAgent = e.Value is true" /><span>@L["Routing_KeepReturning"]</span></label>
+                        <div class="@(MaxUnrepliedError is null ? "field" : "field field--invalid")">
+                            <label class="field__label" for="routing-max-unreplied">@L["Routing_MaxUnreplied"]</label>
+                            <FieldError For="routing-max-unreplied" Error="@MaxUnrepliedError" Context="wrong">
+                                <input id="routing-max-unreplied" type="number" min="0" max="@RoutingScreen.MaxUnrepliedLimit" @attributes="wrong" @bind="_screen.MaxUnrepliedPerAgent" />
+                            </FieldError>
+                            <p class="field__help">@L["Routing_MaxUnreplied_Help"]</p>
+                        </div>
+                        @if (_screen.TakesTurns)
+                        {
+                            <label class="check"><input id="routing-shuffle" type="checkbox" checked="@_screen.ShuffleEachCycle" @onchange="e => _screen.ShuffleEachCycle = e.Value is true" /><span>@L["Routing_Shuffle"]</span></label>
+                            <label class="check"><input id="routing-apply-now" type="checkbox" checked="@_screen.ApplyNewWeightsNow" @onchange="e => _screen.ApplyNewWeightsNow = e.Value is true" /><span>@L["Routing_ApplyWeightsNow"]</span></label>
+                            <div><button id="routing-reset" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="() => _confirmReset = true">@L["Routing_ResetCycle"]</button></div>
+                        }
+                    </div>
+                </details>
+            }
+        </section>
+
+        </div>
+
+        @if (_screen.IsChanged)
+        {
+            <div class="save-bar" role="group" aria-label="@L["Routing_Unsaved_Label"]">
+                <div class="save-bar__text" aria-live="polite">
+                    <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Routing_Unsaved"].Value, string.Join(", ", _screen.ChangedParts.Select(k => L[k].Value)))</p>
+                    @if (_screen.ErrorKey is not null)
+                    {
+                        <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.ErrorKey].Value)</p>
+                    }
+                </div>
+                <div class="cluster">
+                    <button id="routing-discard" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="Discard">@L["Routing_Discard"]</button>
+                    <button id="routing-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Routing_Save"]</button>
+                </div>
+            </div>
+        }
+        else if (_screen.ErrorKey is not null)
         {
             <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.ErrorKey].Value)</p>
         }
-
-        <div class="cluster">
-            <button id="routing-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Routing_Save"]</button>
-        </div>
     </form>
+}
+
+@if (_leavingTo is not null)
+{
+    <ConfirmDialog Title="@L["Routing_Leave_Title"]" Message="@L["Routing_Leave"]" MessageId="routing-leave-text" ConfirmId="routing-leave-confirm"
+                   ConfirmText="@L["Routing_Leave_Confirm"]" OnConfirm="Leave" OnCancel="() => _leavingTo = null" />
 }
 
 @if (_confirmReset)
@@ -246,6 +283,31 @@ else if (_screen is not null)
     private RoutingScreen? _screen;
     private bool _invalidId;
     private bool _confirmReset;
+    private string? _leavingTo;
+    private bool _leaving;
+    private ElementReference _heading;
+    private bool _focusHeading;
+
+    // The save bar goes with the change it names: focus goes to the heading, not nowhere.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_focusHeading && _screen is { IsChanged: false })
+        {
+            _focusHeading = false;
+            // A renderer without a browser (the tests of a page) has no element to focus.
+            if (_heading.Context is not null)
+            {
+                await _heading.FocusAsync();
+            }
+        }
+    }
+
+    private void Discard()
+    {
+        _screen!.Discard();
+        _focusHeading = true;
+    }
 
     private string? _accountName
     {
@@ -273,6 +335,32 @@ else if (_screen is not null)
         Session.Changed += OnSessionChanged;
         Channels.Changed += OnChanged;
         await _screen.LoadAsync();
+    }
+
+    private string? MaxUnrepliedError
+        => _screen?.ErrorKey == "Routing_Error_MaxUnreplied" && _screen.MaxUnrepliedPerAgent is < 0 or > RoutingScreen.MaxUnrepliedLimit
+            ? L["Routing_Error_MaxUnreplied"].Value
+            : null;
+
+    private string? WeightError(RoutingAgentRow agent)
+        => _screen?.ErrorKey == "Routing_Error_Weight" && agent.Weight is < 1 or > RoutingScreen.MaxWeight ? L["Routing_Error_Weight"].Value : null;
+
+    // A page left with changes asks first; the browser's own question covers a closed tab.
+    private void ConfirmLeave(LocationChangingContext context)
+    {
+        if (!_leaving && _screen is { IsChanged: true })
+        {
+            _leavingTo = context.TargetLocation;
+            context.PreventNavigation();
+        }
+    }
+
+    private void Leave()
+    {
+        string target = _leavingTo!;
+        _leavingTo = null;
+        _leaving = true;
+        Nav.NavigateTo(target);
     }
 
     protected override string BusyKey => "routing";
@@ -309,6 +397,7 @@ else if (_screen is not null)
     {
         if (await _screen!.SaveAsync())
         {
+            _focusHeading = true;
             Toasts.Show("Toast_RoutingSaved");
         }
     }
