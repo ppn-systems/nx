@@ -159,6 +159,8 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
        button leaves the row. */
     .content--named > .page-header:has(> .page-header__count ~ .page-header__actions) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; column-gap: var(--space-2); }
     .content--named > .page-header > .page-header__count ~ .page-header__actions { justify-content: flex-end; }
+    /* A choice of view there is drawn narrow, so that the number and the buttons stay one row at 360 px. */
+    .content--named > .page-header > .page-header__count ~ .page-header__actions .segmented button { padding-inline: var(--space-2); }
     /* The title and the add button share a line. */
     .page-header:has(> .page-header__actions > .btn--add:only-child) { flex-wrap: nowrap; align-items: flex-start; }
     .page-header__actions > .btn--add:only-child { white-space: nowrap; }

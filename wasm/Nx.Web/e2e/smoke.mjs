@@ -1593,6 +1593,7 @@ async function pagerFlow(browser, base, watch, pg) {
 async function startFailureFlow(browser, base, watch) {
     const gone = route => route.abort();
     for (const [what, pattern, answer] of [['a script that does not load', '**/js/brand.js', gone],
+        ['a start script that does not load', '**/js/boot.js', gone],
         ['a start that throws', '**/js/brand.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' })],
         ['a part of the runtime that does not load', '**/_framework/dotnet.native*.js', gone]]) {
         const context = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
@@ -1609,6 +1610,32 @@ async function startFailureFlow(browser, base, watch) {
         }
         await context.close();
     }
+
+    const english = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
+    const other = await english.newPage();
+    await other.route('**/js/boot.js', gone);
+    await other.goto(`${base}/login`);
+    await other.waitForSelector('#boot-retry', { state: 'visible', timeout: 60000 });
+    const words = `${await other.locator('#boot-text').innerText()} / ${await other.locator('#boot-retry').innerText()}`;
+    check('without the start script the failure is said in the language of the browser', words === 'Could not load the app / Reload', words);
+    await english.close();
+
+    // An error nobody caught while a good start runs: the failure is never shown, not for a moment.
+    const context = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+        new MutationObserver(() => {
+            if (document.querySelector('.boot-failed, #boot-retry:not([hidden])')) { window.failureShown = true; }
+        }).observe(document, { childList: true, subtree: true, attributes: true });
+        document.addEventListener('DOMContentLoaded', () => {
+            window.setTimeout(() => { throw new Error('stray'); }, 0);
+            window.setTimeout(() => { Promise.reject(new Error('stray')); }, 0);
+        });
+    });
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    check('a good start with a stray error never shows the failure', !(await page.evaluate(() => window.failureShown)));
+    await context.close();
 }
 
 // The way back from the page of a person, a customer or a room puts the focus on the row that was opened, in view.
@@ -1654,6 +1681,16 @@ async function wayBackFlow(browser, base, watch) {
         await page.waitForSelector('#rooms-back', { timeout: 30000 });
         await page.click('#rooms-back');
     });
+    // The room that was open is not in the list that is drawn again.
+    await page.locator('#rooms-table tbody tr .act-open').last().click();
+    await page.waitForSelector('#rooms-back', { timeout: 30000 });
+    await page.evaluate(() => new MutationObserver(() => document.querySelectorAll('[data-return]').forEach(row => row.removeAttribute('data-return')))
+        .observe(document.body, { childList: true, subtree: true }));
+    await page.click('#rooms-back');
+    const inList = () => document.activeElement?.closest('#rooms-table') !== null;
+    await page.waitForFunction(inList, null, { timeout: 15000 }).catch(() => {});
+    check('a way back to a list without the row puts the focus on the head of the list', await page.evaluate(inList),
+        await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
     await context.close();
 }
 
@@ -1698,6 +1735,18 @@ async function sharedLooksFlow(browser, base, watch) {
         }
         check(`at ${width} px the count beside a title stands ${width >= 900 ? 'on its baseline' : 'in the line of the buttons'}`, off.length === 0, off.join('; '));
         check(`at ${width} px the number under a list stands below its card`, inside.length === 0, inside.join('; '));
+        if (width < 900) {
+            await page.setViewportSize({ width: 360, height: 800 });
+            await page.goto(`${base}/customers`);
+            await page.waitForSelector('#crm-board', { timeout: 60000 });
+            await settled(page);
+            const row = await page.evaluate(() => ({
+                count: document.querySelector('.content .page-header__count').getBoundingClientRect().height,
+                header: document.querySelector('.content .page-header').getBoundingClientRect().height,
+            }));
+            check('at 360 px the number of the board and its buttons are one row', row.header <= 48 && row.count <= 24, JSON.stringify(row));
+            await page.setViewportSize({ width, height: 800 });
+        }
 
         await page.goto(`${base}/settings`);
         const chat = page.locator('#settings-chat-receipts');
