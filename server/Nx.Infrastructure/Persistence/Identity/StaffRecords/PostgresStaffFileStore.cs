@@ -39,7 +39,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
             organizationId,
             async db =>
             {
-                using (NpgsqlCommand count = Command(db, StaffFileSql.CountOfRecord, organizationId.Value, recordId))
+                using (NpgsqlCommand count = db.CreateCommand(StaffFileSql.CountOfRecord, organizationId.Value, recordId))
                 {
                     if (await count.ExecuteScalarAsync(ct).ConfigureAwait(false) is not int)
                     {
@@ -48,7 +48,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
                 }
 
                 List<StaffFileRow> rows = [];
-                using NpgsqlCommand select = Command(db, StaffFileSql.List, organizationId.Value, recordId);
+                using NpgsqlCommand select = db.CreateCommand(StaffFileSql.List, organizationId.Value, recordId);
                 NpgsqlDataReader r = await select.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (r.ConfigureAwait(false))
                 {
@@ -68,7 +68,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
             organizationId,
             async db =>
             {
-                using NpgsqlCommand count = Command(db, StaffFileSql.CountOfRecord, organizationId.Value, recordId);
+                using NpgsqlCommand count = db.CreateCommand(StaffFileSql.CountOfRecord, organizationId.Value, recordId);
                 return await count.ExecuteScalarAsync(ct).ConfigureAwait(false) as int?;
             },
             ct);
@@ -113,7 +113,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
                         : (OpStatus.NotFound, Guid.Empty);
                 }
 
-                using (NpgsqlCommand count = Command(db, StaffFileSql.CountOfRecord, organizationId.Value, file.RecordId))
+                using (NpgsqlCommand count = db.CreateCommand(StaffFileSql.CountOfRecord, organizationId.Value, file.RecordId))
                 {
                     if (await count.ExecuteScalarAsync(ct).ConfigureAwait(false) is not int files || files >= StaffFileLimits.MaxFilesPerRecord)
                     {
@@ -126,7 +126,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
                     return (OpStatus.Invalid, Guid.Empty);
                 }
 
-                using (NpgsqlCommand commit = Command(db, StorageSql.CommitPendingObject, organizationId.Value, file.ObjectId))
+                using (NpgsqlCommand commit = db.CreateCommand(StorageSql.CommitPendingObject, organizationId.Value, file.ObjectId))
                 {
                     _ = commit.Parameters.AddWithValue(file.UploaderId);
                     _ = commit.Parameters.AddWithValue(file.CreatedAt);
@@ -136,14 +136,14 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
                     }
                 }
 
-                using (NpgsqlCommand insert = Command(db, StaffFileSql.Insert, organizationId.Value, file.Id))
+                using (NpgsqlCommand insert = db.CreateCommand(StaffFileSql.Insert, organizationId.Value, file.Id))
                 {
                     _ = insert.Parameters.AddWithValue(file.RecordId);
                     _ = insert.Parameters.AddWithValue(file.ObjectId);
                     _ = insert.Parameters.AddWithValue((short)file.Kind);
                     _ = insert.Parameters.AddWithValue(file.Name);
-                    _ = insert.Parameters.Add(Uuid(file.ContractRowId));
-                    _ = insert.Parameters.Add(Uuid(file.EventRowId));
+                    insert.AddNullable(file.ContractRowId, NpgsqlDbType.Uuid);
+                    insert.AddNullable(file.EventRowId, NpgsqlDbType.Uuid);
                     _ = insert.Parameters.AddWithValue(file.UploaderId);
                     _ = insert.Parameters.AddWithValue(file.CreatedAt);
                     _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -165,7 +165,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
             organizationId,
             async db =>
             {
-                using (NpgsqlCommand there = Command(db, StaffFileSql.LockForAccess, organizationId.Value, fileId))
+                using (NpgsqlCommand there = db.CreateCommand(StaffFileSql.LockForAccess, organizationId.Value, fileId))
                 {
                     if (await there.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                     {
@@ -217,12 +217,12 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
                     return OpStatus.Invalid;
                 }
 
-                using (NpgsqlCommand update = Command(db, StaffFileSql.Update, organizationId.Value, fileId))
+                using (NpgsqlCommand update = db.CreateCommand(StaffFileSql.Update, organizationId.Value, fileId))
                 {
                     _ = update.Parameters.AddWithValue((short)details.Kind);
                     _ = update.Parameters.AddWithValue(details.Name);
-                    _ = update.Parameters.Add(Uuid(details.ContractRowId));
-                    _ = update.Parameters.Add(Uuid(details.EventRowId));
+                    update.AddNullable(details.ContractRowId, NpgsqlDbType.Uuid);
+                    update.AddNullable(details.EventRowId, NpgsqlDbType.Uuid);
                     _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
@@ -253,7 +253,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
                     return OpStatus.NotFound;
                 }
 
-                using (NpgsqlCommand hold = Command(db, StaffFileSql.SelectLegalHold, organizationId.Value, current.RecordId))
+                using (NpgsqlCommand hold = db.CreateCommand(StaffFileSql.SelectLegalHold, organizationId.Value, current.RecordId))
                 {
                     if (await hold.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
                     {
@@ -261,7 +261,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
                     }
                 }
 
-                using (NpgsqlCommand delete = Command(db, StaffFileSql.Delete, organizationId.Value, fileId))
+                using (NpgsqlCommand delete = db.CreateCommand(StaffFileSql.Delete, organizationId.Value, fileId))
                 {
                     _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
@@ -288,7 +288,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
     {
         List<(Guid FileId, StaffFileKind Kind)> removed = [];
         List<Guid> objects = [];
-        using (NpgsqlCommand delete = Command(db, sql, organizationId.Value, recordId))
+        using (NpgsqlCommand delete = db.CreateCommand(sql, organizationId.Value, recordId))
         {
             NpgsqlDataReader r = await delete.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (r.ConfigureAwait(false))
@@ -316,7 +316,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
         DateTimeOffset nowUtc,
         CancellationToken ct)
     {
-        using NpgsqlCommand queue = Command(db, StaffFileSql.QueueObjects, organizationId.Value);
+        using NpgsqlCommand queue = db.CreateCommand(StaffFileSql.QueueObjects, organizationId.Value);
         _ = queue.Parameters.AddWithValue(objectIds);
         _ = queue.Parameters.AddWithValue(nowUtc);
         _ = await queue.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -330,7 +330,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
         CancellationToken ct)
     {
         Guid recordId;
-        using (NpgsqlCommand of = Command(db, StaffFileSql.SelectRecordOfFile, organizationId.Value, fileId))
+        using (NpgsqlCommand of = db.CreateCommand(StaffFileSql.SelectRecordOfFile, organizationId.Value, fileId))
         {
             if (await of.ExecuteScalarAsync(ct).ConfigureAwait(false) is not Guid found)
             {
@@ -347,7 +347,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
 
     private static async Task<bool> LockRecordAsync(OrganizationDbSession db, OrganizationId organizationId, Guid recordId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(db, StaffFileSql.LockRecord, organizationId.Value, recordId);
+        using NpgsqlCommand cmd = db.CreateCommand(StaffFileSql.LockRecord, organizationId.Value, recordId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
     }
 
@@ -366,7 +366,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
         }
 
         string sql = contractRowId is null ? StaffFileSql.EventRowExists : StaffFileSql.ContractRowExists;
-        using NpgsqlCommand cmd = Command(db, sql, organizationId.Value, recordId);
+        using NpgsqlCommand cmd = db.CreateCommand(sql, organizationId.Value, recordId);
         _ = cmd.Parameters.AddWithValue(row.Value);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
     }
@@ -380,7 +380,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
     {
         if (StaffFilePolicy.EndsRemovalAsMistake(kind))
         {
-            using NpgsqlCommand cmd = Command(db, StaffFileSql.EndRemovableAsMistake, organizationId.Value, recordId);
+            using NpgsqlCommand cmd = db.CreateCommand(StaffFileSql.EndRemovableAsMistake, organizationId.Value, recordId);
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
     }
@@ -392,7 +392,7 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
         Guid id,
         CancellationToken ct)
     {
-        using NpgsqlCommand select = Command(db, sql, organizationId.Value, id);
+        using NpgsqlCommand select = db.CreateCommand(sql, organizationId.Value, id);
         NpgsqlDataReader r = await select.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (r.ConfigureAwait(false))
         {
@@ -414,21 +414,6 @@ public sealed class PostgresStaffFileStore : IStaffFileStore
             CreatedAt = r.GetFieldValue<DateTimeOffset>(8),
             Version = r.GetInt64(9),
         };
-
-    private static NpgsqlCommand Command(OrganizationDbSession db, string sql, Guid organizationId, Guid? id = null)
-    {
-        NpgsqlCommand cmd = new(sql, db.Connection, db.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId);
-        if (id is { } value)
-        {
-            _ = cmd.Parameters.AddWithValue(value);
-        }
-
-        return cmd;
-    }
-
-    private static NpgsqlParameter Uuid(Guid? value)
-        => new() { NpgsqlDbType = NpgsqlDbType.Uuid, Value = value is { } v ? v : DBNull.Value };
 
     private async Task<T> InSessionAsync<T>(OrganizationId organizationId, Func<OrganizationDbSession, Task<T>> work, CancellationToken ct)
     {

@@ -42,9 +42,9 @@ public sealed class PostgresGroupParticipantStore : IGroupParticipantStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(GroupParticipantSql.ListByConversation);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, limit);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
+            first.AddValue(limit);
 
             List<GroupParticipant> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -88,9 +88,9 @@ public sealed class PostgresGroupParticipantStore : IGroupParticipantStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(GroupParticipantSql.FilterKnownSenders);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, ids);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
+            first.AddValue(ids);
 
             List<string> known = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -105,7 +105,4 @@ public sealed class PostgresGroupParticipantStore : IGroupParticipantStore
             return known;
         }
     }
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

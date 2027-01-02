@@ -52,16 +52,16 @@ public sealed class PostgresCustomerListStore : ICustomerListStore
         {
             NpgsqlBatchCommand command = session.CreateFirstCommand(CustomerListSql.List);
             AddScope(command, organizationId, scope);
-            Add(command, stageId == Guid.Empty ? null : stageId);
-            Add(command, (short)filter);
-            Add(command, scope.Now);
-            Add(command, scope.EndOfDay);
-            Add(command, after?.ContactId);
-            Add(command, after is { HasFollowUp: false });
-            Add(command, after?.At);
+            command.AddValue(stageId == Guid.Empty ? null : stageId);
+            command.AddValue((short)filter);
+            command.AddValue(scope.Now);
+            command.AddValue(scope.EndOfDay);
+            command.AddValue(after?.ContactId);
+            command.AddValue(after is { HasFollowUp: false });
+            command.AddValue(after?.At);
             // One more than the page says whether another one follows.
-            Add(command, limit + 1);
-            Add(command, pipelineId == Guid.Empty ? null : pipelineId);
+            command.AddValue(limit + 1);
+            command.AddValue(pipelineId == Guid.Empty ? null : pipelineId);
 
             List<CustomerRecord> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -93,14 +93,14 @@ public sealed class PostgresCustomerListStore : ICustomerListStore
         {
             NpgsqlBatchCommand command = session.CreateFirstCommand(CustomerListSql.Count);
             AddScope(command, organizationId, scope);
-            Add(command, scope.Now);
-            Add(command, scope.EndOfDay);
-            Add(command, pipelineId == Guid.Empty ? null : pipelineId);
+            command.AddValue(scope.Now);
+            command.AddValue(scope.EndOfDay);
+            command.AddValue(pipelineId == Guid.Empty ? null : pipelineId);
 
             NpgsqlBatchCommand closed = session.AddToFirstBatch(CustomerListSql.CountClosed);
             AddScope(closed, organizationId, scope);
             _ = closed.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Smallint, Value = DBNull.Value });
-            Add(closed, scope.Now - CustomerListRules.ClosedWindow);
+            closed.AddValue(scope.Now - CustomerListRules.ClosedWindow);
             _ = closed.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = pipelineId == Guid.Empty ? DBNull.Value : pipelineId });
 
             (int All, int Overdue, int Today, int WithoutFollowUp) total = default;
@@ -166,12 +166,12 @@ public sealed class PostgresCustomerListStore : ICustomerListStore
         {
             NpgsqlBatchCommand command = session.CreateFirstCommand(CustomerListSql.ListClosed);
             AddScope(command, organizationId, scope);
-            Add(command, (short)outcome);
-            Add(command, since);
-            Add(command, pipelineId == Guid.Empty ? null : pipelineId);
-            Add(command, after?.DealId);
-            Add(command, after?.ClosedAt);
-            Add(command, limit + 1);
+            command.AddValue((short)outcome);
+            command.AddValue(since);
+            command.AddValue(pipelineId == Guid.Empty ? null : pipelineId);
+            command.AddValue(after?.DealId);
+            command.AddValue(after?.ClosedAt);
+            command.AddValue(limit + 1);
 
             List<CustomerRecord> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -195,10 +195,10 @@ public sealed class PostgresCustomerListStore : ICustomerListStore
 
     private static void AddScope(NpgsqlBatchCommand command, OrganizationId organizationId, CustomerScope scope)
     {
-        Add(command, organizationId.Value);
-        Add(command, scope.MemberId);
-        Add(command, !scope.SeesEveryContact);
-        Add(command, scope.Mine);
+        command.AddValue(organizationId.Value);
+        command.AddValue(scope.MemberId);
+        command.AddValue(!scope.SeesEveryContact);
+        command.AddValue(scope.Mine);
     }
 
     private static async Task<CustomerRecord> ReadCustomerAsync(NpgsqlDataReader reader, CancellationToken ct)
@@ -220,7 +220,4 @@ public sealed class PostgresCustomerListStore : ICustomerListStore
                 : await FollowUpSessionQueries.ReadAsync(reader, ct, FollowUpOrdinal).ConfigureAwait(false),
         };
     }
-
-    private static void Add(NpgsqlBatchCommand command, object? value)
-        => _ = command.Parameters.AddWithValue(value ?? DBNull.Value);
 }

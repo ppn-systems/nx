@@ -18,6 +18,7 @@ Isolation has three layers, and a change must keep all three: the `organization_
 ## Writing SQL
 
 - SQL lives only as `const string` fields of static classes whose name ends in `Sql`, in `server/Nx.Infrastructure/Persistence/<Area>/`. Parameters are positional (`$1`, `$2`). Enum values come from `SqlEnumValues`, never bare integers. No concatenation or interpolation of input.
+- A statement is built with `OrganizationDbSession.CreateCommand(sql, values...)` and filled with `AddValue`, or with `AddNullable(value, NpgsqlDbType)` where PostgreSQL must know the type of a null; a plain read of every row is `ReadListAsync` (`NpgsqlCommandExtensions`). A store writes no helper of its own for these.
 - A `LISTEN/NOTIFY` channel is a member of `NotificationChannels` (`server/Nx.Infrastructure/Persistence`): listeners use the member, `const` SQL interpolates it, and a migration script writes its value as a literal (`NotificationChannelGuardTests`).
 - One `*Sql` class per store, or per small group of stores that share statements. A column list that several of those classes select lives once in a class whose name does not end in `Sql` (`Chat/ChatSqlColumns`), in a file named `*Sql*.cs` so the enum lint still reads it.
 - This placement is what makes the guards see a statement: `SqlTenantIsolationGuardTests` (it must mention `organization_id`), the prepare smoke test (`SqlSmokeCatalog`; add an entry to its explicit parameter types when PostgreSQL cannot infer one) and the enum lint. SQL written anywhere else escapes all three without any failure.

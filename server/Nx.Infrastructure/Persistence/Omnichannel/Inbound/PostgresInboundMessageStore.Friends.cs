@@ -137,20 +137,20 @@ public sealed partial class PostgresInboundMessageStore
             Guid messageId = Guid.CreateVersion7();
             using (NpgsqlCommand insert = new(InboundMessageSql.InsertProviderMessage, session.Connection, session.Transaction))
             {
-                Add(insert, organizationId.Value);
-                Add(insert, conversation.Id);
-                Add(insert, seq);
-                Add(insert, messageId);
-                Add(insert, (short)MessageDirection.Inbound);
+                insert.AddValue(organizationId.Value);
+                insert.AddValue(conversation.Id);
+                insert.AddValue(seq);
+                insert.AddValue(messageId);
+                insert.AddValue((short)MessageDirection.Inbound);
                 // No provider message id: seen, reaction, history and quote never name this row to the provider.
                 _ = insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = DBNull.Value });
-                Add(insert, input.Body);
+                insert.AddValue(input.Body);
                 _ = insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = DBNull.Value });
-                Add(insert, string.Empty);
-                Add(insert, string.Empty);
-                Add(insert, 0L);
-                Add(insert, (short)DeliveryState.None);
-                Add(insert, at);
+                insert.AddValue(string.Empty);
+                insert.AddValue(string.Empty);
+                insert.AddValue(0L);
+                insert.AddValue((short)DeliveryState.None);
+                insert.AddValue(at);
                 for (int i = 0; i < 4; i++)
                 {
                     _ = insert.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = DBNull.Value });
@@ -161,12 +161,12 @@ public sealed partial class PostgresInboundMessageStore
 
             using (NpgsqlCommand card = new(FriendInviteInboundSql.Insert, session.Connection, session.Transaction))
             {
-                Add(card, organizationId.Value);
-                Add(card, conversation.Id);
-                Add(card, seq);
+                card.AddValue(organizationId.Value);
+                card.AddValue(conversation.Id);
+                card.AddValue(seq);
                 _ = card.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)input.ControlId ?? DBNull.Value });
                 _ = card.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)input.ProviderAt?.ToUniversalTime() ?? DBNull.Value });
-                Add(card, at);
+                card.AddValue(at);
                 _ = await card.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -176,18 +176,18 @@ public sealed partial class PostgresInboundMessageStore
             using (NpgsqlBatch append = new(session.Connection, session.Transaction))
             {
                 NpgsqlBatchCommand hold = AddTo(append, MessageAppendSql.LockConversationContact);
-                Add(hold, organizationId.Value);
-                Add(hold, conversation.Id);
+                hold.AddValue(organizationId.Value);
+                hold.AddValue(conversation.Id);
                 NpgsqlBatchCommand update = AddTo(append, MessageAppendSql.UpdateConversationAfterMessage);
-                Add(update, organizationId.Value);
-                Add(update, conversation.Id);
-                Add(update, seq);
-                Add(update, at);
-                Add(update, false);
-                Add(update, now);
-                Add(update, false);
-                Add(update, messageId);
-                Add(update, null);
+                update.AddValue(organizationId.Value);
+                update.AddValue(conversation.Id);
+                update.AddValue(seq);
+                update.AddValue(at);
+                update.AddValue(false);
+                update.AddValue(now);
+                update.AddValue(false);
+                update.AddValue(messageId);
+                update.AddValue(null);
                 _ = await append.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -212,8 +212,8 @@ public sealed partial class PostgresInboundMessageStore
         if (input.ControlId is not null || input.ProviderAt is not null)
         {
             using NpgsqlCommand same = new(FriendInviteInboundSql.FindSame, session.Connection, session.Transaction);
-            Add(same, organizationId.Value);
-            Add(same, conversationId);
+            same.AddValue(organizationId.Value);
+            same.AddValue(conversationId);
             _ = same.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Text, Value = (object?)input.ControlId ?? DBNull.Value });
             _ = same.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.TimestampTz, Value = (object?)input.ProviderAt?.ToUniversalTime() ?? DBNull.Value });
             return await same.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
@@ -228,8 +228,8 @@ public sealed partial class PostgresInboundMessageStore
         DateTimeOffset closedAt;
         using (NpgsqlCommand latest = new(FriendInviteInboundSql.FindLatestClosed, session.Connection, session.Transaction))
         {
-            Add(latest, organizationId.Value);
-            Add(latest, conversationId);
+            latest.AddValue(organizationId.Value);
+            latest.AddValue(conversationId);
             NpgsqlDataReader reader = await latest.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -249,16 +249,16 @@ public sealed partial class PostgresInboundMessageStore
         }
 
         using NpgsqlCommand mark = new(FriendInviteInboundSql.IsStranger, session.Connection, session.Transaction);
-        Add(mark, organizationId.Value);
-        Add(mark, conversationId);
+        mark.AddValue(organizationId.Value);
+        mark.AddValue(conversationId);
         return await mark.ExecuteScalarAsync(ct).ConfigureAwait(false) is not true;
     }
 
     private static async Task<OpenCard?> FindOpenCardAsync(OrganizationDbSession session, OrganizationId organizationId, Guid conversationId, CancellationToken ct)
     {
         using NpgsqlCommand find = new(FriendInviteInboundSql.FindOpen, session.Connection, session.Transaction);
-        Add(find, organizationId.Value);
-        Add(find, conversationId);
+        find.AddValue(organizationId.Value);
+        find.AddValue(conversationId);
         NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -278,11 +278,11 @@ public sealed partial class PostgresInboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand close = new(FriendInviteInboundSql.Close, session.Connection, session.Transaction);
-        Add(close, organizationId.Value);
-        Add(close, conversationId);
-        Add(close, seq);
-        Add(close, (short)state);
-        Add(close, now);
+        close.AddValue(organizationId.Value);
+        close.AddValue(conversationId);
+        close.AddValue(seq);
+        close.AddValue((short)state);
+        close.AddValue(now);
         _ = await close.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -295,10 +295,10 @@ public sealed partial class PostgresInboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand mark = new(FriendInviteInboundSql.SetStranger, session.Connection, session.Transaction);
-        Add(mark, organizationId.Value);
-        Add(mark, conversationId);
-        Add(mark, stranger);
-        Add(mark, now);
+        mark.AddValue(organizationId.Value);
+        mark.AddValue(conversationId);
+        mark.AddValue(stranger);
+        mark.AddValue(now);
         return await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0;
     }
 
@@ -310,9 +310,9 @@ public sealed partial class PostgresInboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboundMessageSql.HoldsOnlyCards, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, conversationId);
-        Add(cmd, seq);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(conversationId);
+        cmd.AddValue(seq);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
     }
 

@@ -36,8 +36,8 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(MediaObjectSql.GetMediaObject);
-            Add(first, organizationId.Value);
-            Add(first, objectId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(objectId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -85,15 +85,15 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(MediaObjectSql.InsertOmniMediaObject);
-            Add(first, organizationId.Value);
-            Add(first, record.Id.Value);
-            Add(first, record.ObjectKey);
-            Add(first, record.OriginalFileName);
-            Add(first, record.ContentType);
-            Add(first, record.SizeBytes);
-            Add(first, record.ImageWidth);
-            Add(first, record.ImageHeight);
-            Add(first, record.CreatedAt);
+            first.AddValue(organizationId.Value);
+            first.AddValue(record.Id.Value);
+            first.AddValue(record.ObjectKey);
+            first.AddValue(record.OriginalFileName);
+            first.AddValue(record.ContentType);
+            first.AddValue(record.SizeBytes);
+            first.AddValue(record.ImageWidth);
+            first.AddValue(record.ImageHeight);
+            first.AddValue(record.CreatedAt);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
@@ -106,8 +106,8 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(MediaObjectSql.GetOutboundAttachment);
-            Add(first, organizationId.Value);
-            Add(first, jobId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(jobId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -126,8 +126,8 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(MediaObjectSql.ListMediaReferences);
-            Add(first, organizationId.Value);
-            Add(first, objectId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(objectId);
 
             List<MediaReference> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -144,6 +144,4 @@ public sealed class PostgresMediaObjectStore : IMediaObjectStore
             return rows;
         }
     }
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

@@ -52,11 +52,11 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
             NpgsqlBatchCommand command = session.CreateFirstCommand(StatementFor(query.Order, query.Ascending));
             AddFilters(command, organizationId, scope, query);
             // One more than the page says whether another one follows.
-            Add(command, offset + limit + 1);
-            Add(command, after?.ContactId);
-            Add(command, after is not null && InSecondSegment(query, after.Position));
-            Add(command, query.Order == CustomerBookOrder.Name ? after?.Name : ValueOf(query.Order, after));
-            Add(command, offset);
+            command.AddValue(offset + limit + 1);
+            command.AddValue(after?.ContactId);
+            command.AddValue(after is not null && InSecondSegment(query, after.Position));
+            command.AddValue(query.Order == CustomerBookOrder.Name ? after?.Name : ValueOf(query.Order, after));
+            command.AddValue(offset);
 
             List<CustomerBookRow> rows = [];
             List<string> names = [];
@@ -99,7 +99,7 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         {
             NpgsqlBatchCommand command = session.CreateFirstCommand(CustomerBookSql.Count);
             AddFilters(command, organizationId, scope, query);
-            Add(command, cap + 1);
+            command.AddValue(cap + 1);
             int counted;
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -119,8 +119,8 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand command = session.CreateFirstCommand(CustomerDetailsSql.Get);
-            Add(command, organizationId.Value);
-            Add(command, contactId);
+            command.AddValue(organizationId.Value);
+            command.AddValue(contactId);
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -144,15 +144,15 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         {
             using (NpgsqlCommand update = new(CustomerDetailsSql.Set, session.Connection, session.Transaction))
             {
-                Add(update, organizationId.Value);
-                Add(update, contactId);
-                Add(update, details.Version);
-                Add(update, (short)details.BirthDay);
-                Add(update, (short)details.BirthMonth);
-                Add(update, details.BirthYear);
-                Add(update, details.Email);
-                Add(update, (short)details.Gender);
-                Add(update, now);
+                update.AddValue(organizationId.Value);
+                update.AddValue(contactId);
+                update.AddValue(details.Version);
+                update.AddValue((short)details.BirthDay);
+                update.AddValue((short)details.BirthMonth);
+                update.AddValue(details.BirthYear);
+                update.AddValue(details.Email);
+                update.AddValue((short)details.Gender);
+                update.AddValue(now);
                 CustomerDetails? written = null;
                 NpgsqlDataReader reader = await update.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -172,8 +172,8 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
 
             // Why nothing was written.
             using NpgsqlCommand read = new(CustomerDetailsSql.Get, session.Connection, session.Transaction);
-            Add(read, organizationId.Value);
-            Add(read, contactId);
+            read.AddValue(organizationId.Value);
+            read.AddValue(contactId);
             NpgsqlDataReader current = await read.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (current.ConfigureAwait(false))
             {
@@ -245,8 +245,8 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
                 NewCustomer customer = customers[i];
                 using (NpgsqlCommand find = new(CustomerDetailsSql.GetCreator, session.Connection, session.Transaction))
                 {
-                    Add(find, organizationId.Value);
-                    Add(find, customer.ContactId);
+                    find.AddValue(organizationId.Value);
+                    find.AddValue(customer.ContactId);
                     NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
                     await using (reader.ConfigureAwait(false))
                     {
@@ -294,8 +294,8 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand command = session.CreateFirstCommand(CustomerDetailsSql.ListPhones);
-            Add(command, organizationId.Value);
-            Add(command, contactIds.ToArray());
+            command.AddValue(organizationId.Value);
+            command.AddValue(contactIds.ToArray());
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -315,17 +315,17 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
     private static async Task LockPhoneAsync(OrganizationDbSession session, OrganizationId organizationId, string digits, CancellationToken ct)
     {
         using NpgsqlCommand hold = new(CustomerDetailsSql.LockPhone, session.Connection, session.Transaction);
-        Add(hold, organizationId.Value);
-        Add(hold, digits);
+        hold.AddValue(organizationId.Value);
+        hold.AddValue(digits);
         _ = await hold.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static async Task<List<Guid>> ListHoldersAsync(OrganizationDbSession session, OrganizationId organizationId, string digits, CancellationToken ct)
     {
         using NpgsqlCommand find = new(CustomerDetailsSql.ListPhoneHolders, session.Connection, session.Transaction);
-        Add(find, organizationId.Value);
-        Add(find, digits);
-        Add(find, CustomerBookRules.MaxPhoneHolders);
+        find.AddValue(organizationId.Value);
+        find.AddValue(digits);
+        find.AddValue(CustomerBookRules.MaxPhoneHolders);
         List<Guid> holders = [];
         NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -342,17 +342,17 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
     private static async Task<int> InsertAsync(OrganizationDbSession session, OrganizationId organizationId, NewCustomer customer, CancellationToken ct)
     {
         using NpgsqlCommand insert = new(CustomerDetailsSql.Insert, session.Connection, session.Transaction);
-        Add(insert, organizationId.Value);
-        Add(insert, customer.ContactId);
-        Add(insert, customer.DisplayName);
-        Add(insert, customer.Phone.Length == 0 ? null : customer.Phone);
-        Add(insert, (short)customer.Details.BirthDay);
-        Add(insert, (short)customer.Details.BirthMonth);
-        Add(insert, customer.Details.BirthYear);
-        Add(insert, customer.Details.Email);
-        Add(insert, (short)customer.Details.Gender);
-        Add(insert, customer.CreatedBy);
-        Add(insert, customer.CreatedAt);
+        insert.AddValue(organizationId.Value);
+        insert.AddValue(customer.ContactId);
+        insert.AddValue(customer.DisplayName);
+        insert.AddValue(customer.Phone.Length == 0 ? null : customer.Phone);
+        insert.AddValue((short)customer.Details.BirthDay);
+        insert.AddValue((short)customer.Details.BirthMonth);
+        insert.AddValue(customer.Details.BirthYear);
+        insert.AddValue(customer.Details.Email);
+        insert.AddValue((short)customer.Details.Gender);
+        insert.AddValue(customer.CreatedBy);
+        insert.AddValue(customer.CreatedAt);
         return await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -414,26 +414,26 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
     private static void AddFilters(NpgsqlBatchCommand command, OrganizationId organizationId, CustomerBookScope scope, CustomerBookQuery query)
     {
         string digits = CustomerBookRules.PhoneDigits(query.Text);
-        Add(command, organizationId.Value);
-        Add(command, scope.MemberId);
-        Add(command, !scope.SeesEveryContact);
-        Add(command, query.Text.Length == 0 ? null : query.Text);
-        Add(command, digits.Length == 0 ? null : digits);
-        Add(command, query.StageId == Guid.Empty ? null : query.StageId);
-        Add(command, query.TagIds.Count == 0 ? null : query.TagIds.ToArray());
-        Add(command, query.AssigneeMemberId == Guid.Empty ? null : query.AssigneeMemberId);
-        Add(command, query.Unassigned);
-        Add(command, query.Phone == InboxPhoneFilter.Any ? null : query.Phone == InboxPhoneFilter.WithPhone);
-        Add(command, query.ChannelAccountIds.Count == 0 ? null : query.ChannelAccountIds.ToArray());
-        Add(command, query.Bought switch
+        command.AddValue(organizationId.Value);
+        command.AddValue(scope.MemberId);
+        command.AddValue(!scope.SeesEveryContact);
+        command.AddValue(query.Text.Length == 0 ? null : query.Text);
+        command.AddValue(digits.Length == 0 ? null : digits);
+        command.AddValue(query.StageId == Guid.Empty ? null : query.StageId);
+        command.AddValue(query.TagIds.Count == 0 ? null : query.TagIds.ToArray());
+        command.AddValue(query.AssigneeMemberId == Guid.Empty ? null : query.AssigneeMemberId);
+        command.AddValue(query.Unassigned);
+        command.AddValue(query.Phone == InboxPhoneFilter.Any ? null : query.Phone == InboxPhoneFilter.WithPhone);
+        command.AddValue(query.ChannelAccountIds.Count == 0 ? null : query.ChannelAccountIds.ToArray());
+        command.AddValue(query.Bought switch
         {
             CustomerBoughtFilter.Bought => true,
             CustomerBoughtFilter.NotBought => false,
             CustomerBoughtFilter.Any => null,
             _ => (bool?)null,
         });
-        Add(command, query.AddedFrom);
-        Add(command, query.AddedTo);
+        command.AddValue(query.AddedFrom);
+        command.AddValue(query.AddedTo);
     }
 
     private static async Task<CustomerBookRow> ReadRowAsync(NpgsqlDataReader reader, CancellationToken ct)
@@ -464,10 +464,4 @@ public sealed class PostgresCustomerBookStore : ICustomerBookStore
             reader.GetInt16(3),
             reader.GetString(4),
             (MemberGender)(byte)reader.GetInt16(5));
-
-    private static void Add(NpgsqlBatchCommand command, object? value)
-        => _ = command.Parameters.AddWithValue(value ?? DBNull.Value);
-
-    private static void Add(NpgsqlCommand command, object? value)
-        => _ = command.Parameters.AddWithValue(value ?? DBNull.Value);
 }
