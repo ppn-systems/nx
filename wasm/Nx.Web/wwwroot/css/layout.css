@@ -155,8 +155,9 @@ html:has(.bulk-bar) { scroll-padding-bottom: calc(var(--bar-height) + var(--spac
     /* What is left of the row: how many, and what may be done. */
     .content--named > .page-header > .page-header__count { font-weight: 500; }
     .content--named > .page-header > .page-header__actions { margin-left: auto; }
-    /* One row of two columns: the number at its start, the buttons at its end, and each wraps only for want of room. */
-    .content--named > .page-header:has(> .page-header__count ~ .page-header__actions) { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: center; }
+    /* One row of two columns. The buttons take their width first and the number the rest, wrapping its words before a
+       button leaves the row. */
+    .content--named > .page-header:has(> .page-header__count ~ .page-header__actions) { display: grid; grid-template-columns: minmax(min-content, 1fr) auto; align-items: center; column-gap: var(--space-2); }
     .content--named > .page-header > .page-header__count ~ .page-header__actions { justify-content: flex-end; }
     /* The title and the add button share a line. */
     .page-header:has(> .page-header__actions > .btn--add:only-child) { flex-wrap: nowrap; align-items: flex-start; }
