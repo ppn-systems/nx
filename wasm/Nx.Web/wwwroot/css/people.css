@@ -194,7 +194,9 @@ table.grid.people-grid td .cluster > .badge + .badge { margin-left: 0; }
 .people-grid thead .th-sub { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .people-grid .select-all__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .people-grid .last-seen { display: inline-block; color: var(--text-secondary); font-size: var(--text-label); font-variant-numeric: tabular-nums; }
-.people-grid .badge + .last-seen { margin-left: var(--space-2); }
+/* A badge and the time it was last seen do not fit one line of this column: the time takes a second one in the same row. */
+table.grid.people-grid td.person-sign-in { white-space: normal; line-height: 1.4; }
+.people-grid .person-sign-in .badge { margin-right: var(--space-2); }
 .more-roles { margin-left: var(--space-2); color: var(--text-secondary); font-weight: 600; }
 
 /* On a phone: the name, position and department (or the e-mail), a line on sign-in only when unusual, and what needs
