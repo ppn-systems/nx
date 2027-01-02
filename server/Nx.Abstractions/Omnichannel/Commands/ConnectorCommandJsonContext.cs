@@ -20,6 +20,10 @@ namespace Nx.Abstractions.Omnichannel.Commands;
 [JsonSerializable(typeof(PollChoiceRequest))]
 [JsonSerializable(typeof(PollCreateRequest))]
 [JsonSerializable(typeof(FriendCommandRequest))]
+[JsonSerializable(typeof(ChannelAccountCommandRequest))]
+[JsonSerializable(typeof(ChannelWorkspaceCommandRequest))]
+[JsonSerializable(typeof(ChannelOperationItemPayload))]
+[JsonSerializable(typeof(ChannelOperationCommandResult))]
 [JsonSerializable(typeof(ConnectorCommandResultPayload))]
 [JsonSerializable(typeof(FriendCommandResultPayload))]
 public sealed partial class ConnectorCommandJsonContext : JsonSerializerContext

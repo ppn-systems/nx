@@ -2679,4 +2679,37 @@
   <data name="Noun_QuickReplies" xml:space="preserve"><value>câu trả lời</value></data>
   <data name="Noun_Room" xml:space="preserve"><value>nhóm</value></data>
   <data name="Noun_Rooms" xml:space="preserve"><value>nhóm</value></data>
+  <data name="Common_Refresh" xml:space="preserve"><value>Làm mới</value></data>
+  <data name="Error_ConnectionLost" xml:space="preserve"><value>Mất kết nối tới máy chủ. Hãy thử lại.</value></data>
+  <data name="Channels_AcctOp_Button" xml:space="preserve"><value>Công cụ tài khoản…</value></data>
+  <data name="Channels_AcctOp_Title" xml:space="preserve"><value>Công cụ tài khoản — {0}</value></data>
+  <data name="Channels_AcctOp_Operation" xml:space="preserve"><value>Thao tác</value></data>
+  <data name="Channels_AcctOp_TargetId" xml:space="preserve"><value>Mã mục tiêu</value></data>
+  <data name="Channels_AcctOp_SecondaryValue" xml:space="preserve"><value>Giá trị phụ</value></data>
+  <data name="Channels_AcctOp_TextValue" xml:space="preserve"><value>Nội dung</value></data>
+  <data name="Channels_AcctOp_NumberValue" xml:space="preserve"><value>Giá trị số</value></data>
+  <data name="Channels_AcctOp_FlagValue" xml:space="preserve"><value>Bật tùy chọn</value></data>
+  <data name="Channels_AcctOp_Items" xml:space="preserve"><value>Danh sách mã (phân tách bằng dấu phẩy hoặc xuống dòng)</value></data>
+  <data name="Channels_AcctOp_Run" xml:space="preserve"><value>Thực hiện</value></data>
+  <data name="Channels_AcctOp_Failed" xml:space="preserve"><value>Không thể thực hiện thao tác tài khoản.</value></data>
+  <data name="Channels_AcctOp_Rejected" xml:space="preserve"><value>Thao tác tài khoản bị từ chối hoặc thất bại.</value></data>
+  <data name="Channels_AcctOp_FetchAccountInfo" xml:space="preserve"><value>Đọc thông tin tài khoản</value></data>
+  <data name="Channels_AcctOp_UpdateProfile" xml:space="preserve"><value>Cập nhật hồ sơ</value></data>
+  <data name="Channels_AcctOp_UpdateProfileBio" xml:space="preserve"><value>Cập nhật tiểu sử</value></data>
+  <data name="Channels_AcctOp_ListAvatars" xml:space="preserve"><value>Danh sách ảnh đại diện</value></data>
+  <data name="Channels_AcctOp_ChangeAccountAvatar" xml:space="preserve"><value>Đổi ảnh đại diện</value></data>
+  <data name="Channels_AcctOp_ReuseAvatar" xml:space="preserve"><value>Dùng lại ảnh đại diện</value></data>
+  <data name="Channels_AcctOp_DeleteAvatars" xml:space="preserve"><value>Xóa ảnh đại diện</value></data>
+  <data name="Channels_AcctOp_ListLinkedDevices" xml:space="preserve"><value>Thiết bị đang liên kết</value></data>
+  <data name="Channels_AcctOp_KeepAlive" xml:space="preserve"><value>Giữ phiên hoạt động</value></data>
+  <data name="Channels_AcctOp_RemoteLogout" xml:space="preserve"><value>Đăng xuất từ xa</value></data>
+  <data name="Channels_AcctOp_GetSettings" xml:space="preserve"><value>Đọc cài đặt tài khoản</value></data>
+  <data name="Channels_AcctOp_UpdateSetting" xml:space="preserve"><value>Cập nhật cài đặt tài khoản</value></data>
+  <data name="Channels_AcctOp_UpdateActiveStatus" xml:space="preserve"><value>Cập nhật trạng thái hoạt động</value></data>
+  <data name="Channels_AcctOp_ListProviderLabels" xml:space="preserve"><value>Danh sách nhãn trên nền tảng</value></data>
+  <data name="Channels_AcctOp_UpdateProviderLabels" xml:space="preserve"><value>Cập nhật nhãn trên nền tảng</value></data>
+  <data name="Channels_AcctOp_ListProviderQuickMessages" xml:space="preserve"><value>Danh sách tin nhắn nhanh trên nền tảng</value></data>
+  <data name="Channels_AcctOp_AddProviderQuickMessage" xml:space="preserve"><value>Thêm tin nhắn nhanh trên nền tảng</value></data>
+  <data name="Channels_AcctOp_UpdateProviderQuickMessage" xml:space="preserve"><value>Sửa tin nhắn nhanh trên nền tảng</value></data>
+  <data name="Channels_AcctOp_RemoveProviderQuickMessages" xml:space="preserve"><value>Xóa tin nhắn nhanh trên nền tảng</value></data>
 </root>

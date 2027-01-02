@@ -56,6 +56,9 @@ public static class ConnectorCommandReasons
     /// <summary><c>invalid_request</c>.</summary>
     public const string InvalidRequest = "invalid_request";
 
+    /// <summary><c>operation_failed</c>.</summary>
+    public const string OperationFailed = "operation_failed";
+
     /// <summary><c>listener_unavailable</c>.</summary>
     public const string ListenerUnavailable = "listener_unavailable";
 

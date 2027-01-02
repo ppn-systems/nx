@@ -59,6 +59,9 @@ public interface ISocketSession : ISocketConnection, IRateLimitSignal
     /// <summary>Channel accounts and their linking.</summary>
     IChannelAccountSocketClient ChannelAccounts { get; }
 
+    /// <summary>Password login, account/workspace platform operations, live signals, and outbound typing.</summary>
+    IChannelOperationSocketClient ChannelOperations { get; }
+
     /// <summary>Omnichannel conversations: list, assignment, markers and read state.</summary>
     IConversationSocketClient Conversations { get; }
 

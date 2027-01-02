@@ -1,0 +1,144 @@
+@implements IDisposable
+@inject ChannelAccountsScreen Screen
+@inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Omnichannel.Operations
+
+@if (Flow.IsOpen)
+{
+    <div class="backdrop">
+        <div class="dialog dialog--lg" role="dialog" aria-modal="true" aria-busy="@(Flow.IsBusy)" aria-labelledby="acct-ctrl-title">
+            <div class="dialog__header">
+                <h2 id="acct-ctrl-title">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_AcctOp_Title"].Value, Flow.Account?.DisplayName ?? string.Empty)</h2>
+            </div>
+            <div class="dialog__body stack">
+                @if (Flow.ErrorKey is not null)
+                {
+                    <p class="error" role="alert">@L[Flow.ErrorKey]</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(Flow.LiveSignalText))
+                {
+                    <p class="field__help">@Flow.LiveSignalText</p>
+                }
+                <label class="field">
+                    <span class="field__label">@L["Channels_AcctOp_Operation"]</span>
+                    <select id="acct-ctrl-kind" class="input" disabled="@Flow.IsBusy" value="@((int)Flow.SelectedKind)" @onchange="OnKindChanged">
+                        @foreach (AccountOperationDescriptor op in Flow.AvailableOperations)
+                        {
+                            <option value="@((int)op.Kind)">@L[op.TitleKey]</option>
+                        }
+                    </select>
+                </label>
+                @if (Flow.SelectedDescriptor is { } desc)
+                {
+                    @if (desc.UsesTargetId)
+                    {
+                        <label class="field">
+                            <span class="field__label">@L["Channels_AcctOp_TargetId"]</span>
+                            <input class="input" type="text" value="@Flow.TargetId" disabled="@Flow.IsBusy" @oninput="e => Flow.TargetId = e.Value?.ToString() ?? string.Empty" />
+                        </label>
+                    }
+                    @if (desc.UsesSecondaryValue)
+                    {
+                        <label class="field">
+                            <span class="field__label">@L["Channels_AcctOp_SecondaryValue"]</span>
+                            <input class="input" type="text" value="@Flow.SecondaryValue" disabled="@Flow.IsBusy" @oninput="e => Flow.SecondaryValue = e.Value?.ToString() ?? string.Empty" />
+                        </label>
+                    }
+                    @if (desc.UsesTextValue)
+                    {
+                        <label class="field">
+                            <span class="field__label">@L["Channels_AcctOp_TextValue"]</span>
+                            <textarea class="input" rows="2" disabled="@Flow.IsBusy" @oninput="e => Flow.TextValue = e.Value?.ToString() ?? string.Empty">@Flow.TextValue</textarea>
+                        </label>
+                    }
+                    @if (desc.UsesNumberValue)
+                    {
+                        <label class="field">
+                            <span class="field__label">@L["Channels_AcctOp_NumberValue"]</span>
+                            <input class="input" type="number" value="@Flow.NumberValue" disabled="@Flow.IsBusy" @oninput="OnNumberChanged" />
+                        </label>
+                    }
+                    @if (desc.UsesFlagValue)
+                    {
+                        <label class="check">
+                            <input type="checkbox" checked="@Flow.FlagValue" disabled="@Flow.IsBusy" @onchange="e => Flow.FlagValue = e.Value is true" />
+                            <span>@L["Channels_AcctOp_FlagValue"]</span>
+                        </label>
+                    }
+                    @if (desc.UsesItems)
+                    {
+                        <label class="field">
+                            <span class="field__label">@L["Channels_AcctOp_Items"]</span>
+                            <textarea class="input" rows="2" disabled="@Flow.IsBusy" @oninput="e => Flow.ItemsText = e.Value?.ToString() ?? string.Empty">@Flow.ItemsText</textarea>
+                        </label>
+                    }
+                }
+                @if (!string.IsNullOrWhiteSpace(Flow.SummaryText))
+                {
+                    <p class="notice" role="status">@Flow.SummaryText</p>
+                }
+                @if (Flow.ResultItems.Count > 0)
+                {
+                    <ul class="stack">
+                        @foreach (AccountOperationResultItem item in Flow.ResultItems)
+                        {
+                            <li>
+                                <strong>@item.PrimaryText</strong>
+                                @if (!string.IsNullOrWhiteSpace(item.SecondaryText))
+                                {
+                                    <span> — @item.SecondaryText</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(item.BadgeText))
+                                {
+                                    <span class="badge">@item.BadgeText</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(item.DetailText))
+                                {
+                                    <p class="field__help">@item.DetailText</p>
+                                }
+                                @if (item.Count != 0 || item.TimestampUnixMs != 0 || item.Enabled)
+                                {
+                                    <p class="field__help">@($"{item.Count} | {item.TimestampUnixMs} | {item.Enabled}")</p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+            <div class="dialog__footer">
+                <button type="button" class="btn btn--secondary" data-dialog-cancel disabled="@Flow.IsBusy" @onclick="Flow.Close">@L["Common_Close"]</button>
+                @if (Flow.ActiveCommandId != Guid.Empty && Flow.IsBusy)
+                {
+                    <button type="button" class="btn btn--secondary" @onclick="Flow.RefreshResultAsync">@L["Common_Refresh"]</button>
+                }
+                <button id="acct-ctrl-run" type="button" class="btn btn--primary" aria-busy="@Flow.IsBusy" disabled="@Flow.IsBusy" @onclick="Flow.RunAsync">@L["Channels_AcctOp_Run"]</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private ChannelAccountControlFlow Flow => Screen.AccountControl;
+
+    protected override void OnInitialized() => Flow.Changed += OnChanged;
+
+    private void OnKindChanged(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int raw))
+        {
+            Flow.SelectedKind = (ChannelAccountOperationKind)raw;
+        }
+    }
+
+    private void OnNumberChanged(ChangeEventArgs e)
+    {
+        if (long.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out long value))
+        {
+            Flow.NumberValue = value;
+        }
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Flow.Changed -= OnChanged;
+}

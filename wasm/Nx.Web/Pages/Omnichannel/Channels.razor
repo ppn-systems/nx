@@ -160,6 +160,10 @@
                                 {
                                     <button type="button" class="menu__item act-proxy" @onclick="() => Screen.ProxyChange.OpenAsync(row)">@L["Channels_Proxy_Change"]</button>
                                 }
+                                @if (ChannelAccountControlFlow.SupportsAny(row))
+                                {
+                                    <button type="button" class="menu__item act-acct-ctrl" @onclick="() => Screen.AccountControl.Open(row)">@L["Channels_AcctOp_Button"]</button>
+                                }
                             }
                             @if (canReconnect)
                             {
@@ -205,6 +209,7 @@
 
 <QrLoginDialog />
 <AccessTokenDialog />
+<ChannelAccountControlDialog />
 <ChannelManagerDialog Picker="_picker" />
 <AccountProxyDialog />
 
@@ -273,7 +278,7 @@
 
     protected override string BusyKey => "channels";
 
-    protected override bool HasUnfinishedWork => Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || Screen.ProxyChange.IsOpen || _picker.IsOpen || _picker.IsBusy;
+    protected override bool HasUnfinishedWork => Screen.IsBusy || Screen.QrLogin.IsOpen || Screen.TokenConnect.IsOpen || Screen.AccountControl.IsOpen || Screen.ProxyChange.IsOpen || _picker.IsOpen || _picker.IsBusy;
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -355,6 +360,7 @@
         _picker.Dispose();
         _ = Screen.QrLogin.CloseAsync();
         Screen.TokenConnect.Close();
+        Screen.AccountControl.Close();
         Screen.ProxyChange.Close();
         base.Dispose(disposing);
     }

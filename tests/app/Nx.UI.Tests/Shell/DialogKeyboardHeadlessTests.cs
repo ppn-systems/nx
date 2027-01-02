@@ -72,6 +72,11 @@ public sealed class DialogKeyboardHeadlessTests
             s => s.Vm.CustomerInfo.ChannelFriendRequestDialog.IsOpen,
             s => s.Vm.CustomerInfo.ChannelFriendRequestDialog.FindCommand,
             s => s.Vm.CustomerInfo.ChannelFriendRequestDialog.SendCommand),
+        Dialog(
+            "channel tools",
+            (s, v) => s.Vm.CustomerInfo.ChannelToolsDialog.IsOpen = v,
+            s => s.Vm.CustomerInfo.ChannelToolsDialog.IsOpen,
+            s => s.Vm.CustomerInfo.ChannelToolsDialog.RunCommand),
         Dialog("customer export", (s, v) => s.Vm.CustomerInfo.Export.IsOpen = v, s => s.Vm.CustomerInfo.Export.IsOpen),
         Dialog("notify level", (s, v) => s.Vm.Room.RoomActions.NotifyLevel.IsOpen = v, s => s.Vm.Room.RoomActions.NotifyLevel.IsOpen),
         Dialog(
@@ -252,7 +257,7 @@ public sealed class DialogKeyboardHeadlessTests
             {
                 string[] expected =
                 [
-                    "add members", "friend request", "customer export", "notify level", "edit room", "disappearing", "mute",
+                    "add members", "friend request", "channel tools", "customer export", "notify level", "edit room", "disappearing", "mute",
                     "danger confirmation", "profile", "message actions", "poll voters", "receive status", "filter sheet",
                 ];
                 Assert.Equal(expected.SelectMany(static name => (string[])[name, name]), closedByTap);
@@ -330,7 +335,7 @@ public sealed class DialogKeyboardHeadlessTests
             ];
 
             // A scrim that takes no pointer input, like the drop hint, covers nothing and is no dialog.
-            Assert.Equal(30, scrims.Length);
+            Assert.Equal(31, scrims.Length);
             Assert.All(scrims, border => Assert.True(
                 DialogBehavior.GetIsDialog(border),
                 $"a scrim in {border.FindLogicalAncestorOfType<UserControl>()?.GetType().Name} has no dialog behaviour"));

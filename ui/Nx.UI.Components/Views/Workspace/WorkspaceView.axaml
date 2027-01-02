@@ -12,6 +12,7 @@
              xmlns:profile="clr-namespace:Nx.UI.Components.Views.Profile"
              xmlns:filters="clr-namespace:Nx.UI.Components.Views.Filters"
              xmlns:details="clr-namespace:Nx.UI.Components.Views.Details"
+             xmlns:omniDetails="clr-namespace:Nx.UI.Components.Views.Details.Omnichannel"
              xmlns:conversationsParts="clr-namespace:Nx.UI.Components.Views.Conversations"
              xmlns:contacts="clr-namespace:Nx.UI.Components.Views.Contacts"
              xmlns:parts="clr-namespace:Nx.UI.Components.Views.Workspace"
@@ -167,6 +168,11 @@
             <controls:KeptPart IsShown="{Binding CustomerInfo.ChannelFriendRequestDialog.IsOpen, FallbackValue=False}">
                 <DataTemplate x:DataType="vm:WorkspaceViewModel">
                     <contacts:ChannelFriendRequestDialogView DataContext="{Binding CustomerInfo.ChannelFriendRequestDialog}" />
+                </DataTemplate>
+            </controls:KeptPart>
+            <controls:KeptPart IsShown="{Binding CustomerInfo.ChannelToolsDialog.IsOpen, FallbackValue=False}">
+                <DataTemplate x:DataType="vm:WorkspaceViewModel">
+                    <omniDetails:ChannelToolsDialogView DataContext="{Binding CustomerInfo.ChannelToolsDialog}" />
                 </DataTemplate>
             </controls:KeptPart>
             <controls:KeptPart IsShown="{Binding CustomerInfo.Export.IsOpen, FallbackValue=False}">

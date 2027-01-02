@@ -136,6 +136,8 @@ internal static class ZaloContentClassifier
                 string.Empty),
             "chat.sticker" => ClassifySticker(content, safeType),
             "chat.recommended" => ClassifyRecommended(content, safeType),
+            _ when ZaloLocationParser.IsLocationMessageType(msgType) && ZaloLocationParser.TryParse(content, msgType) is { } location
+                => ClassifyLocation(location, safeType),
             _ => MakeUnsupported(safeType, string.Empty),
         };
     }
@@ -274,6 +276,44 @@ internal static class ZaloContentClassifier
         }
 
         return nonZero ? text : null;
+    }
+
+    private static ZaloClassifiedContent ClassifyLocation(ZaloLocationInfo location, string msgType)
+    {
+        StringBuilder builder = new();
+        string label = CleanTitle(location.Label);
+        string address = CleanTitle(location.Address);
+        if (label.Length > 0)
+        {
+            _ = builder.Append(label);
+        }
+
+        if (address.Length > 0)
+        {
+            if (builder.Length > 0)
+            {
+                _ = builder.Append('\n');
+            }
+
+            _ = builder.Append(address);
+        }
+
+        if (builder.Length > 0)
+        {
+            _ = builder.Append('\n');
+        }
+
+        _ = builder.Append(location.Latitude.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
+        _ = builder.Append(", ");
+        _ = builder.Append(location.Longitude.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
+
+        if (ReadHttpsUrl(location.MapUrl) is { } mapUrl)
+        {
+            _ = builder.Append('\n');
+            _ = builder.Append(mapUrl);
+        }
+
+        return new ZaloClassifiedContent(ZaloContentKind.LinkCard, builder.ToString(), s_noAttachments, msgType, string.Empty);
     }
 
     private static ZaloClassifiedContent MakeUnsupported(string msgType, string action)

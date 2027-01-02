@@ -620,6 +620,11 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
 
     private ChannelFriendRequestDialogViewModel? _friendRequestDialog;
 
+    /// <summary>Extended channel tools dialog for the active omnichannel conversation.</summary>
+    public ChannelToolsDialogViewModel ChannelToolsDialog => _channelToolsDialog ??= new(_session.ChannelTools, _loc, _room, _cache.FindRoom, () => _omnichannel.Permissions.CanRead);
+
+    private ChannelToolsDialogViewModel? _channelToolsDialog;
+
     /// <summary>Gets the export of the open customer's personal data.</summary>
     public CustomerExportViewModel Export => _export ??= new(_session, _loc, () => _cache.FindRoom(_room.ActiveRoomId));
 

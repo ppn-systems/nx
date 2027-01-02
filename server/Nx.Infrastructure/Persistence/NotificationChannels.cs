@@ -47,4 +47,7 @@ public static class NotificationChannels
 
     /// <summary>A friend request card changed (ids only).</summary>
     public const string FriendInvite = "nx_omni_friend_invite";
+
+    /// <summary>A transient live signal (typing, receipt, VoIP, sync) arrived for a conversation or account (ids and codes only).</summary>
+    public const string LiveSignal = "nx_omni_live_signal";
 }

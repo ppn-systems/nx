@@ -230,7 +230,9 @@ internal sealed class ZaloMessageSender : IMessageSender
 
                     if (file is not null)
                     {
-                        return _api.SendImageAsync(session, dispatch.ProviderThreadId, threadType, file.Bytes, file.FileName, caption, token);
+                        return file.ContentType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase)
+                            ? _api.SendVoiceAsync(session, dispatch.ProviderThreadId, threadType, file.Bytes, file.FileName, 1, file.ContentType, token)
+                            : _api.SendImageAsync(session, dispatch.ProviderThreadId, threadType, file.Bytes, file.FileName, caption, token);
                     }
 
                     return mentions.Count > 0

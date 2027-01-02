@@ -10,6 +10,7 @@ using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Chat.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.Shell.Services.Rooms;
 
@@ -18,14 +19,22 @@ internal sealed class RoomPresenceBridge : IRoomPresenceSource
 {
     private readonly IChatMessageSocketClient _socket;
     private readonly Guid _selfMemberId;
+    private readonly Func<Guid, bool>? _isChannelRoom;
+    private readonly IChannelToolsWorkspaceSession? _channelTools;
     private readonly IDisposable _typingSub;
     private readonly IDisposable _receiptSub;
 
-    public RoomPresenceBridge(IChatMessageSocketClient socket, Guid selfMemberId)
+    public RoomPresenceBridge(
+        IChatMessageSocketClient socket,
+        Guid selfMemberId,
+        Func<Guid, bool>? isChannelRoom = null,
+        IChannelToolsWorkspaceSession? channelTools = null)
     {
         ArgumentNullException.ThrowIfNull(socket);
         _socket = socket;
         _selfMemberId = selfMemberId;
+        _isChannelRoom = isChannelRoom;
+        _channelTools = channelTools;
         _typingSub = socket.SubscribeRoomTyping(this.OnTyping);
         _receiptSub = socket.SubscribeRoomReadReceipts(this.OnReceipt);
     }
@@ -57,7 +66,9 @@ internal sealed class RoomPresenceBridge : IRoomPresenceSource
     }
 
     public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-        => _socket.SetTypingAsync(roomId, isTyping, ct);
+        => _isChannelRoom is not null && _channelTools is not null && _isChannelRoom(roomId)
+            ? _channelTools.SendTypingAsync(roomId, isTyping, ct)
+            : _socket.SetTypingAsync(roomId, isTyping, ct);
 
     public void Dispose()
     {

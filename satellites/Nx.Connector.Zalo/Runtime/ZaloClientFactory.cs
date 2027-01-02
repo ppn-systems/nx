@@ -22,7 +22,10 @@ internal interface IZaloClientFactory
 
 internal sealed class ZaloClientFactory : IZaloClientFactory
 {
-    public IZaloClient Create(IWebProxy? proxy) => new ZaloWebClient(proxy);
+    public IZaloClient Create(IWebProxy? proxy) => new ZaloWebClient(proxy)
+    {
+        PrivacyOptions = new ZaloPrivacyOptions(BlockTyping: false, BlockDelivered: false, BlockSeen: true),
+    };
 
     public void LimitSilence(IZaloClient client, TimeSpan timeout) => ((ZaloWebClient)client).SilenceTimeout = timeout;
 }

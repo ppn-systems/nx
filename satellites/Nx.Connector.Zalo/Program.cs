@@ -9,6 +9,11 @@ using Nx.Connector.Zalo.Internal;
 using Nx.Contracts.Omnichannel;
 using Npgsql;
 using Nx.Connector.Zalo.Commands;
+using Nx.Connector.Zalo.Commands.Account;
+using Nx.Connector.Zalo.Commands.Directory;
+using Nx.Connector.Zalo.Commands.Groups;
+using Nx.Connector.Zalo.Commands.Messaging;
+using Nx.Connector.Zalo.Commands.Tools;
 using Nx.Connector.Zalo.Configuration;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Media;
@@ -109,7 +114,26 @@ public static class Program
                 PostgresEgressProxyStore egressProxies = new(dataSource);
                 using ChaChaProxyCredentialProtector? proxyCredentials = CreateProxyCredentialProtector(options.ChannelProxyKey, logger);
                 ZaloProxyFactory proxies = new(egressProxies, proxyCredentials, TimeProvider.System);
-                ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger) { CallTimeout = options.CallTimeout, Proxies = proxies };
+                ZaloConversationMarkerPuller? markerPuller = null;
+                PostgresChannelLiveSignalStore liveSignals = new(dataSource);
+                ZaloInboundReactionMapper reactionMapper = new(messageStates);
+                ZaloRuntimeServices services = new(accounts, protector, new ZaloClientFactory(), sessionApi, inbound, TimeProvider.System, logger)
+                {
+                    CallTimeout = options.CallTimeout,
+                    Proxies = proxies,
+                    LiveSignals = liveSignals,
+                    Recalls = recalls,
+                    Reactions = reactionMapper,
+                    OnConversationSync = accountId => markerPuller?.NotifyExternalSync(accountId),
+                    OnGroupEvent = (organizationId, accountId, groupEvent) =>
+                    {
+                        groups.ApplyRealtimeEvent(accountId, groupEvent);
+                        if (avatars is not null && !string.IsNullOrEmpty(groupEvent.GroupId) && !string.IsNullOrEmpty(groupEvent.GroupAvatarUrl))
+                        {
+                            _ = avatars.EnqueueGroup(organizationId, accountId, groupEvent.GroupId, groupEvent.GroupAvatarUrl);
+                        }
+                    },
+                };
                 using ZaloRuntimeRegistry registry = new(services, leases, options.MaxAccounts);
                 PostgresChannelFriendRequestStore friendRequests = new(dataSource);
                 ZaloAccountThrottle providerThrottle = new();
@@ -121,9 +145,12 @@ public static class Program
                 ZaloCommandResultWriter results = new(connectorCommands, logger);
                 ZaloAccountAuditor auditor = new(accountAudit, TimeProvider.System, logger);
                 ZaloFriendTurns friendTurns = new();
+                ZaloAccountControlApi accountControlApi = new();
+                ZaloOperationCommandSupport operationSupport = new(accounts, connectorCommands, registry, mediaObjects, blobs, TimeProvider.System, options.CallTimeout, logger);
+                ZaloRichMessagingCommandHandler richMessagingHandler = new(new ZaloRichMessagingApi(), operationSupport);
                 ZaloCommandRouter router = new(
                     new ZaloLoginCommandHandler(accounts, services.ClientFactory, services.SessionApi, protector, registry, auditor, results, TimeProvider.System, logger, options.CallTimeout, proxies, egressProxies),
-                    new ZaloAccountCommandHandler(accounts, registry, auditor, results),
+                    new ZaloAccountCommandHandler(accounts, registry, auditor, results, registry, services.SessionApi, TimeProvider.System),
                     new ZaloThreadCommandHandler(messageStates, services.SessionApi, registry, TimeProvider.System, results, options.CallTimeout),
                     new ZaloFriendRequestCommandHandler(friendRequests, services.SessionApi, registry, friendTurns, results, TimeProvider.System, logger, options.CallTimeout),
                     new ZaloFriendAnswerCommandHandler(friendRequests, new PostgresChannelFriendInviteStore(dataSource), services.SessionApi, registry, friendTurns, results, TimeProvider.System, logger, options.CallTimeout),
@@ -131,11 +158,18 @@ public static class Program
                     polls,
                     pollActions,
                     new ZaloProxyCheckCommandHandler(proxies, results),
-                    results);
+                    results,
+                    new ZaloAccountControlCommandHandler(accountControlApi, operationSupport),
+                    new ZaloWorkspaceOperationRouter(
+                        operationSupport,
+                        richMessagingHandler,
+                        new ZaloConversationToolsCommandHandler(new ZaloConversationToolsApi()),
+                        new ZaloGroupManagementCommandHandler(new ZaloGroupManagementApi(), operationSupport),
+                        new ZaloDirectoryAndVoipCommandHandler(new ZaloDirectoryAndVoipApi())),
+                    richMessagingHandler);
                 ConnectorCommandPump commands = new(connectorCommands, ChannelKind.ZaloPersonal, router.HandleAsync, TimeProvider.System, logger);
                 ZaloOutboundDelivery sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.RefuseProxy);
                 ZaloConversationMarkerFlusher? markers = null;
-                ZaloConversationMarkerPuller? markerPuller = null;
                 if (options.ConversationMarkerSyncEnabled)
                 {
                     ZaloMarkerApi markerApi = new();
