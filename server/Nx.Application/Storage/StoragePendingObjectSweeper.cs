@@ -24,7 +24,7 @@ public sealed class StoragePendingObjectSweeper
 {
     private readonly IStorageObjectDeletionQueue _store;
     private readonly IOrganizationDirectory _organizations;
-    private readonly IStoredObjectClient _inspector;
+    private readonly IStoredObjectClient _objectClient;
     private readonly TimeProvider _time;
     private readonly TimeSpan _retention;
     private readonly int _batchSize;
@@ -34,7 +34,7 @@ public sealed class StoragePendingObjectSweeper
     public StoragePendingObjectSweeper(
         IStorageObjectDeletionQueue store,
         IOrganizationDirectory organizations,
-        IStoredObjectClient inspector,
+        IStoredObjectClient objectClient,
         TimeProvider time,
         TimeSpan retention,
         int batchSize,
@@ -42,7 +42,7 @@ public sealed class StoragePendingObjectSweeper
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(organizations);
-        ArgumentNullException.ThrowIfNull(inspector);
+        ArgumentNullException.ThrowIfNull(objectClient);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(retention, TimeSpan.Zero);
@@ -50,7 +50,7 @@ public sealed class StoragePendingObjectSweeper
 
         _store = store;
         _organizations = organizations;
-        _inspector = inspector;
+        _objectClient = objectClient;
         _time = time;
         _retention = retention;
         _batchSize = batchSize;
@@ -104,7 +104,7 @@ public sealed class StoragePendingObjectSweeper
         List<ObjectDeletionRetry> failed = [];
         foreach (PendingObjectRef item in queued)
         {
-            if (await _inspector.DeleteAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false))
+            if (await _objectClient.DeleteAsync(organizationId, item.Id, item.ObjectKey, ct).ConfigureAwait(false))
             {
                 gone.Add(item.Id);
             }
@@ -176,7 +176,7 @@ public sealed class StoragePendingObjectSweeper
             }
 
             removed++;
-            if (!await _inspector.DeleteAsync(organizationId, id, key, ct).ConfigureAwait(false))
+            if (!await _objectClient.DeleteAsync(organizationId, id, key, ct).ConfigureAwait(false))
             {
                 // The row is already gone; an orphaned object is harmless (a bucket lifecycle rule reclaims it) and is never logged by key.
                 orphaned++;
