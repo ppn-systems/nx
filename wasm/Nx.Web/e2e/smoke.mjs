@@ -4552,13 +4552,13 @@ async function roomsFlow(page, pg) {
     await memberRow('Cô Mai').waitFor({ timeout: 15000 });
     check('clearing the search shows everybody', (await shown()).length === 2);
 
-    await page.click('#room-menu .menu__trigger');
+    await page.click('[popovertarget="room-menu"]');
     await page.click('#room-close');
     await confirm();
     await page.waitForSelector('#room-reopen', { state: 'attached', timeout: 15000 });
     check('a closed channel takes no new member', (await page.locator('#room-add').count()) === 0);
     await shoot('rooms-panel-closed');
-    await page.click('#room-menu .menu__trigger');
+    await page.click('[popovertarget="room-menu"]');
     await page.click('#room-reopen');
     await confirm();
     await page.waitForSelector('#room-close', { state: 'attached', timeout: 15000 });
