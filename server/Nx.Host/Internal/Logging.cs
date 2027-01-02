@@ -112,4 +112,16 @@ internal static partial class Logging
         Level = LogLevel.Warning,
         Message = "Reminder fired but not announced live OrganizationId={OrganizationId} BoardItemId={BoardItemId} ExceptionType={ExceptionType}.")]
     public static partial void ReminderNotAnnounced(this ILogger logger, Guid organizationId, Guid boardItemId, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 3801,
+        Level = LogLevel.Error,
+        Message = "Background worker failed Worker={Worker} ExceptionType={ExceptionType}. It is not started again until the host restarts.")]
+    public static partial void WorkerFailed(this ILogger logger, string worker, string exceptionType);
+
+    [LoggerMessage(
+        EventId = 3802,
+        Level = LogLevel.Error,
+        Message = "Background worker ended before the host stopped Worker={Worker}. It is not started again until the host restarts.")]
+    public static partial void WorkerEnded(this ILogger logger, string worker);
 }

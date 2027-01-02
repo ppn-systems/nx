@@ -30,7 +30,7 @@ public sealed class StorageQueueRoundTripTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 20, 9, 0, 0, TimeSpan.Zero));
 
     private StoragePendingObjectSweeper Sweeper(IStorageObjectDeletionQueue? store = null)
-        => new(store ?? _store, _store, _inspector, _time, TimeSpan.FromMinutes(10), StorageDomainPolicy.PendingUploadRetention, 100, NullLogger.Instance);
+        => new(store ?? _store, _store, _inspector, _time, StorageDomainPolicy.PendingUploadRetention, 100, NullLogger.Instance);
 
     private RetentionPurgeService Purger()
         => new(

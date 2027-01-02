@@ -26,7 +26,7 @@ public sealed class StoragePendingObjectSweeperTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
 
     private StoragePendingObjectSweeper Create()
-        => new(_store, _store, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, NullLogger.Instance);
+        => new(_store, _store, _inspector, _time, s_retention, 100, NullLogger.Instance);
 
     private async Task<StorageObjectRecord> SeedAsync(OrganizationId organization, TimeSpan age, StorageObjectStatus status = StorageObjectStatus.Pending)
     {
@@ -104,7 +104,7 @@ public sealed class StoragePendingObjectSweeperTests
         OrganizationId organization = OrganizationId.NewVersion7();
         StorageObjectRecord item = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
         CommitBeforeDeleteStore racing = new(_store, item);
-        StoragePendingObjectSweeper sweeper = new(racing, _store, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, NullLogger.Instance);
+        StoragePendingObjectSweeper sweeper = new(racing, _store, _inspector, _time, s_retention, 100, NullLogger.Instance);
 
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
@@ -122,7 +122,7 @@ public sealed class StoragePendingObjectSweeperTests
         _ = await this.SeedAsync(bad, TimeSpan.FromHours(2)).ConfigureAwait(true);
         StorageObjectRecord ok = await this.SeedAsync(good, TimeSpan.FromHours(2)).ConfigureAwait(true);
         ThrowingStore throwing = new(_store, bad);
-        StoragePendingObjectSweeper sweeper = new(throwing, _store, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, NullLogger.Instance);
+        StoragePendingObjectSweeper sweeper = new(throwing, _store, _inspector, _time, s_retention, 100, NullLogger.Instance);
 
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
@@ -136,7 +136,7 @@ public sealed class StoragePendingObjectSweeperTests
         StorageObjectRecord old = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
         ThrowingStore throwing = new(_store, OrganizationId.NewVersion7(), new InvalidOperationException("SENTINEL staff-records/key"));
         LineLogger log = new();
-        StoragePendingObjectSweeper sweeper = new(throwing, _store, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, log);
+        StoragePendingObjectSweeper sweeper = new(throwing, _store, _inspector, _time, s_retention, 100, log);
 
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
 
@@ -151,7 +151,7 @@ public sealed class StoragePendingObjectSweeperTests
         OrganizationId organization = OrganizationId.NewVersion7();
         StorageObjectRecord old = await this.SeedAsync(organization, TimeSpan.FromHours(2)).ConfigureAwait(true);
         ThrowingStore throwing = new(_store, OrganizationId.NewVersion7(), new OperationCanceledException());
-        StoragePendingObjectSweeper sweeper = new(throwing, _store, _inspector, _time, TimeSpan.FromMinutes(10), s_retention, 100, NullLogger.Instance);
+        StoragePendingObjectSweeper sweeper = new(throwing, _store, _inspector, _time, s_retention, 100, NullLogger.Instance);
 
         _ = await Assert.ThrowsAsync<OperationCanceledException>(() => sweeper.SweepAsync(CancellationToken.None)).ConfigureAwait(true);
 
