@@ -82,7 +82,7 @@ public sealed class FriendInviteCardTests
     {
         public NotifyLevelWorkspaceHarness Harness => harness;
 
-        public IChannelFriendInviteWorkspaceSession Invites => harness.Session;
+        public IChannelFriendInviteWorkspaceSession Invites => harness.Session.FriendInvites;
 
         public FriendInviteEntryViewModel Row => harness.Vm.MessageTimeline.TimelineEntries.OfType<FriendInviteEntryViewModel>().Single();
 
@@ -110,7 +110,7 @@ public sealed class FriendInviteCardTests
     {
         IWorkspaceSession session = TestSessions.Substitute();
         _ = session.OmnichannelPermissions.Returns(permissions ?? FakeWorkspaceData.AllPermissions);
-        _ = session.CanAnswerChannelFriendInvites.Returns(canAnswer);
+        _ = session.FriendInvites.CanAnswerChannelFriendInvites.Returns(canAnswer);
         room ??= Customer(s_room);
         NotifyLevelWorkspaceHarness harness = new(also is null ? [room] : [room, also], dispatcher, session);
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));
@@ -362,13 +362,13 @@ public sealed class FriendInviteCardTests
             Assert.Equal(scene.Text("CustomerStrangerNameFormat", "Bích Ngọc"), open.AccessibleName);
             Assert.True(vm.Room.IsActiveCustomerStranger);
 
-            scene.Harness.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(second with { IsCustomerStranger = false });
+            scene.Harness.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(second with { IsCustomerStranger = false });
 
             other = vm.ConversationList.Conversations.Single(c => c.RoomId == s_other);
             Assert.False(other.IsCustomerStranger);
             Assert.Equal("Minh Quân", other.AccessibleName);
 
-            scene.Harness.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Customer(s_room, stranger: false));
+            scene.Harness.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Customer(s_room, stranger: false));
 
             Assert.False(vm.ConversationList.Conversations.Single(c => c.RoomId == s_room).IsCustomerStranger);
             Assert.False(vm.Room.IsActiveCustomerStranger);

@@ -10,14 +10,15 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Contacts;
+using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Storage.LocalStore;
 
@@ -27,13 +28,14 @@ namespace Nx.Shell.Services.Omnichannel;
 internal sealed class OmnichannelRoomSessionService(
     IConversationSocketClient conversations,
     IChannelMessageSocketClient channelMessages,
-    ILocalWorkspaceStore store,
+    CustomerStoreGate store,
     ChannelRoomStore channelRooms,
     ChannelAccountRegistry channelAccounts,
     MemberDirectoryService memberDirectory,
     LocalizationService loc,
     IWorkspaceSessionState state,
-    InboxSessionService inbox) : IAsyncDisposable
+    InboxSessionService inbox,
+    ConversationMarkerSessionService markers) : ICustomerConversationWorkspaceSession, IAsyncDisposable
 {
     private const int ConversationSyncLimit = 200;
     private const int MaxPages = 5;
@@ -54,10 +56,19 @@ internal sealed class OmnichannelRoomSessionService(
     public Task CatchUp { get; private set; } = Task.CompletedTask;
 
     /// <summary>Raised once per conversation whose cached messages the catch-up changed; never after disposal.</summary>
-    public event Action<Guid>? MessagesCaughtUp;
+    public event Action<Guid>? OmnichannelMessagesCaughtUp;
 
     /// <summary>Raised when the server says a conversation no longer exists for the member; never after disposal.</summary>
-    public event Action<Guid>? ConversationGone;
+    public event Action<Guid>? OmnichannelConversationGone;
+
+    public event Action<ConversationRoomItem>? OmnichannelConversationChanged
+    {
+        add => channelRooms.RoomChanged += value;
+        remove => channelRooms.RoomChanged -= value;
+    }
+
+    public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
+        => markers.SetManualUnreadAsync(roomId, unread, ct);
 
     /// <summary>Whether the latest message load of the conversation did not get all the server's changes.</summary>
     public bool LastLoadFailed(Guid roomId) => _failedLoads.GetValueOrDefault(roomId);
@@ -193,8 +204,14 @@ internal sealed class OmnichannelRoomSessionService(
     /// is. Callers asking at the same time share one request. A conversation removed while it was asked for is
     /// <see cref="OpStatus.NotFound"/>; no answer and a closing session are <see cref="OpStatus.Unavailable"/>.
     /// </summary>
-    public async Task<(OpStatus Status, ConversationRoomItem? Room)> MakeKnownAsync(Guid roomId, CancellationToken ct)
+    public async Task<(OpStatus Status, ConversationRoomItem? Room)> MakeOmnichannelConversationKnownAsync(Guid roomId, CancellationToken ct = default)
     {
+        // Nothing of a customer is asked for while the right to read them is gone.
+        if (store.IsWithheld)
+        {
+            return (OpStatus.NotFound, null);
+        }
+
         if (channelRooms.TryGet(roomId, out ConversationRoomItem? held))
         {
             return (OpStatus.Ok, held);
@@ -299,7 +316,7 @@ internal sealed class OmnichannelRoomSessionService(
         Task removal = held ? this.RemoveStoredAsync(roomId) : Task.CompletedTask;
         if (!state.IsDisposed)
         {
-            this.ConversationGone?.Invoke(roomId);
+            this.OmnichannelConversationGone?.Invoke(roomId);
         }
 
         await removal.ConfigureAwait(false);
@@ -331,7 +348,7 @@ internal sealed class OmnichannelRoomSessionService(
         await this.RemoveStoredAsync(roomId).ConfigureAwait(false);
         if (!state.IsDisposed && !ct.IsCancellationRequested)
         {
-            this.ConversationGone?.Invoke(roomId);
+            this.OmnichannelConversationGone?.Invoke(roomId);
         }
     }
 
@@ -526,7 +543,7 @@ internal sealed class OmnichannelRoomSessionService(
                     // Pages applied before a refusal or a failure are in the cache all the same.
                     if (changed && !state.IsDisposed && !ct.IsCancellationRequested)
                     {
-                        this.MessagesCaughtUp?.Invoke(roomId);
+                        this.OmnichannelMessagesCaughtUp?.Invoke(roomId);
                     }
                 }
 
@@ -565,10 +582,10 @@ internal sealed class OmnichannelRoomSessionService(
     /// Replaces the assignees of a conversation; returns the ids and a display summary. They are the resolved requested
     /// ones, or those of the conversation when the server pushed it during the call.
     /// </summary>
-    public async Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetAssigneesAsync(
+    public async Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
         Guid roomId,
         IReadOnlyList<Guid> assigneeMemberIds,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
 

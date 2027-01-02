@@ -27,7 +27,7 @@ public sealed class PhoneDuplicateSessionTests
             _ = f.Socket.ChannelContacts.ListPhoneDuplicatesAsync(ChannelSessionFixture.ContactA, Arg.Any<CancellationToken>())
                 .Returns(new ListPhoneDuplicatesOutcome(OpStatus.Ok, [found]));
 
-            IReadOnlyList<PhoneDuplicateItem> answer = await f.Session.ListPhoneDuplicatesAsync(ChannelSessionFixture.ContactA).ConfigureAwait(true);
+            IReadOnlyList<PhoneDuplicateItem> answer = await f.Session.CustomerContacts.ListPhoneDuplicatesAsync(ChannelSessionFixture.ContactA).ConfigureAwait(true);
 
             Assert.Equal(found.ContactId, Assert.Single(answer).ContactId);
         }

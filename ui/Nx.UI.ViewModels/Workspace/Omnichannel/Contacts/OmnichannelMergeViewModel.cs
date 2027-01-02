@@ -32,7 +32,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
     /// <summary>Most customers one merge may fold in.</summary>
     public const int MaxSources = ComposerLimits.MaxMergeSources;
 
-    private readonly IOmnichannelWorkspaceSession _session;
+    private readonly ICustomerContactWorkspaceSession _session;
     private readonly LocalizationService _loc;
 
     private readonly IActiveRoomContext _room;
@@ -46,7 +46,7 @@ public sealed partial class OmnichannelMergeViewModel : ObservableObject
 
     /// <summary>Creates the flow over the active room and the loaded omnichannel conversations.</summary>
     public OmnichannelMergeViewModel(
-        IOmnichannelWorkspaceSession session,
+        ICustomerContactWorkspaceSession session,
         LocalizationService localization,
         IActiveRoomContext room,
         Func<bool> canHandle,

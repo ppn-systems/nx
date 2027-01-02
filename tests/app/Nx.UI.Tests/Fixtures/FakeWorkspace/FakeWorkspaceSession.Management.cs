@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Board;
@@ -16,7 +15,6 @@ using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
-using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
@@ -312,7 +310,7 @@ public sealed partial class FakeWorkspaceSession
         ArgumentNullException.ThrowIfNull(change);
         ConversationRoomItem room = change(_rooms[roomId]);
         _rooms[roomId] = room;
-        this.RoomPreferencesChanged?.Invoke([room]);
+        this.Preferences.RaisePreferencesChanged(room);
     }
 
     /// <summary>Gives or takes the right to manage the members of rooms one leads.</summary>
@@ -321,31 +319,8 @@ public sealed partial class FakeWorkspaceSession
         HashSet<string> nodes = [.. this.Account.EffectivePermissions];
         _ = canManage ? nodes.Add("chat.room.manage_members") : nodes.Remove("chat.room.manage_members");
         this.Account = this.Account with { EffectivePermissions = nodes };
-        this.OrganizationProfileChanged?.Invoke();
+        this.ProfileOfOrganization.RaiseChanged();
     }
-
-    /// <inheritdoc />
-    public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(_rooms.Remove(roomId) ? OpStatus.Ok : OpStatus.NotFound);
-    }
-
-    /// <inheritdoc />
-    /// <remarks>Raised only by <see cref="ChangeRoomElsewhere"/>: the fake has a single local writer.</remarks>
-    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged;
-
-    /// <inheritdoc />
-    /// <remarks>Never raised: the fake has a single local writer.</remarks>
-    public event Action<Guid, bool>? RoomRemoved
-    {
-        add { }
-        remove { }
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
-        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomPreferenceAsync(
@@ -373,130 +348,6 @@ public sealed partial class FakeWorkspaceSession
 
         return Task.FromResult(OpStatus.Ok);
     }
-
-    /// <inheritdoc />
-    public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        _ = list.RemoveAll(m => m.RoomSeq <= upToRoomSeq);
-        if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            _rooms[roomId] = room with
-            {
-                LastMessagePreview = string.Empty,
-                LastMessageSenderPrefix = string.Empty,
-                UnreadCount = 0,
-                MentionCount = 0,
-            };
-        }
-
-        return Task.FromResult(OpStatus.Ok);
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-    {
-        _ = ct;
-        bool removed = _messages.TryGetValue(roomId, out List<ChatMessageItem>? list) && list.RemoveAll(m => m.MessageId == messageId) > 0;
-        return Task.FromResult(removed ? OpStatus.Ok : OpStatus.NotFound);
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetMessagePinnedAsync(
-        Guid roomId,
-        Guid messageId,
-        bool isPinned,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<MessageSearchPage> SearchRoomMessagesAsync(
-        Guid roomId,
-        string query,
-        Guid? senderMemberId = null,
-        DateTimeOffset? fromUtc = null,
-        DateTimeOffset? toUtc = null,
-        int limit = 30,
-        MessageSearchCursor? before = null,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        List<ChatMessageItem> source = [];
-        if (roomId == Guid.Empty)
-        {
-            foreach (List<ChatMessageItem> roomMessages in _messages.Values)
-            {
-                source.AddRange(roomMessages);
-            }
-        }
-        else if (_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
-        {
-            source.AddRange(list);
-        }
-
-        List<ChatMessageItem> matches = [];
-        foreach (ChatMessageItem msg in source.OrderByDescending(static m => m.CreatedAtUtc).ThenByDescending(static m => m.MessageId))
-        {
-            if (msg.IsSystem || msg.IsRecalled)
-            {
-                continue;
-            }
-
-            if (before is { } cursor
-                && (msg.CreatedAtUtc > cursor.CreatedAtUtc
-                    || (msg.CreatedAtUtc == cursor.CreatedAtUtc && msg.MessageId.CompareTo(cursor.MessageId) >= 0)))
-            {
-                continue;
-            }
-
-            if (senderMemberId is { } s && s != Guid.Empty && msg.SenderId != s)
-            {
-                continue;
-            }
-
-            if (fromUtc is { } from && msg.CreatedAtUtc < from)
-            {
-                continue;
-            }
-
-            if (toUtc is { } to && msg.CreatedAtUtc > to)
-            {
-                continue;
-            }
-
-            if (!string.IsNullOrWhiteSpace(query)
-                && !VietnameseTextFolder.ContainsFolded(msg.Body, query)
-                && (roomId == Guid.Empty || !VietnameseTextFolder.ContainsFolded(msg.Attachment?.FileName ?? string.Empty, query)))
-            {
-                continue;
-            }
-
-            matches.Add(msg);
-            if (matches.Count >= Math.Clamp(limit, 1, 100))
-            {
-                break;
-            }
-        }
-
-        return Task.FromResult(new MessageSearchPage(OpStatus.Ok, matches));
-    }
-
-    /// <inheritdoc />
-    public Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
-        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public IRoomBoardWorkspaceSession RoomBoard => _roomBoardCalls ??= new FakeRoomBoard(this);
@@ -584,90 +435,6 @@ public sealed partial class FakeWorkspaceSession
         public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
             => throw new NotSupportedException();
     }
-
-    /// <inheritdoc />
-    public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        PickedMediaFile file,
-        string captionBody,
-        QuoteReplyPreview? quoteReply,
-        IReadOnlyList<Guid> mentionIds,
-        bool mentionAll,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<ChatMessageItem> SendAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        PickedMediaFile file,
-        string captionBody,
-        QuoteReplyPreview? quoteReply,
-        IReadOnlyList<Guid> mentionIds,
-        bool mentionAll,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        _ = ct;
-
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            throw new InvalidOperationException("Room not found in fake session.");
-        }
-
-        Guid objectId = this.StageObject(file.Data);
-        bool isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-        if (isImage)
-        {
-            // Sent images are "on this device" (mirrors the real client's upload write-through to the media cache).
-            _ = _locallyCachedImageObjects.Add(objectId);
-        }
-
-        string body = string.IsNullOrWhiteSpace(captionBody) ? file.FileName : captionBody.Trim();
-        ChatAttachmentPreview attachment = ChatAttachmentPreview.Create(
-            objectId,
-            file.FileName,
-            file.ContentType,
-            file.Data.LongLength,
-            isImage ? file.Data : null,
-            file.ImageWidth,
-            file.ImageHeight);
-
-        ChatMessageItem msg = this.AppendOutgoingMessage(
-            room,
-            clientMessageId,
-            body,
-            isInternalNote: false,
-            quoteReply,
-            attachment,
-            previewText: file.FileName);
-
-        return Task.FromResult(msg with { MentionedMemberIds = [.. mentionIds], MentionAll = mentionAll });
-    }
-
-    /// <inheritdoc />
-    public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
-        Guid roomId,
-        Guid clientMessageId,
-        ChatAttachmentPreview attachment,
-        string captionBody,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(_objectBytes.GetValueOrDefault(objectId));
-    }
-
-    /// <inheritdoc />
-    public bool IsObjectCachedLocally(Guid objectId) => _locallyCachedImageObjects.Contains(objectId);
-
-    /// <inheritdoc />
-    public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => throw new NotSupportedException();
 
     private void EnsureManagementSeeded()
     {
@@ -853,4 +620,72 @@ public sealed partial class FakeWorkspaceSession
 
     private IReadOnlyList<ConversationMemberItem> GetDirectorySnapshot()
         => this.BuildDirectory();
+
+    private FakeRoomPreferences? _roomPreferencesCalls;
+
+    /// <inheritdoc />
+    public IRoomPreferenceWorkspaceSession RoomPreferences => this.Preferences;
+
+    private FakeRoomPreferences Preferences => _roomPreferencesCalls ??= new FakeRoomPreferences(this);
+
+    private sealed class FakeRoomPreferences(FakeWorkspaceSession session) : IRoomPreferenceWorkspaceSession
+    {
+        /// <inheritdoc />
+        /// <remarks>Raised only by <see cref="ChangeRoomElsewhere"/>: the fake has a single local writer.</remarks>
+        public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged;
+
+        /// <inheritdoc />
+        /// <remarks>Never raised: the fake has a single local writer.</remarks>
+        public event Action<Guid, bool>? RoomRemoved
+        {
+            add { }
+            remove { }
+        }
+
+        /// <inheritdoc />
+        public event Action<Guid, long, int>? RoomReadStateUpdated;
+
+        public void RaisePreferencesChanged(ConversationRoomItem room) => this.RoomPreferencesChanged?.Invoke([room]);
+
+        public void RaiseReadState(Guid roomId, long lastReadSeq) => this.RoomReadStateUpdated?.Invoke(roomId, lastReadSeq, 0);
+
+        /// <inheritdoc />
+        public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
+        {
+            _ = ct;
+            return Task.FromResult(session._rooms.Remove(roomId) ? OpStatus.Ok : OpStatus.NotFound);
+        }
+
+        /// <inheritdoc />
+        public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+        {
+            _ = ct;
+            if (!session._messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            _ = list.RemoveAll(m => m.RoomSeq <= upToRoomSeq);
+            if (session._rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+            {
+                session._rooms[roomId] = room with
+                {
+                    LastMessagePreview = string.Empty,
+                    LastMessageSenderPrefix = string.Empty,
+                    UnreadCount = 0,
+                    MentionCount = 0,
+                };
+            }
+
+            return Task.FromResult(OpStatus.Ok);
+        }
+
+        /// <inheritdoc />
+        public Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
+            => throw new NotSupportedException();
+    }
 }

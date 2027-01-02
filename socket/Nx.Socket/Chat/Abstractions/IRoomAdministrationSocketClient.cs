@@ -17,15 +17,6 @@ namespace Nx.Socket.Chat.Abstractions;
 /// </summary>
 public interface IRoomAdministrationSocketClient
 {
-    /// <summary>Lists a keyset page of channels; <paramref name="afterRoomId"/> empty asks for the first page.</summary>
-    Task<AdministeredRoomsOutcome> ListRoomsAsync(
-        string query,
-        AdministeredRoomKindFilter kind,
-        AdministeredRoomFilter filter,
-        Guid afterRoomId,
-        int limit = 50,
-        CancellationToken ct = default);
-
     /// <summary>
     /// Lists a page of one channel's members whose name matches <paramref name="query"/>, owners first, then by name;
     /// <paramref name="afterMemberId"/> empty asks for the first page, otherwise it and <paramref name="afterRole"/> are

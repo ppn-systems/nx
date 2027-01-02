@@ -163,7 +163,7 @@ public sealed partial class OverseeViewModel : ObservableObject
     {
         (bool done, (OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms) page) = await _notice
             .RunAsync(
-                () => _session.ListOverseeRoomsAsync(afterRoomId, 50, ct),
+                () => _session.Oversee.ListRoomsAsync(afterRoomId, 50, ct),
                 static answer => answer.Status,
                 this.RefusalText)
             .ConfigureAwait(true);

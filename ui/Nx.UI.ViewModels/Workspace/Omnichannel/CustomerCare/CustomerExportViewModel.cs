@@ -136,7 +136,7 @@ public sealed partial class CustomerExportViewModel : ObservableObject, IDisposa
         OpStatus status = OpStatus.Fault;
         try
         {
-            status = await _session.RequestCustomerExportAsync(contactId).ConfigureAwait(true);
+            status = await _session.CustomerExport.RequestCustomerExportAsync(contactId).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

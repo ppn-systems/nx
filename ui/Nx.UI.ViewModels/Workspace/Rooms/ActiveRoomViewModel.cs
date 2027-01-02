@@ -154,7 +154,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
         // The workspace disposes its session with itself, so nothing is left to take these off.
         session.OrganizationAdminChanged += _ => dispatcher.Post(this.FollowCallerRights);
-        session.OrganizationProfileChanged += () => dispatcher.Post(this.FollowCallerRights);
+        session.OrganizationProfile.OrganizationProfileChanged += () => dispatcher.Post(this.FollowCallerRights);
     }
 
     /// <summary>Raised when a change here shows in the conversation list.</summary>
@@ -715,7 +715,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>True when the member may set markers on the active room (assign right, or read right as the account manager).</summary>
     public bool CanSetActiveRoomMarkers
         => _cache.FindRoom(this.ActiveRoomId) is { } room
-            && ThreadMarkerPolicy.Allows(room, _omnichannel().Permissions, _session.IsChannelAccountManager(room.ChannelAccountId));
+            && ThreadMarkerPolicy.Allows(room, _omnichannel().Permissions, _session.ChannelAccounts.IsChannelAccountManager(room.ChannelAccountId));
 
     private void RefreshActiveRoomMarkerState(ConversationRoomItem? room)
     {

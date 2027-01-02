@@ -136,16 +136,15 @@
                    Hint="@(filtered ? string.Join(" · ", Chips(query.Filters, today).Select(c => c.Label)) : null)"
                    IsFiltered="filtered" OnClear="() => Go(AuditQuery.Default(today))"
                    ActionText="@(filtered ? null : L["Audit_Empty_Month"].Value)" OnAction="() => PickRange(AuditRange.Month)" />
-
-        @if (_screen.Rows.Count > 0)
-        {
-            <Pager Form="Pager.Kind.Directions" ListId="audit-table" IsLoading="_screen.IsLoading"
-                   Total="_screen.Total.Total" TotalIsMore="_screen.Total.IsMore" One="@L["Audit_Noun_One"]" Many="@L["Audit_Noun_Many"]"
-                   PreviousText="@L["Audit_Newer"]" NextText="@L["Audit_Older"]" FirstText="@L["Audit_Latest"]"
-                   HasPrevious="_screen.HasNewer" HasNext="_screen.HasOlder"
-                   PreviousHref="@_screen.Newer.ToAddress(today)" NextHref="@_screen.Older.ToAddress(today)" FirstHref="@query.Filters.ToAddress(today)" />
-        }
     </div>
+    @if (_screen.Rows.Count > 0)
+    {
+        <Pager Form="Pager.Kind.Directions" ListId="audit-table" IsLoading="_screen.IsLoading"
+               Total="_screen.Total.Total" TotalIsMore="_screen.Total.IsMore" One="@L["Audit_Noun_One"]" Many="@L["Audit_Noun_Many"]"
+               PreviousText="@L["Audit_Newer"]" NextText="@L["Audit_Older"]" FirstText="@L["Audit_Latest"]"
+               HasPrevious="_screen.HasNewer" HasNext="_screen.HasOlder"
+               PreviousHref="@_screen.Newer.ToAddress(today)" NextHref="@_screen.Older.ToAddress(today)" FirstHref="@query.Filters.ToAddress(today)" />
+    }
 
     @if (_open is { } entry)
     {
@@ -153,7 +152,7 @@
             <div id="audit-entry" class="dialog audit-entry" role="dialog" aria-modal="true" aria-labelledby="audit-entry-title">
                 <div class="dialog__header">
                     <h2 id="audit-entry-title">@L["Audit_Details"]</h2>
-                    <button id="audit-entry-close" type="button" class="btn btn--secondary btn--icon" aria-label="@L["Common_Close"]" title="@L["Common_Close"]" data-dialog-cancel @onclick="() => _open = null">×</button>
+                    <button id="audit-entry-close" type="button" class="btn btn--secondary btn--icon" aria-label="@L["Common_Close"]" title="@L["Common_Close"]" data-dialog-cancel @onclick="() => _open = null"><span class="btn__glyph btn__glyph--close" aria-hidden="true"></span></button>
                 </div>
                 <div class="dialog__body stack">
                     <p><strong>@(entry.Entry.ActorMemberId == Guid.Empty ? L["Audit_NoActor"].Value : PersonName(entry.Entry.ActorDisplayName))</strong> <AuditSentence Row="entry" /></p>

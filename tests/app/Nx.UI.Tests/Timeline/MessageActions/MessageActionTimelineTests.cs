@@ -217,14 +217,14 @@ public sealed class MessageActionTimelineTests
         TimelineHarness h = await CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4, "mine", isMine: true)]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            _ = h.Session.RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            _ = h.Session.MessageActions.RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
 
             h.Entry(4).RecallMessageCommand!.Execute(null);
             Assert.True(h.Vm.MessageTimeline.MessageActions.IsRecallOpen);
 
             await h.Vm.MessageTimeline.MessageActions.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await h.Session.Received(1).RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await h.Session.MessageActions.Received(1).RecallMessageAsync(s_room, Msg(4).MessageId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.False(h.Vm.MessageTimeline.MessageActions.IsRecallOpen);
             Assert.False(h.Entry(4).IsRecalled);
             Assert.Equal("mine", h.Entry(4).Model.Content.ShownBody);
@@ -237,7 +237,7 @@ public sealed class MessageActionTimelineTests
         TimelineHarness h = await CreateAsync(messages: [Msg(1), Msg(2), Msg(3), Msg(4, "mine", isMine: true)]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            _ = h.Session.EditMessageAsync(s_room, Msg(4).MessageId, "sửa", Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
+            _ = h.Session.MessageActions.EditMessageAsync(s_room, Msg(4).MessageId, "sửa", Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Forbidden));
 
             h.Entry(4).EditMessageCommand!.Execute(null);
             Assert.True(h.Vm.MessageTimeline.MessageActions.IsEditOpen);

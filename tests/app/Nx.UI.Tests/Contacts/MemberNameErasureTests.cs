@@ -107,6 +107,18 @@ public sealed class MemberNameErasureTests
     }
 
     [Fact]
+    public async Task ResolvedNames_ShowAnErasedMemberByThePlaceholder()
+    {
+        Fixture f = new(remembered: 1);
+        _ = f.Socket.Members.GetMemberProfileAsync(default, default).ReturnsForAnyArgs((OpStatus.NotFound, null));
+        await f.RefreshAsync().ConfigureAwait(true);
+
+        IReadOnlyDictionary<Guid, string> names = await f.Service.ResolveMemberNamesAsync(f.Ids).ConfigureAwait(true);
+
+        Assert.Equal(s_erased, names[f.Ids[0]]);
+    }
+
+    [Fact]
     public async Task ATimeOut_ProvesNothing()
     {
         Fixture f = new(remembered: 1);
@@ -150,7 +162,7 @@ public sealed class MemberNameErasureTests
         // Seven of them can be asked per round, so six rounds would do in turn; drawn at random it takes many more.
         for (int round = 0; round < 80 && asked.Count < ids.Length; round++)
         {
-            MemberDirectoryService started = new(socket.Members, new FakeWorkspaceSessionState(), store, random);
+            MemberDirectoryService started = new(socket.Members, new FakeWorkspaceSessionState(), new LocalizationService(), store, random);
             await started.HydrateAsync().ConfigureAwait(true);
             started.Refresh();
             await started.IdleAsync().ConfigureAwait(true);
@@ -175,7 +187,7 @@ public sealed class MemberNameErasureTests
                 new(Guid.CreateVersion7(), s_room, 1, 1, s_lan, Guid.Empty, Nx.Contracts.Chat.Messages.MessageKind.User, Guid.Empty, "noi dung", [], false, 1, 0, false),
             ]));
 
-        Assert.Equal("Lan", Assert.Single((await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.Search.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
     }
 
     [Fact]
@@ -391,7 +403,7 @@ public sealed class MemberNameErasureTests
         public Fixture(int remembered)
         {
             this.Socket = Substitute.For<ISocketSession>();
-            this.Service = new MemberDirectoryService(this.Socket.Members, new FakeWorkspaceSessionState());
+            this.Service = new MemberDirectoryService(this.Socket.Members, new FakeWorkspaceSessionState(), new LocalizationService());
             this.Ids = [.. Enumerable.Range(1, remembered).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000001{i:x2}"))];
             this.Service.Learn([.. this.Ids.Select(id => Member(id, "Ten " + ++_names))]);
             _ = this.Socket.Members.DirectoryPageAsync()

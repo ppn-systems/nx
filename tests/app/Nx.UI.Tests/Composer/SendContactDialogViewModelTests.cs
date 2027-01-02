@@ -41,7 +41,7 @@ public sealed class SendContactDialogViewModelTests
         {
             DirectoryStub.Answers(this.Session, directory);
             this.Vm = new SendContactDialogViewModel(
-                this.Session,
+                this.Session.MemberDirectory,
                 this.Loc,
                 () => this.ComposerVisible,
                 () => this.Log.Add("tools"),
@@ -64,7 +64,7 @@ public sealed class SendContactDialogViewModelTests
         await h.Vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.False(h.Vm.IsOpen);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
     }
 
     [Fact]

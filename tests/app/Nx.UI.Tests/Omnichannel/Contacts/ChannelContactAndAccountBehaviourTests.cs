@@ -40,7 +40,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
         await using (denied.ConfigureAwait(true))
         {
             await denied.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
-            Assert.Equal(OpStatus.Forbidden, await denied.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "  ", "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Forbidden, await denied.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(s_roomA, "  ", "1").ConfigureAwait(true));
             await AssertNoContactCallAsync(denied).ConfigureAwait(true);
         }
 
@@ -51,10 +51,10 @@ public sealed class ChannelContactAndAccountBehaviourTests
                 ChannelSnapshots.Conv(s_roomA),
                 ChannelSnapshots.Conv(s_roomB, contact: Guid.Empty)).ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Invalid, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomA, "   ", "1").ConfigureAwait(true));
-            Assert.Equal(OpStatus.Invalid, await h.Session.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), string.Empty, "1").ConfigureAwait(true));
-            Assert.Equal(OpStatus.NotFound, await h.Session.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), "Lan", "1").ConfigureAwait(true));
-            Assert.Equal(OpStatus.NotFound, await h.Session.UpdateOmnichannelCustomerInfoAsync(s_roomB, "Lan", "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(s_roomA, "   ", "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), string.Empty, "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Guid.NewGuid(), "Lan", "1").ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await h.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(s_roomB, "Lan", "1").ConfigureAwait(true));
             await AssertNoContactCallAsync(h).ConfigureAwait(true);
         }
     }
@@ -71,7 +71,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
                 ChannelSnapshots.Conv(s_roomB),
                 ChannelSnapshots.Conv(s_roomC, contact: s_otherContact)).ConfigureAwait(true);
             List<ConversationRoomItem> raised = [];
-            h.Session.OmnichannelConversationChanged += raised.Add;
+            h.Session.CustomerConversations.OmnichannelConversationChanged += raised.Add;
 
             h.PushChannelContact(new ChannelContactSnapshot(ChannelSnapshots.Contact, "Mới", "0901"));
 
@@ -105,8 +105,8 @@ public sealed class ChannelContactAndAccountBehaviourTests
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
             int rooms = 0;
             int notices = 0;
-            h.Session.OmnichannelConversationChanged += _ => rooms++;
-            h.Session.ChannelAccountNoticesChanged += _ => notices++;
+            h.Session.CustomerConversations.OmnichannelConversationChanged += _ => rooms++;
+            h.Session.ChannelAccounts.ChannelAccountNoticesChanged += _ => notices++;
 
             h.PushChannelAccount(ChannelSnapshots.AccountSnap(ChannelAccountState.Active));
 
@@ -124,7 +124,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
             _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
                 new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin)], true));
             int notices = 0;
-            h.Session.ChannelAccountNoticesChanged += _ => notices++;
+            h.Session.ChannelAccounts.ChannelAccountNoticesChanged += _ => notices++;
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
             Assert.Equal(1, notices);
 
@@ -134,7 +134,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
 
             Assert.Equal(1, notices);
             Assert.True(Assert.Single(rooms).IsExternalSendUnavailable);
-            ChannelAccountNoticeItem notice = Assert.Single(await h.Session.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
+            ChannelAccountNoticeItem notice = Assert.Single(await h.Session.ChannelAccounts.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
             Assert.Equal("Zalo A", notice.DisplayName);
         }
     }

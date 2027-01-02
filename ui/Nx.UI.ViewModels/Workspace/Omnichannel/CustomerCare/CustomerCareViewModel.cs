@@ -96,7 +96,7 @@ public sealed partial class CustomerCareViewModel : ObservableObject, IDisposabl
         _offers = new CustomerAmountOffers(localization);
         _clock = new DeadlineTimer(time, dispatcher.Post, this.NextClockChange, this.Show, TimeSpan.FromHours(1));
         this.TaskForm = new CustomerTaskFormViewModel(
-            session, localization, time, this.SaveTaskAsync, this.IsReplyClosedAt);
+            session.MemberDirectory, localization, time, this.SaveTaskAsync, this.IsReplyClosedAt);
         _subscriptions.Add(_client.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealChanged(deal))));
         _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskChanged(contact, task))));
 

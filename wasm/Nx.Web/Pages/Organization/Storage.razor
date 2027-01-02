@@ -57,8 +57,8 @@
         <form id="storage-limit" class="stack stack--sm storage-limit" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
             <div class="field">
                 <label class="field__label" for="storage-limit-input">@L["Storage_Limit_Label"]</label>
-                <FieldError For="storage-limit-input" Error="@(_screen.SaveErrorKey is { } refused ? Text("Common_SaveFailed", L[refused].Value) : null)">
-                    <input id="storage-limit-input" type="text" inputmode="decimal" autocomplete="off" @bind="_screen.LimitInput" @bind:event="oninput" disabled="@(_screen.IsBusy || !_screen.CanManage)" aria-describedby="storage-limit-help" @attributes="context" />
+                <FieldError For="storage-limit-input" HelpId="storage-limit-help" Error="@(_screen.SaveErrorKey is { } refused ? Text("Common_SaveFailed", L[refused].Value) : null)">
+                    <input id="storage-limit-input" type="text" inputmode="decimal" autocomplete="off" @bind="_screen.LimitInput" @bind:event="oninput" disabled="@(_screen.IsBusy || !_screen.CanManage)" @attributes="context" />
                 </FieldError>
                 <p id="storage-limit-help" class="field__help">@L["Storage_Limit_Help"]</p>
                 @if (usage.CeilingBytes > 0)

@@ -201,10 +201,10 @@ else if (_screen is not null)
                         <label class="check"><input id="routing-keep-returning" type="checkbox" checked="@_screen.KeepReturningCustomerAgent" @onchange="e => _screen.KeepReturningCustomerAgent = e.Value is true" /><span>@L["Routing_KeepReturning"]</span></label>
                         <div class="@(MaxUnrepliedError is null ? "field" : "field field--invalid")">
                             <label class="field__label" for="routing-max-unreplied">@L["Routing_MaxUnreplied"]</label>
-                            <FieldError For="routing-max-unreplied" Error="@MaxUnrepliedError" Context="wrong">
+                            <FieldError For="routing-max-unreplied" HelpId="routing-max-unreplied-help" Error="@MaxUnrepliedError" Context="wrong">
                                 <input id="routing-max-unreplied" type="number" min="0" max="@RoutingScreen.MaxUnrepliedLimit" @attributes="wrong" @bind="_screen.MaxUnrepliedPerAgent" />
                             </FieldError>
-                            <p class="field__help">@L["Routing_MaxUnreplied_Help"]</p>
+                            <p id="routing-max-unreplied-help" class="field__help">@L["Routing_MaxUnreplied_Help"]</p>
                         </div>
                         @if (_screen.TakesTurns)
                         {

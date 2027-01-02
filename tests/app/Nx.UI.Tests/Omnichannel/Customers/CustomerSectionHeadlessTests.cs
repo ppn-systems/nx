@@ -195,18 +195,20 @@ public sealed class CustomerSectionHeadlessTests
             Tap(window, Find<Button>(record, compact ? "CustomerRecordBackButton" : "CustomerRecordCloseButton"));
             Assert.False(vm.Customers.Record.IsOpen);
             this._session!.ClearReceivedCalls();
+            this._session!.CustomerContacts.ClearReceivedCalls();
             Tap(window, Items(view)[0]);
             Assert.True(vm.Customers.Record.IsOpen);
-            _ = this._session!.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
+            _ = this._session!.CustomerContacts.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
 
             vm.Navigation.IsMobileDetailsOpen = false;
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);
             vm.Navigation.IsDetailsPaneOpen = false;
             Dispatcher.UIThread.RunJobs();
             this._session!.ClearReceivedCalls();
+            this._session!.CustomerContacts.ClearReceivedCalls();
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Crm).ConfigureAwait(true);
             Dispatcher.UIThread.RunJobs();
-            _ = this._session!.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
+            _ = this._session!.CustomerContacts.Received().ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>());
             await Task.CompletedTask.ConfigureAwait(true);
         });
     }
@@ -1072,7 +1074,7 @@ public sealed class CustomerSectionHeadlessTests
             ];
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-            _ = session.MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(
+            _ = session.CustomerConversations.MakeOmnichannelConversationKnownAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(
                 rooms.FirstOrDefault(r => r.RoomId == call.Arg<Guid>()) is { } found
                     ? (Nx.Contracts.Common.OpStatus.Ok, (ConversationRoomItem?)found)
                     : (Nx.Contracts.Common.OpStatus.NotFound, null)));
@@ -1083,11 +1085,11 @@ public sealed class CustomerSectionHeadlessTests
                 _ = session.CustomerBook.Returns(book);
             }
 
-            _ = session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = session.CustomerContacts.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult((Nx.Contracts.Common.OpStatus.Ok, this._phone)));
-            _ = session.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
+            _ = session.CustomerContacts.ListPhoneDuplicatesAsync(ChannelVmFixture.Contact, Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>(this._sameNumber));
-            _ = session.ListPhoneDuplicatesAsync(Arg.Is<Guid>(static id => id != ChannelVmFixture.Contact), Arg.Any<CancellationToken>())
+            _ = session.CustomerContacts.ListPhoneDuplicatesAsync(Arg.Is<Guid>(static id => id != ChannelVmFixture.Contact), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<PhoneDuplicateItem>>([]));
             WorkspaceViewModel vm = new(session, new UIDispatcher(), this._loc, new FakeFilePickerService(), this._time);
             await using (vm.ConfigureAwait(true))

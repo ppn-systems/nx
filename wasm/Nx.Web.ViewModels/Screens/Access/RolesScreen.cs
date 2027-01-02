@@ -533,7 +533,7 @@ public sealed class RolesScreen
         }
 
         this.FillCode(draft);
-        if (this.Problem(draft) is { Key: { } problem, Field: var faulty })
+        if (this.Problem(draft) is { Key: { } problem, Field: FormField faulty })
         {
             this.EditorErrorKey = problem;
             this.EditorFieldInError = faulty;
@@ -548,15 +548,12 @@ public sealed class RolesScreen
             async () =>
             {
                 read = await this.RereadAsync(client, draft, ct).ConfigureAwait(false);
-                refusal = read switch
-                {
-                    Reread.Unreadable => "Roles_Error_Reload",
-                    Reread.Gone => "Roles_Error_Gone",
-                    Reread.Changed => "Roles_Error_Changed",
-                    Reread.Faulty => this.Problem(draft).Key,
-                    Reread.Fresh => null,
-                    _ => null,
-                };
+                // A form that is still good against the list just read has nothing to refuse.
+                refusal = read == Reread.Unreadable ? "Roles_Error_Reload"
+                    : read == Reread.Gone ? "Roles_Error_Gone"
+                    : read == Reread.Changed ? "Roles_Error_Changed"
+                    : read == Reread.Faulty ? this.Problem(draft).Key
+                    : null;
                 return refusal is null ? OpStatus.Ok : OpStatus.Conflict;
             },
             k => this.EditorErrorKey = k,
@@ -663,7 +660,7 @@ public sealed class RolesScreen
         }
 
         this.FillCode(draft);
-        if (this.Problem(draft) is { Key: { } problem, Field: var faulty })
+        if (this.Problem(draft) is { Key: { } problem, Field: FormField faulty })
         {
             this.EditorErrorKey = problem;
             this.EditorFieldInError = faulty;

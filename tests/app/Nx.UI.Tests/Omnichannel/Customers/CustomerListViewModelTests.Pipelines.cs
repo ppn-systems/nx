@@ -632,7 +632,7 @@ public sealed partial class CustomerListViewModelTests
 
         if (gone)
         {
-            this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Room(ChannelVmFixture.Contact));
+            this._session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(Room(ChannelVmFixture.Contact));
         }
         else
         {

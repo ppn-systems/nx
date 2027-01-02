@@ -268,8 +268,8 @@ public sealed class MessageMenuListHeadlessTests
 
             Assert.False(flyout.IsOpen);
             Assert.False(timeline.MessageActions.IsRecallOpen);
-            _ = session.DidNotReceiveWithAnyArgs().HideMessageForMeAsync(default, default);
-            _ = session.DidNotReceiveWithAnyArgs().RecallMessageAsync(default, default);
+            _ = session.MessageActions.DidNotReceiveWithAnyArgs().HideMessageForMeAsync(default, default);
+            _ = session.MessageActions.DidNotReceiveWithAnyArgs().RecallMessageAsync(default, default);
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
     }
@@ -294,7 +294,7 @@ public sealed class MessageMenuListHeadlessTests
             host.Pump();
             await actions.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = session.Received(1).RecallMessageAsync(PhoneRoom.Room, chosen);
+            _ = session.MessageActions.Received(1).RecallMessageAsync(PhoneRoom.Room, chosen);
         }, width: 1280).ConfigureAwait(true);
     }
 
@@ -391,7 +391,7 @@ public sealed class MessageMenuListHeadlessTests
         })
         {
             IWorkspaceSession session = TestSessions.Substitute();
-            _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
+            _ = session.Objects.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
 
             await ConversationViewHost.RunAsync(
                 () => PhoneRoom.OpenAsync(
@@ -421,19 +421,19 @@ public sealed class MessageMenuListHeadlessTests
             Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048),
         };
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
+        _ = session.Objects.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(held);
 
         await ConversationViewHost.RunAsync(
             () => PhoneRoom.OpenAsync([message], session: session, shape: room => room with { IsOverseeReadOnly = overseen }),
             async host =>
             {
                 MessageEntryViewModel row = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
-                session.ClearReceivedCalls();
+                session.Objects.ClearReceivedCalls();
 
                 await row.PrimaryAttachmentCardActionCommand.ExecuteAsync(null).ConfigureAwait(true);
                 await (row.OpenAttachmentCommand is IAsyncRelayCommand { ExecutionTask: { } opening } ? opening : Task.CompletedTask).ConfigureAwait(true);
 
-                Assert.Equal(asks, session.ReceivedCalls().Any(static c => c.GetMethodInfo().Name.Contains("ObjectBytes", StringComparison.Ordinal)));
+                Assert.Equal(asks, session.Objects.ReceivedCalls().Any(static c => c.GetMethodInfo().Name.Contains("ObjectBytes", StringComparison.Ordinal)));
             }).ConfigureAwait(true);
     }
 

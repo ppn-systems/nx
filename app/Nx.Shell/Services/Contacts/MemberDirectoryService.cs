@@ -13,6 +13,8 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 
@@ -22,12 +24,13 @@ namespace Nx.Shell.Services.Contacts;
 /// The one source of member names of an account on a server: the organization directory, what rooms tell, and what was
 /// remembered in the local store. A name once learnt stays, so a member who left keeps it; an erased member loses it.
 /// </summary>
-internal sealed class MemberDirectoryService
+internal sealed class MemberDirectoryService : IMemberDirectoryWorkspaceSession
 {
     private static readonly IReadOnlyDictionary<Guid, string> s_noNames = FrozenDictionary<Guid, string>.Empty;
 
     private readonly IMemberSocketClient _socket;
     private readonly IWorkspaceSessionState _state;
+    private readonly LocalizationService _loc;
     private readonly ILocalWorkspaceStore? _store;
     private readonly Random _random;
     private readonly Lock _lock = new();
@@ -69,10 +72,12 @@ internal sealed class MemberDirectoryService
     private Task _lookups = Task.CompletedTask;
     private Task _saves = Task.CompletedTask;
 
-    public MemberDirectoryService(IMemberSocketClient socket, IWorkspaceSessionState state, ILocalWorkspaceStore? store = null, Random? random = null)
+    public MemberDirectoryService(IMemberSocketClient socket, IWorkspaceSessionState state, LocalizationService localization, ILocalWorkspaceStore? store = null, Random? random = null)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(localization);
+        _loc = localization;
         _socket = socket;
         _state = state;
         _store = store;
@@ -115,7 +120,7 @@ internal sealed class MemberDirectoryService
     internal const int SearchPageSize = 30;
 
     /// <summary>Asks the server for one page of matching colleagues and remembers their names.</summary>
-    public async Task<MemberSearchPage> SearchAsync(string query, MemberSearchCursor? after, CancellationToken ct = default)
+    public async Task<MemberSearchPage> SearchOrganizationMembersAsync(string query, MemberSearchCursor? after = null, CancellationToken ct = default)
     {
         MemberSearchSnapshot page = await _socket
             .SearchOrganizationMembersAsync(query, SearchPageSize, after?.SortName ?? string.Empty, after?.MemberId ?? Guid.Empty, ct)
@@ -138,6 +143,17 @@ internal sealed class MemberDirectoryService
     /// holds every id that could be named and every id that is erased (with an empty name). When every id is one of the
     /// two already, no lookup is waited for.
     /// </summary>
+    public async Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(memberIds);
+        IReadOnlyDictionary<Guid, string> names = await this.ResolveNamesAsync(memberIds, ct).ConfigureAwait(false);
+
+        // An erased member comes back with an empty name and is shown by the placeholder everywhere.
+        return names.ToDictionary(
+            static pair => pair.Key,
+            pair => pair.Value.Length == 0 ? _loc.ErasedMemberName : pair.Value);
+    }
+
     internal async Task<IReadOnlyDictionary<Guid, string>> ResolveNamesAsync(IReadOnlyList<Guid> memberIds, CancellationToken ct)
     {
         await this.HydrateAsync().WaitAsync(ct).ConfigureAwait(false);

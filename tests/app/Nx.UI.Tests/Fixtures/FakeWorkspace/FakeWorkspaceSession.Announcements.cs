@@ -8,15 +8,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Workspace;
+using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {
     private List<AnnouncementItem> _announcements = [];
-
-    /// <inheritdoc />
-    public event Action? AnnouncementsChanged;
 
     /// <summary>Gets or sets what both announcement calls answer instead of doing anything, as when offline.</summary>
     public OpStatus? AnnouncementFailure { get; set; }
@@ -25,29 +23,44 @@ public sealed partial class FakeWorkspaceSession
     public void SetAnnouncements(params AnnouncementItem[] announcements)
     {
         _announcements = [.. announcements];
-        this.AnnouncementsChanged?.Invoke();
+        this.Announced.RaiseChanged();
     }
 
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<AnnouncementItem> Announcements)> ListAnnouncementsAsync(CancellationToken ct = default)
-        => Task.FromResult(this.AnnouncementFailure is { } failure
-            ? (failure, [])
-            : (OpStatus.Ok, (IReadOnlyList<AnnouncementItem>)[.. _announcements]));
+    private FakeAnnouncements? _announcementsCalls;
 
     /// <inheritdoc />
-    public Task<OpStatus> DismissAnnouncementAsync(Guid announcementId, CancellationToken ct = default)
+    public IAnnouncementWorkspaceSession Announcements => this.Announced;
+
+    private FakeAnnouncements Announced => _announcementsCalls ??= new FakeAnnouncements(this);
+
+    private sealed class FakeAnnouncements(FakeWorkspaceSession session) : IAnnouncementWorkspaceSession
     {
-        if (this.AnnouncementFailure is { } failure)
-        {
-            return Task.FromResult(failure);
-        }
+        /// <inheritdoc />
+        public event Action? AnnouncementsChanged;
 
-        if (_announcements.All(a => a.AnnouncementId != announcementId))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
+        public void RaiseChanged() => this.AnnouncementsChanged?.Invoke();
 
-        _announcements = [.. _announcements.Select(a => a.AnnouncementId == announcementId ? a with { Dismissed = true } : a)];
-        return Task.FromResult(OpStatus.Ok);
+        /// <inheritdoc />
+        public Task<(OpStatus Status, IReadOnlyList<AnnouncementItem> Announcements)> ListAnnouncementsAsync(CancellationToken ct = default)
+            => Task.FromResult(session.AnnouncementFailure is { } failure
+                ? (failure, [])
+                : (OpStatus.Ok, (IReadOnlyList<AnnouncementItem>)[.. session._announcements]));
+
+        /// <inheritdoc />
+        public Task<OpStatus> DismissAnnouncementAsync(Guid announcementId, CancellationToken ct = default)
+        {
+            if (session.AnnouncementFailure is { } failure)
+            {
+                return Task.FromResult(failure);
+            }
+
+            if (session._announcements.All(a => a.AnnouncementId != announcementId))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            session._announcements = [.. session._announcements.Select(a => a.AnnouncementId == announcementId ? a with { Dismissed = true } : a)];
+            return Task.FromResult(OpStatus.Ok);
+        }
     }
 }

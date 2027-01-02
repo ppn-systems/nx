@@ -50,7 +50,7 @@ internal sealed class MessageOperations(
         }
 
         Guid roomId = room.RoomId;
-        if (!await actionBanner.RunAsync(() => session.SetMessagePinnedAsync(roomId, messageId, isPinned)).ConfigureAwait(true))
+        if (!await actionBanner.RunAsync(() => session.MessageActions.SetMessagePinnedAsync(roomId, messageId, isPinned)).ConfigureAwait(true))
         {
             return;
         }
@@ -225,7 +225,7 @@ internal sealed class MessageOperations(
     internal async Task ToggleReactionAsync(Guid roomId, Guid messageId, string emoji)
     {
         (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await actionBanner
-            .RunAsync(() => session.ToggleReactionAsync(roomId, messageId, emoji), static a => a.Status)
+            .RunAsync(() => session.Reactions.ToggleReactionAsync(roomId, messageId, emoji), static a => a.Status)
             .ConfigureAwait(true);
         if (!done)
         {
@@ -331,7 +331,7 @@ internal sealed class MessageOperations(
         }
 
         Guid roomId = room.RoomId;
-        if (!await actionBanner.RunAsync(() => session.HideMessageForMeAsync(roomId, messageId)).ConfigureAwait(true))
+        if (!await actionBanner.RunAsync(() => session.MessageActions.HideMessageForMeAsync(roomId, messageId)).ConfigureAwait(true))
         {
             return;
         }

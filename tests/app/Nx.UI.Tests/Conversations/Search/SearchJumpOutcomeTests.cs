@@ -248,7 +248,7 @@ public sealed class SearchJumpOutcomeTests
 
     private static async Task<SidebarMessageSearchViewModel> SearchElsewhereAsync(FakeHistoryServer server, WorkspaceViewModel vm)
     {
-        _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [Elsewhere(7), Elsewhere(8)])));
         SidebarMessageSearchViewModel search = vm.ConversationList.MessageSearch;
         search.SetQuery("older");
@@ -290,7 +290,7 @@ public sealed class SearchJumpOutcomeTests
 
         public static async Task<Search> RunAsync(FakeHistoryServer server, WorkspaceViewModel vm, bool sidebar)
         {
-            _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            _ = server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [server.All[Old], server.All[Older]])));
             if (sidebar)
             {

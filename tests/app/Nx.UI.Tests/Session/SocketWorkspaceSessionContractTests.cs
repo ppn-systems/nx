@@ -64,7 +64,7 @@ public sealed class SocketWorkspaceSessionContractTests
             using CancellationTokenSource cts = new();
             _ = h.Socket.Rooms.SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token).Returns(OpStatus.Forbidden);
 
-            OpStatus actual = await h.Session.SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token).ConfigureAwait(true);
+            OpStatus actual = await h.Session.RoomPreferences.SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, actual);
             _ = h.Socket.Rooms.Received(1).SetRoomNotifyLevelAsync(SessionHarness.Room, NotifyLevel.Mentions, cts.Token);

@@ -73,10 +73,10 @@
     <ListState IsLoading="_screen.IsLoading && !_screen.IsLoaded" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
                IsEmpty="_screen.IsLoaded && visible.Count == 0" EmptyText="@L[_screen.All.Count == 0 ? "QuickReplies_Empty" : "QuickReplies_NoMatch"]"
                IsFiltered="_screen.All.Count > 0" OnClear="ClearSearch" />
-    <Pager Form="Pager.Kind.Numbers" ListId="quick-replies-table" Page="page" Size="_pages.Size" Total="visible.Count"
-           One="@L["Noun_QuickReply"]" Many="@L["Noun_QuickReplies"]" Href="@(FreeText ? null : page => _pages.Write(Address, page: page))"
-           PageChanged="Turn" SizeChanged="_pages.Resize" />
 </div>
+<Pager Form="Pager.Kind.Numbers" ListId="quick-replies-table" Page="page" Size="_pages.Size" Total="visible.Count"
+       One="@L["Noun_QuickReply"]" Many="@L["Noun_QuickReplies"]" Href="@(FreeText ? null : page => _pages.Write(Address, page: page))"
+       PageChanged="Turn" SizeChanged="_pages.Resize" />
 
 @if (_screen.Draft is { } draft)
 {
@@ -101,22 +101,22 @@
                 }
                 <div class="@Marked(TitleError)">
                     <label class="field__label" for="quick-name">@L["QuickReplies_Name"]</label>
-                    <FieldError For="quick-name" Error="@TitleError" Context="wrong">
-                        <input id="quick-name" type="text" maxlength="@QuickRepliesScreen.MaxTitleLength" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "quick-name-help")" @bind="draft.Title" @bind:event="oninput" />
+                    <FieldError For="quick-name" HelpId="quick-name-help" Error="@TitleError" Context="wrong">
+                        <input id="quick-name" type="text" maxlength="@QuickRepliesScreen.MaxTitleLength" @attributes="wrong" @bind="draft.Title" @bind:event="oninput" />
                     </FieldError>
                     <p id="quick-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Name_Help"].Value, QuickRepliesScreen.MaxTitleLength)</p>
                 </div>
                 <div class="@Marked(ShortcutError)">
                     <label class="field__label" for="quick-shortcut">@L["QuickReplies_Shortcut"]</label>
-                    <FieldError For="quick-shortcut" Error="@ShortcutError" Context="wrong">
-                        <input id="quick-shortcut" type="text" maxlength="@(QuickRepliesScreen.MaxShortcutLength + 1)" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "quick-shortcut-help")" @bind="draft.Shortcut" @bind:event="oninput" />
+                    <FieldError For="quick-shortcut" HelpId="quick-shortcut-help" Error="@ShortcutError" Context="wrong">
+                        <input id="quick-shortcut" type="text" maxlength="@(QuickRepliesScreen.MaxShortcutLength + 1)" @attributes="wrong" @bind="draft.Shortcut" @bind:event="oninput" />
                     </FieldError>
                     <p id="quick-shortcut-help" class="field__help">@L["QuickReplies_Shortcut_Help"]</p>
                 </div>
                 <div class="@Marked(BodyError)">
                     <label class="field__label" for="quick-body">@L["QuickReplies_Body"]</label>
-                    <FieldError For="quick-body" Error="@BodyError" Context="wrong">
-                        <textarea id="quick-body" rows="6" maxlength="@QuickRepliesScreen.MaxBodyLength" @attributes="wrong" aria-describedby="@FieldDescription.With(wrong, "quick-body-help")" @bind="draft.Body" @bind:event="oninput"></textarea>
+                    <FieldError For="quick-body" HelpId="quick-body-help" Error="@BodyError" Context="wrong">
+                        <textarea id="quick-body" rows="6" maxlength="@QuickRepliesScreen.MaxBodyLength" @attributes="wrong" @bind="draft.Body" @bind:event="oninput"></textarea>
                     </FieldError>
                     <div class="cluster" role="group" aria-label="@L["QuickReplies_Insert_Label"]">
                         @foreach (QuickReplyPlaceholder placeholder in QuickRepliesScreen.PlaceholderTexts)

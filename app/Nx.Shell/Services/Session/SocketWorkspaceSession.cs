@@ -7,13 +7,14 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Composer;
+using Nx.Shell.Services.Connection;
 using Nx.Shell.Services.Contacts;
 using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Omnichannel;
+using Nx.Shell.Services.Organization;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
 using Nx.Shell.Services.Timeline;
@@ -21,7 +22,6 @@ using Nx.Socket.Chat.Messages;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.Socket.Sessions;
-using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
@@ -72,6 +72,12 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly ChannelPollSessionService _channelPolls;
     private readonly ChannelFriendInviteSessionService _friendInvites;
     private readonly MemberDirectoryService _memberDirectory;
+    private readonly CustomerExportSessionService _customerExport;
+    private readonly AnnouncementSessionService _announcements;
+    private readonly OrganizationProfileSessionService _organizationProfile;
+    private readonly MessageActionSessionService _messageActions;
+    private readonly DeviceSessionService _deviceSessions;
+    private readonly OverseeSessionService _oversee;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SocketWorkspaceSession"/>.</summary>
@@ -102,9 +108,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this, this.WithProfileNameLearnt);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
-        _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo), (roomId, removal) => _roomList!.RunOwnRemovalAsync(roomId, removal));
+        _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => _roomManagement!.RaiseReadState(id, seq, mentions));
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo), _roomList, _contacts.OnRoomListStale);
         _attachments = new AttachmentSessionService(socket.Messages, socket.ChannelMessages, _objectTransfer, _channelRoomStore, _store, this, _time);
-        _search = new MessageSearchSessionService(socket.Messages, _loc, this);
+        _search = new MessageSearchSessionService(socket.Messages, _loc, this, this.WithMemberNamesAsync, (room, messages) => _roomSync!.NoteHistory(room, messages));
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket.ChannelMessages, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket.Messages, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
@@ -115,10 +122,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             this,
             message => this.MessageReceived?.Invoke(message));
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
-        _friendInvites = new ChannelFriendInviteSessionService(
-            socket.ChannelFriends,
-            _store,
-            (roomId, messageId, invite) => this.ChannelFriendInviteChanged?.Invoke(roomId, messageId, invite));
+        _friendInvites = new ChannelFriendInviteSessionService(socket.ChannelFriends, _store, () => _channelAccounts!.CanAnswerFriendInvites);
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
         _channelPolls = new ChannelPollSessionService(
             socket.ChannelMessages,
@@ -127,15 +131,19 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             () => _channelAccounts.CanReadPolls,
             () => _channelAccounts.CanActOnPolls,
             this.ColleagueName);
-        _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
+        _memberDirectory = new MemberDirectoryService(socket.Members, this, _loc, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
+        _oversee = new OverseeSessionService(socket.Oversee, this, _loc, _time, this.WithMemberNamesAsync);
+        _deviceSessions = new DeviceSessionService(socket.DeviceSessions);
+        _organizationProfile = new OrganizationProfileSessionService(socket.Settings, _objectTransfer, account.EffectivePermissions);
+        _customerExport = new CustomerExportSessionService(socket.Compliance);
         _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
         _inbox = new InboxSessionService(
             socket.Conversations, this, () => this.IsCustomerAccessWithheld,
             _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);
         this.InboxClient = _inbox;
         _markers = new ConversationMarkerSessionService(socket.Conversations, _channelRoomStore, _time, _inbox);
-        _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this, _inbox);
+        _omnichannelRooms = new OmnichannelRoomSessionService(socket.Conversations, socket.ChannelMessages, _store, _channelRoomStore, _channelAccounts, _memberDirectory, _loc, this, _inbox, _markers);
         _channelPush = new OmnichannelPushMapper(_channelRoomStore, _channelAccounts, _memberDirectory, _loc, this);
         _roomSync = new RoomSyncSessionService(socket.Rooms, socket.Messages, _store, _loc, _time, this, _channelRoomStore, _omnichannelRooms.AppendRoomsAsync);
         _messageSend = new ChatMessageSendService(socket.Messages, socket.ChannelMessages, _store, _time, this, _channelRoomStore);
@@ -143,7 +151,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         ConversationHistorySessionService history = new(socket.ChannelMessages, _channelRoomStore, _memberDirectory, _store, _loc, this, _time);
 
         _subscriptions.Add(_socket.Messages.SubscribeRoomTimeline(this.OnTimelinePush));
-        _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
         _store.RoomRowWritten = roomId => _roomSync.KeepRoomRow(roomId, null);
         _hiddenHistory = new HiddenHistoryPushService(socket.Rooms, _roomSync, _store, _loc, _time, () => this.Account.MemberId);
         _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanged(new RoomCacheEviction(_store, push =>
@@ -172,8 +179,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _subscriptions.Add(_socket.Roles.SubscribeMemberPermissionsChanged(this.OnMemberPermissionsPush));
         _subscriptions.Add(_socket.Roles.SubscribeOrganizationAdminChanged(this.OnOrganizationAdminPush));
         _subscriptions.Add(_socket.Settings.SubscribeOrganizationProfileChanged(this.OnOrganizationProfilePush));
-        _subscriptions.Add(_socket.Announcements.SubscribeAnnouncementsChanged(this.OnAnnouncementsPush));
-        _canManageOrganizationProfile = GrantsOrganizationSettings(account.EffectivePermissions);
+        _announcements = new AnnouncementSessionService(socket.Announcements);
+        _subscriptions.Add(_socket.Announcements.SubscribeAnnouncementsChanged(_announcements.RaiseChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeConversationHistoryFetchFinished(history.OnFinished));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollChanged(_channelPolls.OnChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelPollReadFinished(_channelPolls.OnFinished));
@@ -261,6 +268,60 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IChannelPollWorkspaceSession ChannelPolls => _channelPolls;
 
+    /// <inheritdoc />
+    public IAttachmentWorkspaceSession Attachments => _attachments;
+
+    /// <inheritdoc />
+    public IRoomPreferenceWorkspaceSession RoomPreferences => _roomManagement;
+
+    /// <inheritdoc />
+    public IMessageSearchWorkspaceSession Search => _search;
+
+    /// <inheritdoc />
+    public IObjectStorageWorkspaceSession Objects => _objectTransfer;
+
+    /// <inheritdoc />
+    public IChannelFriendInviteWorkspaceSession FriendInvites => _friendInvites;
+
+    /// <inheritdoc />
+    public IOverseeWorkspaceSession Oversee => _oversee;
+
+    /// <inheritdoc />
+    public IDeviceSessionWorkspaceSession DeviceSessions => _deviceSessions;
+
+    /// <inheritdoc />
+    public IOrganizationProfileWorkspaceSession OrganizationProfile => _organizationProfile;
+
+    /// <inheritdoc />
+    public IAnnouncementWorkspaceSession Announcements => _announcements;
+
+    /// <inheritdoc />
+    public ICustomerExportSource CustomerExport => _customerExport;
+
+    /// <inheritdoc />
+    public IChannelAccountWorkspaceSession ChannelAccounts => _channelAccounts;
+
+    /// <inheritdoc />
+    public ICustomerContactWorkspaceSession CustomerContacts => _channelContacts;
+
+    /// <inheritdoc />
+    public ICustomerConversationWorkspaceSession CustomerConversations => _omnichannelRooms;
+
+    /// <inheritdoc />
+    public IChatMessageActionWorkspaceSession MessageActions => _messageActions;
+
+    /// <inheritdoc />
+    public IChannelMessageRecallWorkspaceSession ChannelRecall => _channelRecall;
+
+    /// <inheritdoc />
+    public IReactionWorkspaceSession Reactions => _reactions;
+
+    /// <inheritdoc />
+    public IRoomDirectoryWorkspaceSession RoomDirectory => _roomSync;
+
+    /// <inheritdoc />
+    public IMemberDirectoryWorkspaceSession MemberDirectory => _memberDirectory;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;
@@ -275,17 +336,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     public event Action<ChatMessageItem>? MessageReceived;
 
     /// <inheritdoc />
-    public event Action<Guid, long, int>? RoomReadStateUpdated;
-
-    /// <inheritdoc />
     public event Action<Guid>? RoomMembersChanged;
-
-    /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
-    {
-        add => _roomList.PreferencesChanged += value;
-        remove => _roomList.PreferencesChanged -= value;
-    }
 
     /// <inheritdoc />
     public event Action<RoomHistoryRemoval>? HistoryRemoved
@@ -305,13 +356,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <summary>The pushes of hidden history, for a test to wait on.</summary>
     internal HiddenHistoryPushService HiddenHistory => _hiddenHistory;
-
-    /// <inheritdoc />
-    public event Action<Guid, bool>? RoomRemoved
-    {
-        add => _roomList.RoomRemoved += value;
-        remove => _roomList.RoomRemoved -= value;
-    }
 
     /// <inheritdoc />
     public event Action? RateLimited
@@ -355,9 +399,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     public bool LastConversationListLoadFailed => _roomSync.LastRoomListFailed || _omnichannelRooms.LastListFailed;
 
     /// <inheritdoc />
-    public bool HasNoChannelAccount => _channelAccounts.HasNone;
-
-    /// <inheritdoc />
     public async Task<(OpStatus Status, int MinPasswordLength)> ChangeOwnPasswordAsync(
         string currentPassword,
         string newPassword,
@@ -379,20 +420,20 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
-        => _channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId)
+        => _channelRoomStore.Contains(roomId) || _oversee.Contains(roomId)
             ? this.LoadRoutedMessagesAsync(roomId, ct)
             : this.NamedAsync(_roomSync.LoadMessagesAsync(roomId, ct), ct);
 
     /// <inheritdoc />
     public bool LastMessageLoadFailed(Guid roomId)
-        => this.Oversee.Contains(roomId) ? this.Oversee.LastLoadFailed(roomId)
+        => _oversee.Contains(roomId) ? _oversee.LastLoadFailed(roomId)
             : _channelRoomStore.Contains(roomId) ? _omnichannelRooms.LastLoadFailed(roomId)
             : _roomSync.LastLoadFailed(roomId);
 
     /// <inheritdoc />
     public IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId)
     {
-        if (this.Oversee.Contains(roomId))
+        if (_oversee.Contains(roomId))
         {
             return [];
         }
@@ -409,7 +450,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     public Task<(bool Answered, IReadOnlyList<ConversationMemberItem> Members)> ReloadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
         _omnichannelRooms.NoteOpened(roomId);
-        return this.Oversee.Contains(roomId)
+        return _oversee.Contains(roomId)
             ? Task.FromResult<(bool, IReadOnlyList<ConversationMemberItem>)>((false, []))
             : this.LoadRoomMembersAsync(roomId, ct);
     }
@@ -437,70 +478,10 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             : _messageSend.SendInternalAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct = default)
-        => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
-
-    /// <inheritdoc />
-    public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged;
-
-    /// <inheritdoc />
-    public bool? CanAnswerChannelFriendInvites => _channelAccounts.CanAnswerFriendInvites;
-
-    /// <inheritdoc />
-    public Task<ChannelFriendInviteReply> AnswerChannelFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
-        => _friendInvites.AnswerAsync(roomId, messageId, answer, ct);
-
-    /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
         => _channelRoomStore.Contains(roomId)
             ? _omnichannelRooms.MarkReadAsync(roomId, upToRoomSeq, ct)
             : SocketCallGuard.RefusableAsync(() => _socket.Messages.MarkRoomReadAsync(roomId, upToRoomSeq, ct), static status => status);
-
-    /// <inheritdoc />
-    public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-        => this.Presence.SendTypingAsync(roomId, isTyping, ct);
-
-    /// <inheritdoc />
-    public Task<ConversationRoomItem?> CreateChannelAsync(
-        string name,
-        string topic,
-        bool isPrivate = true,
-        IReadOnlyList<Guid>? initialMemberIds = null,
-        CancellationToken ct = default)
-        => _roomSync.CreateChannelAsync(name, topic, isPrivate, initialMemberIds, ct);
-
-    /// <inheritdoc />
-    public Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct = default)
-        => _roomSync.ListPublicChannelsAsync(query, afterRoomId, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
-        => _roomSync.JoinPublicChannelAsync(roomId, ct);
-
-    /// <inheritdoc />
-    public Task<MemberSearchPage> SearchOrganizationMembersAsync(
-        string query,
-        MemberSearchCursor? after = null,
-        CancellationToken ct = default)
-        => _memberDirectory.SearchAsync(query, after, ct);
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
-        IReadOnlyList<Guid> memberIds,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(memberIds);
-        IReadOnlyDictionary<Guid, string> names = await _memberDirectory.ResolveNamesAsync(memberIds, ct).ConfigureAwait(false);
-
-        // An erased member comes back with an empty name and is shown by the placeholder everywhere.
-        return names.ToDictionary(
-            static pair => pair.Key,
-            pair => pair.Value.Length == 0 ? _loc.ErasedMemberName : pair.Value);
-    }
-
-    /// <inheritdoc />
-    public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
-        => _roomSync.OpenDirectAsync(peerMemberId, ct);
 
     /// <inheritdoc />
     public Task UnregisterPushAsync(CancellationToken ct = default)

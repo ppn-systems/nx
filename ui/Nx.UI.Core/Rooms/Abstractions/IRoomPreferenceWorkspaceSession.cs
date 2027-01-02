@@ -11,7 +11,8 @@ using Nx.Contracts.Common;
 namespace Nx.UI.Core.Rooms.Abstractions;
 
 /// <summary>
-/// Segregated workspace session port for per-member conversation preferences, history clearing, and leaving rooms.
+/// Segregated workspace session port for the notification level, read state,
+/// history clearing and leaving of the member's rooms. Pin, mute and hide are the session's, which decides by the kind of room.
 /// </summary>
 public interface IRoomPreferenceWorkspaceSession
 {
@@ -27,16 +28,11 @@ public interface IRoomPreferenceWorkspaceSession
     /// </summary>
     event Action<Guid, bool>? RoomRemoved;
 
+    /// <summary>Raised when the room list or read state changes from another device.</summary>
+    event Action<Guid, long, int>? RoomReadStateUpdated;
+
     /// <summary>Leaves a non-managed group or channel.</summary>
     Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default);
-
-    /// <summary>Updates personal pin, mute, and hide state for a conversation.</summary>
-    Task<OpStatus> SetRoomPreferenceAsync(
-        Guid roomId,
-        bool isPinned,
-        long mutedUntilUnixMs,
-        bool isHidden,
-        CancellationToken ct = default);
 
     /// <summary>Updates the caller's notification level for a conversation.</summary>
     Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default);

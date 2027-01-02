@@ -303,10 +303,10 @@ public sealed class AvatarHydrationTests
 
         IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(CreateAccount());
-        _ = session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => storage.DownloadObjectBytesAsync(call.ArgAt<Guid>(0), call.ArgAt<CancellationToken>(1)));
-        _ = session.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(call => storage.IsObjectCachedLocally(call.ArgAt<Guid>(0)));
-        _ = session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.Objects.IsObjectCachedLocally(Arg.Any<Guid>()).Returns(call => storage.IsObjectCachedLocally(call.ArgAt<Guid>(0)));
+        _ = session.Objects.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(call => storage.TryReadCachedObjectBytesAsync(call.ArgAt<Guid>(0), call.ArgAt<CancellationToken>(1)));
 
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>())

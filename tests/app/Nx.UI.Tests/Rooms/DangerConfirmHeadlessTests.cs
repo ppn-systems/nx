@@ -181,9 +181,9 @@ public sealed class DangerConfirmHeadlessTests
             }
 
             // A public group joined from the browser: the member holds no more than the member's role in it.
-            Guid open = (await scene.Vm.Session.ListPublicChannelsAsync(string.Empty, Guid.Empty).ConfigureAwait(true))
+            Guid open = (await scene.Vm.Session.RoomDirectory.ListPublicChannelsAsync(string.Empty, Guid.Empty).ConfigureAwait(true))
                 .Channels.First(c => !c.IsJoined).RoomId;
-            _ = await scene.Vm.Session.JoinPublicChannelAsync(open).ConfigureAwait(true);
+            _ = await scene.Vm.Session.RoomDirectory.JoinPublicChannelAsync(open).ConfigureAwait(true);
             await scene.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
             await scene.Vm.SelectRoomAsync(open).ConfigureAwait(true);
             foreach (DetailsSubPane pane in new[] { DetailsSubPane.Overview, DetailsSubPane.ManageGroup })

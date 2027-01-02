@@ -32,7 +32,7 @@ public sealed class OverseeSessionServiceTests
 
     public OverseeSessionServiceTests()
     {
-        _service = new(_socket, new FakeWorkspaceSessionState(), new LocalizationService(), new FakeTimeProvider());
+        _service = new(_socket, new FakeWorkspaceSessionState(), new LocalizationService(), new FakeTimeProvider(), static (messages, _, _) => Task.FromResult(messages));
         _ = _socket.ListOverseeRoomsAsync(Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(Rooms()));
     }
 

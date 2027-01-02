@@ -42,7 +42,7 @@ public sealed class OmnichannelContactWiringTests
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
             _ = f.Socket.ChannelContacts.UpdateChannelContactAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(refusal);
 
-            Assert.Equal(refusal, await f.Session.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "Lan", "x").ConfigureAwait(true));
+            Assert.Equal(refusal, await f.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(ChannelSessionFixture.RoomA, "Lan", "x").ConfigureAwait(true));
         }
     }
 
@@ -55,7 +55,7 @@ public sealed class OmnichannelContactWiringTests
             f.PushConversation(ChannelSessionFixture.Conv(ChannelSessionFixture.RoomA, ChannelSessionFixture.ContactA));
             _ = f.Socket.ChannelContacts.GetChannelContactAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new GetChannelContactOutcome(OpStatus.Forbidden, null));
 
-            (OpStatus status, string phone) = await f.Session.LoadCustomerPhoneAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
+            (OpStatus status, string phone) = await f.Session.CustomerContacts.LoadCustomerPhoneAsync(ChannelSessionFixture.RoomA).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
             Assert.Empty(phone);
@@ -67,7 +67,7 @@ public sealed class OmnichannelContactWiringTests
     {
         LocalizationService loc = new();
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-        _ = session.UpdateOmnichannelCustomerInfoAsync(ChannelVmFixture.Room, "Lan Anh", "0987654321", Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(ChannelVmFixture.Room, "Lan Anh", "0987654321", Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -91,7 +91,7 @@ public sealed class OmnichannelContactWiringTests
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(
             FakeWorkspaceData.AllPermissions, [new QuickReplyTemplate("/a", "A", "Chào {{contact.name}}")]);
-        _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -109,7 +109,7 @@ public sealed class OmnichannelContactWiringTests
     public async Task SaveCustomerInfo_ContactWithoutAName_SavesThePhoneAndNoName()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-        _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -123,7 +123,7 @@ public sealed class OmnichannelContactWiringTests
             Assert.True(vm.CustomerInfo.SaveCustomerInfoCommand.CanExecute(null));
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received().UpdateOmnichannelCustomerInfoAsync(
+            _ = await session.CustomerContacts.Received().UpdateOmnichannelCustomerInfoAsync(
                 ChannelVmFixture.Room, string.Empty, "0987654321", Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal(titleBefore, vm.Room.ActiveRoomTitle);
             Assert.Equal(titleBefore, vm.ConversationList.Conversations.First(c => c.RoomId == ChannelVmFixture.Room).Title);
@@ -161,7 +161,7 @@ public sealed class OmnichannelContactWiringTests
     {
         LocalizationService loc = new();
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-        _ = session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(failure));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -200,7 +200,7 @@ public sealed class OmnichannelContactWiringTests
 
             await vm.CustomerInfo.SaveCustomerInfoCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceive().UpdateOmnichannelCustomerInfoAsync(
+            _ = await session.CustomerContacts.DidNotReceive().UpdateOmnichannelCustomerInfoAsync(
                 Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -209,12 +209,12 @@ public sealed class OmnichannelContactWiringTests
     public async Task OpenDetails_LoadsPhoneViaGetContact()
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
-        _ = session.LoadCustomerPhoneAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>())
+        _ = session.CustomerContacts.LoadCustomerPhoneAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Ok, "+84911112222")));
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, new LocalizationService()).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            _ = await session.Received().LoadCustomerPhoneAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.CustomerContacts.Received().LoadCustomerPhoneAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal("+84911112222", vm.CustomerInfo.CustomerPhone);
         }
     }
@@ -237,7 +237,7 @@ public sealed class OmnichannelContactWiringTests
                 LastSeq = 1,
             };
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(pushed);
 
             Assert.Equal("Lan Anh", vm.Room.ActiveRoomTitle);
             Assert.Equal("0987654321", vm.CustomerInfo.CustomerPhone);
@@ -254,11 +254,11 @@ public sealed class OmnichannelContactWiringTests
             _ = f.Socket.ChannelContacts.MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             Guid[] ten = [.. Enumerable.Range(0, 10).Select(static _ => Guid.CreateVersion7())];
-            Assert.Equal(OpStatus.Ok, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, ten).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await f.Session.CustomerContacts.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, ten).ConfigureAwait(true));
             _ = await f.Socket.ChannelContacts.Received(1).MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             Guid[] eleven = [.. ten, Guid.CreateVersion7()];
-            Assert.Equal(OpStatus.Invalid, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, eleven).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await f.Session.CustomerContacts.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, eleven).ConfigureAwait(true));
             _ = await f.Socket.ChannelContacts.Received(1).MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
@@ -273,14 +273,14 @@ public sealed class OmnichannelContactWiringTests
             Guid other = Guid.CreateVersion7();
             _ = f.Socket.ChannelContacts.MergeChannelContactsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-            Assert.Equal(OpStatus.Ok, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, [other]).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await f.Session.CustomerContacts.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, [other]).ConfigureAwait(true));
             _ = await f.Socket.ChannelContacts.Received(1).MergeChannelContactsAsync(
                 ChannelSessionFixture.ContactA,
                 Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == other),
                 Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
-            Assert.Equal(OpStatus.Invalid, await f.Session.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, []).ConfigureAwait(true));
-            Assert.Equal(OpStatus.NotFound, await f.Session.MergeOmnichannelCustomersAsync(Guid.CreateVersion7(), [other]).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Invalid, await f.Session.CustomerContacts.MergeOmnichannelCustomersAsync(ChannelSessionFixture.RoomA, []).ConfigureAwait(true));
+            Assert.Equal(OpStatus.NotFound, await f.Session.CustomerContacts.MergeOmnichannelCustomersAsync(Guid.CreateVersion7(), [other]).ConfigureAwait(true));
         }
 
         // The view model flow: pick, continue to the confirm step, confirm.
@@ -340,7 +340,7 @@ public sealed class OmnichannelContactWiringTests
         public MergeFlow(OpStatus result, int others)
         {
             this.Loc = new LocalizationService();
-            this.Session = Substitute.For<IOmnichannelWorkspaceSession>();
+            this.Session = Substitute.For<ICustomerContactWorkspaceSession>();
             _ = this.Session.MergeOmnichannelCustomersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).Returns(result);
             List<ConversationRoomItem> rooms = [Room(CurrentRoom, CurrentContact, "Khach hien tai")];
             for (int i = 0; i < others; i++)
@@ -357,7 +357,7 @@ public sealed class OmnichannelContactWiringTests
 
         public LocalizationService Loc { get; }
 
-        public IOmnichannelWorkspaceSession Session { get; }
+        public ICustomerContactWorkspaceSession Session { get; }
 
         public OmnichannelMergeViewModel Vm { get; }
 

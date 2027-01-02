@@ -138,7 +138,7 @@ public sealed class TagBehaviourTests
 
             // The server still has the archived tag attached, and every conversation it pushes carries it.
             List<ConversationRoomItem> seen = [];
-            h.Session.OmnichannelConversationChanged += seen.Add;
+            h.Session.CustomerConversations.OmnichannelConversationChanged += seen.Add;
             h.PushConversation(ChannelSnapshots.Conv(s_roomA, tags: [s_tag]));
             h.PushConversation(ChannelSnapshots.Conv(s_roomB, tags: [s_tag]));
             Assert.Equal(2, seen.Count);

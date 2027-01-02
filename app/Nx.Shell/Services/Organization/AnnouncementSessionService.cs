@@ -7,24 +7,36 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
+using Nx.Shell.Services.Session;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Organizations;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 
-namespace Nx.Shell.Services.Session;
+namespace Nx.Shell.Services.Organization;
 
-public sealed partial class SocketWorkspaceSession : IAnnouncementWorkspaceSession
+/// <summary>The announcements of the organization over the socket.</summary>
+internal sealed class AnnouncementSessionService : IAnnouncementWorkspaceSession
 {
-    /// <inheritdoc />
+    private readonly IAnnouncementSocketClient _announcements;
+
+    public AnnouncementSessionService(IAnnouncementSocketClient announcements)
+    {
+        ArgumentNullException.ThrowIfNull(announcements);
+        _announcements = announcements;
+    }
+
     public event Action? AnnouncementsChanged;
 
-    /// <inheritdoc />
+    /// <summary>Says that the list may differ.</summary>
+    public void RaiseChanged() => this.AnnouncementsChanged?.Invoke();
+
     public Task<(OpStatus Status, IReadOnlyList<AnnouncementItem> Announcements)> ListAnnouncementsAsync(CancellationToken ct = default)
         => SocketCallGuard.AnsweredAsync(
             async () =>
             {
                 (OpStatus status, IReadOnlyList<AnnouncementSnapshot> rows) =
-                    await _socket.Announcements.ListMyAnnouncementsAsync(ct).ConfigureAwait(false);
+                    await _announcements.ListMyAnnouncementsAsync(ct).ConfigureAwait(false);
                 List<AnnouncementItem> items = new(rows.Count);
                 foreach (AnnouncementSnapshot row in rows)
                 {
@@ -43,12 +55,9 @@ public sealed partial class SocketWorkspaceSession : IAnnouncementWorkspaceSessi
             static status => (status, (IReadOnlyList<AnnouncementItem>)[]),
             ct);
 
-    /// <inheritdoc />
     public Task<OpStatus> DismissAnnouncementAsync(Guid announcementId, CancellationToken ct = default)
         => SocketCallGuard.AnsweredAsync(
-            () => _socket.Announcements.DismissAnnouncementAsync(announcementId, ct),
+            () => _announcements.DismissAnnouncementAsync(announcementId, ct),
             static status => status,
             ct);
-
-    private void OnAnnouncementsPush() => this.AnnouncementsChanged?.Invoke();
 }

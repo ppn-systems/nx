@@ -71,7 +71,7 @@ public sealed class CustomerConversationToolsTests
         ];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
-        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
+        _ = session.ChannelAccounts.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
         _ = session.RoomBoard.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>([]));
         DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Anna", Email = "anna@truong.example" }]);
         _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!)
@@ -143,7 +143,7 @@ public sealed class CustomerConversationToolsTests
             Assert.False(composer.PollDialog.IsOpen);
             Assert.False(composer.QuickBoardDialog.IsOpen);
             Assert.False(composer.SendContactDialog.IsOpen);
-            _ = await session.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
+            _ = await session.MemberDirectory.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
 
             composer.SetInternalNoteModeCommand.Execute(null);
             await OpenAllAsync(composer).ConfigureAwait(true);

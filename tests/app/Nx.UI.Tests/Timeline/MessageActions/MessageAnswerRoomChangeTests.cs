@@ -40,7 +40,7 @@ public sealed class MessageAnswerRoomChangeTests
     {
         IWorkspaceSession session = Session(Room(s_room), Room(s_otherRoom));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
+        _ = session.MessageActions.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.MessageTimeline.UpdateScrollAtBottom(false);
@@ -63,7 +63,7 @@ public sealed class MessageAnswerRoomChangeTests
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Message(s_room, s_message, 5) with { IsPinned = true }]));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
+        _ = session.MessageActions.SetMessagePinnedAsync(default, default, default).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Task unpin = ((IAsyncRelayCommand)Row(vm, s_message).TogglePinCommand).ExecuteAsync(null);
@@ -72,7 +72,7 @@ public sealed class MessageAnswerRoomChangeTests
         answer.SetResult(OpStatus.Ok);
         await unpin.ConfigureAwait(true);
 
-        _ = await session.Received(1).SetMessagePinnedAsync(s_room, s_message, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await session.MessageActions.Received(1).SetMessagePinnedAsync(s_room, s_message, false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.True(vm.Room.HasPinnedBanner);
         Assert.Equal(otherPinned, vm.Room.PinnedBannerMessageId);
     }
@@ -83,9 +83,9 @@ public sealed class MessageAnswerRoomChangeTests
         IWorkspaceSession session = Session(Room(s_room), Room(s_otherRoom));
         ChatMessageItem older = Message(s_room, s_older, 2);
         TaskCompletionSource<RoomHistoryPage> window = new();
-        _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [older])));
-        _ = session.LoadRoomHistoryAsync(s_room, 22, 40, Arg.Any<CancellationToken>()).Returns(window.Task);
+        _ = session.Search.LoadRoomHistoryAsync(s_room, 22, 40, Arg.Any<CancellationToken>()).Returns(window.Task);
         WorkspaceViewModel vm = await OpenAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         vm.MessageTimeline.UpdateScrollAtBottom(false);
@@ -107,7 +107,7 @@ public sealed class MessageAnswerRoomChangeTests
     {
         IWorkspaceSession session = Session(Room(s_room), Room(s_otherRoom));
         TaskCompletionSource<OpStatus> answer = new();
-        _ = session.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(answer.Task);
+        _ = session.MessageActions.HideMessageForMeAsync(default, default).ReturnsForAnyArgs(answer.Task);
         WorkspaceViewModel vm = await OpenAsync(session).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Row(vm, s_message).DeleteForMeCommand.Execute(null);

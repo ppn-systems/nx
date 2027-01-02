@@ -62,6 +62,7 @@
   <data name="Login_Show" xml:space="preserve"><value>Show</value></data>
   <data name="Login_Hide" xml:space="preserve"><value>Hide</value></data>
   <data name="Login_ShowPassword" xml:space="preserve"><value>Show password</value></data>
+  <data name="Login_HidePassword" xml:space="preserve"><value>Hide password</value></data>
   <data name="ChangePassword_Title" xml:space="preserve"><value>Change password</value></data>
   <data name="ChangePassword_Hint" xml:space="preserve"><value>You must set a new password before continuing.</value></data>
   <data name="ChangePassword_Current" xml:space="preserve"><value>Current password</value></data>

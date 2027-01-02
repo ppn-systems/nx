@@ -154,6 +154,9 @@ internal static class DeadMemberAllowList
         ["UpsertDealStageOutcome.StageId"] = "Mapped from the server reply by the socket client; no screen reads it, its tests do.",
         ["ThumbnailCache.Count"] = "Tests watch the cache staying bounded through it.",
         ["MessageActionsBar.MenuPlacement"] = "XAML sets it; only the setter is used.",
+        ["MessageBubbleContentView.Header"] = "XAML sets it; only the setter is used.",
+        ["MessageBubbleContentView.IsOutgoing"] = "XAML sets it; only the setter is used.",
+        ["MessageBubbleContentView.Ticks"] = "XAML sets it; only the setter is used.",
         ["FriendRequestItem.PeerEmail"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
         ["RoomBoardEntryItem.AuthorId"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
         ["RoomInvitationItem.InviterMemberId"] = "Mapped from the server snapshot with the row; no screen reads it yet.",
@@ -172,7 +175,6 @@ internal static class DeadMemberAllowList
         ["RoomStateCache.Time"] = "The workspace sets the clock; the getter pairs with KeptMessages.Time.",
         ["ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
         ["AdministeredRoomMembersOutcome.HasMore"] = "Of the cursor read of members of a room; the portal numbers that list and asks 'Total' instead.",
-        ["AdministeredRoomsOutcome.HasMore"] = "Of the cursor read of rooms; the portal numbers that list and asks 'Total' instead.",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)

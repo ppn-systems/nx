@@ -237,7 +237,7 @@ public sealed class CustomerSectionMomentsTests
                     access.CustomerAccessChanged += Raise.Event<Action<bool>>(false);
                     break;
                 case Moment.ConversationGone:
-                    session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(ChannelVmFixture.Room);
+                    session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(ChannelVmFixture.Room);
                     break;
                 case Moment.Locked:
                     vm.SetCustomerBookLocked(true);

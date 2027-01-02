@@ -16,17 +16,15 @@ public sealed partial class StaffRecordScreen
     /// above its buttons.
     /// </summary>
     public string? ErrorFieldId => this.SignIn is { } signIn
-        ? signIn.FieldInError switch
-        {
-            FormField.Name => "si-name",
-            FormField.Password => "si-password",
-            FormField.Email => "si-email",
-            FormField.None or FormField.Title or FormField.Shortcut or FormField.Body or FormField.Slug or FormField.Repeat or FormField.Start or FormField.End
-                or FormField.Host or FormField.Port or FormField.Credentials or FormField.Need or FormField.Amount or FormField.Reason or FormField.Due
-                or FormField.Note or FormField.Birthday or FormField.Phone or FormField.MaxUnreplied or FormField.Weight => null,
-            _ => null,
-        }
+        ? SignInFieldId(signIn.FieldInError)
         : _faultyField?.Invoke();
+
+    // The sign-in form has these three fields; a refusal about anything else stands above its buttons.
+    private static string? SignInFieldId(FormField field)
+        => field == FormField.Name ? "si-name"
+            : field == FormField.Password ? "si-password"
+            : field == FormField.Email ? "si-email"
+            : null;
 
     private void Refuse(string? key, Func<string?>? field)
     {

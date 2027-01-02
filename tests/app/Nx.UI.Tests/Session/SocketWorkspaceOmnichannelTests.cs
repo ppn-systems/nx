@@ -225,7 +225,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             _ = await session.LoadMessagesAsync(s_omni).ConfigureAwait(true);
 
             List<Guid> caughtUp = [];
-            session.OmnichannelMessagesCaughtUp += caughtUp.Add;
+            session.CustomerConversations.OmnichannelMessagesCaughtUp += caughtUp.Add;
 
             // The reconnect: the list says the conversation moved on; nothing opens it.
             ArrangeChannelRooms(socket, Conv(s_omni, lastSeq: 1) with { LastModSeq = 9 });
@@ -347,7 +347,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
 
         SocketWorkspaceSession session = CreateSession(socket, store);
         List<Guid> caughtUp = [];
-        session.OmnichannelMessagesCaughtUp += caughtUp.Add;
+        session.CustomerConversations.OmnichannelMessagesCaughtUp += caughtUp.Add;
         _ = await session.LoadRoomsAsync().ConfigureAwait(true);
         ValueTask disposal = session.DisposeAsync();
         page.SetResult(new SyncConversationOutcome(OpStatus.Ok, false, 5, [Msg(2, MessageDirection.Inbound)]));
@@ -370,7 +370,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             _ = await session.LoadMembersAsync(s_omni).ConfigureAwait(true);
             List<Guid> gone = [];
-            session.OmnichannelConversationGone += gone.Add;
+            session.CustomerConversations.OmnichannelConversationGone += gone.Add;
 
             ArrangeChannelRooms(socket, Page(0));
             IReadOnlyList<ConversationRoomItem> rooms = await session.LoadRoomsAsync().ConfigureAwait(true);
@@ -442,7 +442,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
-            _ = await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true);
+            _ = await session.Oversee.ListRoomsAsync(Guid.Empty).ConfigureAwait(true);
 
             foreach ((OpStatus status, bool failed) in new[] { (OpStatus.RateLimited, true), (OpStatus.Ok, false) })
             {
@@ -480,11 +480,11 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
-            (_, _, IReadOnlyList<ConversationRoomItem> rooms) = await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true);
+            (_, _, IReadOnlyList<ConversationRoomItem> rooms) = await session.Oversee.ListRoomsAsync(Guid.Empty).ConfigureAwait(true);
             Assert.True(Assert.Single(rooms).IsDeleted);
             _ = await session.LoadMessagesAsync(overseen).ConfigureAwait(true);
 
-            session.CloseOverseeRooms();
+            session.Oversee.Close();
             _ = await session.LoadMessagesAsync(overseen).ConfigureAwait(true);
 
             // Only the read before the close went the audited way.
@@ -647,7 +647,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             (OpStatus status, IReadOnlyList<Guid> ids, string _) = await session
-                .SetOmnichannelAssigneesAsync(s_omni, [s_me])
+                .CustomerConversations.SetOmnichannelAssigneesAsync(s_omni, [s_me])
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
@@ -678,7 +678,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             (OpStatus status, IReadOnlyList<Guid> ids, string summary) = await session
-                .SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
+                .CustomerConversations.SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -716,7 +716,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             // A push from before the call says nothing about its result.
             pushConv(Conv(s_omni, lastSeq: 3) with { AssigneeMemberIds = [s_locked] });
             (OpStatus status, IReadOnlyList<Guid> ids, string summary) = await session
-                .SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
+                .CustomerConversations.SetOmnichannelAssigneesAsync(s_omni, [s_locked, s_added])
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -799,7 +799,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             ConversationRoomItem? raised = null;
-            session.OmnichannelConversationChanged += r => raised = r;
+            session.CustomerConversations.OmnichannelConversationChanged += r => raised = r;
 
             pushMsg(Msg(7, MessageDirection.Inbound));
             pushMsg(Msg(8, MessageDirection.Inbound));
@@ -821,7 +821,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             ConversationRoomItem? raised = null;
-            session.OmnichannelConversationChanged += r => raised = r;
+            session.CustomerConversations.OmnichannelConversationChanged += r => raised = r;
 
             pushMsg(Msg(1, MessageDirection.Inbound));
             pushMsg(Msg(2, MessageDirection.Inbound));
@@ -867,7 +867,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (h.ConfigureAwait(true))
         {
             List<bool> oversees = [];
-            h.Session.OrganizationProfileChanged += () => oversees.Add(h.Session.Account.EffectivePermissions.Contains("compliance.oversee.read"));
+            h.Session.OrganizationProfile.OrganizationProfileChanged += () => oversees.Add(h.Session.Account.EffectivePermissions.Contains("compliance.oversee.read"));
 
             h.PushMemberPermissions("compliance.oversee.read", OmnichannelPermissions.Read);
             Assert.Empty(oversees);
@@ -1066,7 +1066,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             List<ConversationRoomItem> changed = [];
-            session.OmnichannelConversationChanged += changed.Add;
+            session.CustomerConversations.OmnichannelConversationChanged += changed.Add;
 
             push(Account(s_accountA, "A", ChannelAccountState.NeedsRelogin));
 
@@ -1096,7 +1096,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             List<ConversationRoomItem> changed = [];
-            session.OmnichannelConversationChanged += changed.Add;
+            session.CustomerConversations.OmnichannelConversationChanged += changed.Add;
 
             ChatMessageItem sent = await session.SendMessageAsync(s_omni, clientId, "hi", null, false, [], false, []).ConfigureAwait(true);
 
@@ -1143,7 +1143,30 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             push(Account(s_accountB, "B", ChannelAccountState.NeedsRelogin));
 
-            Assert.Empty(await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
+            Assert.Empty(await session.ChannelAccounts.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FriendInvites_TakeTheRightToAnswerFromTheListedAccounts(bool enabled)
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        _ = socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(new ListChannelAccountsOutcome(OpStatus.Ok, [], false, FriendAnswersEnabled: enabled));
+
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.Null(session.FriendInvites.CanAnswerChannelFriendInvites);
+
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+            _ = await session.ChannelAccounts.LoadChannelAccountNoticesAsync().ConfigureAwait(true);
+
+            Assert.Equal(enabled, session.FriendInvites.CanAnswerChannelFriendInvites);
         }
     }
 
@@ -1166,15 +1189,15 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             List<IReadOnlyList<ChannelAccountNoticeItem>> raised = [];
-            session.ChannelAccountNoticesChanged += raised.Add;
+            session.ChannelAccounts.ChannelAccountNoticesChanged += raised.Add;
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
 
-            IReadOnlyList<ChannelAccountNoticeItem> notices = await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true);
+            IReadOnlyList<ChannelAccountNoticeItem> notices = await session.ChannelAccounts.LoadChannelAccountNoticesAsync().ConfigureAwait(true);
             Assert.Equal(["Alpha", "Beta", "Page"], [.. notices.Select(n => n.DisplayName)]);
             Assert.NotEmpty(raised);
 
             push(Account(s_accountB, "Beta", ChannelAccountState.Active));
-            Assert.Equal(["Alpha", "Page"], [.. (await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true)).Select(n => n.DisplayName)]);
+            Assert.Equal(["Alpha", "Page"], [.. (await session.ChannelAccounts.LoadChannelAccountNoticesAsync().ConfigureAwait(true)).Select(n => n.DisplayName)]);
         }
     }
 
@@ -1193,12 +1216,12 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             List<ConversationRoomItem> produced = [];
             List<ChannelAccountNoticeItem> notices = [];
-            session.OmnichannelConversationChanged += produced.Add;
-            session.ChannelAccountNoticesChanged += notices.AddRange;
+            session.CustomerConversations.OmnichannelConversationChanged += produced.Add;
+            session.ChannelAccounts.ChannelAccountNoticesChanged += notices.AddRange;
             produced.AddRange(await session.LoadRoomsAsync().ConfigureAwait(true));
             push(withReason with { State = ChannelAccountState.Active });
             push(withReason);
-            notices.AddRange(await session.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
+            notices.AddRange(await session.ChannelAccounts.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
 
             Assert.NotEmpty(notices);
             foreach (ConversationRoomItem room in produced)
@@ -1232,10 +1255,10 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             ConversationRoomItem loaded = (await session.LoadRoomsAsync().ConfigureAwait(true)).Single(r => r.RoomId == s_omni);
             Assert.Equal("Khách", loaded.ContactName);
-            Assert.Equal("Cửa hàng", session.FindChannelAccountName(s_accountA));
-            Assert.Null(session.FindChannelAccountName(Guid.NewGuid()));
+            Assert.Equal("Cửa hàng", session.ChannelAccounts.FindChannelAccountName(s_accountA));
+            Assert.Null(session.ChannelAccounts.FindChannelAccountName(Guid.NewGuid()));
             ConversationRoomItem? raised = null;
-            session.OmnichannelConversationChanged += r => raised = r;
+            session.CustomerConversations.OmnichannelConversationChanged += r => raised = r;
 
             contact!(new ChannelContactSnapshot(s_contact, string.Empty, string.Empty));
 

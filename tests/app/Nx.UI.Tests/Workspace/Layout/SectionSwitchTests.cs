@@ -69,7 +69,7 @@ public sealed class SectionSwitchTests
         });
         Hold(scene, Customer(1), r => r with { ChannelContactId = contact });
         Hold(scene, Customer(2), r => r with { IsGroup = true, ExternalChannel = ChannelKind.FacebookPage });
-        _ = scene.Session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.CustomerContacts.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, string)>((OpStatus.Ok, Handle)));
         _ = scene.Session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = "thẻ", RoomIds = [] }]));
@@ -78,7 +78,7 @@ public sealed class SectionSwitchTests
     private static void TakeAway(SectionScene scene, Guid roomId)
     {
         _ = scene.Rooms.RemoveAll(r => r.RoomId == roomId);
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, true);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, true);
     }
 
     [Fact]
@@ -188,7 +188,7 @@ public sealed class SectionSwitchTests
             page[^1] = page[^1] with { Body = "https://example.test/cua-khach" };
             _ = s.Session.LoadCachedMessagesAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
             _ = s.Session.LoadMessagesAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>(page));
-            _ = s.Session.LoadCustomerPhoneAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(late.Task);
+            _ = s.Session.CustomerContacts.LoadCustomerPhoneAsync(Customer(2), Arg.Any<CancellationToken>()).Returns(late.Task);
         }).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
@@ -215,9 +215,9 @@ public sealed class SectionSwitchTests
         await using (scene.ConfigureAwait(true))
         {
             Guid unread = scene.Rooms[0].AvatarObjectId;
-            _ = scene.Session.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = scene.Session.Objects.TryReadCachedObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult(Volatile.Read(ref readable) ? picture : null));
-            _ = scene.Session.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
+            _ = scene.Session.Objects.DownloadObjectBytesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call =>
             {
                 if (call.Arg<Guid>() == unread)
                 {
@@ -274,7 +274,7 @@ public sealed class SectionSwitchTests
     }
 
     private static void Sync(SectionScene scene)
-        => scene.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(new List<ConversationRoomItem>(scene.Rooms));
+        => scene.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(new List<ConversationRoomItem>(scene.Rooms));
 
     private static void Change(SectionScene scene, Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> change)
     {
@@ -393,7 +393,7 @@ public sealed class SectionSwitchTests
 
             ConversationRoomItem gone = scene.Rooms.Single(r => r.RoomId == Internal(2));
             _ = scene.Rooms.Remove(gone);
-            scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(gone.RoomId, false);
+            scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(gone.RoomId, false);
             scene.Rooms.Add(gone);
             Sync(scene);
             await ToInternalAsync(scene).ConfigureAwait(true);
@@ -546,7 +546,7 @@ public sealed class SectionSwitchTests
         SectionScene scene = await StartAsync(arrange: s =>
         {
             _ = s.Session.CustomerCareClient.Returns(care);
-            _ = s.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+            _ = s.Session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
             Hold(s, Customer(2), static r => r with { LastSeq = 3, LastReadSeq = 2, UnreadCount = 1, IsMarkedUnread = true, ChannelContactId = Guid.CreateVersion7() });
         }).ConfigureAwait(true);
         AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
@@ -560,13 +560,13 @@ public sealed class SectionSwitchTests
             vm.Customers.OpenCommand.Execute(Assert.Single(vm.Customers.Rows));
             Assert.Equal(Customer(2), vm.Room.ActiveRoomId);
             _ = await scene.Session.DidNotReceive().MarkReadAsync(Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await scene.Session.DidNotReceive().SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.CustomerConversations.DidNotReceive().SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             await shell.OpenPushTargetAsync(new ConversationPushTarget(scene.Session.Account.OrganizationId, Customer(2))).ConfigureAwait(true);
 
             Assert.Equal(WorkspaceSection.Omnichannel, vm.Navigation.ActiveSection);
             _ = await scene.Session.Received().MarkReadAsync(Customer(2), 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await scene.Session.Received().SetOmnichannelManualUnreadAsync(Customer(2), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.CustomerConversations.Received().SetOmnichannelManualUnreadAsync(Customer(2), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -740,7 +740,7 @@ public sealed class SectionSwitchTests
             WeakReference row = await RowLeftOffScreenAsync(scene).ConfigureAwait(true);
 
             _ = scene.Rooms.RemoveAll(static r => r.RoomId == SectionScene.InternalId(2));
-            scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(Internal(2), false);
+            scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(Internal(2), false);
             for (int i = 0; i < 3; i++)
             {
                 GC.Collect();
@@ -789,16 +789,16 @@ public sealed class SectionSwitchTests
             .ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            _ = scene.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+            _ = scene.Session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
             TaskCompletionSource<(OpStatus, string)> contact = new();
-            _ = scene.Session.LoadCustomerPhoneAsync(Customer(0), Arg.Any<CancellationToken>()).Returns(contact.Task);
+            _ = scene.Session.CustomerContacts.LoadCustomerPhoneAsync(Customer(0), Arg.Any<CancellationToken>()).Returns(contact.Task);
             Task switching = ToCustomersAsync(scene);
 
             await ToInternalAsync(scene).ConfigureAwait(true);
             contact.SetResult((OpStatus.Ok, string.Empty));
             await switching.ConfigureAwait(true);
 
-            _ = await scene.Session.DidNotReceive().SetOmnichannelManualUnreadAsync(Customer(0), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.CustomerConversations.DidNotReceive().SetOmnichannelManualUnreadAsync(Customer(0), false, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 }

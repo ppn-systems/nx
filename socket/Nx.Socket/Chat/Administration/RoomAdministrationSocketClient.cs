@@ -25,16 +25,7 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
 
     public RoomAdministrationSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
-    public Task<AdministeredRoomsOutcome> ListRoomsAsync(
-        string query,
-        AdministeredRoomKindFilter kind,
-        AdministeredRoomFilter filter,
-        Guid afterRoomId,
-        int limit = 50,
-        CancellationToken ct = default)
-        => this.RequestRoomsAsync(query, kind, filter, afterRoomId, limit, page: 0, sort: default, descending: false, ct);
-
-    public Task<AdministeredRoomsOutcome> ListRoomsPageAsync(
+    public async Task<AdministeredRoomsOutcome> ListRoomsPageAsync(
         string query,
         AdministeredRoomKindFilter kind,
         AdministeredRoomFilter filter,
@@ -43,18 +34,6 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
         bool descending = false,
         int limit = 50,
         CancellationToken ct = default)
-        => this.RequestRoomsAsync(query, kind, filter, Guid.Empty, limit, page, sort, descending, ct);
-
-    private async Task<AdministeredRoomsOutcome> RequestRoomsAsync(
-        string query,
-        AdministeredRoomKindFilter kind,
-        AdministeredRoomFilter filter,
-        Guid afterRoomId,
-        int limit,
-        int page,
-        AdministeredRoomSort sort,
-        bool descending,
-        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
         return await _channel.RequestPooledAsync<ListAdministeredRooms, ListAdministeredRoomsReply, AdministeredRoomsOutcome>(
@@ -63,7 +42,6 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
                 packet.Query = query;
                 packet.Kind = kind;
                 packet.Filter = filter;
-                packet.AfterRoomId = afterRoomId;
                 packet.Limit = limit;
                 packet.Page = page;
                 packet.Sort = sort;
@@ -78,7 +56,7 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
     {
         if (reply.Status != OpStatus.Ok || reply.Rooms is null)
         {
-            return new AdministeredRoomsOutcome(reply.Status, [], false);
+            return new AdministeredRoomsOutcome(reply.Status, []);
         }
 
         AdministeredRoomSnapshot[] rooms =
@@ -96,7 +74,7 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
                 wire.IsManaged,
                 wire.HasLegalHold)),
         ];
-        return new AdministeredRoomsOutcome(reply.Status, rooms, reply.HasMore)
+        return new AdministeredRoomsOutcome(reply.Status, rooms)
         {
             Total = new PagedTotal(reply.Total, reply.TotalIsMore),
         };

@@ -221,9 +221,9 @@ else
         {
             <ListState IsEmpty="true" EmptyText="@L[_screen.EmptyKey]" IsFiltered="@(_screen.Query.Length > 0 || FiltersInUse.Count > 0)" OnClear="ClearAll" />
         }
-        <Pager Form="Pager.Kind.Numbers" ListId="availability-agents" Page="page" Size="RowsPerPage" FixedSize="true" Total="rows.Count"
-               One="@L["Noun_Person"]" Many="@L["Noun_People"]" PageChanged="p => _page = p" />
     </div>
+    <Pager Form="Pager.Kind.Numbers" ListId="availability-agents" Page="page" Size="RowsPerPage" FixedSize="true" Total="rows.Count"
+           One="@L["Noun_Person"]" Many="@L["Noun_People"]" PageChanged="p => _page = p" />
     @if (_screen.Selected.Count > 0)
     {
         <div id="availability-bulk" class="notice notice--info bulk-bar" role="region" aria-label="@L["Availability_Bulk"]">

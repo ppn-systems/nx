@@ -107,7 +107,7 @@ public sealed class CustomerRowsHeadlessTests
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
             room, [CustomerRowsScene.Map(room, 1, "xin chào", MessageDirection.Inbound)]).ConfigureAwait(true);
         TaskCompletionSource<OpStatus> saved = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(saved.Task);
 
         await scene.RunAsync(async host =>
@@ -151,7 +151,7 @@ public sealed class CustomerRowsHeadlessTests
 
             // One decoded picture for all of them.
             _ = Assert.Single(Pictures(host).Select(static i => i.Source).Distinct());
-            _ = await scene.Session.Received(1).DownloadObjectBytesAsync(CustomerRowsScene.Picture, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await scene.Session.Objects.Received(1).DownloadObjectBytesAsync(CustomerRowsScene.Picture, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
@@ -454,7 +454,7 @@ public sealed class CustomerRowsHeadlessTests
         ConversationRoomItem room = CustomerRowsScene.Customer("8431234567890");
         CustomerRowsScene scene = await CustomerRowsScene.OpenAsync(
             room, [CustomerRowsScene.Map(room, 1, "xin chào", MessageDirection.Inbound)]).ConfigureAwait(true);
-        _ = scene.Session.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = scene.Session.CustomerContacts.UpdateOmnichannelCustomerInfoAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
 
         await scene.RunAsync(async host =>

@@ -141,7 +141,7 @@ public sealed class ConversationMarkerSessionTests
     {
         using Fixture f = await Fixture.StartAsync(Conv()).ConfigureAwait(true);
 
-        OpStatus status = await f.Session.SetOmnichannelManualUnreadAsync(s_omni, true).ConfigureAwait(true);
+        OpStatus status = await f.Session.CustomerConversations.SetOmnichannelManualUnreadAsync(s_omni, true).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         _ = await f.Socket.Conversations.Received(1).SetConversationMarkerAsync(s_omni, ConversationMarkerKind.ManualUnread, true, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -295,11 +295,11 @@ public sealed class ConversationMarkerSessionTests
             TaskCompletionSource<ConversationRoomItem> tcs = new(TaskCreationOptions.RunContinuationsAsynchronously);
             void Handler(ConversationRoomItem room)
             {
-                this.Session.OmnichannelConversationChanged -= Handler;
+                this.Session.CustomerConversations.OmnichannelConversationChanged -= Handler;
                 _ = tcs.TrySetResult(room);
             }
 
-            this.Session.OmnichannelConversationChanged += Handler;
+            this.Session.CustomerConversations.OmnichannelConversationChanged += Handler;
             return tcs.Task.WaitAsync(TimeSpan.FromSeconds(10));
         }
 

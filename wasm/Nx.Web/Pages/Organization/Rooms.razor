@@ -96,7 +96,7 @@
                 @foreach (AdministeredRoomSnapshot item in _screen.Rooms)
                 {
                     <tr @key="item.RoomId">
-                        <td class="cell-name"><button type="button" class="btn btn--link btn--edge act-open" @onclick="() => OpenAsync(item)">@item.Name</button> @Badges(item)</td>
+                        <td class="cell-name"><button type="button" class="btn btn--link btn--edge act-open" data-return="@item.RoomId" @onclick="() => OpenAsync(item)">@item.Name</button> @Badges(item)</td>
                         <td data-label="@L["Rooms_Kind"]">@KindText(item)</td>
                         <td class="cell-num" data-label="@L["Rooms_Members"]">@item.MemberCount</td>
                         <td data-label="@L["Rooms_Owners"]">@Owners(item)</td>
@@ -110,10 +110,10 @@
                    IsEmpty="_screen.IsLoaded && _screen.Rooms.Count == 0" EmptyText="@L["Rooms_Empty"]"
                    Hint="@(IsNarrowed ? L["Filter_Empty_Hint"].Value : null)"
                    IsFiltered="IsNarrowed" OnClear="ClearEverythingAsync" />
-        <Pager Form="Pager.Kind.Numbers" ListId="rooms-table" IsLoading="_screen.IsLoading" Page="_screen.Pages.Page" Size="_screen.Pages.Size"
-               Total="_screen.Total.Total" TotalIsMore="_screen.Total.IsMore" One="@L["Noun_Room"]" Many="@L["Noun_Rooms"]"
-               Href="@(_screen.HasFreeText ? null : page => _screen.Address(page))" PageChanged="TurnAsync" SizeChanged="ResizeAsync" />
     </div>
+    <Pager Form="Pager.Kind.Numbers" ListId="rooms-table" IsLoading="_screen.IsLoading" Page="_screen.Pages.Page" Size="_screen.Pages.Size"
+           Total="_screen.Total.Total" TotalIsMore="_screen.Total.IsMore" One="@L["Noun_Room"]" Many="@L["Noun_Rooms"]"
+           Href="@(_screen.HasFreeText ? null : page => _screen.Address(page))" PageChanged="TurnAsync" SizeChanged="ResizeAsync" />
 }
 else
 {
@@ -204,10 +204,10 @@ else
         <ListState IsLoading="_screen.IsLoadingMembers && _screen.Members.Count == 0" SkeletonRows="3" ErrorKey="@_screen.MembersErrorKey" OnRetry="LoadMembersAsync"
                    IsEmpty="!_screen.IsLoadingMembers && _screen.Members.Count == 0"
                    EmptyText="@L[_screen.IsMemberSearchAnswer ? "Rooms_NoMemberMatch" : "Rooms_NoMembers"]" />
-        <Pager Form="Pager.Kind.Numbers" ListId="room-members" FixedSize="true" IsLoading="_screen.IsLoadingMembers" Page="_screen.MemberPages.Page" Size="_screen.MemberPages.Size"
-               Total="_screen.MembersTotal.Total" TotalIsMore="_screen.MembersTotal.IsMore" One="@L["Noun_Person"]" Many="@L["Noun_People"]"
-               PageChanged="TurnMembersAsync" />
     </div>
+    <Pager Form="Pager.Kind.Numbers" ListId="room-members" FixedSize="true" IsLoading="_screen.IsLoadingMembers" Page="_screen.MemberPages.Page" Size="_screen.MemberPages.Size"
+           Total="_screen.MembersTotal.Total" TotalIsMore="_screen.MembersTotal.IsMore" One="@L["Noun_Person"]" Many="@L["Noun_People"]"
+           PageChanged="TurnMembersAsync" />
     </div>
 }
 

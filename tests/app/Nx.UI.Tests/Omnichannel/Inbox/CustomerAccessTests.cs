@@ -349,7 +349,7 @@ public sealed class CustomerAccessTests
             await h.Session.CustomerPurge.WaitAsync(s_wait).ConfigureAwait(true);
             List<Guid> raised = [];
             h.Session.MessageReceived += m => raised.Add(m.RoomId);
-            h.Session.OmnichannelConversationChanged += r => raised.Add(r.RoomId);
+            h.Session.CustomerConversations.OmnichannelConversationChanged += r => raised.Add(r.RoomId);
 
             h.PushChannelMessage(ChannelSnapshots.Msg(s_customer, 9));
             h.PushConversation(ChannelSnapshots.Conv(s_customer, lastSeq: 9));
@@ -571,7 +571,7 @@ public sealed class CustomerAccessTests
                 DeliveryState = stored ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
             };
         });
-        _ = h.Session.ClearRoomHistoryAsync(s_internal, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = h.Session.RoomPreferences.ClearRoomHistoryAsync(s_internal, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         await using (h.Vm.ConfigureAwait(true))
         {
             await h.Vm.InitializeAsync().ConfigureAwait(true);
@@ -606,7 +606,7 @@ public sealed class CustomerAccessTests
             h.Vm.MessageComposer.ComposerText = "tin sau";
             Task waiting = h.Vm.MessageComposer.SendMessageCommand.ExecuteAsync(null);
 
-            h.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_customer);
+            h.Session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(s_customer);
             h.Session.ClearReceivedCalls();
             first.SetResult(NotifyLevelWorkspaceHarness.Incoming(s_customer, 0, mine: true) with
             {
@@ -727,11 +727,11 @@ public sealed class CustomerAccessTests
 
             if (removedByRoomPush)
             {
-                h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(taken, false);
+                h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(taken, false);
             }
             else
             {
-                h.Session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(taken);
+                h.Session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(taken);
             }
 
             if (back)
@@ -819,7 +819,7 @@ public sealed class CustomerAccessTests
             _ = await answer.Task.ConfigureAwait(true);
             return NotifyLevelWorkspaceHarness.Incoming(s_internal, 2, mine: true) with { ClientMessageId = call.ArgAt<Guid>(1) };
         });
-        _ = h.Session.LeaveRoomAsync(s_internal, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = h.Session.RoomPreferences.LeaveRoomAsync(s_internal, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         await using (h.Vm.ConfigureAwait(true))
         {
             await h.Vm.InitializeAsync().ConfigureAwait(true);
@@ -1101,7 +1101,7 @@ public sealed class CustomerAccessTests
                 Assert.NotEmpty(await store.LoadMessagesAsync(s_customer, 50).ConfigureAwait(true));
                 vm.MessageComposer.ComposerText = "đang soạn";
                 List<Guid> gone = [];
-                h.Session.OmnichannelConversationGone += gone.Add;
+                h.Session.CustomerConversations.OmnichannelConversationGone += gone.Add;
 
                 h.PushConversationRemoved(s_customer);
                 h.PushConversationRemoved(s_customer);
@@ -1160,7 +1160,7 @@ public sealed class CustomerAccessTests
             // A row of the store that the session does not hold.
             await store.UpsertRoomAsync(CachedCustomer() with { RoomId = unknown }).ConfigureAwait(true);
             List<Guid> gone = [];
-            h.Session.OmnichannelConversationGone += gone.Add;
+            h.Session.CustomerConversations.OmnichannelConversationGone += gone.Add;
 
             h.PushConversationRemoved(unknown);
 
@@ -1182,7 +1182,7 @@ public sealed class CustomerAccessTests
             _ = await h.Session.LoadMessagesAsync(s_customer).ConfigureAwait(true);
             store.ThrowOnRemoveRoom = true;
             List<Guid> gone = [];
-            h.Session.OmnichannelConversationGone += gone.Add;
+            h.Session.CustomerConversations.OmnichannelConversationGone += gone.Add;
 
             h.PushConversationRemoved(s_customer);
 

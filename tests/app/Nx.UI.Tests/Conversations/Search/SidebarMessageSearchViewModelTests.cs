@@ -81,7 +81,7 @@ public sealed class SidebarMessageSearchViewModelTests
         }
 
         public void Returns(string query, params ChatMessageItem[] hits)
-            => _ = this.Session.SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>())
+            => _ = this.Session.Search.SearchRoomMessagesAsync(Guid.Empty, query, null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, hits)));
     }
 
@@ -101,7 +101,7 @@ public sealed class SidebarMessageSearchViewModelTests
         };
 
     private static async Task Count(Harness h, int expected)
-        => _ = await h.Session.Received(expected).SearchRoomMessagesAsync(Guid.Empty, Arg.Any<string>(), null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        => _ = await h.Session.Search.Received(expected).SearchRoomMessagesAsync(Guid.Empty, Arg.Any<string>(), null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
     [Fact]
     public async Task SetQuery_BelowTwoChars_NeverCallsSession_AndStaysInactive()
@@ -131,7 +131,7 @@ public sealed class SidebarMessageSearchViewModelTests
         h.Time.Advance(TimeSpan.FromMilliseconds(1));
         await h.Vm.Settled.ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.Search.Received(1).SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, SidebarMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class SidebarMessageSearchViewModelTests
         await h.Vm.Settled.ConfigureAwait(true);
 
         await Count(h, 1).ConfigureAwait(true);
-        _ = await h.Session.Received(1).SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.Search.Received(1).SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class SidebarMessageSearchViewModelTests
         Harness h = new();
         TaskCompletionSource<MessageSearchPage> first = new();
         CancellationToken firstToken = default;
-        _ = h.Session.SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>())
+        _ = h.Session.Search.SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 firstToken = call.Arg<CancellationToken>();
@@ -293,7 +293,7 @@ public sealed class SidebarMessageSearchViewModelTests
         Harness h = new();
         TaskCompletionSource<MessageSearchPage> answer = new();
         CancellationToken token = default;
-        _ = h.Session.SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>())
+        _ = h.Session.Search.SearchRoomMessagesAsync(Guid.Empty, "báo cáo", null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 token = call.Arg<CancellationToken>();
@@ -387,6 +387,6 @@ public sealed class SidebarMessageSearchViewModelTests
         h.Time.Advance(SidebarMessageSearchViewModel.Debounce);
         await h.Vm.Settled.ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).SearchRoomMessagesAsync(Guid.Empty, capped, null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.Search.Received(1).SearchRoomMessagesAsync(Guid.Empty, capped, null, null, null, Arg.Any<int>(), null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 }

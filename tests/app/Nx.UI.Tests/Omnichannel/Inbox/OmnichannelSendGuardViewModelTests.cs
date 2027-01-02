@@ -86,7 +86,7 @@ public sealed class OmnichannelSendGuardViewModelTests
             List<string?> changed = [];
             vm.MessageComposer.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: true));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: true));
 
             Assert.True(vm.MessageComposer.IsSendBlocked);
             Assert.False(vm.MessageComposer.CanSendMessage);
@@ -94,7 +94,7 @@ public sealed class OmnichannelSendGuardViewModelTests
             Assert.Contains(nameof(MessageComposerViewModel.IsComposerInputEnabled), changed);
             Assert.Contains(nameof(MessageComposerViewModel.CanSendMessage), changed);
 
-            session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: false));
+            session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Room(sendUnavailable: false));
 
             Assert.False(vm.MessageComposer.IsSendBlocked);
             Assert.True(vm.MessageComposer.CanSendMessage);
@@ -129,13 +129,13 @@ public sealed class OmnichannelSendGuardViewModelTests
         await using (vm.ConfigureAwait(true))
         {
             IReadOnlyList<ChannelAccountNoticeItem> one = new List<ChannelAccountNoticeItem> { new("Shop A") };
-            session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(one);
+            session.ChannelAccounts.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(one);
 
             Assert.True(vm.CustomerInfo.HasChannelAccountNotice);
             Assert.Equal("Tài khoản kênh “Shop A” cần được kết nối lại. Hãy kết nối lại trên trang quản trị.", vm.CustomerInfo.ChannelAccountNoticeText);
 
             IReadOnlyList<ChannelAccountNoticeItem> many = new List<ChannelAccountNoticeItem> { new("A"), new("B") };
-            session.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(many);
+            session.ChannelAccounts.ChannelAccountNoticesChanged += Raise.Event<Action<IReadOnlyList<ChannelAccountNoticeItem>>>(many);
 
             Assert.Equal("2 tài khoản kênh cần được kết nối lại. Hãy kết nối lại trên trang quản trị.", vm.CustomerInfo.ChannelAccountNoticeText);
         }
@@ -201,7 +201,7 @@ public sealed class OmnichannelSendGuardViewModelTests
         ConversationRoomItem room = Room(sendUnavailable);
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([room]));
-        _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
+        _ = session.ChannelAccounts.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
         _ = session.SendMessageAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<ChannelMentionWire>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(new ChatMessageItem
             {

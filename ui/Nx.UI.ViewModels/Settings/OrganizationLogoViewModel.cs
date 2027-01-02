@@ -60,7 +60,7 @@ public sealed partial class OrganizationLogoViewModel : ObservableObject
 
         await this.RunAsync(workspace, async () =>
         {
-            (OpStatus status, Guid objectId) = await workspace.Session.UploadOrganizationLogoAsync(file, ct).ConfigureAwait(true);
+            (OpStatus status, Guid objectId) = await workspace.Session.OrganizationProfile.UploadOrganizationLogoAsync(file, ct).ConfigureAwait(true);
             if (status != OpStatus.Ok)
             {
                 return status;
@@ -68,14 +68,14 @@ public sealed partial class OrganizationLogoViewModel : ObservableObject
 
             return objectId == Guid.Empty
                 ? OpStatus.Fault
-                : await workspace.Session.SetOrganizationLogoAsync(objectId, ct).ConfigureAwait(true);
+                : await workspace.Session.OrganizationProfile.SetOrganizationLogoAsync(objectId, ct).ConfigureAwait(true);
         }).ConfigureAwait(true);
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]
     private Task RemoveAsync(CancellationToken ct)
         => this.Workspace is { } workspace
-            ? this.RunAsync(workspace, () => workspace.Session.SetOrganizationLogoAsync(Guid.Empty, ct))
+            ? this.RunAsync(workspace, () => workspace.Session.OrganizationProfile.SetOrganizationLogoAsync(Guid.Empty, ct))
             : Task.CompletedTask;
 
     private async Task RunAsync(WorkspaceViewModel workspace, Func<Task<OpStatus>> change)

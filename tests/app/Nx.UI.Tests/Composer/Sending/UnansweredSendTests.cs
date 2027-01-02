@@ -325,7 +325,7 @@ public sealed partial class UnansweredSendTests
         await h.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
         await h.OpenAsync(s_internal).ConfigureAwait(true);
         Assert.Empty(h.Rows);
-        _ = await h.Session.DidNotReceive().HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.MessageActions.DidNotReceive().HideMessageForMeAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     });
 
     [Fact]
@@ -385,7 +385,7 @@ public sealed partial class UnansweredSendTests
         await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
         await h.OpenAsync(s_internal).ConfigureAwait(true);
 
-        h.Session.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_customer);
+        h.Session.CustomerConversations.OmnichannelMessagesCaughtUp += Raise.Event<Action<Guid>>(s_customer);
 
         await h.AssertKeptShowsWhileLoadingAsync(s_customer).ConfigureAwait(true);
     });
@@ -421,7 +421,7 @@ public sealed partial class UnansweredSendTests
             h.Lose(Loss.Timeout);
             await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
 
-            h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
+            h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
 
             Assert.Empty(await disk.LoadKeptMessagesAsync().ConfigureAwait(true));
         }, disk).ConfigureAwait(true);
@@ -814,7 +814,7 @@ public sealed partial class UnansweredSendTests
                         IsInternalNote = call.ArgAt<bool>(4),
                     });
                 });
-            _ = this.Session.SendAttachmentMessageAsync(
+            _ = this.Session.Attachments.SendAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {
@@ -824,7 +824,7 @@ public sealed partial class UnansweredSendTests
                 });
 
             _ = this.Session.IsRoomKindKnown(Arg.Any<Guid>()).Returns(true);
-            _ = this.Session.RepeatAttachmentMessageAsync(
+            _ = this.Session.Attachments.RepeatAttachmentMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(call =>
                 {

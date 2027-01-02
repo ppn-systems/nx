@@ -437,7 +437,7 @@ public sealed class ReferencedMessageJumpTests
         WorkspaceViewModel vm,
         params int[] indexes)
     {
-        _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [.. indexes.Select(i => server.All[i])])));
         vm.ConversationList.MessageSearch.SetQuery("older");
         server.Time.Advance(SidebarMessageSearchViewModel.Debounce);

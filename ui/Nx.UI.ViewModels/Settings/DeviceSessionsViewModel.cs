@@ -24,7 +24,7 @@ public sealed partial class DeviceSessionsViewModel : ObservableObject, IDisposa
     /// <summary>Pause between two sign-outs of "all other devices"; the server limits the rate.</summary>
     public static readonly TimeSpan RevokeSpacing = TimeSpan.FromMilliseconds(200);
 
-    private readonly IAccountWorkspaceSession _session;
+    private readonly IDeviceSessionWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly CancellationTokenSource _stop = new();
@@ -36,7 +36,7 @@ public sealed partial class DeviceSessionsViewModel : ObservableObject, IDisposa
     private bool _disposed;
 
     /// <summary>Initializes the view model; nothing is asked for until <see cref="LoadAsync"/>.</summary>
-    public DeviceSessionsViewModel(IAccountWorkspaceSession session, LocalizationService localization, TimeProvider time)
+    public DeviceSessionsViewModel(IDeviceSessionWorkspaceSession session, LocalizationService localization, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localization);

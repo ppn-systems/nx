@@ -1,11 +1,9 @@
 <Border xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:timeline="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Polls;assembly=Nx.UI.ViewModels"
         xmlns:rows="clr-namespace:Nx.UI.ViewModels.Workspace.Timeline.Rows;assembly=Nx.UI.ViewModels"
         xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
         xmlns:messages="clr-namespace:Nx.UI.Components.Controls.Messages"
         xmlns:parts="clr-namespace:Nx.UI.Components.Views.Timeline.Rows"
-        xmlns:polls="clr-namespace:Nx.UI.Components.Views.Timeline.Polls"
         xmlns:views="clr-namespace:Nx.UI.Components.Views.Timeline"
         xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
         x:Class="Nx.UI.Components.Views.Timeline.Rows.IncomingMessageRow"
@@ -68,132 +66,27 @@
                         BorderThickness="1"
                         CornerRadius="12,12,12,4"
                         Padding="13,8">
-                    <parts:BubblePanel>
-                        <Grid ColumnDefinitions="*,Auto"
-                              ColumnSpacing="5"
-                              HorizontalAlignment="Left"
-                              IsVisible="{Binding ShowSenderHeader}">
-                            <TextBlock Text="{Binding SenderName}"
-                                       TextTrimming="CharacterEllipsis"
-                                       Classes="msg-sender"
-                                       FontWeight="Bold"
-                                       Foreground="{DynamicResource Nx.Link}" />
-                            <PathIcon Grid.Column="1"
-                                      Data="{DynamicResource Nx.Icon.Key}"
-                                      IsVisible="{Binding ShowAdminKeyBadge}"
-                                      Width="11"
-                                      Height="11"
-                                      VerticalAlignment="Center"
-                                      Foreground="{DynamicResource Nx.Warning}" />
-                        </Grid>
-
-                        <!-- Inline Quote-Reply Snippet -->
-                        <controls:LazyPart IsShown="{Binding HasQuoteReply}">
-                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <messages:QuoteReplyCardControl />
-                            </DataTemplate>
-                        </controls:LazyPart>
-
-                        <messages:RichMessageTextControl Spans="{Binding BodySpans}"
-                                                         IsCopyBlocked="{Binding IsSharingBlocked}"
-                                                         IsOutgoing="False"
-                                                         IsVisible="{Binding HasVisibleBodyText}" />
-
-                        <!-- The poll the message asks; the body above is its question. -->
-                        <controls:LazyPart IsShown="{Binding HasPoll}">
-                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <ContentControl Content="{Binding Poll}" HorizontalAlignment="Stretch">
-                                    <ContentControl.ContentTemplate>
-                                        <DataTemplate DataType="timeline:PollCardViewModel">
-                                            <polls:PollCardView />
-                                        </DataTemplate>
-                                    </ContentControl.ContentTemplate>
-                                </ContentControl>
-                            </DataTemplate>
-                        </controls:LazyPart>
-
-                        <!-- The poll of a platform group the message asks; the body above is its question. -->
-                        <controls:LazyPart IsShown="{Binding HasChannelPoll}">
-                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <ContentControl Content="{Binding ChannelPoll}" HorizontalAlignment="Stretch">
-                                    <ContentControl.ContentTemplate>
-                                        <DataTemplate DataType="timeline:ChannelPollCardViewModel">
-                                            <polls:ChannelPollCardView />
-                                        </DataTemplate>
-                                    </ContentControl.ContentTemplate>
-                                </ContentControl>
-                            </DataTemplate>
-                        </controls:LazyPart>
-
-                        <!-- Attachment Preview Card (Auto-loaded vs On-demand) -->
-                        <controls:LazyPart IsShown="{Binding HasAttachment}">
-                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <messages:AttachmentPreviewControl />
-                            </DataTemplate>
-                        </controls:LazyPart>
-
-                        <controls:LazyPart IsShown="{Binding IsFileRemoved}">
-                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <TextBlock Text="{Binding RemovedFileText}"
-                                           FontStyle="Italic"
-                                           TextWrapping="Wrap"
-                                           Classes="italic-line msg-quiet"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
-                            </DataTemplate>
-                        </controls:LazyPart>
-
-                        <controls:LazyPart IsShown="{Binding IsRecalled}">
-                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <TextBlock Text="{Binding RecalledText}"
-                                           FontStyle="Italic"
-                                           Classes="italic-line msg-quiet"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
-                            </DataTemplate>
-                        </controls:LazyPart>
-
-                        <controls:LazyPart IsShown="{Binding IsPlaceholderBody}">
-                            <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                <TextBlock Text="{Binding PlaceholderText}"
-                                           FontStyle="Italic"
-                                           Classes="italic-line msg-quiet"
-                                           Foreground="{DynamicResource Nx.TextMuted}" />
-                            </DataTemplate>
-                        </controls:LazyPart>
-
-                        <!-- Metadata Row -->
-                        <Border Classes="msg-meta-box"
-                                Classes.picture="{Binding ShowsPhotoAlone}"
-                                IsVisible="{Binding ShowTimestamp}">
-                            <!-- On a picture the pill is dark in both themes, so its ticks take the dark theme's colours. -->
-                            <ThemeVariantScope>
-                                <StackPanel Classes="msg-meta"
-                                            Classes.att-only="{Binding IsAttachmentOnlyBubble}"
-                                            Orientation="Horizontal"
-                                            Spacing="5">
-                                    <controls:LazyPart IsShown="{Binding IsPinned}">
-                                        <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                            <PathIcon Data="{DynamicResource Nx.Icon.Pin}" Classes="pinned"
-                                                      Width="10"
-                                                      Height="10" />
-                                        </DataTemplate>
-                                    </controls:LazyPart>
-                                    <controls:LazyPart IsShown="{Binding IsStarred}">
-                                        <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                            <PathIcon Data="{DynamicResource Nx.Icon.Star}" Classes="starred"
-                                                      Width="10"
-                                                      Height="10" />
-                                        </DataTemplate>
-                                    </controls:LazyPart>
-                                    <controls:LazyPart IsShown="{Binding IsEdited}">
-                                        <DataTemplate x:DataType="rows:MessageEntryViewModel">
-                                            <TextBlock Text="{Binding EditedText}" Classes="msg-time" />
-                                        </DataTemplate>
-                                    </controls:LazyPart>
-                                    <TextBlock Text="{Binding TimestampText}" Classes="msg-time" />
-                                </StackPanel>
-                            </ThemeVariantScope>
-                        </Border>
-                    </parts:BubblePanel>
+                    <parts:MessageBubbleContentView>
+                        <parts:MessageBubbleContentView.Header>
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="5"
+                                  HorizontalAlignment="Left"
+                                  IsVisible="{Binding ShowSenderHeader}">
+                                <TextBlock Text="{Binding SenderName}"
+                                           TextTrimming="CharacterEllipsis"
+                                           Classes="msg-sender"
+                                           FontWeight="Bold"
+                                           Foreground="{DynamicResource Nx.Link}" />
+                                <PathIcon Grid.Column="1"
+                                          Data="{DynamicResource Nx.Icon.Key}"
+                                          IsVisible="{Binding ShowAdminKeyBadge}"
+                                          Width="11"
+                                          Height="11"
+                                          VerticalAlignment="Center"
+                                          Foreground="{DynamicResource Nx.Warning}" />
+                            </Grid>
+                        </parts:MessageBubbleContentView.Header>
+                    </parts:MessageBubbleContentView>
                 </Border>
 
                 <!-- Hover Quick-Like Badge -->

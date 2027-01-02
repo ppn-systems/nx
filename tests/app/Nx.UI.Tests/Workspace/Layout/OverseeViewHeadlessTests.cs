@@ -195,7 +195,7 @@ public sealed class OverseeViewHeadlessTests
             Press(window, more);
             Assert.Equal(["Phòng 1", "Phòng 2", "Phòng 3"], Titles(vm).Order());
             Assert.False(more.IsEffectivelyVisible);
-            _ = list.Session.Received(1).ListOverseeRoomsAsync(Overseen(2).RoomId, 50, Arg.Any<CancellationToken>());
+            _ = list.Session.Oversee.Received(1).ListRoomsAsync(Overseen(2).RoomId, 50, Arg.Any<CancellationToken>());
         }).ConfigureAwait(true);
     }
 
@@ -274,9 +274,9 @@ public sealed class OverseeViewHeadlessTests
     {
         EmptyListSession list = new(Permission);
         TaskCompletionSource<(OpStatus, bool, IReadOnlyList<ConversationRoomItem>)> late = new();
-        _ = list.Session.ListOverseeRoomsAsync(Guid.Empty, 50, Arg.Any<CancellationToken>())
+        _ = list.Session.Oversee.ListRoomsAsync(Guid.Empty, 50, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, bool, IReadOnlyList<ConversationRoomItem>)>((OpStatus.Ok, true, [Overseen(1)])));
-        _ = list.Session.ListOverseeRoomsAsync(Overseen(1).RoomId, 50, Arg.Any<CancellationToken>()).Returns(late.Task);
+        _ = list.Session.Oversee.ListRoomsAsync(Overseen(1).RoomId, 50, Arg.Any<CancellationToken>()).Returns(late.Task);
 
         await RunAsync(list, compact: false, async (vm, view, _) =>
         {
@@ -322,7 +322,7 @@ public sealed class OverseeViewHeadlessTests
             {
                 EffectivePermissions = new HashSet<string>(granted ? [Permission] : [], StringComparer.OrdinalIgnoreCase),
             });
-            list.Session.OrganizationProfileChanged += Raise.Event<Action>();
+            list.Session.OrganizationProfile.OrganizationProfileChanged += Raise.Event<Action>();
             HeadlessPump.Run(4);
 
             Assert.Equal(granted, entry.IsEffectivelyVisible);
@@ -341,9 +341,9 @@ public sealed class OverseeViewHeadlessTests
         Guid[] ids = [.. Enumerable.Range(1, 4).Select(static i => Overseen(i).RoomId)];
         _ = socket.ListOverseeRoomsAsync(Guid.Empty, 50, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Answer(true, ids[0], ids[1])));
         _ = socket.ListOverseeRoomsAsync(ids[1], 50, Arg.Any<CancellationToken>()).Returns(Task.FromResult(Answer(false, ids[2], ids[3])));
-        OverseeSessionService service = new(socket, new FakeWorkspaceSessionState(), new LocalizationService(), time);
+        OverseeSessionService service = new(socket, new FakeWorkspaceSessionState(), new LocalizationService(), time, static (messages, _, _) => Task.FromResult(messages));
         EmptyListSession list = new(Permission);
-        _ = list.Session.ListOverseeRoomsAsync(Arg.Any<Guid>(), 50, Arg.Any<CancellationToken>())
+        _ = list.Session.Oversee.ListRoomsAsync(Arg.Any<Guid>(), 50, Arg.Any<CancellationToken>())
             .Returns(call => service.ListRoomsAsync(call.ArgAt<Guid>(0), 50, CancellationToken.None));
 
         // Rooms of the member's own, all older than the listing: thirty fill the list several times.
@@ -385,9 +385,9 @@ public sealed class OverseeViewHeadlessTests
             await vm.Oversee.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             // A room that appears here goes above the newest server time, then another gets a newer server time.
-            list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(EmptyListSession.Chat("kênh mới", 103));
+            list.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(EmptyListSession.Chat("kênh mới", 103));
             HeadlessPump.Run(4);
-            list.Session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other with { LastActivityAtUtc = older.LastActivityAtUtc.AddHours(1) });
+            list.Session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other with { LastActivityAtUtc = older.LastActivityAtUtc.AddHours(1) });
             HeadlessPump.Run(4);
 
             Assert.Equal(["kênh khác", "kênh mới", "kênh cũ", "Phòng 1", "Phòng 2"], Titles(vm));
@@ -493,7 +493,7 @@ public sealed class OverseeViewHeadlessTests
         Guid after = Guid.Empty;
         foreach ((bool hasMore, ConversationRoomItem[] rooms) in pages)
         {
-            _ = list.Session.ListOverseeRoomsAsync(after, 50, Arg.Any<CancellationToken>())
+            _ = list.Session.Oversee.ListRoomsAsync(after, 50, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<(OpStatus, bool, IReadOnlyList<ConversationRoomItem>)>((OpStatus.Ok, hasMore, rooms)));
             after = rooms.Length > 0 ? rooms[^1].RoomId : after;
         }

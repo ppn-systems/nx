@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.SignIn;
@@ -15,7 +14,7 @@ using Nx.UI.Core.SignIn;
 namespace Nx.UI.Core.Messages.Abstractions;
 
 /// <summary>
-/// Segregated workspace session port for internal chat rooms, messages, reactions, typing, and read cursors.
+/// Segregated workspace session port for the rooms, the messages and the read cursors.
 /// </summary>
 public interface IChatWorkspaceSession : IAsyncDisposable
 {
@@ -24,9 +23,6 @@ public interface IChatWorkspaceSession : IAsyncDisposable
 
     /// <summary>Raised when a new message or timeline change arrives from the server.</summary>
     event Action<ChatMessageItem>? MessageReceived;
-
-    /// <summary>Raised when the room list or read state changes from another device.</summary>
-    event Action<Guid, long, int>? RoomReadStateUpdated;
 
     /// <summary>
     /// Whether the server has said what kind of room this is, so that a send takes the right route. A room list
@@ -83,59 +79,9 @@ public interface IChatWorkspaceSession : IAsyncDisposable
         IReadOnlyList<ChannelMentionWire> channelMentions,
         CancellationToken ct = default);
 
-    /// <summary>
-    /// Toggles an emoji reaction on a message. The reactions are the new ones on <see cref="OpStatus.Ok"/>; a refusal is
-    /// its status, and a call that got no answer throws.
-    /// </summary>
-    Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(
-        Guid roomId,
-        Guid messageId,
-        string emoji,
-        CancellationToken ct = default);
-
     /// <summary>Advances the read cursor for <paramref name="roomId"/>; the cursor moved only on <see cref="OpStatus.Ok"/>.</summary>
     Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default);
 
     /// <summary>Other members' typing and read positions (ephemeral presence).</summary>
     IRoomPresenceSource Presence { get; }
-
-    /// <summary>Notifies the room whether the local user is currently typing.</summary>
-    Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
-
-    /// <summary>Creates a new internal chat group or channel.</summary>
-    Task<ConversationRoomItem?> CreateChannelAsync(
-        string name,
-        string topic,
-        bool isPrivate = true,
-        IReadOnlyList<Guid>? initialMemberIds = null,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns one page of the public groups whose name holds <paramref name="query"/>, ignoring accents; an empty cursor
-    /// asks for the first page. A refusal is its status, and a call that got no answer throws.
-    /// </summary>
-    Task<PublicChannelPage> ListPublicChannelsAsync(string query, Guid afterRoomId, CancellationToken ct = default);
-
-    /// <summary>Joins a public group. A refusal is its status, and a call that got no answer throws.</summary>
-    Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns one page of active colleagues whose name or email matches <paramref name="query"/>, ignoring case and
-    /// accents; an empty query matches everyone, and no cursor asks for the first page.
-    /// </summary>
-    Task<MemberSearchPage> SearchOrganizationMembersAsync(
-        string query,
-        MemberSearchCursor? after = null,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns the names of <paramref name="memberIds"/>, asking the server for the ones not known yet. A member that
-    /// could not be named is absent from the result.
-    /// </summary>
-    Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
-        IReadOnlyList<Guid> memberIds,
-        CancellationToken ct = default);
-
-    /// <summary>Opens or lazily creates a 1-1 direct conversation with <paramref name="peerMemberId"/>.</summary>
-    Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default);
 }

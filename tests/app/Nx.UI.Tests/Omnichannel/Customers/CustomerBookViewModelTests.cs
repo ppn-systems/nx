@@ -448,7 +448,7 @@ public sealed partial class CustomerBookViewModelTests
         Assert.Equal(("Lan Phạm", "•••999"), (lan.Name, lan.Phone));
         this._care.PushDeal(new(Guid.CreateVersion7(), ChannelVmFixture.Contact, FakeCustomerCareClient.New, string.Empty, null, DealOutcome.Open, DealLostReason.None, null, 2));
         Assert.Equal("Mới", lan.StageCaption);
-        this._session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Pushed(s_now));
+        this._session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Pushed(s_now));
 
         Assert.Equal("10:00", this.Local(lan.LastMessageText, s_now));
         Assert.Same(lan, vm.CustomerBook.Rows[0]);
@@ -770,7 +770,7 @@ public sealed partial class CustomerBookViewModelTests
         this.Show(vm);
         this._book.Page = (_, _) => new(OpStatus.Unavailable, [], null);
 
-        this._session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Pushed(s_now) with { ChannelContactId = s_minh });
+        this._session.CustomerConversations.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(Pushed(s_now) with { ChannelContactId = s_minh });
 
         Assert.Equal(["Minh"], Names(vm));
         return Task.CompletedTask;
@@ -864,7 +864,7 @@ public sealed partial class CustomerBookViewModelTests
     {
         this.Show(vm);
 
-        this._session.OmnichannelConversationGone += Raise.Event<Action<Guid>>(ChannelVmFixture.Room);
+        this._session.CustomerConversations.OmnichannelConversationGone += Raise.Event<Action<Guid>>(ChannelVmFixture.Room);
 
         Assert.Equal(["Minh"], Names(vm));
         return Task.CompletedTask;

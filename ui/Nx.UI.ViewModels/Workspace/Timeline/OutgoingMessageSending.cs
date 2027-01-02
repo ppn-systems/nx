@@ -60,14 +60,14 @@ internal static class OutgoingMessageSending
     {
         if (message.Forwarded is not null)
         {
-            return session.ForwardAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.Forwarded, message.Body, ct);
+            return session.Attachments.ForwardAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.Forwarded, message.Body, ct);
         }
 
         if (message.File is not null)
         {
             return repeat
-                ? session.RepeatAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.File, message.Body, message.Quote, message.MentionIds, message.MentionAll, ct)
-                : session.SendAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.File, message.Body, message.Quote, message.MentionIds, message.MentionAll, ct);
+                ? session.Attachments.RepeatAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.File, message.Body, message.Quote, message.MentionIds, message.MentionAll, ct)
+                : session.Attachments.SendAttachmentMessageAsync(message.RoomId, message.ClientMessageId, message.File, message.Body, message.Quote, message.MentionIds, message.MentionAll, ct);
         }
 
         return session.SendMessageAsync(message.RoomId, message.ClientMessageId, message.Body, message.Quote, message.IsInternalNote, message.MentionIds, message.MentionAll, message.ChannelMentions, ct);

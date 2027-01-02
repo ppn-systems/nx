@@ -7,17 +7,13 @@ using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.SignIn;
-using Nx.UI.Core.Text;
-using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Storage.LocalStore;
@@ -116,9 +112,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     public event Action<ChatMessageItem>? MessageReceived;
 
     /// <inheritdoc />
-    public event Action<Guid, long, int>? RoomReadStateUpdated;
-
-    /// <inheritdoc />
     public IConversationLabelWorkspaceSession Labels => _labelCalls ??= new FakeLabels(this);
 
     private sealed class FakeLabels(FakeWorkspaceSession session) : IConversationLabelWorkspaceSession
@@ -210,9 +203,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
 
     /// <inheritdoc />
     public bool LastConversationListLoadFailed => false;
-
-    /// <inheritdoc />
-    public bool HasNoChannelAccount => false;
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
@@ -348,59 +338,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(
-        Guid roomId,
-        Guid messageId,
-        string emoji,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
-        {
-            return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.NotFound, []));
-        }
-
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i].MessageId != messageId)
-            {
-                continue;
-            }
-
-            List<ReactionSummaryItem> updated = [.. list[i].Reactions];
-            int idx = updated.FindIndex(r => string.Equals(r.Emoji, emoji, StringComparison.Ordinal));
-            if (idx >= 0)
-            {
-                ReactionSummaryItem existing = updated[idx];
-                if (existing.ReactedByMe)
-                {
-                    if (existing.Count <= 1)
-                    {
-                        updated.RemoveAt(idx);
-                    }
-                    else
-                    {
-                        updated[idx] = existing with { Count = existing.Count - 1, ReactedByMe = false };
-                    }
-                }
-                else
-                {
-                    updated[idx] = existing with { Count = existing.Count + 1, ReactedByMe = true };
-                }
-            }
-            else
-            {
-                updated.Add(new ReactionSummaryItem(emoji, 1, true));
-            }
-
-            list[i] = list[i] with { Reactions = updated };
-            return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, updated));
-        }
-
-        return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.NotFound, []));
-    }
-
-    /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
     {
         _ = ct;
@@ -414,91 +351,10 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
                 UnreadCount = 0,
                 MentionCount = 0,
             };
-            this.RoomReadStateUpdated?.Invoke(roomId, newLastRead, 0);
+            this.Preferences.RaiseReadState(roomId, newLastRead);
         }
 
         return Task.FromResult(OpStatus.Ok);
-    }
-
-    /// <inheritdoc />
-    public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<ConversationRoomItem?> CreateChannelAsync(
-        string name,
-        string topic,
-        bool isPrivate = true,
-        IReadOnlyList<Guid>? initialMemberIds = null,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        Guid roomId = Guid.CreateVersion7();
-        DateTimeOffset now = _time.GetUtcNow();
-
-        List<ConversationMemberItem> groupMembers =
-        [
-            new ConversationMemberItem
-            {
-                MemberId = _meId,
-                DisplayName = this.Account.DisplayName,
-                Role = RoomMemberRole.Owner,
-                AvatarColorIndex = 0,
-            },
-        ];
-
-        if (initialMemberIds is { Count: > 0 })
-        {
-            for (int i = 0; i < initialMemberIds.Count; i++)
-            {
-                Guid targetId = initialMemberIds[i];
-                if (targetId == _meId || groupMembers.Exists(m => m.MemberId == targetId))
-                {
-                    continue;
-                }
-
-                ConversationMemberItem? directoryEntry = this.FindDirectoryMember(targetId);
-                if (directoryEntry is not null)
-                {
-                    groupMembers.Add(directoryEntry with { Role = RoomMemberRole.Member });
-                }
-            }
-        }
-
-        ConversationRoomItem room = new()
-        {
-            RoomId = roomId,
-            Section = WorkspaceSection.InternalChat,
-            Kind = isPrivate ? ConversationKind.PrivateChannel : ConversationKind.PublicChannel,
-            Title = name,
-            Topic = topic,
-            AvatarColorIndex = AvatarPalette.FromId(roomId),
-            MemberCount = groupMembers.Count,
-            MyRole = RoomMemberRole.Owner,
-            LastSeq = 1,
-            LastReadSeq = 1,
-            LastMessagePreview = "Nhóm đã được khởi tạo.",
-            LastActivityAtUtc = now,
-        };
-
-        _rooms[roomId] = room;
-        _messages[roomId] =
-        [
-            new ChatMessageItem
-            {
-                MessageId = Guid.CreateVersion7(),
-                RoomId = roomId,
-                RoomSeq = 1,
-                SenderId = _meId,
-                SenderName = this.Account.DisplayName,
-                IsSystem = true,
-                Body = "Nhóm đã được khởi tạo.",
-                CreatedAtUtc = now,
-            },
-        ];
-        _members[roomId] = groupMembers;
-
-        return Task.FromResult<ConversationRoomItem?>(room);
     }
 
     private ConversationMemberItem? FindDirectoryMember(Guid memberId)
@@ -554,90 +410,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         _password = newPassword;
         this.LastPasswordChangeRevokedOthers = revokeOtherSessions;
         return Task.FromResult((OpStatus.Ok, 0));
-    }
-
-    /// <inheritdoc />
-    public Task<MemberSearchPage> SearchOrganizationMembersAsync(
-        string query,
-        MemberSearchCursor? after = null,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        FoldedQuery folded = FoldedQuery.Create(query);
-        List<ConversationMemberItem> matches =
-        [
-            .. this.BuildDirectory()
-                .Where(m => m.MemberId != this.Account.MemberId && (folded.Matches(m.DisplayName) || folded.Matches(m.Email)))
-                .OrderBy(static m => VietnameseTextFolder.Fold(m.DisplayName), StringComparer.Ordinal)
-                .ThenBy(static m => m.MemberId),
-        ];
-
-        // Every match fits one page of seed data.
-        _ = after;
-        return Task.FromResult(new MemberSearchPage(OpStatus.Ok, matches, null));
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
-        IReadOnlyList<Guid> memberIds,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult<IReadOnlyDictionary<Guid, string>>(this.BuildDirectory()
-            .Where(m => memberIds.Contains(m.MemberId))
-            .ToDictionary(static m => m.MemberId, static m => m.DisplayName));
-    }
-
-    /// <inheritdoc />
-    public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
-    {
-        _ = ct;
-        foreach (ConversationRoomItem existing in _rooms.Values)
-        {
-            if (existing.Section == WorkspaceSection.InternalChat
-                && existing.Kind == ConversationKind.Direct
-                && (existing.PeerMemberId == peerMemberId || existing.RoomId == peerMemberId))
-            {
-                return Task.FromResult<ConversationRoomItem?>(existing);
-            }
-        }
-
-        IReadOnlyList<ConversationMemberItem> directory = this.BuildDirectory();
-        string title = "Đồng nghiệp";
-        for (int i = 0; i < directory.Count; i++)
-        {
-            if (directory[i].MemberId == peerMemberId)
-            {
-                title = directory[i].DisplayName;
-                break;
-            }
-        }
-
-        ConversationRoomItem created = new()
-        {
-            RoomId = Guid.CreateVersion7(),
-            Section = WorkspaceSection.InternalChat,
-            Kind = ConversationKind.Direct,
-            PeerMemberId = peerMemberId,
-            IsStranger = !_friends.ContainsKey(peerMemberId),
-            Title = title,
-            AvatarColorIndex = AvatarPalette.FromId(peerMemberId),
-            LastSeq = 0,
-            LastReadSeq = 0,
-            MemberCount = 2,
-            LastMessagePreview = string.Empty,
-            LastActivityAtUtc = _time.GetUtcNow(),
-        };
-
-        _rooms[created.RoomId] = created;
-        _messages[created.RoomId] = [];
-        _members[created.RoomId] =
-        [
-            new() { MemberId = _meId, DisplayName = this.Account.DisplayName, AvatarColorIndex = 0 },
-            new() { MemberId = peerMemberId, DisplayName = title, AvatarColorIndex = created.AvatarColorIndex },
-        ];
-
-        return Task.FromResult<ConversationRoomItem?>(created);
     }
 
     /// <inheritdoc />
