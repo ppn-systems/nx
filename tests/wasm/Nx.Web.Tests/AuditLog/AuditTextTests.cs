@@ -99,6 +99,22 @@ public sealed class AuditTextTests
     }
 
     [Fact]
+    public void AnAcceptedWarning_StandsWithTheChannelAccounts_AndShowsItsVersionAndPlatform()
+    {
+        AuditDetailItem[] items = AuditDetail.Parse(
+            "{\"channelKind\":1,\"warningVersion\":4,\"channelAccountId\":\"0b8f3f0e-1111-2222-3333-444455556666\"}");
+
+        Assert.Equal(["channelKind", "warningVersion"], items.Select(static item => item.Key));
+        Assert.All(items, static item => Assert.True(item.IsKnown));
+        Assert.Equal("Channels_Kind_Zalo", AuditText.ValueKey(AuditAction.ChannelAccountWarningAccepted, items[0].Key, items[0].Values[0]));
+        Assert.Null(AuditText.ValueKey(AuditAction.ChannelAccountWarningAccepted, items[1].Key, items[1].Values[0]));
+        Assert.Equal(AuditText.CategoryOf(AuditAction.ChannelAccountConnected), AuditText.CategoryOf(AuditAction.ChannelAccountWarningAccepted));
+        Assert.Contains(AuditAction.ChannelAccountWarningAccepted, AuditQuery.ActionsOf(AuditQuestion.Channels));
+        Assert.All(["Resources/Strings.resx", "Resources/Strings.en.resx"], file =>
+            Assert.All(items, item => Assert.False(string.IsNullOrWhiteSpace(Texts(file).GetValueOrDefault("Audit_Detail_" + item.Key)))));
+    }
+
+    [Fact]
     public void TheFiltersOfASavedCustomerList_AreWrittenInWords()
     {
         AuditDetailItem filters = Assert.Single(AuditDetail.Parse(

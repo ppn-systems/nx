@@ -73,6 +73,7 @@ public sealed record AuditQuery(
             AuditAction.ChannelAccountDisconnected,
             AuditAction.ChannelAccountRelogin,
             AuditAction.ChannelAccountTokenUpdated,
+            AuditAction.ChannelAccountWarningAccepted,
         ],
         AuditQuestion.None => [],
         _ => [],

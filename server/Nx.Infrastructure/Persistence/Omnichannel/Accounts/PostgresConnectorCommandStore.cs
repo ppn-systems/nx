@@ -9,7 +9,9 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Accounts;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 
 namespace Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 
@@ -31,12 +33,32 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
     }
 
     /// <inheritdoc />
-    public async Task<ConnectorCommandRecord> CreateConnectorCommandAsync(
+    public Task<ConnectorCommandRecord> CreateConnectorCommandAsync(
         ConnectorCommandRecord command,
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
 
+        return this.InsertCommandAsync(command, audit: null, ct);
+    }
+
+    /// <inheritdoc />
+    public Task<ConnectorCommandRecord> CreateAuditedConnectorCommandAsync(
+        ConnectorCommandRecord command,
+        AuditLogEntry audit,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(audit);
+
+        return this.InsertCommandAsync(command, audit, ct);
+    }
+
+    private async Task<ConnectorCommandRecord> InsertCommandAsync(
+        ConnectorCommandRecord command,
+        AuditLogEntry? audit,
+        CancellationToken ct)
+    {
         OrganizationDbSession session = await OrganizationDbSession
             .OpenDeferredAsync(_dataSource, command.OrganizationId, ct)
             .ConfigureAwait(false);
@@ -55,6 +77,11 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
             first.AddValue(now);
             first.AddValue(command.ExpiresAt.ToUniversalTime());
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
+            if (audit is not null)
+            {
+                await AuditLogWriter.InsertAuditLogAsync(session, command.OrganizationId, audit, ct).ConfigureAwait(false);
+            }
+
             await session.CommitAsync(ct).ConfigureAwait(false);
 
             return command with { CreatedAt = now, UpdatedAt = now };
