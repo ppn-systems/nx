@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
-using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -18,6 +17,7 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -44,10 +44,10 @@ public sealed class ChannelAccountManagerServiceTests
     [Fact]
     public async Task Set_CallerWithoutManage_ReturnsForbidden()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         OpStatus status = await service
-            .SetChannelAccountManagerAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), s_accountId, s_agent.Value)
+            .AccountManager.SetChannelAccountManagerAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), s_accountId, s_agent.Value)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
@@ -57,10 +57,10 @@ public sealed class ChannelAccountManagerServiceTests
     [Fact]
     public async Task Set_InactiveCaller_ReturnsUnauthorized()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         OpStatus status = await service
-            .SetChannelAccountManagerAsync(Ctx(s_inactiveSupervisor, Permissions.OmnichannelChannelAccountManage), s_accountId, s_agent.Value)
+            .AccountManager.SetChannelAccountManagerAsync(Ctx(s_inactiveSupervisor, Permissions.OmnichannelChannelAccountManage), s_accountId, s_agent.Value)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unauthorized, status);
@@ -69,9 +69,9 @@ public sealed class ChannelAccountManagerServiceTests
     [Fact]
     public async Task Set_Supervisor_ActiveMember_ReturnsOkAndStoresManager()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        OpStatus status = await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true);
+        OpStatus status = await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Equal(s_agent, (await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
@@ -80,25 +80,25 @@ public sealed class ChannelAccountManagerServiceTests
     [Fact]
     public async Task Set_EmptyAccountId_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Invalid, await service.SetChannelAccountManagerAsync(Supervisor(), Guid.Empty, s_agent.Value).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), Guid.Empty, s_agent.Value).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Set_UnknownAccount_ReturnsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.NotFound, await service.SetChannelAccountManagerAsync(Supervisor(), Guid.CreateVersion7(), s_agent.Value).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), Guid.CreateVersion7(), s_agent.Value).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task Set_MemberOfAnotherOrganization_ReturnsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        OpStatus status = await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_outsider.Value).ConfigureAwait(true);
+        OpStatus status = await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_outsider.Value).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, status);
         Assert.Null((await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
@@ -107,20 +107,20 @@ public sealed class ChannelAccountManagerServiceTests
     [Fact]
     public async Task Set_InvitedOrDisabledMember_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Invalid, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_invited.Value).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_disabled.Value).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_invited.Value).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_disabled.Value).ConfigureAwait(true));
         Assert.Null((await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
     }
 
     [Fact]
     public async Task Set_EmptyManager_ClearsAndReturnsOk()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true));
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true));
 
-        OpStatus status = await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, Guid.Empty).ConfigureAwait(true);
+        OpStatus status = await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), s_accountId, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Null((await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
@@ -129,10 +129,10 @@ public sealed class ChannelAccountManagerServiceTests
     [Fact]
     public async Task Set_SameManager_ReturnsOk()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true));
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true));
 
-        Assert.Equal(OpStatus.Ok, await service.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.AccountManager.SetChannelAccountManagerAsync(Supervisor(), s_accountId, s_agent.Value).ConfigureAwait(true));
         Assert.Equal(s_agent, (await _store.GetChannelAccountAsync(s_organizationA, s_accountId).ConfigureAwait(true))!.ManagerMemberId);
     }
 
@@ -164,7 +164,7 @@ public sealed class ChannelAccountManagerServiceTests
         };
     }
 
-    private async Task<OmnichannelService> CreateAsync()
+    private async Task<OmnichannelServices> CreateAsync()
     {
         await this.SeedMemberAsync(s_organizationA, s_supervisor, MemberStatus.Active).ConfigureAwait(false);
         await this.SeedMemberAsync(s_organizationA, s_agent, MemberStatus.Active).ConfigureAwait(false);

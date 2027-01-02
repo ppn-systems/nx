@@ -3,7 +3,7 @@
 
 using System;
 
-namespace Nx.Domain.Omnichannel.Inbox;
+namespace Nx.Domain.Omnichannel.Contacts;
 
 /// <summary>
 /// Pure, allocation-light detection and normalization of Vietnamese mobile numbers (AOT-safe, no regex engine).

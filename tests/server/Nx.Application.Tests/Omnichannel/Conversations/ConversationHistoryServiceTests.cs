@@ -10,7 +10,6 @@ using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Conversations;
-using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -29,13 +28,14 @@ using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel.Conversations;
 
-/// <summary>Load-older rules of <see cref="OmnichannelService"/>: stored rows first, one gated provider command otherwise.</summary>
+/// <summary>Load-older rules of <see cref="OmnichannelServices"/>: stored rows first, one gated provider command otherwise.</summary>
 public sealed class ConversationHistoryServiceTests
 {
     private static readonly OrganizationId s_organization = new(Guid.Parse("01930000-0000-7000-8000-00000000f001"));
@@ -52,19 +52,19 @@ public sealed class ConversationHistoryServiceTests
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly InMemoryRoutingStore _routing;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
-    private OmnichannelService? _service;
+    private OmnichannelServices? _service;
 
     public ConversationHistoryServiceTests() => _routing = new InMemoryRoutingStore(_store, _time);
 
     [Fact]
     public async Task StoredOlderRows_AreReturnedAscending_WithoutAProviderCommand()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord first = this.Seed(s_groupId, "msg-1", -2);
         ChannelMessageRecord second = this.Seed(s_groupId, "msg-2", -1);
         ChannelMessageRecord third = this.Seed(s_groupId, "msg-3", 0);
 
-        LoadOlderHistoryResult result = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, third.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult result = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, third.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal(ConversationHistoryLoadState.Messages, result.State);
@@ -76,12 +76,12 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task NothingStored_QueuesExactlyOneLoadOlderHistoryCommand_WithAnchorOfTheLowestProviderRow_AndNoMessageText()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord note = this.Seed(s_groupId, null, 0);
         ChannelMessageRecord lowest = this.Seed(s_groupId, "msg-low", 0);
         _ = this.Seed(s_groupId, "msg-high", 0);
 
-        LoadOlderHistoryResult result = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, note.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult result = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, note.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(ConversationHistoryLoadState.Fetching, result.State);
         Assert.NotEqual(Guid.Empty, result.CommandId);
@@ -109,12 +109,12 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task SecondCallInsideCommandLifetime_ReportsFetching_AndDoesNotQueueAnotherCommand()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord only = this.Seed(s_groupId, "msg-1", 0);
 
-        _ = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
+        _ = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
         _time.Advance(TimeSpan.FromSeconds(10));
-        LoadOlderHistoryResult second = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult second = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, second.Status);
         Assert.Equal(ConversationHistoryLoadState.Fetching, second.State);
@@ -125,12 +125,12 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task RepeatAfterTheCommandLifetimeButInsideTheSpacing_IsThrottled()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord only = this.Seed(s_groupId, "msg-1", 0);
 
-        _ = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
+        _ = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
         _time.Advance(ConversationHistoryService.CommandLifetime + TimeSpan.FromSeconds(1));
-        LoadOlderHistoryResult second = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult second = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, second.Status);
         Assert.Equal(ConversationHistoryLoadState.Throttled, second.State);
@@ -141,12 +141,12 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task AfterTheFetchSpacing_QueuesAgain()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord only = this.Seed(s_groupId, "msg-1", 0);
 
-        _ = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
+        _ = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
         _time.Advance(ConversationHistoryService.FetchSpacing);
-        LoadOlderHistoryResult again = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult again = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, only.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(ConversationHistoryLoadState.Fetching, again.State);
         Assert.NotEqual(Guid.Empty, again.CommandId);
@@ -156,12 +156,12 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task DirectConversationOfAPagingGroupOnlyPlatform_IsUnavailable_AndQueuesNothing()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid direct = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(direct, s_accountId, ChannelConversationKind.Direct), "Khách");
         ChannelMessageRecord row = this.Seed(direct, "msg-d1", 0);
 
-        LoadOlderHistoryResult result = await service.LoadOlderHistoryAsync(Read(s_agent), direct, row.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult result = await service.History.LoadOlderAsync(Read(s_agent), direct, row.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         Assert.Equal(ConversationHistoryLoadState.Unavailable, result.State);
@@ -171,13 +171,13 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task FacebookConversation_IsUnavailable()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         _store.SeedAccount(this.Account() with { Id = s_facebookAccountId, Kind = ChannelKind.FacebookPage });
         Guid conversation = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(conversation, s_facebookAccountId, ChannelConversationKind.Direct), "Khách");
         ChannelMessageRecord row = this.Seed(conversation, "msg-f1", 0);
 
-        LoadOlderHistoryResult result = await service.LoadOlderHistoryAsync(Read(s_agent), conversation, row.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult result = await service.History.LoadOlderAsync(Read(s_agent), conversation, row.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(ConversationHistoryLoadState.Unavailable, result.State);
         Assert.Empty(_store.Commands);
@@ -186,14 +186,14 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task InactiveAccount_IsUnavailable()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid inactiveAccount = Guid.CreateVersion7();
         _store.SeedAccount(this.Account() with { Id = inactiveAccount, State = ChannelAccountState.Degraded });
         Guid conversation = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(conversation, inactiveAccount, ChannelConversationKind.Group), "Nhóm");
         ChannelMessageRecord row = this.Seed(conversation, "msg-i1", 0);
 
-        LoadOlderHistoryResult result = await service.LoadOlderHistoryAsync(Read(s_agent), conversation, row.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult result = await service.History.LoadOlderAsync(Read(s_agent), conversation, row.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(ConversationHistoryLoadState.Unavailable, result.State);
         Assert.Empty(_store.Commands);
@@ -202,11 +202,11 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task ConversationOfAnotherOrganization_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord row = this.Seed(s_groupId, "msg-1", 0);
 
         LoadOlderHistoryResult result = await service
-            .LoadOlderHistoryAsync(Read(s_outsider, s_otherOrganization), s_groupId, row.Seq, 10, default)
+            .History.LoadOlderAsync(Read(s_outsider, s_otherOrganization), s_groupId, row.Seq, 10, default)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -217,14 +217,14 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task CallerWhoCannotSeeTheConversation_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         _ = await _routing
             .SaveSettingsAsync(s_organization, RoutingSettings.CreateDefault(s_accountId) with { Visibility = VisibilityMode.AssignedOnly }, [], false, s_agent)
             .ConfigureAwait(true);
         ChannelMessageRecord row = this.Seed(s_groupId, "msg-1", 0);
 
-        LoadOlderHistoryResult hidden = await service.LoadOlderHistoryAsync(Read(s_other), s_groupId, row.Seq, 10, default).ConfigureAwait(true);
-        LoadOlderHistoryResult missing = await service.LoadOlderHistoryAsync(Read(s_other), Guid.CreateVersion7(), row.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult hidden = await service.History.LoadOlderAsync(Read(s_other), s_groupId, row.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult missing = await service.History.LoadOlderAsync(Read(s_other), Guid.CreateVersion7(), row.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, hidden.Status);
         Assert.Equal(missing.Status, hidden.Status);
@@ -234,10 +234,10 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task CallerWithoutReadPermission_IsRefused()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord row = this.Seed(s_groupId, "msg-1", 0);
 
-        LoadOlderHistoryResult result = await service.LoadOlderHistoryAsync(Context(s_agent, s_organization), s_groupId, row.Seq, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult result = await service.History.LoadOlderAsync(Context(s_agent, s_organization), s_groupId, row.Seq, 10, default).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, result.Status);
         Assert.Empty(result.Messages);
@@ -247,13 +247,13 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task LimitAbove100_IsClamped()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         for (int i = 0; i < 130; i++)
         {
             _ = this.Seed(s_groupId, "msg-" + i, 0);
         }
 
-        LoadOlderHistoryResult result = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, 131, 1_000, default).ConfigureAwait(true);
+        LoadOlderHistoryResult result = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, 131, 1_000, default).ConfigureAwait(true);
 
         Assert.Equal(100, result.Messages.Count);
         Assert.Equal(31, result.Messages[0].Seq);
@@ -263,10 +263,10 @@ public sealed class ConversationHistoryServiceTests
     [Fact]
     public async Task ZeroConversationId_IsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
-        LoadOlderHistoryResult empty = await service.LoadOlderHistoryAsync(Read(s_agent), Guid.Empty, 5, 10, default).ConfigureAwait(true);
-        LoadOlderHistoryResult noLimit = await service.LoadOlderHistoryAsync(Read(s_agent), s_groupId, 5, 0, default).ConfigureAwait(true);
+        LoadOlderHistoryResult empty = await service.History.LoadOlderAsync(Read(s_agent), Guid.Empty, 5, 10, default).ConfigureAwait(true);
+        LoadOlderHistoryResult noLimit = await service.History.LoadOlderAsync(Read(s_agent), s_groupId, 5, 0, default).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, empty.Status);
         Assert.Equal(OpStatus.Invalid, noLimit.Status);
@@ -341,7 +341,7 @@ public sealed class ConversationHistoryServiceTests
             Kind = kind,
         };
 
-    private async Task<OmnichannelService> CreateAsync()
+    private async Task<OmnichannelServices> CreateAsync()
     {
         if (_service is not null)
         {

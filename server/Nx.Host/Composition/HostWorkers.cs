@@ -107,7 +107,7 @@ internal sealed class HostWorkers : IDisposable
             TimeSpan.FromSeconds(30),
             loggerFactory.CreateLogger<OmnichannelInboundWorker>(),
             routing,
-            stores.InboxQuery);
+            stores.Inbox);
         OmnichannelRoutingWorker routingWorker = new(
             stores.OrganizationDirectory,
             routing,
@@ -129,7 +129,7 @@ internal sealed class HostWorkers : IDisposable
             notifiers.Conversations,
             notifiers.ChannelAccounts,
             omnichannelStores.Markers,
-            stores.InboxQuery,
+            stores.Inbox,
             notifiers.Contacts,
             loggerFactory.CreateLogger<OmnichannelEventRelay>(),
             omnichannelStores.PollActions);
@@ -137,13 +137,13 @@ internal sealed class HostWorkers : IDisposable
         Task relayTask = eventRelay.RunAsync(ct);
         Task routingTask = routingWorker.RunAsync(ct);
         Task actionExpiryTask = actionExpiryWorker.RunAsync(ct);
-        Task? storageSweepTask = storage.Inspector is null or UnavailableStoredObjectClient
+        Task? storageSweepTask = storage.ObjectClient is null or UnavailableStoredObjectClient
             ? null
             : new StoragePendingSweepWorker(
                 new StoragePendingObjectSweeper(
                     stores.StorageObjectDeletions,
                     stores.OrganizationDirectory,
-                    storage.Inspector,
+                    storage.ObjectClient,
                     TimeProvider.System,
                     StorageDomainPolicy.PendingUploadRetention,
                     100,
@@ -155,7 +155,7 @@ internal sealed class HostWorkers : IDisposable
                 new RetentionPurgeService(
                     new PostgresRetentionStore(dataSource),
                     stores.StorageObjectDeletions,
-                    storage.Inspector is null or UnavailableStoredObjectClient ? null : storage.Inspector,
+                    storage.ObjectClient is null or UnavailableStoredObjectClient ? null : storage.ObjectClient,
                     new GlobalRetentionPolicyProvider(options.Retention.ToPolicy()),
                     TimeProvider.System,
                     loggerFactory.CreateLogger<RetentionPurgeService>(),

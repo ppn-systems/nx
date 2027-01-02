@@ -119,7 +119,7 @@ internal static class FollowUpSql
     internal const string GetRecipient = $"""
         SELECT m.organization_role, m.capabilities, c.assignee_member_ids,
                COALESCE(rs.visibility, {VisibilityModeAll})::smallint,
-               EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id)
+               {PushDeviceSqlColumns.ActiveDeviceOfMember} m.id)
         FROM member AS m
         JOIN omni_conversation AS c ON c.organization_id = $1 AND c.id = $2
         LEFT JOIN omni_routing_settings AS rs
@@ -131,7 +131,7 @@ internal static class FollowUpSql
     internal const string GetContactRecipient = $"""
         SELECT m.organization_role, m.capabilities,
                COALESCE({ContactVisibilitySqlColumns.VisibleContact}, false),
-               EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id)
+               {PushDeviceSqlColumns.ActiveDeviceOfMember} m.id)
         FROM member AS m
         JOIN omni_contact AS ct ON ct.organization_id = $1 AND ct.id = $3
         WHERE m.organization_id = $1 AND m.id = $2 AND m.status = {MemberStatusActive} AND m.erased_at IS NULL;

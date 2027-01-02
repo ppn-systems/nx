@@ -8,9 +8,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
-using Nx.Application.Omnichannel.Inbox;
+using Nx.Application.Omnichannel.Contacts;
 using Nx.Domain.Identifiers;
-using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel;

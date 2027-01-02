@@ -37,7 +37,7 @@ internal sealed record OmnichannelStores
     public required IOutboundMessageStore OutboundMessages { get; init; }
 
     /// <summary>Gets the recall and reaction action store.</summary>
-    public required IReactionJobStore MessageActions { get; init; }
+    public required IReactionJobStore ReactionJobs { get; init; }
 
 
     /// <summary>Gets the media storage object store.</summary>

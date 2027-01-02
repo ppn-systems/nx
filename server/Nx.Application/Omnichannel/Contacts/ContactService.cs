@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
-using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Access;
@@ -19,11 +19,11 @@ using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Conversations;
-using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Routing;
 
-namespace Nx.Application.Omnichannel.Inbox;
+namespace Nx.Application.Omnichannel.Contacts;
 
 /// <summary>
 /// Contact profile and bulk mark-read. Reads need
