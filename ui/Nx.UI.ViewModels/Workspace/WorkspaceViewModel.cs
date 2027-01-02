@@ -73,7 +73,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly RoomListReloader _roomList;
     private readonly WorkspaceLoader _loader;
     private readonly ContactConversations _contactConversations;
-    private readonly CustomerStageCatalog _stageCatalog;
+    private readonly CustomerSection _customerSection;
     private readonly CustomerListMarks _customerMarks;
     private readonly IDisposable? _dueTasks;
     private readonly RoomSessionEvents _roomEvents;
@@ -236,18 +236,18 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             _labels,
             _omnichannelLabels,
             messageSearch);
-        _stageCatalog = new CustomerStageCatalog(_session.CustomerCareClient, _dispatcher);
-        _stageCatalog.Changed += this.ReadRowsOnArchivedStep;
-        _customerMarks = new CustomerListMarks(_stageCatalog, _loc, _time, _dispatcher.Post, () => this.ConversationList.Conversations, _cache.FindRoom);
+        CustomerStageCatalog stageCatalog = new(_session.CustomerCareClient, _dispatcher);
+        stageCatalog.Changed += this.ReadRowsOnArchivedStep;
+        _customerMarks = new CustomerListMarks(stageCatalog, _loc, _time, _dispatcher.Post, () => this.ConversationList.Conversations, _cache.FindRoom);
         this.ConversationList.CustomerMarks = _customerMarks;
         CustomerWrites customerWrites = new();
-        this.CustomerCare = new CustomerCareViewModel(
+        CustomerCareViewModel customerCare = new(
             _session,
             _dispatcher,
             _loc,
             _time,
             this.Room,
-            _stageCatalog,
+            stageCatalog,
             () => _omnichannel.Permissions,
             customerWrites);
         CustomerRecordViewModel record = new(
@@ -259,7 +259,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             {
                 // The record shows the whole card, also when it was folded beside a conversation.
                 this.Room.DetailsDrawer.IsCareExpanded = true;
-                this.CustomerCare.Follow();
+                customerCare.Follow();
             },
             () => this.Room.ActiveRoomId);
         this.Room.PropertyChanged += (_, e) =>
@@ -269,29 +269,22 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 record.ShowReady();
             }
         };
-        this.CustomerCare.RecordCustomer = () => record.Shown;
-        this.CustomerCare.PreferredPipeline = () => this.Customers?.Chooser.Chosen ?? Guid.Empty;
-        this.Customers = new CustomerListViewModel(
+        customerCare.RecordCustomer = () => record.Shown;
+        customerCare.PreferredPipeline = () => _customerSection?.Customers.Chooser.Chosen ?? Guid.Empty;
+        _customerSection = new CustomerSection(
             _session,
             _dispatcher,
             _loc,
             _time,
             this.Navigation,
-            _stageCatalog,
             () => _omnichannel.Permissions,
             _cache.FindRoom,
-            record,
             this.RequestAvatar,
             this.ActionBanner.Show,
+            stageCatalog,
+            customerCare,
+            record,
             customerWrites);
-        (this.CustomerBook, this.RecordDetails) = this.CreateCustomerBook();
-        this.CustomerDue = new CustomerDueBadge(
-            _session,
-            _dispatcher,
-            _loc,
-            _time,
-            () => _omnichannel.Permissions);
-        this.CustomerDue.Reload();
         _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
         this.ConversationList.ConversationPicked += roomId =>
         {
@@ -360,10 +353,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             bool lostReading = _couldReadCustomerConversations && !this.CanReadCustomerConversations;
             _couldReadCustomerConversations = this.CanReadCustomerConversations;
             this.OnPropertyChanged(nameof(this.CanReadCustomerConversations));
-            _stageCatalog.Reload();
-            this.CustomerCare.Follow();
-            this.CustomerDue.Reload();
-            this.OnCustomerPermissionsChanged();
+            _customerSection.PermissionsChanged();
             this.ConversationList.Inbox.OnPermissionsChanged();
 
             // A phone has no tab left for the inbox it stands on either.
@@ -435,13 +425,13 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.ConversationList.Inbox.OnConversationPushed,
             roomId =>
             {
-                this.OnCustomerConversationGone(roomId);
+                _customerSection.ConversationGone(roomId);
                 this.ConversationList.Inbox.OnConversationGone(roomId);
             });
         _catalogEvents = new CatalogSessionEvents(_session, _dispatcher, this.ConversationList, this.MessageComposer, this.CustomerInfo, _omnichannel, _loader.ReloadFromPushAsync);
         _customerAccessEvents = new CustomerAccessSessionEvents(_session, _dispatcher, _cache, this.Room, this.MessageTimeline, this.ConversationList, this.CustomerInfo, _closer, _loader.LoadCustomerConversationsAsync, withheld =>
         {
-            this.OnCustomerAccessChanged(withheld);
+            _customerSection.AccessChanged(withheld);
             if (withheld)
             {
                 this.ConversationList.Inbox.Close();
@@ -462,15 +452,12 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             {
                 _roomList.Abandon();
                 this.MessageTimeline.ShowPollsOffline();
-                this.ShowCustomersDisconnected();
+                _customerSection.Disconnected();
             },
             ct =>
             {
                 this.MessageTimeline.RetryFailedMedia();
-                _stageCatalog.Reload();
-                this.CustomerCare.Reload();
-                this.CustomerDue.Reload();
-                this.ReloadCustomers();
+                _customerSection.Reconnected();
                 this.ConversationList.Inbox.OnReconnected();
                 return _loader.LoadNetworkAsync(true, ct);
             });
@@ -507,13 +494,19 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     public CustomerInfoViewModel CustomerInfo { get; }
 
     /// <summary>The sales care card of the open customer.</summary>
-    public CustomerCareViewModel CustomerCare { get; }
+    public CustomerCareViewModel CustomerCare => _customerSection.CustomerCare;
 
     /// <summary>The customers in care, the second view of the omnichannel section.</summary>
-    public CustomerListViewModel Customers { get; }
+    public CustomerListViewModel Customers => _customerSection.Customers;
+
+    /// <summary>The book of all customers, the third view of the customers section.</summary>
+    public CustomerBookViewModel CustomerBook => _customerSection.CustomerBook;
+
+    /// <summary>Birthday, e-mail and gender in the record of a customer.</summary>
+    public CustomerDetailsViewModel RecordDetails => _customerSection.RecordDetails;
 
     /// <summary>The number on the tab of the customers section.</summary>
-    public CustomerDueBadge CustomerDue { get; }
+    public CustomerDueBadge CustomerDue => _customerSection.CustomerDue;
 
     /// <summary>The sidebar conversation list.</summary>
     public ConversationListViewModel ConversationList { get; }
@@ -623,6 +616,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         CancellationToken ct = default)
         => _session.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions, ct);
 
+    /// <summary>The app's lock covers the workspace: what was read of the customers goes, and is read again after it.</summary>
+    public void SetCustomerBookLocked(bool locked) => _customerSection.SetLocked(locked);
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
@@ -660,13 +656,9 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.CustomerInfo.Dispose();
         _omnichannel.Dispose();
         _dueTasks?.Dispose();
-        this.CustomerCare.Dispose();
-        this.DisposeCustomerBook();
-        this.Customers.Dispose();
+        await _customerSection.DisposeAsync().ConfigureAwait(true);
         this.ConversationList.Inbox.Dispose();
-        this.CustomerDue.Dispose();
         _customerMarks.Dispose();
-        _stageCatalog.Dispose();
         this.Room.GroupParticipants.Dispose();
         this.MessageTimeline.Dispose();
         this.MessageComposer.Dispose();
@@ -677,7 +669,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     // them again, once.
     private void ReadRowsOnArchivedStep()
     {
-        if (_cache.Rooms.Any(r => _stageCatalog.Retired.Contains(r.OpenDealStageId)))
+        if (_cache.Rooms.Any(r => _customerSection.Stages.Retired.Contains(r.OpenDealStageId)))
         {
             _ = this.ReadRowsAsync();
         }
