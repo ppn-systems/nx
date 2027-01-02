@@ -1375,7 +1375,7 @@ const LAYOUT_PAGES = {
     'person-sign-in': { tall: 'the head of a person holds the facts asked most and the tabs, and the facts of the account stand before its devices' },
     'person-contracts': { tall: 'the head of a person holds the facts asked most and the tabs above the first contract' },
     members: { tall: 'the bar and how long records are kept' },
-    overview: { tall: 'figures and cards, not a list' },
+    overview: { tall: 'stays: two columns of cards for acting, not a list; the five lines that need the reader stand first' },
     'staff-reminders': { tall: 'the heading of the reminders' },
     'quick-replies': { tall: 'the sentence about replies and the bar, when the list has a row' },
     availability: { tall: 'the caveat and the number of agents ready' },
@@ -4563,8 +4563,14 @@ async function auditFlow(page, base, memberName, watch) {
     await settled();
     await page.locator('tr.audit-row').first().waitFor();
     check('a ready question over several actions lists only those, and is in the address', await onlyRoles(), (await texts()).join(' | '));
-    await rows.first().locator('button:has-text("Chi tiết")').click();
-    check('detail opens in place with labelled values', (await page.locator('dl.audit-values dt').count()) > 0);
+    await rows.locator('button.act-detail').first().click();
+    await page.locator('#audit-entry').waitFor();
+    check('the detail opens in a panel with labelled values and takes the focus', (await page.locator('#audit-entry dl.audit-facts dt').count()) > 2
+        && await page.evaluate(() => !!document.activeElement.closest('#audit-entry')));
+    await page.keyboard.press('Escape');
+    await page.locator('#audit-entry').waitFor({ state: 'detached' });
+    check('Escape closes the panel and gives the focus back to its row',
+        await page.evaluate(() => document.activeElement.classList.contains('act-detail')));
 
     await page.reload();
     await page.locator('tr.audit-row').first().waitFor({ timeout: 60000 });
@@ -4576,7 +4582,25 @@ async function auditFlow(page, base, memberName, watch) {
     await page.click('#audit-side-target');
     await closePanel(page);
     await page.fill('#au-person', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
-    await page.click(`.person-results button:text-is("${memberName}")`);
+    await page.locator(`.person-results button:text-is("${memberName}")`).waitFor();
+    const person = () => page.$eval('#au-person', box => ({
+        role: box.getAttribute('role'), expanded: box.getAttribute('aria-expanded'),
+        active: document.getElementById(box.getAttribute('aria-activedescendant') ?? '')?.textContent.trim() ?? '',
+        focused: document.activeElement === box,
+    }));
+    await page.focus('#au-person');
+    await page.keyboard.press('ArrowDown');
+    const walked = await person();
+    check('the people found are a combobox walked with the arrows, the focus staying in the box',
+        walked.role === 'combobox' && walked.expanded === 'true' && walked.active === memberName && walked.focused, JSON.stringify(walked));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.getElementById('au-person').getAttribute('aria-expanded') === 'false');
+    check('Escape closes the list and leaves the focus in the box', (await person()).focused);
+    await page.fill('#au-person', '');
+    await page.fill('#au-person', memberName.toLowerCase().normalize('NFD').replace(/\p{M}/gu, ''));
+    await page.locator(`.person-results button:text-is("${memberName}")`).waitFor();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
     await page.waitForURL(/[?&]target=[0-9a-f-]{36}/);
     await settled();
     check('a member found by search filters the log, by id only', !page.url().includes('Smoke') && (await texts()).length > 0 && (await texts()).every(t => t.includes(memberName)), page.url());
@@ -4605,9 +4629,9 @@ async function auditFlow(page, base, memberName, watch) {
     check('a person in a row filters by them', (await page.locator('#audit-active .chip').count()) === 1);
 
     await what('q-Oversee');
-    await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
+    await page.waitForSelector('.state--empty .act-clear-filters', { timeout: 30000 });
     check('an empty result names the filters and offers to clear them', (await page.locator('.state--empty').innerText()).includes(OWNER_NAME));
-    await page.click('#audit-empty-clear');
+    await page.click('.state--empty .act-clear-filters');
     await page.waitForURL(/\/audit$/);
 
     // Back and forward move every control of the filter bar with the address, also a select the user has touched.
@@ -4660,7 +4684,7 @@ async function auditFlow(page, base, memberName, watch) {
     await page.fill('#au-to', '2020-01-02');
     await page.click('#audit-apply');
     await page.waitForURL(/from=2020-01-01&to=2020-01-02/);
-    await page.waitForSelector('#audit-empty-clear', { timeout: 30000 });
+    await page.waitForSelector('.state--empty .act-clear-filters', { timeout: 30000 });
     check('an own range is in the address', true);
     const link = `${base}/audit?from=2020-01-01&to=2030-01-01&question=roles`;
 
@@ -5757,9 +5781,11 @@ async function main() {
         check('a member lands on /overview after sign-in', page.url().endsWith('/overview'));
         check('the overview comes first in the navigation', (await page.locator('.areas a.area').first().getAttribute('href')) === 'overview');
         const verdict = (await page.innerText('#overview-verdict')).trim();
-        check('with no channel account the green line speaks of the system alone', verdict === 'Hệ thống đang ổn', verdict);
-        const team = await page.innerText('#overview-members');
-        check('the team card counts the owner as active', team.includes('0 kênh và 1 nhân viên đang hoạt động'), team);
+        const noChannel = 'Chưa kết nối kênh nào, nên khách chưa nhắn tới được.';
+        check('with no channel account the overview says so and never that all is well', verdict === noChannel, verdict);
+        const team = (await page.innerText('#overview-members')).replace(/\s+/g, ' ');
+        check('the team card counts the owner as active',
+            team.includes('Kênh đang hoạt động 0 / 0') && team.includes('Nhân viên đang hoạt động 1'), team);
         check('on a first day both first steps are offered',
             (await page.locator('#overview-start-channel').count()) === 1 && (await page.locator('#overview-start-member').count()) === 1);
         check('the customer block shows its four numbers', (await page.locator('#overview-care .stat').count()) === 4);
@@ -5769,8 +5795,8 @@ async function main() {
         await page.reload();
         await page.waitForSelector('#overview-care .notice', { timeout: 60000 });
         await page.waitForSelector('#overview-activity .activity li', { timeout: 60000 });
-        check('a failing customer block leaves the verdict green and offers no retry of it',
-            (await page.innerText('#overview-verdict')).trim() === 'Hệ thống đang ổn' && (await page.locator('#overview-verdict-retry').count()) === 0);
+        check('a failing customer block leaves the verdict as it is and offers no retry of it',
+            (await page.innerText('#overview-verdict')).trim() === noChannel && (await page.locator('#overview-verdict-retry').count()) === 0);
         psql(pg, 'nx_admin_smoke', 'GRANT SELECT ON omni_care_count TO nx_app');
         await page.click('#overview-care .act-retry');
         await page.waitForSelector('#overview-care .stat', { timeout: 30000 });
@@ -5927,7 +5953,7 @@ async function main() {
             const reloginItem = page.locator('#overview-verdict .verdict-list a[href="channels"]');
             await reloginItem.waitFor({ timeout: 30000 });
             check('the overview verdict names the account that needs a sign-in',
-                (await reloginItem.innerText()).trim() === '1 tài khoản kênh cần đăng nhập lại', await reloginItem.innerText());
+                (await reloginItem.innerText()).replace(/\s+/g, ' ').trim() === 'Tài khoản kênh cần đăng nhập lại 1', await reloginItem.innerText());
             check('the overview does not repeat it in the relogin notice', (await page.locator('#relogin-notice').count()) === 0);
             const size = page.viewportSize();
             await page.setViewportSize({ width: 1366, height: 768 });
@@ -6582,9 +6608,10 @@ async function main() {
                     }
                     for (const [view, query] of [['audit-roles', '?from=2020-01-01&to=2030-01-01&question=roles'], ['audit-empty', '?from=2020-01-01&to=2020-01-02&action=13']]) {
                         await shot.goto(`${site.base}/audit${query}`);
-                        await shot.waitForSelector(view === 'audit-empty' ? '#audit-empty-clear' : 'tr.audit-row', { timeout: 60000 });
+                        await shot.waitForSelector(view === 'audit-empty' ? '.state--empty .act-clear-filters' : 'tr.audit-row', { timeout: 60000 });
                         if (view === 'audit-roles') {
-                            await shot.locator('tr.audit-row button:has-text("Chi tiết")').first().click();
+                            await shot.locator('tr.audit-row button.act-detail').first().click();
+                            await shot.click('#audit-entry-close');
                             await shot.click('#audit-filter');
                             await shot.fill('#au-person', 'chu');
                         }

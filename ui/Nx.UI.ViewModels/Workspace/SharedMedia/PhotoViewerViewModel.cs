@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Threading;
@@ -83,6 +84,24 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsSharingBlocked { get; set; }
 
+    /// <summary>False in a room the viewed pictures are only read from: Like is disabled.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ToggleLikeCommand))]
+    public partial bool CanLike { get; set; } = true;
+
+    /// <summary>False when the viewed pictures may not go on to another room: Share is hidden.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SharePhotoCommand))]
+    public partial bool CanForward { get; set; } = true;
+
+    /// <summary>True when only a picture this device holds may be saved.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSave))]
+    public partial bool SavesHeldOnly { get; set; }
+
+    /// <summary>False when the selected picture may not be saved: Save is hidden.</summary>
+    public bool CanSave => !this.SavesHeldOnly || this.SelectedPhoto is { HasImageBytes: true };
+
     /// <summary>True on Desktop when hosted inside a dedicated <c>PhotoViewerWindow</c> instead of an embedded overlay.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmbeddedOverlayVisible))]
@@ -101,6 +120,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
 
     /// <summary>Currently displayed photo entry.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSave))]
     public partial PhotoFilmstripItemViewModel? SelectedPhoto { get; set; }
 
     /// <summary>Current image zoom factor (<c>0.25..4.0</c>).</summary>
@@ -133,6 +153,21 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     /// <summary>Formatted position label (e.g. <c>2 / 5</c>).</summary>
     [ObservableProperty]
     public partial string PositionText { get; set; } = string.Empty;
+
+    partial void OnSelectedPhotoChanged(PhotoFilmstripItemViewModel? oldValue, PhotoFilmstripItemViewModel? newValue)
+    {
+        oldValue?.PropertyChanged -= this.OnSelectedPictureChanged;
+        newValue?.PropertyChanged += this.OnSelectedPictureChanged;
+    }
+
+    // The picture can arrive after it was selected.
+    private void OnSelectedPictureChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(PhotoFilmstripItemViewModel.HasImageBytes))
+        {
+            this.OnPropertyChanged(nameof(this.CanSave));
+        }
+    }
 
     /// <summary>Opens the viewer for a conversation's image list focused on <paramref name="initialMessageId"/>.</summary>
     public void Open(
@@ -338,7 +373,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     private void ToggleFilmstrip()
         => this.IsFilmstripVisible = !this.IsFilmstripVisible;
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
+    [RelayCommand(AllowConcurrentExecutions = false, CanExecute = nameof(CanLike))]
     private async Task ToggleLikeAsync()
     {
         if (this.SelectedPhoto is not { } photo)
@@ -354,7 +389,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanForward))]
     private void SharePhoto()
     {
         if (this.SelectedPhoto is not { IsRemoved: false } photo)
@@ -384,7 +419,8 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task SaveImageAsync()
     {
-        if (this.SelectedPhoto is not { } photo)
+        // A key press runs the command whether or not it is shown.
+        if (!this.CanSave || this.SelectedPhoto is not { } photo)
         {
             return;
         }

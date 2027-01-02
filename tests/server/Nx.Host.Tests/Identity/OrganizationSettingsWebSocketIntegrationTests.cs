@@ -394,8 +394,8 @@ public sealed class OrganizationSettingsWebSocketIntegrationTests : IAsyncLifeti
             _ = await this.SignInAsync(admin, "admin", "admin@chata.vn", "Admin", "chat-a").ConfigureAwait(true);
             Assert.Equal(OpStatus.Ok, await admin.Settings.SetChatReceiptsEnabledAsync(false).ConfigureAwait(true));
 
-            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _) = await admin
-                .Compliance.ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.ChatReceiptsDisabled })
+            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _, _) = await admin
+                .Compliance.ReadAuditLogAsync(new AuditLogFilter { Actions = [AuditAction.ChatReceiptsDisabled] })
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);

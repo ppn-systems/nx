@@ -38,7 +38,7 @@ shadow: a shadow is a focus ring.
 Plain CSS in `wwwroot/css/`, loaded in this order by `index.html`: `fonts.css`, `boot.css` (splash), `tokens.css`,
 `brands.css` (generated), then one sheet per group of pieces, each with its narrow-screen rules beside it: `base.css`
 (type, focus, page chrome, cards), `controls.css` (buttons, fields, menus), `lists.css` (tables, filters, states, badges),
-`dialogs.css`, `overview.css`, `crm.css`, `setup.css`, `people.css`, `person.css`, and last `layout.css` (the frame and the screens before
+`dialogs.css`, `overview.css`, `audit.css`, `auth.css`, `crm.css`, `setup.css`, `people.css`, `person.css`, and last `layout.css` (the frame and the screens before
 sign-in). `legal.css` styles the two static legal pages, which carry their own copy of the palette. No framework, no
 preprocessor, no icon font.
 
@@ -113,7 +113,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/Guards/CspGuardTe
 | `StaffFilePick`, `StaffFileUploads`, `.file-list`, `.file-bare`, `.file-camera` | The files of a staff record: a part for each kind that holds a file, one part for the kinds without any, the input that chooses a file (and on a touch screen the camera), and the run that sends them with progress and "Hủy" | `<StaffFilePick Files="files" Kind="kind" />` |
 | `StaffFilePreview`, `StaffFileDialog`, `.file-preview` | The picture in a dialog with enlarge and download; the form that corrects a file and the question before deleting it | `<StaffFilePreview Screen="Screen" />` |
 | `BrandMark` (Razor) | Logo on the brand tile, `sm` 40 px (rail, or top bar on a phone) or `lg` 72 px (sign-in family) | `<BrandMark Size="lg" />` |
-| `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half with the language and theme choices. Below 900 px the brand is a strip with logo and name (at most 96 px), the form follows at once and the choices come after it. The sign-in page puts the server's name and "Change server" at the very bottom (`.auth__server`) | `<AuthPage><form class="card">…</form></AuthPage>` |
+| `AuthPage` (Razor) | Every screen before the shell: the brand half and the form half with the language and theme choices. Below 900 px the brand is a strip with logo and name (at most 96 px), the form follows at once and the choices come after it. The sign-in page puts the server's name and "Change server" at the very bottom (`.auth__server`). One text answers a wrong organization code, email or password, and "Hiện" shows what is typed in the password | `<AuthPage><form class="card">…</form></AuthPage>` |
 | `.btn` + `--primary` `--secondary` `--danger` `--link` `--sm` `--block` `--icon` | Buttons. `btn--danger btn--solid` is the filled destructive action; `btn--icon` is a round one-glyph button and needs an `aria-label` | `<button class="btn btn--primary" type="submit">Save</button>` |
 | `.btn--add` | The one solid button of a page header that adds something: a plus is drawn before its label | `<button class="btn btn--primary btn--add">Thêm thẻ</button>` |
 | `.back-link` | The way back, above the page title (a member, a customer, a unit's members, a channel's routing). It stands on the title's left edge and is only as wide as its words; `css/layout.css` places it, so a page adds no wrapper and no class | `<a class="back-link" href="members">…</a>` |
@@ -140,7 +140,7 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/Guards/CspGuardTe
 | `.dialog--confirm` | Confirm variant: cancel on the left of `.dialog__footer`, the act on the right | `<div class="dialog dialog--sm dialog--confirm" role="alertdialog">…</div>` |
 | `ToastHost` + `ToastService` (Razor / C#) | `ToastHost` sits once in the shell. `Toasts.Show("Toast_Key")` (key resolved from both resx files; gone after 8 s, later while the pointer or focus is on it). A `ToastAct` adds one button, such as undo | `@inject ToastService Toasts` … `Toasts.Show("Toast_RoleDeleted");` |
 | `.toast-region` `.toast--success\|--error\|--info` | CSS behind `ToastHost` (`aria-live="polite"`); while a dialog is open only the newest message shows, above it | rendered by `ToastHost` |
-| Audit log: `.audit-chip`, `.person-filter` > `.person-results` (`PersonFilter`), `tr.audit-day`, `.audit-person`, `.audit-mark`, `.audit-values` | One member search that ignores accents; the ready questions and the action in the line, "Lọc" with the side (did it or was done to) and the dates. Active filters can be removed; one heading per day. The filters live in the page address, as ids only | `<button class="btn btn--sm" aria-pressed="true">…</button>` |
+| Audit log: `.audit-chip`, `.person-filter` > `.person-results` (`PersonFilter`, `js/combobox.js`), `tr.audit-day`, `.audit-person`, `.audit-mark`, `.audit-entry`, `.audit-values` | One member search that ignores accents; the ready questions and the action in the line, "Lọc" with the side (did it or was done to) and the dates. The people found are walked with the arrow keys and chosen with Enter. Active filters can be removed; one heading per day; one page at a time, "Mới hơn", "Cũ hơn" and "Về mới nhất" with the total. A row with more opens a panel at the side that shows only what the row holds. The filters and the place live in the page address, as ids only | `<button class="btn btn--sm" aria-pressed="true">…</button>` |
 | `table.grid.people-grid`, `PersonSignIn`, `MemberRoleNames` | The two lists of people. From 900 px each row is a grid with the same tracks, so what stands under the name is its own cell and the name cell holds the name alone; below, a row is the name, position (or e-mail) and only what is unusual. A badge marks only an account that is locked, not signed in yet, without a sign-in or long unseen; two roles, then "+N" | `<table class="grid people-grid people-grid--admin">` |
 | `.person-page`, `.person-head-facts`, `.person-columns`, `.person-form`, `.person-papers` (`css/person.css`) | A person's page, at most 1200 px: the name, one line of facts, up to four facts asked most, one main button and "…"; five tabs (an old tab address opens the tab that holds its part). The profile has the account and "Cần chú ý" beside it. A form is at most 640 px with short fields two in a row, its refusal under the field (`FieldError`), "Hủy" then "Lưu" at the right; the focus goes into an opened form and back to its button. A menu item drawn by another component tells the account view to redraw, which draws the dialogs. On a phone the facts and fields stand in fewer columns and the tabs are one row that scrolls sideways | `<div class="person-columns">…</div>` |
 | `MemberBulkBar`, `.bulk-bar`, `td.cell-select`, `.bulk-list` | The actions on a selection of rows: a `.notice` that stays at the bottom of the view, shown only with a selection. A row that cannot be selected has a disabled box whose label is the reason (`MemberSelectBox`), and once every other row is selected the bar says how many were left out and why | `<td class="cell-select"><label class="check"><input type="checkbox" />…</label></td>` |
@@ -272,13 +272,15 @@ no page shows "There is no such page" inside the frame (`App.razor`).
 
 ## The overview
 
-In order: what needs attention (with the open data requests that are not yet overdue as a quiet line); on a first day, while
-there is no channel account, the first steps the member may take; for `report.read`, the customers of this moment, which
-load and fail on their own, never poll and are no part of the verdict (`CareDays` gives them the day bounds of the figures
-page; "unassigned" counts conversations and so has no link to the customer book); channels and employees as one card; the
-three latest administrative actions, asked for last. The button for what waits is not drawn on this page. It shows no
-contact, message or phone number. Area icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected in
-`layout.css` by area class (`.area--{key}`).
+Two columns from 1100 px, one below it. At the left: what needs attention, worst first, five lines and then "Xem thêm N
+mục" (with the open data requests that are not yet overdue as a quiet line); on a first day, while there is no channel
+account, the first steps the member may take, a done one ticked, and no line says that all is well; the three latest
+administrative actions, asked for last. At the right: for `report.read`, the customers of this moment, which load and fail
+on their own, never poll and are no part of the verdict (`CareDays` gives them the day bounds of the figures page;
+"unassigned" counts conversations and so has no link to the customer book); channels and employees as one card. A block that
+fails names itself under its heading. The button for what waits is not drawn on this page. It shows no contact, message or
+phone number. Area icons are `mask-image` files `wwwroot/img/nav-*.svg`, selected in `layout.css` by area class
+(`.area--{key}`).
 
 The markup stands in the order of the wide frame (brand, menu, line of pages, button, account), so from 1280 px Tab follows
 what is seen in every browser. Below that `order` moves the button and the account above the line of pages, and
