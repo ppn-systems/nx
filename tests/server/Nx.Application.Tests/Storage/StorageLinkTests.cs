@@ -171,6 +171,21 @@ public sealed class StorageLinkTests
     }
 
     [Fact]
+    public async Task StaffFileUploadLink_ByADisabledMember_IsForbiddenAndAsksForNoLink()
+    {
+        MemberId disabled = MemberId.NewVersion7();
+        this.SeedMember(_organization, disabled, "Disabled", OrganizationRole.Owner, MemberStatus.Disabled);
+        StaffFileTransfer service = new(_objects, _identity, _time, null, TestDependencies.Quota(), _links);
+
+        RequestObjectUploadLinkOutcome outcome = await service
+            .RequestStaffFileUploadLinkAsync(this.Context(_organization, disabled, OrganizationRole.Owner), "application/pdf", 1024).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, outcome.Status);
+        Assert.Empty(_links.Asked);
+        Assert.Equal(0, _objects.CountObjects(_organization));
+    }
+
+    [Fact]
     public async Task UploadLink_NoSidecarOrNoAnswer_IsUnavailableAndWritesNothing()
     {
         RequestObjectUploadLinkOutcome without = await this.Service(links: null).RequestUploadLinkAsync(this.Owner(), Logo("image/png")).ConfigureAwait(true);
@@ -325,7 +340,7 @@ public sealed class StorageLinkTests
             EffectivePermissionSet.FromDefinitions(assigned), 1, 101, CancellationToken.None);
     }
 
-    private void SeedMember(OrganizationId organization, MemberId member, string name, OrganizationRole role)
+    private void SeedMember(OrganizationId organization, MemberId member, string name, OrganizationRole role, MemberStatus status = MemberStatus.Active)
     {
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
@@ -345,7 +360,7 @@ public sealed class StorageLinkTests
                 DisplayName = name,
                 EmailNormalized = $"{name}@example.com",
                 Role = role,
-                Status = MemberStatus.Active,
+                Status = status,
                 PasswordHash = "test-hash",
                 CreatedAt = _time.GetUtcNow(),
             },

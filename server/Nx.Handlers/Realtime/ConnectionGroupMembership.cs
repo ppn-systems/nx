@@ -10,6 +10,7 @@ using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Realtime;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
+using Nx.Domain.Omnichannel.Routing;
 using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Realtime;
@@ -159,7 +160,7 @@ internal sealed class ConnectionGroupMembership : IConnectionGroupMembership
         }
 
         await _groups.AddToGroupAsync(RealtimeGroupNames.Omnichannel(organizationId), connection, ct).ConfigureAwait(false);
-        if (permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        if (permissions.SeesEveryConversation())
         {
             await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelManager(organizationId), connection, ct).ConfigureAwait(false);
         }
@@ -186,7 +187,7 @@ internal sealed class ConnectionGroupMembership : IConnectionGroupMembership
         }
 
         if (permissions.HasPermission(Permissions.OmnichannelConversationRead)
-            && permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+            && permissions.SeesEveryConversation())
         {
             await _groups.AddToGroupAsync(RealtimeGroupNames.OmnichannelManager(organizationId), connection, ct).ConfigureAwait(false);
         }

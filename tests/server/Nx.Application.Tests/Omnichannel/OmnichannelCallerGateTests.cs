@@ -6,8 +6,8 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
+using Nx.Application.Access;
 using Nx.Application.Omnichannel;
-using Nx.Application.Omnichannel.Routing;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -22,7 +22,7 @@ using Xunit;
 
 namespace Nx.Application.Tests.Omnichannel;
 
-/// <summary>The caller gate decision table is identical for all three entry points.</summary>
+/// <summary>The decision table of the check that reads the caller, through both entry points.</summary>
 public sealed class OmnichannelCallerGateTests
 {
     private const string Permission = "omnichannel.conversation.read";
@@ -70,11 +70,24 @@ public sealed class OmnichannelCallerGateTests
         RequestContext context = Ctx(organization, member, permissions);
 
         CallerAccessGuard caller = new(_identity, _store);
-        RoutingAccessGuard routing = new(_identity);
 
-        Assert.Equal(expected, await OmnichannelAccess.RequirePermissionAsync(_identity, context, Permission, default).ConfigureAwait(true));
+        Assert.Equal(expected, await CallerAccess.RequireActivePermissionAsync(_identity, context, Permission, default).ConfigureAwait(true));
         Assert.Equal(expected, await caller.RequirePermissionAsync(context, Permission, default).ConfigureAwait(true));
-        Assert.Equal(expected, await routing.RequirePermissionAsync(context, Permission, default).ConfigureAwait(true));
+    }
+
+    [Theory]
+    [InlineData(false, false, true, OpStatus.Ok)]
+    [InlineData(false, false, false, OpStatus.Forbidden)]
+    [InlineData(true, false, true, OpStatus.Unauthorized)]
+    [InlineData(false, true, true, OpStatus.Unauthorized)]
+    public void RequirePermission_AnswersFromTheSnapshot(bool emptyOrganization, bool emptyMember, bool holds, OpStatus expected)
+    {
+        RequestContext context = Ctx(
+            emptyOrganization ? default : s_organization,
+            emptyMember ? default : s_active,
+            holds ? [Permission] : []);
+
+        Assert.Equal(expected, CallerAccess.RequirePermission(context, Permission));
     }
 
     private Task SeedAsync(MemberId member, MemberStatus status)

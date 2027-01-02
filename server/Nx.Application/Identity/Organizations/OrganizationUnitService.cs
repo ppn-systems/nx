@@ -12,6 +12,7 @@ using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Access;
 using Nx.Application.Chat.Rooms;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat.Rooms;
@@ -63,7 +64,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
     /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyList<OrganizationUnitRecord> Units)> ListUnitsAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, []);
@@ -81,7 +82,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         string? name,
         CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, Guid.Empty, RoomId.Empty);
@@ -126,8 +127,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     memberId,
                     renamed.RoomId,
                     RoomListChangeKind.MetadataUpdated,
-                    ct: token),
-                CancellationToken.None).ConfigureAwait(false);
+                    ct: token)).ConfigureAwait(false);
         }
 
         return (OpStatus.Ok, renamed.UnitId, renamed.RoomId);
@@ -136,7 +136,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
     /// <inheritdoc />
     public async Task<OpStatus> DeleteUnitAsync(RequestContext context, Guid unitId, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -170,8 +170,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                         outcome.RoomId,
                         RoomListChangeKind.RoomDeleted,
                         ct: token).ConfigureAwait(false);
-                },
-                CancellationToken.None).ConfigureAwait(false);
+                }).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
@@ -183,7 +182,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         Guid unitId,
         CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, []);
@@ -208,7 +207,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         ArgumentNullException.ThrowIfNull(addMemberIds);
         ArgumentNullException.ThrowIfNull(removeMemberIds);
 
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationUnitManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, 0, 0);
@@ -259,8 +258,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                             outcome.RoomId,
                             RoomListChangeKind.Left,
                             ct: token).ConfigureAwait(false);
-                    },
-                    CancellationToken.None).ConfigureAwait(false);
+                    }).ConfigureAwait(false);
             }
 
             foreach (MemberId memberId in outcome.RoomAddedMemberIds)
@@ -295,8 +293,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                             outcome.RoomId,
                             RoomListChangeKind.Joined,
                             ct: token).ConfigureAwait(false);
-                    },
-                    CancellationToken.None).ConfigureAwait(false);
+                    }).ConfigureAwait(false);
             }
 
             // One event however many members the command moved.
@@ -316,8 +313,7 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                     token => _notifier.PublishContactsChangedAsync(
                         context.OrganizationId,
                         invitation.InviteeId,
-                        token),
-                    CancellationToken.None).ConfigureAwait(false);
+                        token)).ConfigureAwait(false);
             }
 
             return (OpStatus.Ok, outcome.Added, outcome.Removed);
@@ -329,16 +325,6 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
                 watch.Dispose();
             }
         }
-    }
-
-    private static OpStatus Guard(RequestContext context)
-    {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
-        {
-            return OpStatus.Unauthorized;
-        }
-
-        return context.Permissions.HasPermission(Permissions.OrganizationUnitManage) ? OpStatus.Ok : OpStatus.Forbidden;
     }
 
     private async Task<bool> LeaveIfRemovedAsync(OrganizationId organizationId, MemberId memberId, RoomId roomId)
@@ -353,21 +339,9 @@ public sealed class OrganizationUnitService : IOrganizationUnitService
         return true;
     }
 
-    private async Task SafeAsync(
-        OrganizationId organizationId,
-        Guid unitId,
-        MemberId memberId,
-        Func<CancellationToken, Task> action,
-        CancellationToken ct)
-    {
-        try
-        {
-            await action(ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // Commit first, then fan out best effort: correctness comes from SyncRooms. Ids only, no names.
-            _logger.OrganizationUnitRealtimeFanOutFailed(ex, organizationId.Value, unitId, memberId.Value);
-        }
-    }
+    // Commit first, then fan out best effort: correctness comes from SyncRooms. Ids only, no names.
+    private Task SafeAsync(OrganizationId organizationId, Guid unitId, MemberId memberId, Func<CancellationToken, Task> action)
+        => AfterCommit.PublishAsync(
+            action,
+            ex => _logger.OrganizationUnitRealtimeFanOutFailed(ex, organizationId.Value, unitId, memberId.Value));
 }

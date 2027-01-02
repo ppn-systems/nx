@@ -28,6 +28,8 @@ Owner decisions that apply: D9, D10, D17, and D6 for cryptography.
 
 Two gates per handler (see `wire-and-handlers` for the attributes): the coarse Nalix `PermissionLevel`, and a permission node checked by `OrganizationScopeMiddleware` or inside the service. The node decides who may do what (owner decision 2026-12-29): a new handler takes the lowest level, and an administrator's rank is asked on top only where a mistake is grave, which today is accounts, roles and erasure.
 
+A service takes its caller check from `server/Nx.Application/Access/CallerAccess.cs`, never its own copy: `RequirePermission` trusts the snapshot of the connection and reads nothing; `RequireActivePermissionAsync` also reads the member and refuses one who is not active. Which of the two a service uses is part of its behaviour; do not swap them on the way past. Rooms have their own guard (`CallerRoomAccessGuard`), which answers an inactive caller `Forbidden` where `RequireActivePermissionAsync` answers `Unauthorized`.
+
 Adding a permission node touches:
 
 1. `server/Nx.Domain/Identity/Roles/Permissions.cs`: the constant and the set of all nodes in the same file.

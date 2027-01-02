@@ -18,6 +18,7 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.Organizations;
 using Nx.Application.Tests.Chat;
+using Nx.Application.Tests.Internal;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -331,6 +332,27 @@ public sealed class OrganizationUnitServiceTests
     }
 
     private RequestContext AdminCtx => OrganizationUnitHarness.ContextFor(this._organizationA, this._admin, OrganizationRole.Admin);
+
+    [Fact]
+    public async Task DeleteUnit_TellsTheMembers_WhenTheCallerStoppedWaitingAfterTheWrite()
+    {
+        (OpStatus _, Guid unitId, RoomId _) = await this._h.Service.UpsertUnitAsync(this.AdminCtx, Guid.Empty, OrganizationUnitKind.Team, "Sales").ConfigureAwait(true);
+        _ = await this._h.Service.ChangeUnitMembersAsync(this.AdminCtx, unitId, [this._a], []).ConfigureAwait(true);
+        using LeavingCaller caller = new();
+        OrganizationUnitService service = new(
+            caller.Bind<IOrganizationUnitStore>(this._h.Units, "DeleteUnitAsync"),
+            caller.Bind<IChatRealtimeNotifier>(this._h.Realtime),
+            caller.Bind<IConnectionGroupMembership>(this._h.Realtime),
+            this._h.Time,
+            NullLogger.Instance,
+            caller.Bind<IRoomStore>(this._h.Chat));
+
+        Assert.Equal(OpStatus.Ok, await service.DeleteUnitAsync(this.AdminCtx, unitId, caller.Token).ConfigureAwait(true));
+
+        Assert.True(caller.Left);
+        Assert.Contains("RemoveMemberFromRoomGroupAsync", caller.Reached);
+        Assert.Contains("PublishRoomListChangedAsync", caller.Reached);
+    }
 
     [Fact]
     public async Task AllFiveOperations_WithoutUnitManage_AreForbidden_AndWriteNoAudit()

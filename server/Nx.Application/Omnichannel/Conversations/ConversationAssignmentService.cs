@@ -60,7 +60,7 @@ public sealed class ConversationAssignmentService : IConversationAssignmentServi
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
 
-        bool mayAssign = CallerAccessGuard.HasAssign(context);
+        bool mayAssign = CallerAccessGuard.MayAssign(context);
         OpStatus gate = await _guard
             .RequirePermissionAsync(context, mayAssign ? Permissions.OmnichannelConversationAssign : Permissions.OmnichannelConversationRead, ct)
             .ConfigureAwait(false);
@@ -116,12 +116,12 @@ public sealed class ConversationAssignmentService : IConversationAssignmentServi
             return OpStatus.NotFound;
         }
 
-        await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+        await _publisher.PublishConversationChangedAsync(context.OrganizationId, conversationId).ConfigureAwait(false);
 
         // Without a change of assignees nobody lost it, and the event would only say that it is active.
         if (!new HashSet<Guid>(replaced).SetEquals(ids))
         {
-            await _publisher.PublishConversationRemovedAsync(context.OrganizationId, conversationId, replaced, ct).ConfigureAwait(false);
+            await _publisher.PublishConversationRemovedAsync(context.OrganizationId, conversationId, replaced).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;

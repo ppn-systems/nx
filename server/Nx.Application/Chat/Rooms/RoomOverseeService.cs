@@ -9,6 +9,7 @@ using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Rooms;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Chat.Rooms;
@@ -118,7 +119,7 @@ public sealed class RoomOverseeService : IRoomOverseeService
             return OpStatus.Forbidden;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         return caller is null ? OpStatus.Forbidden : OpStatus.Ok;

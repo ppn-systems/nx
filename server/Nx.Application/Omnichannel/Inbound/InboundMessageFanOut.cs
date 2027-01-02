@@ -128,7 +128,7 @@ public sealed class InboundMessageFanOut : IInboundMessageFanOut
         if (result.OpenedDeal is { } deal)
         {
             await DealPublishing
-                .PublishAsync(_inbox, _deals, _logger, organizationId, deal.ContactId, [deal], conversationsChanged: true, ct)
+                .PublishAsync(_inbox, _deals, _logger, organizationId, deal.ContactId, [deal], conversationsChanged: true)
                 .ConfigureAwait(false);
         }
     }

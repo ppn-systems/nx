@@ -61,7 +61,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
     /// <inheritdoc />
     public async Task<StaffRecordOutcome> GetAsync(RequestContext context, Guid recordId, CancellationToken ct = default)
     {
-        if (!MayRead(context))
+        if (!StaffRecordAccess.MayRead(context))
         {
             return StaffRecordOutcome.Refused(OpStatus.Forbidden);
         }
@@ -79,7 +79,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
     /// <inheritdoc />
     public async Task<OpStatus> CreateAsync(RequestContext context, Guid recordId, string name, string email, CancellationToken ct = default)
     {
-        if (!MayManage(context))
+        if (!StaffRecordAccess.MayManage(context))
         {
             return OpStatus.Forbidden;
         }
@@ -110,7 +110,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
 
         // What the caller sees of accounts: what the member search shows with the read node, and everything with the right
         // to the administrative list. Without the node for records the answer holds accounts alone.
-        bool readsRecords = MayRead(context);
+        bool readsRecords = StaffRecordAccess.MayRead(context);
         bool readsMembers = context.Permissions.HasPermission(Permissions.OrganizationMemberRead);
         if (!readsRecords && !readsMembers)
         {
@@ -234,7 +234,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
         Guid recordId,
         CancellationToken ct = default)
     {
-        if (!MayManage(context) || !context.Permissions.HasPermission(Permissions.OrganizationMemberRead))
+        if (!StaffRecordAccess.MayManage(context) || !context.Permissions.HasPermission(Permissions.OrganizationMemberRead))
         {
             return (OpStatus.Forbidden, Guid.Empty);
         }
@@ -259,7 +259,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(account);
-        if (!MayManage(context) || !context.Permissions.HasPermission(Permissions.OrganizationMemberCreate))
+        if (!StaffRecordAccess.MayManage(context) || !context.Permissions.HasPermission(Permissions.OrganizationMemberCreate))
         {
             return new ProvisionMemberOutcome(OpStatus.Forbidden, default);
         }
@@ -296,7 +296,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
         CancellationToken ct = default)
     {
         // A record is deleted: the same rank as deleting one.
-        if (!MayManage(context) || !context.Permissions.IsOrganizationAdminOrOwner)
+        if (!StaffRecordAccess.MayManage(context) || !context.Permissions.IsOrganizationAdminOrOwner)
         {
             return (OpStatus.Forbidden, Guid.Empty);
         }
@@ -334,7 +334,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (!MayManage(context))
+        if (!StaffRecordAccess.MayManage(context))
         {
             return OpStatus.Forbidden;
         }
@@ -352,7 +352,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
         StaffProtectedField field,
         CancellationToken ct = default)
     {
-        if (!MayRead(context) || !context.Permissions.HasPermission(Permissions.StaffRecordReveal))
+        if (!StaffRecordAccess.MayReveal(context))
         {
             return StaffRevealOutcome.Refused(OpStatus.Forbidden);
         }
@@ -439,7 +439,7 @@ public sealed partial class StaffRecordService : IStaffRecordService
     /// <inheritdoc />
     public async Task<OpStatus> DeleteAsync(RequestContext context, Guid recordId, long version, CancellationToken ct = default)
     {
-        if (!MayManage(context) || !context.Permissions.IsOrganizationAdminOrOwner)
+        if (!StaffRecordAccess.MayManage(context) || !context.Permissions.IsOrganizationAdminOrOwner)
         {
             return OpStatus.Forbidden;
         }
@@ -474,14 +474,14 @@ public sealed partial class StaffRecordService : IStaffRecordService
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, int Months)> GetRetentionAsync(RequestContext context, CancellationToken ct = default)
-        => MayRead(context)
+        => StaffRecordAccess.MayRead(context)
             ? (OpStatus.Ok, await _store.GetRetentionMonthsAsync(context.OrganizationId, ct).ConfigureAwait(false))
             : (OpStatus.Forbidden, 0);
 
     /// <inheritdoc />
     public async Task<OpStatus> SetRetentionAsync(RequestContext context, int months, CancellationToken ct = default)
     {
-        if (!MayManage(context) || !context.Permissions.IsOrganizationAdminOrOwner)
+        if (!StaffRecordAccess.MayManage(context) || !context.Permissions.IsOrganizationAdminOrOwner)
         {
             return OpStatus.Forbidden;
         }
@@ -506,12 +506,6 @@ public sealed partial class StaffRecordService : IStaffRecordService
             .ConfigureAwait(false);
         return OpStatus.Ok;
     }
-
-    private static bool MayRead(RequestContext context) => context.Permissions.HasPermission(Permissions.StaffRecordRead);
-
-    // Managing works only together with reading.
-    private static bool MayManage(RequestContext context)
-        => MayRead(context) && context.Permissions.HasPermission(Permissions.StaffRecordManage);
 
     // The record is the target, never a member: everybody who reads the audit log would learn whose record it was.
     private static AuditLogEntry Audit(RequestContext context, AuditAction action, Guid recordId, string? detail, DateTimeOffset now)

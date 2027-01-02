@@ -9,6 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
@@ -57,7 +58,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
         RequestContext context,
         CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, default, 0);
@@ -76,7 +77,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
         int expectedVersion,
         CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -146,7 +147,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
     /// <inheritdoc />
     public async Task<(OpStatus Status, bool ChatReceiptsEnabled)> GetChatSettingsAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, false);
@@ -159,7 +160,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
     /// <inheritdoc />
     public async Task<OpStatus> SetChatReceiptsEnabledAsync(RequestContext context, bool enabled, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -173,7 +174,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
     /// <inheritdoc />
     public async Task<OpStatus> RenameAsync(RequestContext context, string name, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -194,7 +195,7 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
     /// <inheritdoc />
     public async Task<OpStatus> SetLogoAsync(RequestContext context, StorageObjectId? logoObjectId, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -212,14 +213,4 @@ public sealed class OrganizationSettingsService : IOrganizationSettingsService
         => changed is null
             ? Task.CompletedTask
             : _realtime.PublishProfileChangedAsync(organizationId, changed, CancellationToken.None);
-
-    private static OpStatus Guard(RequestContext context)
-    {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
-        {
-            return OpStatus.Unauthorized;
-        }
-
-        return context.Permissions.HasPermission(Permissions.OrganizationSettingsManage) ? OpStatus.Ok : OpStatus.Forbidden;
-    }
 }

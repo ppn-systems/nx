@@ -10,6 +10,7 @@ using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Routing;
+using Nx.Application.Access;
 using Nx.Application.Chat;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -25,7 +26,6 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
     private readonly IChannelAccountStore _accounts;
     private readonly IRoutingSettingsStore _settings;
     private readonly IMemberDirectoryReader _members;
-    private readonly RoutingAccessGuard _guard;
     private readonly RoutingEventPublisher _events;
 
     /// <summary>Initializes a new <see cref="RoutingSettingsService"/>.</summary>
@@ -33,26 +33,23 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
         IChannelAccountStore accounts,
         IRoutingSettingsStore settings,
         IMemberDirectoryReader members,
-        RoutingAccessGuard guard,
         RoutingEventPublisher events)
     {
         ArgumentNullException.ThrowIfNull(accounts);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(members);
-        ArgumentNullException.ThrowIfNull(guard);
         ArgumentNullException.ThrowIfNull(events);
 
         _accounts = accounts;
         _settings = settings;
         _members = members;
-        _guard = guard;
         _events = events;
     }
 
     /// <inheritdoc />
     public async Task<RoutingSettingsResult> GetSettingsAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new RoutingSettingsResult(gate, RoutingSettings.CreateDefault(channelAccountId), []);
@@ -76,7 +73,7 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -119,14 +116,14 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
             return OpStatus.NotFound;
         }
 
-        await _events.PublishSettingsChangedAsync(context.OrganizationId, command.Settings.ChannelAccountId, ct).ConfigureAwait(false);
+        await _events.PublishSettingsChangedAsync(context.OrganizationId, command.Settings.ChannelAccountId).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
     /// <inheritdoc />
     public async Task<OpStatus> ResetCycleAsync(RequestContext context, Guid channelAccountId, CancellationToken ct = default)
     {
-        OpStatus gate = await _guard.RequirePermissionAsync(context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelChannelAccountManage, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -141,7 +138,7 @@ public sealed class RoutingSettingsService : IRoutingSettingsService
         }
 
         await _settings.ResetCycleAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
-        await _events.PublishSettingsChangedAsync(context.OrganizationId, channelAccountId, ct).ConfigureAwait(false);
+        await _events.PublishSettingsChangedAsync(context.OrganizationId, channelAccountId).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 }

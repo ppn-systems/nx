@@ -14,6 +14,7 @@ using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -84,16 +85,16 @@ public sealed class MemberAdminService : IMemberAdminService
         RequestContext context,
         CancellationToken ct = default)
     {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        OpStatus gate = CallerAccess.RequirePermission(context, Permissions.OrganizationMemberRead);
+        if (gate != OpStatus.Ok)
         {
-            return (OpStatus.Unauthorized, []);
+            return (gate, []);
         }
 
         // Every standard role holds organization.member.read (the chat directory), but this list also exposes status,
         // roles, last-seen and session counts, so it additionally requires a member-administration permission.
-        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberRead)
-            || !(context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate)
-                || context.Permissions.HasPermission(Permissions.OrganizationMemberDisable)))
+        if (!(context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate)
+            || context.Permissions.HasPermission(Permissions.OrganizationMemberDisable)))
         {
             return (OpStatus.Forbidden, []);
         }
@@ -123,14 +124,10 @@ public sealed class MemberAdminService : IMemberAdminService
         bool disabled,
         CancellationToken ct = default)
     {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        OpStatus gate = CallerAccess.RequirePermission(context, Permissions.OrganizationMemberDisable);
+        if (gate != OpStatus.Ok)
         {
-            return OpStatus.Unauthorized;
-        }
-
-        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberDisable))
-        {
-            return OpStatus.Forbidden;
+            return gate;
         }
 
         (OpStatus guard, MemberRecord? target) = await this.GuardTargetAsync(context, targetMemberId, ct).ConfigureAwait(false);
@@ -197,14 +194,10 @@ public sealed class MemberAdminService : IMemberAdminService
         string email,
         CancellationToken ct = default)
     {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        OpStatus gate = CallerAccess.RequirePermission(context, Permissions.OrganizationMemberUpdate);
+        if (gate != OpStatus.Ok)
         {
-            return OpStatus.Unauthorized;
-        }
-
-        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate))
-        {
-            return OpStatus.Forbidden;
+            return gate;
         }
 
         // An empty field is one the administrator did not change.
@@ -288,14 +281,10 @@ public sealed class MemberAdminService : IMemberAdminService
         string newPassword,
         CancellationToken ct = default)
     {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        OpStatus gate = CallerAccess.RequirePermission(context, Permissions.OrganizationMemberUpdate);
+        if (gate != OpStatus.Ok)
         {
-            return OpStatus.Unauthorized;
-        }
-
-        if (!context.Permissions.HasPermission(Permissions.OrganizationMemberUpdate))
-        {
-            return OpStatus.Forbidden;
+            return gate;
         }
 
         OrganizationRecord? organization = await _organizations.GetOrganizationAsync(context.OrganizationId, ct).ConfigureAwait(false);
@@ -340,26 +329,15 @@ public sealed class MemberAdminService : IMemberAdminService
         MemberId targetMemberId,
         CancellationToken ct = default)
     {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
-        {
-            return (OpStatus.Unauthorized, []);
-        }
-
         bool isSelf = targetMemberId.IsEmpty || targetMemberId == context.MemberId;
-        if (isSelf)
+        OpStatus gate = CallerAccess.RequirePermission(context, isSelf ? Permissions.SessionManageOwn : Permissions.OrganizationSessionRevokeAny);
+        if (gate != OpStatus.Ok)
         {
-            if (!context.Permissions.HasPermission(Permissions.SessionManageOwn))
-            {
-                return (OpStatus.Forbidden, []);
-            }
+            return (gate, []);
         }
-        else
-        {
-            if (!context.Permissions.HasPermission(Permissions.OrganizationSessionRevokeAny))
-            {
-                return (OpStatus.Forbidden, []);
-            }
 
+        if (!isSelf)
+        {
             MemberRecord? target = await _memberDirectory
                 .GetMemberAsync(context.OrganizationId, targetMemberId, ct)
                 .ConfigureAwait(false);

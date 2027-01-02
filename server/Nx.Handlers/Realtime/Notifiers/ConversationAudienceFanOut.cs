@@ -182,7 +182,7 @@ internal sealed class ConversationAudienceFanOut
             && _registry.TryGetPrincipal(connection.ConnectionId, out AuthenticatedPrincipal? principal)
             && principal is not null
             && principal.Permissions.HasPermission(Permissions.OmnichannelConversationRead)
-            && !principal.Permissions.HasPermission(Permissions.OmnichannelConversationAssign)
+            && !principal.Permissions.SeesEveryConversation()
                 ? principal.MemberId
                 : null;
 

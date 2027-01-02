@@ -12,6 +12,7 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Contacts;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Domain.Chat.Contacts;
@@ -325,7 +326,7 @@ public sealed class FriendshipService : IFriendshipService
 
     private async Task<bool> IsActiveCallerAsync(RequestContext context, CancellationToken ct)
     {
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         return caller is not null;
