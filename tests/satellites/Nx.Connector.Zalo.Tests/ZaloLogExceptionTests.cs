@@ -29,6 +29,9 @@ using Nx.Domain.Omnichannel.Accounts;
 using Xunit;
 using Zalo.Net.Contracts;
 using Nx.Satellites.Runtime;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Backfill;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests;
 
@@ -117,7 +120,7 @@ public sealed class ZaloLogExceptionTests : IDisposable
         _ = _accounts.GetChannelAccountAsync(_organization, _account, Arg.Any<CancellationToken>()).ThrowsAsync(Sensitive());
         _ = _commands.UpdateConnectorCommandAsync(_organization, command.Id, Arg.Any<ConnectorCommandState>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new TimeoutException($"{Phone} {UserId} {Text}"));
-        ZaloCommandProcessor processor = this.NewProcessor(Substitute.For<IZaloRuntimeController>(), Substitute.For<IZaloSessionProvider>());
+        ConnectorCommandPump processor = this.NewProcessor(Substitute.For<IZaloRuntimeController>(), Substitute.For<IZaloSessionProvider>());
 
         await processor.ProcessOrganizationAsync(_organization, CancellationToken.None).ConfigureAwait(true);
         await processor.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
@@ -195,10 +198,10 @@ public sealed class ZaloLogExceptionTests : IDisposable
     private ZaloRuntimeServices NewServices()
         => new(_accounts, _protector, _factory, _api, new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()), _time, _logger);
 
-    private ZaloCommandProcessor NewProcessor(IZaloRuntimeController runtimes, IZaloSessionProvider sessions)
+    private ConnectorCommandPump NewProcessor(IZaloRuntimeController runtimes, IZaloSessionProvider sessions)
     {
         ZaloHistoryCommandHandler history = new(_commands, _api, null, new ZaloInboundMapper(_inboundEvents, NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
-        return new ZaloCommandProcessor(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _protector, runtimes, _time, _logger, history, sessions);
+        return TestCommands.Pump(_accounts, _commands, Substitute.For<IChannelMessageStateStore>(), _factory, _api, _protector, runtimes, _time, _logger, history, sessions);
     }
 
     private async Task RunRuntimeAsync()

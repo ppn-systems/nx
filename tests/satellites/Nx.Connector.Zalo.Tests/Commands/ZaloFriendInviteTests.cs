@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
@@ -25,10 +26,13 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
+using Nx.Satellites.Runtime.Commands;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 using Zalo.Net.Contracts.Exceptions;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Tests.Commands;
 
@@ -46,11 +50,12 @@ public sealed class ZaloFriendInviteTests : IDisposable
     private readonly IZaloSessionApi _api = Substitute.For<IZaloSessionApi>();
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 31, 9, 0, 0, TimeSpan.Zero));
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
-    private readonly ZaloFriendCommandHandler _handler;
+    private readonly ZaloFriendAnswerCommandHandler _handler;
+    private readonly ZaloFriendTurns _turns = new();
 
     public ZaloFriendInviteTests()
     {
-        _handler = new ZaloFriendCommandHandler(_friends, _commands, _api, _sessions, _time, NullLogger.Instance, invites: _invites);
+        _handler = new ZaloFriendAnswerCommandHandler(_friends, _invites, _api, _sessions, _turns, new ZaloCommandResultWriter(_commands, NullLogger.Instance), _time, NullLogger.Instance);
         _ = _sessions.GetSession(_account).Returns(TestData.Session(TestData.Material()));
         _ = _invites.MarkStartedAsync(_organization, Arg.Any<Guid>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
             .Returns(ChannelFriendAnswerStart.Marked);
@@ -151,7 +156,62 @@ public sealed class ZaloFriendInviteTests : IDisposable
 
         await _api.Received(accept ? 1 : 0).AcceptFriendRequestAsync(Arg.Any<ZaloSession>(), Person, Arg.Any<CancellationToken>());
         await _api.Received(accept ? 0 : 1).RejectFriendRequestAsync(Arg.Any<ZaloSession>(), Person, Arg.Any<CancellationToken>());
+        await _api.DidNotReceive().UndoFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         await this.Recorded(command, ChannelFriendAnswerOutcome.Succeeded, null);
+    }
+
+    [Fact]
+    public async Task ClaimedAcceptAndDecline_NeverReachTheCallThatTakesARequestBack()
+    {
+        ConnectorCommandRecord accept = this.Command(accept: true);
+        ConnectorCommandRecord decline = this.Command(accept: false);
+        _ = _commands.ClaimConnectorCommandsAsync(_organization, ChannelKind.ZaloPersonal, Arg.Any<int>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>())
+            .Returns(new ConnectorCommandClaim([accept, decline], 0));
+        ZaloHistoryCommandHandler history = new(
+            _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), false, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
+        ConnectorCommandPump pump = TestCommands.Pump(
+            Substitute.For<IChannelAccountStore>(), _commands, Substitute.For<IChannelMessageStateStore>(), Substitute.For<IZaloClientFactory>(), _api, _protector, Substitute.For<IZaloRuntimeController>(), _time, NullLogger.Instance, history, _sessions, friends: _friends, invites: _invites);
+
+        await pump.ProcessOrganizationAsync(_organization, CancellationToken.None);
+        await pump.WhenIdleAsync();
+
+        await _api.Received(1).AcceptFriendRequestAsync(Arg.Any<ZaloSession>(), Person, Arg.Any<CancellationToken>());
+        await _api.Received(1).RejectFriendRequestAsync(Arg.Any<ZaloSession>(), Person, Arg.Any<CancellationToken>());
+        Assert.Equal(2, _api.ReceivedCalls().Count());
+    }
+
+    [Fact]
+    public async Task ABlockFoundByARequest_ThatIsNotOnRecord_PausesTheAnswersOfThatAccount()
+    {
+        Guid sendId = Guid.CreateVersion7();
+        ConnectorCommandRecord send = this.Command(accept: true) with
+        {
+            Id = sendId,
+            Kind = ConnectorCommandKind.SendFriendRequest,
+        };
+        _ = _friends.GetAsync(_organization, sendId, Arg.Any<CancellationToken>()).Returns(new ChannelFriendRequestRecord
+        {
+            OrganizationId = _organization,
+            Id = sendId,
+            ChannelAccountId = _account,
+            Kind = ChannelFriendRequestKind.Send,
+            Status = ChannelFriendRequestStatus.Pending,
+            RequestedByMemberId = send.RequestedByMemberId,
+            CreatedAt = _time.GetUtcNow(),
+            UpdatedAt = _time.GetUtcNow(),
+        });
+        _ = _api.SendFriendRequestAsync(Arg.Any<ZaloSession>(), Person, Arg.Any<string?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new ZaloApiException("HTTP 429 Too Many Requests", null));
+        // The substitute store answers false: the block is on record nowhere but in the shared turns.
+        ZaloFriendRequestCommandHandler requests = new(
+            _friends, _api, _sessions, _turns, new ZaloCommandResultWriter(_commands, NullLogger.Instance), _time, NullLogger.Instance);
+        await requests.SendAsync(send, CancellationToken.None);
+        ConnectorCommandRecord accept = this.Command(accept: true);
+
+        await _handler.AcceptAsync(accept, CancellationToken.None);
+
+        await _api.DidNotReceive().AcceptFriendRequestAsync(Arg.Any<ZaloSession>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        await this.Recorded(accept, ChannelFriendAnswerOutcome.NotCalled, "account_paused");
     }
 
     [Fact]

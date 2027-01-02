@@ -31,6 +31,9 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Friends;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Markers;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 
@@ -61,7 +64,7 @@ public sealed class ZaloShutdownTests : IDisposable
     private readonly IZaloClientFactory _clients = Substitute.For<IZaloClientFactory>();
     private readonly List<CancellationToken> _writeTokens = [];
     private readonly IZaloRuntimeController _runtimes = Substitute.For<IZaloRuntimeController>();
-    private readonly ZaloCommandProcessor _processor;
+    private readonly ConnectorCommandPump _processor;
 
     public ZaloShutdownTests()
     {
@@ -469,11 +472,11 @@ public sealed class ZaloShutdownTests : IDisposable
             CreatedAt = _time.GetUtcNow().AddMinutes(minutes),
         };
 
-    private ZaloCommandProcessor Processor()
+    private ConnectorCommandPump Processor()
     {
         ZaloHistoryCommandHandler history = new(
             _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
-        return new ZaloCommandProcessor(
+        return TestCommands.Pump(
             _accounts, _commands, _states, _clients, _api, _protector, _runtimes, _time, NullLogger.Instance, history, _sessions, friends: _friends);
     }
 

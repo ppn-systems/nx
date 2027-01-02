@@ -216,13 +216,13 @@ internal sealed class MessengerInboundMediaProcessor
 /// </summary>
 internal sealed class MessengerMediaPump : IMessengerMediaSignal
 {
-    private readonly AccountPassPump<OrganizationId> _pump;
+    private readonly AccountPassPump _pump;
 
     public MessengerMediaPump(MessengerInboundMediaProcessor processor, ILogger logger)
     {
         ArgumentNullException.ThrowIfNull(processor);
         ArgumentNullException.ThrowIfNull(logger);
-        _pump = new AccountPassPump<OrganizationId>(
+        _pump = new AccountPassPump(
             processor.ProcessAccountAsync,
             (accountId, ex) => logger.MediaPassFailed(accountId, ex.GetType().Name));
     }

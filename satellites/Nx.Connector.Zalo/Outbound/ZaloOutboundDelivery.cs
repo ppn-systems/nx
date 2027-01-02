@@ -12,6 +12,7 @@ using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Identifiers;
 using Nx.Satellites.Media;
 using Nx.Satellites.Runtime.Outbound;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Outbound;
 

@@ -12,7 +12,6 @@ using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Zalo.Media;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.Connector.Zalo.Runtime;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
@@ -27,6 +26,7 @@ using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Tests.Inbound;
 

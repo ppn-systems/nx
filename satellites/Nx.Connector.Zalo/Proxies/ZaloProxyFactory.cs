@@ -11,7 +11,7 @@ using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
 
-namespace Nx.Connector.Zalo.Runtime;
+namespace Nx.Connector.Zalo.Proxies;
 
 /// <summary>Turns a stored egress proxy into the object the provider calls go through, or says why it cannot.</summary>
 internal sealed class ZaloProxyFactory

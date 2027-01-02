@@ -25,6 +25,12 @@ public sealed class EnvironmentReader
         _fail = fail;
     }
 
+    /// <summary>The caller's own exception for a rule the reader does not check.</summary>
+    public Exception Failure(string message) => _fail(message);
+
+    /// <summary>Returns the non-empty value of <paramref name="name"/>, or <see langword="null"/>.</summary>
+    public string? Optional(string name) => _lookup(name) is { Length: > 0 } value ? value : null;
+
     /// <summary>Returns the non-empty value of <paramref name="name"/> or throws.</summary>
     public string Require(string name)
         => _lookup(name) is { Length: > 0 } value

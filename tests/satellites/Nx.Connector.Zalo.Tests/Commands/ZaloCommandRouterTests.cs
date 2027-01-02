@@ -26,12 +26,14 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbound;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Commands;
 
 [Collection(PostgresTestGroup.Name)]
 [Trait("Category", "Integration")]
-public sealed class ZaloCommandProcessorTests : IDisposable
+public sealed class ZaloCommandRouterTests : IDisposable
 {
     private readonly PostgresFixture _db;
     private readonly SessionMaterialProtector _protector = new(TestData.NewKey());
@@ -42,16 +44,16 @@ public sealed class ZaloCommandProcessorTests : IDisposable
 
     // The one clock of the processor and of the QR sessions it is given.
     private readonly FakeTimeProvider _time = new();
-    private readonly ZaloCommandProcessor _processor;
+    private readonly ConnectorCommandPump _processor;
 
-    public ZaloCommandProcessorTests(PostgresFixture db)
+    public ZaloCommandRouterTests(PostgresFixture db)
     {
         ArgumentNullException.ThrowIfNull(db);
         _db = db;
         IZaloClientFactory factory = Substitute.For<IZaloClientFactory>();
         _ = factory.Create(Arg.Any<IWebProxy?>()).Returns(_client);
         _ = _runtimes.StartAsync(Arg.Any<OrganizationId>(), Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(true);
-        _processor = new ZaloCommandProcessor(db.Accounts, db.Commands, Substitute.For<IChannelMessageStateStore>(), factory, _api, _protector, _runtimes, _time, NullLogger.Instance, NoHistory(db.Commands), audit: _audit);
+        _processor = TestCommands.Pump(db.Accounts, db.Commands, Substitute.For<IChannelMessageStateStore>(), factory, _api, _protector, _runtimes, _time, NullLogger.Instance, NoHistory(db.Commands), audit: _audit);
     }
 
     private static ZaloHistoryCommandHandler NoHistory(IConnectorCommandStore commands)
@@ -70,7 +72,7 @@ public sealed class ZaloCommandProcessorTests : IDisposable
         IConnectorCommandStore store = Substitute.For<IConnectorCommandStore>();
         _ = store.ClaimConnectorCommandsAsync(organization, ChannelKind.ZaloPersonal, 10, TimeSpan.FromSeconds(60), Arg.Any<CancellationToken>())
             .Returns(new ConnectorCommandClaim([], 2));
-        ZaloCommandProcessor processor = new(
+        ConnectorCommandPump processor = TestCommands.Pump(
             _db.Accounts, store, Substitute.For<IChannelMessageStateStore>(), Substitute.For<IZaloClientFactory>(), _api, _protector, _runtimes, _time, NullLogger.Instance, NoHistory(store), audit: _audit);
 
         await processor.ProcessOrganizationAsync(organization, CancellationToken.None).ConfigureAwait(true);

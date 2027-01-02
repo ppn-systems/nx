@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Nx.Domain.Identifiers;
+using Nx.Satellites.TestDoubles;
 using Xunit;
 
 namespace Nx.Satellites.Runtime.Tests;
@@ -12,6 +14,7 @@ namespace Nx.Satellites.Runtime.Tests;
 public sealed class AccountPassPumpTests
 {
     private static readonly TimeSpan s_wait = TimeSpan.FromSeconds(10);
+    private static readonly OrganizationId s_organization = OrganizationId.NewVersion7();
 
     [Fact]
     public async Task Signal_Burst_RunsOnePassAtATimeAndOneFollowUp()
@@ -21,7 +24,7 @@ public sealed class AccountPassPumpTests
         int passes = 0;
         int concurrent = 0;
         int maxConcurrent = 0;
-        AccountPassPump<int> pump = new(
+        AccountPassPump pump = new(
             async (_, _, _) =>
             {
                 int now = Interlocked.Increment(ref concurrent);
@@ -37,11 +40,11 @@ public sealed class AccountPassPumpTests
             static (_, _) => { });
         Guid account = Guid.CreateVersion7();
 
-        pump.Signal(1, account, CancellationToken.None);
+        pump.Signal(s_organization, account, CancellationToken.None);
         await entered.Task.WaitAsync(s_wait).ConfigureAwait(true);
         for (int i = 0; i < 50; i++)
         {
-            pump.Signal(1, account, CancellationToken.None);
+            pump.Signal(s_organization, account, CancellationToken.None);
         }
 
         release.SetResult();
@@ -56,14 +59,14 @@ public sealed class AccountPassPumpTests
     {
         List<(Guid Account, Exception Error)> faults = [];
         int passes = 0;
-        AccountPassPump<int> pump = new(
+        AccountPassPump pump = new(
             (_, _, _) => Interlocked.Increment(ref passes) == 1 ? throw new InvalidOperationException("boom") : Task.CompletedTask,
             (account, ex) => faults.Add((account, ex)));
         Guid id = Guid.CreateVersion7();
 
-        pump.Signal(1, id, CancellationToken.None);
+        pump.Signal(s_organization, id, CancellationToken.None);
         await pump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
-        pump.Signal(1, id, CancellationToken.None);
+        pump.Signal(s_organization, id, CancellationToken.None);
         await pump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
 
         (Guid account, Exception error) = Assert.Single(faults);
@@ -78,7 +81,7 @@ public sealed class AccountPassPumpTests
         using CancellationTokenSource shutdown = new();
         TaskCompletionSource entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         int faults = 0;
-        AccountPassPump<int> pump = new(
+        AccountPassPump pump = new(
             async (_, _, ct) =>
             {
                 entered.SetResult();
@@ -86,7 +89,7 @@ public sealed class AccountPassPumpTests
             },
             (_, _) => Interlocked.Increment(ref faults));
 
-        pump.Signal(1, Guid.CreateVersion7(), shutdown.Token);
+        pump.Signal(s_organization, Guid.CreateVersion7(), shutdown.Token);
         await entered.Task.WaitAsync(s_wait).ConfigureAwait(true);
         await shutdown.CancelAsync().ConfigureAwait(true);
         await pump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
@@ -95,12 +98,25 @@ public sealed class AccountPassPumpTests
     }
 
     [Fact]
+    public async Task Outbound_PassThrows_LogsTheAccountAndTheErrorTypeOnly()
+    {
+        CapturingLogger logger = new();
+        AccountPassPump pump = AccountPassPump.Outbound(static (_, _, _) => throw new InvalidOperationException("provider text"), logger);
+        Guid account = Guid.CreateVersion7();
+
+        pump.Signal(s_organization, account, CancellationToken.None);
+        await pump.WhenIdleAsync().WaitAsync(s_wait).ConfigureAwait(true);
+
+        Assert.Equal($"Outbound delivery pass for account {account} failed (InvalidOperationException); later signals still run.", Assert.Single(logger.Lines));
+    }
+
+    [Fact]
     public async Task WhenIdleAsync_CompletesAfterLastPass()
     {
         TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        AccountPassPump<int> pump = new((_, _, _) => release.Task, static (_, _) => { });
+        AccountPassPump pump = new((_, _, _) => release.Task, static (_, _) => { });
 
-        pump.Signal(1, Guid.CreateVersion7(), CancellationToken.None);
+        pump.Signal(s_organization, Guid.CreateVersion7(), CancellationToken.None);
         Task idle = pump.WhenIdleAsync();
         Assert.False(idle.IsCompleted);
 
