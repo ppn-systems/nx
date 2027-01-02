@@ -190,6 +190,36 @@ public sealed class AvailabilityScreenTests
         Assert.Equal(0, f.Screen.ReadyOnlineCount);
     }
 
+    // Each pair of reasons a person can have at once. Away and locked cannot both be set, and nobody on no list can be full.
+    [Theory]
+    [InlineData(AgentAvailability.Locked, false, true, false, true, DutyState.Inactive)]
+    [InlineData(AgentAvailability.Away, false, true, false, true, DutyState.Inactive)]
+    [InlineData(AgentAvailability.Available, false, false, false, true, DutyState.Inactive)]
+    [InlineData(AgentAvailability.Available, false, true, true, true, DutyState.Inactive)]
+    [InlineData(AgentAvailability.Available, false, true, false, false, DutyState.Inactive)]
+    [InlineData(AgentAvailability.Locked, true, false, false, true, DutyState.Locked)]
+    [InlineData(AgentAvailability.Locked, true, true, true, true, DutyState.Locked)]
+    [InlineData(AgentAvailability.Locked, true, true, false, false, DutyState.Locked)]
+    [InlineData(AgentAvailability.Away, true, false, false, true, DutyState.Away)]
+    [InlineData(AgentAvailability.Away, true, true, true, true, DutyState.Away)]
+    [InlineData(AgentAvailability.Away, true, true, false, false, DutyState.Away)]
+    [InlineData(AgentAvailability.Available, true, false, false, false, DutyState.OnNoList)]
+    [InlineData(AgentAvailability.Available, true, false, true, true, DutyState.Full)]
+    public async Task OfTwoReasons_TheRowShowsTheOneThatDecides(
+        AgentAvailability set, bool active, bool online, bool full, bool onList, DutyState expected)
+    {
+        Fixture f = new();
+        f.Agents.Clear();
+        f.Agents.Add(new(s_an, set, online, full ? 5 : 0));
+        f.PoolIs(s_list, OnlinePolicy.IgnoreOnline, 5, onList ? s_an : s_binh);
+        IReadOnlyList<AdminMemberSnapshot> all = [Admin(s_an, "Đặng An", active ? MemberStatus.Active : MemberStatus.Disabled)];
+        _ = f.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, all)));
+
+        await f.Screen.LoadAsync();
+
+        Assert.Equal(expected, AvailabilityScreen.StateOf(Row(f, s_an)));
+    }
+
     [Fact]
     public async Task Load_MemberNoLongerActive_DoesNotCountAndCannotBeChanged()
     {
