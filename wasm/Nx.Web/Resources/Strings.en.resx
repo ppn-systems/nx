@@ -2307,6 +2307,10 @@
   <data name="Audit_Detail_sizeBytes" xml:space="preserve"><value>Size (bytes)</value></data>
   <data name="Audit_Name_108" xml:space="preserve"><value>Viewed the file library figures</value></data>
   <data name="Audit_Sentence_108" xml:space="preserve"><value>viewed the figures of the file library</value></data>
+  <data name="Audit_Name_109" xml:space="preserve"><value>Warning accepted before a channel account sign-in</value></data>
+  <data name="Audit_Sentence_109" xml:space="preserve"><value>accepted the warning before a sign-in of a channel account</value></data>
+  <data name="Audit_Detail_channelKind" xml:space="preserve"><value>Channel</value></data>
+  <data name="Audit_Detail_warningVersion" xml:space="preserve"><value>Warning version</value></data>
   <data name="Audit_Detail_sort" xml:space="preserve"><value>Order</value></data>
   <data name="Audit_Detail_placeKind" xml:space="preserve"><value>Kind of place</value></data>
   <data name="Audit_Detail_mediaKind" xml:space="preserve"><value>Kind of file filtered</value></data>

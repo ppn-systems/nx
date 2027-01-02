@@ -21,8 +21,18 @@ public sealed partial class MessageActionsBar : StackPanel
     {
         this.InitializeComponent();
         Flyout menu = (Flyout)MoreButton.Flyout!;
+        // The list is made for an open menu only, never for a row that scrolls by.
+        menu.Opening += (_, _) => this.ShowMenuActions(this.DataContext as MessageEntryViewModel);
+        this.DataContextChanged += (_, _) =>
+        {
+            if (menu.IsOpen)
+            {
+                this.ShowMenuActions(this.DataContext as MessageEntryViewModel);
+            }
+        };
         menu.Closed += (_, _) =>
         {
+            this.ShowMenuActions(null);
             TouchActions.IsVisible = false;
             MenuCard.Classes.Set("touch", false);
         };
@@ -34,6 +44,9 @@ public sealed partial class MessageActionsBar : StackPanel
             RoutingStrategies.Bubble,
             handledEventsToo: true);
     }
+
+    private void ShowMenuActions(MessageEntryViewModel? row)
+        => MessageMenuItemView.Show(MenuActions, MenuTakeAway, row, onPhone: false);
 
     /// <inheritdoc />
     protected override Type StyleKeyOverride => typeof(StackPanel);

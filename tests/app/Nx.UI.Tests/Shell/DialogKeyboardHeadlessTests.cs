@@ -305,7 +305,7 @@ public sealed class DialogKeyboardHeadlessTests
 
                 ICommand[] actual =
                 [
-                    .. root.GetLogicalDescendants().Prepend(root).OfType<Control>()
+                    .. Tree.Below(root).Prepend(root)
                         .Select(DialogBehavior.GetConfirm).OfType<ICommand>(),
                 ];
                 ICommand?[] expected = [.. dialog.Confirms.Select(confirm => confirm(scene))];
@@ -325,7 +325,7 @@ public sealed class DialogKeyboardHeadlessTests
             scene.Pump();
             Control[] scrims =
             [
-                .. scene.View.GetLogicalDescendants().OfType<Border>()
+                .. Tree.Below(scene.View).OfType<Border>()
                     .Where(border => ReferenceEquals(border.Background, scrim) && border.IsHitTestVisible),
             ];
 
@@ -1019,7 +1019,7 @@ public sealed class DialogKeyboardHeadlessTests
 
         public void Pump() => HeadlessPump.Run(4);
 
-        public Control[] Roots() => [.. view.GetLogicalDescendants().OfType<Control>().Where(DialogBehavior.GetIsDialog)];
+        public Control[] Roots() => [.. Tree.Below(view).Where(DialogBehavior.GetIsDialog)];
 
         public Control[] OpenRoots() => [.. this.Roots().Where(static root => TopLevel.GetTopLevel(root) is not null && root.IsEffectivelyVisible)];
 

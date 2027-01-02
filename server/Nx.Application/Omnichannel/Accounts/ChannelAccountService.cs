@@ -11,10 +11,13 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Application.Identity;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
+using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
@@ -116,9 +119,10 @@ public sealed class ChannelAccountService : IChannelAccountService
             proxyId = Guid.Empty;
         }
 
-        // The wire packet carries no acknowledgement field, so the server records "an admin started a login
-        // after the client showed warning version N" on the command row.
-        ConnectorCommandRecord command = await _commands.CreateConnectorCommandAsync(
+        // The wire packet carries no acknowledgement field: a start of a login is the acceptance of the warning the
+        // client showed. The connector writes its result over the command, so the audit log keeps who, when and which version.
+        DateTimeOffset now = _time.GetUtcNow();
+        ConnectorCommandRecord command = await _commands.CreateAuditedConnectorCommandAsync(
             new ConnectorCommandRecord
             {
                 OrganizationId = context.OrganizationId,
@@ -131,12 +135,27 @@ public sealed class ChannelAccountService : IChannelAccountService
                 PayloadJson = JsonSerializer.Serialize(
                     new BeginLoginRequest(QrLoginWarningVersion, proxyId == Guid.Empty ? null : proxyId),
                     ConnectorCommandJsonContext.Default.BeginLoginRequest),
-                ExpiresAt = _time.GetUtcNow().Add(s_qrLoginLifetime),
+                ExpiresAt = now.Add(s_qrLoginLifetime),
             },
+            WarningAccepted(context, kind, channelAccountId, now),
             ct).ConfigureAwait(false);
 
         _logger.QrLoginRequested(context.OrganizationId.Value, context.MemberId.Value, command.Id, QrLoginWarningVersion);
         return new StartQrLoginResult(OpStatus.Ok, command.Id);
+    }
+
+    // Numbers and ids only: no name, no phone number, no text.
+    private static AuditLogEntry WarningAccepted(RequestContext context, ChannelKind kind, Guid channelAccountId, DateTimeOffset now)
+    {
+        Guid? account = channelAccountId == Guid.Empty ? null : channelAccountId;
+        return AuditLogEntry.Create(
+            context.OrganizationId,
+            context.MemberId,
+            AuditAction.ChannelAccountWarningAccepted,
+            now,
+            detailJson: AuditDetail.ChannelAccountWarning(kind, QrLoginWarningVersion, account),
+            targetKind: account is null ? AuditTargetKind.None : AuditTargetKind.ChannelAccount,
+            targetId: account);
     }
 
     private static bool IsQrLinked(ChannelKind kind)
