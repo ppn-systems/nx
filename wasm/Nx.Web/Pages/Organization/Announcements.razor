@@ -101,8 +101,8 @@
                     </div>
                     <div class="field">
                         <label class="field__label" for="announcement-body">@L["Announcements_Field_Body"]</label>
-                        <FieldError For="announcement-body" Error="@FieldFault("announcement-body")">
-                            <textarea id="announcement-body" rows="6" maxlength="@AnnouncementsScreen.MaxBodyLength" aria-describedby="announcement-body-help" @bind="draft.Body" @bind:event="oninput" @attributes="context"></textarea>
+                        <FieldError For="announcement-body" HelpId="announcement-body-help" Error="@FieldFault("announcement-body")">
+                            <textarea id="announcement-body" rows="6" maxlength="@AnnouncementsScreen.MaxBodyLength" @bind="draft.Body" @bind:event="oninput" @attributes="context"></textarea>
                         </FieldError>
                         <p id="announcement-body-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_Body_Help"].Value, AnnouncementsScreen.MaxBodyLength)</p>
                     </div>
@@ -136,8 +136,8 @@
                     {
                         <div class="field">
                             <label class="field__label" for="announcement-end">@L["Announcements_Field_End"]</label>
-                            <FieldError For="announcement-end" Error="@FieldFault("announcement-end")">
-                                <input id="announcement-end" type="datetime-local" aria-describedby="announcement-end-help" value="@draft.EndText" @onchange="e => draft.EndText = e.Value?.ToString() ?? string.Empty" @attributes="context" />
+                            <FieldError For="announcement-end" HelpId="announcement-end-help" Error="@FieldFault("announcement-end")">
+                                <input id="announcement-end" type="datetime-local" value="@draft.EndText" @onchange="e => draft.EndText = e.Value?.ToString() ?? string.Empty" @attributes="context" />
                             </FieldError>
                             <p id="announcement-end-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["Announcements_End_Help"].Value, AnnouncementsScreen.MaxDurationDays)</p>
                         </div>

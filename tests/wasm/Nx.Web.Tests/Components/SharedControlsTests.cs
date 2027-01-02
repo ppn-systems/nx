@@ -55,6 +55,25 @@ public sealed class SharedControlsTests : IAsyncDisposable
     }
 
     [Theory]
+    [InlineData(null, "help", null, "help")]
+    [InlineData("wrong", "help", "true", "name-error help")]
+    [InlineData("wrong", null, "true", "name-error")]
+    public async Task AnError_NeverTakesTheHelpOfItsFieldAway(string? error, string? help, string? invalid, string described)
+    {
+        IReadOnlyDictionary<string, object>? given = null;
+        using DomRenderer page = await this.ShowAsync<FieldError>(new()
+        {
+            [nameof(FieldError.For)] = "name",
+            [nameof(FieldError.Error)] = error,
+            [nameof(FieldError.HelpId)] = help,
+            [nameof(FieldError.ChildContent)] = (RenderFragment<IReadOnlyDictionary<string, object>>)(attributes => _ => given = attributes),
+        }).ConfigureAwait(true);
+
+        Assert.Equal(invalid, given!.GetValueOrDefault("aria-invalid"));
+        Assert.Equal(described, given!["aria-describedby"]);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AnEmptyList_OffersToClearOnlyWhenSomethingWasFiltered(bool filtered)

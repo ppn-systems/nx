@@ -28,10 +28,10 @@
                             <p class="steps__title">@L[texts.StepPage]</p>
                             <div class="@Marked(AccessTokenConnectField.ExternalId)">
                                 <label class="field__label" for="access-token-external-id">@L[texts.ExternalId]</label>
-                                <FieldError For="access-token-external-id" Error="@ErrorOf(AccessTokenConnectField.ExternalId)" Context="wrong">
+                                <FieldError For="access-token-external-id" HelpId="access-token-external-id-help" Error="@ErrorOf(AccessTokenConnectField.ExternalId)" Context="wrong">
                                     <input id="access-token-external-id" type="text" @attributes="wrong" inputmode="@(Flow.IdFormat == ExternalAccountIdFormat.Digits ? "numeric" : "text")" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxExternalIdLength" value="@_externalId" @onchange="OnExternalId" />
                                 </FieldError>
-                                <p class="field__help">@L[texts.ExternalIdHelp]</p>
+                                <p id="access-token-external-id-help" class="field__help">@L[texts.ExternalIdHelp]</p>
                             </div>
                             @NameField(texts)
                         </li>
@@ -40,10 +40,10 @@
                         <p class="steps__title">@L[texts.StepCode]</p>
                         <div class="@Marked(AccessTokenConnectField.Token)">
                             <label class="field__label" for="access-token-value">@L[texts.Token]</label>
-                            <FieldError For="access-token-value" Error="@ErrorOf(AccessTokenConnectField.Token)" Context="wrong">
+                            <FieldError For="access-token-value" HelpId="access-token-value-help" Error="@ErrorOf(AccessTokenConnectField.Token)" Context="wrong">
                                 <input id="access-token-value" type="password" @attributes="wrong" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="@AccessTokenConnectFlow.MaxTokenLength" value="@_token" @onchange="OnToken" @oninput="OnToken" />
                             </FieldError>
-                            <p class="field__help">@L[texts.TokenHelp]</p>
+                            <p id="access-token-value-help" class="field__help">@L[texts.TokenHelp]</p>
                         </div>
                         @if (!adding)
                         {
@@ -81,10 +81,10 @@
     // Optional on an update: a name typed there renames the account.
     private RenderFragment NameField(AccessTokenTextKeys texts) => @<div class="@Marked(AccessTokenConnectField.DisplayName)">
         <label class="field__label" for="access-token-name">@L[texts.Name]</label>
-        <FieldError For="access-token-name" Error="@ErrorOf(AccessTokenConnectField.DisplayName)" Context="wrong">
+        <FieldError For="access-token-name" HelpId="access-token-name-help" Error="@ErrorOf(AccessTokenConnectField.DisplayName)" Context="wrong">
             <input id="access-token-name" type="text" @attributes="wrong" autocomplete="off" maxlength="@AccessTokenConnectFlow.MaxNameLength" value="@_name" @onchange="OnName" />
         </FieldError>
-        <p class="field__help">@L[texts.NameHelp]</p>
+        <p id="access-token-name-help" class="field__help">@L[texts.NameHelp]</p>
     </div>;
 
     private string Marked(AccessTokenConnectField field) => ErrorOf(field) is null ? "field" : "field field--invalid";
