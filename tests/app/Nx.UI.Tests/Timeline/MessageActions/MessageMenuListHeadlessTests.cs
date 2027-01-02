@@ -26,6 +26,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
@@ -185,112 +186,86 @@ public sealed class MessageMenuListHeadlessTests
         }, width: 390).ConfigureAwait(true);
     }
 
-    [Theory]
-    [InlineData("another")]
-    [InlineData("none")]
-    [InlineData("recalled")]
-    public async Task AnOpenMenu_ClosesWhenItsRowShowsAnotherMessageOrNone_AndRunsNothing(string then)
-    {
-        ChatMessageItem[] messages = [Message(1, mine: true), Message(2, mine: true)];
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
-
-        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(messages, compact: false, session: session), host =>
-        {
-            PhoneRoom.AddTheme(host.Window);
-            (MessageActionsBar bar, Flyout flyout, MessageEntryViewModel[] rows) = OpenMenuOnTheFirst(host);
-            Control menu = (Control)flyout.Content!;
-            Assert.Equal(All, string.Join(' ', Lines(menu).Select(static l => l.Said)));
-
-            // A row control that is reused is given another message or none; a message taken back is the same one.
-            bar.DataContext = then switch
-            {
-                "another" => rows[1],
-                "none" => null,
-                _ => new MessageEntryViewModel(
-                    rows[0].Model with { Message = rows[0].Message with { IsRecalled = true } }, null, Substitute.For<IMessageRowActions>()),
-            };
-            host.Pump();
-
-            Assert.False(flyout.IsOpen);
-            Assert.Empty(menu.GetLogicalDescendants().OfType<MessageMenuItemView>());
-            Assert.False(host.Workspace.MessageTimeline.MessageActions.IsRecallOpen);
-            _ = session.DidNotReceiveWithAnyArgs().HideMessageForMeAsync(default, default);
-            _ = session.DidNotReceiveWithAnyArgs().RecallMessageAsync(default, default);
-            return Task.CompletedTask;
-        }, width: 1280).ConfigureAwait(true);
-    }
-
     [Fact]
-    public async Task AnOpenMenu_StaysForANewViewModelOfItsMessage_AndKeepsTheFocus()
+    public async Task AnOpenMenuBesideABubble_FollowsTheRowItIsGiven()
     {
-        ChatMessageItem message = Message(1, mine: true);
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        ChatMessageItem[] messages = [Message(1, mine: false), Message(2, mine: true)];
 
-        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync([message], compact: false, session: session), host =>
+        await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(messages, compact: false), host =>
         {
             PhoneRoom.AddTheme(host.Window);
-            (MessageActionsBar bar, Flyout flyout, MessageEntryViewModel[] rows) = OpenMenuOnTheFirst(host);
-            Control menu = (Control)flyout.Content!;
-            Button pin = menu.GetVisualDescendants().OfType<MessageMenuItemView>().Single(static b => b.Name == "PinMessageButton");
-            Assert.True(pin.Focus(NavigationMethod.Tab));
-            string before = ((MessageMenuAction)pin.DataContext!).Label;
-
-            session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message with { IsPinned = true, ModSeq = 9 });
             host.Pump();
-            MessageEntryViewModel pinned = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
-            Assert.NotSame(rows[0], pinned);
-            bar.DataContext = pinned;
+            MessageEntryViewModel[] rows = [.. host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
+            MessageActionsBar bar = new() { DataContext = rows[0] };
+            host.Window.Content = null;
+            host.Window.Content = new Panel { Children = { host.View, bar } };
+            host.Pump();
+            Assert.True(bar.ShowBubbleMenu(bar, byFinger: false));
+            host.Pump();
+            Flyout flyout = (Flyout)bar.GetLogicalDescendants().OfType<Button>().Single(static b => b.Name == "MoreButton").Flyout!;
+            Control menu = (Control)flyout.Content!;
+            Assert.Equal("Copy Pin Star Details Delete!", string.Join(' ', Lines(menu).Select(static l => l.Said)));
+
+            // A row control that is reused is given another message.
+            bar.DataContext = rows[1];
             host.Pump();
 
             Assert.True(flyout.IsOpen);
-            Assert.True(pin.IsFocused);
-            Assert.NotEqual(before, ((MessageMenuAction)pin.DataContext!).Label);
             Assert.Equal(All, string.Join(' ', Lines(menu).Select(static l => l.Said)));
             flyout.Hide();
+            host.Pump();
+            Assert.Empty(menu.GetLogicalDescendants().OfType<MessageMenuItemView>());
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
     }
 
-    // The owner's case, in the list itself: messages arrive and the list moves while a menu or the picker is open.
+    // The list itself: the owner's case of messages that arrive under an open menu, and a row given another message at once.
     [Theory]
-    [InlineData("menu")]
-    [InlineData("picker")]
-    public async Task InTheList_ARowThatIsGivenBack_TakesItsOpenMenuWithIt(string opened)
+    [InlineData("menu", "arrive")]
+    [InlineData("menu", "replaced")]
+    [InlineData("picker", "arrive")]
+    [InlineData("picker", "replaced")]
+    public async Task InTheList_ARowThatShowsAnotherMessage_HasClosedItsMenu_AndRunsNothing(string opened, string how)
     {
         ChatMessageItem[] messages = [.. Enumerable.Range(1, 60).Select(static i => Message(i, mine: true))];
         IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
 
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(messages, compact: false, session: session), host =>
         {
-            PhoneRoom.AddTheme(host.Window);
-            host.Pump();
-            host.Workspace.MessageTimeline.ScrollToBottomCommand.Execute(null);
-            host.Pump();
-            Border row = host.View.GetVisualDescendants().OfType<Border>()
-                .Last(static b => b is OutgoingMessageRow && b.DataContext is MessageEntryViewModel && b.IsEffectivelyVisible);
-            object shown = row.DataContext!;
-            RowPointer.Over(host.Window, row);
-            host.Pump();
-            Control owner = opened == "menu"
-                ? row.GetVisualDescendants().OfType<MessageActionsBar>().Single()
-                : row.GetVisualDescendants().OfType<ReactionPickerControl>().Single();
-            Button trigger = owner.GetLogicalDescendants().OfType<Button>().Single(static b => b.Name is "MoreButton" or "TriggerButton");
-            trigger.Flyout!.ShowAt(trigger);
-            host.Pump();
-            Assert.True(((Flyout)trigger.Flyout!).IsOpen);
+            (Border row, Button trigger) = OpenOnTheLastRow(host, opened);
+            Flyout flyout = (Flyout)trigger.Flyout!;
+            MessageEntryViewModel shown = (MessageEntryViewModel)row.DataContext!;
+            MessageTimelineViewModel timeline = host.Workspace.MessageTimeline;
 
-            for (int i = 61; i <= 90; i++)
+            if (how == "replaced")
             {
-                session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(i, mine: false));
+                MessageEntryViewModel other = new(
+                    shown.Model with { Message = shown.Message with { MessageId = Guid.CreateVersion7() } },
+                    null,
+                    Substitute.For<IMessageRowActions>());
+                timeline.TimelineEntries[timeline.TimelineEntries.IndexOf(shown)] = other;
                 host.Pump();
-                host.Workspace.MessageTimeline.ScrollToBottomCommand.Execute(null);
-                host.Pump();
-                // Open on its own message, or not open.
-                Assert.True(!((Flyout)trigger.Flyout!).IsOpen || ReferenceEquals(shown, row.DataContext));
+                Assert.Same(other, row.DataContext);
+            }
+            else
+            {
+                for (int i = 61; i <= 90; i++)
+                {
+                    session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(i, mine: false));
+                    host.Pump();
+                    timeline.ScrollToBottomCommand.Execute(null);
+                    host.Pump();
+                    // Open on its own message, or not open.
+                    Assert.True(!flyout.IsOpen || ReferenceEquals(shown, row.DataContext));
+                }
+
+                Assert.NotSame(shown, row.DataContext);
             }
 
-            Assert.False(((Flyout)trigger.Flyout!).IsOpen);
+            Assert.False(flyout.IsOpen);
+            Assert.False(timeline.MessageActions.IsRecallOpen);
             _ = session.DidNotReceiveWithAnyArgs().HideMessageForMeAsync(default, default);
+            _ = session.DidNotReceiveWithAnyArgs().RecallMessageAsync(default, default);
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
     }
@@ -303,20 +278,19 @@ public sealed class MessageMenuListHeadlessTests
 
         await ConversationViewHost.RunAsync(() => PhoneRoom.OpenAsync(messages, compact: false, session: session), async host =>
         {
-            PhoneRoom.AddTheme(host.Window);
-            (MessageActionsBar bar, Flyout flyout, MessageEntryViewModel[] rows) = OpenMenuOnTheFirst(host);
-            Button recall = ((Control)flyout.Content!).GetVisualDescendants().OfType<MessageMenuItemView>()
+            (Border row, Button trigger) = OpenOnTheLastRow(host, "menu");
+            Guid chosen = ((MessageEntryViewModel)row.DataContext!).MessageId;
+            MessageMenuItemView recall = ((Control)((Flyout)trigger.Flyout!).Content!).GetVisualDescendants().OfType<MessageMenuItemView>()
                 .Single(static b => b.Name == "RecallMessageButton");
             recall.Command!.Execute(recall.CommandParameter);
             MessageActionsViewModel actions = host.Workspace.MessageTimeline.MessageActions;
             Assert.True(actions.IsRecallOpen);
 
-            bar.DataContext = rows[1];
             session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(3, mine: true));
             host.Pump();
             await actions.ConfirmRecallCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = session.Received(1).RecallMessageAsync(PhoneRoom.Room, rows[0].MessageId);
+            _ = session.Received(1).RecallMessageAsync(PhoneRoom.Room, chosen);
         }, width: 1280).ConfigureAwait(true);
     }
 
@@ -376,17 +350,26 @@ public sealed class MessageMenuListHeadlessTests
     private static string Said(MessageMenuAction[] menu)
         => string.Join(' ', menu.Select(static a => a.Kind + (a.IsDanger ? "!" : string.Empty)));
 
-    private static (MessageActionsBar Bar, Flyout Menu, MessageEntryViewModel[] Rows) OpenMenuOnTheFirst(ConversationViewHost host)
+    // Brings the buttons of the newest message under the pointer and opens its menu or its picker.
+    private static (Border Row, Button Trigger) OpenOnTheLastRow(ConversationViewHost host, string opened)
     {
+        PhoneRoom.AddTheme(host.Window);
         host.Pump();
-        MessageEntryViewModel[] rows = [.. host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>()];
-        MessageActionsBar bar = new() { DataContext = rows[0] };
-        host.Window.Content = null;
-        host.Window.Content = new Panel { Children = { host.View, bar } };
+        host.Workspace.MessageTimeline.ScrollToBottomCommand.Execute(null);
         host.Pump();
-        Assert.True(bar.ShowBubbleMenu(bar, byFinger: false));
+        Border row = host.View.GetVisualDescendants().OfType<Border>()
+            .Where(static b => b is OutgoingMessageRow && b.DataContext is MessageEntryViewModel && b.IsEffectivelyVisible)
+            .MaxBy(static b => ((MessageEntryViewModel)b.DataContext!).Message.RoomSeq)!;
+        RowPointer.Over(host.Window, row);
         host.Pump();
-        return (bar, (Flyout)bar.GetLogicalDescendants().OfType<Button>().Single(static b => b.Name == "MoreButton").Flyout!, rows);
+        Control owner = opened == "menu"
+            ? row.GetVisualDescendants().OfType<MessageActionsBar>().Single()
+            : row.GetVisualDescendants().OfType<ReactionPickerControl>().Single();
+        Button trigger = owner.GetLogicalDescendants().OfType<Button>().Single(static b => b.Name is "MoreButton" or "TriggerButton");
+        trigger.Flyout!.ShowAt(trigger);
+        host.Pump();
+        Assert.True(((Flyout)trigger.Flyout!).IsOpen);
+        return (row, trigger);
     }
 
     // One line as a person meets it: its name, its words, its picture and whether both are in the danger colour.

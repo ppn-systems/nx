@@ -21,29 +21,13 @@ public sealed partial class MessageActionsBar : StackPanel
     {
         this.InitializeComponent();
         Flyout menu = (Flyout)MoreButton.Flyout!;
-        // The menu belongs to the message it was opened on. The list is made for an open menu only, never for a row
-        // that scrolls by.
-        Guid openedOn = default;
-        menu.Opening += (_, _) =>
-        {
-            MessageEntryViewModel? row = this.DataContext as MessageEntryViewModel;
-            openedOn = row?.MessageId ?? default;
-            this.ShowMenuActions(row);
-        };
+        // The list is made for an open menu only, never for a row that scrolls by.
+        menu.Opening += (_, _) => this.ShowMenuActions(this.DataContext as MessageEntryViewModel);
         this.DataContextChanged += (_, _) =>
         {
-            if (!menu.IsOpen)
+            if (menu.IsOpen)
             {
-                return;
-            }
-
-            if (this.DataContext is MessageEntryViewModel { HasMessageActions: true } row && row.MessageId == openedOn)
-            {
-                this.ShowMenuActions(row);
-            }
-            else
-            {
-                menu.Hide();
+                this.ShowMenuActions(this.DataContext as MessageEntryViewModel);
             }
         };
         menu.Closed += (_, _) =>
