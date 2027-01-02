@@ -2,6 +2,14 @@
 
 .settings-logo { width: 96px; height: 96px; object-fit: contain; }
 
+/* The settings: one card, a row for each part, what it is about on the left and its fields on the right. */
+.settings-page { max-width: 1200px; }
+.settings-card { padding-block: var(--space-2); margin: 0; }
+.settings-card > .fold { margin: 0; padding-block: var(--space-4); }
+.settings-card > .fold + .fold { border-top: 1px solid var(--border-subtle); }
+.setting__words { margin: 0; color: var(--text-secondary); }
+.setting__fields { min-width: 0; max-width: 560px; }
+
 /* Settings of one page: what is not saved yet and its one button stay in view while the page scrolls. */
 .save-bar { position: sticky; bottom: var(--space-3); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--surface-1); box-shadow: var(--shadow-float); }
 .save-bar__text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
@@ -15,6 +23,17 @@ html:has(.save-bar) { scroll-padding-bottom: 12rem; }
 .steps__title { font-weight: 600; }
 
 .storage-sentence { margin: 0; font-size: var(--text-md); font-weight: 600; }
+/* One number is typed in a field that looks like it. */
+.storage-limit input { max-width: 200px; }
+.storage-limit > .btn { align-self: flex-start; }
+
+/* A badge of a word or two, and why under it. */
+.dsr-reason { display: block; }
+
+/* Announcements: compact cards in a column that is read. */
+.announcements { max-width: 960px; }
+.announcement { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; overflow-wrap: anywhere; }
+.announcement h3, .announcement p { margin: 0; }
 
 /* Roles: a permission with its words, and the comparison of roles. */
 .perm-group { margin-bottom: var(--space-3); }
@@ -63,6 +82,12 @@ table.grid tr.audit-day th { background: var(--surface-2); color: var(--text-pri
 
 @media (min-width: 900px) {
     table.compare tbody th { min-width: 260px; }
+    .settings-card > .fold { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: start; gap: var(--space-2) var(--space-6); }
+    .settings-card > .fold > .fold__head { grid-column: 1; grid-row: 1; align-self: start; }
+    .settings-card > .fold > .fold__body:not([hidden]) { display: contents; }
+    .settings-card > .fold:has(> .fold__body[hidden]) > .fold__head { grid-column: 1 / -1; }
+    .setting__words { grid-column: 1; grid-row: 2; }
+    .setting__fields { grid-column: 2; grid-row: 1 / span 2; }
 }
 
 @media (max-width: 899.98px) {

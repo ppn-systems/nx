@@ -11,19 +11,18 @@
 <Head Context="foldAll">
     <div class="page-header">
         <h1>@L["Nav_Storage"]</h1>
-        @if (foldAll is not null)
-        {
-            <div class="page-header__actions">@foldAll</div>
-        }
+        <div class="page-header__actions">
+            @foldAll
+            @if (Session.Can(AdminPermissions.FileLibraryRead))
+            {
+                <a id="storage-library" class="btn btn--primary" href="files?sort=biggest">@L["Storage_Library"]</a>
+            }
+        </div>
     </div>
 </Head>
 <ChildContent>
 
 <div class="stack">
-@if (Session.Can(AdminPermissions.FileLibraryRead))
-{
-    <p><a id="storage-library" href="files?sort=biggest">@L["Storage_Library"]</a></p>
-}
 @if (_screen.Usage is { } usage && _screen.Level is { } level)
 {
     @if (_screen.LoadErrorKey is not null)
@@ -55,18 +54,16 @@
         }
         <details id="storage-limit-more" class="more">
             <summary>@L["Storage_Limit_Set"]</summary>
-        <form id="storage-limit" class="stack stack--sm" @onsubmit="SaveAsync" @onsubmit:preventDefault>
-            <div class="field @(_screen.SaveErrorKey is not null ? "field--invalid" : null)">
+        <form id="storage-limit" class="stack stack--sm storage-limit" @onsubmit="SaveAsync" @onsubmit:preventDefault novalidate>
+            <div class="field">
                 <label class="field__label" for="storage-limit-input">@L["Storage_Limit_Label"]</label>
-                <input id="storage-limit-input" type="text" inputmode="decimal" autocomplete="off" @bind="_screen.LimitInput" @bind:event="oninput" disabled="@(_screen.IsBusy || !_screen.CanManage)" aria-describedby="storage-limit-help" />
+                <FieldError For="storage-limit-input" Error="@(_screen.SaveErrorKey is { } refused ? Text("Common_SaveFailed", L[refused].Value) : null)">
+                    <input id="storage-limit-input" type="text" inputmode="decimal" autocomplete="off" @bind="_screen.LimitInput" @bind:event="oninput" disabled="@(_screen.IsBusy || !_screen.CanManage)" aria-describedby="storage-limit-help" @attributes="context" />
+                </FieldError>
                 <p id="storage-limit-help" class="field__help">@L["Storage_Limit_Help"]</p>
                 @if (usage.CeilingBytes > 0)
                 {
                     <p id="storage-ceiling" class="field__help">@Text("Storage_Ceiling", ByteText.Format(usage.CeilingBytes))</p>
-                }
-                @if (_screen.SaveErrorKey is not null)
-                {
-                    <p class="error" role="alert">@Text("Common_SaveFailed", L[_screen.SaveErrorKey].Value)</p>
                 }
             </div>
             <button id="storage-limit-save" type="submit" class="btn btn--primary @(_screen.IsBusy ? "is-loading" : null)" aria-busy="@(_screen.IsBusy ? "true" : "false")" disabled="@(_screen.IsBusy || !_screen.CanManage)">@L["Storage_Limit_Save"]</button>

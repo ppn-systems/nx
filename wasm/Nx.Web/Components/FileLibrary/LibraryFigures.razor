@@ -4,78 +4,83 @@
 @using Nx.Socket.Storage
 @using Nx.Web.ViewModels.Text
 
-@* The head of the page. It loads on its own: a failure here leaves the list usable. *@
+@* The figures, in a panel at the side. They load on their own: a failure here leaves the list usable. *@
 
-<div id="files-figures" class="stack stack--sm">
-    @if (Screen.FiguresErrorKey is { } error)
-    {
-        <div id="files-figures-error" class="notice notice--warning" role="alert">
-            <span>@L["Files_Figures_Failed"] @L[error]</span>
-            <button type="button" class="btn btn--secondary btn--sm act-figures-retry" @onclick="() => Screen.LoadFiguresAsync()">@L["State_Retry"]</button>
+<div class="backdrop panel-side-ground">
+    <div class="dialog panel-side" role="dialog" aria-modal="true" aria-labelledby="files-figures-title">
+        <div class="dialog__header panel-side__header">
+            <h2 id="files-figures-title">@L["Files_Figures"]</h2>
+            <button id="files-figures-close" type="button" class="btn btn--secondary btn--sm btn--icon" data-dialog-cancel aria-label="@L["Common_Close"]" @onclick="OnClose">×</button>
         </div>
-    }
-    @if (Screen.Figures is { } figures)
-    {
-        <section class="card stack stack--sm" aria-labelledby="files-totals-title">
-            <h2 id="files-totals-title">@L["Files_Totals"]</h2>
-            <p id="files-total" class="storage-sentence">@Total(figures.Totals.Sum(t => t.Count), figures.Totals.Sum(t => t.SizeBytes))</p>
-            <dl class="facts files-totals">
-                @foreach (LibraryFileKind kind in s_kinds)
-                {
-                    <div><dt>@LibraryText.Kind(L, kind)</dt><dd>@Total(figures.Totals.Where(t => t.Kind == kind).Sum(t => t.Count), figures.Totals.Where(t => t.Kind == kind).Sum(t => t.SizeBytes))</dd></div>
-                }
-            </dl>
-            <p id="files-as-of" class="field__help">@Text("Files_AsOf", TimeText.Format(figures.AsOfUnixMs, TimeZoneInfo.Local))</p>
-        </section>
-        <Fold Kind="files.top" Title="@L["Files_Top"]" Id="files-top" FoldedAtFirst="true">
-            <div class="files-top">
-                <div>
-                    <h3>@L["Files_Top_Senders"]</h3>
-                    <ul class="files-top__list">
-                        @foreach (LibrarySenderSnapshot sender in figures.Senders)
-                        {
-                            <li>
-                                @if (Screen.Filter.For(sender) is { } bySender)
-                                {
-                                    <button type="button" class="btn btn--link act-sender" data-id="@sender.Id" @onclick="() => OnNarrow.InvokeAsync(bySender)">@LibraryText.Sender(L, sender)</button>
-                                }
-                                else
-                                {
-                                    <span>@LibraryText.Sender(L, sender)</span>
-                                }
-                                <span class="files-top__size">@Total(sender.Count, sender.SizeBytes)</span>
-                            </li>
-                        }
-                    </ul>
+        <div id="files-figures" class="dialog__body stack">
+            @if (Screen.FiguresErrorKey is { } error)
+            {
+                <div id="files-figures-error" class="notice notice--warning" role="alert">
+                    <span>@L["Files_Figures_Failed"] @L[error]</span>
+                    <button type="button" class="btn btn--secondary btn--sm act-figures-retry" aria-busy="@(_retrying ? "true" : "false")" @onclick="RetryAsync">@L["State_Retry"]</button>
                 </div>
-                <div>
-                    <h3>@L["Files_Top_Places"]</h3>
-                    <ul class="files-top__list">
-                        @foreach (LibraryPlaceSnapshot place in figures.Places.Take(20))
+            }
+            @if (Screen.Figures is { } figures)
+            {
+                <section class="stack stack--sm" aria-labelledby="files-totals-title">
+                    <h3 id="files-totals-title">@L["Files_Totals"]</h3>
+                    <p id="files-total" class="storage-sentence">@Total(figures.Totals.Sum(t => t.Count), figures.Totals.Sum(t => t.SizeBytes))</p>
+                    <dl class="facts files-totals">
+                        @foreach (LibraryFileKind kind in s_kinds)
                         {
-                            <li>
-                                @if (Screen.Filter.For(place) is { } byPlace)
-                                {
-                                    <button type="button" class="btn btn--link act-place" data-id="@place.PlaceId" @onclick="() => OnNarrow.InvokeAsync(byPlace)">@LibraryText.Place(L, place)</button>
-                                }
-                                else
-                                {
-                                    <span>@LibraryText.Place(L, place)</span>
-                                }
-                                <span class="files-top__size">@Total(place.Count, place.SizeBytes)</span>
-                            </li>
+                            <div><dt>@LibraryText.Kind(L, kind)</dt><dd>@Total(figures.Totals.Where(t => t.Kind == kind).Sum(t => t.Count), figures.Totals.Where(t => t.Kind == kind).Sum(t => t.SizeBytes))</dd></div>
                         }
-                    </ul>
+                    </dl>
+                    <p id="files-as-of" class="field__help">@Text("Files_AsOf", TimeText.Format(figures.AsOfUnixMs, TimeZoneInfo.Local))</p>
+                </section>
+                <div id="files-top" class="stack">
+                    <p class="field__help">@L["Files_Top_Help"]</p>
+                    <section>
+                        <h3>@L["Files_Top_Senders"]</h3>
+                        <ul class="files-top__list">
+                            @foreach (LibrarySenderSnapshot sender in figures.Senders)
+                            {
+                                <li>
+                                    @if (Screen.Filter.For(sender) is { } bySender)
+                                    {
+                                        <button type="button" class="btn btn--link act-sender" data-id="@sender.Id" @onclick="() => OnNarrow.InvokeAsync(bySender)">@LibraryText.Sender(L, sender)</button>
+                                    }
+                                    else
+                                    {
+                                        <span>@LibraryText.Sender(L, sender)</span>
+                                    }
+                                    <span class="files-top__size">@Total(sender.Count, sender.SizeBytes)</span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                    <section>
+                        <h3>@L["Files_Top_Places"]</h3>
+                        <ul class="files-top__list">
+                            @foreach (LibraryPlaceSnapshot place in figures.Places.Take(20))
+                            {
+                                <li>
+                                    @if (Screen.Filter.For(place) is { } byPlace)
+                                    {
+                                        <button type="button" class="btn btn--link act-place" data-id="@place.PlaceId" @onclick="() => OnNarrow.InvokeAsync(byPlace)">@LibraryText.Place(L, place)</button>
+                                    }
+                                    else
+                                    {
+                                        <span>@LibraryText.Place(L, place)</span>
+                                    }
+                                    <span class="files-top__size">@Total(place.Count, place.SizeBytes)</span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
                 </div>
-            </div>
-        </Fold>
-    }
-    else if (Screen.FiguresErrorKey is null)
-    {
-        <div class="card">
-            <ListState IsLoading="true" SkeletonRows="2" />
+            }
+            else if (Screen.FiguresErrorKey is null)
+            {
+                <ListState IsLoading="true" SkeletonRows="2" />
+            }
         </div>
-    }
+    </div>
 </div>
 
 @code {
@@ -85,6 +90,17 @@
 
     /// <summary>A row was pressed: the filter it sets.</summary>
     [Parameter] public EventCallback<LibraryFilter> OnNarrow { get; set; }
+
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool _retrying;
+
+    private async Task RetryAsync()
+    {
+        _retrying = true;
+        await Screen.LoadFiguresAsync();
+        _retrying = false;
+    }
 
     private string Text(string key, params object[] values) => string.Format(CultureInfo.CurrentCulture, L[key].Value, values);
 

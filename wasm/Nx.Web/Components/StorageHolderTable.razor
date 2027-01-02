@@ -2,13 +2,15 @@
 @using System.Globalization
 @using Nx.Web.ViewModels.Text
 
-@* Names with their stored size. The size column carries its label for the card layout of a narrow screen. *@
+@* Names with their stored size and their share of the table. The number columns carry their labels for the card layout
+   of a narrow screen. *@
 <div class="table-wrap">
     <table class="grid">
         <thead>
             <tr>
                 <th scope="col">@NameHeader</th>
                 <th scope="col" class="cell-num">@L["Storage_Size"]</th>
+                <th scope="col" class="cell-num">@L["Storage_Share"]</th>
             </tr>
         </thead>
         <tbody>
@@ -17,6 +19,7 @@
                 <tr>
                     <td class="cell-name">@name</td>
                     <td class="cell-num" data-label="@L["Storage_Size"]">@ByteText.Format(bytes)</td>
+                    <td class="cell-num" data-label="@L["Storage_Share"]">@Share(bytes)</td>
                 </tr>
             }
         </tbody>
@@ -27,4 +30,12 @@
     [Parameter, EditorRequired] public string NameHeader { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public IReadOnlyList<(string Name, long Bytes)> Rows { get; set; } = [];
+
+    private string Share(long bytes)
+    {
+        long sum = Rows.Sum(static r => r.Bytes);
+        double share = sum > 0 ? (double)bytes / sum : 0;
+        // A file that takes room is never said to take none.
+        return share is > 0 and < 0.01 ? "<" + 0.01.ToString("P0", CultureInfo.CurrentCulture) : share.ToString("P0", CultureInfo.CurrentCulture);
+    }
 }

@@ -33,6 +33,9 @@ public sealed class FileLibraryPageTests : CrmHarness
     private const string Room = "Phòng họp thử";
     private const string GroupName = "Cô Ba Thử";
 
+    // The attributes a reader is told.
+    private static readonly string[] s_said = ["title", "alt", "aria-label"];
+
     private readonly List<LibraryQuery> _queries = [];
     private readonly List<(IReadOnlyList<Guid> Ids, LibraryLinkIntent Intent)> _asked = [];
     private LibraryFileSnapshot[] _first = [];
@@ -80,10 +83,11 @@ public sealed class FileLibraryPageTests : CrmHarness
 
         DomNode openCard = await CardAsync(page, open).ConfigureAwait(true);
         Assert.Contains(Sender, openCard.Text, StringComparison.Ordinal);
-        Assert.Contains(Room, openCard.Text, StringComparison.Ordinal);
+        // The name comes first; the place of a named file is in the panel.
+        Assert.Contains(Name, openCard.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Room, openCard.Text, StringComparison.Ordinal);
         Assert.Contains("Files_AlsoElsewhere", openCard.Text, StringComparison.Ordinal);
         Assert.Contains(openCard.All(), static n => n.Has("data-library-tile"));
-        Assert.DoesNotContain(Name, openCard.Text, StringComparison.Ordinal);
 
         foreach ((LibraryFileSnapshot file, string where) in new[] { (closed, "Files_Where_Private"), (direct, "Files_Where_Direct") })
         {
@@ -101,6 +105,29 @@ public sealed class FileLibraryPageTests : CrmHarness
         Assert.Contains("Files_PressToSee", bigCard.Text, StringComparison.Ordinal);
         Assert.DoesNotContain(bigCard.All(), static n => n.Has("data-library-tile"));
         Assert.Contains((await CardAsync(page, sound).ConfigureAwait(true)).All(), static n => n.HasClass("file-mark--audio"));
+    }
+
+    // D12: whatever a reply carries, a file that may not be opened shows its kind and size and no name.
+    [Theory]
+    [InlineData(LibraryPlace.Channel, true, false)]
+    [InlineData(LibraryPlace.Channel, true, true)]
+    [InlineData(LibraryPlace.Direct, false, true)]
+    [InlineData(LibraryPlace.StaffRecord, false, true)]
+    public async Task AClosedFile_ShowsKindAndSizeOnly_EvenWhenTheReplyNamesIt(LibraryPlace place, bool isPrivate, bool mayOpen)
+    {
+        LibraryFileSnapshot file = LibraryData.File(place, LibraryFileKind.Document, name: Name, isPrivate: isPrivate, mayOpen: mayOpen);
+        _first = [file];
+        DomRenderer page = await this.OpenAsync([Right]).ConfigureAwait(true);
+
+        DomNode card = await CardAsync(page, file).ConfigureAwait(true);
+        Assert.Contains("Files_Kind_Document", card.Text, StringComparison.Ordinal);
+        await page.ClickAsync(card).ConfigureAwait(true);
+
+        Assert.Contains("Files_Kind_Document", (await page.ByIdAsync("files-detail-title").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            await page.NodesAsync().ConfigureAwait(true),
+            static n => n.Text.Contains(Name, StringComparison.Ordinal)
+                || s_said.Any(a => n.Attribute(a)?.Contains(Name, StringComparison.Ordinal) == true));
     }
 
     [Fact]
@@ -177,7 +204,7 @@ public sealed class FileLibraryPageTests : CrmHarness
 
         foreach ((string rows, int row) in new[] { ("act-sender", 0), ("act-place", 0), ("act-sender", 1), ("act-place", 1) })
         {
-            await page.ClickAsync((await page.NodesAsync().ConfigureAwait(true)).Where(n => n.HasClass(rows)).ElementAt(row)).ConfigureAwait(true);
+            await page.ClickAsync((await FiguresAsync(page).ConfigureAwait(true)).Where(n => n.HasClass(rows)).ElementAt(row)).ConfigureAwait(true);
         }
 
         await page.ClickAsync(await CardAsync(page, file).ConfigureAwait(true)).ConfigureAwait(true);
@@ -411,6 +438,7 @@ public sealed class FileLibraryPageTests : CrmHarness
     {
         this.Translated = true;
         DomRenderer page = await this.OpenAsync([Right]).ConfigureAwait(true);
+        _ = await FiguresAsync(page).ConfigureAwait(true);
 
         DomNode total = await page.ByIdAsync("files-total").ConfigureAwait(true);
 
@@ -454,7 +482,7 @@ public sealed class FileLibraryPageTests : CrmHarness
                 ])).ConfigureAwait(true);
         Guid id = (rows == "act-sender" ? senders : places)[row];
 
-        DomNode pressed = (await page.NodesAsync().ConfigureAwait(true)).Where(n => n.HasClass(rows)).ElementAt(row);
+        DomNode pressed = (await FiguresAsync(page).ConfigureAwait(true)).Where(n => n.HasClass(rows)).ElementAt(row);
         await page.ClickAsync(pressed).ConfigureAwait(true);
 
         Assert.EndsWith("/files?" + word + "=" + id.ToString("D"), this.Navigation.Uri, StringComparison.Ordinal);
@@ -488,7 +516,7 @@ public sealed class FileLibraryPageTests : CrmHarness
 
         foreach (string rows in new[] { first, second })
         {
-            await page.ClickAsync((await page.NodesAsync().ConfigureAwait(true)).First(n => n.HasClass(rows))).ConfigureAwait(true);
+            await page.ClickAsync((await FiguresAsync(page).ConfigureAwait(true)).First(n => n.HasClass(rows))).ConfigureAwait(true);
         }
 
         Assert.EndsWith($"/files?sender={member:D}&room={room:D}", this.Navigation.Uri, StringComparison.Ordinal);
@@ -510,9 +538,9 @@ public sealed class FileLibraryPageTests : CrmHarness
                     new LibraryPlaceSnapshot(Guid.Empty, LibraryPlace.Direct, string.Empty, false, false, false, 1, 1),
                 ])).ConfigureAwait(true);
 
-        IReadOnlyList<DomNode> nodes = await page.NodesAsync().ConfigureAwait(true);
+        IReadOnlyList<DomNode> nodes = await FiguresAsync(page).ConfigureAwait(true);
         Assert.DoesNotContain(nodes, static n => n.HasClass("act-sender") || n.HasClass("act-place"));
-        string top = nodes.First(static n => n.HasClass("files-top")).Text;
+        string top = nodes.First(static n => n.Attribute("id") == "files-top").Text;
         Assert.Contains("Files_Sender_InGroup", top, StringComparison.Ordinal);
         Assert.Contains("Files_Where_Private", top, StringComparison.Ordinal);
         Assert.Contains("Files_Where_Direct", top, StringComparison.Ordinal);
@@ -540,6 +568,17 @@ public sealed class FileLibraryPageTests : CrmHarness
 
     private static async Task<DomNode> CardAsync(DomRenderer page, LibraryFileSnapshot file)
         => await page.ByIdAsync("file-" + file.ObjectId.ToString("D")).ConfigureAwait(true);
+
+    // The figures are in a panel, which a pressed row closes again.
+    private static async Task<IReadOnlyList<DomNode>> FiguresAsync(DomRenderer page)
+    {
+        if (await page.FindAsync(static n => n.Attribute("id") == "files-figures").ConfigureAwait(true) is null)
+        {
+            await page.ClickAsync(await page.ByIdAsync("files-figures-open").ConfigureAwait(true)).ConfigureAwait(true);
+        }
+
+        return await page.NodesAsync().ConfigureAwait(true);
+    }
 
     private static async Task FilterAsync(DomRenderer page, LibraryFileKind kind)
         => await page.RaiseAsync(

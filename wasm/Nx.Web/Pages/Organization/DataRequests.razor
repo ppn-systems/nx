@@ -26,6 +26,16 @@
     {
         <p class="notice notice--warning" role="status" id="dsr-unchecked">@L["Dsr_OlderUnchecked"]</p>
     }
+    <ListToolbar>
+        <Quick Context="place">
+            <select id="@("dsr-state" + place)" class="@(_screen.Filter != DataRequestFilter.All ? "is-set" : null)" aria-label="@L["Dsr_Col_Status"]" value="@_screen.Filter" @onchange="ChooseState">
+                @foreach (DataRequestFilter state in Enum.GetValues<DataRequestFilter>())
+                {
+                    <option value="@state">@L["Dsr_Filter_" + state]</option>
+                }
+            </select>
+        </Quick>
+    </ListToolbar>
     <div class="table-wrap">
         <table class="grid" id="dsr-table">
             <thead>
@@ -40,7 +50,6 @@
             <tbody>
                 @foreach (DataSubjectRequestSnapshot item in _screen.Shown)
                 {
-                    bool open = _screen.IsOpen(item.RequestId);
                     <tr class="dsr-row" @key="item.RequestId">
                         <td class="cell-name">@L[DataRequestsScreen.KindKey(item.Kind)]</td>
                         <td data-label="@L["Dsr_Col_Subject"]">@(DataRequestsScreen.SubjectKey(item.Kind) is { } subjectKey ? L[subjectKey].Value : SubjectText(item))</td>
@@ -53,36 +62,64 @@
                                 @TimeText.Format(item.DueAtUnixMs, TimeZoneInfo.Local)
                             </span>
                         </td>
-                        <td data-label="@L["Dsr_Col_Status"]"><span class="@("badge badge--" + DataRequestsScreen.StatusBadge(item.Status))">@L[DataRequestsScreen.StatusKey(item.Status)]</span></td>
+                        <td data-label="@L["Dsr_Col_Status"]">
+                            <span>
+                                <span class="@("badge badge--" + DataRequestsScreen.StatusBadge(item.Status))">@L[DataRequestsScreen.StatusKey(item.Status)]</span>
+                                @if (DataRequestsScreen.ReasonKey(item.Status) is { } reason)
+                                {
+                                    <span class="field__help dsr-reason">@L[reason]</span>
+                                }
+                            </span>
+                        </td>
                         <td class="actions">
                             @if (_screen.CanDownload(item))
                             {
                                 <button type="button" class="btn btn--secondary btn--sm act-download" @onclick="() => DownloadAsync(item)">@L["Dsr_Download"]</button>
                             }
-                            <button type="button" class="btn btn--link btn--sm act-open" aria-expanded="@(open ? "true" : "false")" @onclick="() => _screen.Toggle(item.RequestId)">@L[open ? "Audit_Collapse" : "Audit_Expand"]</button>
+                            <button type="button" aria-haspopup="dialog" class="btn btn--link btn--sm act-open" @onclick="() => _screen.Toggle(item.RequestId)">@L["Audit_Expand"]</button>
                         </td>
                     </tr>
-                    @if (open)
-                    {
-                        <tr class="dsr-detail" @key="(item.RequestId, 1)">
-                            <td colspan="5">
-                                <dl class="audit-values">
-                                    <dt>@L["Dsr_Col_Requested"]</dt>
-                                    <dd>@TimeText.Format(item.RequestedAtUnixMs, TimeZoneInfo.Local)</dd>
-                                    <dt>@L["Dsr_Col_Size"]</dt>
-                                    <dd>@(item.ResultSizeBytes > 0 ? DataRequestsScreen.FormatSize(item.ResultSizeBytes) : "—")</dd>
-                                    <dt>@L["Dsr_Col_Expires"]</dt>
-                                    <dd>@(item.ExpiresAtUnixMs > 0 ? TimeText.Format(item.ExpiresAtUnixMs, TimeZoneInfo.Local) : "—")</dd>
-                                </dl>
-                            </td>
-                        </tr>
-                    }
                 }
             </tbody>
         </table>
         <ListState IsLoading="_screen.IsLoading && _screen.Items.Count == 0" ErrorKey="@_screen.ErrorKey" OnRetry="ReloadAsync"
-                   IsEmpty="!_screen.IsLoading && _screen.Items.Count == 0" EmptyText="@L["Dsr_Empty"]" />
+                   IsEmpty="!_screen.IsLoading && _screen.Shown.Count == 0" EmptyText="@L["Dsr_Empty"]"
+                   IsFiltered="_screen.Filter != DataRequestFilter.All && _screen.Items.Count > 0" OnClear="() => _screen.Filter = DataRequestFilter.All" />
     </div>
+
+    @if (_screen.Opened is { } shown)
+    {
+        <div class="backdrop panel-side-ground">
+            <div id="dsr-detail" class="dialog panel-side dsr-detail" role="dialog" aria-modal="true" aria-labelledby="dsr-detail-title">
+                <div class="dialog__header panel-side__header">
+                    <h2 id="dsr-detail-title">@L[DataRequestsScreen.KindKey(shown.Kind)]</h2>
+                    <button id="dsr-detail-close" type="button" class="btn btn--secondary btn--sm btn--icon" data-dialog-cancel aria-label="@L["Common_Close"]" @onclick="() => _screen.Toggle(shown.RequestId)">×</button>
+                </div>
+                <div class="dialog__body stack stack--sm">
+                    <dl class="audit-values">
+                        <dt>@L["Dsr_Col_Subject"]</dt>
+                        <dd>@(DataRequestsScreen.SubjectKey(shown.Kind) is { } of ? L[of].Value : SubjectText(shown))</dd>
+                        <dt>@L["Dsr_Col_Status"]</dt>
+                        <dd>@L[DataRequestsScreen.StatusKey(shown.Status)]@(DataRequestsScreen.ReasonKey(shown.Status) is { } why ? ": " + L[why].Value : string.Empty)</dd>
+                        <dt>@L["Dsr_Col_Requested"]</dt>
+                        <dd>@TimeText.Format(shown.RequestedAtUnixMs, TimeZoneInfo.Local)</dd>
+                        <dt>@L["Dsr_Col_Due"]</dt>
+                        <dd>@TimeText.Format(shown.DueAtUnixMs, TimeZoneInfo.Local)</dd>
+                        <dt>@L["Dsr_Col_Size"]</dt>
+                        <dd>@(shown.ResultSizeBytes > 0 ? DataRequestsScreen.FormatSize(shown.ResultSizeBytes) : "—")</dd>
+                        <dt>@L["Dsr_Col_Expires"]</dt>
+                        <dd>@(shown.ExpiresAtUnixMs > 0 ? TimeText.Format(shown.ExpiresAtUnixMs, TimeZoneInfo.Local) : "—")</dd>
+                    </dl>
+                </div>
+                @if (_screen.CanDownload(shown))
+                {
+                    <div class="dialog__footer">
+                        <button id="dsr-detail-download" type="button" class="btn btn--primary" disabled="@_downloading" aria-busy="@(_downloading ? "true" : "false")" @onclick="() => DownloadAsync(shown)">@L["Dsr_Download"]</button>
+                    </div>
+                }
+            </div>
+        </div>
+    }
 
     @if (_screen.HasMore)
     {
@@ -92,12 +129,21 @@
 
 @code {
     private DataRequestsScreen? _screen;
+    private bool _downloading;
 
     protected override async Task OnInitializedAsync()
     {
         _screen = new DataRequestsScreen(() => Session.Compliance, () => Session.Members, () => Session.ChannelAccounts, Session.Can, Time, SubjectProfiles.Of(Session));
         _screen.Changed += OnChanged;
         await _screen.LoadAsync();
+    }
+
+    private void ChooseState(ChangeEventArgs e)
+    {
+        if (Enum.TryParse(e.Value?.ToString(), out DataRequestFilter state) && Enum.IsDefined(state))
+        {
+            _screen!.Filter = state;
+        }
     }
 
     private void OnChanged() => _ = InvokeAsync(StateHasChanged);
@@ -130,7 +176,9 @@
     private async Task DownloadAsync(DataSubjectRequestSnapshot item)
     {
         // The presigned URL is a bearer credential: it goes straight to the browser and is never stored or logged.
+        _downloading = true;
         string? url = await _screen!.GetDownloadUrlAsync(item);
+        _downloading = false;
         if (url is not null)
         {
             Nav.NavigateTo(url, forceLoad: true);

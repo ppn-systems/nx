@@ -1,6 +1,7 @@
 @page "/sessions"
 @inherits ReconnectingPage
 @inject ToastService Toasts
+@inject TimeProvider Time
 @inject IStringLocalizer<Strings> L
 @using Nx.Web.ViewModels.Text
 
@@ -10,7 +11,20 @@
     {
         <span class="page-header__count" role="status">@(string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Sessions_Total"].Value, _screen.Rows.Count))</span>
     }
+    @if (_screen.Others > 0)
+    {
+        <div class="page-header__actions">
+            <button id="sessions-revoke-others" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="_screen.RequestRevokeOthers">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Sessions_RevokeOthers"].Value, _screen.Others)</button>
+        </div>
+    }
 </div>
+
+@if (_screen.HasFailures && !_screen.IsRevokingAll)
+{
+    <div id="sessions-failures" class="notice notice--warning" role="alert">
+        <span>@L["Sessions_RevokeOthers_Failed"] @string.Join("; ", _screen.Failures.Select(f => f.DeviceName + ": " + L[f.ErrorKey].Value))</span>
+    </div>
+}
 
 <div class="table-wrap">
     <table class="grid" id="sessions-table">
@@ -18,14 +32,18 @@
             <tr><th>@L["Sessions_Device"]</th><th>@L["Sessions_SignedIn"]</th><th>@L["Sessions_LastSeen"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr>
         </thead>
         <tbody>
-            @foreach (var row in _screen.Rows)
+            @foreach (var row in _screen.ThisDeviceFirst)
             {
                 <tr @key="row.DeviceSessionId">
                     <td class="session-name cell-name">@row.DeviceName @if (row.IsCurrent) { <span class="badge badge--info">@L["Sessions_ThisDevice"]</span> }</td>
                     <td class="cell-date" data-label="@L["Sessions_SignedIn"]">@TimeText.Format(row.CreatedAtUnixMs, TimeZoneInfo.Local)</td>
                     <td class="cell-date" data-label="@L["Sessions_LastSeen"]">@TimeText.Format(row.LastSeenAtUnixMs, TimeZoneInfo.Local)</td>
                     <td class="actions">
-                        <button type="button" class="btn btn--danger btn--sm act-revoke" disabled="@_screen.IsBusy" @onclick="() => _screen.RequestRevoke(row)">@L["Sessions_Revoke"]</button>
+                        @* Signing out of this device is in the account menu, where it cannot be mistaken for another. *@
+                        @if (!row.IsCurrent)
+                        {
+                            <button type="button" class="btn btn--secondary btn--sm act-revoke" disabled="@_screen.IsBusy" @onclick="() => _screen.RequestRevoke(row)">@L["Sessions_Revoke"]</button>
+                        }
                     </td>
                 </tr>
             }
@@ -36,6 +54,13 @@
 </div>
 
 <RevokeSessionDialog Screen="_screen" OnConfirm="RevokeAsync" />
+
+@if (_screen.IsAskingOthers)
+{
+    <ConfirmDialog Title="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Sessions_RevokeOthers"].Value, _screen.Others)"
+                   MessageId="revoke-others-text" Message="@OthersQuestion()" ConfirmId="revoke-others-confirm" ConfirmText="@L["Sessions_Revoke"]"
+                   IsBusy="_screen.IsBusy" OnConfirm="RevokeOthersAsync" OnCancel="_screen.CancelRevokeOthers" />
+}
 
 @code {
     private DeviceSessionsScreen _screen = default!;
@@ -50,7 +75,19 @@
 
     protected override string BusyKey => "sessions";
 
-    protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.PendingRevoke is not null;
+    protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.PendingRevoke is not null || _screen.IsAskingOthers;
+
+    private string OthersQuestion() => _screen.IsRevokingAll
+        ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Sessions_RevokeOthers_Progress"].Value, _screen.RevokeDone, _screen.RevokeTotal)
+        : L["Sessions_RevokeOthers_Body"].Value;
+
+    private async Task RevokeOthersAsync()
+    {
+        if (await _screen.RevokeOthersAsync(Time, () => _ = InvokeAsync(StateHasChanged)))
+        {
+            Toasts.Show("Toast_SessionRevoked");
+        }
+    }
 
     private async Task RevokeAsync()
     {

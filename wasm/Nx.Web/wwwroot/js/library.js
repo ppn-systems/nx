@@ -19,6 +19,18 @@
     var opened = 0;
     var shown = null;
 
+    // Escape on an open menu of a side panel closes the menu alone: marked handled before the dialog script sees it.
+    if (typeof document !== 'undefined' && document.addEventListener) {
+        document.addEventListener('keydown', function (event) {
+            if (event.key !== 'Escape') { return; }
+            var menu = document.querySelector('.panel-side .menu:popover-open');
+            if (menu) {
+                event.preventDefault();
+                menu.hidePopover();
+            }
+        }, true);
+    }
+
     function drop(canvas) {
         canvas.width = 0;
         canvas.height = 0;

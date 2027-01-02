@@ -16,13 +16,20 @@
             <span class="file-card__press">@L["Files_PressToSee"]</span>
         }
     </span>
-    <span class="file-card__size">@ByteText.Format(File.SizeBytes)</span>
-    <span class="file-card__kind">@LibraryText.Kind(L, File.Kind)</span>
-    @if (LibraryText.Who(L, File) is { } who)
+    @* The name first; a file that has none to show is told apart by its kind and size. *@
+    <span class="file-card__name" title="@Title">@Title</span>
+    @if (Name is not null)
     {
-        <span class="file-card__who">@who</span>
+        <span class="file-card__kind">@LibraryText.KindAndSize(L, File)</span>
     }
-    <span class="file-card__where">@LibraryText.Where(L, File)</span>
+    else
+    {
+        <span class="file-card__where">@LibraryText.Where(L, File)</span>
+    }
+    @if (By is { } by)
+    {
+        <span class="file-card__who">@by</span>
+    }
     <span class="file-card__when">@TimeText.Format(File.CreatedAtUnixMs, TimeZoneInfo.Local)</span>
     @if (File.IsAlsoElsewhere)
     {
@@ -34,6 +41,13 @@
     [Parameter, EditorRequired] public LibraryFileSnapshot File { get; set; } = default!;
 
     [Parameter] public EventCallback<LibraryFileSnapshot> OnOpen { get; set; }
+
+    private string? Name => LibraryRules.ShownName(File);
+
+    private string Title => Name ?? LibraryText.KindAndSize(L, File);
+
+    // Who sent it; an open file that names nobody says where it is instead.
+    private string? By => LibraryText.Who(L, File) ?? (Name is null ? null : LibraryText.Where(L, File));
 
     private bool Small => LibraryRules.HasSmallPicture(File);
 
