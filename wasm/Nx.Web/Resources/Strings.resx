@@ -2503,6 +2503,8 @@
   <data name="Channels_Col_Manager" xml:space="preserve"><value>Người phụ trách</value></data>
   <data name="Channels_Col_Proxy" xml:space="preserve"><value>Proxy</value></data>
   <data name="Channels_Col_Connection" xml:space="preserve"><value>Kết nối</value></data>
+  <data name="Channels_Noun_Account" xml:space="preserve"><value>tài khoản</value></data>
+  <data name="Channels_Noun_Accounts" xml:space="preserve"><value>tài khoản</value></data>
   <data name="Tags_ArchiveTitle" xml:space="preserve"><value>Lưu trữ thẻ</value></data>
   <data name="Tags_Total" xml:space="preserve"><value>{0} thẻ</value></data>
   <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Xóa proxy</value></data>
@@ -2527,6 +2529,4 @@
   <data name="Noun_Units" xml:space="preserve"><value>nhóm</value></data>
   <data name="Noun_QuickReply" xml:space="preserve"><value>câu trả lời</value></data>
   <data name="Noun_QuickReplies" xml:space="preserve"><value>câu trả lời</value></data>
-  <data name="Noun_Account" xml:space="preserve"><value>tài khoản</value></data>
-  <data name="Noun_Accounts" xml:space="preserve"><value>tài khoản</value></data>
 </root>

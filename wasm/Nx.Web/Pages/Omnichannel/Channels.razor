@@ -191,7 +191,7 @@
                    IsEmpty="!Screen.IsLoading && Screen.Rows.Count == 0" EmptyText="@L["Channels_Empty"]" Hint="@L["Channels_Empty_Hint"]" />
     }
     <Pager Form="Pager.Kind.Numbers" ListId="channels-table" Page="page" Size="_pages.Size" Total="Screen.Rows.Count"
-           One="@L["Noun_Account"]" Many="@L["Noun_Accounts"]" Href="@(page => _pages.Write(Address, page: page))"
+           One="@L["Channels_Noun_Account"]" Many="@L["Channels_Noun_Accounts"]" Href="@(page => _pages.Write(Address, page: page))"
            PageChanged="Turn" SizeChanged="_pages.Resize" />
 </div>
 
