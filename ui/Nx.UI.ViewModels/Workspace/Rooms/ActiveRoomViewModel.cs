@@ -597,6 +597,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
         this.OnPropertyChanged(nameof(this.ActiveRoomMuteText));
         this.OnPropertyChanged(nameof(this.OverseeBannerText));
         this.ReplyWindow.Refresh();
+        this.RoomMembers.Rebuild(_cache.ActiveMembers, this.CanManageActiveRoom);
     }
 
     private void ApplyRoomMuteChanged(ConversationRoomItem updated)

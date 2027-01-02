@@ -5,6 +5,7 @@
 @inject PortraitLoader Portraits
 @using Microsoft.AspNetCore.Components.Routing
 @using Nx.Contracts.Identity.Members
+@using Nx.Contracts.Identity.People
 @using Nx.Contracts.Identity.StaffRecords
 
 @* The one list of people for somebody who reads staff records. Search, filters and order are the server's. *@
@@ -202,9 +203,7 @@
 }
 @if (People.HasMore)
 {
-    <div class="pager">
-        <button id="people-more" type="button" class="@("btn btn--secondary" + (People.IsLoadingMore ? " is-loading" : string.Empty))" disabled="@People.IsLoadingMore" @onclick="() => People.LoadMoreAsync()">@L["Search_LoadMore"]</button>
-    </div>
+    <Pager ButtonId="people-more" MoreText="@L["Search_LoadMore"]" IsLoading="People.IsLoadingMore" OnMore="() => People.LoadMoreAsync()" />
 }
 
 @code {

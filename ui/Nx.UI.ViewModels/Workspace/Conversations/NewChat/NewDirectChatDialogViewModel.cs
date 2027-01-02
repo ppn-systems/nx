@@ -105,7 +105,7 @@ public sealed partial class NewDirectChatDialogViewModel : ObservableObject
             rows.Add(new DirectoryMemberItemViewModel(
                 member.MemberId,
                 member.DisplayName,
-                member.RoleLabel,
+                MemberSecondLine.Of(member, _loc),
                 member.AvatarColorIndex,
                 this.StartChatAsync,
                 relationship,

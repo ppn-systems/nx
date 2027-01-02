@@ -372,7 +372,7 @@ public sealed class MemberNameErasureTests
         };
 
     private static ConversationMemberItem Member(Guid id, string name)
-        => new() { MemberId = id, DisplayName = name, RoleLabel = string.Empty };
+        => new() { MemberId = id, DisplayName = name };
 
     private static MemberProfileSnapshot Profile(string name)
         => new(s_lan, name, string.Empty, string.Empty, string.Empty, default, 0, 0, 0, Guid.Empty, Guid.Empty);

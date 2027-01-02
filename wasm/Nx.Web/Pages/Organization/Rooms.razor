@@ -73,9 +73,7 @@
     </div>
     @if (_screen.HasMore)
     {
-        <div class="pager">
-            <button id="rooms-more" type="button" class="@("btn btn--secondary" + (_screen.IsLoadingMore ? " is-loading" : string.Empty))" disabled="@_screen.IsLoadingMore" @onclick="LoadMoreAsync">@L["Rooms_More"]</button>
-        </div>
+        <Pager ButtonId="rooms-more" MoreText="@L["Rooms_More"]" IsLoading="_screen.IsLoadingMore" OnMore="LoadMoreAsync" />
     }
 }
 else
@@ -179,9 +177,7 @@ else
     </div>
     @if (_screen.HasMoreMembers)
     {
-        <div class="pager">
-            <button id="room-members-more" type="button" class="@("btn btn--secondary" + (_screen.IsLoadingMembers ? " is-loading" : string.Empty))" disabled="@_screen.IsLoadingMembers" @onclick="LoadMoreMembersAsync">@L["Rooms_More"]</button>
-        </div>
+        <Pager ButtonId="room-members-more" MoreText="@L["Rooms_More"]" IsLoading="_screen.IsLoadingMembers" OnMore="LoadMoreMembersAsync" />
     }
     </div>
 }

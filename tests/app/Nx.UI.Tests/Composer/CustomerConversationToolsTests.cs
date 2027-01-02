@@ -73,7 +73,7 @@ public sealed class CustomerConversationToolsTests
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = session.LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
         _ = session.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>([]));
-        DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Anna", RoleLabel = "anna@truong.example" }]);
+        DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Anna", Email = "anna@truong.example" }]);
         _ = session.SendMessageAsync(default, default, default!, default, default, default!, default, default!)
             .ReturnsForAnyArgs(call => Task.FromResult(new ChatMessageItem
             {

@@ -63,12 +63,12 @@ public sealed class OmnichannelAssignmentViewModelTests
             this.Context.IsOmnichannelRoom = omnichannel;
             List<ConversationMemberItem> directory =
             [
-                new ConversationMemberItem { MemberId = s_other, DisplayName = "Nguyễn Văn Tùng", RoleLabel = "Agent" },
-                new ConversationMemberItem { MemberId = s_third, DisplayName = "Lê Hoa", RoleLabel = "Agent" },
+                new ConversationMemberItem { MemberId = s_other, DisplayName = "Nguyễn Văn Tùng" },
+                new ConversationMemberItem { MemberId = s_third, DisplayName = "Lê Hoa" },
             ];
             if (selfInDirectory)
             {
-                directory.Add(new ConversationMemberItem { MemberId = s_self, DisplayName = "Tôi", RoleLabel = "Agent" });
+                directory.Add(new ConversationMemberItem { MemberId = s_self, DisplayName = "Tôi" });
             }
 
             DirectoryStub.Answers(this.Session, directory);

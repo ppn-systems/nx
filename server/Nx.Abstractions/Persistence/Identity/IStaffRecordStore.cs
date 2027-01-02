@@ -24,9 +24,6 @@ public interface IStaffRecordStore
     /// <summary>Reads one record with its rows and, as of <paramref name="today"/>, the required fields it lacks.</summary>
     Task<StaffRecordAggregate?> ReadAsync(OrganizationId organizationId, Guid recordId, DateOnly today, CancellationToken ct = default);
 
-    /// <summary>Lists one page of people, records and the accounts without one, by name.</summary>
-    Task<PeoplePage> ListPeopleAsync(OrganizationId organizationId, PeopleFilter filter, CancellationToken ct = default);
-
     /// <summary>
     /// Names the record of an account, or inserts <paramref name="recordId"/> joined to it under the account's display name,
     /// with <paramref name="audit"/>. <see cref="OpStatus.NotFound"/> for an erased or unknown account,
@@ -108,24 +105,6 @@ public interface IStaffRecordStore
         OrganizationId organizationId,
         Guid recordId,
         Func<StaffRecordAggregate, StaffAuditDecision> decide,
-        CancellationToken ct = default);
-
-    /// <summary>Counts what is due on <paramref name="today"/>.</summary>
-    Task<StaffReminderCounts> CountRemindersAsync(OrganizationId organizationId, DateOnly today, CancellationToken ct = default);
-
-    /// <summary>Lists one page of what is due, the earliest due date first.</summary>
-    Task<StaffReminderPage> ListRemindersAsync(OrganizationId organizationId, StaffReminderFilter filter, CancellationToken ct = default);
-
-    /// <summary>
-    /// Holds the record, reads the reminder of <paramref name="kind"/> as it is due on <paramref name="today"/> (null when
-    /// none is) and writes what <paramref name="decide"/> says. <see cref="OpStatus.NotFound"/> comes without asking it.
-    /// </summary>
-    Task<OpStatus> ChangeReminderAsync(
-        OrganizationId organizationId,
-        Guid recordId,
-        StaffReminderKind kind,
-        DateOnly today,
-        Func<StaffReminderRow?, StaffReminderDecision> decide,
         CancellationToken ct = default);
 
     /// <summary>Reads the retention term in months; <c>0</c> is not set.</summary>

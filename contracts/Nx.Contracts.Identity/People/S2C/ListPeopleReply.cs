@@ -8,8 +8,9 @@ using Nalix.Codec.DataFrames;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Paging;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.StaffRecords;
 
-namespace Nx.Contracts.Identity.StaffRecords.S2C;
+namespace Nx.Contracts.Identity.People.S2C;
 
 /// <summary>Reply to <see cref="C2S.ListPeople"/>.</summary>
 [Packet]

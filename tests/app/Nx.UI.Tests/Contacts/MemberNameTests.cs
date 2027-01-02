@@ -489,7 +489,7 @@ public sealed class MemberNameTests
     }
 
     private static ConversationMemberItem Member(Guid id, string name)
-        => new() { MemberId = id, DisplayName = name, RoleLabel = string.Empty };
+        => new() { MemberId = id, DisplayName = name };
 
     private static ChatMessageItem Stored(long seq, Guid sender)
         => new()

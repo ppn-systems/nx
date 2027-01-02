@@ -82,7 +82,7 @@ public sealed class WorkspaceDetailsWiringTests
         Guid other = Guid.Parse("01930000-0000-7000-8000-00000000a0a1");
         IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(
             new HashSet<string> { "omnichannel.conversation.read", "omnichannel.conversation.handle", "omnichannel.note.write" }));
-        DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = other, DisplayName = "Tùng", RoleLabel = "Agent" }]);
+        DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = other, DisplayName = "Tùng" }]);
         LocalizationService loc = new();
         WorkspaceViewModel vm = await ChannelVmFixture.OpenAsync(session, loc).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))

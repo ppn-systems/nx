@@ -1,8 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Globalization;
 using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Omnichannel;
 using Nx.Web.ViewModels.Screens.Access;
+using Nx.Web.ViewModels.Screens.Omnichannel;
 
 namespace Nx.Web.ViewModels.Screens.AuditLog;
 
@@ -109,6 +112,7 @@ public static class AuditText
         AuditAction.FriendInviteAccepted,
         AuditAction.FriendInviteDeclined,
         AuditAction.FriendInviteDismissed,
+        AuditAction.ChannelAccountWarningAccepted,
     ];
 
     private static readonly AuditAction[] s_security =
@@ -130,7 +134,7 @@ public static class AuditText
         AuditAction.OrganizationRenamed, AuditAction.OrganizationLogoChanged,
         AuditAction.RoomRoleChangedByAdministrator,
         AuditAction.RoomMemberAddedByAdministrator, AuditAction.RoomMemberRemovedByAdministrator, AuditAction.RoomClosedStateChanged,
-        AuditAction.RoomDeleted,
+        AuditAction.RoomDeleted, AuditAction.ChannelAccountWarningAccepted,
     ];
 
     private static readonly AuditAction[] s_data =
@@ -188,6 +192,7 @@ public static class AuditText
         // A role held or inherited is stored as its code; a system role has a name of its own.
         "roles" or "inherits" => RoleNaming.SystemKey(value),
         "refusal" => RefusalKey(value),
+        "channelKind" => PlatformKey(value),
         "pollAct" => value is "vote" or "end" or "create" ? "Audit_PollAct_" + value : null,
         "pollLimit" => value is "paused" or "too_soon" or "group_limit" or "minute_limit" or "daily_limit" ? "Audit_PollLimit_" + value : null,
         "reason" => value == "8" ? "Audit_SessionReason_8" : null,
@@ -228,6 +233,12 @@ public static class AuditText
         "added" => "Audit_Filter_Added",
         _ => null,
     };
+
+    // The platform of a channel account, stored as its number; the presentation table names it.
+    private static string? PlatformKey(string code)
+        => byte.TryParse(code, NumberStyles.None, CultureInfo.InvariantCulture, out byte number)
+            ? ChannelPresentationTable.For((ChannelKind)number).KindLabelKey
+            : null;
 
     // The kind of a file of a staff record, stored as its code.
     private static string? FileKindKey(string code) => code switch

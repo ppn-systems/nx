@@ -38,10 +38,10 @@ internal static class FakeWorkspaceData
         Guid hoangNamId)
         =>
         [
-            new ConversationMemberItem { MemberId = minhAnhId, DisplayName = "Nguyễn Minh Anh", RoleLabel = "Điều phối", AvatarColorIndex = 1 },
-            new ConversationMemberItem { MemberId = quocBaoId, DisplayName = "Trần Quốc Bảo", RoleLabel = "Thành viên", AvatarColorIndex = 2 },
-            new ConversationMemberItem { MemberId = thaoVyId, DisplayName = "Lê Thảo Vy", RoleLabel = "Thành viên", AvatarColorIndex = 3 },
-            new ConversationMemberItem { MemberId = hoangNamId, DisplayName = "Phạm Hoàng Nam", RoleLabel = "Thành viên", AvatarColorIndex = 4 },
+            new ConversationMemberItem { MemberId = minhAnhId, DisplayName = "Nguyễn Minh Anh", AvatarColorIndex = 1 },
+            new ConversationMemberItem { MemberId = quocBaoId, DisplayName = "Trần Quốc Bảo", AvatarColorIndex = 2 },
+            new ConversationMemberItem { MemberId = thaoVyId, DisplayName = "Lê Thảo Vy", AvatarColorIndex = 3 },
+            new ConversationMemberItem { MemberId = hoangNamId, DisplayName = "Phạm Hoàng Nam", AvatarColorIndex = 4 },
         ];
 
     private static ChatMessageItem Poll(Guid roomId, long seq, Guid senderId, string sender, int color, string question, DateTimeOffset at, PollItem poll)
@@ -72,7 +72,7 @@ internal static class FakeWorkspaceData
     {
         List<ConversationMemberItem> teamMembers =
         [
-            new ConversationMemberItem { MemberId = meId, DisplayName = "Nguyễn Văn Đạt", RoleLabel = "Chủ phòng", Role = RoomMemberRole.Owner, AvatarColorIndex = 0 },
+            new ConversationMemberItem { MemberId = meId, DisplayName = "Nguyễn Văn Đạt", Role = RoomMemberRole.Owner, AvatarColorIndex = 0 },
             .. CreateColleagues(minhAnhId, quocBaoId, thaoVyId, hoangNamId),
         ];
 
@@ -434,7 +434,7 @@ internal static class FakeWorkspaceData
         members[dmVuongBaoId] =
         [
             teamMembers[0],
-            new ConversationMemberItem { MemberId = vuongBaoId, DisplayName = "Vương Bảo", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(vuongBaoId) },
+            new ConversationMemberItem { MemberId = vuongBaoId, DisplayName = "Vương Bảo", AvatarColorIndex = AvatarPalette.FromId(vuongBaoId) },
         ];
         messages[dmVuongBaoId] =
         [
@@ -473,7 +473,7 @@ internal static class FakeWorkspaceData
         members[dmThaoHienId] =
         [
             teamMembers[0],
-            new ConversationMemberItem { MemberId = thaoHienId, DisplayName = "Thảo Hiền", RoleLabel = "Thành viên", AvatarColorIndex = AvatarPalette.FromId(thaoHienId) },
+            new ConversationMemberItem { MemberId = thaoHienId, DisplayName = "Thảo Hiền", AvatarColorIndex = AvatarPalette.FromId(thaoHienId) },
         ];
         messages[dmThaoHienId] =
         [

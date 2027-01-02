@@ -159,9 +159,8 @@ else
                             <tr>
                                 @foreach (CareMemberColumn column in Enum.GetValues<CareMemberColumn>())
                                 {
-                                    <th scope="col" class="@(column == CareMemberColumn.Name ? null : "cell-num")" aria-sort="@AriaSort(column)">
-                                        <button type="button" class="@("btn btn--link act-sort-" + column)" @onclick="() => _screen.Sort(column)">@L["Stats_Col_" + column]</button>
-                                    </th>
+                                    <SortHead @key="column" Class="@("act-sort-" + column)" Cell="@(column == CareMemberColumn.Name ? null : "cell-num")" Sorted="column == _screen.SortColumn"
+                                              Descending="_screen.SortDescending" OnSort="() => _screen.Sort(column)">@L["Stats_Col_" + column]</SortHead>
                                 }
                             </tr>
                         </thead>
@@ -229,9 +228,6 @@ else
                 : value.ToString("N0", CultureInfo.CurrentCulture);
             return new CareChart.CareChartPoint(Day(day), value, text);
         })];
-
-    private string? AriaSort(CareMemberColumn column)
-        => column != _screen.SortColumn ? null : _screen.SortDescending ? "descending" : "ascending";
 
     private void OnMeasure(ChangeEventArgs e)
     {

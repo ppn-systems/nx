@@ -113,9 +113,9 @@ public sealed partial class ComposerAutocompleteViewModel : ObservableObject, ID
             _preferences.Current.EnableMentionSuggestions && !_room.IsOmnichannelRoom,
             _cache.QuickReplies,
             _cache.ActiveMembers,
+            _loc,
             _session.Account.MemberId,
             this.AllowsMentionAll,
-            _loc.Get("ComposerMentionAllHint"),
             _previewQuickReply);
 
         if (matches.Count == 0)

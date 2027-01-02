@@ -20,14 +20,14 @@ public sealed partial class OmnichannelAssigneeOptionViewModel : ObservableObjec
     public OmnichannelAssigneeOptionViewModel(
         Guid memberId,
         string displayName,
-        string roleLabel,
+        string secondLine,
         int colorIndex,
         bool isSelected,
         Func<Guid, Task> onToggle)
     {
         this.MemberId = memberId;
         this.DisplayName = displayName;
-        this.RoleLabel = roleLabel;
+        this.SecondLine = secondLine;
         this.Initials = VietnameseTextFolder.ExtractInitials(displayName);
         this.ColorIndex = colorIndex;
         this.IsSelected = isSelected;
@@ -41,8 +41,8 @@ public sealed partial class OmnichannelAssigneeOptionViewModel : ObservableObjec
     /// <summary>Colleague display name.</summary>
     public string DisplayName { get; }
 
-    /// <summary>Colleague role label.</summary>
-    public string RoleLabel { get; }
+    /// <summary>Text under the name.</summary>
+    public string SecondLine { get; }
 
     /// <summary>Avatar initials.</summary>
     public string Initials { get; }

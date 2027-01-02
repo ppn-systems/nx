@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Globalization;
 using Nx.Domain.Identity.DataSubjects;
 
 namespace Nx.Host.Configuration;
@@ -45,28 +44,12 @@ internal sealed class DataSubjectOptions
     internal static DataSubjectOptions Parse(string? dueDays, string? exportTtlDays, string? exportMaxBytes, string? pollSeconds)
         => new()
         {
-            DueDays = (int)ParseLong(dueDays, DueDaysVariable, DataSubjectPolicy.DefaultDueDays, 1, 90),
-            ExportTtlDays = (int)ParseLong(exportTtlDays, ExportTtlDaysVariable, DataSubjectPolicy.DefaultExportTtlDays, 1, 30),
-            ExportMaxBytes = ParseLong(exportMaxBytes, ExportMaxBytesVariable, DataSubjectPolicy.DefaultExportMaxBytes, OneMiB, 4096 * OneMiB),
-            PollInterval = TimeSpan.FromSeconds(ParseLong(pollSeconds, PollSecondsVariable, 10, 2, 300)),
+            DueDays = HostEnvironmentReader.ReadInt(dueDays, DueDaysVariable, DataSubjectPolicy.DefaultDueDays, 1, 90),
+            ExportTtlDays = HostEnvironmentReader.ReadInt(exportTtlDays, ExportTtlDaysVariable, DataSubjectPolicy.DefaultExportTtlDays, 1, 30),
+            ExportMaxBytes = HostEnvironmentReader.ReadLong(exportMaxBytes, ExportMaxBytesVariable, DataSubjectPolicy.DefaultExportMaxBytes, OneMiB, 4096 * OneMiB),
+            PollInterval = TimeSpan.FromSeconds(HostEnvironmentReader.ReadInt(pollSeconds, PollSecondsVariable, 10, 2, 300)),
         };
 
     /// <summary>The settings the service and job runner take.</summary>
     internal DataSubjectSettings ToSettings() => new(this.DueDays, this.ExportTtlDays, this.ExportMaxBytes);
-
-    private static long ParseLong(string? raw, string variable, long fallback, long min, long max)
-    {
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            return fallback;
-        }
-
-        if (!long.TryParse(raw.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long value) || value < min || value > max)
-        {
-            throw new InvalidOperationException(
-                $"Invalid {variable}: must be an integer from {min.ToString(CultureInfo.InvariantCulture)} to {max.ToString(CultureInfo.InvariantCulture)}.");
-        }
-
-        return value;
-    }
 }

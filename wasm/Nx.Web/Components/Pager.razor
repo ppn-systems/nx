@@ -1,0 +1,328 @@
+@using System.Globalization
+@inject IStringLocalizer<Strings> L
+@inject IJSRuntime Js
+
+@* The one foot of a list, in three forms (README, "Lists"). Nothing else writes a foot. *@
+
+@if (Form == Kind.More)
+{
+    <div class="pager @Class" @attributes="Attributes">
+        @ChildContent
+        <button id="@ButtonId" type="button" class="@("btn btn--secondary " + ButtonClass + (IsLoading ? " is-loading" : string.Empty))"
+                disabled="@IsLoading" aria-busy="@(IsLoading ? "true" : "false")" @onclick="() => OnMore.InvokeAsync()">@MoreText</button>
+    </div>
+}
+else if (Form == Kind.Directions)
+{
+    <div class="pager @Class" @attributes="Attributes" aria-busy="@(IsLoading ? "true" : null)">
+        @if (Total > 0)
+        {
+            <span class="pager__range" role="status">@if (TotalIsMore) { @L["Pager_MoreThan"] @(" ") }<strong>@Number(Total)</strong> @Noun(Total)</span>
+        }
+        <div class="pager__tools">
+            @if (FirstText is not null && HasPrevious)
+            {
+                @Act("btn btn--link", FirstHref, true, OnFirst, @<text>@FirstText</text>)
+            }
+            <nav aria-label="@Format("Pager_Label", Many)">
+                <ul class="pager__pages">
+                    <li>@Arrow(false, PreviousText!, PreviousHref, HasPrevious, OnPrevious)</li>
+                    <li>@Arrow(true, NextText!, NextHref, HasNext, OnNext)</li>
+                </ul>
+            </nav>
+        </div>
+        <div class="pager__phone">
+            @Act("btn btn--secondary", PreviousHref, HasPrevious, OnPrevious, @<text><span class="btn__glyph btn__glyph--previous" aria-hidden="true"></span>@PreviousText</text>)
+            @if (FirstText is not null && HasPrevious)
+            {
+                @Act("btn btn--link", FirstHref, true, OnFirst, @<text>@FirstText</text>)
+            }
+            else
+            {
+                <span></span>
+            }
+            @Act("btn btn--secondary", NextHref, HasNext, OnNext, @<text>@NextText<span class="btn__glyph btn__glyph--next" aria-hidden="true"></span></text>)
+        </div>
+    </div>
+}
+else if (Total > 0)
+{
+    int pages = PageState.Pages(Total, Size);
+    int page = Math.Clamp(Page, 1, pages);
+    <div class="pager @Class" @attributes="Attributes" aria-busy="@(IsLoading ? "true" : null)">
+        @if (Total <= PageState.Sizes[0] && !TotalIsMore)
+        {
+            <span class="pager__range" role="status"><strong>@Number(Total)</strong> @Noun(Total)</span>
+        }
+        else
+        {
+            <span class="pager__range" role="status"><strong>@(Number(((page - 1) * Size) + 1) + "–" + Number(Math.Min(page * Size, Total)))</strong> @L[TotalIsMore ? "Pager_OfMoreThan" : "Pager_Of"] <strong>@Number(Total)</strong> @Noun(Total)</span>
+            <div class="pager__tools">
+                @if (!FixedSize)
+                {
+                    <label class="pager__size">
+                        <span class="pager__size-words">@L["Pager_Size"]</span>
+                        <select value="@Size" @onchange="ChooseSizeAsync">
+                            @foreach (int size in PageState.Sizes)
+                            {
+                                <option value="@size">@size</option>
+                            }
+                        </select>
+                    </label>
+                }
+                @if (pages > 1)
+                {
+                    <nav aria-label="@Format("Pager_Label", Many)">
+                        <ul class="pager__pages">
+                            <li>@Arrow(false, L["Pager_Previous"], HrefOf(page - 1), page > 1, Turning(page - 1))</li>
+                            @foreach (int item in PageItems.Of(page, pages))
+                            {
+                                if (item == PageItems.Gap)
+                                {
+                                    <li class="pager__numbers pager__gap" aria-hidden="true">…</li>
+                                }
+                                else if (Href is null)
+                                {
+                                    <li class="pager__numbers" @key="item">
+                                        <button type="button" class="pager__page" aria-current="@(item == page ? "page" : null)" aria-label="@Format("Pager_Page", Number(item))" @onclick="() => TurnAsync(item)">@Number(item)</button>
+                                    </li>
+                                }
+                                else
+                                {
+                                    <li class="pager__numbers" @key="item">
+                                        <a class="pager__page" href="@Href(item)" aria-current="@(item == page ? "page" : null)" aria-label="@Format("Pager_Page", Number(item))" @onclick="Press">@Number(item)</a>
+                                    </li>
+                                }
+                            }
+                            <li>@Arrow(true, L["Pager_Next"], HrefOf(page + 1), page < pages, Turning(page + 1))</li>
+                        </ul>
+                    </nav>
+                }
+                @if (pages >= 10)
+                {
+                    <label class="pager__jump">
+                        @L["Pager_Jump"]
+                        <input type="text" inputmode="numeric" autocomplete="off" aria-label="@Format("Pager_JumpRange", Number(pages))"
+                               @bind:get="string.Empty" @bind:set="JumpAsync" />
+                    </label>
+                }
+            </div>
+            @if (pages > 1)
+            {
+                <div class="pager__phone">
+                    @Act("btn btn--secondary", HrefOf(page - 1), page > 1, Turning(page - 1), @<text><span class="btn__glyph btn__glyph--previous" aria-hidden="true"></span>@L["Pager_Previous"]</text>)
+                    @if (_asking)
+                    {
+                        <input class="pager__ask" type="text" inputmode="numeric" autocomplete="off" @ref="_ask" aria-label="@Format("Pager_JumpRange", Number(pages))"
+                               @bind:get="string.Empty" @bind:set="JumpAsync" @onblur="() => _asking = false" />
+                    }
+                    else
+                    {
+                        <button type="button" class="btn btn--link pager__where" @onclick="Ask">@string.Format(CultureInfo.CurrentCulture, L["Pager_PageOf"].Value, Number(page), Number(pages))</button>
+                    }
+                    @Act("btn btn--secondary", HrefOf(page + 1), page < pages, Turning(page + 1), @<text>@L["Pager_Next"]<span class="btn__glyph btn__glyph--next" aria-hidden="true"></span></text>)
+                </div>
+            }
+            @if (TotalIsMore && page >= pages)
+            {
+                <p class="pager__note">@string.Format(CultureInfo.CurrentCulture, L["Pager_Limit"].Value, Number(Total), Noun(Total))</p>
+            }
+        }
+    </div>
+}
+
+@code {
+    /// <summary>The three forms of the foot.</summary>
+    public enum Kind
+    {
+        /// <summary>One button that reads the next part of the list.</summary>
+        More,
+
+        /// <summary>Numbered pages with a total.</summary>
+        Numbers,
+
+        /// <summary>Two directions, in the words of the page: a list that grows at its top has no page numbers.</summary>
+        Directions,
+    }
+
+    private bool _pressed;
+    private bool _move;
+    private bool _asking;
+    private bool _focusAsk;
+    private int _shown;
+    private ElementReference _ask;
+
+    [Parameter] public Kind Form { get; set; }
+
+    /// <summary>A request is on its way. The numbers and directions stay pressable: the last press wins.</summary>
+    [Parameter] public bool IsLoading { get; set; }
+
+    /// <summary>More classes of the foot.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>Anything else the foot carries, such as a mark a script looks for. Never <c>class</c>.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Attributes { get; set; }
+
+    /// <summary>The page shown, from 1.</summary>
+    [Parameter] public int Page { get; set; } = 1;
+
+    /// <summary>Numbers: the rows of one page.</summary>
+    [Parameter] public int Size { get; set; } = PageState.DefaultSize;
+
+    /// <summary>Numbers: the size cannot be chosen.</summary>
+    [Parameter] public bool FixedSize { get; set; }
+
+    /// <summary>Numbers and directions: how many entries there are.</summary>
+    [Parameter] public int Total { get; set; }
+
+    /// <summary>There are more than <see cref="Total"/>.</summary>
+    [Parameter] public bool TotalIsMore { get; set; }
+
+    /// <summary>The word for one of what is counted.</summary>
+    [Parameter] public string One { get; set; } = string.Empty;
+
+    /// <summary>The word for several of what is counted.</summary>
+    [Parameter] public string Many { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<int> PageChanged { get; set; }
+
+    [Parameter] public EventCallback<int> SizeChanged { get; set; }
+
+    /// <summary>Numbers: the address of a page, where the address holds it; a page is then a link.</summary>
+    [Parameter] public Func<int, string>? Href { get; set; }
+
+    /// <summary>The id of the list: after a change of page its head takes the focus and is brought into view.</summary>
+    [Parameter] public string? ListId { get; set; }
+
+    /// <summary>More: the words of the button.</summary>
+    [Parameter] public string? MoreText { get; set; }
+
+    [Parameter] public string? ButtonId { get; set; }
+
+    [Parameter] public string? ButtonClass { get; set; }
+
+    [Parameter] public EventCallback OnMore { get; set; }
+
+    /// <summary>More: what stands before the button.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Directions: the words toward the start of the list.</summary>
+    [Parameter] public string? PreviousText { get; set; }
+
+    [Parameter] public string? NextText { get; set; }
+
+    /// <summary>Directions: the words back to the start, or null.</summary>
+    [Parameter] public string? FirstText { get; set; }
+
+    [Parameter] public bool HasPrevious { get; set; }
+
+    [Parameter] public bool HasNext { get; set; }
+
+    [Parameter] public string? PreviousHref { get; set; }
+
+    [Parameter] public string? NextHref { get; set; }
+
+    [Parameter] public string? FirstHref { get; set; }
+
+    [Parameter] public EventCallback OnPrevious { get; set; }
+
+    [Parameter] public EventCallback OnNext { get; set; }
+
+    [Parameter] public EventCallback OnFirst { get; set; }
+
+    protected override void OnInitialized() => _shown = Page;
+
+    // The list is where the change is seen; it is there once the rows of the new page are.
+    protected override void OnParametersSet()
+    {
+        if (IsLoading)
+        {
+            return;
+        }
+
+        if (Form == Kind.Numbers && Page != _shown || Form == Kind.Directions && _pressed)
+        {
+            _move = true;
+            _pressed = false;
+        }
+
+        _shown = Page;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusAsk)
+        {
+            _focusAsk = false;
+            await _ask.FocusAsync();
+        }
+
+        if (_move)
+        {
+            _move = false;
+            if (ListId is not null)
+            {
+                await Js.InvokeVoidAsync("nxPager.show", ListId);
+            }
+        }
+    }
+
+    private static string Number(int value) => value.ToString("N0", CultureInfo.CurrentCulture);
+
+    private string Noun(int count) => count == 1 ? One : Many;
+
+    private string Format(string key, object value) => string.Format(CultureInfo.CurrentCulture, L[key].Value, value);
+
+    private string? HrefOf(int page) => Href?.Invoke(page);
+
+    private void Press() => _pressed = true;
+
+    private EventCallback Turning(int page) => EventCallback.Factory.Create(this, () => TurnAsync(page));
+
+    private Task TurnAsync(int page)
+    {
+        _pressed = true;
+        return PageChanged.InvokeAsync(page);
+    }
+
+    private Task ChooseSizeAsync(ChangeEventArgs e)
+        => int.TryParse(e.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int size)
+            ? SizeChanged.InvokeAsync(size)
+            : Task.CompletedTask;
+
+    // A number outside goes to the nearest page; anything else is not a page.
+    private Task JumpAsync(string? text)
+    {
+        _asking = false;
+        return int.TryParse(text?.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int page)
+            ? TurnAsync(Math.Clamp(page, 1, PageState.Pages(Total, Size)))
+            : Task.CompletedTask;
+    }
+
+    private void Ask()
+    {
+        _asking = true;
+        _focusAsk = true;
+    }
+
+    private RenderFragment Arrow(bool next, string words, string? href, bool on, EventCallback act)
+    {
+        RenderFragment label = next
+            ? @<text><span class="pager__words">@words</span><span class="btn__glyph btn__glyph--next" aria-hidden="true"></span></text>
+            : @<text><span class="btn__glyph btn__glyph--previous" aria-hidden="true"></span><span class="pager__words">@words</span></text>;
+        return on && href is not null
+            ? @<a class="pager__page" href="@href" aria-label="@words" @onclick="Press">@label</a>
+            : @<button type="button" class="pager__page" aria-label="@words" aria-disabled="@(on ? null : "true")" @onclick="() => on ? PressAsync(act) : Task.CompletedTask">@label</button>;
+    }
+
+    private RenderFragment Act(string css, string? href, bool on, EventCallback act, RenderFragment label)
+        => on && href is not null
+            ? @<a class="@css" href="@href" @onclick="Press">@label</a>
+            : @<button type="button" class="@css" disabled="@(!on)" @onclick="() => PressAsync(act)">@label</button>;
+
+    private Task PressAsync(EventCallback act)
+    {
+        _pressed = true;
+        return act.InvokeAsync();
+    }
+}
