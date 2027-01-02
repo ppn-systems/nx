@@ -81,7 +81,7 @@
         </details>
     </Fold>
 
-    <div class="segmented segmented--wrap" role="group" aria-label="@L["Storage_Choose"]">
+    <div id="storage-views" class="tabs" role="group" aria-label="@L["Storage_Choose"]">
         @foreach ((string key, string label) in s_views)
         {
             <button id="@("storage-by-" + key)" type="button" aria-pressed="@(_view == key ? "true" : "false")" @onclick="() => ShowView(key)">@L[label]</button>

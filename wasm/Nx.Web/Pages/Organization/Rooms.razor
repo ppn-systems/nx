@@ -122,7 +122,7 @@ else
         <p class="cluster">@Badges(room)</p>
         <dl class="facts">
             <div><dt>@L["Rooms_Kind"]</dt><dd>@KindText(room)</dd></div>
-            <div><dt>@L["Rooms_Members"]</dt><dd class="facts__figure">@room.MemberCount</dd></div>
+            <div><dt>@L["Rooms_Members"]</dt><dd>@room.MemberCount</dd></div>
             <div><dt>@L["Rooms_Owners"]</dt><dd>@Owners(room)</dd></div>
             <div><dt>@L["Rooms_LastActivity"]</dt><dd>@Day(room.LastActivityDayUnixMs)</dd></div>
             <div><dt>@L["Rooms_Created"]</dt><dd>@Day(room.CreatedAtUnixMs)</dd></div>

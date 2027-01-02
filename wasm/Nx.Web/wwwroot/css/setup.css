@@ -26,6 +26,8 @@ html:has(.save-bar) { scroll-padding-bottom: 12rem; }
 /* One number is typed in a field that looks like it. */
 .storage-limit input { max-width: 200px; }
 .storage-limit > .btn { align-self: flex-start; }
+/* The stack already parts the tabs from the card under them. */
+#storage-views { margin-bottom: 0; }
 
 /* A badge of a word or two, and why under it. */
 .dsr-reason { display: block; }
@@ -57,6 +59,18 @@ table.compare .compare__group th { position: static; max-width: none; background
 /* A room without a badge keeps no empty line over its facts. */
 #room-panel > .cluster:empty { display: none; }
 
+/* The five facts of a room are one line; on a phone the kind has a line and the others stand two by two, so that none is
+   left alone. */
+#room-panel .facts { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 899.98px) {
+    #room-panel .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #room-panel .facts > :first-child { grid-column: 1 / -1; }
+}
+
+/* The gap of the stack alone stands above and below "Thành viên". */
+#room-panel ~ .section-title { margin-block: 0; }
+#room-panel ~ .form-column .field:last-child { margin-bottom: 0; }
+
 @media (min-width: 900px) {
     table.compare tbody th { min-width: 260px; }
     .settings-card > .fold { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: start; gap: var(--space-2) var(--space-6); }
@@ -73,8 +87,15 @@ table.compare .compare__group th { position: static; max-width: none; background
     .content--named > .page-header.room-header:has(> h1:only-child) { margin-bottom: var(--space-3); }
     .shell--tabbed .save-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
     html:has(.shell--tabbed .save-bar) { scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 12rem); }
-    /* A few columns of numbers share the width of a phone. */
-    table.compare.compare--fit th, table.compare.compare--fit td { min-width: 0; padding-inline: var(--space-1); }
-    .compare--fit .btn { min-width: 44px; padding-inline: 0; text-align: inherit; }
+    /* The members are rows, as the other lists are on a phone: the name, then each figure beside its words. The order is
+       chosen among the filters, so the head is out of sight and out of the tab order. */
+    table.compare--fit, table.compare--fit tbody, table.compare--fit tr, table.compare--fit tbody th { display: block; }
+    table.compare--fit thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    table.compare--fit .grid__sort { visibility: hidden; }
+    table.compare.compare--fit tbody tr { padding: var(--space-3) var(--space-4); }
+    table.compare.compare--fit tbody tr + tr { border-top: 1px solid var(--border-subtle); }
+    table.compare.compare--fit tbody :is(th, td) { position: static; width: auto; min-width: 0; padding: 0; border: 0; text-align: left; }
+    table.compare.compare--fit tbody td { display: flex; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-1); }
+    table.compare--fit tbody td::before { content: attr(data-label); color: var(--text-secondary); font-size: var(--text-label); }
 }
 
