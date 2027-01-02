@@ -21,7 +21,7 @@
 /* Label left, value right, one fact a line. */
 .facts.overview-facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); margin-top: var(--space-3); }
 .facts.overview-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
-.facts.overview-facts dd { margin: 0; text-align: right; }
+.facts.overview-facts dd { margin: 0; text-align: right; white-space: nowrap; }
 #overview-care .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-2); }
 #overview-care .stat dd { font-size: var(--text-xl); overflow-wrap: anywhere; }
 #overview-activity .notice, #overview-care .notice, #overview-members .notice { margin-top: var(--space-2); }

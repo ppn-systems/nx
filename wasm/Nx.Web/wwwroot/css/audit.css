@@ -13,6 +13,8 @@ table.grid tr.audit-day th { height: 36px; padding-block: 0; background: var(--s
 .audit-entry .dialog__header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .audit-entry .dialog__body { flex: 1 1 auto; overflow-wrap: anywhere; }
 .facts.audit-facts { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.facts.audit-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); }
+.facts.audit-facts dd { margin: 0; min-width: 0; text-align: right; }
 
 @media (min-width: 900px) {
     .backdrop.audit-backdrop { justify-content: flex-end; padding: 0; }

@@ -168,6 +168,14 @@
                         {
                             <div><dt>@L["Audit_Group"]</dt><dd>@GroupMark(entry.Category)</dd></div>
                         }
+                        @if (entry.Entry.ActorMemberId != Guid.Empty)
+                        {
+                            <div><dt>@L["Audit_Actor"]</dt><dd>@PersonName(entry.Entry.ActorDisplayName)</dd></div>
+                        }
+                        @if (entry.Entry.TargetMemberId != Guid.Empty)
+                        {
+                            <div><dt>@L["Audit_Target"]</dt><dd>@PersonName(entry.Entry.TargetDisplayName)</dd></div>
+                        }
                         @foreach (AuditDetailItem item in entry.Detail)
                         {
                             <div>
