@@ -83,7 +83,7 @@ public sealed partial class ConversationListViewModel : ObservableObject
         this.MessageSearch = messageSearch;
         navigation.PropertyChanged += this.OnNavigationPropertyChanged;
         this.Inbox = new InboxFilterViewModel(
-            session, dispatcher, loc, time, navigation, room, cache, omnichannelLabels, () => this.ActiveFilter, this.RefreshConversationList);
+            session, dispatcher, loc, time, navigation, room, cache, omnichannelLabels, () => this.ActiveFilter, this.RefreshConversationList, omnichannel);
         this.Inbox.TotalsChanged += this.ShowTabCounts;
         this.Inbox.Closed += () =>
         {
