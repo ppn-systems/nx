@@ -99,7 +99,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _store.FilesReleased += _objectTransfer.Release;
         _quickReplies = new QuickReplySessionService(socket.QuickReplies, this);
         _contacts = new ContactSessionService(socket.Contacts, _store, this);
-        _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
+        _profile = new ProfileSessionService(socket.Members, _objectTransfer, this, this.WithProfileNameLearnt);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
         _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
@@ -236,6 +236,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IContactWorkspaceSession Contacts => _contacts;
+
+    /// <inheritdoc />
+    public IProfileWorkspaceSession Profile => _profile;
 
     /// <inheritdoc />
     public IConversationLabelWorkspaceSession Labels => _labels;

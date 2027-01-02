@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Storage;
 using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.Search;
@@ -21,6 +22,7 @@ namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {
+    private FakeProfile? _profileCalls;
     private readonly Dictionary<Guid, MemberProfileModel> _profiles = [];
     private readonly Dictionary<Guid, byte[]> _objectBytes = [];
     private readonly HashSet<Guid> _locallyCachedImageObjects = [];
@@ -28,85 +30,91 @@ public sealed partial class FakeWorkspaceSession
     private bool _managementSeeded;
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(
-        Guid? targetMemberId = null,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        this.EnsureManagementSeeded();
+    public IProfileWorkspaceSession Profile => _profileCalls ??= new FakeProfile(this);
 
-        Guid id = targetMemberId is { } target && target != Guid.Empty ? target : _meId;
-        if (_profiles.TryGetValue(id, out MemberProfileModel? profile))
+    private sealed class FakeProfile(FakeWorkspaceSession session) : IProfileWorkspaceSession
+    {
+        /// <inheritdoc />
+        public Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(
+            Guid? targetMemberId = null,
+            CancellationToken ct = default)
         {
-            return Task.FromResult<(OpStatus, MemberProfileModel?)>((OpStatus.Ok, this.AttachProfileBytes(profile)));
+            _ = ct;
+            session.EnsureManagementSeeded();
+
+            Guid id = targetMemberId is { } target && target != Guid.Empty ? target : session._meId;
+            if (session._profiles.TryGetValue(id, out MemberProfileModel? profile))
+            {
+                return Task.FromResult<(OpStatus, MemberProfileModel?)>((OpStatus.Ok, session.AttachProfileBytes(profile)));
+            }
+
+            return Task.FromResult<(OpStatus, MemberProfileModel?)>((OpStatus.NotFound, null));
         }
 
-        return Task.FromResult<(OpStatus, MemberProfileModel?)>((OpStatus.NotFound, null));
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
-    {
-        _ = ct;
-        this.EnsureManagementSeeded();
-
-        return Task.FromResult<(OpStatus, MemberProfileModel?)>(
-            (OpStatus.Ok, _profiles[_meId] with { AvatarBytes = null, CoverBytes = null }));
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
-        string displayName,
-        string bioDescription,
-        MemberGender gender,
-        byte birthDay,
-        byte birthMonth,
-        short birthYear,
-        string phoneNumber,
-        Guid avatarObjectId,
-        Guid coverObjectId,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        this.EnsureManagementSeeded();
-
-        string trimmedName = (displayName ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmedName))
+        /// <inheritdoc />
+        public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
         {
-            return Task.FromResult<(OpStatus, MemberProfileModel?)>((OpStatus.Invalid, null));
+            _ = ct;
+            session.EnsureManagementSeeded();
+
+            return Task.FromResult<(OpStatus, MemberProfileModel?)>(
+                (OpStatus.Ok, session._profiles[session._meId] with { AvatarBytes = null, CoverBytes = null }));
         }
 
-        MemberProfileModel current = _profiles[_meId];
-        MemberProfileModel updated = current with
+        /// <inheritdoc />
+        public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
+            string displayName,
+            string bioDescription,
+            MemberGender gender,
+            byte birthDay,
+            byte birthMonth,
+            short birthYear,
+            string phoneNumber,
+            Guid avatarObjectId,
+            Guid coverObjectId,
+            CancellationToken ct = default)
         {
-            DisplayName = trimmedName,
-            BioDescription = (bioDescription ?? string.Empty).Trim(),
-            Gender = gender,
-            BirthDay = birthDay,
-            BirthMonth = birthMonth,
-            BirthYear = birthYear,
-            PhoneNumber = (phoneNumber ?? string.Empty).Trim(),
-            AvatarObjectId = avatarObjectId,
-            CoverObjectId = coverObjectId,
-        };
+            _ = ct;
+            session.EnsureManagementSeeded();
 
-        _profiles[_meId] = updated;
-        this.Account = this.Account with { DisplayName = trimmedName };
-        return Task.FromResult<(OpStatus, MemberProfileModel?)>((OpStatus.Ok, this.AttachProfileBytes(updated)));
-    }
+            string trimmedName = (displayName ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmedName))
+            {
+                return Task.FromResult<(OpStatus, MemberProfileModel?)>((OpStatus.Invalid, null));
+            }
 
-    /// <inheritdoc />
-    public Task<(OpStatus Status, Guid ObjectId)> UploadProfileImageAsync(
-        StorageObjectPurpose purpose,
-        PickedMediaFile file,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(file);
-        _ = purpose;
-        _ = ct;
+            MemberProfileModel current = session._profiles[session._meId];
+            MemberProfileModel updated = current with
+            {
+                DisplayName = trimmedName,
+                BioDescription = (bioDescription ?? string.Empty).Trim(),
+                Gender = gender,
+                BirthDay = birthDay,
+                BirthMonth = birthMonth,
+                BirthYear = birthYear,
+                PhoneNumber = (phoneNumber ?? string.Empty).Trim(),
+                AvatarObjectId = avatarObjectId,
+                CoverObjectId = coverObjectId,
+            };
 
-        Guid objectId = this.StageObject(file.Data);
-        return Task.FromResult((OpStatus.Ok, objectId));
+            session._profiles[session._meId] = updated;
+            session.Account = session.Account with { DisplayName = trimmedName };
+            return Task.FromResult<(OpStatus, MemberProfileModel?)>((OpStatus.Ok, session.AttachProfileBytes(updated)));
+        }
+
+        /// <inheritdoc />
+        public Task<(OpStatus Status, Guid ObjectId)> UploadProfileImageAsync(
+            StorageObjectPurpose purpose,
+            PickedMediaFile file,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(file);
+            _ = purpose;
+            _ = ct;
+
+            Guid objectId = session.StageObject(file.Data);
+            return Task.FromResult((OpStatus.Ok, objectId));
+        }
     }
 
     /// <inheritdoc />

@@ -695,12 +695,12 @@ public sealed class SaveFailureTests
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         Guid colleague = Guid.CreateVersion7();
-        _ = session.GetMemberProfileAsync(colleague, Arg.Any<CancellationToken>())
+        _ = session.Profile.GetMemberProfileAsync(colleague, Arg.Any<CancellationToken>())
             .Returns((OpStatus.Ok, new MemberProfileModel { MemberId = colleague, DisplayName = "Anna" }));
         ProfileDialogViewModel vm = new(
             new LocalizationService(),
             new FakeFilePickerService(),
-            () => session,
+            () => session.Profile,
             () => session.Account,
             onStartDirectChat: startChat,
             getRelationship: static _ => ContactRelationshipKind.None,

@@ -385,7 +385,7 @@ public sealed class MemberSearchPlacesTests
     {
         Place place = new(PlaceKind.CreateGroup);
         Guid peer = isActive ? PagedDirectory.Id(230) : Guid.Parse("01930000-0000-7000-8000-00000000f0e2");
-        _ = place.Session.GetMemberProfileAsync(peer, Arg.Any<CancellationToken>())
+        _ = place.Session.Profile.GetMemberProfileAsync(peer, Arg.Any<CancellationToken>())
             .Returns((profileStatus, new MemberProfileModel { MemberId = peer, DisplayName = profileName, Email = "u230@example.test" }));
         CreateGroupDialogViewModel vm = NewGroup(place.Session);
 

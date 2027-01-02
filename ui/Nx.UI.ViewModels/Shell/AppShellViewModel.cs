@@ -12,7 +12,6 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.Releases.Branding;
 using Nx.UI.Core.Contacts;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
@@ -213,7 +212,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.Profile = new ProfileDialogViewModel(
             _loc,
             _filePickerService,
-            () => this.ProfileWorkspace?.Session,
+            () => this.ProfileWorkspace?.Session.Profile,
             () => this.ProfileWorkspace?.Account,
             this.OnOwnProfileUpdated,
             this.StartDirectChatFromProfileAsync,
@@ -1136,9 +1135,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
-    private async Task RefreshActiveAccountAvatarAsync(IProfileWorkspaceSession session)
+    private async Task RefreshActiveAccountAvatarAsync(IWorkspaceSession session)
     {
-        (OpStatus status, MemberProfileModel? profile) = await session.GetMemberProfileAsync(null).ConfigureAwait(true);
+        (OpStatus status, MemberProfileModel? profile) = await session.Profile.GetMemberProfileAsync(null).ConfigureAwait(true);
         if (!ReferenceEquals(this.ActiveWorkspace?.Session, session))
         {
             return;

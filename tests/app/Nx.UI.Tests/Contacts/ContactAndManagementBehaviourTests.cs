@@ -88,6 +88,50 @@ public sealed class ContactAndManagementBehaviourTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StaleRoomList_AfterAClear_ReachesAListenerOfContactsChangedOnce(bool forEveryone)
+    {
+        SessionHarness h = new([]);
+        await using (h.ConfigureAwait(true))
+        {
+            int raised = 0;
+            int removed = 0;
+            void Listen() => raised++;
+            void Removed() => removed++;
+            h.Session.Contacts.ContactsChanged += Listen;
+            h.Session.Contacts.ContactsChanged += Removed;
+            h.Session.Contacts.ContactsChanged -= Removed;
+            _ = h.Socket.Rooms.ClearRoomHistoryAsync(SessionHarness.Room, 2, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+            _ = h.Socket.Rooms.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+
+            OpStatus status = forEveryone
+                ? await h.Session.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2).ConfigureAwait(true)
+                : await h.Session.ClearRoomHistoryAsync(SessionHarness.Room, 2).ConfigureAwait(true);
+
+            Assert.Equal(OpStatus.Ok, status);
+            Assert.Equal((1, 0), (raised, removed));
+        }
+    }
+
+    [Fact]
+    public async Task GetMemberProfile_TeachesTheSessionTheName()
+    {
+        SessionHarness h = new([]);
+        await using (h.ConfigureAwait(true))
+        {
+            ChatMessageItem message = new() { MessageId = Guid.CreateVersion7(), RoomId = SessionHarness.Room, RoomSeq = 1, SenderId = SessionHarness.Other, SenderName = string.Empty };
+            _ = h.Socket.Members.GetMemberProfileAsync(SessionHarness.Other, Arg.Any<CancellationToken>())
+                .Returns((OpStatus.Ok, Snapshot("Tên đã đọc") with { MemberId = SessionHarness.Other }));
+            Assert.NotEqual("Tên đã đọc", h.Session.WithMemberName(message).SenderName);
+
+            _ = await h.Session.Profile.GetMemberProfileAsync(SessionHarness.Other).ConfigureAwait(true);
+
+            Assert.Equal("Tên đã đọc", h.Session.WithMemberName(message).SenderName);
+        }
+    }
+
     [Fact]
     public async Task UpdateOwnProfile_Success_ReplacesAccountDisplayName()
     {
@@ -100,7 +144,7 @@ public sealed class ContactAndManagementBehaviourTests
                 .Returns((OpStatus.Ok, Snapshot("Tên mới")));
 
             (OpStatus status, MemberProfileModel? profile) = await h.Session
-                .UpdateOwnProfileAsync("Tên mới", "", MemberGender.Unspecified, 1, 1, 2000, "", Guid.Empty, Guid.Empty)
+                .Profile.UpdateOwnProfileAsync("Tên mới", "", MemberGender.Unspecified, 1, 1, 2000, "", Guid.Empty, Guid.Empty)
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -121,7 +165,7 @@ public sealed class ContactAndManagementBehaviourTests
                 .Returns((OpStatus.Forbidden, null));
 
             (OpStatus status, MemberProfileModel? profile) = await h.Session
-                .UpdateOwnProfileAsync("Khác", "", MemberGender.Unspecified, 1, 1, 2000, "", Guid.Empty, Guid.Empty)
+                .Profile.UpdateOwnProfileAsync("Khác", "", MemberGender.Unspecified, 1, 1, 2000, "", Guid.Empty, Guid.Empty)
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Forbidden, status);
@@ -139,7 +183,7 @@ public sealed class ContactAndManagementBehaviourTests
             _ = h.Socket.Members.GetMemberProfileAsync(Guid.Empty, Arg.Any<CancellationToken>())
                 .Returns((OpStatus.NotFound, null));
 
-            (OpStatus status, MemberProfileModel? profile) = await h.Session.GetMemberProfileAsync().ConfigureAwait(true);
+            (OpStatus status, MemberProfileModel? profile) = await h.Session.Profile.GetMemberProfileAsync().ConfigureAwait(true);
 
             Assert.Equal(OpStatus.NotFound, status);
             Assert.Null(profile);

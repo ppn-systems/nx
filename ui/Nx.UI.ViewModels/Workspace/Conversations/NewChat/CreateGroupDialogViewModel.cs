@@ -215,7 +215,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
 
         (OpStatus status, MemberProfileModel? profile) = await SessionCallGuard
             .RunAsync(
-                () => _session.GetMemberProfileAsync(memberId, ct),
+                () => _session.Profile.GetMemberProfileAsync(memberId, ct),
                 (OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         if (status == OpStatus.NotFound)

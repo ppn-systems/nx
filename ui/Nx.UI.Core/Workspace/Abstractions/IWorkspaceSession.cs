@@ -24,7 +24,6 @@ public interface IWorkspaceSession
     : IChatWorkspaceSession,
       IOmnichannelWorkspaceSession,
       IAccountWorkspaceSession,
-      IProfileWorkspaceSession,
       IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
       IRoomManagementWorkspaceSession,
@@ -50,6 +49,9 @@ public interface IWorkspaceSession
 {
     /// <summary>The colleagues the member is a friend of, the requests and the invitations.</summary>
     IContactWorkspaceSession Contacts { get; }
+
+    /// <summary>The profiles of the member and of the colleagues.</summary>
+    IProfileWorkspaceSession Profile { get; }
 
     /// <summary>The member's own conversation labels.</summary>
     IConversationLabelWorkspaceSession Labels { get; }

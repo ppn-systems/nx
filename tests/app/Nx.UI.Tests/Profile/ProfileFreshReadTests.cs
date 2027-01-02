@@ -131,11 +131,11 @@ public sealed class ProfileFreshReadTests
         vm.Form.EditDisplayName = "Typed";
         if (thrown)
         {
-            _ = server.Session.ReadOwnProfileAsync().ThrowsAsyncForAnyArgs(new TimeoutException());
+            _ = server.Session.Profile.ReadOwnProfileAsync().ThrowsAsyncForAnyArgs(new TimeoutException());
         }
         else
         {
-            _ = server.Session.ReadOwnProfileAsync().ReturnsForAnyArgs((status, null));
+            _ = server.Session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs((status, null));
         }
 
         await vm.Changes.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -158,7 +158,7 @@ public sealed class ProfileFreshReadTests
         Server server = await Server.StartAsync().ConfigureAwait(true);
         ProfileDialogViewModel vm = server.Dialog;
         TaskCompletionSource<(OpStatus, MemberProfileModel?)> read = new();
-        _ = server.Session.ReadOwnProfileAsync().ReturnsForAnyArgs(read.Task);
+        _ = server.Session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs(read.Task);
         Task change;
         if (upload)
         {
@@ -198,14 +198,14 @@ public sealed class ProfileFreshReadTests
         ProfileDialogViewModel vm = server.Dialog;
         vm.BeginEditCommand.Execute(null);
         vm.Form.EditDisplayName = "Typed";
-        server.Session.ClearReceivedCalls();
+        server.Session.Profile.ClearReceivedCalls();
 
         await vm.Changes.SaveEditCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         // GetMemberProfileAsync downloads both pictures; the read before a change is the one that does not.
         Assert.Equal(
             [nameof(IProfileWorkspaceSession.ReadOwnProfileAsync), nameof(IProfileWorkspaceSession.UpdateOwnProfileAsync)],
-            server.Session.ReceivedCalls().Select(static c => c.GetMethodInfo().Name));
+            server.Session.Profile.ReceivedCalls().Select(static c => c.GetMethodInfo().Name));
     }
 
     // Holds one member's profile and refuses a picture that is neither the current one nor the one just uploaded.
@@ -229,7 +229,7 @@ public sealed class ProfileFreshReadTests
             picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
             Server server = new() { Dialog = null! };
             server.Dialog = new ProfileDialogViewModel(
-                new LocalizationService(), picker, () => server.Session, () => server.Account, p => server.Announced = p);
+                new LocalizationService(), picker, () => server.Session.Profile, () => server.Account, p => server.Announced = p);
             server.Stored = new MemberProfileModel
             {
                 MemberId = server.Account.MemberId,
@@ -237,10 +237,10 @@ public sealed class ProfileFreshReadTests
                 AvatarObjectId = s_oldPicture,
                 CoverObjectId = s_oldPicture,
             };
-            _ = server.Session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
-            _ = server.Session.ReadOwnProfileAsync().ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
-            _ = server.Session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, s_uploaded)));
-            _ = server.Session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
+            _ = server.Session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
+            _ = server.Session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
+            _ = server.Session.Profile.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, s_uploaded)));
+            _ = server.Session.Profile.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs(call =>
                 {
                     server.Updates++;

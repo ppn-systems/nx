@@ -24,18 +24,22 @@ internal sealed class ProfileSessionService : IProfileWorkspaceSession
     private readonly IMemberSocketClient _socket;
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly IWorkspaceSessionState _state;
+    private readonly Func<(OpStatus Status, MemberProfileModel? Profile), (OpStatus Status, MemberProfileModel? Profile)> _learnName;
 
     public ProfileSessionService(
         IMemberSocketClient socket,
         WorkspaceObjectTransferService objectTransfer,
-        IWorkspaceSessionState state)
+        IWorkspaceSessionState state,
+        Func<(OpStatus Status, MemberProfileModel? Profile), (OpStatus Status, MemberProfileModel? Profile)> learnName)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(objectTransfer);
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(learnName);
         _socket = socket;
         _objectTransfer = objectTransfer;
         _state = state;
+        _learnName = learnName;
     }
 
     /// <inheritdoc />
@@ -56,7 +60,8 @@ internal sealed class ProfileSessionService : IProfileWorkspaceSession
             .DownloadProfileMediaAsync(snapshot.AvatarObjectId, snapshot.CoverObjectId, ct)
             .ConfigureAwait(false);
 
-        return (OpStatus.Ok, WorkspaceModelMapper.MapProfile(snapshot, avatarBytes, coverBytes));
+        // A profile names its member: the session learns the name from it.
+        return _learnName((OpStatus.Ok, WorkspaceModelMapper.MapProfile(snapshot, avatarBytes, coverBytes)));
     }
 
     /// <inheritdoc />

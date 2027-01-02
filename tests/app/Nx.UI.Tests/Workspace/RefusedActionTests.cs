@@ -627,16 +627,16 @@ public sealed class RefusedActionTests
         private static async Task<Scene> ProfileAsync(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
             ServerAccountDescriptor account = session.Account;
-            _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs(
+            _ = session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(
                 (OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
-            _ = session.ReadOwnProfileAsync().ReturnsForAnyArgs(
+            _ = session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs(
                 (OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
-            _ = session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
+            _ = session.Profile.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (MemberProfileModel?)null));
-            _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), Guid.Empty));
+            _ = session.Profile.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), Guid.Empty));
             FakeFilePickerService picker = new();
             picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
-            ProfileDialogViewModel vm = new(loc, picker, () => session, () => account);
+            ProfileDialogViewModel vm = new(loc, picker, () => session.Profile, () => account);
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);
             if (act == Act.SaveProfile)
             {

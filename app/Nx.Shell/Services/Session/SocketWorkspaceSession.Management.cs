@@ -8,9 +8,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Storage;
-using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 
@@ -18,45 +15,6 @@ namespace Nx.Shell.Services.Session;
 
 public sealed partial class SocketWorkspaceSession
 {
-    /// <inheritdoc />
-    public async Task<(OpStatus Status, MemberProfileModel? Profile)> GetMemberProfileAsync(Guid? targetMemberId = null, CancellationToken ct = default)
-        => this.WithProfileNameLearnt(await _profile.GetMemberProfileAsync(targetMemberId, ct).ConfigureAwait(false));
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> ReadOwnProfileAsync(CancellationToken ct = default)
-        => _profile.ReadOwnProfileAsync(ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, MemberProfileModel? Profile)> UpdateOwnProfileAsync(
-        string displayName,
-        string bioDescription,
-        MemberGender gender,
-        byte birthDay,
-        byte birthMonth,
-        short birthYear,
-        string phoneNumber,
-        Guid avatarObjectId,
-        Guid coverObjectId,
-        CancellationToken ct = default)
-        => _profile.UpdateOwnProfileAsync(
-            displayName,
-            bioDescription,
-            gender,
-            birthDay,
-            birthMonth,
-            birthYear,
-            phoneNumber,
-            avatarObjectId,
-            coverObjectId,
-            ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, Guid ObjectId)> UploadProfileImageAsync(
-        StorageObjectPurpose purpose,
-        PickedMediaFile file,
-        CancellationToken ct = default)
-        => _profile.UploadProfileImageAsync(purpose, file, ct);
-
     /// <inheritdoc />
     public Task<OpStatus> AddRoomMembersAsync(
         Guid roomId,
