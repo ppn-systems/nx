@@ -7,15 +7,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -325,17 +323,7 @@ public sealed class OrganizationDbSessionIntegrationTests : IAsyncLifetime
 
         await identityStore.Credentials.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = $"{memberId.Value:N}@nx.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationId, memberId, displayName, $"{memberId.Value:N}@nx.vn", now),
             [new MemberRoleAssignment(memberRoleId, null)],
             new AuditLogEntry
             {
