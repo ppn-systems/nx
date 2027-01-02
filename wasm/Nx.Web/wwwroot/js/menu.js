@@ -189,3 +189,28 @@
     window.addEventListener('resize', closeOnMove);
     document.addEventListener('scroll', closeOnMove, true);
 })();
+
+// The foot of a list, after its page changed: the head of that list takes the focus and its top is brought into view.
+(function () {
+    'use strict';
+
+    if (typeof window === 'undefined') { return; }
+
+    window.nxPager = {
+        show: function (id) {
+            var list = document.getElementById(id);
+            if (!list) { return; }
+            // Who is typing or choosing elsewhere is left alone: a search that led back to page 1 keeps its field.
+            var active = document.activeElement;
+            if (active && active.matches('input, select, textarea') && !active.closest('.pager')) { return; }
+            var head = list.querySelector('thead');
+            // On a narrow screen the head is out of sight, and the list itself takes the focus.
+            var target = head && window.matchMedia('(min-width: 900px)').matches ? head : list;
+            target.setAttribute('tabindex', '-1');
+            target.focus({ preventScroll: true });
+            var top = list.getBoundingClientRect().top;
+            var clear = parseFloat(window.getComputedStyle(list).scrollMarginTop) || 0;
+            if (top < clear || top > window.innerHeight / 2) { list.scrollIntoView({ block: 'start' }); }
+        }
+    };
+})();

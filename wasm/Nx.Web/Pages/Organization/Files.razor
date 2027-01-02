@@ -88,9 +88,7 @@
         }
         @if (screen.HasMore)
         {
-            <div class="pager" data-library-more>
-                <button id="files-more" type="button" class="@("btn btn--secondary" + (screen.IsLoadingMore ? " is-loading" : string.Empty))" disabled="@screen.IsLoadingMore" aria-busy="@(screen.IsLoadingMore ? "true" : "false")" @onclick="() => screen.LoadMoreAsync(true)">@L["Files_More"]</button>
-            </div>
+            <Pager ButtonId="files-more" MoreText="@L["Files_More"]" IsLoading="screen.IsLoadingMore" OnMore="() => screen.LoadMoreAsync(true)" data-library-more />
         }
 
         @if (screen.CanDelete)

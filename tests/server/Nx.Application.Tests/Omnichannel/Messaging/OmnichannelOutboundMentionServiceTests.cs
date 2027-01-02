@@ -7,7 +7,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Messaging;
-using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -25,6 +24,7 @@ using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -49,15 +49,15 @@ public sealed class OmnichannelOutboundMentionServiceTests
     private readonly InMemoryIdentityStore _identity = new();
     private readonly InMemoryOmnichannelStore _store = new();
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
-    private OmnichannelService? _service;
+    private OmnichannelServices? _service;
 
     [Fact]
     public async Task Send_MentionOfAKnownSender_ReturnsOk_AndStoresTheMention()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@An xin chào", Mention("u-an", 0, 3)))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@An xin chào", Mention("u-an", 0, 3)))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -69,10 +69,10 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_MentionOfAStranger_ReturnsInvalid_NoJob_NoClaim()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@Lạ xin chào", Mention("u-stranger", 0, 3)))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@Lạ xin chào", Mention("u-stranger", 0, 3)))
             .ConfigureAwait(true);
 
         await this.AssertRefusedWithoutSideEffectsAsync(result).ConfigureAwait(true);
@@ -81,13 +81,13 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_MentionOfASenderOfAnotherConversationOrOrganization_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult otherConversation = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@Bình xin chào", Mention("u-binh", 0, 6)))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@Bình xin chào", Mention("u-binh", 0, 6)))
             .ConfigureAwait(true);
         AppendMessageResult otherOrganization = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@Khác xin chào", Mention("u-foreign", 0, 5)))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@Khác xin chào", Mention("u-foreign", 0, 5)))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, otherConversation.Status);
@@ -98,11 +98,11 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_MentionOfAnErasedSender_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         // An erased sender keeps a pseudonymous id but no display name, so it is no longer a known sender.
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@Ẩn xin chào", Mention("pseudonym-1", 0, 3)))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@Ẩn xin chào", Mention("pseudonym-1", 0, 3)))
             .ConfigureAwait(true);
 
         await this.AssertRefusedWithoutSideEffectsAsync(result).ConfigureAwait(true);
@@ -111,10 +111,10 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_MentionsInADirectConversation_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_directId, "@An xin chào", Mention("u-an", 0, 3)))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_directId, "@An xin chào", Mention("u-an", 0, 3)))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -124,10 +124,10 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_MentionsOnAFacebookConversation_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_facebookGroupId, "@An xin chào", Mention("u-an", 0, 3)))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_facebookGroupId, "@An xin chào", Mention("u-an", 0, 3)))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -137,16 +137,16 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_MentionsWithAnAttachmentOrAQuote_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         ChannelMessageRecord inbound = _store.SeedMessage(Inbound(s_groupId, "u-an", "An"));
 
         AppendMessageResult withQuote = await service
-            .SendChannelMessageAsync(
+            .Outbound.SendChannelMessageAsync(
                 Handle(s_agent),
                 new SendChannelMessageCommand(s_groupId, Guid.CreateVersion7(), "@An xin chào", Guid.Empty, inbound.Id, [new ChannelMention("u-an", 0, 3)]))
             .ConfigureAwait(true);
         AppendMessageResult withAttachment = await service
-            .SendChannelMessageAsync(
+            .Outbound.SendChannelMessageAsync(
                 Handle(s_agent),
                 new SendChannelMessageCommand(s_groupId, Guid.CreateVersion7(), "@An xin chào", Guid.CreateVersion7(), Guid.Empty, [new ChannelMention("u-an", 0, 3)]))
             .ConfigureAwait(true);
@@ -159,11 +159,11 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_MentionsWithAnUntrimmedBody_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         // Offsets are only valid over the exact stored body; a trim would shift them.
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "  @An xin chào", Mention("u-an", 2, 3)))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "  @An xin chào", Mention("u-an", 2, 3)))
             .ConfigureAwait(true);
 
         await this.AssertRefusedWithoutSideEffectsAsync(result).ConfigureAwait(true);
@@ -172,11 +172,11 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_RetryWithTheSameClientMessageId_DoesNotDuplicateMentions()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         SendChannelMessageCommand command = Command(s_groupId, "@An xin chào", Mention("u-an", 0, 3));
 
-        AppendMessageResult first = await service.SendChannelMessageAsync(Handle(s_agent), command).ConfigureAwait(true);
-        AppendMessageResult second = await service.SendChannelMessageAsync(Handle(s_agent), command).ConfigureAwait(true);
+        AppendMessageResult first = await service.Outbound.SendChannelMessageAsync(Handle(s_agent), command).ConfigureAwait(true);
+        AppendMessageResult second = await service.Outbound.SendChannelMessageAsync(Handle(s_agent), command).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, first.Status);
         Assert.Equal(OpStatus.Ok, second.Status);
@@ -188,15 +188,15 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_RepeatAfterAMentionedSenderIsNoLongerKnown_AnswersTheStoredMessage()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid clientMessageId = Guid.CreateVersion7();
         AppendMessageResult first = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@An xin chào", Mention("u-an", 0, 3)) with { ClientMessageId = clientMessageId })
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@An xin chào", Mention("u-an", 0, 3)) with { ClientMessageId = clientMessageId })
             .ConfigureAwait(true);
 
         // An erased sender reads as a stranger: the same repeat now names a person the conversation does not know.
         AppendMessageResult repeat = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@An xin chào", Mention("pseudonym-1", 0, 3)) with { ClientMessageId = clientMessageId })
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@An xin chào", Mention("pseudonym-1", 0, 3)) with { ClientMessageId = clientMessageId })
             .ConfigureAwait(true);
 
         Assert.Equal((OpStatus.Ok, first.MessageId), (repeat.Status, repeat.MessageId));
@@ -206,13 +206,13 @@ public sealed class OmnichannelOutboundMentionServiceTests
     [Fact]
     public async Task Send_WithoutMentions_BehavesExactlyAsBefore()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult plain = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "xin chào nhóm"))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "xin chào nhóm"))
             .ConfigureAwait(true);
         AppendMessageResult allText = await service
-            .SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@all xin chào"))
+            .Outbound.SendChannelMessageAsync(Handle(s_agent), Command(s_groupId, "@all xin chào"))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, plain.Status);
@@ -281,7 +281,7 @@ public sealed class OmnichannelOutboundMentionServiceTests
             ]),
         };
 
-    private async Task<OmnichannelService> CreateAsync()
+    private async Task<OmnichannelServices> CreateAsync()
     {
         if (_service is not null)
         {

@@ -12,7 +12,7 @@ using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Rooms;
-using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Infrastructure.Persistence;
 using Xunit;
 

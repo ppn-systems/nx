@@ -237,7 +237,7 @@ public sealed class RowNameHeadlessTests
             await vm.CreateGroupDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             vm.CreateGroupDialog.Candidates[0].IsSelected = true;
             Show(new CreateGroupDialogView { DataContext = shell }, 900, 900, window => Assert.Equal(
-                vm.CreateGroupDialog.Candidates.Select(c => Said(c.DisplayName, c.RoleLabel, c.IsSelected ? selected : string.Empty)),
+                vm.CreateGroupDialog.Candidates.Select(c => Said(c.DisplayName, c.SecondLine, c.IsSelected ? selected : string.Empty)),
                 Names<AddMemberCandidateViewModel>(window, c => c.ToggleSelectCommand)));
             vm.CreateGroupDialog.CloseCommand.Execute(null);
 
@@ -257,7 +257,7 @@ public sealed class RowNameHeadlessTests
             AddRoomMembersDialogViewModel add = vm.Room.AddMembersDialog;
             add.Candidates.First(c => c.CanSelect).IsSelected = true;
             Show(new AddRoomMembersDialogView { DataContext = add }, 900, 900, window => Assert.Equal(
-                add.Candidates.Select(c => Said(c.DisplayName, c.RoleLabel, c.IsAlreadyJoined ? c.JoinedLabel : string.Empty, c.IsSelected ? selected : string.Empty)),
+                add.Candidates.Select(c => Said(c.DisplayName, c.SecondLine, c.IsAlreadyJoined ? c.JoinedLabel : string.Empty, c.IsSelected ? selected : string.Empty)),
                 Names<AddMemberCandidateViewModel>(window, c => c.ToggleSelectCommand)));
             Assert.Contains(add.Candidates, c => c.IsAlreadyJoined);
             add.CloseCommand.Execute(null);

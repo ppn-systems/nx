@@ -96,6 +96,9 @@ public sealed class OrganizationUnitMembersScreen : IDisposable
     /// <summary>Gets a value indicating whether the page is loading.</summary>
     public bool IsLoading { get; private set; }
 
+    /// <summary>Gets a value indicating whether the lists arrived at least once.</summary>
+    public bool HasLoaded => _loadedTicket != 0;
+
     /// <summary>Gets the localization key of the last load error, or null.</summary>
     public string? ListErrorKey { get; private set; }
 

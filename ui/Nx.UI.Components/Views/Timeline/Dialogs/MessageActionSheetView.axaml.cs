@@ -4,6 +4,7 @@
 using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 namespace Nx.UI.Components.Views.Timeline.Dialogs;
 
@@ -15,6 +16,10 @@ public sealed partial class MessageActionSheetView : UserControl
     {
         this.InitializeComponent();
         SheetItems.AddHandler(Button.ClickEvent, this.OnItemClicked);
+
+        // The sheet's row is set when it opens and taken when it closes.
+        SheetItems.DataContextChanged += (_, _)
+            => MessageMenuItemView.Show(SheetMenuActions, SheetMenuTakeAway, SheetItems.DataContext as MessageEntryViewModel, onPhone: true);
     }
 
     // The sheet goes first and the item runs after it: while a dialog is shown, what the item opens or focuses, the

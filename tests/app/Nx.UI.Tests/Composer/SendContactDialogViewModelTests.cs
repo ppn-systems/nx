@@ -52,8 +52,8 @@ public sealed class SendContactDialogViewModelTests
         }
     }
 
-    private static ConversationMemberItem Member(Guid id, string name, string role)
-        => new() { MemberId = id, DisplayName = name, RoleLabel = role };
+    private static ConversationMemberItem Member(Guid id, string name, string email)
+        => new() { MemberId = id, DisplayName = name, Email = email };
 
     [Fact]
     public async Task Open_WhenComposerNotVisible_DoesNothing()

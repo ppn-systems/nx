@@ -1,0 +1,25 @@
+@* The head of a column that orders its list: the cell with its scope and aria-sort, and the button in it. *@
+<th scope="col" class="@Cell" aria-sort="@(Sorted ? Descending ? "descending" : "ascending" : null)">
+    <button type="button" id="@Id" class="grid__sort @Class" @onclick="OnSort">@ChildContent</button>
+</th>
+
+@code {
+    /// <summary>The id of the button, or null.</summary>
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>More classes of the button.</summary>
+    [Parameter] public string? Class { get; set; }
+
+    /// <summary>The classes of the cell.</summary>
+    [Parameter] public string? Cell { get; set; }
+
+    /// <summary>Set for the column the list is ordered by.</summary>
+    [Parameter] public bool Sorted { get; set; }
+
+    /// <summary>The direction of that order.</summary>
+    [Parameter] public bool Descending { get; set; }
+
+    [Parameter, EditorRequired] public EventCallback OnSort { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+}

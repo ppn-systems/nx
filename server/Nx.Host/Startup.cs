@@ -17,6 +17,7 @@ using Nx.Abstractions.Identity.Sessions;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Abstractions.Omnichannel.Friends;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Omnichannel.Polls;
@@ -47,7 +48,7 @@ internal static class Startup
         IStorageService? storageService = null,
         IStorageUsageService? storageUsageService = null,
         IFileLibraryService? fileLibraryService = null,
-        Func<OmnichannelNotifiers, IOmnichannelService>? omnichannelFactory = null,
+        Func<OmnichannelNotifiers, OmnichannelServices>? omnichannelFactory = null,
         Func<OmnichannelNotifiers, IAgentPresence, IRoutingService>? omniRoutingFactory = null,
         IAudienceResolver? omniAudienceResolver = null,
         Func<OmnichannelNotifiers, ITagService>? omniTagFactory = null,
@@ -119,7 +120,7 @@ internal static class Startup
         }
 
         ChatServices? chatServices = chatFactory?.Invoke(realtimePublisher, collaborators.Presence);
-        IOmnichannelService? omnichannelService = omnichannelFactory is not null ? omnichannelFactory(notifiers) : null;
+        OmnichannelServices? omnichannelServices = omnichannelFactory?.Invoke(notifiers);
         IMemberAdminService? memberAdminService = memberAdminFactory is not null ? memberAdminFactory(realtimePublisher) : null;
         IOrganizationUnitService? organizationUnitService = organizationUnitFactory is not null ? organizationUnitFactory(realtimePublisher) : null;
         IOrganizationSettingsService? organizationSettingsService = organizationSettingsFactory?.Invoke(collaborators.Organization);
@@ -150,7 +151,7 @@ internal static class Startup
             StorageUsage = storageUsageService,
             FileLibrary = fileLibraryService,
             FileDeletion = fileDeletionService,
-            Omnichannel = omnichannelService,
+            Omnichannel = omnichannelServices,
             CareReports = careReportService,
             CustomerList = customerListService,
             CustomerBook = customerBookService,
@@ -159,7 +160,7 @@ internal static class Startup
             OmnichannelTags = omniTagService,
             OmnichannelDeals = omniDealService,
             OmnichannelQuickReplies = omniQuickReplyService,
-            OmnichannelInbox = contactService,
+            OmnichannelContacts = contactService,
             OmnichannelFollowUps = omniFollowUpService,
             OmnichannelFriendRequests = omniFriendRequestService,
             OmnichannelFriendInvites = omniFriendInviteFactory?.Invoke(),

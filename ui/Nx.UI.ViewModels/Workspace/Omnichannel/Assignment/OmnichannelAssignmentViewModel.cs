@@ -371,7 +371,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
             items.Add(new OmnichannelAssigneeOptionViewModel(
                 member.MemberId,
                 member.DisplayName,
-                member.RoleLabel,
+                MemberSecondLine.Of(member, _loc),
                 member.AvatarColorIndex,
                 ContainsGuid(assignedIds, member.MemberId),
                 Toggle));

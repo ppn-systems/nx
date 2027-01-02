@@ -114,9 +114,7 @@ else
 
 @if (_screen.HasUndrawnRows)
 {
-    <div class="pager">
-        <button id="members-more" type="button" class="btn btn--secondary" @onclick="_screen.DrawMore">@L["Members_ShowMore"]</button>
-    </div>
+    <Pager ButtonId="members-more" MoreText="@L["Members_ShowMore"]" OnMore="_screen.DrawMore" />
 }
 
 @* Nobody matching is said by the empty table above, in its own words. *@

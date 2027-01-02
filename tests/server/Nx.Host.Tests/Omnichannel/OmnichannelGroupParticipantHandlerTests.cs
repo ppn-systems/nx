@@ -9,8 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Networking;
 using Nalix.Abstractions.Networking.Packets;
 using NSubstitute;
-using Nx.Abstractions.Context;
-using Nx.Abstractions.Omnichannel;
+using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Contracts.Common;
@@ -109,7 +108,7 @@ public sealed class OmnichannelGroupParticipantHandlerTests
     [Fact]
     public async Task Get_Unauthenticated_RepliesUnauthorized()
     {
-        IOmnichannelService service = Substitute.For<IOmnichannelService>();
+        IConversationSyncService service = Substitute.For<IConversationSyncService>();
         OmnichannelGroupParticipantHandlers handlers = new(service, _kit.Registry);
         IConnection anonymous = Substitute.For<IConnection>();
         _ = anonymous.ConnectionId.Returns(88_001UL);
@@ -211,11 +210,7 @@ public sealed class OmnichannelGroupParticipantHandlerTests
 
         CallerAccessGuard guard = new(_identity, _store);
         ConversationSyncService sync = new(_store, _store, new InMemoryGroupParticipantStore(_store), guard);
-        IOmnichannelService service = Substitute.For<IOmnichannelService>();
-        _ = service
-            .GetGroupParticipantsAsync(Arg.Any<RequestContext>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-            .Returns(ci => sync.GetGroupParticipantsAsync(ci.Arg<RequestContext>(), ci.Arg<Guid>(), ci.Arg<CancellationToken>()));
-        return new OmnichannelGroupParticipantHandlers(service, _kit.Registry);
+        return new OmnichannelGroupParticipantHandlers(sync, _kit.Registry);
     }
 
     private Task SeedMemberAsync(OrganizationId organization, MemberId member)

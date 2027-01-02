@@ -1,7 +1,7 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-namespace Nx.Domain.Omnichannel.Inbox;
+namespace Nx.Domain.Omnichannel.Contacts;
 
 /// <summary>
 /// How a contact phone number was set, persisted in <c>omni_contact.phone_source</c>.

@@ -36,11 +36,6 @@ table.book tbody tr { position: relative; }
 table.book td.cell-name a { overflow-wrap: anywhere; }
 table.book td.cell-name a::after { content: ""; position: absolute; inset: 0; }
 table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text-secondary); }
-.book-sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
-/* A head that can sort shows a faint pair of arrows, the one in use a clear one. */
-.book-sort::after { content: " \2195"; opacity: 0.45; }
-th[aria-sort="ascending"] .book-sort::after { content: " \25B2"; opacity: 1; }
-th[aria-sort="descending"] .book-sort::after { content: " \25BC"; opacity: 1; }
 .book__chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
 .book__more { color: var(--text-secondary); font-size: var(--text-label); font-weight: 600; }
 .birthday__fields { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: var(--space-3); }

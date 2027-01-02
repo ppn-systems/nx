@@ -61,7 +61,7 @@ Workflow files are owned by the maintainer (`.github/CODEOWNERS`). A prompt that
 
 ## Environment variables
 
-A key added to `deploy/.env.example` must also appear in `deploy/docker-compose.yml`, `.github/workflows/deploy.yml`, `docs/deploy/secrets-and-variables.md` and `scripts/gh-bootstrap-environments.sh`; `DeploymentConfigParityTests` checks all of them. Secrets carry no value in the example file. Feature switches for Zalo default to off. Scripts never echo or trace configuration.
+A key added to `deploy/.env.example` must also appear in `deploy/docker-compose.yml`, `.github/workflows/deploy.yml`, `docs/deploy/secrets-and-variables.md` and `scripts/gh-bootstrap-environments.sh`; `DeploymentConfigParityTests` checks all of them. Secrets carry no value in the example file. A switch for a built Zalo feature defaults to on and turns the feature off (`omnichannel`). Scripts never echo or trace configuration.
 
 ## Compose (`deploy/docker-compose.yml`)
 

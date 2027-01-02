@@ -425,7 +425,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
                 MemberId = _meId,
                 DisplayName = this.Account.DisplayName,
                 Role = RoomMemberRole.Owner,
-                RoleLabel = "Chủ phòng",
                 AvatarColorIndex = 0,
             },
         ];
@@ -443,7 +442,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
                 ConversationMemberItem? directoryEntry = this.FindDirectoryMember(targetId);
                 if (directoryEntry is not null)
                 {
-                    groupMembers.Add(directoryEntry with { Role = RoomMemberRole.Member, RoleLabel = "Thành viên" });
+                    groupMembers.Add(directoryEntry with { Role = RoomMemberRole.Member });
                 }
             }
         }
@@ -550,7 +549,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         List<ConversationMemberItem> matches =
         [
             .. this.BuildDirectory()
-                .Where(m => m.MemberId != this.Account.MemberId && (folded.Matches(m.DisplayName) || folded.Matches(m.RoleLabel)))
+                .Where(m => m.MemberId != this.Account.MemberId && (folded.Matches(m.DisplayName) || folded.Matches(m.Email)))
                 .OrderBy(static m => VietnameseTextFolder.Fold(m.DisplayName), StringComparer.Ordinal)
                 .ThenBy(static m => m.MemberId),
         ];
@@ -616,8 +615,8 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         _messages[created.RoomId] = [];
         _members[created.RoomId] =
         [
-            new() { MemberId = _meId, DisplayName = this.Account.DisplayName, RoleLabel = "Member", AvatarColorIndex = 0 },
-            new() { MemberId = peerMemberId, DisplayName = title, RoleLabel = "Member", AvatarColorIndex = created.AvatarColorIndex },
+            new() { MemberId = _meId, DisplayName = this.Account.DisplayName, AvatarColorIndex = 0 },
+            new() { MemberId = peerMemberId, DisplayName = title, AvatarColorIndex = created.AvatarColorIndex },
         ];
 
         return Task.FromResult<ConversationRoomItem?>(created);

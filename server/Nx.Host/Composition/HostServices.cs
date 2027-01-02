@@ -8,6 +8,7 @@ using Nx.Abstractions.Identity.Sessions;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Abstractions.Omnichannel.Friends;
 using Nx.Abstractions.Omnichannel.Inbox;
 using Nx.Abstractions.Omnichannel.Polls;
@@ -38,8 +39,8 @@ internal sealed record HostServices
     /// <summary>Deletion of files of chat messages.</summary>
     public IFileDeletionService? FileDeletion { get; init; }
 
-    /// <summary>Gets the omnichannel service.</summary>
-    public IOmnichannelService? Omnichannel { get; init; }
+    /// <summary>Gets the omnichannel account and conversation services.</summary>
+    public OmnichannelServices? Omnichannel { get; init; }
 
     /// <summary>Gets the customer-care figures service.</summary>
     public ICareReportService? CareReports { get; init; }
@@ -65,7 +66,7 @@ internal sealed record HostServices
     public IQuickReplyService? OmnichannelQuickReplies { get; init; }
 
     /// <summary>Gets the omnichannel contact service.</summary>
-    public IContactService? OmnichannelInbox { get; init; }
+    public IContactService? OmnichannelContacts { get; init; }
 
     /// <summary>Gets the follow-up service.</summary>
     public IFollowUpService? OmnichannelFollowUps { get; init; }

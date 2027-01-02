@@ -4,7 +4,7 @@
 using System;
 using Microsoft.Extensions.Logging;
 
-namespace Nx.Application.Omnichannel.Inbox;
+namespace Nx.Application.Omnichannel.Contacts;
 
 /// <summary>Log definitions for the contact service: ids and counts only, never search text, names or phone numbers.</summary>
 internal static class ContactLogging

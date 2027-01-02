@@ -12,7 +12,6 @@ using Nx.Abstractions.Chat.Rooms;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
-using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Routing;
 using Nx.Application.Tests.Chat;
 using Nx.Application.Tests.Omnichannel;
@@ -33,6 +32,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
@@ -152,7 +152,7 @@ public sealed class MemberStatusBatchTests
         f.Directory.Reset();
 
         OpStatus status = await f.Omni
-            .SetAssigneesAsync(Fixture.OmniCtx(Permissions.OmnichannelConversationAssign), s_conversation, [.. crowd.Select(static m => m.Value)])
+            .Assignment.SetAssigneesAsync(Fixture.OmniCtx(Permissions.OmnichannelConversationAssign), s_conversation, [.. crowd.Select(static m => m.Value)])
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
@@ -167,7 +167,7 @@ public sealed class MemberStatusBatchTests
         f.Directory.Reset();
 
         OpStatus status = await f.Omni
-            .SetChannelAccountManagerAsync(Fixture.OmniCtx(Permissions.OmnichannelChannelAccountManage), s_account, s_a.Value)
+            .AccountManager.SetChannelAccountManagerAsync(Fixture.OmniCtx(Permissions.OmnichannelChannelAccountManage), s_account, s_a.Value)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
@@ -233,7 +233,7 @@ public sealed class MemberStatusBatchTests
 
         public RoutingService Routing { get; private set; } = null!;
 
-        public OmnichannelService Omni { get; private set; } = null!;
+        public OmnichannelServices Omni { get; private set; } = null!;
 
         public RoomId Room { get; private set; }
 

@@ -86,9 +86,7 @@
 
     @if (_screen.HasMore)
     {
-        <div class="pager">
-            <button id="dsr-more" type="button" class="@("btn btn--secondary" + (_screen.IsLoading ? " is-loading" : string.Empty))" disabled="@_screen.IsLoading" aria-busy="@(_screen.IsLoading ? "true" : "false")" @onclick="LoadMoreAsync">@L["Audit_LoadMore"]</button>
-        </div>
+        <Pager ButtonId="dsr-more" MoreText="@L["Audit_LoadMore"]" IsLoading="_screen.IsLoading" OnMore="LoadMoreAsync" />
     }
 }
 

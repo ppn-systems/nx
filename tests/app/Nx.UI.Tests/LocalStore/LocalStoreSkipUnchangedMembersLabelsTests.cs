@@ -138,7 +138,6 @@ public sealed class LocalStoreSkipUnchangedMembersLabelsTests : IAsyncLifetime
         {
             AvatarBytes = [1, 2, 3],
             Role = RoomMemberRole.Owner,
-            RoleLabel = "Chủ phòng",
             AvatarColorIndex = 4,
             AvatarObjectId = Guid.NewGuid(),
         };
