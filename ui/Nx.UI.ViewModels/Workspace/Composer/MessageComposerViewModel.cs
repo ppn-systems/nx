@@ -700,7 +700,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             this.Panels.IsMobileToolsOpen = false;
             Guid roomId = group.RoomId;
             this.PollDialog.OpenForChannel(
-                poll => _session.CreateChannelPollAsync(roomId, poll),
+                poll => _session.ChannelPolls.CreateChannelPollAsync(roomId, poll),
                 _loc.Get(ChannelPresentationTable.For(group.ExternalChannel).NameKey),
                 text => this.DialogSendRefused?.Invoke(text));
         }
@@ -716,7 +716,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             if (!_room.IsOmnichannelRoom
                 || this.IsInternalNoteMode
-                || !_session.CanActOnChannelPolls
+                || !_session.ChannelPolls.CanActOnChannelPolls
                 || _cache.FindRoom(_room.ActiveRoomId) is not { ExternalChannel: not null, IsOverseeReadOnly: false, IsExternalSendUnavailable: false } room
                 || !GroupConversationPolicy.AllowsPoll(room))
             {

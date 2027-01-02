@@ -114,16 +114,18 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             this,
             message => this.MessageReceived?.Invoke(message));
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
-        _channelPolls = new ChannelPollSessionService(
-            socket.ChannelMessages,
-            _store,
-            _time,
-            (roomId, messageId, poll) => this.ChannelPollChanged?.Invoke(roomId, messageId, poll));
         _friendInvites = new ChannelFriendInviteSessionService(
             socket.ChannelFriends,
             _store,
             (roomId, messageId, invite) => this.ChannelFriendInviteChanged?.Invoke(roomId, messageId, invite));
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
+        _channelPolls = new ChannelPollSessionService(
+            socket.ChannelMessages,
+            _store,
+            _time,
+            () => _channelAccounts.CanReadPolls,
+            () => _channelAccounts.CanActOnPolls,
+            this.ColleagueName);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
         _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
@@ -242,6 +244,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IPollWorkspaceSession Polls => _polls;
+
+    /// <inheritdoc />
+    public IChannelPollWorkspaceSession ChannelPolls => _channelPolls;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
@@ -423,9 +428,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />
-    public event Action<Guid, Guid, ChannelPollItem>? ChannelPollChanged;
-
-    /// <inheritdoc />
     public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged;
 
     /// <inheritdoc />
@@ -434,50 +436,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public Task<ChannelFriendInviteReply> AnswerChannelFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
         => _friendInvites.AnswerAsync(roomId, messageId, answer, ct);
-
-    /// <inheritdoc />
-    public bool CanReadChannelPolls => _channelAccounts.CanReadPolls;
-
-    /// <inheritdoc />
-    public Task<ChannelPollRefresh> RefreshChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => _channelPolls.RefreshAsync(roomId, messageId, ct);
-
-    /// <inheritdoc />
-    public bool CanActOnChannelPolls => _channelAccounts.CanActOnPolls;
-
-    /// <inheritdoc />
-    public Task<ChannelPollActResult> VoteChannelPollAsync(Guid roomId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct = default)
-        => _channelPolls.VoteAsync(roomId, messageId, version, positions, ct);
-
-    /// <inheritdoc />
-    public Task<ChannelPollActResult> EndChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => _channelPolls.EndAsync(roomId, messageId, ct);
-
-    /// <inheritdoc />
-    public Task<ChannelPollActResult> CreateChannelPollAsync(Guid roomId, NewChannelPoll poll, CancellationToken ct = default)
-        => _channelPolls.CreateAsync(roomId, poll, ct);
-
-    /// <inheritdoc />
-    public string? ChannelPollMemberName(Guid memberId)
-    {
-        if (memberId == this.Account.MemberId)
-        {
-            return this.Account.DisplayName;
-        }
-
-        (string? name, bool erased) = _memberDirectory.Find(memberId);
-        if (erased)
-        {
-            return _loc.Get("ErasedMemberName");
-        }
-
-        if (name is null)
-        {
-            _memberDirectory.RequestName(memberId);
-        }
-
-        return name;
-    }
 
     /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)

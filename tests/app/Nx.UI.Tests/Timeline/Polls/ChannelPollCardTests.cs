@@ -65,8 +65,8 @@ public sealed class ChannelPollCardTests
     {
         IWorkspaceSession session = TestSessions.Substitute();
         _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
-        _ = session.CanReadChannelPolls.Returns(canRead);
-        _ = session.RefreshChannelPollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new ChannelPollRefresh(OpStatus.Ok)));
+        _ = session.ChannelPolls.CanReadChannelPolls.Returns(canRead);
+        _ = session.ChannelPolls.RefreshChannelPollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new ChannelPollRefresh(OpStatus.Ok)));
         return session;
     }
 
@@ -79,7 +79,7 @@ public sealed class ChannelPollCardTests
     private static ChannelPollCardViewModel Card(WorkspaceViewModel vm) => Row(vm).ChannelPoll!;
 
     private static void Push(IWorkspaceSession session, ChannelPollItem poll)
-        => session.ChannelPollChanged += Raise.Event<Action<Guid, Guid, ChannelPollItem>>(PhoneRoom.Room, s_message, poll);
+        => session.ChannelPolls.ChannelPollChanged += Raise.Event<Action<Guid, Guid, ChannelPollItem>>(PhoneRoom.Room, s_message, poll);
 
     [Fact]
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The view host disposes the view model.")]
@@ -140,7 +140,7 @@ public sealed class ChannelPollCardTests
             connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
             Assert.True(Card(vm).CanRead);
 
-            _ = await session.DidNotReceiveWithAnyArgs().RefreshChannelPollAsync(default, default, default).ConfigureAwait(true);
+            _ = await session.ChannelPolls.DidNotReceiveWithAnyArgs().RefreshChannelPollAsync(default, default, default).ConfigureAwait(true);
         }
     }
 
@@ -160,7 +160,7 @@ public sealed class ChannelPollCardTests
     {
         IWorkspaceSession session = Session();
         TaskCompletionSource<bool> finished = new();
-        _ = session.RefreshChannelPollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new ChannelPollRefresh(OpStatus.Ok, finished.Task)));
+        _ = session.ChannelPolls.RefreshChannelPollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new ChannelPollRefresh(OpStatus.Ok, finished.Task)));
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -191,7 +191,7 @@ public sealed class ChannelPollCardTests
     public async Task AnAnswerWithoutARead_SaysWhy(OpStatus status, string key)
     {
         IWorkspaceSession session = Session();
-        _ = session.RefreshChannelPollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new ChannelPollRefresh(status)));
+        _ = session.ChannelPolls.RefreshChannelPollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(new ChannelPollRefresh(status)));
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -238,7 +238,7 @@ public sealed class ChannelPollCardTests
     private static IWorkspaceSession Actor()
     {
         IWorkspaceSession session = Session();
-        _ = session.CanActOnChannelPolls.Returns(true);
+        _ = session.ChannelPolls.CanActOnChannelPolls.Returns(true);
         _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign));
         return session;
     }
@@ -247,7 +247,7 @@ public sealed class ChannelPollCardTests
     public async Task MarkingSendsNothing_AndOnePressOfSendIsOneVoteWithTheWholeChoice()
     {
         IWorkspaceSession session = Actor();
-        _ = session.VoteChannelPollAsync(default, default, default, default!, default).ReturnsForAnyArgs(Task.FromResult(ChannelPollActResult.Done));
+        _ = session.ChannelPolls.VoteChannelPollAsync(default, default, default, default!, default).ReturnsForAnyArgs(Task.FromResult(ChannelPollActResult.Done));
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -256,12 +256,12 @@ public sealed class ChannelPollCardTests
                 Card(vm).Options[1].Toggle!.Execute(null);
             }
 
-            _ = await session.DidNotReceiveWithAnyArgs().VoteChannelPollAsync(default, default, default, default!, default).ConfigureAwait(true);
+            _ = await session.ChannelPolls.DidNotReceiveWithAnyArgs().VoteChannelPollAsync(default, default, default, default!, default).ConfigureAwait(true);
             Assert.True(Card(vm).ShowsSend);
 
             await Card(vm).SendCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).VoteChannelPollAsync(
+            _ = await session.ChannelPolls.Received(1).VoteChannelPollAsync(
                 PhoneRoom.Room,
                 s_message,
                 1,
@@ -293,7 +293,7 @@ public sealed class ChannelPollCardTests
         foreach (ChannelPollActResult outcome in new[] { ChannelPollActResult.Refused, ChannelPollActResult.Unknown, ChannelPollActResult.NotSent })
         {
             IWorkspaceSession session = Actor();
-            _ = session.VoteChannelPollAsync(default, default, default, default!, default).ReturnsForAnyArgs(Task.FromResult(outcome));
+            _ = session.ChannelPolls.VoteChannelPollAsync(default, default, default, default!, default).ReturnsForAnyArgs(Task.FromResult(outcome));
             WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
             await using (vm.ConfigureAwait(true))
             {

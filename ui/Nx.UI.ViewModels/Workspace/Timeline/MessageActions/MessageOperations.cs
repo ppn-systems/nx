@@ -116,7 +116,7 @@ internal sealed class MessageOperations(
         ChannelPollReadNotice notice = ChannelPollReadNotice.Failed;
         try
         {
-            ChannelPollRefresh answer = await session.RefreshChannelPollAsync(roomId, messageId).ConfigureAwait(true);
+            ChannelPollRefresh answer = await session.ChannelPolls.RefreshChannelPollAsync(roomId, messageId).ConfigureAwait(true);
             if (answer.Status == OpStatus.RateLimited || (answer.Status == OpStatus.Ok && answer.Finished is null))
             {
                 notice = ChannelPollReadNotice.TooSoon;
@@ -144,7 +144,7 @@ internal sealed class MessageOperations(
         ChannelPollActResult result = ChannelPollActResult.Unknown;
         try
         {
-            result = await session.VoteChannelPollAsync(roomId, messageId, version, positions).ConfigureAwait(true);
+            result = await session.ChannelPolls.VoteChannelPollAsync(roomId, messageId, version, positions).ConfigureAwait(true);
         }
         finally
         {
@@ -164,7 +164,7 @@ internal sealed class MessageOperations(
         ChannelPollActResult result = ChannelPollActResult.Unknown;
         try
         {
-            result = await session.EndChannelPollAsync(roomId, messageId).ConfigureAwait(true);
+            result = await session.ChannelPolls.EndChannelPollAsync(roomId, messageId).ConfigureAwait(true);
         }
         finally
         {

@@ -162,7 +162,7 @@ public sealed class PollCardTests
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            session.ClearReceivedCalls();
+            session.Polls.ClearReceivedCalls();
 
             await Card(vm).Options[1].VoteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -180,7 +180,7 @@ public sealed class PollCardTests
         await using (vm.ConfigureAwait(true))
         {
             await session.Polls.Received().RefreshPollsAsync(PhoneRoom.Room, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Contains(s_message)), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            session.ClearReceivedCalls();
+            session.Polls.ClearReceivedCalls();
             ISessionConnectionWorkspaceSession connection = session;
 
             _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
