@@ -5487,6 +5487,14 @@ async function fileLibraryFlow(browser, base, store, watch, pg, consoleLines) {
     check('the files of the private channel and of the 1-1 message are closed cards', (await closed.count()) === 2, String(await closed.count()));
     check('and name neither the file nor the private room', !(await page.content()).includes('bi-mat')
         && !(await closed.allInnerTexts()).join().includes('Nhóm kín thử'));
+    // Reaching the card brings other cards into view, whose small pictures load by themselves: let them finish first.
+    await closed.first().scrollIntoViewIfNeeded();
+    await closed.last().scrollIntoViewIfNeeded();
+    await closed.first().scrollIntoViewIfNeeded();
+    for (let seen = -1; seen !== asked();) {
+        seen = asked();
+        await sleep(2500);
+    }
     const beforeClosed = asked();
     await closed.first().click();
     await page.waitForSelector('#files-why', { timeout: 15000 });
