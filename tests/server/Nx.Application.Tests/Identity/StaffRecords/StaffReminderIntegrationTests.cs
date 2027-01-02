@@ -403,10 +403,9 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         Guid gone = await this.LeftAsync(organization, "Người B", "2025-03-01").ConfigureAwait(true);
         ArgumentNullException.ThrowIfNull(who);
         RequestContext caller = Caller(organization, who.Split(' '));
-        StaffRecordService service = this.Service();
 
-        Assert.Equal(reads ? OpStatus.Ok : OpStatus.Forbidden, (await service.CountRemindersAsync(caller).ConfigureAwait(true)).Status);
-        StaffReminderListOutcome list = await service.ListRemindersAsync(caller, Query()).ConfigureAwait(true);
+        Assert.Equal(reads ? OpStatus.Ok : OpStatus.Forbidden, (await this.Reminders().CountRemindersAsync(caller).ConfigureAwait(true)).Status);
+        StaffReminderListOutcome list = await this.Reminders().ListRemindersAsync(caller, Query()).ConfigureAwait(true);
         Assert.Equal(reads ? OpStatus.Ok : OpStatus.Forbidden, list.Status);
         if (reads)
         {
@@ -421,10 +420,10 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         {
             Assert.Equal(
                 manages ? OpStatus.Ok : OpStatus.Forbidden,
-                await service.SetReminderHiddenAsync(caller, worker, StaffReminderKind.Paper, paper, hidden).ConfigureAwait(true));
+                await this.Reminders().SetReminderHiddenAsync(caller, worker, StaffReminderKind.Paper, paper, hidden).ConfigureAwait(true));
             Assert.Equal(
                 decides ? OpStatus.Ok : OpStatus.Forbidden,
-                await service.SetReminderHiddenAsync(caller, gone, StaffReminderKind.Retention, term, hidden).ConfigureAwait(true));
+                await this.Reminders().SetReminderHiddenAsync(caller, gone, StaffReminderKind.Retention, term, hidden).ConfigureAwait(true));
         }
     }
 
@@ -530,6 +529,9 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
             System.Threading.CancellationToken.None);
     }
 
+    private StaffReminderService Reminders()
+        => new(new PostgresStaffReminderStore(_runtime), _time);
+
     private StaffRecordService Service()
         => new(
             new PostgresStaffRecordStore(_runtime),
@@ -550,7 +552,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         StaffReminderQuery query = Query(hiddenOnly, kind);
         while (true)
         {
-            StaffReminderListOutcome page = await this.Service().ListRemindersAsync(Caller(organization, "owner"), query).ConfigureAwait(false);
+            StaffReminderListOutcome page = await this.Reminders().ListRemindersAsync(Caller(organization, "owner"), query).ConfigureAwait(false);
             Assert.Equal((OpStatus.Ok, day), (page.Status, page.Today));
             items.AddRange(page.Rows);
             if (!page.HasMore)
@@ -568,7 +570,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
 
     private async Task<StaffReminderCounts> CountsAsync(Organization organization)
     {
-        (OpStatus status, _, StaffReminderCounts? counts) = await this.Service().CountRemindersAsync(Caller(organization, "owner")).ConfigureAwait(false);
+        (OpStatus status, _, StaffReminderCounts? counts) = await this.Reminders().CountRemindersAsync(Caller(organization, "owner")).ConfigureAwait(false);
         Assert.Equal(OpStatus.Ok, status);
         return counts!;
     }
@@ -578,10 +580,10 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         => (await this.CountsAsync(organization).ConfigureAwait(false)).Kinds.Single(c => c.Kind == kind);
 
     private Task<OpStatus> HideAsync(Organization organization, Guid record, StaffReminderKind kind, DateOnly due)
-        => this.Service().SetReminderHiddenAsync(Caller(organization, "owner"), record, kind, StaffRecordPolicy.ToWireDate(due), hidden: true);
+        => this.Reminders().SetReminderHiddenAsync(Caller(organization, "owner"), record, kind, StaffRecordPolicy.ToWireDate(due), hidden: true);
 
     private Task<OpStatus> ShowAsync(Organization organization, Guid record, StaffReminderKind kind, DateOnly due)
-        => this.Service().SetReminderHiddenAsync(Caller(organization, "owner"), record, kind, StaffRecordPolicy.ToWireDate(due), hidden: false);
+        => this.Reminders().SetReminderHiddenAsync(Caller(organization, "owner"), record, kind, StaffRecordPolicy.ToWireDate(due), hidden: false);
 
     private async Task<Organization> SeedOrganizationAsync()
     {

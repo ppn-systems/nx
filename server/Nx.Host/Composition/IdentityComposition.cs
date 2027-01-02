@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Npgsql;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Identity.Organizations;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Persistence.Identity;
@@ -21,6 +22,7 @@ using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Organizations;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
+using Nx.Application.Identity.People;
 using Nx.Application.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.DataSubjects;
@@ -131,6 +133,24 @@ internal static class IdentityComposition
             TimeProvider.System,
             loggerFactory.CreateLogger<StaffRecordService>());
     }
+
+    /// <summary>Creates the service of the list of people over PostgreSQL.</summary>
+    internal static IPeopleService CreatePeopleService(
+        NpgsqlDataSource dataSource,
+        IStaffValueProtector? protector,
+        ILoggerFactory loggerFactory)
+    {
+        ArgumentNullException.ThrowIfNull(loggerFactory);
+        return new PeopleService(
+            new PostgresPeopleStore(dataSource),
+            protector,
+            TimeProvider.System,
+            loggerFactory.CreateLogger<PeopleService>());
+    }
+
+    /// <summary>Creates the staff reminder service over PostgreSQL.</summary>
+    internal static IStaffReminderService CreateStaffReminderService(NpgsqlDataSource dataSource)
+        => new StaffReminderService(new PostgresStaffReminderStore(dataSource), TimeProvider.System);
 
     /// <summary>Creates the organization chat privacy settings service.</summary>
     internal static IOrganizationSettingsService CreateOrganizationSettingsService(

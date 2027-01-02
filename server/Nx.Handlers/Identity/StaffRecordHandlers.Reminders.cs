@@ -32,10 +32,10 @@ public sealed partial class StaffRecordHandlers
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<CountStaffReminders, CountStaffRemindersReply, IStaffRecordService, (OpStatus Status, DateOnly Today, StaffReminderCounts? Counts)>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<CountStaffReminders, CountStaffRemindersReply, IStaffReminderService, (OpStatus Status, DateOnly Today, StaffReminderCounts? Counts)>(
             context,
             _registry,
-            _service,
+            _reminders,
             static (rc, service, ct) => service.CountRemindersAsync(rc, ct),
             static (reply, res) => StaffRecordWireMapper.Fill(reply, res.Status, res.Today, res.Counts),
             static (reply, _) => StaffRecordWireMapper.Fill(reply, OpStatus.Unauthorized, default, null));
@@ -53,10 +53,10 @@ public sealed partial class StaffRecordHandlers
         ArgumentNullException.ThrowIfNull(context);
 
         StaffReminderQuery query = StaffRecordWireMapper.ToQuery(context.Packet);
-        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListStaffReminders, ListStaffRemindersReply, (IStaffRecordService Service, StaffReminderQuery Query), StaffReminderListOutcome>(
+        return PacketReplies.ExecuteAuthenticatedReplyAsync<ListStaffReminders, ListStaffRemindersReply, (IStaffReminderService Service, StaffReminderQuery Query), StaffReminderListOutcome>(
             context,
             _registry,
-            (_service, query),
+            (_reminders, query),
             static (rc, state, ct) => state.Service.ListRemindersAsync(rc, state.Query, ct),
             static (reply, outcome) => StaffRecordWireMapper.Fill(reply, outcome),
             static (reply, _) => StaffRecordWireMapper.Fill(reply, StaffReminderListOutcome.Refused(OpStatus.Unauthorized)));
@@ -80,7 +80,7 @@ public sealed partial class StaffRecordHandlers
         return PacketReplies.ExecuteAuthenticatedMutationAsync(
             context,
             _registry,
-            (Service: _service, RecordId: recordId, Kind: kind, DueDate: dueDate, Hidden: hidden),
+            (Service: _reminders, RecordId: recordId, Kind: kind, DueDate: dueDate, Hidden: hidden),
             static (rc, state, ct) => state.Service.SetReminderHiddenAsync(rc, state.RecordId, state.Kind, state.DueDate, state.Hidden, ct));
     }
 }

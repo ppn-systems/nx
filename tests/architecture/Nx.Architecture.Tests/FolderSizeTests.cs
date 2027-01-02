@@ -20,8 +20,8 @@ public sealed class FolderSizeTests
     private static readonly Dictionary<string, int> s_allowed = new(StringComparer.Ordinal)
     {
         // The packets of one feature and one direction: the folder is their namespace, and the golden wire files name it.
-        ["contracts/Nx.Contracts.Identity/StaffRecords"] = 29,
-        ["contracts/Nx.Contracts.Identity/StaffRecords/C2S"] = 31,
+        ["contracts/Nx.Contracts.Identity/StaffRecords"] = 27,
+        ["contracts/Nx.Contracts.Identity/StaffRecords/C2S"] = 30,
     };
 
     [Fact]
