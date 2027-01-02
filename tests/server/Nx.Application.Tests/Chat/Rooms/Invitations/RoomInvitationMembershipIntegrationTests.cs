@@ -7,13 +7,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Xunit;
 
 namespace Nx.Application.Tests.Chat.Rooms.Invitations;

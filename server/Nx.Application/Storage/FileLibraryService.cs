@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;

@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using Nx.Abstractions.Persistence.DataSubjects;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Identity.DataSubjects;
@@ -37,7 +38,7 @@ public sealed class DataSubjectWorkerTests
     private readonly InMemoryDataSubjectStore _store = new();
     private readonly InMemoryStoredObjectWriter _writer = new();
     private readonly CapturingLogger _logger = new();
-    private readonly IStorageObjectStore _organizations = Substitute.For<IStorageObjectStore>();
+    private readonly IOrganizationDirectory _organizations = Substitute.For<IOrganizationDirectory>();
 
     [Fact]
     public async Task Tick_ClaimsOneRequestPerOrganization()

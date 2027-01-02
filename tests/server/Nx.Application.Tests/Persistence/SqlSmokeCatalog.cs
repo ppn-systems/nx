@@ -7,7 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using Nx.Infrastructure.Persistence;
-using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 
 namespace Nx.Application.Tests.Persistence;
 

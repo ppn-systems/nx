@@ -12,6 +12,7 @@ using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Identity.Members;
 using Nx.Contracts.Common;

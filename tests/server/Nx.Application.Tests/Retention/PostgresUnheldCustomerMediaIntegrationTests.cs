@@ -542,7 +542,7 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
     private Task<RetentionPassResult> PurgeAsync(Seeded s, DateTimeOffset now)
         => new RetentionPurgeService(
                 new PostgresRetentionStore(_runtime!),
-                new PostgresStorageObjectStore(_runtime!),
+                new PostgresStorageObjectDeletionQueue(_runtime!),
                 new FakeStoredObjectClient(),
                 new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
                 new FakeTimeProvider(now),

@@ -27,12 +27,12 @@ namespace Nx.Application.Identity.StaffRecords;
 public sealed class StaffFileService : IStaffFileService
 {
     private readonly IStaffFileStore _files;
-    private readonly IStorageService _storage;
+    private readonly IStaffFileTransfer _storage;
     private readonly bool _storeEncrypts;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="StaffFileService"/>.</summary>
-    public StaffFileService(IStaffFileStore files, IStorageService storage, bool storeEncrypts, TimeProvider time)
+    public StaffFileService(IStaffFileStore files, IStaffFileTransfer storage, bool storeEncrypts, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(storage);

@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Abstractions.Persistence.Chat.Messages;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Messages;

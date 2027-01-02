@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;

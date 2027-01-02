@@ -133,10 +133,6 @@ internal static class StorageSql
         LIMIT $2::integer;
         """;
 
-    internal const string ListOrganizationIds = """
-        SELECT id FROM organization ORDER BY id;
-        """;
-
     // A legal hold of the organization or of the file's room keeps the row queued. A queued row of a held room also still
     // needs its blob, so it counts as another use of the key.
     internal const string ListObjectsPendingDeletion = $"""

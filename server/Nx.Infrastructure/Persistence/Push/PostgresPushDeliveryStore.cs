@@ -32,27 +32,6 @@ public sealed class PostgresPushDeliveryStore : IPushDeliveryStore, IPushDeviceR
     }
 
     /// <inheritdoc />
-    public async Task<IReadOnlyList<OrganizationId>> ListOrganizationIdsAsync(CancellationToken ct = default)
-    {
-        NpgsqlConnection connection = await _dataSource.OpenConnectionAsync(ct).ConfigureAwait(false);
-        await using (connection.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(PushSql.ListOrganizationIds, connection);
-            List<OrganizationId> ids = [];
-            NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    ids.Add(new OrganizationId(reader.GetGuid(0)));
-                }
-            }
-
-            return ids;
-        }
-    }
-
-    /// <inheritdoc />
     public async Task<PushClaim> ClaimPushJobsAsync(
         OrganizationId organizationId,
         TimeSpan staleClaimAge,

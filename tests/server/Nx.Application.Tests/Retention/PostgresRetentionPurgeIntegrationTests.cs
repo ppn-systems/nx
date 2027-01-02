@@ -715,7 +715,7 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     private RetentionPurgeService Service(bool clearedHistory = false)
         => new(
             new PostgresRetentionStore(_runtime!),
-            new PostgresStorageObjectStore(_runtime!),
+            new PostgresStorageObjectDeletionQueue(_runtime!),
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults with { PurgeClearedHistory = clearedHistory }),
             _time,
