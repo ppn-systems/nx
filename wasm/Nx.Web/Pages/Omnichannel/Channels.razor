@@ -190,10 +190,10 @@
         <ListState IsLoading="Screen.IsLoading && Screen.Rows.Count == 0" SkeletonRows="2" ErrorKey="@(Screen.Rows.Count == 0 ? Screen.ErrorKey : null)" OnRetry="ReloadAsync"
                    IsEmpty="!Screen.IsLoading && Screen.Rows.Count == 0" EmptyText="@L["Channels_Empty"]" Hint="@L["Channels_Empty_Hint"]" />
     }
-    <Pager Form="Pager.Kind.Numbers" ListId="channels-table" Page="page" Size="_pages.Size" Total="Screen.Rows.Count"
-           One="@L["Channels_Noun_Account"]" Many="@L["Channels_Noun_Accounts"]" Href="@(page => _pages.Write(Address, page: page))"
-           PageChanged="Turn" SizeChanged="_pages.Resize" />
 </div>
+<Pager Form="Pager.Kind.Numbers" ListId="channels-table" Page="page" Size="_pages.Size" Total="Screen.Rows.Count"
+       One="@L["Channels_Noun_Account"]" Many="@L["Channels_Noun_Accounts"]" Href="@(page => _pages.Write(Address, page: page))"
+       PageChanged="Turn" SizeChanged="_pages.Resize" />
 
 @if (_pendingDisconnect is { } pending)
 {

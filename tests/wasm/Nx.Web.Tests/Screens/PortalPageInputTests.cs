@@ -182,7 +182,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
                 OpStatus.Ok, [.. names.Select(static n => new RoomMemberSnapshot(Guid.CreateVersion7(), n, RoomMemberRole.Member, Guid.Empty))], false));
         _ = this._client.RoomAdministration
             .ListRoomsPageAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<int>(), Arg.Any<AdministeredRoomSort>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed], false)));
+            .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed])));
         _ = this._client.RoomAdministration
             .ListMembersPageAsync(room, string.Empty, 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Page(room, "Zed", "An"));
@@ -223,7 +223,7 @@ public sealed class PortalPageInputTests : IAsyncLifetime
         AdministeredRoomSnapshot listed = new(Guid.CreateVersion7(), RoomKind.PrivateChannel, "Lop", 1, 0, [], 1, 1, false, false, false);
         _ = this._client.RoomAdministration
             .ListRoomsPageAsync(Arg.Any<string>(), Arg.Any<AdministeredRoomKindFilter>(), Arg.Any<AdministeredRoomFilter>(), Arg.Any<int>(), Arg.Any<AdministeredRoomSort>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed], false)));
+            .Returns(Task.FromResult(new AdministeredRoomsOutcome(OpStatus.Ok, [listed])));
         _ = this._client.RoomAdministration
             .ListMembersPageAsync(listed.RoomId, string.Empty, 1, Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new AdministeredRoomMembersOutcome(

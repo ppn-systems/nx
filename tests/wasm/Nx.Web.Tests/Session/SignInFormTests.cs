@@ -94,7 +94,10 @@ public sealed class SignInFormTests : IAsyncLifetime, IAsyncDisposable
         DomNode first = await page.ByIdAsync("login-password").ConfigureAwait(true);
         Assert.Equal("password", first.Attribute("type"));
 
+        // The button is named by what a press does now, and so is its name for a screen reader.
+        Assert.Equal("Login_ShowPassword", (await page.ByIdAsync("login-reveal").ConfigureAwait(true)).Attribute("aria-label"));
         await page.ClickAsync(await page.ByIdAsync("login-reveal").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Equal("Login_HidePassword", (await page.ByIdAsync("login-reveal").ConfigureAwait(true)).Attribute("aria-label"));
         Assert.Equal("text", (await page.ByIdAsync("login-password").ConfigureAwait(true)).Attribute("type"));
 
         await TypeAsync(page, "login-email", "an@example.test").ConfigureAwait(true);

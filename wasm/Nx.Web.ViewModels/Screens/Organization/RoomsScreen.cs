@@ -570,7 +570,7 @@ public sealed class RoomsScreen : IDisposable
         try
         {
             AdministeredRoomsOutcome page = await client
-                .ListRoomsAsync(room.Name, AdministeredRoomKindFilter.Any, AdministeredRoomFilter.None, Guid.Empty, 100, ct)
+                .ListRoomsPageAsync(room.Name, AdministeredRoomKindFilter.Any, AdministeredRoomFilter.None, 1, default, descending: false, 100, ct)
                 .ConfigureAwait(false);
             if (this.Selected?.RoomId != room.RoomId || page.Rooms.FirstOrDefault(r => r.RoomId == room.RoomId) is not { } fresh)
             {

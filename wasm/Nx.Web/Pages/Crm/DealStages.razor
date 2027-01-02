@@ -216,8 +216,8 @@
                 }
                 <div class="field">
                     <label class="field__label" for="stage-name">@L["DealStages_Name"]</label>
-                    <FieldError For="stage-name" Error="@(_screen.FieldInError == FormField.Name ? L[_screen.EditorErrorKey!].Value : null)" Context="wrong">
-                        <input id="stage-name" type="text" maxlength="@DealStagesScreen.MaxNameLength" aria-describedby="stage-name-help" @attributes="wrong" @bind="draft.Name" @bind:event="oninput" />
+                    <FieldError For="stage-name" HelpId="stage-name-help" Error="@(_screen.FieldInError == FormField.Name ? L[_screen.EditorErrorKey!].Value : null)" Context="wrong">
+                        <input id="stage-name" type="text" maxlength="@DealStagesScreen.MaxNameLength" @attributes="wrong" @bind="draft.Name" @bind:event="oninput" />
                     </FieldError>
                     <p id="stage-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["DealStages_Name_Help"].Value, DealStagesScreen.MaxNameLength)</p>
                 </div>

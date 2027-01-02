@@ -73,10 +73,10 @@ else
         <ListState IsEmpty="assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]"
                    IsFiltered="FreeText" OnClear="ClearSearch"
                    ActionText="@(_screen.CanSearch && !FreeText ? L["UnitMembers_Add"].Value : null)" OnAction="OpenPicker" />
-        <Pager Form="Pager.Kind.Numbers" ListId="unit-members-assigned" Page="memberPage" Size="_members.Size" Total="assigned.Count"
-               One="@L["Noun_Person"]" Many="@L["Noun_People"]" Href="@(FreeText ? null : page => _members.Write(Address, page: page))"
-               PageChanged="TurnMembers" SizeChanged="ResizeMembers" />
     </div>
+    <Pager Form="Pager.Kind.Numbers" ListId="unit-members-assigned" Page="memberPage" Size="_members.Size" Total="assigned.Count"
+           One="@L["Noun_Person"]" Many="@L["Noun_People"]" Href="@(FreeText ? null : page => _members.Write(Address, page: page))"
+           PageChanged="TurnMembers" SizeChanged="ResizeMembers" />
     @if (_screen.HasUnreadNames)
     {
         <Pager ButtonId="unit-members-names" ButtonClass="btn--sm" MoreText="@L["UnitMembers_LoadNames"]" IsLoading="_screen.IsNaming" OnMore="() => _screen.LoadMoreNamesAsync()" />
@@ -139,12 +139,12 @@ else
                         </table>
                         <ListState IsEmpty="_screen.ShowsCandidatesEmpty" EmptyText="@L[_screen.CandidatesEmptyKey]"
                                    IsFiltered="PickerFreeText" OnClear="ClearPickerSearch" />
-                        @if (numbered)
-                        {
-                            <Pager Form="Pager.Kind.Numbers" ListId="unit-members-candidates" Page="candidatePage" Size="_candidates.Size" Total="candidates.Count"
-                                   One="@L["Noun_Person"]" Many="@L["Noun_People"]" PageChanged="_candidates.Turn" SizeChanged="_candidates.Resize" />
-                        }
                     </div>
+                    @if (numbered)
+                    {
+                        <Pager Form="Pager.Kind.Numbers" ListId="unit-members-candidates" Page="candidatePage" Size="_candidates.Size" Total="candidates.Count"
+                               One="@L["Noun_Person"]" Many="@L["Noun_People"]" PageChanged="_candidates.Turn" SizeChanged="_candidates.Resize" />
+                    }
                     @if (_screen.Search is { } search)
                     {
                         bool undrawn = candidates.Count > _drawn;

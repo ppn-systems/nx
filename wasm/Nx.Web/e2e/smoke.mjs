@@ -1457,6 +1457,9 @@ async function layoutFlow(browser, base, watch, pg) {
     }
     await layoutCheck(browser, base, watch);
     await pagerFlow(browser, base, watch, pg);
+    await startFailureFlow(browser, base, watch);
+    await wayBackFlow(browser, base, watch);
+    await sharedLooksFlow(browser, base, watch);
     removeCustomers(pg);
     clearStorage(pg);
 }
@@ -1582,6 +1585,220 @@ async function pagerFlow(browser, base, watch, pg) {
 
     await context.close();
     psql(pg, 'nx_admin_smoke', `DELETE FROM omni_quick_reply WHERE shortcut LIKE 'mau%'`);
+}
+
+// ------------------------------------------- The shared parts, last round (893). Invented words only.
+
+// A start that cannot go on says so and offers another try, whichever way it stopped.
+async function startFailureFlow(browser, base, watch) {
+    const gone = route => route.abort();
+    for (const [what, pattern, answer] of [['a script that does not load', '**/js/brand.js', gone],
+        ['a start script that does not load', '**/js/boot.js', gone],
+        ['a start that throws', '**/js/brand.js', route => route.fulfill({ status: 200, contentType: 'text/javascript', body: '' })],
+        ['a part of the runtime that does not load', '**/_framework/dotnet.native*.js', gone]]) {
+        const context = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
+        const page = await context.newPage();
+        await page.route(pattern, answer);
+        await page.goto(`${base}/login`);
+        const said = await page.waitForSelector('#boot-retry', { state: 'visible', timeout: 60000 })
+            .then(() => page.locator('#boot-text').innerText(), () => '');
+        check(`${what} ends the splash with the failure and a retry`, said === 'Không tải được ứng dụng', said);
+        await page.unroute(pattern);
+        if (said) {
+            await page.click('#boot-retry');
+            await page.waitForSelector('#login-submit', { timeout: 60000 });
+        }
+        await context.close();
+    }
+
+    const english = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
+    const other = await english.newPage();
+    await other.route('**/js/boot.js', gone);
+    await other.goto(`${base}/login`);
+    await other.waitForSelector('#boot-retry', { state: 'visible', timeout: 60000 });
+    const words = `${await other.locator('#boot-text').innerText()} / ${await other.locator('#boot-retry').innerText()}`;
+    check('without the start script the failure is said in the language of the browser', words === 'Could not load the app / Reload', words);
+    await english.close();
+
+    // An error nobody caught while a good start runs: the failure is never shown, not for a moment.
+    const context = await browser.newContext({ locale: 'vi-VN', serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+        new MutationObserver(() => {
+            if (document.querySelector('.boot-failed, #boot-retry:not([hidden])')) { window.failureShown = true; }
+        }).observe(document, { childList: true, subtree: true, attributes: true });
+        document.addEventListener('DOMContentLoaded', () => {
+            window.setTimeout(() => { throw new Error('stray'); }, 0);
+            window.setTimeout(() => { Promise.reject(new Error('stray')); }, 0);
+        });
+    });
+    await page.goto(`${base}/login`);
+    await page.waitForSelector('#login-submit', { timeout: 60000 });
+    check('a good start with a stray error never shows the failure', !(await page.evaluate(() => window.failureShown)));
+    // The app's own splash, shown while the server is waited for, has the same ids as the first one.
+    const said = await page.evaluate(() => {
+        const splash = document.createElement('div');
+        splash.id = 'boot';
+        splash.className = 'boot boot-blazor';
+        splash.innerHTML = '<p id="boot-text">đang chờ</p>';
+        document.body.prepend(splash);
+        window.dispatchEvent(new PromiseRejectionEvent('unhandledrejection',
+            { promise: Promise.resolve(), reason: new Error('Failed to start platform. stray') }));
+        const text = `${splash.className} ${splash.innerText}`;
+        splash.remove();
+        return text;
+    });
+    check('an error after the start leaves the app\'s own splash alone', said === 'boot boot-blazor đang chờ', said);
+    await context.close();
+}
+
+// The way back from the page of a person, a customer or a room puts the focus on the row that was opened, in view.
+async function wayBackFlow(browser, base, watch) {
+    const { context, page } = await newLayoutPage(browser, base, watch, 1280, 360);
+    const check893 = async (what, row, back) => {
+        await settled(page);
+        const wanted = await row.evaluate(element => element.getAttribute('data-return') ?? element.getAttribute('href'));
+        await row.click();
+        await back();
+        const held = () => {
+            const active = document.activeElement;
+            const box = active.getBoundingClientRect();
+            return { id: active.getAttribute('data-return') ?? active.getAttribute('href'), inView: box.top >= 0 && box.bottom <= innerHeight };
+        };
+        await page.waitForFunction(value => (document.activeElement.getAttribute('data-return') ?? document.activeElement.getAttribute('href')) === value,
+            wanted, { timeout: 15000 }).catch(() => {});
+        await sleep(300);
+        const found = await page.evaluate(held);
+        check(`the way back from ${what} returns to the row that was opened`, found.id === wanted && found.inView, JSON.stringify(found));
+    };
+    await page.goto(`${base}/members`);
+    const person = page.locator('#people-table td.person-name a').last();
+    await person.waitFor({ timeout: 60000 });
+    await check893('a person', person, async () => {
+        await page.waitForSelector('.back-link', { timeout: 30000 });
+        await page.click('.back-link');
+    });
+    await check893('a person, by the browser', person, async () => {
+        await page.waitForSelector('.back-link', { timeout: 30000 });
+        await page.goBack();
+    });
+    await page.goto(`${base}/customers`);
+    await page.click('#crm-view-book');
+    await page.waitForSelector('#book-table tbody tr', { timeout: 60000 });
+    await check893('a customer', page.locator('#book-table a:text-is("Zyx Tú")'), async () => {
+        await page.waitForSelector('#record-name', { timeout: 30000 });
+        await page.click('.back-link');
+    });
+    await page.goto(`${base}/rooms`);
+    await page.waitForSelector('#rooms-table tbody tr', { timeout: 60000 });
+    await check893('a room', page.locator('#rooms-table tbody tr .act-open').last(), async () => {
+        await page.waitForSelector('#rooms-back', { timeout: 30000 });
+        await page.click('#rooms-back');
+    });
+    // The room that was open is not in the list that is drawn again.
+    await page.locator('#rooms-table tbody tr .act-open').last().click();
+    await page.waitForSelector('#rooms-back', { timeout: 30000 });
+    await page.evaluate(() => new MutationObserver(() => document.querySelectorAll('[data-return]').forEach(row => row.removeAttribute('data-return')))
+        .observe(document.body, { childList: true, subtree: true }));
+    await page.click('#rooms-back');
+    const onTitle = () => document.activeElement?.matches('.content h1') === true;
+    await page.waitForFunction(onTitle, null, { timeout: 15000 }).catch(() => {});
+    await sleep(300);
+    check('a way back to a list without the row puts the focus on the title of the page', await page.evaluate(onTitle),
+        await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
+    await context.close();
+}
+
+// The looks of the shared parts: the count beside a title, the number under a list, the toasts, a tab and a card's rows.
+async function sharedLooksFlow(browser, base, watch) {
+    for (const width of [1280, 390]) {
+        const { context, page } = await newLayoutPage(browser, base, watch, width, 800);
+        const off = [], inside = [];
+        for (const path of ['members', 'roles', 'units', 'channels', 'tags', 'quick-replies', 'sessions', 'availability', 'audit', 'rooms', 'customers']) {
+            await page.goto(`${base}/${path}`);
+            await page.waitForSelector('.page-header', { state: 'attached', timeout: 60000 });
+            await settled(page);
+            // The number of the board comes with its cards.
+            if (path === 'customers') {
+                await page.waitForSelector('#crm-board', { timeout: 60000 });
+                await settled(page);
+            }
+            inside.push(...await page.evaluate(name => document.querySelector('.table-wrap .pager') ? [name] : [], path));
+            const found = await page.evaluate(() => {
+                const count = document.querySelector('.content .page-header__count');
+                if (!count || !count.checkVisibility()) { return null; }
+                const header = count.closest('.page-header');
+                const baseline = element => {
+                    const mark = document.createElement('span');
+                    mark.style.display = 'inline-block';
+                    element.prepend(mark);
+                    const top = mark.getBoundingClientRect().top;
+                    mark.remove();
+                    return top;
+                };
+                const title = header.querySelector('h1');
+                const actions = header.querySelector('.page-header__actions');
+                const box = count.getBoundingClientRect();
+                const beside = actions?.checkVisibility() ? actions.getBoundingClientRect() : null;
+                return {
+                    title: title.getBoundingClientRect().width > 2 ? Math.round(baseline(title) - baseline(count)) : null,
+                    own: title.getBoundingClientRect().width <= 2 && beside && box.width > 0 && box.bottom <= beside.top,
+                };
+            });
+            if (found && width >= 900 && found.title !== null && Math.abs(found.title) > 1) { off.push(`${path}: ${found.title}px off the title`); }
+            if (found && width < 900 && found.own) { off.push(`${path}: on its own line above the buttons`); }
+        }
+        check(`at ${width} px the count beside a title stands ${width >= 900 ? 'on its baseline' : 'in the line of the buttons'}`, off.length === 0, off.join('; '));
+        check(`at ${width} px the number under a list stands below its card`, inside.length === 0, inside.join('; '));
+        if (width < 900) {
+            await page.setViewportSize({ width: 360, height: 800 });
+            await page.goto(`${base}/customers`);
+            await page.waitForSelector('#crm-board', { timeout: 60000 });
+            await settled(page);
+            const row = await page.evaluate(() => ({
+                count: document.querySelector('.content .page-header__count').getBoundingClientRect().height,
+                header: document.querySelector('.content .page-header').getBoundingClientRect().height,
+            }));
+            check('at 360 px the number of the board and its buttons are one row', row.header <= 48 && row.count <= 24, JSON.stringify(row));
+            await page.setViewportSize({ width, height: 800 });
+        }
+
+        await page.goto(`${base}/settings`);
+        const chat = page.locator('#settings-chat-receipts');
+        await chat.waitFor({ timeout: 60000 });
+        const before = await chat.isChecked();
+        await awaitOwnToast(page, () => chat.setChecked(!before));
+        await awaitOwnToast(page, () => chat.setChecked(before));
+        const toasts = await page.evaluate(() => {
+            const shown = [...document.querySelectorAll('.toast')].filter(toast => toast.checkVisibility());
+            const button = shown.at(-1).querySelector('button[aria-label]');
+            const glyph = button.querySelector('.btn__glyph')?.getBoundingClientRect();
+            const box = button.getBoundingClientRect();
+            return { all: document.querySelectorAll('.toast').length, shown: shown.length, width: box.width, height: box.height, glyph: glyph?.width ?? 0 };
+        });
+        check(`at ${width} px ${width < 900 ? 'only the newest message is shown' : 'the messages stand together'}`,
+            toasts.all >= 2 && toasts.shown === (width < 900 ? 1 : toasts.all), JSON.stringify(toasts));
+        check(`at ${width} px the button that closes a message is as large as an icon button`,
+            toasts.width >= 32 && Math.abs(toasts.width - toasts.height) <= 1 && toasts.glyph >= 12, JSON.stringify(toasts));
+
+        // A count in a tab and the last row of a list in a card, drawn with the shared classes alone.
+        const drawn = await page.evaluate(() => {
+            const probe = document.createElement('div');
+            probe.innerHTML = '<div class="tabs"><button type="button">Tạm ẩn<span>1</span></button></div>'
+                + '<div class="card"><ul><li class="task-row">một</li><li class="task-row">hai</li></ul></div>';
+            document.querySelector('.content').append(probe);
+            const button = probe.querySelector('button');
+            const text = document.createRange();
+            text.selectNodeContents(button.firstChild);
+            const rows = [...probe.querySelectorAll('.task-row')].map(row => getComputedStyle(row).borderBottomWidth);
+            const found = { gap: button.querySelector('span').getBoundingClientRect().left - text.getBoundingClientRect().right, rows };
+            probe.remove();
+            return found;
+        });
+        check(`at ${width} px a count in a tab keeps off its words`, drawn.gap >= 4, String(drawn.gap));
+        check(`at ${width} px the last row of a list in a card has no line below it`, drawn.rows[0] !== '0px' && drawn.rows[1] === '0px', drawn.rows.join(' '));
+        await context.close();
+    }
 }
 
 // What was folded stays folded for the next person, a link of "Còn thiếu" opens it, and all fold by the keyboard.

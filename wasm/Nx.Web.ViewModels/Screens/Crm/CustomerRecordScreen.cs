@@ -833,11 +833,13 @@ public sealed class CustomerRecordScreen : IDisposable
 
         int generation = _generation;
         DealSnapshot? answered = null;
+        OpStatus? status = null;
         bool written = await _command.RunAsync(
             async () =>
             {
                 DealWriteOutcome outcome = await send(clients.Deals).ConfigureAwait(false);
                 answered = outcome.Deal;
+                status = outcome.Status;
                 return outcome.Status;
             },
             report,
@@ -849,7 +851,7 @@ public sealed class CustomerRecordScreen : IDisposable
             return false;
         }
 
-        OpStatus? refused = written ? null : _command.LastStatus;
+        OpStatus? refused = written ? null : status;
         if (answered is not null)
         {
             this.Apply(answered);
