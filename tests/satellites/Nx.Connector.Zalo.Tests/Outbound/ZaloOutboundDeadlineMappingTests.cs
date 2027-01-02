@@ -58,7 +58,7 @@ public sealed class ZaloOutboundDeadlineMappingTests : ZaloOutboundFixture
 
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "zalo_api_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, OutboundFailureCodes.ProviderApiError, _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
     }
 
     [Fact]

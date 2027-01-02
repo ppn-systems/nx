@@ -5,7 +5,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using Nx.Contracts.Omnichannel;
+using Nx.Domain.Omnichannel.Messaging;
 using Xunit;
 
 namespace Nx.Architecture.Tests.Omnichannel;
@@ -13,7 +16,7 @@ namespace Nx.Architecture.Tests.Omnichannel;
 /// <summary>
 /// A connector records a failed send only with a constant of <c>OutboundFailureCodes</c>, and every constant has a row in the
 /// table that turns it into what the agent can do (pinned by <c>OutboundFailureReasonsTests</c>). A code typed as a literal
-/// would reach the column without a row.
+/// would reach the column without a row. The codes are shared by every platform, so no value names one (D15).
 /// </summary>
 public sealed partial class OutboundFailureCodeGuardTests
 {
@@ -37,6 +40,21 @@ public sealed partial class OutboundFailureCodeGuardTests
         Assert.Contains(files, static f => f.EndsWith("MessengerGraphErrorMap.cs", StringComparison.Ordinal));
         Assert.Contains(files, static f => f.EndsWith("ZaloMessageSender.cs", StringComparison.Ordinal));
         Assert.True(violations.Count == 0, "Use a constant of OutboundFailureCodes: " + string.Join(", ", violations));
+    }
+
+    [Fact]
+    public void FailureCodes_NameNoPlatform()
+    {
+        string[] codes = [.. typeof(OutboundFailureCodes)
+            .GetFields(BindingFlags.Public | BindingFlags.Static)
+            .Where(static f => f.IsLiteral)
+            .Select(static f => (string)f.GetRawConstantValue()!)];
+
+        // A new platform adds its name to the pattern.
+        Assert.All(Enum.GetNames<ChannelKind>(), static kind => Assert.Matches(PlatformName(), kind));
+        Assert.Matches(PlatformName(), "zalo_code");
+        Assert.NotEmpty(codes);
+        Assert.DoesNotContain(codes, code => PlatformName().IsMatch(code));
     }
 
     [Theory]
@@ -91,6 +109,9 @@ public sealed partial class OutboundFailureCodeGuardTests
 
     private static IEnumerable<string> Literals(string source)
         => LiteralRegex().Matches(source).Select(static m => m.Groups["code"].Value);
+
+    [GeneratedRegex("zalo|messenger|facebook", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PlatformName();
 
     // A snake_case string literal, or a literal written to last_error in SQL.
     [GeneratedRegex(@"(?:""(?<code>[a-z]+(?:_[a-z]+)+)""|last_error = '(?<code>[a-z_]+)')", RegexOptions.CultureInvariant)]
