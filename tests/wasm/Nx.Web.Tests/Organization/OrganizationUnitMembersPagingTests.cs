@@ -159,6 +159,19 @@ public sealed class OrganizationUnitMembersPagingTests : IAsyncLifetime, IDispos
         Assert.Equal(60, (await RowsAsync(page, "unit-members-candidates").ConfigureAwait(true)).Count);
     }
 
+    [Theory]
+    [InlineData("", "units")]
+    [InlineData("?list-kind=3&list-page=2", "units?kind=3&page=2")]
+    [InlineData("?list-page=Nguyen&list-name=5", "units")]
+    public async Task TheWayBack_LeadsWhereTheListOfUnitsStood(string query, string expected)
+    {
+        await this.ShowAsync(assigned: 1, others: 0, query: query).ConfigureAwait(true);
+
+        DomNode back = (await this._page!.NodesAsync().ConfigureAwait(true)).Single(static n => n.HasClass("back-link"));
+
+        Assert.Equal(expected, back.Attribute("href"));
+    }
+
     private static string Name(int i) => "Member " + i.ToString("000", System.Globalization.CultureInfo.InvariantCulture);
 
     private static async Task<IReadOnlyList<string>> RowsAsync(DomRenderer page, string table)

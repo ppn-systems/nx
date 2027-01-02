@@ -122,6 +122,8 @@ table.grid td :is(.badge, a, span) + .badge { margin-left: var(--space-2); }
 
 /* The head of a column that orders the list (SortHead.razor): a button as wide as its words. */
 .grid__sort { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; margin-inline: calc(var(--space-2) * -1); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+/* The columns of the fitted table share its width, so their heads may break. */
+.compare--fit .grid__sort { white-space: normal; text-align: inherit; }
 .grid__sort:hover { background: var(--surface-2); color: var(--text-primary); }
 .grid__sort::after { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: url(../img/icon-chevron.svg) center / contain no-repeat; mask: url(../img/icon-chevron.svg) center / contain no-repeat; transform: rotate(90deg); opacity: 0; }
 .grid__sort:hover::after { opacity: 0.5; }
@@ -141,6 +143,7 @@ th[aria-sort="ascending"] .grid__sort::after { transform: rotate(-90deg); }
 @media (max-width: 899.98px) {
     /* Out of sight with the head, so out of the tab order too: the order is then chosen in the panel of the filter. */
     table.grid .grid__sort { visibility: hidden; }
+    .grid__sort { min-height: 44px; }
     .pager__tools { display: none; }
     .pager__phone { display: grid; flex: 1 1 100%; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-1); }
     .pager__phone .btn { min-height: 44px; padding-inline: var(--space-2); }

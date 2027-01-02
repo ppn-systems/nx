@@ -149,7 +149,8 @@ the CSSOM by a file in `wwwroot/js/`. `tests/wasm/Nx.Web.Tests/Guards/CspGuardTe
 | `table.grid.book` (`CustomerBookView`), `CustomerTagBadge` (`.tag-chip`), `.birthday` | All customers ("Tất cả khách"): seven columns and sortable heads; below 900 px each row is name, phone and one line of step, person and date. A tag is its colour with its name. `.birthday` holds day, month and an optional year | `<CustomerTagBadge Tag="tag" />` |
 | `.record`, `details.more`, `.color-grid`, `CareChart` (`.chart__col`) | Two columns of a customer's page where they fit; a block that is closed until asked for, also what is seldom needed ("Tùy chỉnh thêm", "Đặt giới hạn", "Chi tiết"); colours offered as a grid with names; bars whose day and value are said as text by tap or keyboard | `<details class="more"><summary>…</summary>…</details>` |
 | `.task-list` > `.task-row` | Tasks and history: what it is on the left, its buttons on the right | `<li class="task-row"><div class="task-row__text">…</div></li>` |
-| `.pager` | "Load more" bar under a table; the button uses `btn--secondary` and `is-loading` | `<div class="pager"><button class="btn btn--secondary">Tải thêm</button></div>` |
+| `Pager` (Razor), `.pager` | The one foot of a list, in three forms ("Lists"). Nothing else writes `class="pager"` | `<Pager MoreText="@L["Common_LoadMore"]" IsLoading="_screen.IsLoading" OnMore="LoadMoreAsync" />` |
+| `SortHead` (Razor), `.grid__sort` | The whole head cell of a column that orders the list: `scope`, `aria-sort` and the button. Nothing else writes `aria-sort` | `<SortHead Id="book-sort-Name" Sorted="true" OnSort="…">Tên</SortHead>` |
 | `.notice` `--warning` `--info` | Message strip (in-page warnings and "changed elsewhere" hints); use `role="alert"` for a problem, `role="status"` for a hint | `<div class="notice notice--warning" role="alert">…</div>` |
 | `.swatch` + `--red` … `--indigo` | A tag colour of the app's palette (`TagColor.Palette`). Decorative: always `aria-hidden` with the colour's name beside it | `<span class="swatch swatch--teal" aria-hidden="true"></span>` |
 | `.message-preview` `--box` | Message text with its line breaks kept; `--box` sets it on a tinted block | `<div class="message-preview">…</div>` |
@@ -176,6 +177,57 @@ mode), and saving sends what is hidden as it was loaded.
 
 `PortalStyleTests` fails on a class that no markup or script uses, a custom property that is not both defined and used, and a
 `url(…)` that points to no file.
+
+## Lists
+
+The foot of a list is `Pager` (`Components/Pager.razor`) and nothing else, so that every list reads alike. A second foot
+for "load more", or a sheet other than `css/lists.css` with a `.pager` rule, fails `PagerGuardTests`.
+
+| The list | `Form` | What it shows |
+|:--|:--|:--|
+| The browser holds it whole, or the server says a total and can open any page | `Pager.Kind.Numbers` | range and total, size (20, 50, 100), "Trước", page numbers, "Tiếp", "Đến trang" from 10 pages; below 900 px "Trước", "Trang x/y", "Tiếp" |
+| The server gives the next part only, without a total | `Pager.Kind.More` (the default) | one button |
+| It grows at its top, so a page number would not stay on the same rows | `Pager.Kind.Directions` | the total, and two directions in the words of the page |
+
+Never cut a list before its search or filters: they look through all of it. Never turn a server list into pages by
+reading all of it first.
+
+**Parameters of `Pager`.** All forms: `Form`, `IsLoading`, `Class` (further classes) and any other attribute (a `data-*`
+mark; never `class`).
+
+- More: `MoreText`, `OnMore`, `ButtonId`, `ButtonClass`, `ChildContent` (what stands before the button).
+- Numbers: `Page` (from 1), `Size`, `FixedSize`, `Total`, `TotalIsMore` ("hơn 10.000"), `One` and `Many` (the words of
+  what is counted, `Noun_*`), `PageChanged`, `SizeChanged`, `Href` (the address of a page, where the address holds it:
+  a page is then a link; `null`: a button) and `ListId` (the id of the table: after a change of page its head takes the
+  focus and is brought into view). It draws nothing at a total of 0, and the number alone up to 20.
+- Directions: `Total`, `TotalIsMore`, `Many`, `PreviousText`, `NextText`, `FirstText`, `HasPrevious`, `HasNext`,
+  `PreviousHref`, `NextHref`, `FirstHref`, `OnPrevious`, `OnNext`, `OnFirst`, `ListId`.
+
+A press while a page is on its way is taken and wins. The words of the foot are the `Pager_*` strings; a button that reads
+more keeps the words of its page.
+
+**`PageState`** (`Nx.Web.ViewModels/Screens/PageState.cs`) is page, size, order and direction of one numbered list:
+`new PageState(defaultOrder, defaultDescending, orders…)`, then `Turn`, `Resize` (the first row shown stays on the page),
+`OrderBy` and `Restart` (both back to page 1; call `Restart` for a new filter or search). The address holds `page`,
+`size`, `sort` and `dir`, defaults left out, and never a name or a search text. A page that keeps it there:
+
+1. `_pages.Read(Address)` before it loads, and again on `LocationChanged` for its own path; it loads nothing again for that.
+2. `Nav.NavigateTo(_pages.Write(Address, freeText))` after a press, so that Back returns to the page before.
+3. After a render with loaded data, replaces the address when `Write` says another one.
+4. Passes `freeText: true` while the question holds typed words, and gives `Href` as `null` then.
+5. A list held whole calls `Fit(total)` only once it is loaded: before that the total is 0, which would drop the page of
+   the address. A list the server pages calls `Correct(rows, total)` after each answer instead, and asks again when it
+   says true. Neither asks beyond 10,000 rows.
+
+The size is not kept between visits. A list whose rows lead to a record puts its place into the link as `list-page`,
+`list-size` (and its filters likewise, as fixed words or numbers), and the record's way back reads them again
+(`Units.razor`, `UnitMembers.razor`).
+
+**`PageItems.Of(page, pages)`** gives the numbers of the foot: at most seven items, the first and last always among them,
+`PageItems.Gap` for what is left out.
+
+**`SortHead`** takes `Id`, `Class` (of the button, such as `act-sort-…`), `Cell` (of the `th`), `Sorted`, `Descending`,
+`OnSort` and the words.
 
 ## Navigation
 

@@ -4,8 +4,9 @@
 @inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
 @using Microsoft.AspNetCore.Components.Routing
+@using System.Text.RegularExpressions
 
-<a class="back-link" href="units">@L["UnitMembers_Back"]</a>
+<a class="back-link" href="@ListHref">@L["UnitMembers_Back"]</a>
 <div class="page-header">
     <h1>@(_screen.UnitName is { } unitName ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_TitleNamed"].Value, unitName) : L["UnitMembers_Title"].Value)</h1>
     <div class="page-header__actions">
@@ -48,7 +49,7 @@ else
 
     IReadOnlyList<MemberRow> assigned = _screen.Assigned;
     // Removing, saving or a search can leave the page past the end: the last page with rows is shown.
-    int memberPage = _members.Fit(assigned.Count);
+    int memberPage = _screen.HasLoaded ? _members.Fit(assigned.Count) : _members.Page;
 
     <h2 class="section-title">@L["UnitMembers_Assigned"]</h2>
     <div class="table-wrap">
@@ -86,7 +87,7 @@ else
         IReadOnlyList<MemberRow> candidates = _screen.Candidates;
         // Numbers only where the browser holds everybody; what a search found is drawn a part at a time.
         bool numbered = _screen.Search is null;
-        int candidatePage = numbered ? _candidates.Fit(candidates.Count) : 1;
+        int candidatePage = numbered && _screen.HasLoaded ? _candidates.Fit(candidates.Count) : 1;
         IEnumerable<MemberRow> drawn = numbered ? candidates.Skip(_candidates.Skip).Take(_candidates.Size) : candidates.Take(_drawn);
 
         <h2 class="section-title">@L["UnitMembers_Add"]</h2>
@@ -172,6 +173,16 @@ else
     }
 
     private string Address => Nav.ToBaseRelativePath(Nav.Uri);
+
+    // Where the list of units stood, as its link said; only its own numbers are taken.
+    private string ListHref
+    {
+        get
+        {
+            string[] kept = [.. Regex.Matches(Address, @"[?&]list-((?:kind|page|size)=\d{1,5})(?=&|$)").Select(static m => m.Groups[1].Value)];
+            return kept.Length == 0 ? "units" : "units?" + string.Join('&', kept);
+        }
+    }
 
     private bool FreeText => _screen.Query.Trim().Length > 0;
 

@@ -33,8 +33,9 @@
 </ListToolbar>
 
 @{
-    // Deleting can leave the page past the end: the last page with rows is shown.
-    int page = _pages.Fit(_screen.Units.Count);
+    // Deleting can leave the page past the end: the last page with rows is shown. Before the units are here, the page of the
+    // address stands.
+    int page = _screen.HasLoaded ? _pages.Fit(_screen.Units.Count) : _pages.Page;
 }
 
 <div class="table-wrap">
@@ -46,7 +47,7 @@
             @foreach (var unit in _screen.Units.Skip(_pages.Skip).Take(_pages.Size))
             {
                 <tr @key="unit.UnitId">
-                    <td class="unit-name cell-name"><a href="units/@unit.UnitId">@unit.Name</a></td>
+                    <td class="unit-name cell-name"><a href="@UnitHref(unit.UnitId)">@unit.Name</a></td>
                     <td data-label="@L["Units_Kind"]"><span class="badge badge--neutral">@L[unit.KindKey]</span></td>
                     <td class="cell-num" data-label="@L["Units_Members"]">@unit.MemberCount</td>
                     <td class="actions">
@@ -159,6 +160,14 @@
         }
 
         return pairs.Count == 0 ? parts[0] : parts[0] + "?" + string.Join('&', pairs);
+    }
+
+    // The link of a unit carries where the list stood, so that its way back leads there.
+    private string UnitHref(Guid unitId)
+    {
+        string[] parts = Wanted(_screen.KindFilter).Split('?', 2);
+        string path = "units/" + unitId.ToString();
+        return parts.Length > 1 ? path + "?" + string.Join('&', parts[1].Split('&').Select(static p => "list-" + p)) : path;
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)

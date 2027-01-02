@@ -32,8 +32,9 @@
 
 @{
     IReadOnlyList<QuickReplySnapshot> visible = _screen.Visible;
-    // A deletion can leave the page past the end: the last page with rows is shown.
-    int page = _pages.Fit(visible.Count);
+    // A deletion can leave the page past the end: the last page with rows is shown. Before the replies are here, the page of
+    // the address stands.
+    int page = _screen.IsLoaded ? _pages.Fit(visible.Count) : _pages.Page;
 }
 
 <div class="table-wrap">
