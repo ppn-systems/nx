@@ -5,7 +5,6 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
@@ -100,30 +99,20 @@ internal sealed class StorageSocketClient : IStorageSocketClient
             ct);
 
     /// <inheritdoc />
-    public async Task<StorageUsageSnapshot> GetStorageUsageAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<RequestStorageUsage> lease = PacketFactory<RequestStorageUsage>.Acquire();
-        using RequestStorageUsageReply reply = await _channel
-            .RequestAsync<RequestStorageUsageReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return ToUsage(reply);
-    }
+    public Task<StorageUsageSnapshot> GetStorageUsageAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<RequestStorageUsage, RequestStorageUsageReply, StorageUsageSnapshot>(
+            static _ => { },
+            static reply => ToUsage(reply),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
-    public async Task<StorageLevelSnapshot> GetStorageLevelAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<RequestStorageLevel> lease = PacketFactory<RequestStorageLevel>.Acquire();
-        using RequestStorageLevelReply reply = await _channel
-            .RequestAsync<RequestStorageLevelReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new StorageLevelSnapshot(reply.Status, reply.LimitBytes, reply.UsedBytes);
-    }
+    public Task<StorageLevelSnapshot> GetStorageLevelAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<RequestStorageLevel, RequestStorageLevelReply, StorageLevelSnapshot>(
+            static _ => { },
+            static reply => new StorageLevelSnapshot(reply.Status, reply.LimitBytes, reply.UsedBytes),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
     public Task<OpStatus> SetStorageLimitAsync(long limitBytes, CancellationToken ct = default)

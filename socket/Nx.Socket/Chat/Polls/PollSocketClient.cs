@@ -3,10 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
-using Nx.Contracts.Chat.Polls;
 using Nx.Contracts.Chat.Polls.C2S;
 using Nx.Contracts.Chat.Polls.S2C;
 using Nx.Contracts.Common;
@@ -37,41 +36,34 @@ internal sealed class PollSocketClient : IPollSocketClient
     {
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(options);
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<CreatePoll> lease = PacketFactory<CreatePoll>.Acquire();
-        CreatePoll packet = lease.Value;
-        packet.RoomId = roomId;
-        packet.ClientMessageId = clientMessageId;
-        packet.Question = question;
-        packet.Options = options;
-        packet.Multiple = multiple;
-        packet.Anonymous = anonymous;
-        packet.ClosesAtUnixMs = closesAtUnixMs;
-
-        using CreatePollReply reply = await _channel
-            .RequestIdempotentAsync<CreatePollReply>(packet, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.Messages is [var message, ..] ? ChatMessageMapper.CopyMessage(message) : null);
+        return await _channel.RequestPooledAsync<CreatePoll, CreatePollReply, (OpStatus, ChatMessageSnapshot?)>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.ClientMessageId = clientMessageId;
+                packet.Question = question;
+                packet.Options = options;
+                packet.Multiple = multiple;
+                packet.Anonymous = anonymous;
+                packet.ClosesAtUnixMs = closesAtUnixMs;
+            },
+            static reply => (reply.Status, reply.Messages is [var message, ..] ? ChatMessageMapper.CopyMessage(message) : null),
+            ct,
+            RequestRetryMode.Idempotent).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, ChatPollSnapshot? Poll)> VoteAsync(Guid roomId, Guid messageId, int optionMask, CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<VotePoll> lease = PacketFactory<VotePoll>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.MessageId = messageId;
-        lease.Value.OptionMask = optionMask;
-
-        using VotePollReply reply = await _channel
-            .RequestAsync<VotePollReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.Polls is [var poll, ..] ? ChatMessageMapper.CopyPoll(poll) : null);
-    }
+    public Task<(OpStatus Status, ChatPollSnapshot? Poll)> VoteAsync(Guid roomId, Guid messageId, int optionMask, CancellationToken ct = default)
+        => _channel.RequestPooledAsync<VotePoll, VotePollReply, (OpStatus, ChatPollSnapshot?)>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.MessageId = messageId;
+                packet.OptionMask = optionMask;
+            },
+            static reply => (reply.Status, reply.Polls is [var poll, ..] ? ChatMessageMapper.CopyPoll(poll) : null),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
     public Task<OpStatus> CloseAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
@@ -90,57 +82,40 @@ internal sealed class PollSocketClient : IPollSocketClient
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messageIds);
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<GetPolls> lease = PacketFactory<GetPolls>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.MessageIds = messageIds;
-
-        using GetPollsReply reply = await _channel
-            .RequestIdempotentAsync<GetPollsReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        int count = Math.Min(reply.MessageIds.Length, reply.Polls.Length);
-        (Guid MessageId, ChatPollSnapshot Poll)[] polls = new (Guid, ChatPollSnapshot)[count];
-        for (int i = 0; i < count; i++)
-        {
-            polls[i] = (reply.MessageIds[i], ChatMessageMapper.CopyPoll(reply.Polls[i]));
-        }
-
-        return (reply.Status, polls);
+        return await _channel.RequestPooledAsync<GetPolls, GetPollsReply, (OpStatus, IReadOnlyList<(Guid, ChatPollSnapshot)>)>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.MessageIds = messageIds;
+            },
+            static reply => (reply.Status, [.. reply.MessageIds.Zip(reply.Polls, static (id, poll) => (id, ChatMessageMapper.CopyPoll(poll)))]),
+            ct,
+            RequestRetryMode.Idempotent).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, IReadOnlyList<ChatPollVoterSnapshot> Voters, bool HasMore)> ListVotersAsync(
+    public Task<(OpStatus Status, IReadOnlyList<ChatPollVoterSnapshot> Voters, bool HasMore)> ListVotersAsync(
         Guid roomId,
         Guid messageId,
         int optionIndex,
         Guid afterMemberId,
         int limit = 50,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListPollVoters> lease = PacketFactory<ListPollVoters>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.MessageId = messageId;
-        lease.Value.Option = optionIndex;
-        lease.Value.AfterMemberId = afterMemberId;
-        lease.Value.Limit = limit;
-
-        using ListPollVotersReply reply = await _channel
-            .RequestIdempotentAsync<ListPollVotersReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        ChatPollVoterSnapshot[] voters = new ChatPollVoterSnapshot[reply.Voters.Length];
-        for (int i = 0; i < voters.Length; i++)
-        {
-            PollVoterWire voter = reply.Voters[i];
-            voters[i] = new ChatPollVoterSnapshot(voter.MemberId, voter.DisplayName ?? string.Empty, voter.Erased);
-        }
-
-        return (reply.Status, voters, reply.HasMore);
-    }
+        => _channel.RequestPooledAsync<ListPollVoters, ListPollVotersReply, (OpStatus, IReadOnlyList<ChatPollVoterSnapshot>, bool)>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.MessageId = messageId;
+                packet.Option = optionIndex;
+                packet.AfterMemberId = afterMemberId;
+                packet.Limit = limit;
+            },
+            static reply => (
+                reply.Status,
+                [.. reply.Voters.Select(static voter => new ChatPollVoterSnapshot(voter.MemberId, voter.DisplayName ?? string.Empty, voter.Erased))],
+                reply.HasMore),
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public IDisposable SubscribePollChanged(Action<ChatPollPush> callback)

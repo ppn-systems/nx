@@ -227,34 +227,14 @@ internal sealed class DealSocketClient : IDealSocketClient
     }
 
     internal static DealStageSnapshot[] CopyStages(DealStageWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        DealStageSnapshot[] result = new DealStageSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            DealStageWire w = wire[i];
-            result[i] = new DealStageSnapshot(w.StageId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived, w.PipelineId);
-        }
-
-        return result;
-    }
+        => wire is null
+            ? []
+            : [.. wire.Select(static w => new DealStageSnapshot(w.StageId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived, w.PipelineId))];
 
     internal static DealPipelineSnapshot[] CopyPipelines(DealPipelineWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        DealPipelineSnapshot[] result = new DealPipelineSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            DealPipelineWire w = wire[i];
-            result[i] = new DealPipelineSnapshot(
+        => wire is null
+            ? []
+            : [.. wire.Select(static w => new DealPipelineSnapshot(
                 w.PipelineId,
                 w.Name ?? string.Empty,
                 w.SortOrder,
@@ -265,27 +245,10 @@ internal sealed class DealSocketClient : IDealSocketClient
                 w.IsDefault,
                 w.CanUse,
                 w.CanChange,
-                CopyStages(w.Stages));
-        }
-
-        return result;
-    }
+                CopyStages(w.Stages)))];
 
     internal static DealSnapshot[] CopyDeals(DealWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        DealSnapshot[] result = new DealSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            result[i] = CopyDeal(wire[i]);
-        }
-
-        return result;
-    }
+        => wire is null ? [] : [.. wire.Select(CopyDeal)];
 
     internal static DealSnapshot CopyDeal(DealWire w)
         => new(

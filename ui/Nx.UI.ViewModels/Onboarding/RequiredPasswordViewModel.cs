@@ -76,7 +76,11 @@ public sealed partial class RequiredPasswordViewModel : ObservableObject
 
         try
         {
-            return await session.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions).ConfigureAwait(true);
+            (OpStatus status, int minPasswordLength) =
+                await session.ChangeOwnPasswordAsync(currentPassword, newPassword, revokeOtherSessions).ConfigureAwait(true);
+
+            // This screen covers the rate-limit banner, so the form has to say that the change failed.
+            return status == OpStatus.RateLimited ? (OpStatus.Unavailable, 0) : (status, minPasswordLength);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

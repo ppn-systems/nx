@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.C2S;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Socket.Connection.Abstractions;
@@ -31,17 +31,12 @@ internal sealed class GroupParticipantSocketClient : IGroupParticipantSocketClie
 
     internal static GroupParticipantsOutcome CopyGroupParticipants(GetGroupParticipantsReply reply)
     {
-        GroupParticipantWire[] wire = reply.Participants ?? [];
-        GroupParticipantSnapshot[] items = new GroupParticipantSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            GroupParticipantWire w = wire[i];
-            items[i] = new GroupParticipantSnapshot(
+        GroupParticipantSnapshot[] items = reply.Participants is null
+            ? []
+            : [.. reply.Participants.Select(static w => new GroupParticipantSnapshot(
                 w.ProviderUserId ?? string.Empty,
                 w.DisplayName ?? string.Empty,
-                w.LastMessageAtUnixMs);
-        }
-
+                w.LastMessageAtUnixMs))];
         return new GroupParticipantsOutcome(reply.Status, reply.GroupMemberCount, reply.Truncated, items);
     }
 }

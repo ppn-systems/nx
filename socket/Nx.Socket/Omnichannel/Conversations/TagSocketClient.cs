@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -102,19 +103,7 @@ internal sealed class TagSocketClient : ITagSocketClient
     }
 
     internal static TagSnapshot[] CopyTags(TagWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        TagSnapshot[] result = new TagSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            TagWire w = wire[i];
-            result[i] = new TagSnapshot(w.TagId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived);
-        }
-
-        return result;
-    }
+        => wire is null
+            ? []
+            : [.. wire.Select(static w => new TagSnapshot(w.TagId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived))];
 }

@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Roles.C2S;
@@ -23,41 +23,28 @@ internal sealed class RoleSocketClient : IRoleSocketClient
     public RoleSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <summary>Lists all system and custom RBAC roles in the caller's organization.</summary>
-    public async Task<(OpStatus Status, OrganizationRoleDefinitionWire[] Roles)> ListOrganizationRolesAsync(
+    public Task<(OpStatus Status, OrganizationRoleDefinitionWire[] Roles)> ListOrganizationRolesAsync(
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListOrganizationRoles> lease = PacketFactory<ListOrganizationRoles>.Acquire();
-        using ListOrganizationRolesReply reply = await _channel
-            .RequestAsync<ListOrganizationRolesReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        OrganizationRoleDefinitionWire[] cloned = reply.Roles is null || reply.Roles.Length == 0
-            ? []
-            : new OrganizationRoleDefinitionWire[reply.Roles.Length];
-
-        for (int i = 0; i < cloned.Length; i++)
-        {
-            OrganizationRoleDefinitionWire src = reply.Roles![i];
-            cloned[i] = new OrganizationRoleDefinitionWire
-            {
-                RoleId = src.RoleId,
-                Slug = src.Slug,
-                DisplayName = src.DisplayName,
-                Priority = src.Priority,
-                IsSystem = src.IsSystem,
-                Permissions = src.Permissions is null ? [] : [.. src.Permissions],
-                Inherits = src.Inherits is null ? [] : [.. src.Inherits],
-                Revision = src.Revision,
-            };
-        }
-
-        return (reply.Status, cloned);
-    }
+        => _channel.RequestPooledAsync<ListOrganizationRoles, ListOrganizationRolesReply, (OpStatus, OrganizationRoleDefinitionWire[])>(
+            static _ => { },
+            static reply => (reply.Status, reply.Roles is null
+                ? []
+                : [.. reply.Roles.Select(static src => new OrganizationRoleDefinitionWire
+                {
+                    RoleId = src.RoleId,
+                    Slug = src.Slug,
+                    DisplayName = src.DisplayName,
+                    Priority = src.Priority,
+                    IsSystem = src.IsSystem,
+                    Permissions = src.Permissions is null ? [] : [.. src.Permissions],
+                    Inherits = src.Inherits is null ? [] : [.. src.Inherits],
+                    Revision = src.Revision,
+                })]),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Creates or updates an organization RBAC role inside the caller's organization.</summary>
-    public async Task<(OpStatus Status, Guid RoleId)> UpsertOrganizationRoleAsync(
+    public Task<(OpStatus Status, Guid RoleId)> UpsertOrganizationRoleAsync(
         string slug,
         string displayName,
         short rolePriority,
@@ -65,23 +52,19 @@ internal sealed class RoleSocketClient : IRoleSocketClient
         string[]? inheritedRoleSlugs = null,
         long baseRevision = 0,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<UpsertOrganizationRole> lease = PacketFactory<UpsertOrganizationRole>.Acquire();
-        lease.Value.Slug = slug ?? string.Empty;
-        lease.Value.DisplayName = displayName ?? string.Empty;
-        lease.Value.RolePriority = rolePriority;
-        lease.Value.Permissions = permissions ?? [];
-        lease.Value.Inherits = inheritedRoleSlugs ?? [];
-        lease.Value.BaseRevision = baseRevision;
-
-        using UpsertOrganizationRoleReply reply = await _channel
-            .RequestAsync<UpsertOrganizationRoleReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.RoleId);
-    }
+        => _channel.RequestPooledAsync<UpsertOrganizationRole, UpsertOrganizationRoleReply, (OpStatus, Guid)>(
+            packet =>
+            {
+                packet.Slug = slug ?? string.Empty;
+                packet.DisplayName = displayName ?? string.Empty;
+                packet.RolePriority = rolePriority;
+                packet.Permissions = permissions ?? [];
+                packet.Inherits = inheritedRoleSlugs ?? [];
+                packet.BaseRevision = baseRevision;
+            },
+            static reply => (reply.Status, reply.RoleId),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Deletes a custom (non-system) RBAC role inside the caller's organization.</summary>
     public Task<OpStatus> DeleteOrganizationRoleAsync(string slug, long baseRevision, CancellationToken ct = default)

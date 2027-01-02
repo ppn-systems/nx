@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Units;
 using Nx.Contracts.Identity.Units.C2S;
@@ -23,95 +23,64 @@ internal sealed class OrganizationUnitSocketClient : IOrganizationUnitSocketClie
     public OrganizationUnitSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, OrganizationUnitWire[] Units)> ListOrganizationUnitsAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListOrganizationUnits> lease = PacketFactory<ListOrganizationUnits>.Acquire();
-        using ListOrganizationUnitsReply reply = await _channel
-            .RequestAsync<ListOrganizationUnitsReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        OrganizationUnitWire[] cloned = reply.Units is null || reply.Units.Length == 0
-            ? []
-            : new OrganizationUnitWire[reply.Units.Length];
-
-        for (int i = 0; i < cloned.Length; i++)
-        {
-            OrganizationUnitWire src = reply.Units![i];
-            cloned[i] = new OrganizationUnitWire
-            {
-                UnitId = src.UnitId,
-                Kind = src.Kind,
-                Name = src.Name,
-                RoomId = src.RoomId,
-                MemberCount = src.MemberCount,
-            };
-        }
-
-        return (reply.Status, cloned);
-    }
+    public Task<(OpStatus Status, OrganizationUnitWire[] Units)> ListOrganizationUnitsAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<ListOrganizationUnits, ListOrganizationUnitsReply, (OpStatus, OrganizationUnitWire[])>(
+            static _ => { },
+            static reply => (reply.Status, reply.Units is null
+                ? []
+                : [.. reply.Units.Select(static src => new OrganizationUnitWire
+                {
+                    UnitId = src.UnitId,
+                    Kind = src.Kind,
+                    Name = src.Name,
+                    RoomId = src.RoomId,
+                    MemberCount = src.MemberCount,
+                })]),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, Guid UnitId, Guid RoomId)> UpsertOrganizationUnitAsync(
+    public Task<(OpStatus Status, Guid UnitId, Guid RoomId)> UpsertOrganizationUnitAsync(
         Guid unitId,
         OrganizationUnitKind kind,
         string name,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<UpsertOrganizationUnit> lease = PacketFactory<UpsertOrganizationUnit>.Acquire();
-        lease.Value.UnitId = unitId;
-        lease.Value.Kind = kind;
-        lease.Value.Name = name ?? string.Empty;
-
-        using UpsertOrganizationUnitReply reply = await _channel
-            .RequestAsync<UpsertOrganizationUnitReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.UnitId, reply.RoomId);
-    }
+        => _channel.RequestPooledAsync<UpsertOrganizationUnit, UpsertOrganizationUnitReply, (OpStatus, Guid, Guid)>(
+            packet =>
+            {
+                packet.UnitId = unitId;
+                packet.Kind = kind;
+                packet.Name = name ?? string.Empty;
+            },
+            static reply => (reply.Status, reply.UnitId, reply.RoomId),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
     public Task<OpStatus> DeleteOrganizationUnitAsync(Guid unitId, CancellationToken ct = default)
         => _channel.SendMutationAsync<DeleteOrganizationUnit>(packet => packet.UnitId = unitId, ct);
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, Guid[] MemberIds)> ListOrganizationUnitMembersAsync(
+    public Task<(OpStatus Status, Guid[] MemberIds)> ListOrganizationUnitMembersAsync(
         Guid unitId,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListOrganizationUnitMembers> lease = PacketFactory<ListOrganizationUnitMembers>.Acquire();
-        lease.Value.UnitId = unitId;
-
-        using ListOrganizationUnitMembersReply reply = await _channel
-            .RequestAsync<ListOrganizationUnitMembersReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.MemberIds is null ? [] : [.. reply.MemberIds]);
-    }
+        => _channel.RequestPooledAsync<ListOrganizationUnitMembers, ListOrganizationUnitMembersReply, (OpStatus, Guid[])>(
+            packet => packet.UnitId = unitId,
+            static reply => (reply.Status, reply.MemberIds is null ? [] : [.. reply.MemberIds]),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
-    public async Task<(OpStatus Status, int Added, int Removed)> ChangeOrganizationUnitMembersAsync(
+    public Task<(OpStatus Status, int Added, int Removed)> ChangeOrganizationUnitMembersAsync(
         Guid unitId,
         Guid[] addMemberIds,
         Guid[] removeMemberIds,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<SetOrganizationUnitMembers> lease = PacketFactory<SetOrganizationUnitMembers>.Acquire();
-        PopulateSetOrganizationUnitMembers(lease.Value, unitId, addMemberIds, removeMemberIds);
-
-        using SetOrganizationUnitMembersReply reply = await _channel
-            .RequestAsync<SetOrganizationUnitMembersReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.Added, reply.Removed);
-    }
+        => _channel.RequestPooledAsync<SetOrganizationUnitMembers, SetOrganizationUnitMembersReply, (OpStatus, int, int)>(
+            packet => PopulateSetOrganizationUnitMembers(packet, unitId, addMemberIds, removeMemberIds),
+            static reply => (reply.Status, reply.Added, reply.Removed),
+            ct,
+            RequestRetryMode.None);
 
     internal static void PopulateSetOrganizationUnitMembers(SetOrganizationUnitMembers packet, Guid unitId, Guid[]? addMemberIds, Guid[]? removeMemberIds)
     {
