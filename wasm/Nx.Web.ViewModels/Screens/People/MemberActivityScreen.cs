@@ -77,15 +77,14 @@ public sealed class MemberActivityScreen
                 {
                     try
                     {
-                        (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, bool _) = await client
-                            .ListAuditLogAsync(filter, ct).ConfigureAwait(false);
-                        if (status != OpStatus.Ok)
+                        AuditLogPage page = await client.ReadAuditLogAsync(filter, ct).ConfigureAwait(false);
+                        if (page.Status != OpStatus.Ok)
                         {
-                            error = ScreenErrors.ForStatus(status);
+                            error = ScreenErrors.ForStatus(page.Status);
                             continue;
                         }
 
-                        foreach (AuditEntrySnapshot entry in entries)
+                        foreach (AuditEntrySnapshot entry in page.Entries)
                         {
                             found[entry.Id] = entry;
                         }

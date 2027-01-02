@@ -12,6 +12,7 @@ using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.MessageText;
 using Nx.UI.Core.Text.Search;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 using Nx.UI.ViewModels.Workspace.Timeline.Rows;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
@@ -58,7 +59,7 @@ internal static class FriendInviteProjector
         ChannelFriendInviteAnswer? sending = act?.Sending;
         ChannelFriendInviteReply? failure = act?.FailureOn(invite);
 
-        bool hasRight = !msg.IsKept && !room.IsOverseeReadOnly && HasRight(room, context);
+        bool hasRight = !msg.IsKept && !MessageActionPolicy.IsReadOnly(room) && HasRight(room, context);
         bool platformAnswers = room.ExternalChannel is { } kind && ChannelCapabilitiesTable.For(kind).ReceivedFriendRequests;
         bool open = invite.State is ChannelFriendInviteState.Waiting or ChannelFriendInviteState.Accepting or ChannelFriendInviteState.Declining;
         string reason = !open ? string.Empty

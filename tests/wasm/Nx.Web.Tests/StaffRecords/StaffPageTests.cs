@@ -237,8 +237,6 @@ public sealed class StaffPageTests : CrmHarness
         DomRenderer page = await this.OpenRecordAsync([Read, Manage]).ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("staff-edit").ConfigureAwait(true)).ConfigureAwait(true);
         this.Session.StaffRecords.ClearReceivedCalls();
-        int questions = this.Js.Calls.Count(static c => c.Identifier == "confirm");
-
         if (signOut)
         {
             await page.Dispatcher.InvokeAsync(() => this.Admin.SignOutAsync()).ConfigureAwait(true);
@@ -252,14 +250,14 @@ public sealed class StaffPageTests : CrmHarness
 
         Assert.Empty(this.Session.StaffRecords.ReceivedCalls());
         Assert.DoesNotContain("Lan Nguyen", await TextsAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
-        Assert.Equal(questions, this.Js.Calls.Count(static c => c.Identifier == "confirm"));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "staff-leave-confirm").ConfigureAwait(true));
     }
 
     [Fact]
     public async Task TheRecordPage_PutsNoNameInTheAddressOrTheBrowser()
     {
         DomRenderer page = await this.OpenRecordAsync([Read, Manage]).ConfigureAwait(true);
-        await page.ClickAsync(await page.ByIdAsync("staff-tab-work").ConfigureAwait(true)).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("staff-tab-contracts").ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.DoesNotContain(this.Navigation.Visited, static u => u.Contains("Lan", StringComparison.Ordinal));
         Assert.DoesNotContain(this.Js.Calls, static c => c.Arguments.Contains("Lan", StringComparison.Ordinal));

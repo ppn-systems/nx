@@ -13,17 +13,33 @@ using Nx.UI.Core.Rooms;
 namespace Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
 /// <summary>
-/// Client-side mirror of the server edit/recall rules, including channel recall driven by the capability table. It only decides which actions are offered;
-/// the server stays authoritative and re-checks every request.
+/// Client-side mirror of the server's rules for the acts of a message, including channel recall driven by the capability table. It only decides which actions
+/// are offered; the server stays authoritative and re-checks every request.
 /// </summary>
 internal static class MessageActionPolicy
 {
     /// <summary>Author recall window; mirrors the server constant.</summary>
     public static readonly TimeSpan AuthorRecallWindow = TimeSpan.FromHours(24);
 
+    /// <summary>
+    /// True in a room the caller only oversees (D13): a message there offers only what reads, copies or stays on this
+    /// device. Every act that writes into the room, or that the server refuses somebody who is not a member, asks here.
+    /// </summary>
+    public static bool IsReadOnly(ConversationRoomItem room) => room.IsOverseeReadOnly;
+
+    /// <summary>
+    /// False for a message with a file in a read-only room: the server takes a file only from a member of its room. A text
+    /// goes on to another room as a message of its own, so it may.
+    /// </summary>
+    // The server hands the files of a room to its members; a copy the device already holds is still saved and opened.
+    public static bool OffersFile(bool isReadOnly, bool isHeldOnDevice) => !isReadOnly || isHeldOnDevice;
+
+    public static bool CanForward(ConversationRoomItem room, bool hasFile) => !IsReadOnly(room) || !hasFile;
+
     /// <summary>True when the caller may edit <paramref name="msg"/>: own, live, text-only message in a room the caller may post in.</summary>
     public static bool CanEdit(ConversationRoomItem room, ChatMessageItem msg)
-        => room.ExternalChannel is null
+        => !IsReadOnly(room)
+            && room.ExternalChannel is null
             && RoomPostingRule.MayPost(room)
             && msg.IsMine
             && !msg.IsSystem
@@ -39,7 +55,8 @@ internal static class MessageActionPolicy
     /// reply must not be a note, and the message must be one the platform already has: the server refuses every other.
     /// </summary>
     public static bool CanReply(ConversationRoomItem room, ChatMessageItem msg, bool isComposingNote)
-        => (room.IsOverseeReadOnly || RoomPostingRule.MayPost(room))
+        => !IsReadOnly(room)
+            && RoomPostingRule.MayPost(room)
             && (room.ExternalChannel is not ChannelKind kind
                 || (ChannelCapabilitiesTable.For(kind).Quotes
                     && !isComposingNote
@@ -56,12 +73,16 @@ internal static class MessageActionPolicy
     /// </summary>
     public static bool CanRecall(ConversationRoomItem room, ChatMessageItem msg, DateTimeOffset nowUtc, RecallAuthority authority)
     {
+        if (IsReadOnly(room))
+        {
+            return false;
+        }
+
         if (room.ExternalChannel is ChannelKind kind)
         {
             RecallCapability? recall = ChannelCapabilitiesTable.For(kind).Recall;
             return recall is not null
                 && authority.CanHandle
-                && !room.IsOverseeReadOnly
                 && GroupConversationPolicy.AllowsRecall(room)
                 && !msg.IsRecalled
                 && !msg.IsInternalNote

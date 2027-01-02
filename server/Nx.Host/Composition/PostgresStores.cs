@@ -6,7 +6,9 @@ using Nx.Application.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;
 using Nx.Infrastructure.Persistence.Identity.Organizations;
+using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Infrastructure.Persistence.Omnichannel;
+using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 using Nx.Infrastructure.Persistence.Omnichannel.Deals;
 using Nx.Infrastructure.Persistence.Omnichannel.FollowUps;
 using Nx.Infrastructure.Persistence.Omnichannel.Inbox;
@@ -74,6 +76,24 @@ internal sealed record PostgresStores
     /// <summary>Gets the push delivery store.</summary>
     public required PostgresPushDeliveryStore Push { get; init; }
 
+    /// <summary>Gets the store of accounts linked by access token.</summary>
+    public required PostgresAccessTokenAccountStore AccessTokenAccounts { get; init; }
+
+    /// <summary>Gets the organization-unit (class, campus, team) store.</summary>
+    public required PostgresOrganizationUnitStore OrganizationUnits { get; init; }
+
+    /// <summary>Gets the staff record store.</summary>
+    public required PostgresStaffRecordStore StaffRecords { get; init; }
+
+    /// <summary>Gets the store of the list of people.</summary>
+    public required PostgresPeopleStore People { get; init; }
+
+    /// <summary>Gets the staff reminder store.</summary>
+    public required PostgresStaffReminderStore StaffReminders { get; init; }
+
+    /// <summary>Gets the staff file store.</summary>
+    public required PostgresStaffFileStore StaffFiles { get; init; }
+
     /// <summary>Gets the audience resolver.</summary>
     public required AudienceResolver Audience { get; init; }
 
@@ -91,7 +111,7 @@ internal sealed record PostgresStores
         PostgresQuickReplyStore quickReplies = new(dataSource);
         PostgresInboxStore inbox = new(dataSource);
         PostgresPushDeliveryStore push = new(dataSource);
-        AudienceResolver audience = OmnichannelComposition.CreateAudienceResolver(omnichannel, routing);
+        AudienceResolver audience = new(omnichannel.Conversations, routing.Settings);
         return new PostgresStores
         {
             Identity = identity,
@@ -113,6 +133,12 @@ internal sealed record PostgresStores
             Inbox = inbox,
             FollowUps = new PostgresFollowUpStore(dataSource),
             Push = push,
+            AccessTokenAccounts = new PostgresAccessTokenAccountStore(dataSource),
+            OrganizationUnits = new PostgresOrganizationUnitStore(dataSource),
+            StaffRecords = new PostgresStaffRecordStore(dataSource),
+            People = new PostgresPeopleStore(dataSource),
+            StaffReminders = new PostgresStaffReminderStore(dataSource),
+            StaffFiles = new PostgresStaffFileStore(dataSource),
             Audience = audience,
         };
     }

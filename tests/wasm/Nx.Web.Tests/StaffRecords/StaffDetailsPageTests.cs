@@ -44,6 +44,7 @@ public sealed partial class StaffDetailsPageTests : CrmHarness
     private static readonly (string Tab, string Control, string Needs)[] s_controls =
     [
         ("personal", "staff-edit", "manage"),
+        ("personal", "staff-work-edit", "manage"),
         ("personal", "staff-papers-edit", "manage"),
         ("personal", "reveal-IdNumber", "reveal"),
         ("contracts", "staff-contract-add", "manage"),
@@ -356,7 +357,7 @@ public sealed partial class StaffDetailsPageTests : CrmHarness
         NavigationLock guard = (await page.ComponentAsync<NavigationLock>().ConfigureAwait(true))!;
         LocationChangingContext leaving = new() { TargetLocation = "overview", CancellationToken = CancellationToken.None };
         await page.Dispatcher.InvokeAsync(() => guard.OnBeforeInternalNavigation.InvokeAsync(leaving)).ConfigureAwait(true);
-        Assert.Contains(this.Js.Calls, static c => c.Identifier == "confirm");
+        Assert.True(await HasAsync(page, "staff-leave-confirm").ConfigureAwait(true));
         await page.Dispatcher.InvokeAsync(() => this.Admin.SignOutAsync()).ConfigureAwait(true);
         await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
         Assert.False(await HasAsync(page, "staff-save").ConfigureAwait(true));

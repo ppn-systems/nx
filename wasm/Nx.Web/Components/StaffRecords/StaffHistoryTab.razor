@@ -1,5 +1,6 @@
 @inject IStringLocalizer<Strings> L
 @inject NavigationManager Nav
+@inject ToastService Toasts
 @using Nx.Contracts.Identity.StaffRecords
 
 @if (Screen.Record is { } record)
@@ -14,7 +15,7 @@
         <Newest Context="take">
         @if (record.Events.Count == 0)
         {
-            <p class="section-none">@L["Staff_Events_Empty"]</p>
+            <ListState IsEmpty="true" EmptyText="@L["Staff_Events_Empty"]" />
         }
         else
         {
@@ -41,8 +42,10 @@
                             @if (Screen.CanManage)
                             {
                                 <td class="actions">
-                                    <button type="button" class="btn btn--secondary btn--sm act-row-edit" @onclick="() => Screen.EditEvent(row.RowId)">@L["Common_Edit"]</button>
-                                    <button type="button" class="btn btn--link btn--sm act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Event, row.RowId)">@L["Common_Delete"]</button>
+                                    <ActionMenu Id="@("event-menu-" + row.RowId)" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, StaffDates.Show(row.Date))">
+                                        <button type="button" class="menu__item act-row-edit" @onclick="() => Screen.EditEvent(row.RowId)">@L["Common_Edit"]</button>
+                                        <button type="button" class="menu__item menu__item--danger act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Event, row.RowId)">@L["Common_Delete"]</button>
+                                    </ActionMenu>
                                 </td>
                             }
                         </tr>
@@ -70,7 +73,7 @@
         <Newest Context="take">
         @if (record.Years.Count == 0)
         {
-            <p class="section-none">@L["Staff_Years_Empty"]</p>
+            <ListState IsEmpty="true" EmptyText="@L["Staff_Years_Empty"]" />
         }
         else
         {
@@ -97,8 +100,10 @@
                             @if (Screen.CanManage)
                             {
                                 <td class="actions">
-                                    <button type="button" class="btn btn--secondary btn--sm act-row-edit" @onclick="() => Screen.EditYear(row.RowId)">@L["Common_Edit"]</button>
-                                    <button type="button" class="btn btn--link btn--sm act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Year, row.RowId)">@L["Common_Delete"]</button>
+                                    <ActionMenu Id="@("year-menu-" + row.RowId)" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, row.Year)">
+                                        <button type="button" class="menu__item act-row-edit" @onclick="() => Screen.EditYear(row.RowId)">@L["Common_Edit"]</button>
+                                        <button type="button" class="menu__item menu__item--danger act-row-delete" @onclick="() => Screen.AskDeleteRow(StaffRowKind.Year, row.RowId)">@L["Common_Delete"]</button>
+                                    </ActionMenu>
                                 </td>
                             }
                         </tr>
@@ -118,11 +123,13 @@
 
     @if (Screen.Leaving is { } form)
     {
-        <form id="staff-leaving-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+        <form id="staff-leaving-form" class="card person-form" @onsubmit="SaveLeavingAsync" @onsubmit:preventDefault autocomplete="off">
             <h2>@L["Staff_Leaving"]</h2>
-            <div class="field">
+            <div class="field person-short">
                 <label class="field__label" for="sl-date">@L["Staff_LeavingDate"]</label>
-                <input id="sl-date" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.Date)" @onchange="e => Set(d => d with { Date = StaffDates.FromInput(e.Value?.ToString()) })" />
+                <FieldError For="sl-date" Error="@StaffErrorText.For(Screen, L, "sl-date")" Context="invalid">
+                    <input id="sl-date" @attributes="invalid" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(form.Draft.Date)" @onchange="e => Set(d => d with { Date = StaffDates.FromInput(e.Value?.ToString()) })" />
+                </FieldError>
                 <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.Date))" Typed="@StaffDates.Show(form.Draft.Date)" />
             </div>
             <div class="field">
@@ -137,6 +144,14 @@
             @if (record.AccountMemberId == Guid.Empty)
             {
                 <p id="staff-contacts-stay" class="field__help">@L["Staff_Leaving_ContactsStay"]</p>
+            }
+            else if (Screen.MayLockAccount)
+            {
+                <label class="check">
+                    <input id="staff-lock-account" type="checkbox" checked="@Screen.LockChoice" @onchange="e => Screen.LockChoice = e.Value is true" />
+                    <span>@L["Staff_Leaving_Lock"]</span>
+                </label>
+                <p id="staff-lock-help" class="field__help">@L["Staff_Leaving_Lock_Help"]</p>
             }
             else if (Screen.AccountLocked != true)
             {
@@ -186,7 +201,6 @@
             }
         </div>
     }
-    <StaffRowDialog Screen="Screen" />
 }
 
 @code {
@@ -213,5 +227,19 @@
         }
     }
 
-    private Task SaveAsync() => Screen.SaveAsync();
+    private async Task SaveLeavingAsync()
+    {
+        switch (await Screen.SaveLeavingAndLockAsync())
+        {
+            case StaffLeavingOutcome.Saved:
+                Toasts.Show("Toast_LeavingSaved");
+                break;
+            case StaffLeavingOutcome.Locked:
+                Toasts.Show("Toast_LeavingLocked");
+                break;
+            case StaffLeavingOutcome.LockFailed:
+                Toasts.Show("Toast_LeavingSaved");
+                break;
+        }
+    }
 }

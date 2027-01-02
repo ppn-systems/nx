@@ -42,6 +42,7 @@ public sealed class EmptyTextTests
 
         Assert.Equal(("UnitMembers_NoneAssigned", "UnitMembers_NoCandidates"), (screen.AssignedEmptyKey, screen.CandidatesEmptyKey));
         screen.Query = "an";
+        screen.PickerQuery = "an";
         Assert.Equal(("Members_NoMatch", "Members_NoMatch"), (screen.AssignedEmptyKey, screen.CandidatesEmptyKey));
     }
 }

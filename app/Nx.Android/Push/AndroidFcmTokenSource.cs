@@ -51,10 +51,10 @@ public sealed class AndroidFcmTokenSource : IPushTokenSource
     }
 
     /// <inheritdoc />
-    public PushDeviceProvider Provider => PushDeviceProvider.Fcm;
+    public PushProvider Provider => PushProvider.Fcm;
 
     /// <inheritdoc />
-    public PushDevicePlatform Platform => PushDevicePlatform.Android;
+    public PushPlatform Platform => PushPlatform.Android;
 
     // Static, as the messaging service that reports a rotated token has no reference to the source.
     private static event EventHandler<string>? SharedTokenChanged;

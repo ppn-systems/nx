@@ -23,8 +23,8 @@ internal sealed class PushDeviceSocketClient : IPushDeviceSocketClient
 
     /// <inheritdoc />
     public Task<(OpStatus Status, Guid DeviceId)> RegisterPushDeviceAsync(
-        PushDeviceProvider provider,
-        PushDevicePlatform platform,
+        PushProvider provider,
+        PushPlatform platform,
         string token,
         string appId,
         string locale,

@@ -87,7 +87,7 @@ public sealed class ZaloOutboundAtMostOnceTests : ZaloOutboundFixture
         await this.DeliverTwiceAsync().ConfigureAwait(true);
 
         Assert.Equal(2, _providerCalls);
-        _ = _jobs.Received(2).FailOutboundJobAsync(_organization, job.Id, "zalo_api_error", Arg.Is<DateTimeOffset?>(at => at != null), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(2).FailOutboundJobAsync(_organization, job.Id, OutboundFailureCodes.ProviderApiError, Arg.Is<DateTimeOffset?>(at => at != null), Arg.Any<CancellationToken>());
     }
 
     [Fact]

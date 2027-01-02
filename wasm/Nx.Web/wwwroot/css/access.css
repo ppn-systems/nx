@@ -1,0 +1,36 @@
+/* Who may do what: roles, groups of staff and the reminders about staff. */
+
+/* A permission with its words, in the form of a role and on its page. */
+.perm-group > .fold { margin-block: 0; }
+.perm-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0 0 var(--space-3); padding: 0; list-style: none; }
+.perm { display: block; }
+.perm__name, .perm__text, .perm__risk, .perm__node { display: block; overflow-wrap: anywhere; }
+.perm__name { font-weight: 600; }
+.perm__name .badge { margin-left: var(--space-2); }
+.perm__text { font-size: var(--text-xs); font-weight: 400; color: var(--text-secondary); }
+.perm__risk { font-size: var(--text-xs); font-weight: 500; color: var(--warning); }
+.perm__node { font-size: var(--text-xs); font-weight: 400; color: var(--text-secondary); }
+label.check--perm { align-items: flex-start; padding-block: var(--space-2); }
+.compare__tick { color: var(--success); font-weight: 700; }
+.compare__tick::before { content: "\2713"; }
+
+/* The list of roles keeps its first row high under the two views. */
+.tabs.role-views { margin-bottom: var(--space-2); }
+table.grid td.role-kind, table.grid td.unit-kind { white-space: nowrap; }
+
+/* One role: what is ticked at the left, what it amounts to beside it. */
+.role-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.role-layout > * { min-width: 0; }
+.role-overview { overflow-wrap: anywhere; }
+@media (min-width: 1100px) {
+    .role-layout { grid-template-columns: minmax(0, 1fr) 320px; }
+    .role-overview { position: sticky; top: calc(var(--bar-height) + var(--space-3)); }
+}
+
+/* The title of a group of reminders, a row of its own in the list. */
+table.grid tbody tr.reminder-group th { padding: var(--space-1) var(--space-4); background: var(--surface-2); text-align: left; font-size: var(--text-label); font-weight: 600; }
+.reminder-why { white-space: normal; max-width: 18rem; }
+@media (max-width: 899px) {
+    table.grid tbody tr.reminder-group { display: block; padding: 0; }
+    table.grid tbody tr.reminder-group th { display: block; }
+}

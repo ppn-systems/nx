@@ -153,6 +153,37 @@ public sealed class RoleInsightTests
     }
 
     [Fact]
+    public async Task Comparison_OpensWithAtMostThreeRoles_AndNotTheOwner()
+    {
+        RolesScreen screen = await LoadAsync(Members(), s_admin);
+
+        Assert.Equal(["base", "lead", "peer"], screen.Comparison.Columns.Select(static r => r.Slug));
+        Assert.False(screen.Comparison.IsShown("owner"));
+
+        screen.Comparison.Show("owner", true);
+
+        Assert.Equal(4, screen.Comparison.Columns.Count);
+    }
+
+    [Fact]
+    public async Task TheList_IsNarrowedByKindAndByAnyWordOfTheRole_AndTheFiltersCanBeTakenAway()
+    {
+        RolesScreen screen = await LoadAsync(Members(), s_admin);
+        static string Describe(OrganizationRoleDefinitionWire role) => role.DisplayName + (role.Slug == "lead" ? " Quản lý nhóm" : string.Empty);
+
+        screen.Search = "quan ly";
+        Assert.Equal(["lead"], screen.Listed(Describe).Select(static r => r.Slug));
+
+        screen.Search = string.Empty;
+        screen.BuiltInOnly = true;
+        Assert.Equal(["owner"], screen.Listed(Describe).Select(static r => r.Slug));
+
+        screen.ClearFilters();
+        Assert.False(screen.IsFiltered);
+        Assert.Equal(4, screen.Listed(Describe).Count);
+    }
+
+    [Fact]
     public async Task Comparison_TellsInheritedFromOwnAndCanShowOnlyDifferences()
     {
         RolesScreen screen = await LoadAsync(Members(), s_admin);

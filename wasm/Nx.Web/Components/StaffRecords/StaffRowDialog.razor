@@ -15,13 +15,15 @@
                     {
                         <div class="field">
                             <label class="field__label" for="sr-type">@L["Staff_ContractType"]</label>
-                            <select id="sr-type" value="@contract.Type" @onchange="e => contract.Type = Parse<StaffContractType>(e)">
-                                <option value="">@L["Staff_ChooseOne"]</option>
-                                <option value="@StaffContractType.Indefinite">@L["Staff_ContractType_Indefinite"]</option>
-                                <option value="@StaffContractType.FixedTerm">@L["Staff_ContractType_FixedTerm"]</option>
-                                <option value="@StaffContractType.Probation">@L["Staff_ContractType_Probation"]</option>
-                                <option value="@StaffContractType.Other">@L["Staff_ContractType_Other"]</option>
-                            </select>
+                            <FieldError For="sr-type" Error="@StaffErrorText.For(Screen, L, "sr-type")" Context="invalid">
+                                <select id="sr-type" @attributes="invalid" value="@contract.Type" @onchange="e => contract.Type = Parse<StaffContractType>(e)">
+                                    <option value="">@L["Staff_ChooseOne"]</option>
+                                    <option value="@StaffContractType.Indefinite">@L["Staff_ContractType_Indefinite"]</option>
+                                    <option value="@StaffContractType.FixedTerm">@L["Staff_ContractType_FixedTerm"]</option>
+                                    <option value="@StaffContractType.Probation">@L["Staff_ContractType_Probation"]</option>
+                                    <option value="@StaffContractType.Other">@L["Staff_ContractType_Other"]</option>
+                                </select>
+                            </FieldError>
                             <StaffStoredValue Present="@(contract.Present is { Type: var type } ? ContractType(type) : null)" Typed="@(contract.Type is { } typed ? ContractType(typed) : string.Empty)" />
                         </div>
                     }
@@ -32,14 +34,18 @@
                     </div>
                     <div class="field">
                         <label class="field__label" for="sr-signed">@L["Staff_SigningDate"]</label>
-                        <input id="sr-signed" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(contract.SigningDate)" @onchange="e => contract.SigningDate = Date(e)" />
+                        <FieldError For="sr-signed" Error="@StaffErrorText.For(Screen, L, "sr-signed")" Context="invalid">
+                            <input id="sr-signed" @attributes="invalid" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(contract.SigningDate)" @onchange="e => contract.SigningDate = Date(e)" />
+                        </FieldError>
                         <StaffStoredValue Present="@(contract.Present is null ? null : StaffDates.Show(contract.Present.SigningDate))" Typed="@StaffDates.Show(contract.SigningDate)" />
                     </div>
                     @if (!contract.IsAnnex)
                     {
                         <div class="field">
                             <label class="field__label" for="sr-expiry">@L["Staff_ContractExpiry"]</label>
-                            <input id="sr-expiry" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(contract.Expiry)" @onchange="e => contract.Expiry = Date(e)" />
+                            <FieldError For="sr-expiry" Error="@StaffErrorText.For(Screen, L, "sr-expiry")" Context="invalid">
+                                <input id="sr-expiry" @attributes="invalid" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(contract.Expiry)" @onchange="e => contract.Expiry = Date(e)" />
+                            </FieldError>
                             <StaffStoredValue Present="@(contract.Present is null ? null : StaffDates.Show(contract.Present.Expiry))" Typed="@StaffDates.Show(contract.Expiry)" />
                         </div>
                     }
@@ -48,12 +54,14 @@
                 {
                     <div class="field">
                         <label class="field__label" for="sr-effective">@L["Staff_EffectiveDate"]</label>
-                        <input id="sr-effective" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(pay.EffectiveDate)" @onchange="e => pay.EffectiveDate = Date(e)" />
+                        <FieldError For="sr-effective" Error="@StaffErrorText.For(Screen, L, "sr-effective")" Context="invalid">
+                            <input id="sr-effective" @attributes="invalid" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(pay.EffectiveDate)" @onchange="e => pay.EffectiveDate = Date(e)" />
+                        </FieldError>
                         <StaffStoredValue Present="@(pay.Present is null ? null : StaffDates.Show(pay.Present.EffectiveDate))" Typed="@StaffDates.Show(pay.EffectiveDate)" />
                     </div>
                     @if (record.Protection == StaffProtectionState.Available)
                     {
-                        <StaffSecretInput Id="sr-salary" Label="@L["Staff_Salary"]" Secret="pay.Salary" MaxLength="24" InputMode="numeric" />
+                        <StaffSecretInput Id="sr-salary" Label="@L["Staff_Salary"]" Secret="pay.Salary" MaxLength="24" InputMode="numeric" Error="@StaffErrorText.For(Screen, L, "sr-salary")" />
                     }
                     else
                     {
@@ -61,7 +69,9 @@
                     }
                     <div class="field">
                         <label class="field__label" for="sr-grade">@L["Staff_PayGrade"]</label>
-                        <input id="sr-grade" type="text" maxlength="@StaffLimits.MaxText" value="@pay.PayGrade" @oninput="e => pay.PayGrade = Text(e)" />
+                        <FieldError For="sr-grade" Error="@StaffErrorText.For(Screen, L, "sr-grade")" Context="invalid">
+                            <input id="sr-grade" @attributes="invalid" type="text" maxlength="@StaffLimits.MaxText" value="@pay.PayGrade" @oninput="e => pay.PayGrade = Text(e)" />
+                        </FieldError>
                         <StaffStoredValue Present="@pay.Present?.PayGrade" Typed="@pay.PayGrade" />
                     </div>
                 }
@@ -69,23 +79,29 @@
                 {
                     <div class="field">
                         <label class="field__label" for="sr-kind">@L["Staff_EventKind"]</label>
-                        <select id="sr-kind" value="@happened.Kind" @onchange="e => happened.Kind = Parse<StaffEventKind>(e)">
-                            <option value="">@L["Staff_ChooseOne"]</option>
-                            <option value="@StaffEventKind.Training">@L["Staff_EventKind_Training"]</option>
-                            <option value="@StaffEventKind.Discipline">@L["Staff_EventKind_Discipline"]</option>
-                            <option value="@StaffEventKind.Accident">@L["Staff_EventKind_Accident"]</option>
-                            <option value="@StaffEventKind.OccupationalDisease">@L["Staff_EventKind_OccupationalDisease"]</option>
-                        </select>
+                        <FieldError For="sr-kind" Error="@StaffErrorText.For(Screen, L, "sr-kind")" Context="invalid">
+                            <select id="sr-kind" @attributes="invalid" value="@happened.Kind" @onchange="e => happened.Kind = Parse<StaffEventKind>(e)">
+                                <option value="">@L["Staff_ChooseOne"]</option>
+                                <option value="@StaffEventKind.Training">@L["Staff_EventKind_Training"]</option>
+                                <option value="@StaffEventKind.Discipline">@L["Staff_EventKind_Discipline"]</option>
+                                <option value="@StaffEventKind.Accident">@L["Staff_EventKind_Accident"]</option>
+                                <option value="@StaffEventKind.OccupationalDisease">@L["Staff_EventKind_OccupationalDisease"]</option>
+                            </select>
+                        </FieldError>
                         <StaffStoredValue Present="@(happened.Present is { Kind: var kind } ? EventKind(kind) : null)" Typed="@(happened.Kind is { } chosen ? EventKind(chosen) : string.Empty)" />
                     </div>
                     <div class="field">
                         <label class="field__label" for="sr-date">@L["Staff_EventDate"]</label>
-                        <input id="sr-date" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(happened.Date)" @onchange="e => happened.Date = Date(e)" />
+                        <FieldError For="sr-date" Error="@StaffErrorText.For(Screen, L, "sr-date")" Context="invalid">
+                            <input id="sr-date" @attributes="invalid" type="date" min="1900-01-01" max="2999-12-31" value="@StaffDates.ToInput(happened.Date)" @onchange="e => happened.Date = Date(e)" />
+                        </FieldError>
                         <StaffStoredValue Present="@(happened.Present is null ? null : StaffDates.Show(happened.Present.Date))" Typed="@StaffDates.Show(happened.Date)" />
                     </div>
                     <div class="field">
                         <label class="field__label" for="sr-text">@L["Staff_EventText"]</label>
-                        <textarea id="sr-text" rows="4" maxlength="@StaffLimits.MaxLongText" value="@happened.Text" @oninput="e => happened.Text = Text(e)"></textarea>
+                        <FieldError For="sr-text" Error="@StaffErrorText.For(Screen, L, "sr-text")" Context="invalid">
+                            <textarea id="sr-text" @attributes="invalid" rows="4" maxlength="@StaffLimits.MaxLongText" value="@happened.Text" @oninput="e => happened.Text = Text(e)"></textarea>
+                        </FieldError>
                         <StaffStoredValue Present="@happened.Present?.Text" Typed="@happened.Text" />
                     </div>
                 }
@@ -93,23 +109,29 @@
                 {
                     <div class="field">
                         <label class="field__label" for="sr-year">@L["Staff_Year"]</label>
-                        <input id="sr-year" type="text" inputmode="numeric" maxlength="4" value="@year.Year" @oninput="e => year.Year = Text(e)" />
+                        <FieldError For="sr-year" Error="@StaffErrorText.For(Screen, L, "sr-year")" Context="invalid">
+                            <input id="sr-year" @attributes="invalid" type="text" inputmode="numeric" maxlength="4" value="@year.Year" @oninput="e => year.Year = Text(e)" />
+                        </FieldError>
                         <StaffStoredValue Present="@year.Present?.Year.ToString(System.Globalization.CultureInfo.InvariantCulture)" Typed="@year.Year" />
                     </div>
                     <div class="field">
                         <label class="field__label" for="sr-days">@L["Staff_DaysOff"]</label>
-                        <input id="sr-days" type="text" inputmode="decimal" maxlength="8" value="@year.DaysOff" @oninput="e => year.DaysOff = Text(e)" />
+                        <FieldError For="sr-days" Error="@StaffErrorText.For(Screen, L, "sr-days")" Context="invalid">
+                            <input id="sr-days" @attributes="invalid" type="text" inputmode="decimal" maxlength="8" value="@year.DaysOff" @oninput="e => year.DaysOff = Text(e)" />
+                        </FieldError>
                         <StaffStoredValue Present="@(year.Present is null ? null : StaffFigures.ShowTenths(year.Present.DaysOffTenths))" Typed="@year.DaysOff" />
                     </div>
                     <div class="field">
                         <label class="field__label" for="sr-hours">@L["Staff_Overtime"]</label>
-                        <input id="sr-hours" type="text" inputmode="decimal" maxlength="8" value="@year.Overtime" @oninput="e => year.Overtime = Text(e)" />
+                        <FieldError For="sr-hours" Error="@StaffErrorText.For(Screen, L, "sr-hours")" Context="invalid">
+                            <input id="sr-hours" @attributes="invalid" type="text" inputmode="decimal" maxlength="8" value="@year.Overtime" @oninput="e => year.Overtime = Text(e)" />
+                        </FieldError>
                         <StaffStoredValue Present="@(year.Present is null ? null : StaffFigures.ShowTenths(year.Present.OvertimeTenths))" Typed="@year.Overtime" />
                     </div>
                 }
-                @if (Screen.ActionErrorKey is not null)
+                @if (StaffErrorText.ForForm(Screen, L) is { } error)
                 {
-                    <p class="error" role="alert">@L[Screen.ActionErrorKey]</p>
+                    <p class="error" role="alert">@error</p>
                 }
             </div>
             <div class="dialog__footer">
@@ -138,13 +160,14 @@
         where T : struct, Enum
         => Enum.TryParse(e.Value?.ToString(), out T value) ? value : null;
 
+    // What the press does, not the kind of row.
     private static string Title(StaffRowForm row) => row switch
     {
-        StaffContractForm { IsAnnex: true } => "Staff_Annex",
-        StaffContractForm => "Staff_Contract",
-        StaffPayForm => "Staff_PayRow",
-        StaffEventForm => "Staff_Event",
-        _ => "Staff_YearRow",
+        StaffContractForm { IsAnnex: true } => row.IsNew ? "Staff_Annex_Add" : "Staff_Annex_Edit",
+        StaffContractForm => row.IsNew ? "Staff_Contract_Add" : "Staff_Contract_Edit",
+        StaffPayForm => row.IsNew ? "Staff_Pay_Add" : "Staff_Pay_Edit",
+        StaffEventForm => row.IsNew ? "Staff_Event_Add" : "Staff_Event_Edit",
+        _ => row.IsNew ? "Staff_Year_Add" : "Staff_Year_Edit",
     };
 
     private string ContractType(StaffContractType type) => type switch

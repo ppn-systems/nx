@@ -11,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity;
 using Nx.Socket.Identity.Compliance;
 using Nx.Socket.Identity.Members;
 using Nx.Web.ViewModels.Screens;
@@ -35,8 +36,8 @@ public sealed class AuditLogScreenTests
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
         FakeMemberDirectory.Serve(client.Members, members);
-        _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, entries, hasMore)));
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AuditLogPage(OpStatus.Ok, entries, hasMore, new PagedTotal(entries.Count, false))));
         // 2026-03-10 20:30 UTC is 2026-03-11 03:30 in UTC+7.
         FakeTimeProvider time = new(new DateTimeOffset(2026, 3, 10, 20, 30, 0, TimeSpan.Zero));
         return (new AuditLogScreen(() => client.Compliance, () => client.Members, can ?? (static _ => true), time, s_zone), client);
@@ -127,7 +128,7 @@ public sealed class AuditLogScreenTests
 
         DateTimeOffset from = new(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(7));
         DateTimeOffset to = new(2026, 3, 12, 0, 0, 0, TimeSpan.FromHours(7));
-        _ = await client.Compliance.Received(1).ListAuditLogAsync(
+        _ = await client.Compliance.Received(1).ReadAuditLogAsync(
             Arg.Is<AuditLogFilter>(f => f.FromUnixMs == from.ToUnixTimeMilliseconds()
                 && f.ToUnixMs == to.ToUnixTimeMilliseconds()
                 && f.Limit == 50
@@ -136,29 +137,26 @@ public sealed class AuditLogScreenTests
     }
 
     [Fact]
-    public async Task LoadMore_SendsLastIdAsBeforeId()
+    public async Task Older_AsksBeforeTheLastRow_AndNewerAfterTheFirst()
     {
         AuditEntrySnapshot first = Entry();
         AuditEntrySnapshot last = Entry();
-        (AuditLogScreen screen, ISocketSession client) = Create([first, last], true);
+        (AuditLogScreen screen, _) = Create([first, last], true);
         await screen.ShowAsync("audit");
 
-        await screen.LoadMoreAsync();
-
-        _ = await client.Compliance.Received(1).ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.BeforeId == last.Id), Arg.Any<CancellationToken>());
-        Assert.Equal(4, screen.Rows.Count);
+        Assert.Equal(screen.Query with { BeforeId = last.Id }, screen.Older);
+        Assert.Equal(screen.Query with { AfterId = first.Id }, screen.Newer);
     }
 
     [Fact]
-    public async Task HasMoreFalse_HidesLoadMore()
+    public async Task NothingOlder_OffersNoOlderPage()
     {
-        (AuditLogScreen screen, ISocketSession client) = Create([Entry()], false);
+        (AuditLogScreen screen, _) = Create([Entry()], false);
+
         await screen.ShowAsync("audit");
 
-        await screen.LoadMoreAsync();
-
-        Assert.False(screen.HasMore);
-        _ = await client.Compliance.Received(1).ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>());
+        Assert.False(screen.HasOlder);
+        Assert.False(screen.HasNewer);
     }
 
     [Fact]
@@ -205,17 +203,17 @@ public sealed class AuditLogScreenTests
     }
 
     [Fact]
-    public async Task LoadMore_UsesAppliedFilterNotTypedDates()
+    public async Task Older_KeepsTheAppliedFilter_NotTheTypedDates()
     {
         Guid actor = Guid.CreateVersion7();
         (AuditLogScreen screen, ISocketSession client) = Create([Entry()], true);
         await screen.ShowAsync("audit?actor=" + actor.ToString("D"));
 
         screen.SetFrom("2026-01-01");
-        await screen.LoadMoreAsync();
+        await screen.ShowAsync(screen.Older.ToAddress(screen.Today));
 
-        _ = await client.Compliance.Received(1).ListAuditLogAsync(
-            Arg.Is<AuditLogFilter>(f => f.ActorMemberId == actor && f.Action == AuditAction.None && f.BeforeId != Guid.Empty
+        _ = await client.Compliance.Received(1).ReadAuditLogAsync(
+            Arg.Is<AuditLogFilter>(f => f.ActorMemberId == actor && f.Actions.Count == 0 && f.BeforeId != Guid.Empty
                 && f.FromUnixMs == new DateTimeOffset(2026, 3, 5, 0, 0, 0, TimeSpan.FromHours(7)).ToUnixTimeMilliseconds()),
             Arg.Any<CancellationToken>());
     }

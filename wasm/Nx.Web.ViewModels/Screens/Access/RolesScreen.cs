@@ -61,6 +61,39 @@ public sealed class RolesScreen
     /// <summary>Gets or sets a value indicating whether the comparison is shown instead of the list.</summary>
     public bool IsComparing { get; set; }
 
+    /// <summary>Gets or sets what is searched in the list of roles. It stays in this screen, never in an address.</summary>
+    public string Search { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets which roles the list shows: null all, true the built-in ones, false the ones made here.</summary>
+    public bool? BuiltInOnly { get; set; }
+
+    /// <summary>Gets a value indicating whether the list is narrowed.</summary>
+    public bool IsFiltered => this.Search.Trim().Length > 0 || this.BuiltInOnly is not null;
+
+    /// <summary>
+    /// The roles of the list: of the chosen kind, and with every word searched in <paramref name="describe"/> of the role,
+    /// accents and case ignored.
+    /// </summary>
+    public IReadOnlyList<OrganizationRoleDefinitionWire> Listed(Func<OrganizationRoleDefinitionWire, string> describe)
+    {
+        ArgumentNullException.ThrowIfNull(describe);
+        string[] words = VietnameseText.FoldQuery(this.Search).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return
+        [
+            .. _roles.Where(r => (this.BuiltInOnly is not { } builtIn || r.IsSystem == builtIn)
+                && (words.Length == 0 || Holds(VietnameseText.Fold(describe(r)), words))),
+        ];
+
+        static bool Holds(string text, string[] words) => words.All(w => VietnameseText.ContainsPrefolded(text, w));
+    }
+
+    /// <summary>Takes away the search and the kind.</summary>
+    public void ClearFilters()
+    {
+        this.Search = string.Empty;
+        this.BuiltInOnly = null;
+    }
+
     /// <summary>Gets a value indicating whether member counts can be shown.</summary>
     public bool HasMemberCounts => _holders is not null;
 

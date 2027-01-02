@@ -70,26 +70,26 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
 
         ConnectionAuthThrottle authThrottle = new();
         ILogger logger = NullLogger.Instance;
-        (_runtime, _wsUri) = await TestHost.StartAsync(port => Startup.BuildHost(
+        (_runtime, _wsUri) = await TestHost.StartAsync(port => TestHost.Build(
             Options(port),
             logger,
             realtime =>
             {
-                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime, _time);
-                MemberAccountService members = new(_store, _store, _store, _store, realtime, _time, new InMemoryStorageObjectStore(), _devices, _store);
-                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime, _time);
+                MemberPermissionResolver permissionResolver = new(_store, _store, _store, realtime.Publisher, _time);
+                MemberAccountService members = new(_store, _store, _store, _store, realtime.Publisher, _time, new InMemoryStorageObjectStore(), _devices, _store);
+                OrganizationRbacService rbac = new(_store, _store, permissionResolver, realtime.Publisher, _time);
                 IdentitySessionService service = new(
                     _store,
                     _store,
                     _store,
                     authThrottle,
                     permissionResolver,
-                    realtime,
+                    realtime.Publisher,
                     _time,
                     NullLogger<IdentitySessionService>.Instance,
                     _devices,
                     _store);
-                return new IdentityServices
+                IdentityServices identity = new()
                 {
                     Sessions = service,
                     Members = members,
@@ -97,8 +97,13 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
                     PermissionResolver = permissionResolver,
                     OnConnectionRemoved = authThrottle.ClearConnection,
                 };
-            },
-            pushDeviceService: new PushDeviceService(_devices))).ConfigureAwait(false);
+
+                return new HostServices
+                {
+                    Identity = identity,
+                    PushDevices = new PushDeviceService(_devices),
+                };
+            })).ConfigureAwait(false);
 
         _serverPublicKeyHex = Startup.GetServerPublicKeyHex();
     }
@@ -137,7 +142,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
 
             PushDeviceSocketClient client = new(session);
             (OpStatus status, Guid deviceId) = await client
-                .RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-1", "com.nx.chat", "en-US")
+                .RegisterPushDeviceAsync(PushProvider.Fcm, PushPlatform.Android, "fcm-token-1", "com.nx.chat", "en-US")
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -154,7 +159,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
 
             // A refused combination surfaces as Invalid and stores nothing.
             (OpStatus bad, Guid badId) = await client
-                .RegisterPushDeviceAsync(PushDeviceProvider.Wns, PushDevicePlatform.Android, "x", "com.nx.chat", "vi-VN")
+                .RegisterPushDeviceAsync(PushProvider.Wns, PushPlatform.Android, "x", "com.nx.chat", "vi-VN")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, bad);
             Assert.Equal(Guid.Empty, badId);
@@ -165,7 +170,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
 
             // Re-registering the same token revives the row, then sign-out of the session invalidates it.
             (_, Guid again) = await client
-                .RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-1", "com.nx.chat", "vi-VN")
+                .RegisterPushDeviceAsync(PushProvider.Fcm, PushPlatform.Android, "fcm-token-1", "com.nx.chat", "vi-VN")
                 .ConfigureAwait(true);
             Assert.Equal(deviceId, again);
             Assert.True(_devices.IsActive(Assert.Single(_devices.Rows).Id));
@@ -199,7 +204,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
 
             _ = await Assert.ThrowsAnyAsync<Exception>(
-                () => session.PushDevices.RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-x", "com.nx.chat", "vi-VN")).ConfigureAwait(true);
+                () => session.PushDevices.RegisterPushDeviceAsync(PushProvider.Fcm, PushPlatform.Android, "fcm-token-x", "com.nx.chat", "vi-VN")).ConfigureAwait(true);
 
             Assert.Empty(_devices.Rows);
         }

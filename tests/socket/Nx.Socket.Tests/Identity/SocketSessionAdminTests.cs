@@ -158,7 +158,7 @@ public sealed class SocketSessionAdminTests
     }
 
     [Fact]
-    public void ListAuditLogAsync_SendsFieldsAndMapsReply()
+    public void ReadAuditLogAsync_SendsFieldsAndMapsReply()
     {
         Guid actor = Guid.CreateVersion7();
         Guid target = Guid.CreateVersion7();
@@ -166,7 +166,7 @@ public sealed class SocketSessionAdminTests
         AuditLogFilter filter = new()
         {
             ActorMemberId = actor,
-            Action = AuditAction.MemberDisabled,
+            Actions = [AuditAction.MemberDisabled],
             TargetMemberId = target,
             FromUnixMs = 100,
             ToUnixMs = 200,

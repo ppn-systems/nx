@@ -158,7 +158,7 @@ public sealed class PortraitPageTests : CrmHarness
             this.TwoPages();
             this._staff.PageSize = 2;
         }).ConfigureAwait(true);
-        await page.ClickAsync(await page.ByIdAsync("staff-edit").ConfigureAwait(true)).ConfigureAwait(true);
+        await page.ClickAsync(await page.ByIdAsync("staff-work-edit").ConfigureAwait(true)).ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("sw-manager-pick").ConfigureAwait(true)).ConfigureAwait(true);
         await this.ShowAndExpectAsync(page, "pp-results", s_picture).ConfigureAwait(true);
 

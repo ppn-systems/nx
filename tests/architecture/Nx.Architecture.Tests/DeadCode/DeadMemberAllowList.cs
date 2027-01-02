@@ -173,18 +173,12 @@ internal static class DeadMemberAllowList
         ["ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
         ["AdministeredRoomMembersOutcome.Total"] = "Read by the numbered list of rooms in the portal (prompt 833, page R8).",
         ["AdministeredRoomsOutcome.Total"] = "Read by the numbered list of rooms in the portal (prompt 833, page R8).",
-        ["AuditLogPage.Entries"] = "Read by the audit log page of the portal (prompt 833, page R9).",
-        ["AuditLogPage.HasMore"] = "Read by the audit log page of the portal (prompt 833, page R9).",
-        ["AuditLogPage.Status"] = "Read by the audit log page of the portal (prompt 833, page R9).",
-        ["Nx.Socket.Identity.Compliance.AuditLogPage.Total"] = "Read by the audit log page of the portal (prompt 833, page R9).",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)
     {
         ["AnnouncementLevel.None"] = "Zero value of a wire enum; a packet without a level reads as this.",
         ["AnnouncementState.None"] = "Zero value of a wire enum; a packet without a state reads as this.",
-        ["PushDevicePlatform.MacOs"] = "Sent as a number by a macOS client; the wire and the database hold it.",
-        ["PushDeviceProvider.Wns"] = "Sent as a number by a Windows client; the wire and the database hold it.",
         ["ConversationState.Pending"] = "State of a conversation, which prompt 660 leaves alone.",
         ["ConversationState.Resolved"] = "State of a conversation, which prompt 660 leaves alone.",
         ["EgressProxyKind.Unspecified"] = "Zero value of a wire enum; a packet without a kind reads as this and is refused.",

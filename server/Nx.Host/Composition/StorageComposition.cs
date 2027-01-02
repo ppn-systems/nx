@@ -3,7 +3,11 @@
 
 using System;
 using Microsoft.Extensions.Logging;
+using Nalix.Hosting;
+using Nx.Abstractions.Identity.Roles;
 using Nx.Application.Storage;
+using Nx.Handlers.Session;
+using Nx.Handlers.Storage;
 using Nx.Host.Configuration;
 using Nx.Host.Internal;
 using Nx.Infrastructure.Storage;
@@ -61,7 +65,7 @@ internal static class StorageComposition
                 storageSigner,
                 TimeProvider.System,
                 options.SidecarPublicUrl,
-                OmnichannelComposition.CreateMediaAccess(stores.Omnichannel, stores.Routing),
+                new MediaAccess(stores.Omnichannel.Media, stores.Routing.Settings),
                 storageObjectClient,
                 quota,
                 sidecarWriter);
@@ -87,5 +91,55 @@ internal static class StorageComposition
             },
             Writer = storageWriter,
         };
+    }
+
+    /// <summary>Adds the storage services and the deletion of files of messages to <paramref name="services"/>.</summary>
+    internal static HostServices Compose(
+        HostServices services,
+        HostRealtime realtime,
+        PostgresStores stores,
+        StorageServices storage,
+        IMemberPermissionResolver permissions,
+        ILoggerFactory loggerFactory)
+        => services with
+        {
+            Storage = storage.Service,
+            StorageUsage = storage.Usage,
+            FileLibrary = storage.Library,
+            FileDeletion = new FileDeletionService(
+                stores.FileDeletion,
+                stores.Library,
+                stores.Members,
+                permissions,
+                realtime.Publisher,
+                stores.Omnichannel.Messages,
+                realtime.Notifiers.Conversations,
+                storage.ForgetFigures,
+                TimeProvider.System,
+                loggerFactory.CreateLogger("Nx.Application.Storage")),
+        };
+
+    /// <summary>Maps the handlers of this area; a null member of <paramref name="services"/> maps nothing.</summary>
+    internal static void MapHandlers(INetworkApplicationBuilder builder, ConnectionRegistry registry, HostServices services)
+    {
+        if (services.Storage is { } storageService)
+        {
+            _ = builder.MapHandlers(() => new StorageHandlers(storageService, registry));
+        }
+
+        if (services.StorageUsage is { } storageUsageService)
+        {
+            _ = builder.MapHandlers(() => new StorageUsageHandlers(storageUsageService, registry));
+        }
+
+        if (services.FileLibrary is { } fileLibraryService)
+        {
+            _ = builder.MapHandlers(() => new FileLibraryHandlers(fileLibraryService, registry));
+        }
+
+        if (services.FileDeletion is { } fileDeletionService)
+        {
+            _ = builder.MapHandlers(() => new FileDeletionHandlers(fileDeletionService, registry));
+        }
     }
 }

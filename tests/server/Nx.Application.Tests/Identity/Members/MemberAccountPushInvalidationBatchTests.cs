@@ -24,6 +24,7 @@ using Nx.Application.Identity.Sessions;
 using Nx.Application.Tests.Internal;
 using Nx.Application.Push;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Push;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;

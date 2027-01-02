@@ -32,7 +32,7 @@ public sealed class TestHostTests
         {
             // The first build gets the port another listener holds, as if it had been taken meanwhile.
             asked.Add(asked.Count == 0 ? taken : port);
-            return Startup.BuildHost(
+            return TestHost.Build(
                 new HostOptions
                 {
                     EnvironmentName = "Development",

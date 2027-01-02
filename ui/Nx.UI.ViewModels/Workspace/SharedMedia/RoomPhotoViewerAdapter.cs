@@ -18,6 +18,7 @@ using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Notices;
 using Nx.UI.ViewModels.Workspace.Pictures;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 
@@ -38,7 +39,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     private readonly ActionNotice _notice;
     private readonly Action<ChatMessageItem> _share;
     private readonly Func<Guid, bool> _isRoomBlocked;
-    private readonly Func<Guid, bool> _isRoomGone;
+    private readonly Func<Guid, ConversationRoomItem?> _roomOf;
     private readonly Func<Guid, bool> _isMessageOver;
     private readonly Func<Guid, RemovedFileKind> _removedFileOf;
     private readonly IUIDispatcher _dispatcher;
@@ -60,7 +61,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         Action<ChatMessageItem> share,
         ActionNotice notice,
         Func<Guid, bool> isRoomBlocked,
-        Func<Guid, bool> isRoomGone,
+        Func<Guid, ConversationRoomItem?> roomOf,
         IUIDispatcher dispatcher,
         Func<Guid, bool> isMessageOver,
         Func<Guid, RemovedFileKind>? removedFileOf = null)
@@ -75,13 +76,13 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ArgumentNullException.ThrowIfNull(share);
         ArgumentNullException.ThrowIfNull(notice);
         ArgumentNullException.ThrowIfNull(isRoomBlocked);
-        ArgumentNullException.ThrowIfNull(isRoomGone);
+        ArgumentNullException.ThrowIfNull(roomOf);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(isMessageOver);
         _isMessageOver = isMessageOver;
         _removedFileOf = removedFileOf ?? (static _ => RemovedFileKind.None);
         _isRoomBlocked = isRoomBlocked;
-        _isRoomGone = isRoomGone;
+        _roomOf = roomOf;
         _dispatcher = dispatcher;
         _session = session;
         _loc = localization;
@@ -176,6 +177,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
 
         if (photos.Count > 0)
         {
+            this.ReadRoomRules(room);
             this.Viewer.Open(room.Title, photos, targetMessageId);
             this.WatchExpiry();
         }
@@ -190,6 +192,14 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     /// <summary>Re-reads the sharing flag of the room the viewer was opened from, which need not be the one shown now.</summary>
     public void RefreshSharingBlocked() => this.Viewer.IsSharingBlocked = _isRoomBlocked(this.ViewerRoomId);
 
+    // The member can leave or join the room under an open viewer. Every picture of it is a file of its message.
+    private void ReadRoomRules(ConversationRoomItem room)
+    {
+        this.Viewer.CanLike = !MessageActionPolicy.IsReadOnly(room);
+        this.Viewer.CanForward = MessageActionPolicy.CanForward(room, hasFile: true);
+        this.Viewer.SavesHeldOnly = !MessageActionPolicy.OffersFile(MessageActionPolicy.IsReadOnly(room), isHeldOnDevice: false);
+    }
+
     // What the timeline holds now: recalled and expired pictures leave the viewer; with its room gone it closes.
     // A picture an administrator removed stays in its place, and the notice stands where it was.
     internal void Refresh()
@@ -199,11 +209,13 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
             return;
         }
 
-        if (_isRoomGone(this.ViewerRoomId))
+        if (_roomOf(this.ViewerRoomId) is not { } room)
         {
             this.Viewer.Withdraw(static _ => true);
             return;
         }
+
+        this.ReadRoomRules(room);
 
         List<ChatMessageItem>? messages = _messagesOf(this.ViewerRoomId);
         foreach (PhotoFilmstripItemViewModel photo in this.Viewer.AllPhotos)
@@ -319,7 +331,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     }
 
     private bool IsGone(PhotoFilmstripItemViewModel photo, Guid roomId)
-        => _isRoomGone(roomId) || this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
+        => _roomOf(roomId) is null || this.IsGone(photo, _messagesOf(roomId)?.Find(m => m.MessageId == photo.MessageId));
 
     // No push says that a disappearing message ended: the viewer looks again when the next one does.
     private void WatchExpiry()
@@ -425,7 +437,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     {
         this.Refresh();
         Guid roomId = this.ViewerRoomId;
-        if (this.IsGone(photo, roomId))
+        if (this.IsGone(photo, roomId) || !this.Viewer.CanLike)
         {
             return null;
         }
@@ -477,7 +489,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
     {
         this.Refresh();
         Guid roomId = this.ViewerRoomId;
-        if (this.IsGone(photo, roomId) || _isRoomBlocked(roomId))
+        if (this.IsGone(photo, roomId) || _isRoomBlocked(roomId) || !this.Viewer.CanForward)
         {
             return;
         }
