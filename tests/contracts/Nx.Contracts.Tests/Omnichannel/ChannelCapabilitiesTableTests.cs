@@ -142,7 +142,7 @@ public sealed class ChannelCapabilitiesTableTests
 
         ChannelCapabilities row = ChannelCapabilitiesTable.For(kind);
 
-        // Equality of the record is by kind alone.
+        // Assert.Equal on the two records would compare Kind alone, their equality, so each property is compared.
         Assert.All(
             typeof(ChannelCapabilities).GetProperties(BindingFlags.Public | BindingFlags.Instance),
             property => Assert.Equal(property.GetValue(expected), property.GetValue(row)));
