@@ -83,7 +83,7 @@ Where a feature lives: packet and opcode in `contracts/Nx.Contracts.Chat`, polic
 ## Search and oversee
 
 - The access check (membership and organization) is part of the search SQL itself, not a filter afterwards. User text is always a bound parameter. Search is unaccented and Vietnamese-aware (D11); query text is never logged.
-- Oversee reads are read-only and audited; the rules are in `identity-and-privacy`. On the client, oversee mode hides the composer and sends no read markers.
+- Oversee reads are read-only and audited; the rules are in `identity-and-privacy`. On the client, oversee mode hides the composer and sends no read markers. A message of an overseen room offers only what reads, copies or stays on the device, also one the overseer once wrote there: a new act of a message asks `MessageActionPolicy.IsReadOnly`.
 
 ## Tests to copy
 

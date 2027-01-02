@@ -313,7 +313,7 @@ public sealed class MessageMenuListHeadlessTests
     [InlineData("removedPicture", "Pin Star Details Recall! Delete!")]
     [InlineData("failed", "Copy Pin Star Details Delete!")]
     [InlineData("sending", "Copy Pin Star Details Delete!")]
-    [InlineData("oversee", "Copy Pin Star Details Delete!")]
+    [InlineData("oversee", "Copy Star Details")]
     public async Task TheListOfARow_HoldsWhatThatMessageAllows(string scene, string expected)
     {
         // A room that is overseen is read by someone who wrote nothing in it and holds no role there.
@@ -345,6 +345,63 @@ public sealed class MessageMenuListHeadlessTests
                 Assert.Equal(expected, Said(row.BuildMenuActions()));
                 return Task.CompletedTask;
             }).ConfigureAwait(true);
+    }
+
+    // Every act of a message, as a member and as somebody who only oversees the same room (D13).
+    [Theory]
+    [InlineData("text", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete!", "Share Copy Star Details")]
+    [InlineData("file", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete!", "Download Copy Star Details")]
+    [InlineData("poll", "Reply Picker Chip Vote ClosePoll Voters Copy Pin Star Details Recall! Delete!", "Copy Star Details")]
+    [InlineData("unsent", "SendAgain Remove Copy Pin Star Details Delete!", "Remove Copy Star Details")]
+    public async Task InAnOverseenRoom_AMessageOffersOnlyWhatReadsCopiesOrStaysOnTheDevice(string scene, string asMember, string asOverseer)
+    {
+        // The overseer may have written here before they left the room, so the message is their own.
+        ChatMessageItem message = Message(1, mine: true) with
+        {
+            CreatedAtUtc = new DateTimeOffset(2026, 12, 23, 7, 55, 0, TimeSpan.Zero),
+            Reactions = [new ReactionSummaryItem("👍", 1, false)],
+            Attachment = scene == "file" ? ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048, null) : null,
+            Poll = scene == "poll" ? new PollItem { Options = ["Phở", "Cơm"], Counts = [1, 0], VoterCount = 1, ViewerMask = 0, Version = 1 } : null,
+            IsKept = scene == "unsent",
+            DeliveryState = scene == "unsent" ? MessageDeliveryState.Failed : MessageDeliveryState.Sent,
+            IsRefusalTransient = scene == "unsent",
+        };
+
+        foreach ((bool overseen, string expected) in new[] { (false, asMember), (true, asOverseer) })
+        {
+            await ConversationViewHost.RunAsync(
+                () => PhoneRoom.OpenAsync([message], shape: room => room with { IsOverseeReadOnly = overseen }),
+                host =>
+                {
+                    MessageEntryViewModel row = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
+
+                    Assert.Equal(expected, Offered(row));
+                    return Task.CompletedTask;
+                }).ConfigureAwait(true);
+        }
+    }
+
+    // What the buttons of a row and of its cards offer, then the lines of its menu. A row held on the device shows no
+    // buttons beside its bubble, only its own two under it.
+    private static string Offered(MessageEntryViewModel row)
+    {
+        (string Act, bool Offered)[] buttons =
+        [
+            ("Reply", row.HasMessageActions && row.CanReply),
+            ("Share", row.HasMessageActions && row.CanShare),
+            ("QuickReact", row.ShowQuickReact),
+            ("Picker", row.HasReactionPicker),
+            ("Chip", row.HasMessageActions && row.Reactions.Any(static c => c.ToggleCommand.CanExecute(null))),
+            ("Download", row.HasDownloadAttachmentAction),
+            ("Vote", row.Poll?.Options.Any(static o => o.VoteCommand.CanExecute(null)) == true),
+            ("ClosePoll", row.Poll?.CanClose == true),
+            ("Voters", row.Poll?.CanOpenVoters == true),
+            ("SendAgain", row.CanSendAgain),
+            ("Remove", row.HasUnsentActions),
+        ];
+        return string.Join(' ', buttons.Where(static b => b.Offered).Select(static b => b.Act)) is var said && said.Length > 0
+            ? said + " " + Said(row.BuildMenuActions())
+            : Said(row.BuildMenuActions());
     }
 
     private static string Said(MessageMenuAction[] menu)

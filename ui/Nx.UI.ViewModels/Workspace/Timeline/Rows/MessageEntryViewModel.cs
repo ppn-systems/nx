@@ -79,8 +79,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
 
         if (message.IsKept && message.DeliveryState != MessageDeliveryState.Sending)
         {
-            // A refusal that cannot pass leaves only removing: the text stays until the member does that.
-            if (message.DeliveryState == MessageDeliveryState.NotConfirmed || message.IsRefusalTransient)
+            // A refusal that cannot pass, and a room that is only read, leave only removing: the text stays until the member does that.
+            if (!model.Rights.IsReadOnly && (message.DeliveryState == MessageDeliveryState.NotConfirmed || message.IsRefusalTransient))
             {
                 this.SendAgainCommand = new AsyncRelayCommand(() => actions.SendAgainAsync(this));
             }
@@ -297,8 +297,8 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>True when the bubble shows the reaction picker instead of the single quick-like button.</summary>
     public bool HasReactionPicker => this.Model.Rights.HasReactionPicker;
 
-    /// <summary>True when the single quick-like button shows (no picker, message not recalled).</summary>
-    public bool ShowQuickReact => !this.HasReactionPicker && this.HasMessageActions;
+    /// <summary>True when the single quick-like button shows (no picker, a room that takes reactions, message not recalled).</summary>
+    public bool ShowQuickReact => !this.HasReactionPicker && this.HasMessageActions && !this.Model.Rights.IsReadOnly;
 
     /// <summary>True when the picker can be used (the channel account can send).</summary>
     public bool IsReactionPickerEnabled => this.Model.Rights.IsReactionPickerEnabled;
@@ -440,7 +440,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
             actions.Add(new(MessageMenuActionKind.Copy, labels.CopyText, this.CopyTextCommand));
         }
 
-        if (!this.IsRecalled)
+        if (!this.IsRecalled && !this.Model.Rights.IsReadOnly)
         {
             actions.Add(new(MessageMenuActionKind.Pin, this.IsPinned ? labels.Unpin : labels.Pin, this.TogglePinCommand));
         }
@@ -457,7 +457,11 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
             actions.Add(new(MessageMenuActionKind.Recall, labels.RecallAction, this.RecallMessageCommand, IsDanger: true));
         }
 
-        actions.Add(new(MessageMenuActionKind.Delete, labels.DeleteForMe, this.DeleteForMeCommand, IsDanger: true));
+        // Hiding is the server's, and it keeps that for members.
+        if (!this.Model.Rights.IsReadOnly)
+        {
+            actions.Add(new(MessageMenuActionKind.Delete, labels.DeleteForMe, this.DeleteForMeCommand, IsDanger: true));
+        }
         return [.. actions];
     }
 
@@ -465,7 +469,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     public int MenuListsBuilt { get; private set; }
 
     /// <summary>True when the Forward/Share button should be shown.</summary>
-    public bool CanShare => MessageForwarder.IsOffered(this.Message, this.IsSharingBlocked, this.IsPlaceholderBody);
+    public bool CanShare => this.Model.Rights.CanForward && MessageForwarder.IsOffered(this.Message, this.IsSharingBlocked, this.IsPlaceholderBody);
 
     /// <summary>True when the sender's avatar opens something; otherwise it only shows who wrote.</summary>
     public bool HasSenderProfileAction => this.OpenSenderProfileCommand is not null;

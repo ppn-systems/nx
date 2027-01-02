@@ -226,7 +226,7 @@ internal static class TimelineEntryProjector
             bool hasPill = isLatestOwn && failureText.Length == 0;
             string pillText = hasPill ? context.SeenByLabelOf(msg.MessageId) ?? DeliveryStateText.Label(msg, labels) : string.Empty;
             // A poll is only looked at when nobody can be asked: kept, overseen or offline.
-            bool pollReachable = msg.Poll is not null && !msg.IsKept && !room.IsOverseeReadOnly && context.IsOnline;
+            bool pollReachable = msg.Poll is not null && !msg.IsKept && !MessageActionPolicy.IsReadOnly(room) && context.IsOnline;
             bool pollClosed = msg.Poll?.IsClosedAt(context.NowUtc) == true || msg.ChannelPoll?.IsClosedAt(context.NowUtc) == true;
             bool canVote = pollReachable && !room.IsClosed && !pollClosed;
             bool canClosePoll = canVote
@@ -276,21 +276,22 @@ internal static class TimelineEntryProjector
                     !msg.IsKept && ReactionBarBuilder.OffersPicker(room, msg),
                     !room.IsExternalSendUnavailable && GroupConversationPolicy.AllowsReaction(room),
                     room.BlocksSharing,
-                    room.IsOverseeReadOnly,
+                    MessageActionPolicy.IsReadOnly(room),
                     reactionPalette,
                     MessageActionPolicy.CanReply(room, msg, context.IsComposingNote),
                     canVote,
                     pollReachable,
                     canClosePoll,
                     pollClosed,
-                    msg.ChannelPoll is not null && !msg.IsKept && !room.IsOverseeReadOnly && context.IsOnline && context.CanReadChannelPolls,
+                    msg.ChannelPoll is not null && !msg.IsKept && !MessageActionPolicy.IsReadOnly(room) && context.IsOnline && context.CanReadChannelPolls,
                     msg.ChannelPoll is null ? string.Empty : loc.Get(ChannelPresentationTable.For(room.ExternalChannel).NameKey),
                     CanActOnChannelPoll(room, msg, context),
                     CanActOnChannelPoll(room, msg, context)
                         && msg.ChannelPoll!.IsOwn
                         && (msg.ChannelPoll.CreatedByMemberId == context.MemberId || context.RecallAuthority.CanAssign),
                     NameOf(context, msg.ChannelPoll?.LastVoteMemberId),
-                    NameOf(context, msg.ChannelPoll?.CreatedByMemberId)),
+                    NameOf(context, msg.ChannelPoll?.CreatedByMemberId),
+                    MessageActionPolicy.CanForward(room, msg)),
                 labels);
 
             MessageEntryViewModel row = Row(model, context, held);
@@ -307,7 +308,8 @@ internal static class TimelineEntryProjector
             && !msg.IsKept
             && !msg.IsRecalled
             && context is { IsOnline: true, CanActOnChannelPolls: true, IsComposingNote: false }
-            && room is { ExternalChannel: not null, IsOverseeReadOnly: false, IsExternalSendUnavailable: false }
+            && room is { ExternalChannel: not null, IsExternalSendUnavailable: false }
+            && !MessageActionPolicy.IsReadOnly(room)
             && GroupConversationPolicy.AllowsPoll(room)
             && context.RecallAuthority.CanHandle
             && (context.RecallAuthority.CanAssign || room.AssigneeMemberIds.Contains(context.MemberId));
