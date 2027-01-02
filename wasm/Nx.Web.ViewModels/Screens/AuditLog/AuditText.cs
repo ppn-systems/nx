@@ -1,7 +1,9 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel;
 using Nx.Web.ViewModels.Screens.Access;
@@ -14,150 +16,116 @@ namespace Nx.Web.ViewModels.Screens.AuditLog;
 /// </summary>
 public static class AuditText
 {
+    // One row for each action, in the order the filter offers them: its mark, and whether it has a sentence of its own
+    // for a target without a name.
+    private static readonly (AuditAction Action, AuditCategory Category, bool HasUnnamedSentence)[] s_actions =
+    [
+        (AuditAction.StaffRecordCreated, AuditCategory.Data, false),
+        (AuditAction.StaffRecordChanged, AuditCategory.Data, false),
+        (AuditAction.StaffValueRevealed, AuditCategory.Data, false),
+        (AuditAction.StaffRecordDeleted, AuditCategory.Data, false),
+        (AuditAction.StaffRetentionChanged, AuditCategory.Data, false),
+        (AuditAction.StaffFileAdded, AuditCategory.Data, false),
+        (AuditAction.StaffFileOpened, AuditCategory.Data, false),
+        (AuditAction.StaffFileDownloaded, AuditCategory.Data, false),
+        (AuditAction.StaffFileChanged, AuditCategory.Data, false),
+        (AuditAction.StaffFileDeleted, AuditCategory.Data, false),
+        (AuditAction.StaffReminderChanged, AuditCategory.Data, false),
+        (AuditAction.SessionRevoked, AuditCategory.Security, false),
+        (AuditAction.TokenReuseDetected, AuditCategory.Security, false),
+        (AuditAction.PasswordSignInSucceeded, AuditCategory.None, false),
+        (AuditAction.PasswordChanged, AuditCategory.Security, false),
+        (AuditAction.MemberProvisioned, AuditCategory.Access, false),
+        (AuditAction.CustomRoleUpserted, AuditCategory.Access, false),
+        (AuditAction.CustomRoleDeleted, AuditCategory.Access, false),
+        (AuditAction.MemberRolesUpdated, AuditCategory.Access, false),
+        (AuditAction.OrganizationBootstrapped, AuditCategory.Access, false),
+        (AuditAction.MemberDisabled, AuditCategory.Access, false),
+        (AuditAction.MemberEnabled, AuditCategory.Access, false),
+        (AuditAction.MemberUpdatedByAdmin, AuditCategory.Data, false),
+        (AuditAction.PasswordResetByAdmin, AuditCategory.Security, false),
+        (AuditAction.ChannelAccountManagerSet, AuditCategory.Access, false),
+        (AuditAction.ChannelAccountManagerCleared, AuditCategory.Access, false),
+        (AuditAction.ChannelAccountConnected, AuditCategory.Access, false),
+        (AuditAction.ChannelAccountDisconnected, AuditCategory.Access, false),
+        (AuditAction.ChannelAccountRelogin, AuditCategory.Access, false),
+        (AuditAction.ChannelAccountTokenUpdated, AuditCategory.Access, false),
+        (AuditAction.PasswordSignInFailed, AuditCategory.Security, false),
+        (AuditAction.SignInLockedOut, AuditCategory.Security, false),
+        (AuditAction.ChatOverseeRoomsListed, AuditCategory.Data, false),
+        (AuditAction.ChatOverseeRoomRead, AuditCategory.Data, false),
+        (AuditAction.ContactsMerged, AuditCategory.Data, false),
+        (AuditAction.ChatMessageRemovedByModerator, AuditCategory.Data, false),
+        (AuditAction.OrganizationUnitCreated, AuditCategory.None, true),
+        (AuditAction.OrganizationUnitUpdated, AuditCategory.None, true),
+        (AuditAction.OrganizationUnitDeleted, AuditCategory.None, true),
+        (AuditAction.OrganizationUnitMembersChanged, AuditCategory.Access, true),
+        (AuditAction.DataSubjectExportRequested, AuditCategory.Data, false),
+        (AuditAction.DataSubjectExportGenerated, AuditCategory.Data, false),
+        (AuditAction.DataSubjectExportDownloaded, AuditCategory.Data, false),
+        (AuditAction.MemberErased, AuditCategory.Data, false),
+        (AuditAction.ContactErased, AuditCategory.Data, false),
+        (AuditAction.DataSubjectRequestBlocked, AuditCategory.Data, false),
+        (AuditAction.DataSubjectErasureRequested, AuditCategory.Data, false),
+        (AuditAction.ChatReceiptsEnabled, AuditCategory.None, false),
+        (AuditAction.ChatReceiptsDisabled, AuditCategory.None, false),
+        (AuditAction.GroupSenderErased, AuditCategory.Data, false),
+        (AuditAction.FriendLookupStarted, AuditCategory.Data, false),
+        (AuditAction.FriendRequestStarted, AuditCategory.None, false),
+        (AuditAction.FriendRequestWithdrawn, AuditCategory.None, false),
+        (AuditAction.FriendAttemptRefused, AuditCategory.None, false),
+        (AuditAction.SessionTokenReissued, AuditCategory.Security, false),
+        (AuditAction.TagCreated, AuditCategory.Data, true),
+        (AuditAction.TagChanged, AuditCategory.Data, true),
+        (AuditAction.TagArchived, AuditCategory.Data, true),
+        (AuditAction.TagRestored, AuditCategory.Data, true),
+        (AuditAction.QuickReplyCreated, AuditCategory.Data, true),
+        (AuditAction.QuickReplyChanged, AuditCategory.Data, true),
+        (AuditAction.QuickReplyDeleted, AuditCategory.Data, true),
+        (AuditAction.AgentAvailabilityChanged, AuditCategory.Access, false),
+        (AuditAction.EgressProxyCreated, AuditCategory.Access, false),
+        (AuditAction.EgressProxyChanged, AuditCategory.Access, false),
+        (AuditAction.EgressProxyDeleted, AuditCategory.Access, false),
+        (AuditAction.ChannelAccountProxyChanged, AuditCategory.Access, false),
+        (AuditAction.StorageLimitChanged, AuditCategory.Data, false),
+        (AuditAction.OrganizationRenamed, AuditCategory.Access, false),
+        (AuditAction.OrganizationLogoChanged, AuditCategory.Access, false),
+        (AuditAction.SignInRulesChanged, AuditCategory.Security, false),
+        (AuditAction.RoomRoleChangedByAdministrator, AuditCategory.Access, false),
+        (AuditAction.RoomMemberAddedByAdministrator, AuditCategory.Access, false),
+        (AuditAction.RoomMemberRemovedByAdministrator, AuditCategory.Access, false),
+        (AuditAction.RoomClosedStateChanged, AuditCategory.Access, false),
+        (AuditAction.PrivateRoomMembersViewed, AuditCategory.Data, false),
+        (AuditAction.AnnouncementCreated, AuditCategory.Data, false),
+        (AuditAction.AnnouncementChanged, AuditCategory.Data, false),
+        (AuditAction.AnnouncementEnded, AuditCategory.Data, false),
+        (AuditAction.RoomHistoryClearedForEveryone, AuditCategory.Data, false),
+        (AuditAction.RoomDeleted, AuditCategory.Access, false),
+        (AuditAction.FileListViewed, AuditCategory.Data, false),
+        (AuditAction.FileLinksGiven, AuditCategory.Data, true),
+        (AuditAction.FileOpened, AuditCategory.Data, true),
+        (AuditAction.FileDownloaded, AuditCategory.Data, true),
+        (AuditAction.FileFiguresViewed, AuditCategory.Data, false),
+        (AuditAction.FileDeleted, AuditCategory.Data, true),
+        (AuditAction.DealStagesChanged, AuditCategory.Data, false),
+        (AuditAction.CustomerListExported, AuditCategory.Data, false),
+        (AuditAction.CustomersImported, AuditCategory.Data, false),
+        (AuditAction.DealPipelinesChanged, AuditCategory.Data, false),
+        (AuditAction.ChannelPollVoted, AuditCategory.Data, false),
+        (AuditAction.ChannelPollEnded, AuditCategory.Data, false),
+        (AuditAction.ChannelPollCreated, AuditCategory.Data, false),
+        (AuditAction.ChannelPollActionRefused, AuditCategory.Data, false),
+        (AuditAction.FriendInviteAccepted, AuditCategory.Data, false),
+        (AuditAction.FriendInviteDeclined, AuditCategory.Data, false),
+        (AuditAction.FriendInviteDismissed, AuditCategory.Data, false),
+        (AuditAction.ChannelAccountWarningAccepted, AuditCategory.Access, false),
+    ];
+
+    private static readonly Dictionary<AuditAction, (AuditCategory Category, bool HasUnnamedSentence)> s_byAction =
+        s_actions.ToDictionary(static a => a.Action, static a => (a.Category, a.HasUnnamedSentence));
+
     /// <summary>The audit actions offered in the filter dropdown.</summary>
-    public static readonly AuditAction[] KnownActions =
-    [
-        AuditAction.StaffRecordCreated,
-        AuditAction.StaffRecordChanged,
-        AuditAction.StaffValueRevealed,
-        AuditAction.StaffRecordDeleted,
-        AuditAction.StaffRetentionChanged,
-        AuditAction.StaffFileAdded,
-        AuditAction.StaffFileOpened,
-        AuditAction.StaffFileDownloaded,
-        AuditAction.StaffFileChanged,
-        AuditAction.StaffFileDeleted,
-        AuditAction.StaffReminderChanged,
-        AuditAction.SessionRevoked,
-        AuditAction.TokenReuseDetected,
-        AuditAction.PasswordSignInSucceeded,
-        AuditAction.PasswordChanged,
-        AuditAction.MemberProvisioned,
-        AuditAction.CustomRoleUpserted,
-        AuditAction.CustomRoleDeleted,
-        AuditAction.MemberRolesUpdated,
-        AuditAction.OrganizationBootstrapped,
-        AuditAction.MemberDisabled,
-        AuditAction.MemberEnabled,
-        AuditAction.MemberUpdatedByAdmin,
-        AuditAction.PasswordResetByAdmin,
-        AuditAction.ChannelAccountManagerSet,
-        AuditAction.ChannelAccountManagerCleared,
-        AuditAction.ChannelAccountConnected,
-        AuditAction.ChannelAccountDisconnected,
-        AuditAction.ChannelAccountRelogin,
-        AuditAction.ChannelAccountTokenUpdated,
-        AuditAction.PasswordSignInFailed,
-        AuditAction.SignInLockedOut,
-        AuditAction.ChatOverseeRoomsListed,
-        AuditAction.ChatOverseeRoomRead,
-        AuditAction.ContactsMerged,
-        AuditAction.ChatMessageRemovedByModerator,
-        AuditAction.OrganizationUnitCreated,
-        AuditAction.OrganizationUnitUpdated,
-        AuditAction.OrganizationUnitDeleted,
-        AuditAction.OrganizationUnitMembersChanged,
-        AuditAction.DataSubjectExportRequested,
-        AuditAction.DataSubjectExportGenerated,
-        AuditAction.DataSubjectExportDownloaded,
-        AuditAction.MemberErased,
-        AuditAction.ContactErased,
-        AuditAction.DataSubjectRequestBlocked,
-        AuditAction.DataSubjectErasureRequested,
-        AuditAction.ChatReceiptsEnabled,
-        AuditAction.ChatReceiptsDisabled,
-        AuditAction.GroupSenderErased,
-        AuditAction.FriendLookupStarted,
-        AuditAction.FriendRequestStarted,
-        AuditAction.FriendRequestWithdrawn,
-        AuditAction.FriendAttemptRefused,
-        AuditAction.SessionTokenReissued,
-        AuditAction.TagCreated,
-        AuditAction.TagChanged,
-        AuditAction.TagArchived,
-        AuditAction.TagRestored,
-        AuditAction.QuickReplyCreated,
-        AuditAction.QuickReplyChanged,
-        AuditAction.QuickReplyDeleted,
-        AuditAction.AgentAvailabilityChanged,
-        AuditAction.EgressProxyCreated,
-        AuditAction.EgressProxyChanged,
-        AuditAction.EgressProxyDeleted,
-        AuditAction.ChannelAccountProxyChanged,
-        AuditAction.StorageLimitChanged,
-        AuditAction.OrganizationRenamed,
-        AuditAction.OrganizationLogoChanged,
-        AuditAction.SignInRulesChanged,
-        AuditAction.RoomRoleChangedByAdministrator,
-        AuditAction.RoomMemberAddedByAdministrator,
-        AuditAction.RoomMemberRemovedByAdministrator,
-        AuditAction.RoomClosedStateChanged,
-        AuditAction.PrivateRoomMembersViewed,
-        AuditAction.AnnouncementCreated,
-        AuditAction.AnnouncementChanged,
-        AuditAction.AnnouncementEnded,
-        AuditAction.RoomHistoryClearedForEveryone,
-        AuditAction.RoomDeleted,
-        AuditAction.FileListViewed, AuditAction.FileLinksGiven, AuditAction.FileOpened, AuditAction.FileDownloaded,
-        AuditAction.FileFiguresViewed,
-        AuditAction.FileDeleted,
-        AuditAction.DealStagesChanged,
-        AuditAction.CustomerListExported,
-        AuditAction.CustomersImported,
-        AuditAction.DealPipelinesChanged,
-        AuditAction.ChannelPollVoted,
-        AuditAction.ChannelPollEnded,
-        AuditAction.ChannelPollCreated,
-        AuditAction.ChannelPollActionRefused,
-        AuditAction.FriendInviteAccepted,
-        AuditAction.FriendInviteDeclined,
-        AuditAction.FriendInviteDismissed,
-        AuditAction.ChannelAccountWarningAccepted,
-    ];
-
-    private static readonly AuditAction[] s_security =
-    [
-        AuditAction.SessionRevoked, AuditAction.TokenReuseDetected, AuditAction.PasswordChanged, AuditAction.PasswordResetByAdmin,
-        AuditAction.PasswordSignInFailed, AuditAction.SignInLockedOut, AuditAction.SessionTokenReissued,
-        AuditAction.SignInRulesChanged,
-    ];
-
-    private static readonly AuditAction[] s_access =
-    [
-        AuditAction.MemberProvisioned, AuditAction.CustomRoleUpserted, AuditAction.CustomRoleDeleted, AuditAction.MemberRolesUpdated,
-        AuditAction.OrganizationBootstrapped, AuditAction.MemberDisabled, AuditAction.MemberEnabled,
-        AuditAction.ChannelAccountManagerSet, AuditAction.ChannelAccountManagerCleared, AuditAction.ChannelAccountConnected,
-        AuditAction.ChannelAccountDisconnected, AuditAction.ChannelAccountRelogin, AuditAction.ChannelAccountTokenUpdated,
-        AuditAction.OrganizationUnitMembersChanged, AuditAction.AgentAvailabilityChanged,
-        AuditAction.EgressProxyCreated, AuditAction.EgressProxyChanged, AuditAction.EgressProxyDeleted,
-        AuditAction.ChannelAccountProxyChanged,
-        AuditAction.OrganizationRenamed, AuditAction.OrganizationLogoChanged,
-        AuditAction.RoomRoleChangedByAdministrator,
-        AuditAction.RoomMemberAddedByAdministrator, AuditAction.RoomMemberRemovedByAdministrator, AuditAction.RoomClosedStateChanged,
-        AuditAction.RoomDeleted, AuditAction.ChannelAccountWarningAccepted,
-    ];
-
-    private static readonly AuditAction[] s_data =
-    [
-        AuditAction.MemberUpdatedByAdmin, AuditAction.ChatOverseeRoomsListed, AuditAction.ChatOverseeRoomRead,
-        AuditAction.ContactsMerged, AuditAction.DataSubjectExportRequested, AuditAction.DataSubjectExportGenerated,
-        AuditAction.DataSubjectExportDownloaded, AuditAction.MemberErased, AuditAction.ContactErased,
-        AuditAction.DataSubjectRequestBlocked, AuditAction.DataSubjectErasureRequested, AuditAction.GroupSenderErased,
-        AuditAction.FriendLookupStarted, AuditAction.ChatMessageRemovedByModerator, AuditAction.TagCreated, AuditAction.TagChanged,
-        AuditAction.TagArchived, AuditAction.TagRestored, AuditAction.QuickReplyCreated, AuditAction.QuickReplyChanged,
-        AuditAction.QuickReplyDeleted, AuditAction.PrivateRoomMembersViewed, AuditAction.StorageLimitChanged, AuditAction.AnnouncementCreated,
-        AuditAction.AnnouncementChanged, AuditAction.AnnouncementEnded,
-        AuditAction.RoomHistoryClearedForEveryone, AuditAction.DealStagesChanged,
-        AuditAction.CustomerListExported, AuditAction.CustomersImported, AuditAction.DealPipelinesChanged,
-        AuditAction.StaffRecordCreated, AuditAction.StaffRecordChanged, AuditAction.StaffValueRevealed,
-        AuditAction.StaffRecordDeleted, AuditAction.StaffRetentionChanged,
-        AuditAction.StaffFileAdded, AuditAction.StaffFileOpened, AuditAction.StaffFileDownloaded,
-        AuditAction.StaffFileChanged, AuditAction.StaffFileDeleted, AuditAction.StaffReminderChanged,
-        AuditAction.ChannelPollVoted, AuditAction.ChannelPollEnded, AuditAction.ChannelPollCreated, AuditAction.ChannelPollActionRefused,
-        AuditAction.FriendInviteAccepted, AuditAction.FriendInviteDeclined, AuditAction.FriendInviteDismissed,
-        AuditAction.FileListViewed, AuditAction.FileLinksGiven, AuditAction.FileOpened, AuditAction.FileDownloaded,
-        AuditAction.FileFiguresViewed, AuditAction.FileDeleted,
-    ];
+    public static readonly AuditAction[] KnownActions = [.. s_actions.Select(static a => a.Action)];
 
     /// <summary>Resource key of the sentence template; <c>{0}</c> is the target name, <c>{1}</c> the action number.</summary>
     public static string SentenceKey(AuditAction action)
@@ -168,9 +136,7 @@ public static class AuditText
     /// example), or <see langword="null"/> when the action has no such sentence.
     /// </summary>
     public static string? UnnamedSentenceKey(AuditAction action)
-        => action is (>= AuditAction.OrganizationUnitCreated and <= AuditAction.OrganizationUnitMembersChanged)
-            or (>= AuditAction.TagCreated and <= AuditAction.QuickReplyDeleted)
-            or (>= AuditAction.FileLinksGiven and <= AuditAction.FileDeleted)
+        => s_byAction.TryGetValue(action, out (AuditCategory Category, bool HasUnnamedSentence) known) && known.HasUnnamedSentence
             ? $"Audit_SentenceUnnamed_{(byte)action}"
             : null;
 
@@ -215,10 +181,7 @@ public static class AuditText
 
     /// <summary>The mark an entry carries, or <see cref="AuditCategory.None"/> (also for an action the portal does not know).</summary>
     public static AuditCategory CategoryOf(AuditAction action)
-        => System.Array.IndexOf(s_security, action) >= 0 ? AuditCategory.Security
-            : System.Array.IndexOf(s_access, action) >= 0 ? AuditCategory.Access
-            : System.Array.IndexOf(s_data, action) >= 0 ? AuditCategory.Data
-            : AuditCategory.None;
+        => s_byAction.TryGetValue(action, out (AuditCategory Category, bool HasUnnamedSentence) known) ? known.Category : AuditCategory.None;
 
     private static string? FilterKey(string code) => code switch
     {
@@ -292,5 +255,5 @@ public static class AuditText
     };
 
     /// <summary>Returns whether <paramref name="action"/> has its own sentence template.</summary>
-    public static bool IsKnown(AuditAction action) => System.Array.IndexOf(KnownActions, action) >= 0;
+    public static bool IsKnown(AuditAction action) => s_byAction.ContainsKey(action);
 }
