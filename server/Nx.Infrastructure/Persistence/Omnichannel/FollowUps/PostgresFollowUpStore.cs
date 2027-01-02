@@ -40,10 +40,10 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand open = Command(session, FollowUpSql.GetOpen, organizationId, contactId);
+            using NpgsqlCommand open = session.CreateCommand(FollowUpSql.GetOpen, organizationId.Value, contactId);
             FollowUpRecord? current = await FollowUpSessionQueries.ReadOneAsync(open, ct).ConfigureAwait(false);
 
-            using NpgsqlCommand finished = Command(session, FollowUpSql.ListFinished, organizationId, contactId, finishedLimit);
+            using NpgsqlCommand finished = session.CreateCommand(FollowUpSql.ListFinished, organizationId.Value, contactId, finishedLimit);
             List<FollowUpRecord> rows = [];
             NpgsqlDataReader reader = await finished.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -64,7 +64,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = Command(session, FollowUpSql.GetById, organizationId, followUpId);
+            using NpgsqlCommand cmd = session.CreateCommand(FollowUpSql.GetById, organizationId.Value, followUpId);
             return await FollowUpSessionQueries.ReadOneAsync(cmd, ct).ConfigureAwait(false);
         }
     }
@@ -96,7 +96,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 return Refused(OpStatus.NotFound);
             }
 
-            using (NpgsqlCommand cancel = Command(session, FollowUpSql.CancelOpenOfContact, organizationId, conversation.ContactId, now))
+            using (NpgsqlCommand cancel = session.CreateCommand(FollowUpSql.CancelOpenOfContact, organizationId.Value, conversation.ContactId, now))
             {
                 _ = await cancel.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -124,7 +124,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 return Refused(OpStatus.NotFound);
             }
 
-            using (NpgsqlCommand has = Command(session, FollowUpSql.HasConversation, organizationId, contactId))
+            using (NpgsqlCommand has = session.CreateCommand(FollowUpSql.HasConversation, organizationId.Value, contactId))
             {
                 if (await has.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
                 {
@@ -132,7 +132,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 }
             }
 
-            using (NpgsqlCommand cancel = Command(session, FollowUpSql.CancelOpenOfContact, organizationId, contactId, now))
+            using (NpgsqlCommand cancel = session.CreateCommand(FollowUpSql.CancelOpenOfContact, organizationId.Value, contactId, now))
             {
                 _ = await cancel.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -201,7 +201,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         await using (session.ConfigureAwait(false))
         {
             FollowUpRecord? followUp;
-            using (NpgsqlCommand read = Command(session, FollowUpSql.GetById, organizationId, followUpId))
+            using (NpgsqlCommand read = session.CreateCommand(FollowUpSql.GetById, organizationId.Value, followUpId))
             {
                 followUp = await FollowUpSessionQueries.ReadOneAsync(read, ct).ConfigureAwait(false);
             }
@@ -221,7 +221,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 return null;
             }
 
-            using (NpgsqlCommand claim = Command(session, FollowUpSql.LockDue, organizationId, followUpId, now))
+            using (NpgsqlCommand claim = session.CreateCommand(FollowUpSql.LockDue, organizationId.Value, followUpId, now))
             {
                 followUp = await FollowUpSessionQueries.ReadOneAsync(claim, ct).ConfigureAwait(false);
             }
@@ -236,19 +236,17 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
             if (tell && hasDevice)
             {
                 using NpgsqlCommand push = followUp.ConversationId == Guid.Empty
-                    ? Command(
-                        session,
+                    ? session.CreateCommand(
                         CustomerPushSql.InsertContactPush,
-                        organizationId,
+                        organizationId.Value,
                         followUp.ContactId,
                         now,
                         Guid.CreateVersion7(),
                         followUp.MemberId,
                         (short)NotificationReason.FollowUpDue)
-                    : Command(
-                        session,
+                    : session.CreateCommand(
                         CustomerPushSql.InsertPush,
-                        organizationId,
+                        organizationId.Value,
                         followUp.ConversationId,
                         now,
                         new[] { Guid.CreateVersion7() },
@@ -257,7 +255,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 _ = await push.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            using (NpgsqlCommand fired = Command(session, FollowUpSql.MarkFired, organizationId, followUpId, now))
+            using (NpgsqlCommand fired = session.CreateCommand(FollowUpSql.MarkFired, organizationId.Value, followUpId, now))
             {
                 _ = await fired.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -285,7 +283,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
             await using (session.ConfigureAwait(false))
             {
                 FollowUpRecord? followUp;
-                using (NpgsqlCommand read = Command(session, FollowUpSql.GetById, organizationId, followUpId))
+                using (NpgsqlCommand read = session.CreateCommand(FollowUpSql.GetById, organizationId.Value, followUpId))
                 {
                     followUp = await FollowUpSessionQueries.ReadOneAsync(read, ct).ConfigureAwait(false);
                 }
@@ -307,7 +305,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                     }
 
                     bool writable = await LockContactAsync(session, organizationId, contactId, ct).ConfigureAwait(false);
-                    using (NpgsqlCommand again = Command(session, FollowUpSql.GetById, organizationId, followUpId))
+                    using (NpgsqlCommand again = session.CreateCommand(FollowUpSql.GetById, organizationId.Value, followUpId))
                     {
                         FollowUpRecord? held = await FollowUpSessionQueries.ReadOneAsync(again, ct).ConfigureAwait(false);
                         if (held is null || held.ContactId != contactId || held.ConversationId != Guid.Empty)
@@ -347,14 +345,14 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
                 }
 
                 int written;
-                using (NpgsqlCommand close = Command(session, statement, organizationId, parameters))
+                using (NpgsqlCommand close = session.CreateCommand(statement, [organizationId.Value, .. parameters]))
                 {
                     written = await close.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
                 if (written == 0)
                 {
-                    using NpgsqlCommand open = Command(session, FollowUpSql.GetOpen, organizationId, contactId);
+                    using NpgsqlCommand open = session.CreateCommand(FollowUpSql.GetOpen, organizationId.Value, contactId);
                     return new FollowUpWrite(OpStatus.Stale, contactId, await FollowUpSessionQueries.ReadOneAsync(open, ct).ConfigureAwait(false));
                 }
 
@@ -375,7 +373,7 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         Guid conversationId,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, FollowUpSql.LockConversation, organizationId, conversationId);
+        using NpgsqlCommand cmd = session.CreateCommand(FollowUpSql.LockConversation, organizationId.Value, conversationId);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -385,13 +383,13 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
 
     private static async Task HoldConversationAsync(OrganizationDbSession session, OrganizationId organizationId, Guid conversationId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, FollowUpSql.HoldConversation, organizationId, conversationId);
+        using NpgsqlCommand cmd = session.CreateCommand(FollowUpSql.HoldConversation, organizationId.Value, conversationId);
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     private static async Task<bool> LockContactAsync(OrganizationDbSession session, OrganizationId organizationId, Guid contactId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, FollowUpSql.LockContact, organizationId, contactId);
+        using NpgsqlCommand cmd = session.CreateCommand(FollowUpSql.LockContact, organizationId.Value, contactId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is false;
     }
 
@@ -405,10 +403,9 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         DateTimeOffset now,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(
-            session,
+        using NpgsqlCommand cmd = session.CreateCommand(
             FollowUpSql.Insert,
-            organizationId,
+            organizationId.Value,
             Guid.CreateVersion7(),
             contactId,
             conversationId == Guid.Empty ? DBNull.Value : conversationId,
@@ -438,8 +435,8 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
         bool seesContact = false;
         bool hasDevice;
         using (NpgsqlCommand cmd = direct
-            ? Command(session, FollowUpSql.GetRecipient, organizationId, followUp.ConversationId, followUp.MemberId)
-            : Command(session, FollowUpSql.GetContactRecipient, organizationId, followUp.MemberId, followUp.ContactId))
+            ? session.CreateCommand(FollowUpSql.GetRecipient, organizationId.Value, followUp.ConversationId, followUp.MemberId)
+            : session.CreateCommand(FollowUpSql.GetContactRecipient, organizationId.Value, followUp.MemberId, followUp.ContactId))
         {
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -477,16 +474,4 @@ public sealed class PostgresFollowUpStore : IFollowUpStore
     }
 
     private static FollowUpWrite Refused(OpStatus status) => new(status, Guid.Empty, null);
-
-    private static NpgsqlCommand Command(OrganizationDbSession session, string sql, OrganizationId organizationId, params object[] parameters)
-    {
-        NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-        _ = cmd.Parameters.AddWithValue(organizationId.Value);
-        foreach (object parameter in parameters)
-        {
-            _ = cmd.Parameters.AddWithValue(parameter);
-        }
-
-        return cmd;
-    }
 }

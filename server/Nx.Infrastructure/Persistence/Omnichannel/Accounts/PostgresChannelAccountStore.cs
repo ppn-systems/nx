@@ -63,23 +63,23 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             DateTimeOffset now = _timeProvider.GetUtcNow();
 
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelRegistrySql.InsertRegistryRow);
-            Add(first, account.Id);
-            Add(first, account.OrganizationId.Value);
-            Add(first, (short)account.Kind);
+            first.AddValue(account.Id);
+            first.AddValue(account.OrganizationId.Value);
+            first.AddValue((short)account.Kind);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
 
             ChannelAccountRecord saved;
             using (NpgsqlCommand cmd = new(ChannelAccountSql.UpsertChannelAccount, session.Connection, session.Transaction))
             {
-                Add(cmd, account.OrganizationId.Value);
-                Add(cmd, account.Id);
-                Add(cmd, (short)account.Kind);
-                Add(cmd, account.DisplayName);
-                Add(cmd, account.ExternalAccountUid);
-                Add(cmd, (short)account.State);
-                Add(cmd, account.StateReason);
-                Add(cmd, account.CreatedByMemberId.Value);
-                Add(cmd, now);
+                cmd.AddValue(account.OrganizationId.Value);
+                cmd.AddValue(account.Id);
+                cmd.AddValue((short)account.Kind);
+                cmd.AddValue(account.DisplayName);
+                cmd.AddValue(account.ExternalAccountUid);
+                cmd.AddValue((short)account.State);
+                cmd.AddValue(account.StateReason);
+                cmd.AddValue(account.CreatedByMemberId.Value);
+                cmd.AddValue(now);
 
                 NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -94,9 +94,9 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
                 try
                 {
                     using NpgsqlCommand assign = new(EgressProxySql.SetChannelAccountProxy, session.Connection, session.Transaction);
-                    Add(assign, account.OrganizationId.Value);
-                    Add(assign, account.Id);
-                    Add(assign, assigned);
+                    assign.AddValue(account.OrganizationId.Value);
+                    assign.AddValue(account.Id);
+                    assign.AddValue(assigned);
                     _ = await assign.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
                 catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -133,8 +133,8 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.GetChannelAccount);
-            Add(first, organizationId.Value);
-            Add(first, channelAccountId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(channelAccountId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -159,9 +159,9 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.FindChannelAccountByExternalUid);
-            Add(first, organizationId.Value);
-            Add(first, (short)kind);
-            Add(first, externalAccountUid);
+            first.AddValue(organizationId.Value);
+            first.AddValue((short)kind);
+            first.AddValue(externalAccountUid);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -184,7 +184,7 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.ListChannelAccounts);
-            Add(first, organizationId.Value);
+            first.AddValue(organizationId.Value);
 
             List<ChannelAccountRecord> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -216,10 +216,10 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.SetChannelAccountState);
-            Add(first, organizationId.Value);
-            Add(first, channelAccountId);
-            Add(first, (short)state);
-            Add(first, reason);
+            first.AddValue(organizationId.Value);
+            first.AddValue(channelAccountId);
+            first.AddValue((short)state);
+            first.AddValue(reason);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
@@ -241,11 +241,11 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.TryExpireChannelAccount);
-            Add(first, organizationId.Value);
-            Add(first, channelAccountId);
-            Add(first, (short)ChannelAccountState.NeedsRelogin);
-            Add(first, reason);
-            Add(first, lastConnectedAt?.ToUniversalTime());
+            first.AddValue(organizationId.Value);
+            first.AddValue(channelAccountId);
+            first.AddValue((short)ChannelAccountState.NeedsRelogin);
+            first.AddValue(reason);
+            first.AddValue(lastConnectedAt?.ToUniversalTime());
             int rows = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return rows > 0;
@@ -266,8 +266,8 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.MarkChannelAccountsServed);
-            Add(first, organizationId.Value);
-            Add(first, channelAccountIds.ToArray());
+            first.AddValue(organizationId.Value);
+            first.AddValue(channelAccountIds.ToArray());
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
@@ -292,11 +292,11 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.SaveSessionMaterial);
-            Add(first, organizationId.Value);
-            Add(first, channelAccountId);
-            Add(first, encryptedMaterial);
-            Add(first, externalAccountUid);
-            Add(first, displayName);
+            first.AddValue(organizationId.Value);
+            first.AddValue(channelAccountId);
+            first.AddValue(encryptedMaterial);
+            first.AddValue(externalAccountUid);
+            first.AddValue(displayName);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
@@ -319,8 +319,8 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             Guid? previous;
             using (NpgsqlCommand lockCmd = new(ChannelAccountSql.LockChannelAccountManager, session.Connection, session.Transaction))
             {
-                Add(lockCmd, organizationId.Value);
-                Add(lockCmd, channelAccountId);
+                lockCmd.AddValue(organizationId.Value);
+                lockCmd.AddValue(channelAccountId);
 
                 NpgsqlDataReader reader = await lockCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -343,9 +343,9 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
             try
             {
                 using NpgsqlCommand update = new(ChannelAccountSql.SetChannelAccountManager, session.Connection, session.Transaction);
-                Add(update, organizationId.Value);
-                Add(update, channelAccountId);
-                Add(update, requested);
+                update.AddValue(organizationId.Value);
+                update.AddValue(channelAccountId);
+                update.AddValue(requested);
                 _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -382,16 +382,11 @@ public sealed class PostgresChannelAccountStore : IChannelAccountStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelAccountSql.GetSessionMaterial);
-            Add(first, organizationId.Value);
-            Add(first, channelAccountId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(channelAccountId);
 
             object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             return scalar as byte[];
         }
     }
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

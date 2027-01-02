@@ -44,10 +44,10 @@ public sealed class PostgresConversationMarkerPushStore : IConversationMarkerPus
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ConversationMarkerSql.ClaimDue, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
-            Add(cmd, limit);
-            Add(cmd, ConversationMarkerPolicy.ClaimLease.TotalSeconds);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(channelAccountId);
+            cmd.AddValue(limit);
+            cmd.AddValue(ConversationMarkerPolicy.ClaimLease.TotalSeconds);
 
             List<ConversationMarkerPush> rows = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -110,9 +110,6 @@ public sealed class PostgresConversationMarkerPushStore : IConversationMarkerPus
         return this.ExecuteGuardedAsync(ConversationMarkerSql.Revert, organizationId, conversationId, kind, intentVersion, [(short)ConversationMarkerKind.Pin, (short)ConversationMarkerKind.Mute, (short)ConversationMarkerKind.ManualUnread], ct);
     }
 
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
     private async Task ExecuteGuardedAsync(
         string sql,
         OrganizationId organizationId,
@@ -128,13 +125,13 @@ public sealed class PostgresConversationMarkerPushStore : IConversationMarkerPus
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, conversationId);
-            Add(cmd, (short)kind);
-            Add(cmd, intentVersion);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(conversationId);
+            cmd.AddValue((short)kind);
+            cmd.AddValue(intentVersion);
             foreach (object value in extra)
             {
-                Add(cmd, value);
+                cmd.AddValue(value);
             }
 
             _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);

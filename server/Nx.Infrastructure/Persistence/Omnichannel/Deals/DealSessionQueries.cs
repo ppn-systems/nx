@@ -43,7 +43,7 @@ internal static class DealSessionQueries
     public static async Task EnsureStagesAsync(OrganizationDbSession session, OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
     {
         await EnsureFirstPipelineAsync(session, organizationId, now, ct).ConfigureAwait(false);
-        using (NpgsqlCommand has = Command(session, DealStageSql.HasStages, organizationId.Value))
+        using (NpgsqlCommand has = session.CreateCommand(DealStageSql.HasStages, organizationId.Value))
         {
             if (await has.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
             {
@@ -61,7 +61,7 @@ internal static class DealSessionQueries
     /// </summary>
     public static async Task EnsureFirstPipelineAsync(OrganizationDbSession session, OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
     {
-        using (NpgsqlCommand has = Command(session, DealPipelineSql.HasFirst, organizationId.Value))
+        using (NpgsqlCommand has = session.CreateCommand(DealPipelineSql.HasFirst, organizationId.Value))
         {
             if (await has.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
             {
@@ -69,14 +69,14 @@ internal static class DealSessionQueries
             }
         }
 
-        using NpgsqlCommand insert = Command(session, DealPipelineSql.InsertFirst, organizationId.Value, Guid.CreateVersion7(), DealRules.FirstPipelineName, now);
+        using NpgsqlCommand insert = session.CreateCommand(DealPipelineSql.InsertFirst, organizationId.Value, Guid.CreateVersion7(), DealRules.FirstPipelineName, now);
         _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
     /// <summary>Serializes the writes of the steps of one organization until the transaction ends.</summary>
     public static async Task LockStagesAsync(OrganizationDbSession session, OrganizationId organizationId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, DealStageSql.LockStages, organizationId.Value);
+        using NpgsqlCommand cmd = session.CreateCommand(DealStageSql.LockStages, organizationId.Value);
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -86,7 +86,7 @@ internal static class DealSessionQueries
     /// </summary>
     public static async Task ShareStagesAsync(OrganizationDbSession session, OrganizationId organizationId, CancellationToken ct)
     {
-        using (NpgsqlCommand has = Command(session, DealStageSql.HasStages, organizationId.Value))
+        using (NpgsqlCommand has = session.CreateCommand(DealStageSql.HasStages, organizationId.Value))
         {
             if (await has.ExecuteScalarAsync(ct).ConfigureAwait(false) is not true)
             {
@@ -94,7 +94,7 @@ internal static class DealSessionQueries
             }
         }
 
-        using NpgsqlCommand cmd = Command(session, DealStageSql.ShareStages, organizationId.Value);
+        using NpgsqlCommand cmd = session.CreateCommand(DealStageSql.ShareStages, organizationId.Value);
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -102,8 +102,7 @@ internal static class DealSessionQueries
     public static async Task InsertDefaultStagesAsync(OrganizationDbSession session, OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
     {
         IReadOnlyList<DefaultDealStage> defaults = DealRules.DefaultStages;
-        using NpgsqlCommand cmd = Command(
-            session,
+        using NpgsqlCommand cmd = session.CreateCommand(
             DealStageSql.InsertDefaults,
             organizationId.Value,
             defaults.Select(static _ => Guid.CreateVersion7()).ToArray(),
@@ -128,7 +127,7 @@ internal static class DealSessionQueries
         CancellationToken ct)
     {
         DealRecord? deal;
-        using (NpgsqlCommand insert = Command(session, DealSql.Insert, organizationId.Value, Guid.CreateVersion7(), contactId, stageId, channelAccountId == Guid.Empty ? null : channelAccountId, by, now))
+        using (NpgsqlCommand insert = session.CreateCommand(DealSql.Insert, organizationId.Value, Guid.CreateVersion7(), contactId, stageId, channelAccountId == Guid.Empty ? null : channelAccountId, by, now))
         {
             deal = await ReadOneAsync(insert, ct).ConfigureAwait(false);
         }
@@ -171,7 +170,7 @@ internal static class DealSessionQueries
         DealActor actor,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, DealPipelineSql.Get, organizationId.Value, pipelineId, actor.MemberId, actor.ManagesAll);
+        using NpgsqlCommand cmd = session.CreateCommand(DealPipelineSql.Get, organizationId.Value, pipelineId, actor.MemberId, actor.ManagesAll);
         List<PipelineRow> rows = await ReadPipelinesAsync(cmd, ct).ConfigureAwait(false);
         return rows.Count == 0 ? null : rows[0];
     }
@@ -212,7 +211,7 @@ internal static class DealSessionQueries
         DealActor actor,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, DealPipelineSql.LockStageForDeal, organizationId.Value, stageId, actor.MemberId, actor.ManagesAll);
+        using NpgsqlCommand cmd = session.CreateCommand(DealPipelineSql.LockStageForDeal, organizationId.Value, stageId, actor.MemberId, actor.ManagesAll);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -256,7 +255,7 @@ internal static class DealSessionQueries
         DateTimeOffset now,
         CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, DealSql.InsertStep, organizationId.Value, Guid.CreateVersion7(), dealId, stageId, by, now);
+        using NpgsqlCommand cmd = session.CreateCommand(DealSql.InsertStep, organizationId.Value, Guid.CreateVersion7(), dealId, stageId, by, now);
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -275,7 +274,7 @@ internal static class DealSessionQueries
         CancellationToken ct)
     {
         List<DealRecord> open;
-        using (NpgsqlCommand cmd = Command(session, DealSql.LockDealsForMerge, organizationId.Value, (Guid[])[survivorId, .. sourceContactIds], survivorId))
+        using (NpgsqlCommand cmd = session.CreateCommand(DealSql.LockDealsForMerge, organizationId.Value, (Guid[])[survivorId, .. sourceContactIds], survivorId))
         {
             open = await ReadAsync(cmd, ct).ConfigureAwait(false);
         }
@@ -284,39 +283,27 @@ internal static class DealSessionQueries
         if (open.Count > 1)
         {
             Guid[] losers = [.. open.Skip(1).Select(static d => d.Id)];
-            using NpgsqlCommand close = Command(session, DealSql.CloseMerged, organizationId.Value, losers, by, now);
+            using NpgsqlCommand close = session.CreateCommand(DealSql.CloseMerged, organizationId.Value, losers, by, now);
             Collect(changed, await ReadAsync(close, ct).ConfigureAwait(false));
         }
 
-        using (NpgsqlCommand move = Command(session, DealSql.MoveDealsToSurvivor, organizationId.Value, sourceContactIds, survivorId, now))
+        using (NpgsqlCommand move = session.CreateCommand(DealSql.MoveDealsToSurvivor, organizationId.Value, sourceContactIds, survivorId, now))
         {
             Collect(changed, await ReadAsync(move, ct).ConfigureAwait(false));
         }
 
         if (open.Count > 1 && open[0].Need.Length == 0 && open.Skip(1).FirstOrDefault(static d => d.Need.Length > 0) is { } giver)
         {
-            using NpgsqlCommand need = Command(session, DealSql.SetNeedForMerge, organizationId.Value, open[0].Id, giver.Need, now);
+            using NpgsqlCommand need = session.CreateCommand(DealSql.SetNeedForMerge, organizationId.Value, open[0].Id, giver.Need, now);
             Collect(changed, await ReadAsync(need, ct).ConfigureAwait(false));
         }
 
-        using (NpgsqlCommand account = Command(session, DealSql.SetAccountForMerge, organizationId.Value, survivorId, now))
+        using (NpgsqlCommand account = session.CreateCommand(DealSql.SetAccountForMerge, organizationId.Value, survivorId, now))
         {
             Collect(changed, await ReadAsync(account, ct).ConfigureAwait(false));
         }
 
         return [.. changed.Values];
-    }
-
-    /// <summary>A command of the session with its positional parameters.</summary>
-    public static NpgsqlCommand Command(OrganizationDbSession session, string sql, params object?[] parameters)
-    {
-        NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-        foreach (object? value in parameters)
-        {
-            _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-        }
-
-        return cmd;
     }
 
     /// <summary>Reads the deals a statement returns, in the column order of <see cref="DealSqlColumns.Deal"/>.</summary>

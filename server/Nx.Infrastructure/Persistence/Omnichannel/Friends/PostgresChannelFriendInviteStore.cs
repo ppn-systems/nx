@@ -53,7 +53,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
         await using (session.ConfigureAwait(false))
         {
             Guid organization = row.OrganizationId.Value;
-            using (NpgsqlCommand conversation = Command(session, FriendInviteAnswerSql.LockConversation, organization, conversationId))
+            using (NpgsqlCommand conversation = session.CreateCommand(FriendInviteAnswerSql.LockConversation, organization, conversationId))
             {
                 if (await conversation.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                 {
@@ -61,7 +61,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
                 }
             }
 
-            using (NpgsqlCommand hold = Command(session, ChannelFriendRequestSql.AccountLock, organization, row.ChannelAccountId))
+            using (NpgsqlCommand hold = session.CreateCommand(ChannelFriendRequestSql.AccountLock, organization, row.ChannelAccountId))
             {
                 NpgsqlDataReader held = await hold.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (held.ConfigureAwait(false))
@@ -83,8 +83,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
                 return new ChannelFriendAnswerReservation(ChannelFriendAnswerReservationOutcome.Conflict, card);
             }
 
-            using (NpgsqlCommand account = Command(
-                session,
+            using (NpgsqlCommand account = session.CreateCommand(
                 FriendInviteAnswerSql.AccountAnswers,
                 organization,
                 row.ChannelAccountId,
@@ -110,7 +109,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
                 }
             }
 
-            using (NpgsqlCommand mine = Command(session, FriendInviteAnswerSql.CardAnswers, organization, conversationId, seq, since))
+            using (NpgsqlCommand mine = session.CreateCommand(FriendInviteAnswerSql.CardAnswers, organization, conversationId, seq, since))
             {
                 NpgsqlDataReader reader = await mine.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -133,13 +132,12 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
             ChannelFriendInviteState answering = row.Kind == ChannelFriendRequestKind.Accept
                 ? ChannelFriendInviteState.Accepting
                 : ChannelFriendInviteState.Declining;
-            using (NpgsqlCommand set = Command(session, FriendInviteAnswerSql.SetAnswering, organization, conversationId, seq, (short)answering, row.Id))
+            using (NpgsqlCommand set = session.CreateCommand(FriendInviteAnswerSql.SetAnswering, organization, conversationId, seq, (short)answering, row.Id))
             {
                 _ = await set.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            using (NpgsqlCommand insert = Command(
-                session,
+            using (NpgsqlCommand insert = session.CreateCommand(
                 FriendInviteAnswerSql.InsertAnswer,
                 organization,
                 row.Id,
@@ -154,8 +152,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
                 _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            using (NpgsqlCommand queue = Command(
-                session,
+            using (NpgsqlCommand queue = session.CreateCommand(
                 ConnectorCommandSql.InsertConnectorCommand,
                 organization,
                 command.Id,
@@ -193,7 +190,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
         await using (session.ConfigureAwait(false))
         {
             Guid organization = organizationId.Value;
-            using (NpgsqlCommand conversation = Command(session, FriendInviteAnswerSql.LockConversation, organization, conversationId))
+            using (NpgsqlCommand conversation = session.CreateCommand(FriendInviteAnswerSql.LockConversation, organization, conversationId))
             {
                 _ = await conversation.ExecuteScalarAsync(ct).ConfigureAwait(false);
             }
@@ -209,8 +206,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
             }
 
             DateTimeOffset now = nowUtc.ToUniversalTime();
-            using (NpgsqlCommand close = Command(
-                session,
+            using (NpgsqlCommand close = session.CreateCommand(
                 FriendInviteAnswerSql.CloseCard,
                 organization,
                 conversationId,
@@ -235,14 +231,14 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand mark = Command(session, FriendInviteAnswerSql.MarkStarted, organizationId.Value, requestId, nowUtc.ToUniversalTime());
+            using NpgsqlCommand mark = session.CreateCommand(FriendInviteAnswerSql.MarkStarted, organizationId.Value, requestId, nowUtc.ToUniversalTime());
             if (await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0)
             {
                 await session.CommitAsync(ct).ConfigureAwait(false);
                 return ChannelFriendAnswerStart.Marked;
             }
 
-            using NpgsqlCommand before = Command(session, FriendInviteAnswerSql.WasStarted, organizationId.Value, requestId);
+            using NpgsqlCommand before = session.CreateCommand(FriendInviteAnswerSql.WasStarted, organizationId.Value, requestId);
             return await before.ExecuteScalarAsync(ct).ConfigureAwait(false) is null
                 ? ChannelFriendAnswerStart.Superseded
                 : ChannelFriendAnswerStart.AlreadyStarted;
@@ -278,7 +274,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand find = Command(session, FriendInviteAnswerSql.HasOpenCard, organizationId.Value, channelAccountId, providerUserId);
+            using NpgsqlCommand find = session.CreateCommand(FriendInviteAnswerSql.HasOpenCard, organizationId.Value, channelAccountId, providerUserId);
             return await find.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null;
         }
     }
@@ -300,7 +296,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
                 return;
             }
 
-            using (NpgsqlCommand conversation = Command(session, FriendInviteAnswerSql.LockConversation, organization, found.ConversationId))
+            using (NpgsqlCommand conversation = session.CreateCommand(FriendInviteAnswerSql.LockConversation, organization, found.ConversationId))
             {
                 _ = await conversation.ExecuteScalarAsync(ct).ConfigureAwait(false);
             }
@@ -330,7 +326,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
 
             if (pending || (expired && outcome is ChannelFriendAnswerOutcome.Succeeded or ChannelFriendAnswerOutcome.Blocked))
             {
-                using NpgsqlCommand set = Command(session, FriendInviteAnswerSql.SetAnswerOutcome, organization, requestId, (short)status, errorCode, now);
+                using NpgsqlCommand set = session.CreateCommand(FriendInviteAnswerSql.SetAnswerOutcome, organization, requestId, (short)status, errorCode, now);
                 _ = await set.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -339,8 +335,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
                 if (outcome == ChannelFriendAnswerOutcome.Succeeded)
                 {
                     bool accept = answer.Kind == ChannelFriendRequestKind.Accept;
-                    using (NpgsqlCommand close = Command(
-                        session,
+                    using (NpgsqlCommand close = session.CreateCommand(
                         FriendInviteAnswerSql.CloseCard,
                         organization,
                         answer.ConversationId,
@@ -353,13 +348,13 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
 
                     if (accept)
                     {
-                        using NpgsqlCommand clear = Command(session, FriendInviteAnswerSql.ClearStranger, organization, answer.ConversationId, now);
+                        using NpgsqlCommand clear = session.CreateCommand(FriendInviteAnswerSql.ClearStranger, organization, answer.ConversationId, now);
                         _ = await clear.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                     }
                 }
                 else if (card.State != ChannelFriendInviteState.Waiting && card.AnswerRequestId == requestId)
                 {
-                    using NpgsqlCommand back = Command(session, FriendInviteAnswerSql.GiveBack, organization, answer.ConversationId, answer.Seq, (short)note);
+                    using NpgsqlCommand back = session.CreateCommand(FriendInviteAnswerSql.GiveBack, organization, answer.ConversationId, answer.Seq, (short)note);
                     _ = await back.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
             }
@@ -370,8 +365,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
 
     private static async Task<bool> IsRefusalStreakAsync(OrganizationDbSession session, Guid organization, Guid accountId, Guid requestId, CancellationToken ct)
     {
-        using NpgsqlCommand last = Command(
-            session,
+        using NpgsqlCommand last = session.CreateCommand(
             FriendInviteAnswerSql.LastCalledCodes,
             organization,
             accountId,
@@ -402,7 +396,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
         long seq,
         CancellationToken ct)
     {
-        using NpgsqlCommand find = Command(session, FriendInviteAnswerSql.LockCard, organization, conversationId, seq);
+        using NpgsqlCommand find = session.CreateCommand(FriendInviteAnswerSql.LockCard, organization, conversationId, seq);
         NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -419,7 +413,7 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
 
     private static async Task<Answer?> ReadAnswerAsync(OrganizationDbSession session, string sql, Guid organization, Guid requestId, CancellationToken ct)
     {
-        using NpgsqlCommand find = Command(session, sql, organization, requestId);
+        using NpgsqlCommand find = session.CreateCommand(sql, organization, requestId);
         NpgsqlDataReader reader = await find.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -433,17 +427,6 @@ public sealed class PostgresChannelFriendInviteStore : IChannelFriendInviteStore
                     await reader.ReadNullableStringAsync(5, ct).ConfigureAwait(false))
                 : null;
         }
-    }
-
-    private static NpgsqlCommand Command(OrganizationDbSession session, string sql, params object?[] values)
-    {
-        NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-        foreach (object? value in values)
-        {
-            _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-        }
-
-        return cmd;
     }
 
     private sealed record Answer(

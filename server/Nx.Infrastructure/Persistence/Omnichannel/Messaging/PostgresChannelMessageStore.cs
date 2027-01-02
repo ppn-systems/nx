@@ -39,8 +39,8 @@ public sealed class PostgresChannelMessageStore : IChannelMessageStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetMessage);
-            Add(first, organizationId.Value);
-            Add(first, messageId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(messageId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -68,10 +68,10 @@ public sealed class PostgresChannelMessageStore : IChannelMessageStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetChangedMessages);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, afterModSeq);
-            Add(first, limit);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
+            first.AddValue(afterModSeq);
+            first.AddValue(limit);
 
             List<ChannelMessageRecord> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -100,9 +100,9 @@ public sealed class PostgresChannelMessageStore : IChannelMessageStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetMessageBySeq);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, seq);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
+            first.AddValue(seq);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -128,10 +128,10 @@ public sealed class PostgresChannelMessageStore : IChannelMessageStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetLatestInboundProviderMessageId);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, afterSeq);
-            Add(first, upToSeq);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
+            first.AddValue(afterSeq);
+            first.AddValue(upToSeq);
             return await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) as string;
         }
     }
@@ -152,10 +152,10 @@ public sealed class PostgresChannelMessageStore : IChannelMessageStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetOlderMessages);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, beforeSeq);
-            Add(first, limit);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
+            first.AddValue(beforeSeq);
+            first.AddValue(limit);
 
             List<ChannelMessageRecord> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -184,8 +184,8 @@ public sealed class PostgresChannelMessageStore : IChannelMessageStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ChannelMessageSql.GetOldestProviderMessageAnchor);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -198,7 +198,4 @@ public sealed class PostgresChannelMessageStore : IChannelMessageStore
             }
         }
     }
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

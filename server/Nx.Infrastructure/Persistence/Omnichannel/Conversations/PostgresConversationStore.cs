@@ -45,8 +45,8 @@ public sealed class PostgresConversationStore : IConversationStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.GetConversation);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -70,8 +70,8 @@ public sealed class PostgresConversationStore : IConversationStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.GetRoutedConversation);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -106,10 +106,10 @@ public sealed class PostgresConversationStore : IConversationStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.ListConversationsForMember);
-            Add(first, organizationId.Value);
-            Add(first, memberId.Value);
-            Add(first, limit);
-            Add(first, applyVisibility);
+            first.AddValue(organizationId.Value);
+            first.AddValue(memberId.Value);
+            first.AddValue(limit);
+            first.AddValue(applyVisibility);
 
             List<ConversationSummary> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -139,15 +139,15 @@ public sealed class PostgresConversationStore : IConversationStore
         {
             // An empty member is a group event: it uses the projection without read state.
             NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxSql.GetEventRows : ConversationSql.GetConversationSummary);
-            Add(first, organizationId.Value);
+            first.AddValue(organizationId.Value);
             if (memberId.IsEmpty)
             {
-                Add(first, (Guid[])[conversationId]);
+                first.AddValue((Guid[])[conversationId]);
             }
             else
             {
-                Add(first, memberId.Value);
-                Add(first, conversationId);
+                first.AddValue(memberId.Value);
+                first.AddValue(conversationId);
             }
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -174,10 +174,10 @@ public sealed class PostgresConversationStore : IConversationStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.MarkConversationRead);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, memberId.Value);
-            Add(first, upToSeq);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
+            first.AddValue(memberId.Value);
+            first.AddValue(upToSeq);
 
             object? stored = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
@@ -207,8 +207,8 @@ public sealed class PostgresConversationStore : IConversationStore
             }
 
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConversationSql.LockConversationAssignees);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
             if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not Guid[] before)
             {
                 return null;
@@ -231,7 +231,4 @@ public sealed class PostgresConversationStore : IConversationStore
             return before;
         }
     }
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }
