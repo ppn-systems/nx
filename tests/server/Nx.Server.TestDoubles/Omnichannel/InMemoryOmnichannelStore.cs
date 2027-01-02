@@ -150,7 +150,7 @@ public sealed class InMemoryOmnichannelStore :
     }
 
     /// <summary>One audit entry written by the in-memory store.</summary>
-    public sealed record RecordedAudit(OrganizationId OrganizationId, MemberId ActorMemberId, AuditAction Action, Guid TargetId, string DetailJson);
+    public sealed record RecordedAudit(OrganizationId OrganizationId, MemberId ActorMemberId, AuditAction Action, Guid? TargetId, string DetailJson);
 
     /// <summary>Seeds a channel account.</summary>
     public void SeedAccount(ChannelAccountRecord account)
@@ -1725,7 +1725,7 @@ public sealed class InMemoryOmnichannelStore :
         lock (_gate)
         {
             _commands[(command.OrganizationId, command.Id)] = command;
-            _audits.Add(new RecordedAudit(audit.OrganizationId, audit.ActorMemberId!.Value, audit.Action, audit.TargetId ?? Guid.Empty, audit.DetailJson ?? string.Empty));
+            _audits.Add(new RecordedAudit(command.OrganizationId, audit.ActorMemberId!.Value, audit.Action, audit.TargetId, audit.DetailJson ?? string.Empty));
             return Task.FromResult(command);
         }
     }

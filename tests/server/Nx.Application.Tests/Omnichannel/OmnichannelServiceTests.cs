@@ -150,7 +150,7 @@ public sealed class OmnichannelServiceTests
             .ConfigureAwait(true);
 
         Assert.Equal(
-            new InMemoryOmnichannelStore.RecordedAudit(s_organizationA, s_admin, AuditAction.ChannelAccountWarningAccepted, account, detail),
+            new InMemoryOmnichannelStore.RecordedAudit(s_organizationA, s_admin, AuditAction.ChannelAccountWarningAccepted, known ? s_accountId : null, detail),
             Assert.Single(_store.Audits));
     }
 
