@@ -5,7 +5,7 @@ using Nx.Contracts.Chat.Oversee;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Chat;

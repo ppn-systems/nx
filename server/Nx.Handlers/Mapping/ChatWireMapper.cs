@@ -26,7 +26,7 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Chat.Rooms;
 using Nx.Domain.Identifiers;
 
-namespace Nx.Handlers.Internal;
+namespace Nx.Handlers.Mapping;
 
 /// <summary>
 /// Centralized wire-to-domain and domain-to-wire mappers for internal chat packets and realtime pushes.

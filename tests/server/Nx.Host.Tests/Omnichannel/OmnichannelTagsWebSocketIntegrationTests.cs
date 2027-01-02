@@ -37,7 +37,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Tests.Fixtures;
@@ -344,9 +344,9 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             TagIds = [tagA, tagB],
         };
 
-        Assert.Equal([tagA, tagB], OmnichannelWireMapper.ToWire(summary).TagIds);
-        Assert.Equal([tagA, tagB], OmnichannelWireMapper.ToGroupEventWire(summary).TagIds);
-        Assert.Empty(OmnichannelWireMapper.ToWire(summary with { TagIds = [] }).TagIds);
+        Assert.Equal([tagA, tagB], ConversationWireMapper.ToWire(summary).TagIds);
+        Assert.Equal([tagA, tagB], ConversationWireMapper.ToGroupEventWire(summary).TagIds);
+        Assert.Empty(ConversationWireMapper.ToWire(summary with { TagIds = [] }).TagIds);
     }
 
     private static async Task<TReply> CallAsync<TRequest, TReply>(SocketSession session, Action<TRequest> populate)

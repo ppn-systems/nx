@@ -36,7 +36,6 @@ using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Inbound;
 using Nx.Domain.Omnichannel.Messaging;
-using Nx.Handlers.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -55,6 +54,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Domain.Identifiers;
+using Nx.Handlers.Mapping;
 using Nx.Host.Composition;
 using Nx.Host.Configuration;
 using Nx.Host.Omnichannel;
@@ -498,7 +498,7 @@ public sealed class OmnichannelWebSocketIntegrationTests : IAsyncLifetime
         };
         using SendChannelMessage received = SendChannelMessage.Deserialize(sent.Serialize());
         AppendMessageResult result = await service
-            .Outbound.SendChannelMessageAsync(Assigner(organization, agent), OmnichannelWireMapper.ToSendChannelMessageCommand(received))
+            .Outbound.SendChannelMessageAsync(Assigner(organization, agent), ConversationWireMapper.ToSendChannelMessageCommand(received))
             .ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, result.Status);
 
