@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.Search;
@@ -23,9 +24,9 @@ internal static class ComposerAutocompleteEngine
         bool enableMentionSuggestions,
         IReadOnlyList<QuickReplyTemplate> quickReplies,
         IReadOnlyList<ConversationMemberItem> activeMembers,
+        LocalizationService loc,
         Guid selfId = default,
         bool allowMentionAll = false,
-        string mentionAllHint = "",
         Func<string, string>? previewQuickReply = null)
     {
         if (string.IsNullOrEmpty(text))
@@ -62,7 +63,7 @@ internal static class ComposerAutocompleteEngine
             string query = text[(atIdx + 1)..];
             if (!query.Contains('\n', StringComparison.Ordinal))
             {
-                return BuildMentionSuggestions(query, activeMembers, selfId, allowMentionAll, mentionAllHint);
+                return BuildMentionSuggestions(query, activeMembers, selfId, allowMentionAll, loc);
             }
         }
 
@@ -74,7 +75,7 @@ internal static class ComposerAutocompleteEngine
         IReadOnlyList<ConversationMemberItem> members,
         Guid selfId,
         bool allowMentionAll,
-        string mentionAllHint)
+        LocalizationService loc)
     {
         string foldedQuery = VietnameseTextFolder.Fold(query);
         string wordQuery = " " + foldedQuery;
@@ -106,14 +107,14 @@ internal static class ComposerAutocompleteEngine
         if (allowMentionAll && "all".StartsWith(foldedQuery, StringComparison.Ordinal))
         {
             result.Add(new ComposerSuggestionItemViewModel(
-                ComposerSuggestionKind.MentionAll, "@", "@all", mentionAllHint, "@all", null));
+                ComposerSuggestionKind.MentionAll, "@", "@all", loc.Get("ComposerMentionAllHint"), "@all", null));
         }
 
         for (int i = 0; i < hits.Count && result.Count < MaxMentionSuggestions; i++)
         {
             ConversationMemberItem m = hits[i].Member;
             result.Add(new ComposerSuggestionItemViewModel(
-                ComposerSuggestionKind.Mention, "@", m.DisplayName, m.RoleLabel, "@" + m.DisplayName, m.MemberId));
+                ComposerSuggestionKind.Mention, "@", m.DisplayName, MemberSecondLine.Of(m, loc), "@" + m.DisplayName, m.MemberId));
         }
 
         return result;

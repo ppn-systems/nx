@@ -367,7 +367,7 @@ internal sealed class RoomSyncSessionService(
             List<ConversationMemberItem> result = new(members.Count);
             for (int i = 0; i < members.Count; i++)
             {
-                result.Add(WorkspaceModelMapper.MapRoomMember(members[i], loc));
+                result.Add(WorkspaceModelMapper.MapRoomMember(members[i]));
             }
 
             try

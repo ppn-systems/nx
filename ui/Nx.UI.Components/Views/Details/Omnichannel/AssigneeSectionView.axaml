@@ -135,7 +135,7 @@
                                                             <AutomationProperties.Name>
                                                                 <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
                                                                     <Binding Path="DisplayName" />
-                                                                    <Binding Path="RoleLabel" />
+                                                                    <Binding Path="SecondLine" />
                                                                     <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
                                                                         <Binding Path="IsSelected" />
                                                                         <Binding Path="$parent[UserControl].((vm:WorkspaceViewModel)DataContext).L.SelectedState" />
@@ -154,7 +154,7 @@
                                                                                FontWeight="SemiBold"
                                                                                TextTrimming="CharacterEllipsis"
                                                                                Foreground="{DynamicResource Nx.TextPrimary}" />
-                                                                    <TextBlock Text="{Binding RoleLabel}" AutomationProperties.AccessibilityView="Raw"
+                                                                    <TextBlock Text="{Binding SecondLine}" AutomationProperties.AccessibilityView="Raw"
                                                                                Classes="candidate-role"
                                                                                TextTrimming="CharacterEllipsis"
                                                                                Foreground="{DynamicResource Nx.TextMuted}" />

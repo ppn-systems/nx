@@ -121,12 +121,8 @@ public sealed partial class RoomMembersViewModel : ObservableObject
         for (int i = 0; i < members.Count; i++)
         {
             ConversationMemberItem m = members[i];
-            string badge = m.Role switch
-            {
-                RoomMemberRole.Owner => _loc.RoleOwnerLabel,
-                RoomMemberRole.Moderator => _loc.RoleModeratorLabel,
-                RoomMemberRole.Member or _ => string.Empty,
-            };
+            // A plain member has no badge.
+            string badge = m.Role == RoomMemberRole.Member ? string.Empty : MemberSecondLine.RoleWord(m.Role, _loc);
 
             bool isSelf = m.MemberId == _selfMemberId();
             RoomMemberEntryViewModel entry = new(
