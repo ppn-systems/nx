@@ -138,6 +138,7 @@
                    ErrorKey="@_screen.ErrorKey" OnRetry="RetryAsync"
                    IsEmpty="!_screen.IsLoading && _screen.Rows.Count == 0"
                    EmptyText="@(filtered ? L["Audit_Empty_Filtered"] : L["Audit_Empty"])"
+                   Hint="@(filtered ? string.Join(" · ", Chips(query.Filters, today).Select(c => c.Label)) : null)"
                    IsFiltered="filtered" OnClear="() => Go(AuditQuery.Default(today))"
                    ActionText="@(filtered ? null : L["Audit_Empty_Month"].Value)" OnAction="() => PickRange(AuditRange.Month)" />
 

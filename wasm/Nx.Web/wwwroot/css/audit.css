@@ -32,5 +32,5 @@ table.grid tr.audit-day th { height: 36px; padding-block: 0; background: var(--s
 }
 
 @media (pointer: coarse) {
-    .audit-person { padding-block: 10px; margin-block: -10px; }
+    .audit-person { padding-block: 13px; margin-block: -13px; }
 }
