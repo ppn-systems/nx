@@ -143,7 +143,7 @@ else
                     {
                         <th class="cell-fix">
                             <label class="check">
-                                <input type="checkbox" id="availability-select-page" disabled="@(choosable.Count == 0)"
+                                <input @ref="_selectPage" type="checkbox" id="availability-select-page" disabled="@(choosable.Count == 0)"
                                        checked="@(choosable.Count > 0 && choosable.All(r => _screen.IsSelected(r.MemberId)))" @onchange="e => SelectPage(choosable, e)" />
                                 <span class="select-words">@L["Availability_SelectPage"]</span>
                             </label>
@@ -199,7 +199,7 @@ else
                         <td class="actions">
                             @if (choices.Contains(main))
                             {
-                                <button type="button" class="@("btn btn--secondary btn--sm act-set-" + main)" disabled="@_screen.IsBusy" aria-label="@Format("Availability_SetFor_" + main, name)" @onclick="() => SetAsync(row.MemberId, main)">@L["Availability_Set_" + main]</button>
+                                <button @ref="_rowButtons[row.MemberId]" type="button" class="@("btn btn--secondary btn--sm act-set-" + main)" aria-disabled="@(_screen.IsBusy ? "true" : null)" aria-label="@Format("Availability_SetFor_" + main, name)" @onclick="() => SetAsync(row.MemberId, main)">@L["Availability_Set_" + main]</button>
                             }
                             @if (choices.Any(c => c != main))
                             {
@@ -226,7 +226,7 @@ else
     {
         <div id="availability-bulk" class="notice notice--info bulk-bar" role="region" aria-label="@L["Availability_Bulk"]">
             <span class="bulk-bar__count" role="status">@Format("Availability_Bulk_Count", _screen.Selected.Count)</span>
-            <button id="availability-bulk-clear" type="button" class="btn btn--link btn--sm" @onclick="_screen.ClearSelection">@L["Availability_Bulk_Clear"]</button>
+            <button id="availability-bulk-clear" type="button" class="btn btn--link btn--sm" @onclick="ClearSelection">@L["Availability_Bulk_Clear"]</button>
             @foreach (AgentAvailability choice in Enum.GetValues<AgentAvailability>())
             {
                 <button id="@("availability-bulk-" + choice)" type="button" class="btn btn--secondary btn--sm" disabled="@_screen.IsBusy" @onclick="() => SetSelectedAsync(choice)">@L["Availability_Set_" + choice]</button>
@@ -247,6 +247,40 @@ else
 
     private AvailabilityScreen _screen = default!;
     private int _page = 1;
+
+    // An act moves rows and takes the bulk bar away; focus is put back so that the keyboard is not left nowhere.
+    private readonly Dictionary<Guid, ElementReference> _rowButtons = [];
+    private ElementReference _selectPage;
+    private Guid? _focusRow;
+    private bool _focusSelectPage;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_focusRow is { } row && !_screen.IsBusy && _screen.Pending is null)
+        {
+            _focusRow = null;
+            if (_screen.VisibleRows.Any(r => r.MemberId == row) && _rowButtons.TryGetValue(row, out ElementReference button) && button.Context is not null)
+            {
+                await button.FocusAsync();
+            }
+        }
+
+        if (_focusSelectPage && !_screen.IsBusy && _screen.Pending is null)
+        {
+            _focusSelectPage = false;
+            if (_screen.Selected.Count == 0 && _selectPage.Context is not null)
+            {
+                await _selectPage.FocusAsync();
+            }
+        }
+    }
+
+    private void ClearSelection()
+    {
+        _screen.ClearSelection();
+        _focusSelectPage = true;
+    }
 
     // Online, allowed and away are known only when the reading is current and complete.
     private bool Known => !_screen.IsStale && !_screen.IsLoading;
@@ -278,6 +312,7 @@ else
 
     private async Task SetSelectedAsync(AgentAvailability state)
     {
+        _focusSelectPage = true;
         if (await _screen.RequestBulkAsync(state))
         {
             Toasts.Show("Toast_AvailabilitySaved");
@@ -378,6 +413,7 @@ else
 
     private async Task SetAsync(Guid memberId, AgentAvailability state)
     {
+        _focusRow = memberId;
         if (await _screen.RequestChangeAsync(memberId, state))
         {
             Toasts.Show("Toast_AvailabilitySaved");

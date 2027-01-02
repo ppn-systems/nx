@@ -9,7 +9,7 @@
 
 <a class="back-link" href="channels">@L["Routing_Back"]</a>
 <div class="page-header">
-    <h1>@L["Routing_Title"]@if (_accountName is not null) { <span class="muted"> — @_accountName</span> }</h1>
+    <h1 @ref="_heading" tabindex="-1">@L["Routing_Title"]@if (_accountName is not null) { <span class="muted"> — @_accountName</span> }</h1>
 </div>
 
 @if (_invalidId)
@@ -230,7 +230,7 @@ else if (_screen is not null)
                     }
                 </div>
                 <div class="cluster">
-                    <button id="routing-discard" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="_screen.Discard">@L["Routing_Discard"]</button>
+                    <button id="routing-discard" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="Discard">@L["Routing_Discard"]</button>
                     <button id="routing-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Routing_Save"]</button>
                 </div>
             </div>
@@ -285,6 +285,29 @@ else if (_screen is not null)
     private bool _confirmReset;
     private string? _leavingTo;
     private bool _leaving;
+    private ElementReference _heading;
+    private bool _focusHeading;
+
+    // The save bar goes with the change it names: focus goes to the heading, not nowhere.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (_focusHeading && _screen is { IsChanged: false })
+        {
+            _focusHeading = false;
+            // A renderer without a browser (the tests of a page) has no element to focus.
+            if (_heading.Context is not null)
+            {
+                await _heading.FocusAsync();
+            }
+        }
+    }
+
+    private void Discard()
+    {
+        _screen!.Discard();
+        _focusHeading = true;
+    }
 
     private string? _accountName
     {
@@ -374,6 +397,7 @@ else if (_screen is not null)
     {
         if (await _screen!.SaveAsync())
         {
+            _focusHeading = true;
             Toasts.Show("Toast_RoutingSaved");
         }
     }
