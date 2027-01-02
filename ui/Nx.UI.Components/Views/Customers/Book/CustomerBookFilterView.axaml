@@ -2,11 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Workspace;assembly=Nx.UI.ViewModels"
              xmlns:customers="clr-namespace:Nx.UI.ViewModels.Workspace.Customers;assembly=Nx.UI.ViewModels"
-             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              xmlns:converters="clr-namespace:Nx.UI.Components.Converters"
-             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
-             xmlns:rooms="clr-namespace:Nx.UI.Components.Views.Rooms"
+             xmlns:filters="clr-namespace:Nx.UI.Components.Views.Filters"
              xmlns:customerViews="clr-namespace:Nx.UI.Components.Views.Customers.Book"
              x:Class="Nx.UI.Components.Views.Customers.Book.CustomerBookFilterView"
              x:DataType="vm:WorkspaceViewModel">
@@ -93,32 +91,7 @@
                     <ItemsControl x:Name="BookStepChoices" Classes="chips" ItemsSource="{Binding CustomerBook.StepChoices}"
                                   ItemTemplate="{StaticResource BookStepChip}" />
                 </StackPanel>
-                <StackPanel>
-                    <TextBlock Classes="title" Text="{Binding CustomerBook.ChargeTitle}" />
-                    <ItemsControl x:Name="BookChargeChoices" Classes="chips" ItemsSource="{Binding CustomerBook.ChargeChoices}" />
-                    <StackPanel Spacing="4" IsVisible="{Binding CustomerBook.IsPickingColleague}">
-                        <TextBox x:Name="BookColleagueSearch" Text="{Binding CustomerBook.ColleagueQuery, Mode=TwoWay}" FontSize="13"
-                                 MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
-                                 PlaceholderText="{Binding L.AddMembersSearchPlaceholder}"
-                                 AutomationProperties.Name="{Binding L.AddMembersSearchPlaceholder}" />
-                        <ScrollViewer x:Name="BookColleagueScroll" MaxHeight="150"
-                                      behaviors:ScrollEndBehavior.Command="{Binding CustomerBook.Search.LoadMoreCommand}">
-                            <StackPanel>
-                                <ItemsControl x:Name="BookColleagues" ItemsSource="{Binding CustomerBook.Colleagues}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="customers:CustomerBookChoiceViewModel">
-                                            <Button Classes="row" HorizontalAlignment="Stretch" Command="{Binding SelectCommand}"
-                                                    AutomationProperties.Name="{Binding Text}">
-                                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <rooms:MemberSearchStatusView DataContext="{Binding CustomerBook.Search}" />
-                            </StackPanel>
-                        </ScrollViewer>
-                    </StackPanel>
-                </StackPanel>
+                <filters:AssigneeFilterView DataContext="{Binding CustomerBook.Assignee}" />
                 <StackPanel IsVisible="{Binding CustomerBook.HasTagChoices}">
                     <TextBlock Classes="title" Text="{Binding CustomerBook.TagsTitle}" />
                     <ItemsControl x:Name="BookTagChoices" Classes="boxes" ItemsSource="{Binding CustomerBook.TagChoices}" />
@@ -140,15 +113,15 @@
                 </StackPanel>
                 <StackPanel>
                     <TextBlock Classes="title" Text="{Binding CustomerBook.DateTitle}" />
-                    <ItemsControl x:Name="BookDateChoices" Classes="chips" ItemsSource="{Binding CustomerBook.DateChoices}" />
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding CustomerBook.IsRange}">
+                    <ItemsControl x:Name="BookDateChoices" Classes="chips" ItemsSource="{Binding CustomerBook.Dates.Choices}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding CustomerBook.Dates.IsRange}">
                         <CalendarDatePicker x:Name="BookFromDate" HorizontalAlignment="Stretch" MinWidth="0" SelectedDateFormat="Custom"
                                             CustomDateFormatString="dd/MM/yyyy" PlaceholderText="{Binding CustomerBook.FromText}"
-                                            SelectedDate="{Binding CustomerBook.FromDate, Mode=TwoWay}"
+                                            SelectedDate="{Binding CustomerBook.Dates.FromDate, Mode=TwoWay}"
                                             AutomationProperties.Name="{Binding CustomerBook.FromText}" />
                         <CalendarDatePicker x:Name="BookToDate" Grid.Column="1" HorizontalAlignment="Stretch" MinWidth="0" SelectedDateFormat="Custom"
                                             CustomDateFormatString="dd/MM/yyyy" PlaceholderText="{Binding CustomerBook.ToText}"
-                                            SelectedDate="{Binding CustomerBook.ToDate, Mode=TwoWay}"
+                                            SelectedDate="{Binding CustomerBook.Dates.ToDate, Mode=TwoWay}"
                                             AutomationProperties.Name="{Binding CustomerBook.ToText}" />
                     </Grid>
                     <TextBlock x:Name="BookRangeNotice" Text="{Binding CustomerBook.RangeNotice}" IsVisible="{Binding CustomerBook.HasRangeNotice}" AutomationProperties.LiveSetting="Polite"

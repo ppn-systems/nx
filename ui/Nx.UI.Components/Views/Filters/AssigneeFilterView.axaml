@@ -1,0 +1,59 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:filters="clr-namespace:Nx.UI.ViewModels.Workspace.Filters;assembly=Nx.UI.ViewModels"
+             xmlns:conversations="clr-namespace:Nx.UI.ViewModels.Workspace.Conversations.NewChat;assembly=Nx.UI.ViewModels"
+             xmlns:views="clr-namespace:Nx.UI.Components.Views.Filters"
+             xmlns:rooms="clr-namespace:Nx.UI.Components.Views.Rooms"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             x:Class="Nx.UI.Components.Views.Filters.AssigneeFilterView"
+             x:DataType="filters:AssigneeFilterViewModel">
+    <!-- Who is in charge, in the filter panels of the customer inbox and of the book of all customers. The panel that holds
+         it brings the styles of its parts (FilterPanelStyles). -->
+    <StackPanel>
+        <TextBlock Classes="title" Text="{Binding Title}" />
+        <ItemsControl x:Name="AssigneeChoices" ItemsSource="{Binding Choices}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="filters:FilterChoiceViewModel">
+                    <Button Classes="chip" Classes.selected="{Binding IsSelected}" Command="{Binding SelectCommand}">
+                        <AutomationProperties.Name>
+                            <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
+                                <Binding Path="Text" />
+                                <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
+                                    <Binding Path="IsSelected" />
+                                    <Binding Path="$parent[views:AssigneeFilterView].((filters:AssigneeFilterViewModel)DataContext).L.SelectedState" />
+                                </MultiBinding>
+                            </MultiBinding>
+                        </AutomationProperties.Name>
+                        <TextBlock Text="{Binding Text}" MaxWidth="200" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel x:Name="MemberPicker" Spacing="4" IsVisible="{Binding IsPickingMember}">
+            <TextBox x:Name="MemberQuery" Text="{Binding MemberQuery, Mode=TwoWay}" FontSize="13"
+                     MaxLength="{x:Static conversations:MemberSearch.MaxQueryLength}"
+                     PlaceholderText="{Binding SearchHint}" AutomationProperties.Name="{Binding SearchName}" />
+            <ScrollViewer x:Name="MemberScroll" MaxHeight="150" behaviors:ScrollEndBehavior.Command="{Binding Search.LoadMoreCommand}">
+                <StackPanel>
+                    <ItemsControl x:Name="Members" ItemsSource="{Binding Members}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="filters:FilterChoiceViewModel">
+                                <Button Classes="row" HorizontalAlignment="Stretch" Command="{Binding SelectCommand}"
+                                        AutomationProperties.Name="{Binding Text}">
+                                    <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" AutomationProperties.AccessibilityView="Raw" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <rooms:MemberSearchStatusView DataContext="{Binding Search}" />
+                </StackPanel>
+            </ScrollViewer>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

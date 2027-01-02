@@ -74,7 +74,7 @@ public sealed class InboxFilterPictureTests
                     Settle();
                     ViewPictures.Save(window, $"{device}-panel");
 
-                    inbox.ChargeChoices[1].SelectCommand.Execute(null);
+                    inbox.Assignee.Choices[1].SelectCommand.Execute(null);
                     Settle();
                     ViewPictures.Save(window, $"{device}-panel-chosen");
                     InboxFilterPanelView panel = button.Flyout is Flyout flyout
@@ -91,8 +91,8 @@ public sealed class InboxFilterPictureTests
                     Assert.InRange(vm.ConversationList.Conversations.Count, 1, all - 1);
                     ViewPictures.Save(window, $"{device}-filtered");
 
-                    inbox.ChargeChoices[2].SelectCommand.Execute(null);
-                    inbox.DateChoices[1].SelectCommand.Execute(null);
+                    inbox.Assignee.Choices[2].SelectCommand.Execute(null);
+                    inbox.Dates.Choices[1].SelectCommand.Execute(null);
                     Settle();
                     Assert.Empty(vm.ConversationList.Conversations);
                     ViewPictures.Save(window, $"{device}-nothing");
