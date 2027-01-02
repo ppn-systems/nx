@@ -118,6 +118,10 @@ table.book td.cell-empty > span:empty::after { content: "—"; color: var(--text
     /* The customers the board does not show are named under it. */
     .board-other { display: block; margin-top: var(--space-3); }
     .page-header > .board-aside { display: none; }
+    /* The views, the add button and the file menu are one line; the button keeps its name for a screen reader. */
+    #book-add .book-add__text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    /* The pressed step above names the column and counts it. A closed column keeps its head, which says the period. */
+    .board__col:not(.board__col--closed) > .board__title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 
 /* The day chart: one button a day between two guide lines. The bar leaves a gap inside its button, so two days never

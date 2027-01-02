@@ -1381,12 +1381,9 @@ const LAYOUT_PAGES = {
     availability: { tall: 'the caveat and the number of agents ready' },
     announcements: { tall: 'the intro and the running and planned announcements' },
     storage: { tall: 'the use and the limit are figures before the first row' },
-    statistics: { tall: 'the help, the bar and the figures' },
-    'deal-stages': { tall: 'the intro and the head of the pipeline' },
     'unit-members': { tall: 'the way back, the bar and the list of members before the first row' },
     files: { tall: 'the figures of the library and the bar stand before the files' },
     rooms: { tall: 'the intro and the bar' },
-    board: { tall: 'the bar, the steps and the head of a column' },
 };
 
 // With NX_SMOKE_SHOTS only: each page of the check as it was measured, some also dark, and the audit page in the other brand.

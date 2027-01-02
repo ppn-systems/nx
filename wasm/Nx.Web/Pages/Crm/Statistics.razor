@@ -25,11 +25,6 @@
 }
 else
 {
-    <details class="more">
-        <summary>@L["Stats_HowTitle"]</summary>
-        <p class="muted" id="stats-help">@L["Stats_Help"]</p>
-    </details>
-
     <ListToolbar ButtonId="stats-filter" PanelId="stats-filters" ActiveCount="_screen.Period == CarePeriodChoice.Own ? 1 : 0"
                  OnClear="() => _screen.SetPeriodAsync(CarePeriodChoice.Week)">
         <Quick Context="place">
@@ -185,6 +180,12 @@ else
             </Fold>
         </div>
     }
+
+    @* Under the figures, so that they start on the first screen. *@
+    <details class="more">
+        <summary>@L["Stats_HowTitle"]</summary>
+        <p class="muted" id="stats-help">@L["Stats_Help"]</p>
+    </details>
 }
 </ChildContent>
 </FoldGroup>

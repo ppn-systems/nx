@@ -33,7 +33,7 @@
         </span>
         @if (_add.CanAdd)
         {
-            <button id="book-add" type="button" class="btn btn--primary btn--add" @onclick="_add.Open">@L["Book_Add"]</button>
+            <button id="book-add" type="button" class="btn btn--primary btn--add" @onclick="_add.Open"><span class="book-add__text">@L["Book_Add"]</span></button>
         }
         @if (_import.CanImport || CanSave)
         {
