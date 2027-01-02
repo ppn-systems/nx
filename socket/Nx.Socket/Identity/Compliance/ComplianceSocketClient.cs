@@ -36,7 +36,7 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
                 ? new PrivacyNoticeStatusSnapshot(reply.CurrentVersion, reply.AcknowledgedVersion)
                 : null,
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> AcknowledgePrivacyNoticeAsync(int version, CancellationToken ct = default)
@@ -52,7 +52,7 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
             packet => PopulateListAuditLog(packet, filter),
             static reply => new AuditLogPage(reply.Status, CopyAuditEntries(reply.Entries), reply.HasMore, new PagedTotal(reply.Total, reply.TotalIsMore)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
     }
 
     /// <summary>Creates a data-subject request.</summary>
@@ -92,7 +92,7 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
             },
             static reply => (reply.Status, CopyDataSubjectRequests(reply.Items)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <summary>Requests a short-lived export download URL.</summary>
     public Task<(OpStatus Status, DataSubjectExportDownloadSnapshot? Download)> GetDataSubjectExportDownloadAsync(

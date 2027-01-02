@@ -17,6 +17,7 @@ using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Omnichannel.Routing;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
@@ -88,6 +89,12 @@ public sealed class OmnichannelRoutingWebSocketIntegrationTests : IAsyncLifetime
             Markers = new InMemoryConversationMarkerStore(x, x),
             GroupParticipants = new InMemoryGroupParticipantStore(x),
             PollActions = new InMemoryChannelPollActionStore(x),
+            FriendRequests = new InMemoryChannelFriendRequestStore(),
+            FriendInvites = Substitute.For<IChannelFriendInviteStore>(),
+            CareReports = Substitute.For<ICareReportStore>(),
+            CustomerList = new InMemoryCustomerListStore(),
+            CustomerBook = new InMemoryCustomerBookStore(),
+            InboxFilters = new InMemoryInboxFilterStore(),
         };
     private InMemoryRoutingStore? _routingStore;
 

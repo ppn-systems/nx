@@ -29,7 +29,7 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             static _ => { },
             static reply => new ListAgentAvailabilityOutcome(reply.Status, CopyAgentAvailability(reply.Agents)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> SetAgentAvailabilityAsync(Guid memberId, AgentAvailability availability, CancellationToken ct = default)
@@ -76,7 +76,7 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             req => PopulateChannelAccountId(req, channelAccountId),
             static reply => new GetRoutingSettingsOutcome(reply.Status, CopyRoutingSettings(reply.Settings)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoutingSettingsAsync(

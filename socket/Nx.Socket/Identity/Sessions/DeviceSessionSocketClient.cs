@@ -245,7 +245,7 @@ internal sealed class DeviceSessionSocketClient : IDeviceSessionSocketClient
             packet => packet.TargetMemberId = memberId,
             static reply => (reply.Status, CopyDeviceSessions(reply.Sessions)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     internal static DeviceSessionSnapshot[] CopyDeviceSessions(DeviceSessionWire[]? wires)
         => wires is null

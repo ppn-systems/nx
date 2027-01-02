@@ -90,7 +90,7 @@ internal sealed class PollSocketClient : IPollSocketClient
             },
             static reply => (reply.Status, [.. reply.MessageIds.Zip(reply.Polls, static (id, poll) => (id, ChatMessageMapper.CopyPoll(poll)))]),
             ct,
-            RequestRetryMode.Idempotent).ConfigureAwait(false);
+            RequestRetryMode.PureRead).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -115,7 +115,7 @@ internal sealed class PollSocketClient : IPollSocketClient
                 [.. reply.Voters.Select(static voter => new ChatPollVoterSnapshot(voter.MemberId, voter.DisplayName ?? string.Empty, voter.Erased))],
                 reply.HasMore),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public IDisposable SubscribePollChanged(Action<ChatPollPush> callback)

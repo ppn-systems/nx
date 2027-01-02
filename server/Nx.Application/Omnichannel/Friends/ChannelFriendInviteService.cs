@@ -13,7 +13,6 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
-using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -250,7 +249,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
             context.MemberId,
             action,
             now,
-            detailJson: AuditDetail.FriendInvite(channelAccountId, conversationId, messageId, requestId),
+            detailJson: ChannelAuditDetail.FriendInvite(channelAccountId, conversationId, messageId, requestId),
             targetKind: AuditTargetKind.ChannelAccount,
             targetId: channelAccountId);
 
@@ -277,7 +276,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
                     context.MemberId,
                     AuditAction.FriendAttemptRefused,
                     now,
-                    detailJson: AuditDetail.FriendAttemptRefused(channelAccountId, (int)refusal),
+                    detailJson: ChannelAuditDetail.FriendAttemptRefused(channelAccountId, (int)refusal),
                     targetKind: AuditTargetKind.ChannelAccount,
                     targetId: channelAccountId),
                 ct)

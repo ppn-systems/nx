@@ -10,7 +10,6 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Access;
-using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Storage;
@@ -106,7 +105,7 @@ public sealed class FileLibraryService : IFileLibraryService
                 {
                     int shown = Math.Min(found.Count, limit);
                     int direct = found.Take(shown).Count(static r => r.Place == LibraryPlace.Direct);
-                    return Audit(context, AuditAction.FileListViewed, AuditDetail.FileList(filter, shown, direct), now);
+                    return Audit(context, AuditAction.FileListViewed, FileAuditDetail.FileList(filter, shown, direct), now);
                 },
                 ct)
             .ConfigureAwait(false);
@@ -291,7 +290,7 @@ public sealed class FileLibraryService : IFileLibraryService
                 rows.Add(Audit(
                     context,
                     AuditAction.FileLinksGiven,
-                    AuditDetail.FileLinks([.. sender.Select(static s => s.ObjectId.Value)]),
+                    FileAuditDetail.FileLinks([.. sender.Select(static s => s.ObjectId.Value)]),
                     now,
                     Member(sender.Key)));
             }
@@ -300,18 +299,18 @@ public sealed class FileLibraryService : IFileLibraryService
         {
             AuditAction action = intent == LibraryLinkIntent.Open ? AuditAction.FileOpened : AuditAction.FileDownloaded;
             rows.AddRange(given.Select(s => Audit(
-                context, action, AuditDetail.LibraryFile(s.ObjectId.Value, s.MessageId, s.PlaceId), now, Member(s.SenderId))));
+                context, action, FileAuditDetail.LibraryFile(s.ObjectId.Value, s.MessageId, s.PlaceId), now, Member(s.SenderId))));
         }
 
         if (refused.Count > 0)
         {
             rows.Add(Audit(
-                context, AuditAction.FileLinksGiven, AuditDetail.FileRefused([.. refused.Select(static s => s.ObjectId.Value)]), now));
+                context, AuditAction.FileLinksGiven, FileAuditDetail.FileRefused([.. refused.Select(static s => s.ObjectId.Value)]), now));
         }
 
         if (limitReached)
         {
-            rows.Add(Audit(context, AuditAction.FileLinksGiven, AuditDetail.FileLimitReached(HourLimit), now));
+            rows.Add(Audit(context, AuditAction.FileLinksGiven, FileAuditDetail.FileLimitReached(HourLimit), now));
         }
 
         return rows;
