@@ -242,12 +242,12 @@ public sealed partial class SocketWorkspaceSession
 
     /// <inheritdoc />
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => _roomManagement.DownloadObjectBytesAsync(objectId, ct);
+        => _objectTransfer.DownloadBytesAsync(objectId, ct);
 
     /// <inheritdoc />
-    public bool IsObjectCachedLocally(Guid objectId) => _roomManagement.IsObjectCachedLocally(objectId);
+    public bool IsObjectCachedLocally(Guid objectId) => _objectTransfer.IsCached(objectId);
 
     /// <inheritdoc />
     public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => _roomManagement.TryReadCachedObjectBytesAsync(objectId, ct);
+        => _objectTransfer.TryReadCachedAsync(objectId, ct);
 }

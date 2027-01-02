@@ -21,8 +21,8 @@ using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Rooms;
 
-/// <summary>Room members, preferences and board over the socket.</summary>
-internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession, IRoomBoardWorkspaceSession, IObjectStorageWorkspaceSession
+/// <summary>Room members, profile, policies, deletion, preferences, clearing of history, mutual groups and the board over the socket.</summary>
+internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession, IRoomBoardWorkspaceSession
 {
     private readonly IRoomSocketClient _rooms;
     private readonly WorkspaceObjectTransferService _objectTransfer;
@@ -241,14 +241,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 
     public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
         => RefusableAsync(() => _rooms.DeleteRoomBoardItemAsync(roomId, itemId, ct));
-
-    public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => _objectTransfer.DownloadBytesAsync(objectId, ct);
-
-    public bool IsObjectCachedLocally(Guid objectId) => _objectTransfer.IsCached(objectId);
-
-    public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => _objectTransfer.TryReadCachedAsync(objectId, ct);
 
     // A blank author is what an erasure leaves. Every opening of the board reads it again, in the language of then.
     private RoomBoardEntryItem MapBoardItem(RoomBoardItemSnapshot snapshot)
