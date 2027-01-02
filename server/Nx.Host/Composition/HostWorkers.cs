@@ -25,6 +25,7 @@ using Nx.Host.Omnichannel;
 using Nx.Host.Reminders;
 using Nx.Host.Retention;
 using Nx.Host.Sessions;
+using Nx.Host.Storage;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Retention;
@@ -138,15 +139,16 @@ internal sealed class HostWorkers : IDisposable
         Task actionExpiryTask = actionExpiryWorker.RunAsync(ct);
         Task? storageSweepTask = storage.Inspector is null or UnavailableStoredObjectClient
             ? null
-            : new StoragePendingObjectSweeper(
-                stores.StorageObjectDeletions,
-                stores.OrganizationDirectory,
-                storage.Inspector,
-                TimeProvider.System,
-                TimeSpan.FromMinutes(10),
-                StorageDomainPolicy.PendingUploadRetention,
-                100,
-                loggerFactory.CreateLogger<StoragePendingObjectSweeper>()).RunAsync(ct);
+            : new StoragePendingSweepWorker(
+                new StoragePendingObjectSweeper(
+                    stores.StorageObjectDeletions,
+                    stores.OrganizationDirectory,
+                    storage.Inspector,
+                    TimeProvider.System,
+                    StorageDomainPolicy.PendingUploadRetention,
+                    100,
+                    loggerFactory.CreateLogger<StoragePendingObjectSweeper>()),
+                TimeProvider.System).RunAsync(ct);
         Task? retentionTask = !options.Retention.Enabled
             ? null
             : new RetentionPurgeWorker(

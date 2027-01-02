@@ -17,7 +17,7 @@ using Nx.Domain.Storage;
 namespace Nx.Application.Storage;
 
 /// <summary>
-/// Periodically removes abandoned pending uploads: for each organization it removes the
+/// One pass that removes abandoned pending uploads: for each organization it removes the
 /// pending row first (guarded by status and age) and only then the stored object, so a committed row never loses its object.
 /// </summary>
 public sealed class StoragePendingObjectSweeper
@@ -26,7 +26,6 @@ public sealed class StoragePendingObjectSweeper
     private readonly IOrganizationDirectory _organizations;
     private readonly IStoredObjectClient _inspector;
     private readonly TimeProvider _time;
-    private readonly TimeSpan _interval;
     private readonly TimeSpan _retention;
     private readonly int _batchSize;
     private readonly ILogger _logger;
@@ -37,7 +36,6 @@ public sealed class StoragePendingObjectSweeper
         IOrganizationDirectory organizations,
         IStoredObjectClient inspector,
         TimeProvider time,
-        TimeSpan interval,
         TimeSpan retention,
         int batchSize,
         ILogger logger)
@@ -47,7 +45,6 @@ public sealed class StoragePendingObjectSweeper
         ArgumentNullException.ThrowIfNull(inspector);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(logger);
-        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(retention, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(batchSize);
 
@@ -55,60 +52,41 @@ public sealed class StoragePendingObjectSweeper
         _organizations = organizations;
         _inspector = inspector;
         _time = time;
-        _interval = interval;
         _retention = retention;
         _batchSize = batchSize;
         _logger = logger;
     }
 
-    /// <summary>Runs until <paramref name="ct"/> is cancelled.</summary>
+    /// <summary>
+    /// Runs one sweep pass over every organization. A pass that fails is logged and left for the next one; only a
+    /// cancellation is thrown.
+    /// </summary>
     [SuppressMessage(
         "Design",
         "CA1031:Do not catch general exception types",
-        Justification = "A failing sweep must not stop the periodic loop.")]
-    public async Task RunAsync(CancellationToken ct)
+        Justification = "A failing sweep must not stop the periodic loop, and one organization failing must not block the others.")]
+    public async Task SweepAsync(CancellationToken ct)
     {
         try
         {
-            using PeriodicTimer timer = new(_interval, _time);
-            while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
+            IReadOnlyList<OrganizationId> organizations = await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
+            DateTimeOffset cutoff = _time.GetUtcNow() - _retention;
+            for (int i = 0; i < organizations.Count; i++)
             {
+                ct.ThrowIfCancellationRequested();
                 try
                 {
-                    await this.SweepAsync(ct).ConfigureAwait(false);
+                    await this.SweepOrganizationAsync(organizations[i], cutoff, ct).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
                 {
-                    _logger.StoragePendingSweepFailed(ex, "pass");
+                    _logger.StoragePendingSweepFailed(ex, "organization");
                 }
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
-            // Shutdown requested.
-        }
-    }
-
-    /// <summary>Runs one sweep pass over every organization.</summary>
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "One organization failing must not block the others.")]
-    public async Task SweepAsync(CancellationToken ct)
-    {
-        IReadOnlyList<OrganizationId> organizations = await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false);
-        DateTimeOffset cutoff = _time.GetUtcNow() - _retention;
-        for (int i = 0; i < organizations.Count; i++)
-        {
-            ct.ThrowIfCancellationRequested();
-            try
-            {
-                await this.SweepOrganizationAsync(organizations[i], cutoff, ct).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-            {
-                _logger.StoragePendingSweepFailed(ex, "organization");
-            }
+            _logger.StoragePendingSweepFailed(ex, "pass");
         }
     }
 
