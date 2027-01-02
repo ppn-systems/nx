@@ -17,13 +17,14 @@ using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Messages.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Composer;
 
 /// <summary>Uploads one file and sends it as a chat message, or as an omnichannel reply when the room is a customer conversation.</summary>
-internal sealed class AttachmentSessionService
+internal sealed class AttachmentSessionService : IAttachmentWorkspaceSession
 {
     private readonly IChatMessageSocketClient _messages;
     private readonly IChannelMessageSocketClient _channelMessages;
@@ -58,7 +59,7 @@ internal sealed class AttachmentSessionService
         _time = time;
     }
 
-    public async Task<ChatMessageItem> SendAsync(
+    public Task<ChatMessageItem> SendAttachmentMessageAsync(
         Guid roomId,
         Guid clientMessageId,
         PickedMediaFile file,
@@ -66,8 +67,30 @@ internal sealed class AttachmentSessionService
         QuoteReplyPreview? quoteReply,
         IReadOnlyList<Guid> mentionIds,
         bool mentionAll,
-        CancellationToken ct,
-        bool repeat = false)
+        CancellationToken ct = default)
+        => this.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, repeat: false, ct);
+
+    public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string captionBody,
+        QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
+        CancellationToken ct = default)
+        => this.SendAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, repeat: true, ct);
+
+    private async Task<ChatMessageItem> SendAsync(
+        Guid roomId,
+        Guid clientMessageId,
+        PickedMediaFile file,
+        string captionBody,
+        QuoteReplyPreview? quoteReply,
+        IReadOnlyList<Guid> mentionIds,
+        bool mentionAll,
+        bool repeat,
+        CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(mentionIds);
@@ -117,12 +140,12 @@ internal sealed class AttachmentSessionService
         return built;
     }
 
-    public async Task<ChatMessageItem> ForwardAsync(
+    public async Task<ChatMessageItem> ForwardAttachmentMessageAsync(
         Guid roomId,
         Guid clientMessageId,
         ChatAttachmentPreview attachment,
         string captionBody,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(attachment);
         string body = string.IsNullOrWhiteSpace(captionBody) ? attachment.FileName : captionBody.Trim();

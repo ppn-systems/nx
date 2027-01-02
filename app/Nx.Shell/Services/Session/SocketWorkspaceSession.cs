@@ -48,6 +48,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly ContactSessionService _contacts;
     private readonly ProfileSessionService _profile;
     private readonly RoomManagementSessionService _roomManagement;
+    private readonly AttachmentSessionService _attachments;
+    private readonly MessageSearchSessionService _search;
     private readonly CustomerStoreGate _store;
     private readonly List<IDisposable> _subscriptions = [];
     private readonly RoomListPushService _roomList;
@@ -99,7 +101,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
-        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, socket.ChannelMessages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
+        _attachments = new AttachmentSessionService(socket.Messages, socket.ChannelMessages, _objectTransfer, _channelRoomStore, _store, this, _time);
+        _search = new MessageSearchSessionService(socket.Messages, _loc, this);
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket.ChannelMessages, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket.Messages, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
@@ -123,7 +127,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
-        _messageActions = new MessageActionSessionService(socket.Messages);
+        _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
         _inbox = new InboxSessionService(
             socket.Conversations, this, () => this.IsCustomerAccessWithheld,
             _memberDirectory.ResolveNamesAsync, _channelAccounts.IsSendUnavailable, _loc);

@@ -8,7 +8,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.ViewModels.Workspace.State;
 
 namespace Nx.UI.ViewModels.Workspace;

@@ -13,7 +13,6 @@ using Nx.Contracts.Storage;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Rooms.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 
@@ -162,27 +161,19 @@ public sealed partial class SocketWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => _roomManagement.HideMessageForMeAsync(roomId, messageId, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
-        => _roomManagement.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
-
-    /// <inheritdoc />
     public async Task<MessageSearchPage> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
     {
-        MessageSearchPage page = await _roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct).ConfigureAwait(false);
+        MessageSearchPage page = await _search.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct).ConfigureAwait(false);
         return page with { Messages = await this.NamedAsync(Task.FromResult(page.Messages), ct, waitBriefly: true).ConfigureAwait(false) };
     }
 
     /// <inheritdoc />
     public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
-        => await this.TakeHistoryAsync(roomId, await _roomManagement.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        => await this.TakeHistoryAsync(roomId, await _search.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
 
     /// <inheritdoc />
     public async Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
-        => await this.TakeHistoryAsync(roomId, await _roomManagement.LoadRoomHistoryAroundAsync(roomId, messageId, limit, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        => await this.TakeHistoryAsync(roomId, await _search.LoadRoomHistoryAroundAsync(roomId, messageId, limit, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
 
     private async Task<RoomHistoryPage> TakeHistoryAsync(Guid roomId, RoomHistoryPage page, CancellationToken ct)
     {
@@ -226,7 +217,7 @@ public sealed partial class SocketWorkspaceSession
         IReadOnlyList<Guid> mentionIds,
         bool mentionAll,
         CancellationToken ct = default)
-        => _roomManagement.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
+        => _attachments.SendAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
     public Task<ChatMessageItem> RepeatAttachmentMessageAsync(
@@ -238,7 +229,7 @@ public sealed partial class SocketWorkspaceSession
         IReadOnlyList<Guid> mentionIds,
         bool mentionAll,
         CancellationToken ct = default)
-        => _roomManagement.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
+        => _attachments.RepeatAttachmentMessageAsync(roomId, clientMessageId, file, captionBody, quoteReply, mentionIds, mentionAll, ct);
 
     /// <inheritdoc />
     public Task<ChatMessageItem> ForwardAttachmentMessageAsync(
@@ -247,16 +238,16 @@ public sealed partial class SocketWorkspaceSession
         ChatAttachmentPreview attachment,
         string captionBody,
         CancellationToken ct = default)
-        => _roomManagement.ForwardAttachmentMessageAsync(roomId, clientMessageId, attachment, captionBody, ct);
+        => _attachments.ForwardAttachmentMessageAsync(roomId, clientMessageId, attachment, captionBody, ct);
 
     /// <inheritdoc />
     public Task<byte[]?> DownloadObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => _roomManagement.DownloadObjectBytesAsync(objectId, ct);
+        => _objectTransfer.DownloadBytesAsync(objectId, ct);
 
     /// <inheritdoc />
-    public bool IsObjectCachedLocally(Guid objectId) => _roomManagement.IsObjectCachedLocally(objectId);
+    public bool IsObjectCachedLocally(Guid objectId) => _objectTransfer.IsCached(objectId);
 
     /// <inheritdoc />
     public Task<byte[]?> TryReadCachedObjectBytesAsync(Guid objectId, CancellationToken ct = default)
-        => _roomManagement.TryReadCachedObjectBytesAsync(objectId, ct);
+        => _objectTransfer.TryReadCachedAsync(objectId, ct);
 }

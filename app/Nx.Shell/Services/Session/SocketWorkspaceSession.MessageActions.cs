@@ -23,6 +23,14 @@ public sealed partial class SocketWorkspaceSession
         => _messageActions.RecallMessageAsync(roomId, messageId, ct);
 
     /// <inheritdoc />
+    public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
+        => _messageActions.HideMessageForMeAsync(roomId, messageId, ct);
+
+    /// <inheritdoc />
+    public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
+        => _messageActions.SetMessagePinnedAsync(roomId, messageId, isPinned, ct);
+
+    /// <inheritdoc />
     public Task<ChannelRecallResult> RecallChannelMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
         => _channelRecall.RecallAsync(roomId, messageId, ct);
 }

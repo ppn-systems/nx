@@ -5,15 +5,13 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
-using Nx.Shell.Services.Rooms;
-using Nx.Shell.Services.Storage;
+using Nx.Shell.Services.Timeline;
 using Nx.Socket.Connection.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
@@ -125,9 +123,7 @@ public sealed class HideMessageForMeTests
         _ = socket.Messages.HideMessageForMeAsync(room, denied, Arg.Any<CancellationToken>()).Returns(OpStatus.NotFound);
         LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await store.UpsertMessagesAsync(room, [new StoredMessage(Message(room, ok, 1), 1), new StoredMessage(Message(room, denied, 2), 2)]).ConfigureAwait(true);
-        using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        RoomManagementSessionService service = new(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store, static (_, _) => { });
+        MessageActionSessionService service = new(socket.Messages, new ChannelRoomStore(store), store);
 
         Assert.Equal(OpStatus.NotFound, await service.HideMessageForMeAsync(room, denied).ConfigureAwait(true));
         Assert.Equal(2, (await store.LoadMessagesAsync(room, 50).ConfigureAwait(true)).Count);
@@ -144,9 +140,7 @@ public sealed class HideMessageForMeTests
         LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         ChannelRoomStore channels = new(store);
         _ = channels.Restore(new ConversationRoomItem { RoomId = room, Section = WorkspaceSection.Omnichannel, Kind = ConversationKind.Direct, Title = "Zalo" });
-        using HttpClient http = new(new FakeSidecarHandler());
-        using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        RoomManagementSessionService service = new(socket.Rooms, socket.Messages, socket.ChannelMessages, transfer, new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), channels, store, static (_, _) => { });
+        MessageActionSessionService service = new(socket.Messages, channels, store);
 
         Assert.Equal(OpStatus.Ok, await service.HideMessageForMeAsync(room, Guid.NewGuid()).ConfigureAwait(true));
 

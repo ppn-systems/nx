@@ -151,8 +151,8 @@ public sealed class UnwritableMediaCacheTests
         LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
         AttachmentSessionService attachments = new(socket.Messages, socket.ChannelMessages, transfer, new ChannelRoomStore(store), store, new FakeWorkspaceSessionState(), TimeProvider.System);
 
-        ChatMessageItem sent = await attachments.SendAsync(
-            room, Guid.CreateVersion7(), new PickedMediaFile { FileName = "a.txt", ContentType = "text/plain", Data = s_file }, string.Empty, null, [], false, default).ConfigureAwait(true);
+        ChatMessageItem sent = await attachments.SendAttachmentMessageAsync(
+            room, Guid.CreateVersion7(), new PickedMediaFile { FileName = "a.txt", ContentType = "text/plain", Data = s_file }, string.Empty, null, [], false).ConfigureAwait(true);
         byte[]? downloaded = await transfer.DownloadBytesAsync(objectId).ConfigureAwait(true);
 
         Assert.Equal(MessageDeliveryState.Sent, sent.DeliveryState);
