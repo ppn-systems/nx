@@ -87,7 +87,10 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
     [ObservableProperty]
     public partial int ColorIndex { get; set; }
 
-    /// <summary>Raised with what to say when a save failed although the dialog that asked for it had been closed.</summary>
+    /// <summary>
+    /// Raised with what to say when a save failed although the dialog that asked for it had been closed; an empty
+    /// sentence takes back what was said before.
+    /// </summary>
     internal event Action<string>? Late;
 
     /// <summary>True after the picture or the profile was not saved.</summary>
@@ -125,6 +128,7 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
         this.Initials = initials;
         this.ColorIndex = colorIndex;
         this.SaveFailed = false;
+        this.Late?.Invoke(string.Empty);
         _dialog++;
         this.IsOpen = true;
     }
@@ -240,11 +244,7 @@ public sealed partial class EditRoomProfileDialogViewModel : ObservableObject
 
         if (opened != _dialog)
         {
-            if (status != OpStatus.Ok)
-            {
-                this.Late?.Invoke(_loc.SaveFailedNotice);
-            }
-
+            this.Late?.Invoke(status == OpStatus.Ok ? string.Empty : _loc.SaveFailedNotice);
             return;
         }
 

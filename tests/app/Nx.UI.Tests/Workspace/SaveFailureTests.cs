@@ -464,6 +464,69 @@ public sealed class SaveFailureTests
         }
     }
 
+    [Theory]
+    [InlineData(LateFailureBannerHeadlessTests.Dialog.GroupUnanswered)]
+    [InlineData(LateFailureBannerHeadlessTests.Dialog.GroupProfile)]
+    [InlineData(LateFailureBannerHeadlessTests.Dialog.DisappearingTimer)]
+    public async Task ALateFailure_StaysThroughOtherNotices_UntilItsDialogOpensAgain(LateFailureBannerHeadlessTests.Dialog dialog)
+    {
+        IWorkspaceSession session = LateFailureSession.Create(s_roomId);
+        _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
+            new ContactsSnapshot { Friends = [new FriendContactItem { MemberId = s_self, DisplayName = "Anna", Email = "a@example.test" }] }));
+        _ = session.OpenDirectConversationAsync(default).ReturnsForAnyArgs(Task.FromResult<ConversationRoomItem?>(null));
+        WorkspaceViewModel vm = await OpenWorkspaceAsync(session).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            await vm.Contacts.RefreshAsync().ConfigureAwait(true);
+            await LateFailureSession.FailLateAsync(session, vm, dialog).ConfigureAwait(true);
+            string kept = vm.ActionBanner.Text;
+
+            // An action of the banner's own empties what it said of the one before, and then says its failure.
+            await vm.Contacts.Friends.FriendGroups.Single().Items.Single().OpenChatCommand.ExecuteAsync(null).ConfigureAwait(true);
+            Assert.Equal(vm.L.ActionFailedNotice + "\n" + kept, vm.ActionBanner.Text);
+
+            await LateFailureSession.OpenAsync(vm, dialog).ConfigureAwait(true);
+            Assert.Equal(vm.L.ActionFailedNotice, vm.ActionBanner.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(LateFailureBannerHeadlessTests.Dialog.GroupProfile)]
+    [InlineData(LateFailureBannerHeadlessTests.Dialog.DisappearingTimer)]
+    public async Task ALaterSaveThatSucceedsAfterItsDialogClosed_TakesTheFailureBack(LateFailureBannerHeadlessTests.Dialog dialog)
+    {
+        IWorkspaceSession session = LateFailureSession.Create(s_roomId);
+        WorkspaceViewModel vm = await OpenWorkspaceAsync(session).ConfigureAwait(true);
+        await using (vm.ConfigureAwait(true))
+        {
+            TaskCompletionSource<OpStatus> first = new();
+            TaskCompletionSource<OpStatus> second = new();
+            if (dialog == LateFailureBannerHeadlessTests.Dialog.GroupProfile)
+            {
+                _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                    .Returns(first.Task, second.Task);
+            }
+            else
+            {
+                _ = session.UpdateRoomManagementAsync(default, default, default, default, default, default)
+                    .ReturnsForAnyArgs(first.Task, second.Task);
+            }
+
+            // Both saves are on their way before either answer; the first fails, the second succeeds.
+            await LateFailureSession.OpenAsync(vm, dialog).ConfigureAwait(true);
+            Task failing = LateFailureSession.SaveAndClose(vm, dialog);
+            await LateFailureSession.OpenAsync(vm, dialog).ConfigureAwait(true);
+            first.SetResult(OpStatus.Forbidden);
+            await failing.ConfigureAwait(true);
+            Assert.Equal(vm.L.SaveFailedNotice, vm.ActionBanner.Text);
+
+            Task succeeding = LateFailureSession.SaveAndClose(vm, dialog);
+            second.SetResult(OpStatus.Ok);
+            await succeeding.ConfigureAwait(true);
+            Assert.Equal(string.Empty, vm.ActionBanner.Text);
+        }
+    }
+
     private static async Task<WorkspaceViewModel> OpenWorkspaceAsync(IWorkspaceSession session)
     {
         WorkspaceViewModel vm = new(session, new FakeSynchronousUIDispatcher(), new LocalizationService(), new FakeFilePickerService(), new FakeTimeProvider(), static () => { });

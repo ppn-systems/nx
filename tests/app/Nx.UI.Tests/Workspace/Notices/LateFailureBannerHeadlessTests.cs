@@ -60,13 +60,18 @@ public sealed class LateFailureBannerHeadlessTests
         });
 
     [Fact]
-    public Task OfTwoFailures_TheLaterOneIsRead_AndTheKeyboardClosesIt()
+    public Task OfTwoFailures_BothAreRead_AndTheKeyboardClosesThem()
         => RunAsync(async scene =>
         {
             await scene.FailLateAsync(Dialog.GroupUnanswered).ConfigureAwait(true);
             ViewPictures.Save(scene.Window, "late-failure-banner-desktop");
             await scene.FailLateAsync(Dialog.DisappearingTimer).ConfigureAwait(true);
-            Assert.Equal([("ActionNotDoneBanner", NotSaved)], scene.Shown());
+            Assert.Equal([("ActionNotDoneBanner", GroupMayExist + "\n" + NotSaved)], scene.Shown());
+            ViewPictures.Save(scene.Window, "late-failure-banner-two");
+
+            // The same sentence from a second dialog is not said twice.
+            await scene.FailLateAsync(Dialog.GroupProfile).ConfigureAwait(true);
+            Assert.Equal([("ActionNotDoneBanner", GroupMayExist + "\n" + NotSaved)], scene.Shown());
 
             Button close = scene.CloseButton("ActionNotDoneBanner");
             Assert.Equal(scene.Shell.L.CloseButton, AutomationProperties.GetName(close));

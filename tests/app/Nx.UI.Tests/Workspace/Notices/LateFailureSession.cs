@@ -38,55 +38,80 @@ internal static class LateFailureSession
         return session;
     }
 
-    /// <summary>Saves in a dialog of <paramref name="workspace"/>, closes it, and only then lets the server fail.</summary>
-    public static async Task FailLateAsync(IWorkspaceSession session, WorkspaceViewModel workspace, LateFailureBannerHeadlessTests.Dialog dialog)
+    /// <summary>Opens the dialog, filled in so that a save of it goes out.</summary>
+    public static async Task OpenAsync(WorkspaceViewModel workspace, LateFailureBannerHeadlessTests.Dialog dialog)
     {
         switch (dialog)
         {
             case LateFailureBannerHeadlessTests.Dialog.GroupRefused:
             case LateFailureBannerHeadlessTests.Dialog.GroupUnanswered:
-                TaskCompletionSource<ConversationRoomItem?> created = new();
-                _ = session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
-                    .Returns(created.Task);
                 await workspace.CreateGroupDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
                 workspace.CreateGroupDialog.Name = "Nhóm mẫu";
-                Task confirm = workspace.CreateGroupDialog.ConfirmCommand.ExecuteAsync(null);
-                workspace.CreateGroupDialog.CloseCommand.Execute(null);
-                if (dialog == LateFailureBannerHeadlessTests.Dialog.GroupUnanswered)
-                {
-                    created.SetException(new TimeoutException());
-                }
-                else
-                {
-                    created.SetResult(null);
-                }
-
-                await confirm.ConfigureAwait(true);
                 break;
 
             case LateFailureBannerHeadlessTests.Dialog.GroupProfile:
-                TaskCompletionSource<OpStatus> saved = new();
-                _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                    .Returns(saved.Task);
                 workspace.Room.EditRoomProfileDialog.Open(((IActiveRoomContext)workspace.Room).ActiveRoom!, null, "T", 0);
-                Task save = workspace.Room.EditRoomProfileDialog.SaveCommand.ExecuteAsync(null);
-                workspace.Room.EditRoomProfileDialog.CloseCommand.Execute(null);
-                saved.SetResult(OpStatus.Forbidden);
-                await save.ConfigureAwait(true);
                 break;
 
             case LateFailureBannerHeadlessTests.Dialog.DisappearingTimer:
             default:
-                TaskCompletionSource<OpStatus> stored = new();
-                _ = session.UpdateRoomManagementAsync(default, default, default, default, default, default)
-                    .ReturnsForAnyArgs(stored.Task);
                 workspace.Room.RoomActions.Disappearing.OpenCommand.Execute(null);
                 workspace.Room.RoomActions.Disappearing.SelectCommand.Execute(86400);
-                Task commit = workspace.Room.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null);
-                workspace.Room.RoomActions.Disappearing.CloseCommand.Execute(null);
-                stored.SetResult(OpStatus.Forbidden);
-                await commit.ConfigureAwait(true);
                 break;
         }
+    }
+
+    /// <summary>Saves what the open dialog holds and closes it; the task ends when the server has answered.</summary>
+    public static Task SaveAndClose(WorkspaceViewModel workspace, LateFailureBannerHeadlessTests.Dialog dialog)
+    {
+        Task save;
+        switch (dialog)
+        {
+            case LateFailureBannerHeadlessTests.Dialog.GroupRefused:
+            case LateFailureBannerHeadlessTests.Dialog.GroupUnanswered:
+                save = workspace.CreateGroupDialog.ConfirmCommand.ExecuteAsync(null);
+                workspace.CreateGroupDialog.CloseCommand.Execute(null);
+                break;
+
+            case LateFailureBannerHeadlessTests.Dialog.GroupProfile:
+                save = workspace.Room.EditRoomProfileDialog.SaveCommand.ExecuteAsync(null);
+                workspace.Room.EditRoomProfileDialog.CloseCommand.Execute(null);
+                break;
+
+            case LateFailureBannerHeadlessTests.Dialog.DisappearingTimer:
+            default:
+                save = workspace.Room.RoomActions.Disappearing.ConfirmCommand.ExecuteAsync(null);
+                workspace.Room.RoomActions.Disappearing.CloseCommand.Execute(null);
+                break;
+        }
+
+        return save;
+    }
+
+    /// <summary>Saves in a dialog of <paramref name="workspace"/>, closes it, and only then lets the server fail.</summary>
+    public static async Task FailLateAsync(IWorkspaceSession session, WorkspaceViewModel workspace, LateFailureBannerHeadlessTests.Dialog dialog)
+    {
+        TaskCompletionSource<ConversationRoomItem?> created = new();
+        TaskCompletionSource<OpStatus> stored = new();
+        _ = session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
+            .Returns(created.Task);
+        _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(stored.Task);
+        _ = session.UpdateRoomManagementAsync(default, default, default, default, default, default)
+            .ReturnsForAnyArgs(stored.Task);
+
+        await OpenAsync(workspace, dialog).ConfigureAwait(true);
+        Task save = SaveAndClose(workspace, dialog);
+        if (dialog == LateFailureBannerHeadlessTests.Dialog.GroupUnanswered)
+        {
+            created.SetException(new TimeoutException());
+        }
+        else
+        {
+            created.SetResult(null);
+            stored.SetResult(OpStatus.Forbidden);
+        }
+
+        await save.ConfigureAwait(true);
     }
 }

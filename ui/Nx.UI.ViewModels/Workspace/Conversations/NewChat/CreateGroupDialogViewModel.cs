@@ -94,7 +94,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
 
     /// <summary>
     /// Raised with what to say when the group was not created and the dialog that asked for it was closed before that
-    /// was known.
+    /// was known; an empty sentence takes back what was said before.
     /// </summary>
     internal event Action<string>? Late;
 
@@ -164,6 +164,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         this.MemberSearchQuery = string.Empty;
         this.SaveFailed = false;
         this.MayAlreadyExist = false;
+        this.Late?.Invoke(string.Empty);
         this.IsAvatarNotSetNoticeVisible = false;
         int dialog = ++_dialog;
         this.IsOpen = true;
@@ -306,6 +307,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
 
         this.SaveFailed = false;
         this.MayAlreadyExist = false;
+        this.Late?.Invoke(string.Empty);
         int dialog = _dialog;
         PickedMediaFile? avatar = _avatarFile;
         ConversationRoomItem? created;
