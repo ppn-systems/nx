@@ -294,7 +294,6 @@
   <data name="Nav_Audit" xml:space="preserve"><value>Nhật ký hoạt động</value></data>
   <data name="Nav_MySessions" xml:space="preserve"><value>Thiết bị của tôi</value></data>
   <data name="Members_Status" xml:space="preserve"><value>Trạng thái</value></data>
-  <data name="Members_StatusAll" xml:space="preserve"><value>Mọi trạng thái</value></data>
   <data name="Members_Status_Active" xml:space="preserve"><value>Hoạt động</value></data>
   <data name="Members_Status_Invited" xml:space="preserve"><value>Đã mời</value></data>
   <data name="Members_Status_Disabled" xml:space="preserve"><value>Đã khóa</value></data>
@@ -1160,8 +1159,6 @@
   <data name="Toast_UnitSaved" xml:space="preserve"><value>Đã lưu nhóm.</value></data>
   <data name="Toast_ChannelReconnecting" xml:space="preserve"><value>Đã yêu cầu kết nối lại.</value></data>
   <data name="Toast_ChannelDisconnected" xml:space="preserve"><value>Đã ngắt kết nối tài khoản.</value></data>
-  <data name="Members_Check" xml:space="preserve"><value>Cần xem lại</value></data>
-  <data name="Members_CheckAll" xml:space="preserve"><value>Mọi tài khoản</value></data>
   <data name="Members_Check_Unseen30" xml:space="preserve"><value>Không thấy hơn 30 ngày</value></data>
   <data name="Members_Check_Unseen90" xml:space="preserve"><value>Không thấy hơn 90 ngày</value></data>
   <data name="Members_Check_RoleEnding" xml:space="preserve"><value>Vai trò hết hạn trong 7 ngày</value></data>
@@ -1895,7 +1892,7 @@
   <data name="Toast_PersonAdded" xml:space="preserve"><value>Đã thêm nhân viên.</value></data>
   <data name="Person_Error_BlankPassword" xml:space="preserve"><value>Mật khẩu không được chỉ gồm khoảng trắng.</value></data>
   <data name="Person_Error_NoPassword" xml:space="preserve"><value>Gõ mật khẩu.</value></data>
-  <data name="Person_Error_PasswordAgain" xml:space="preserve"><value>Gõ lại mật khẩu, hoặc tắt "Cho đăng nhập vào Nx".</value></data>
+  <data name="Person_Error_PasswordAgain" xml:space="preserve"><value>Gõ lại mật khẩu, hoặc bấm "Không đăng nhập".</value></data>
   <data name="Person_Error_EmailNeeded" xml:space="preserve"><value>Người đăng nhập cần có email.</value></data>
   <data name="Person_Error_Email" xml:space="preserve"><value>Email chưa đúng dạng.</value></data>
   <data name="Person_Error_NameLong" xml:space="preserve"><value>Tên trong ứng dụng dài tối đa 80 ký tự.</value></data>

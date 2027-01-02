@@ -722,6 +722,7 @@ async function otherShots(browser, base, dir, watch) {
                 await page.goto(`${base}/members`);
                 await page.click('#members-add');
                 await page.fill('#pa-name', 'Giám sát Lan');
+                await page.check('#pa-sign-in');
                 await page.fill('#pa-email', email);
                 await page.fill('#pa-password', password);
                 await page.locator('.dialog label:has-text("Bắt buộc đổi mật khẩu") input').uncheck();
@@ -1372,7 +1373,6 @@ function measureLines() {
 // No entry is "pending": the line, sideways, cut and spacing rules hold on every page. The pages with "tall" start low
 // because of what stands inside them, above their first row, which the frame does not move; every other page starts high.
 const LAYOUT_PAGES = {
-    members: { tall: 'the bar and how long records are kept' },
     'person-sign-in': { tall: 'a record has the way back, the missing papers, its tabs and cards before its first table' },
     'person-contracts': { tall: 'a record has the way back, the missing papers and its tabs before its first row' },
     overview: { tall: 'figures and cards, not a list' },
@@ -1864,6 +1864,7 @@ async function staffRecords(browser, base, watch, pg) {
     await openAccounts(page);
     await page.click('#members-add');
     await page.fill('#pa-name', memberName);
+    await page.check('#pa-sign-in');
     await page.fill('#pa-email', 'le.van.thu@acme.test');
     await page.fill('#pa-password', 'Smoke-Member-Pass-2!');
     await staffShots(page, 'add-with-sign-in');
@@ -1875,6 +1876,7 @@ async function staffRecords(browser, base, watch, pg) {
     await openAccounts(page);
     await page.click('#members-add');
     await page.fill('#pa-name', 'Trần Thị Thử');
+    await page.check('#pa-sign-in');
     await page.fill('#pa-email', 'tran.thi.thu@acme.test');
     await staffShots(page, 'add-without-sign-in');
     await page.click('#pa-submit');
@@ -1960,6 +1962,7 @@ async function staffRecords(browser, base, watch, pg) {
     // An administrator who holds none of the staff nodes sees the page as it was.
     await page.click('#members-add');
     await page.fill('#pa-name', 'Quản trị Thử');
+    await page.check('#pa-sign-in');
     await page.fill('#pa-email', 'quan.tri.thu@acme.test');
     await page.fill('#pa-password', 'Smoke-Admin-Pass-1!');
     await page.locator('.dialog label:has-text("Bắt buộc đổi mật khẩu") input').uncheck();
@@ -2234,7 +2237,8 @@ async function staffRecordDetails(browser, base, watch, pg, host, consoleLines) 
 
     // Leaving, the term of keeping, and deleting.
     await openAccounts(page);
-    await page.click('#staff-retention-change');
+    await page.click('[popovertarget="members-menu"]');
+    await page.click('#members-retention');
     await page.fill('#rt-months', '1');
     await detailsPicture(page, 'retention-dialog', false);
     await page.click('#rt-save');
@@ -3179,15 +3183,17 @@ async function keyboardDialogs(page, pg) {
 
     // A form dialog: first field, Tab, Escape, Cancel.
     await pressOn(page, '#members-add');
-    await expectFocus(page, 'add member: focus starts on the first field', '#pa-name');
+    await expectFocus(page, 'add member: focus starts on the first field', '#pa-sign-in');
     await staysInside(page, 'add member');
+    await page.check('#pa-sign-in');
     await page.locator('#pa-password').focus();
     await page.keyboard.type('Typed-Secret-1!');
     await page.keyboard.press('Escape');
     await closed(page);
     await expectFocus(page, 'add member: Escape closes it and focus returns to the opener', '#members-add');
     await page.keyboard.press('Enter');
-    await expectFocus(page, 'add member: reopened on the first field', '#pa-name');
+    await expectFocus(page, 'add member: reopened on the first field', '#pa-sign-in');
+    await page.check('#pa-sign-in');
     check('add member: Escape cleared the typed password', (await page.inputValue('#pa-password')) === '');
 
     // An Escape that ends a composition is the input method's.
@@ -5800,6 +5806,7 @@ async function main() {
             await page.waitForSelector('#members-add');
             await page.click('#members-add');
             await page.fill('#pa-name', memberName);
+            await page.check('#pa-sign-in');
             await page.fill('#pa-email', 'smoke.member@acme.test');
             await page.fill('#pa-password', 'Smoke-Member-Pass-1!');
             await page.click('#pa-submit');
