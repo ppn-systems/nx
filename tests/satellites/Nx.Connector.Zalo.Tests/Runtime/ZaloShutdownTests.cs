@@ -12,6 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
@@ -30,6 +31,9 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Friends;
 using Xunit;
 using Zalo.Net.Contracts;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Markers;
+using Nx.Satellites.Runtime.Commands;
 
 namespace Nx.Connector.Zalo.Tests.Runtime;
 
@@ -60,7 +64,7 @@ public sealed class ZaloShutdownTests : IDisposable
     private readonly IZaloClientFactory _clients = Substitute.For<IZaloClientFactory>();
     private readonly List<CancellationToken> _writeTokens = [];
     private readonly IZaloRuntimeController _runtimes = Substitute.For<IZaloRuntimeController>();
-    private readonly ZaloCommandProcessor _processor;
+    private readonly ConnectorCommandPump _processor;
 
     public ZaloShutdownTests()
     {
@@ -257,7 +261,8 @@ public sealed class ZaloShutdownTests : IDisposable
         TaskCompletionSource answer = this.HoldRecall();
         ConnectorCommandRecord command = this.Command(ConnectorCommandKind.Recall, Recall);
         IChannelRegistryStore registered = Substitute.For<IChannelRegistryStore>();
-        _ = registered.ListOrganizationIdsAsync(default).ReturnsForAnyArgs([_organization]);
+        IOrganizationDirectory organizations = Substitute.For<IOrganizationDirectory>();
+        _ = organizations.ListOrganizationIdsAsync(default).ReturnsForAnyArgs([_organization]);
         _ = registered.ListRegisteredChannelAccountsAsync(default, default).ReturnsForAnyArgs([]);
         TaskCompletionSource swept = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
@@ -276,7 +281,7 @@ public sealed class ZaloShutdownTests : IDisposable
         ZaloOutboundDelivery sender = new(
             Substitute.For<IOutboundJobStore>(), Substitute.For<IReactionJobStore>(), _states, _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         using ZaloConnectorSupervisor supervisor = new(
-            _accounts, registered, listener, registry, _processor, sender, leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
+            _accounts, registered, organizations, listener, registry, _processor, sender, leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
         Task run = supervisor.RunAsync(_stop.Token);
         await swept.Task.WaitAsync(s_wait);
 
@@ -467,11 +472,11 @@ public sealed class ZaloShutdownTests : IDisposable
             CreatedAt = _time.GetUtcNow().AddMinutes(minutes),
         };
 
-    private ZaloCommandProcessor Processor()
+    private ConnectorCommandPump Processor()
     {
         ZaloHistoryCommandHandler history = new(
             _commands, _api, _sessions, new ZaloInboundMapper(Substitute.For<IInboundEventStore>(), NullLogger.Instance, TestData.Recalls()), new ZaloAccountThrottle(), true, TimeSpan.FromSeconds(30), _time, NullLogger.Instance);
-        return new ZaloCommandProcessor(
+        return TestCommands.Pump(
             _accounts, _commands, _states, _clients, _api, _protector, _runtimes, _time, NullLogger.Instance, history, _sessions, friends: _friends);
     }
 

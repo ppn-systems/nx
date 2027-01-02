@@ -15,7 +15,6 @@ using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
 
 namespace Nx.Application.Identity.StaffRecords;
@@ -27,12 +26,12 @@ namespace Nx.Application.Identity.StaffRecords;
 public sealed class StaffFileService : IStaffFileService
 {
     private readonly IStaffFileStore _files;
-    private readonly IStorageService _storage;
+    private readonly IStaffFileTransfer _storage;
     private readonly bool _storeEncrypts;
     private readonly TimeProvider _time;
 
     /// <summary>Initializes a new <see cref="StaffFileService"/>.</summary>
-    public StaffFileService(IStaffFileStore files, IStorageService storage, bool storeEncrypts, TimeProvider time)
+    public StaffFileService(IStaffFileStore files, IStaffFileTransfer storage, bool storeEncrypts, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(storage);
@@ -47,7 +46,7 @@ public sealed class StaffFileService : IStaffFileService
     /// <inheritdoc />
     public async Task<StaffFileListOutcome> ListAsync(RequestContext context, Guid recordId, CancellationToken ct = default)
     {
-        if (!MayRead(context))
+        if (!StaffRecordAccess.MayRead(context))
         {
             return StaffFileListOutcome.Refused(OpStatus.Forbidden);
         }
@@ -60,7 +59,7 @@ public sealed class StaffFileService : IStaffFileService
 
         // A name can say what a paper is about: who may only see records learns that a file is there, not what it is called
         // or who added it.
-        if (!MayManage(context) && !MayReveal(context))
+        if (!StaffRecordAccess.MayManage(context) && !StaffRecordAccess.MayReveal(context))
         {
             rows = [.. rows.Select(static row => row with { File = row.File with { Name = string.Empty }, UploaderName = string.Empty })];
         }
@@ -76,7 +75,7 @@ public sealed class StaffFileService : IStaffFileService
         long sizeBytes,
         CancellationToken ct = default)
     {
-        if (!MayManage(context))
+        if (!StaffRecordAccess.MayManage(context))
         {
             return Refused(OpStatus.Forbidden);
         }
@@ -105,7 +104,7 @@ public sealed class StaffFileService : IStaffFileService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(completion);
-        if (!MayManage(context))
+        if (!StaffRecordAccess.MayManage(context))
         {
             return (OpStatus.Forbidden, Guid.Empty);
         }
@@ -171,7 +170,7 @@ public sealed class StaffFileService : IStaffFileService
     public async Task<OpStatus> ChangeAsync(RequestContext context, StaffFileChangeCommand command, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(command);
-        if (!MayManage(context))
+        if (!StaffRecordAccess.MayManage(context))
         {
             return OpStatus.Forbidden;
         }
@@ -206,7 +205,7 @@ public sealed class StaffFileService : IStaffFileService
     /// <inheritdoc />
     public async Task<OpStatus> DeleteAsync(RequestContext context, Guid fileId, CancellationToken ct = default)
     {
-        if (!MayManage(context))
+        if (!StaffRecordAccess.MayManage(context))
         {
             return OpStatus.Forbidden;
         }
@@ -245,15 +244,6 @@ public sealed class StaffFileService : IStaffFileService
 
     private static RequestObjectUploadLinkOutcome Refused(OpStatus status) => new() { Status = status };
 
-    private static bool MayRead(RequestContext context) => context.Permissions.HasPermission(Permissions.StaffRecordRead);
-
-    // Managing and revealing work only together with reading.
-    private static bool MayManage(RequestContext context)
-        => MayRead(context) && context.Permissions.HasPermission(Permissions.StaffRecordManage);
-
-    private static bool MayReveal(RequestContext context)
-        => MayRead(context) && context.Permissions.HasPermission(Permissions.StaffRecordReveal);
-
     // The record is the target, never a member, and no name is written.
     private static AuditLogEntry Audit(RequestContext context, AuditAction action, Guid recordId, string detail, DateTimeOffset now)
         => AuditLogEntry.Create(
@@ -287,7 +277,7 @@ public sealed class StaffFileService : IStaffFileService
     // Check, get the link, and only then, seeing file and object still there, write the row and answer. No row, no link.
     private async Task<StaffFileLinkOutcome> HandOutAsync(RequestContext context, Guid fileId, AuditAction action, CancellationToken ct)
     {
-        if (!MayReveal(context))
+        if (!StaffRecordAccess.MayReveal(context))
         {
             return StaffFileLinkOutcome.Refused(OpStatus.Forbidden);
         }

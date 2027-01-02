@@ -260,7 +260,6 @@ public sealed class AccessTokenConnectWebSocketIntegrationTests : IAsyncLifetime
         InMemoryRoutingStore routing = new(_omniStore, _time);
         OmnichannelStores stores = new()
         {
-            Registry = _omniStore,
             Accounts = _omniStore,
             Commands = _omniStore,
             InboundEvents = _omniStore,

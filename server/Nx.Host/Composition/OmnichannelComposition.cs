@@ -16,7 +16,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Deals;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Omnichannel.Polls;
 using Nx.Application.Omnichannel.FollowUps;
 using Nx.Application.Omnichannel;
@@ -50,7 +50,6 @@ internal static class OmnichannelComposition
     {
         return new OmnichannelStores
         {
-            Registry = new PostgresChannelRegistryStore(dataSource),
             Accounts = new PostgresChannelAccountStore(dataSource),
             Proxies = new PostgresEgressProxyStore(dataSource),
             Commands = new PostgresConnectorCommandStore(dataSource),
@@ -257,8 +256,7 @@ internal static class OmnichannelComposition
         ArgumentNullException.ThrowIfNull(loggerFactory);
 
         ILogger<RoutingService> logger = loggerFactory.CreateLogger<RoutingService>();
-        RoutingAccessGuard guard = new(members);
-        RoutingEventPublisher events = new(stores.Conversations, realtime, routingRealtime, logger);
+        RoutingEventPublisher events = new(new ConversationEventPublisher(stores.Conversations, realtime, logger), routingRealtime, logger);
 
         RoutingEngine engine = new(
             stores.Conversations,
@@ -270,7 +268,7 @@ internal static class OmnichannelComposition
             presence,
             events,
             logger);
-        RoutingSettingsService settings = new(stores.Accounts, routing.Settings, members, guard, events);
+        RoutingSettingsService settings = new(stores.Accounts, routing.Settings, members, events);
         AgentAvailabilityService availability = new(
             stores.Accounts,
             routing.Settings,
@@ -278,7 +276,6 @@ internal static class OmnichannelComposition
             members,
             presence,
             engine,
-            guard,
             events);
         return new RoutingService(settings, availability, engine);
     }

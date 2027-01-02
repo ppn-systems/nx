@@ -67,8 +67,14 @@ public sealed class FakeBlobStore : IMediaBlobStore
         return Task.CompletedTask;
     }
 
+    /// <summary>The size limit of the last read.</summary>
+    public long? ReadLimit { get; private set; }
+
     public Task<byte[]> GetAsync(string key, long maxBytes, CancellationToken ct)
-        => this.Objects.TryGetValue(key, out (byte[] Bytes, string ContentType) value)
+    {
+        this.ReadLimit = maxBytes;
+        return this.Objects.TryGetValue(key, out (byte[] Bytes, string ContentType) value)
             ? Task.FromResult(value.Bytes)
             : throw new MediaStorageException("missing");
+    }
 }

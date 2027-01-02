@@ -12,6 +12,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Retention;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Retention;
 using Nx.Application.Storage;
@@ -453,6 +454,8 @@ public sealed class RetentionPurgeServiceTests
         "NotificationOutbox",
         "ConnectorCommands",
         "PollActions",
+        "MarkerPushes",
+        "FriendRequestPeople",
         "PushDevices",
         "CareFigures",
         "RecalledAttachments",
@@ -492,7 +495,7 @@ public sealed class RetentionPurgeServiceTests
     [Fact]
     public async Task QueuedObjectStepFailing_RunsEveryOtherStep_AndNamesTheStep()
     {
-        IStorageObjectStore objects = Substitute.For<IStorageObjectStore>();
+        IStorageObjectDeletionQueue objects = Substitute.For<IStorageObjectDeletionQueue>();
         _ = objects.ListObjectsPendingDeletionAsync(Arg.Any<OrganizationId>(), Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .ThrowsAsync(new TimeoutException(Body));
         this.GiveOneClearedRoom();
@@ -589,6 +592,8 @@ public sealed class RetentionPurgeServiceTests
         nameof(IRetentionStore.PurgeNotificationOutboxAsync),
         nameof(IRetentionStore.PurgeConnectorCommandsAsync),
         nameof(IRetentionStore.PurgePollActionsAsync),
+        nameof(IRetentionStore.PurgeMarkerPushesAsync),
+        nameof(IRetentionStore.ForgetFriendRequestPeopleAsync),
         nameof(IRetentionStore.PurgeInvalidatedPushDevicesAsync),
         nameof(IRetentionStore.PurgeCareFiguresAsync),
         nameof(IRetentionStore.QueueRecalledAttachmentsAsync),
@@ -640,6 +645,12 @@ public sealed class RetentionPurgeServiceTests
                 break;
             case "PollActions":
                 _ = _retention.PurgePollActionsAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "MarkerPushes":
+                _ = _retention.PurgeMarkerPushesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
+                break;
+            case "FriendRequestPeople":
+                _ = _retention.ForgetFriendRequestPeopleAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);
                 break;
             case "PushDevices":
                 _ = _retention.PurgeInvalidatedPushDevicesAsync(_organizationA, Arg.Any<DateTimeOffset>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).ThrowsAsync(error);

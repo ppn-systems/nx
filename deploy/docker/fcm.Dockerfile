@@ -12,6 +12,7 @@ COPY contracts/Nx.Contracts.Identity/Nx.Contracts.Identity.csproj contracts/Nx.C
 COPY contracts/Nx.Contracts.Omnichannel/Nx.Contracts.Omnichannel.csproj contracts/Nx.Contracts.Omnichannel/
 COPY contracts/Nx.Contracts.Storage/Nx.Contracts.Storage.csproj contracts/Nx.Contracts.Storage/
 COPY satellites/Nx.FCM/Nx.FCM.csproj satellites/Nx.FCM/
+COPY satellites/Nx.Satellites.Runtime/Nx.Satellites.Runtime.csproj satellites/Nx.Satellites.Runtime/
 COPY server/Nx.Abstractions/Nx.Abstractions.csproj server/Nx.Abstractions/
 COPY server/Nx.Domain/Nx.Domain.csproj server/Nx.Domain/
 COPY server/Nx.Infrastructure/Nx.Infrastructure.csproj server/Nx.Infrastructure/
@@ -22,6 +23,7 @@ RUN dotnet restore satellites/Nx.FCM/Nx.FCM.csproj -r linux-x64
 COPY .editorconfig ./
 COPY contracts/ contracts/
 COPY satellites/Nx.FCM/ satellites/Nx.FCM/
+COPY satellites/Nx.Satellites.Runtime/ satellites/Nx.Satellites.Runtime/
 COPY server/Nx.Abstractions/ server/Nx.Abstractions/
 COPY server/Nx.Domain/ server/Nx.Domain/
 COPY server/Nx.Infrastructure/ server/Nx.Infrastructure/

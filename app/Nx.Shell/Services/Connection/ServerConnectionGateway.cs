@@ -13,9 +13,9 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Common.Server;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Shell.Platform;
-using Nx.Shell.Platform.Protection;
 using Nx.Shell.Platform.Vault;
 using Nx.Shell.Services.Session;
+using Nx.Shell.Services.Storage;
 using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Sessions;
@@ -25,11 +25,8 @@ using Nx.Socket.Trust;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
-using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.Storage.LocalStore;
 using Nx.UI.Storage.LocalStore.ScopeKeys;
-using Nx.UI.Storage.Trust;
 
 namespace Nx.Shell.Services.Connection;
 
@@ -39,38 +36,28 @@ namespace Nx.Shell.Services.Connection;
 public sealed class ServerConnectionGateway : IServerConnectionGateway, ISessionRestoreGateway, IPrivacyNoticeClientSource
 {
     private static readonly TimeSpan s_discardTimeout = TimeSpan.FromSeconds(5);
-    private readonly ConcurrentDictionary<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)> _privacyClients = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)> _liveSessions = new(StringComparer.Ordinal);
     private readonly IKnownHostStore _knownHosts;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
-    private readonly IScopeKeyStore? _scopeKeyStore;
+    private readonly Func<bool, CancellationToken, Task>? _prepareVault;
     private readonly ISessionTokenVault _vault;
     private readonly ConcurrentDictionary<string, ServerAccountDescriptor> _listed = new(StringComparer.Ordinal);
 
     private readonly Func<string, string, ISocketSession> _socketFactory;
 
-    // The stores on this device that are open now.
-    private readonly ConcurrentDictionary<LocalWorkspaceStore, byte> _openStores = new();
-
-    /// <summary>Initializes a new <see cref="ServerConnectionGateway"/>.</summary>
-    public ServerConnectionGateway(
-        IKnownHostStore knownHosts,
-        TimeProvider? time = null,
-        LocalizationService? localization = null,
-        IScopeKeyStore? scopeKeyStore = null,
-        ISessionTokenVault? sessionVault = null)
-        : this(knownHosts, static (url, key) => CreateSocket(url, key), time, localization, scopeKeyStore, sessionVault)
-    {
-    }
-
-    /// <summary>Initializes a new <see cref="ServerConnectionGateway"/> with an explicit socket factory (test seam).</summary>
+    /// <summary>
+    /// Initializes a new <see cref="ServerConnectionGateway"/>. <paramref name="prepareVault"/> runs before a sign-in by hand
+    /// writes to the vault, and is told whether a local database is open.
+    /// </summary>
     internal ServerConnectionGateway(
         IKnownHostStore knownHosts,
         Func<string, string, ISocketSession> socketFactory,
         TimeProvider? time = null,
         LocalizationService? localization = null,
-        IScopeKeyStore? scopeKeyStore = null,
-        ISessionTokenVault? sessionVault = null)
+        FileScopeKeyStore? scopeKeyStore = null,
+        ISessionTokenVault? sessionVault = null,
+        Func<bool, CancellationToken, Task>? prepareVault = null)
     {
         ArgumentNullException.ThrowIfNull(knownHosts);
         ArgumentNullException.ThrowIfNull(socketFactory);
@@ -78,13 +65,13 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         _socketFactory = socketFactory;
         _loc = localization ?? new LocalizationService();
         _time = time ?? TimeProvider.System;
-        _scopeKeyStore = scopeKeyStore;
+        this.LocalData = new LocalDataOpener(scopeKeyStore);
         _vault = sessionVault ?? new InMemorySessionTokenVault();
-        if (knownHosts is JsonFileKnownHostStore file)
-        {
-            file.ReadConfirmedPins = this.ReadConfirmedPinsAsync;
-        }
+        _prepareVault = prepareVault;
     }
+
+    /// <summary>Opens the local stores of the accounts signed in through this gateway.</summary>
+    internal LocalDataOpener LocalData { get; }
 
     /// <inheritdoc />
     public async Task<ServerConnectionOutcome> ProbeServerAsync(string rawServerInput, CancellationToken ct = default)
@@ -192,8 +179,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         try
         {
             // Only here, in a sign-in by hand, is what a lost key protected set aside.
-            Func<CancellationToken, Task>? prepareVault = _vault is FileSessionTokenVault fileVault
-                ? token => LostKeyRecovery.RunAsync(fileVault, _scopeKeyStore as FileScopeKeyStore, databaseOpen: !_privacyClients.IsEmpty, token)
+            Func<CancellationToken, Task>? prepareVault = _prepareVault is { } prepare
+                ? token => prepare(!_liveSessions.IsEmpty, token)
                 : null;
             lifecycle = new SessionLifecycle(
                 new SocketSessionTransport(session),
@@ -251,8 +238,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time,
                 lifecycle: lifecycle,
                 mustChangePassword: result.MustChangePassword,
-                openLocalData: (share, token) => this.OpenLocalStoreAsync(scopeKey, byHand: true, share, token));
-            _privacyClients[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
+                openLocalData: (share, token) => this.LocalData.OpenLocalStoreAsync(scopeKey, byHand: true, share, token));
+            _liveSessions[descriptor.ScopeKey] = (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance));
             session = null;
             lifecycle = null;
             return new PasswordSignInOutcome(true, IdentityAuthFailure.None, workspaceSession);
@@ -417,8 +404,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 _time,
                 lifecycle: lifecycle,
                 mustChangePassword: entry.MustChangePassword,
-                openLocalData: (share, token) => this.OpenLocalStoreAsync(scope, byHand: false, share, token));
-            bool isOnlySession = isForSignOut || _privacyClients.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
+                openLocalData: (share, token) => this.LocalData.OpenLocalStoreAsync(scope, byHand: false, share, token));
+            bool isOnlySession = isForSignOut || _liveSessions.TryAdd(descriptor.ScopeKey, (workspaceSession, new SocketPrivacyNoticeClient(session.Compliance)));
             SessionLifecycle started = lifecycle;
             session = null;
             lifecycle = null;
@@ -447,17 +434,17 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
 
     /// <inheritdoc />
     public IPrivacyNoticeClient? Find(string scopeKey)
-        => scopeKey is not null && _privacyClients.TryGetValue(scopeKey, out (IWorkspaceSession Session, SocketPrivacyNoticeClient Client) entry) ? entry.Client : null;
+        => scopeKey is not null && _liveSessions.TryGetValue(scopeKey, out (IWorkspaceSession Session, SocketPrivacyNoticeClient Client) entry) ? entry.Client : null;
 
     /// <inheritdoc />
     public void Release(IWorkspaceSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         string scopeKey = session.Account.ScopeKey;
-        if (_privacyClients.TryGetValue(scopeKey, out (IWorkspaceSession Session, SocketPrivacyNoticeClient Client) entry)
+        if (_liveSessions.TryGetValue(scopeKey, out (IWorkspaceSession Session, SocketPrivacyNoticeClient Client) entry)
             && ReferenceEquals(entry.Session, session))
         {
-            _ = _privacyClients.TryRemove(new KeyValuePair<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)>(scopeKey, entry));
+            _ = _liveSessions.TryRemove(new KeyValuePair<string, (IWorkspaceSession Session, SocketPrivacyNoticeClient Client)>(scopeKey, entry));
         }
     }
 
@@ -483,7 +470,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         }
     }
 
-    private static SocketSession CreateSocket(string webSocketUrl, string serverPublicKeyHex)
+    /// <summary>The socket the app talks through: to the pinned key only, with no probe.</summary>
+    internal static SocketSession CreateSocket(string webSocketUrl, string serverPublicKeyHex)
         => new(new SocketSessionOptions
         {
             WebSocketUri = new Uri(webSocketUrl),
@@ -506,8 +494,8 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
         }
     }
 
-    // The pins of the stored accounts: the address and the key the member confirmed when signing in.
-    private async Task<IReadOnlyList<KnownHostRecord>> ReadConfirmedPinsAsync(CancellationToken ct)
+    /// <summary>The pins of the stored accounts: the address and the key the member confirmed when signing in.</summary>
+    internal async Task<IReadOnlyList<KnownHostRecord>> ReadConfirmedPinsAsync(CancellationToken ct)
     {
         IReadOnlyList<SessionVaultEntry> entries;
         try
@@ -527,68 +515,6 @@ public sealed class ServerConnectionGateway : IServerConnectionGateway, ISession
                 .Select(entry => new KnownHostRecord(entry.HostKey, entry.WebSocketUrl, entry.Key.ServerPublicKeyHex, _time.GetUtcNow())),
         ];
     }
-
-    // Only ever with the server's value: without it the key file gives nothing and no new key is made.
-    [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The store transfers to the session that opened it.")]
-    private async Task<OpenedLocalData> OpenLocalStoreAsync(string scopeKey, bool byHand, byte[] share, CancellationToken ct)
-    {
-        byte[]? key = null;
-        IDisposable? lease = null;
-        try
-        {
-            FileScopeKeyStore? files = _scopeKeyStore as FileScopeKeyStore;
-            lease = files?.Unlock(scopeKey, share);
-            if (byHand && files is not null)
-            {
-                await files.SetAsideUnreadableAsync(scopeKey, ct).ConfigureAwait(false);
-            }
-
-            if (_scopeKeyStore is not null)
-            {
-                key = await _scopeKeyStore.GetOrCreateDatabaseKeyAsync(scopeKey, ct).ConfigureAwait(false);
-            }
-
-            LocalWorkspaceStore store = await LocalWorkspaceStore
-                .OpenOnDiskAsync(scopeKey, files?.GetStoreDirectory(scopeKey), databaseKey: key, mediaDirectory: files?.GetMediaDirectory(scopeKey), ct: ct)
-                .ConfigureAwait(false);
-            this.Follow(store);
-            return new OpenedLocalData(store, lease);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // A corrupt or locked cache file must never block sign-in.
-            return new OpenedLocalData(LocalWorkspaceStore.OpenInMemory(scopeKey), lease);
-        }
-        catch
-        {
-            lease?.Dispose();
-            throw;
-        }
-        finally
-        {
-            if (key is not null)
-            {
-                System.Security.Cryptography.CryptographicOperations.ZeroMemory(key);
-            }
-        }
-    }
-
-    private void Follow(LocalWorkspaceStore store)
-    {
-        _openStores[store] = 0;
-        _ = store.Closed.ContinueWith(
-            _ => _openStores.TryRemove(store, out byte _),
-            CancellationToken.None,
-            TaskContinuationOptions.ExecuteSynchronously,
-            TaskScheduler.Default);
-    }
-
-    /// <summary>
-    /// The app leaves the front or ends: each open store folds its log in when a removal waits or much was written. A
-    /// store tries a failed checkpoint again by itself, so the task does not fail.
-    /// </summary>
-    public Task CheckpointOpenStoresAsync()
-        => Task.WhenAll(_openStores.Keys.Select(static store => store.CheckpointWhenLeftAsync()));
 
     private static ClientPlatform ResolveClientPlatform()
         => OperatingSystem.IsWindows() ? ClientPlatform.Windows

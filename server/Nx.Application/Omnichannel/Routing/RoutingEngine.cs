@@ -112,7 +112,7 @@ public sealed class RoutingEngine : IRoutingEngine
                     assigned++;
 
                     // Only an unassigned conversation is assigned here, so it replaced nobody.
-                    await _events.PublishConversationRemovedAsync(organizationId, queued[j].ConversationId, [], ct).ConfigureAwait(false);
+                    await _events.PublishConversationRemovedAsync(organizationId, queued[j].ConversationId, []).ConfigureAwait(false);
                 }
             }
         }
@@ -182,7 +182,7 @@ public sealed class RoutingEngine : IRoutingEngine
         }
 
         _logger.ConversationRouted(organizationId.Value, conversationId, assigned);
-        await _events.PublishConversationChangedAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+        await _events.PublishConversationChangedAsync(organizationId, conversationId).ConfigureAwait(false);
         return new MemberId(assigned);
     }
 

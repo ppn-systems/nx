@@ -3,12 +3,11 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Application.Internal;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Deals;
@@ -25,36 +24,24 @@ internal static class DealPublishing
         "Publishing deals failed OrganizationId={OrganizationId}, ContactId={ContactId}.");
 
     /// <summary>Sends the deals; a failure is logged, since clients converge by reading the contact again.</summary>
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge by reading the contact again (GetContactDeals).")]
-    public static async Task PublishAsync(
+    public static Task PublishAsync(
         IInboxStore inbox,
         IDealRealtimeNotifier realtime,
         ILogger logger,
         OrganizationId organizationId,
         Guid contactId,
         IReadOnlyList<DealRecord> deals,
-        bool conversationsChanged,
-        CancellationToken ct)
-    {
-        if (deals.Count == 0)
-        {
-            return;
-        }
-
-        try
-        {
-            ContactProfile? profile = await inbox.GetContactAsync(organizationId, contactId, ct).ConfigureAwait(false);
-            IReadOnlyList<ConversationSummary> rows = profile is null
-                ? []
-                : await inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct).ConfigureAwait(false);
-            await realtime.PublishDealsChangedAsync(organizationId, deals, rows, conversationsChanged, profile?.CreatedByMemberId ?? Guid.Empty, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            s_publishFailed(logger, organizationId.Value, contactId, ex);
-        }
-    }
+        bool conversationsChanged)
+        => deals.Count == 0
+            ? Task.CompletedTask
+            : AfterCommit.PublishAsync(
+                async ct =>
+                {
+                    ContactProfile? profile = await inbox.GetContactAsync(organizationId, contactId, ct).ConfigureAwait(false);
+                    IReadOnlyList<ConversationSummary> rows = profile is null
+                        ? []
+                        : await inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, profile.ConversationIds, ct).ConfigureAwait(false);
+                    await realtime.PublishDealsChangedAsync(organizationId, deals, rows, conversationsChanged, profile?.CreatedByMemberId ?? Guid.Empty, ct).ConfigureAwait(false);
+                },
+                ex => s_publishFailed(logger, organizationId.Value, contactId, ex));
 }

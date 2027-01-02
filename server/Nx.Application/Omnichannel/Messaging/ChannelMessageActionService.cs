@@ -99,7 +99,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
             return OpStatus.NotFound;
         }
 
-        if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
+        if (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.MayAssign(context))
         {
             return OpStatus.Forbidden;
         }
@@ -185,7 +185,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
                 message.RecalledAt),
             ChannelCapabilitiesTable.For(account.Kind),
             context.MemberId.Value,
-            CallerAccessGuard.HasAssign(context),
+            CallerAccessGuard.MayAssign(context),
             now);
         if (decision == RecallDecision.AlreadyRecalled)
         {
@@ -279,7 +279,7 @@ public sealed class ChannelMessageActionService : IChannelMessageActionService
         long newReadSeq,
         CancellationToken ct)
     {
-        if (newReadSeq <= previousReadSeq || (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context)))
+        if (newReadSeq <= previousReadSeq || (!CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.MayAssign(context)))
         {
             return;
         }

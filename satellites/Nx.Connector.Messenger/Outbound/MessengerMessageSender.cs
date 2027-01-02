@@ -11,7 +11,6 @@ using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Messenger.Configuration;
 using Nx.Connector.Messenger.Graph;
-using Nx.Connector.Messenger.Internal;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
@@ -42,8 +41,7 @@ internal sealed class MessengerMessageSender : IMessageSender
     private readonly OutboundJobLedger _ledger;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
-    private readonly IMediaObjectStore? _media;
-    private readonly IMediaBlobStore? _blobs;
+    private readonly OutboundAttachmentLoader _files;
     private readonly SemaphoreSlim _mediaGate;
 
     public MessengerMessageSender(
@@ -77,8 +75,7 @@ internal sealed class MessengerMessageSender : IMessageSender
         _ledger = ledger;
         _time = time;
         _logger = logger;
-        _media = media;
-        _blobs = blobs;
+        _files = new OutboundAttachmentLoader(media, blobs, ChannelCapabilitiesTable.For(this.Kind), asciiFileNames: true);
     }
 
     public ChannelKind Kind => ChannelKind.FacebookPage;
@@ -88,9 +85,6 @@ internal sealed class MessengerMessageSender : IMessageSender
         ChannelAccountRecord? account = await _accounts.GetChannelAccountAsync(organizationId, channelAccountId, ct).ConfigureAwait(false);
         return new Batch(this, organizationId, account);
     }
-
-    // The verified file ready to upload: bytes fetched and re-sniffed, name forced to ASCII with the sniffed extension.
-    private sealed record PreparedAttachment(byte[] Bytes, string FileName, string ContentType);
 
     // Raised by SocketsHttpHandler before it writes a request. A followed redirect is reported as Unknown by the Graph client.
     private static bool NothingWasSent(HttpRequestError error)
@@ -164,7 +158,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             try
             {
                 // Everything that can fail on the attachment happens before the token is read and before the send fence.
-                PreparedAttachment? file = await owner.PrepareAttachmentAsync(organizationId, job, ct).ConfigureAwait(false);
+                LoadedOutboundAttachment? file = await owner.PrepareAttachmentAsync(organizationId, job, ct).ConfigureAwait(false);
                 if (file is not null)
                 {
                     await this.SendAsync(account, pageId, job, attempt, verified, file, ct).ConfigureAwait(false);
@@ -182,7 +176,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             OutboundJobRecord job,
             OutboundAttempt attempt,
             OutboundDispatch verified,
-            PreparedAttachment? file,
+            LoadedOutboundAttachment? file,
             CancellationToken ct)
         {
             OutboundJobLedger ledger = owner._ledger;
@@ -227,7 +221,7 @@ internal sealed class MessengerMessageSender : IMessageSender
             catch (ProviderCallTimedOutException)
             {
                 // Our deadline fired before any drain ended. The request may have reached Meta: unknown outcome, at-most-once.
-                owner._logger.OutboundSendTimedOut(job.Id);
+                OutboundJobLedger.ReportSendTimedOut(owner._logger, job.Id);
                 await ledger.FailAsync(organizationId, job, OutboundFailureCodes.SendOutcomeUnknown, false, ct).ConfigureAwait(false);
                 return;
             }
@@ -340,66 +334,25 @@ internal sealed class MessengerMessageSender : IMessageSender
         return null;
     }
 
-    // Resolves, size-checks, fetches and re-sniffs the file. Returns null after recording a failure; a blob fault is retryable
-    // because nothing has been sent yet.
-    private async Task<PreparedAttachment?> PrepareAttachmentAsync(OrganizationId organizationId, OutboundJobRecord job, CancellationToken ct)
+    // Returns null after recording why the file cannot be sent.
+    private async Task<LoadedOutboundAttachment?> PrepareAttachmentAsync(OrganizationId organizationId, OutboundJobRecord job, CancellationToken ct)
     {
-        if (_media is null)
+        (ResolvedOutboundAttachment? attachment, OutboundFileFailure? failure) = await _files.ResolveAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+        if (attachment is not null)
         {
-            await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.MediaNotConfigured, false, ct).ConfigureAwait(false);
-            return null;
+            (LoadedOutboundAttachment? file, failure) = await _files.FetchAsync(attachment, ct).ConfigureAwait(false);
+            if (file is not null)
+            {
+                return file;
+            }
         }
 
-        OutboundAttachment? attachment = await _media.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
-        if (attachment is null)
-        {
-            await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentNotFound, false, ct).ConfigureAwait(false);
-            return null;
-        }
-
-        if (_blobs is null)
-        {
-            await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.MediaNotConfigured, false, ct).ConfigureAwait(false);
-            return null;
-        }
-
-        ChannelAttachmentRule? rule = ChannelCapabilitiesTable.For(this.Kind).FindAttachment(attachment.ContentType);
-        if (rule is null)
-        {
-            await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentKindNotSupported, false, ct).ConfigureAwait(false);
-            return null;
-        }
-
-        if (attachment.SizeBytes > rule.MaxBytes)
-        {
-            await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentTooLarge, false, ct).ConfigureAwait(false);
-            return null;
-        }
-
-        byte[] bytes;
-        try
-        {
-            bytes = await _blobs.GetAsync(attachment.ObjectKey, rule.MaxBytes, ct).ConfigureAwait(false);
-        }
-        catch (MediaStorageException)
-        {
-            await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.MediaUnavailable, true, ct).ConfigureAwait(false);
-            return null;
-        }
-
-        // Never trust the stored or declared type: the fetched bytes must be exactly the declared kind before Graph is called.
-        string sniffed = MediaSniffer.SniffContentType(bytes);
-        if (!string.Equals(sniffed, rule.ContentType, StringComparison.Ordinal))
-        {
-            await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentContentMismatch, false, ct).ConfigureAwait(false);
-            return null;
-        }
-
-        return new PreparedAttachment(bytes, MediaFileName.WithSniffedExtension(attachment.FileName, sniffed, asciiOnly: true), sniffed);
+        await _ledger.FailAsync(organizationId, job, failure!.Code, failure.Retryable, ct).ConfigureAwait(false);
+        return null;
     }
 
     // Bounds the Graph call only; never handed to a database call. The one call that uploads megabytes gets twice the deadline.
-    private Task<GraphSendResult> CallGraphAsync(string pageId, string token, OutboundDispatch dispatch, PreparedAttachment? file, string? replyTo, Guid jobId, CancellationToken ct)
+    private Task<GraphSendResult> CallGraphAsync(string pageId, string token, OutboundDispatch dispatch, LoadedOutboundAttachment? file, string? replyTo, Guid jobId, CancellationToken ct)
         => ProviderCall.RunAsync(
             file is null ? _options.CallTimeout : _options.CallTimeout * 2,
             _time,

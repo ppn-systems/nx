@@ -55,7 +55,7 @@ public sealed class MediaAccess
             return false;
         }
 
-        if (context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        if (context.Permissions.SeesEveryConversation())
         {
             return true;
         }

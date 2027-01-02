@@ -25,6 +25,7 @@ using Nx.Infrastructure.Omnichannel;
 using Xunit;
 using Zalo.Net.Contracts;
 using Nx.Satellites.TestDoubles;
+using Nx.Connector.Zalo.Api;
 
 namespace Nx.Connector.Zalo.Tests.Commands;
 

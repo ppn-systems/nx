@@ -20,11 +20,11 @@ public sealed partial class ZaloFriendRequestStructureTests
         "GetAllFriendsAsync", "GetSentFriendRequestsAsync", "GetFriendRecommendationsAsync", "GetFriendRequestStatusAsync",
     ];
 
-    // Answering a received request (D16): the calls live in the session seam and the friend command handler only, and only
+    // Answering a received request (D16): the calls live in the session seam and the friend answer handler only, and only
     // an agent's command reaches that handler.
     private static readonly string[] s_answerCalls = ["AcceptFriendRequestAsync", "RejectFriendRequestAsync"];
 
-    private static readonly string[] s_answerCallSites = ["Runtime/ZaloClientFactory.cs", "Commands/ZaloFriendCommandHandler.cs"];
+    private static readonly string[] s_answerCallSites = ["Api/ZaloSessionApi.cs", "Commands/ZaloFriendAnswerCommandHandler.cs"];
 
     [Fact]
     public void ConnectorSources_NeverCallSweepOrInboxApis()
@@ -56,8 +56,8 @@ public sealed partial class ZaloFriendRequestStructureTests
             }
 
             // Outside the two call sites above, neither the provider call nor the handler's answer is started by anything but
-            // the command processor: no inbound, runtime or timer code.
-            if (relative != "Commands/ZaloCommandProcessor.cs" && !s_answerCallSites.Contains(relative))
+            // the command router: no inbound, runtime or timer code.
+            if (relative != "Commands/ZaloCommandRouter.cs" && !s_answerCallSites.Contains(relative))
             {
                 Assert.False(AnswerStart().IsMatch(text), relative + " starts an answer to a friend request");
             }
@@ -79,6 +79,18 @@ public sealed partial class ZaloFriendRequestStructureTests
 
     [GeneratedRegex(@"\.\s*(?:AcceptFriendRequestAsync|RejectFriendRequestAsync|AcceptAsync|DeclineAsync)\s*\(")]
     private static partial Regex AnswerStart();
+
+    // A block that could not be recorded is known only to the instance that found it, so both friend handlers share one.
+    [Fact]
+    public void ZaloConnector_MakesOneInstanceOfTheFriendTurns()
+    {
+        int instances = RepositoryLayout.SourceFiles("satellites/Nx.Connector.Zalo").Sum(path => FriendTurnsCreation().Count(File.ReadAllText(path)));
+
+        Assert.Equal(1, instances);
+    }
+
+    [GeneratedRegex(@"\bnew\s+ZaloFriendTurns\b|\bZaloFriendTurns\??\s+\w+(?:\s*\{[^}]*\})?\s*=\s*new\b")]
+    private static partial Regex FriendTurnsCreation();
 
     [Fact]
     public void FriendRequestServiceAndPackets_TakeOneTargetAtATime()

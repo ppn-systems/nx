@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,6 +14,8 @@ using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Application.Access;
+using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -24,6 +25,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.FollowUps;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.FollowUps;
 
@@ -80,7 +82,7 @@ public sealed class FollowUpService : IFollowUpService
     /// <inheritdoc />
     public async Task<FollowUpListResult> GetAsync(RequestContext context, Guid contactId, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new FollowUpListResult(gate, null, []);
@@ -101,7 +103,7 @@ public sealed class FollowUpService : IFollowUpService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new FollowUpResult(gate, null);
@@ -147,7 +149,7 @@ public sealed class FollowUpService : IFollowUpService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new FollowUpResult(gate, null);
@@ -211,7 +213,7 @@ public sealed class FollowUpService : IFollowUpService
     /// <inheritdoc />
     public async Task<FollowUpResult> FinishAsync(RequestContext context, Guid followUpId, int version, FollowUpRequest? following, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new FollowUpResult(gate, null);
@@ -262,7 +264,7 @@ public sealed class FollowUpService : IFollowUpService
     /// <inheritdoc />
     public async Task<OpStatus> CancelAsync(RequestContext context, Guid followUpId, int version, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -336,7 +338,7 @@ public sealed class FollowUpService : IFollowUpService
 
     // Who a follow-up without a conversation can be for: the one rule of who sees such a contact.
     private static bool SeesWithoutConversation(ContactProfile contact, Guid memberId, EffectivePermissionSet permissions)
-        => contact.CreatedByMemberId == memberId || permissions.HasPermission(Permissions.OmnichannelConversationAssign);
+        => contact.CreatedByMemberId == memberId || permissions.SeesEveryConversation();
 
     // The newest direct conversation of the contact that the member sees, else its newest direct one; null for a group.
     private async Task<Guid?> NewestDirectAsync(
@@ -356,7 +358,7 @@ public sealed class FollowUpService : IFollowUpService
             return null;
         }
 
-        if (permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        if (permissions.SeesEveryConversation())
         {
             return direct[0].Conversation.Id;
         }
@@ -378,7 +380,7 @@ public sealed class FollowUpService : IFollowUpService
         EffectivePermissionSet permissions,
         CancellationToken ct)
     {
-        if (permissions.HasPermission(Permissions.OmnichannelConversationAssign))
+        if (permissions.SeesEveryConversation())
         {
             return preferred;
         }
@@ -401,25 +403,16 @@ public sealed class FollowUpService : IFollowUpService
         return latest?.Conversation.Id ?? preferred;
     }
 
-    // Committed: the publish is not cancelled with the request.
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; a client that misses it reads GetFollowUps, or the conversation sync while the row is in its newest page.")]
-    private async Task PublishChangedAsync(OrganizationId organizationId, FollowUpWrite write)
-    {
-        try
-        {
-            ContactProfile? contact = await _inbox.GetContactAsync(organizationId, write.ContactId, CancellationToken.None).ConfigureAwait(false);
-            IReadOnlyList<ConversationSummary> rows = contact is null
-                ? []
-                : await _inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, contact.ConversationIds, CancellationToken.None).ConfigureAwait(false);
-            await _realtime
-                .PublishFollowUpChangedAsync(organizationId, write.ContactId, write.Open, rows, contact?.CreatedByMemberId ?? Guid.Empty, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            s_publishFailed(_logger, organizationId.Value, write.ContactId, ex);
-        }
-    }
+    private Task PublishChangedAsync(OrganizationId organizationId, FollowUpWrite write)
+        => AfterCommit.PublishAsync(
+            async ct =>
+            {
+                ContactProfile? contact = await _inbox.GetContactAsync(organizationId, write.ContactId, ct).ConfigureAwait(false);
+                IReadOnlyList<ConversationSummary> rows = contact is null
+                    ? []
+                    : await _inbox.ListConversationSummariesAsync(organizationId, MemberId.Empty, contact.ConversationIds, ct).ConfigureAwait(false);
+                await _realtime
+                    .PublishFollowUpChangedAsync(organizationId, write.ContactId, write.Open, rows, contact?.CreatedByMemberId ?? Guid.Empty, ct).ConfigureAwait(false);
+            },
+            ex => s_publishFailed(_logger, organizationId.Value, write.ContactId, ex));
 }

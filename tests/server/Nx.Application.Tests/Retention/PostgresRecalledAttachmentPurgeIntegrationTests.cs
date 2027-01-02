@@ -121,7 +121,7 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
 
         RetentionPassResult second = await service.PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
-        Assert.Equal(new RetentionPassResult(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), second);
+        Assert.Equal(new RetentionPassResult(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), second);
         Assert.Equal(objects, await _db.AdminScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE organization_id = '{organization.Value}';").ConfigureAwait(true));
         Assert.Equal(deletes, _inspector.DeletedKeys.Count);
     }
@@ -274,7 +274,7 @@ public sealed class PostgresRecalledAttachmentPurgeIntegrationTests : IAsyncLife
     private RetentionPurgeService Service()
         => new(
             new PostgresRetentionStore(_db.Runtime),
-            new PostgresStorageObjectStore(_db.Runtime),
+            new PostgresStorageObjectDeletionQueue(_db.Runtime),
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _db.Time,

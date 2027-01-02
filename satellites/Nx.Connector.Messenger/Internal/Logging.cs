@@ -15,26 +15,11 @@ internal static partial class Logging
     [LoggerMessage(EventId = 5401, Level = LogLevel.Information, Message = "Messenger connector stopped.")]
     public static partial void Stopped(this ILogger logger);
 
-    [LoggerMessage(EventId = 5408, Level = LogLevel.Warning, Message = "Outbound delivery pass for account {ChannelAccountId} failed ({ErrorType}); later signals still run.")]
-    public static partial void OutboundPumpFailed(this ILogger logger, Guid channelAccountId, string errorType);
-
-    [LoggerMessage(EventId = 5409, Level = LogLevel.Warning, Message = "Sweep step {Stage} failed ({ErrorType}); the rest of the sweep continues.")]
-    public static partial void SweepItemFailed(this ILogger logger, string stage, string errorType);
-
-    [LoggerMessage(EventId = 5410, Level = LogLevel.Warning, Message = "Sweep failed ({ErrorType}).")]
-    public static partial void SweepFailed(this ILogger logger, string errorType);
-
-    [LoggerMessage(EventId = 5411, Level = LogLevel.Warning, Message = "Notification listener failed ({ErrorType}); it reconnects with backoff.")]
-    public static partial void ListenerFailed(this ILogger logger, string errorType);
-
     [LoggerMessage(EventId = 5412, Level = LogLevel.Warning, Message = "Graph call for a Page was rejected (http {HttpStatus}, code {ErrorCode}, subcode {ErrorSubcode}).")]
     public static partial void GraphRejected(this ILogger logger, int httpStatus, int errorCode, int errorSubcode);
 
     [LoggerMessage(EventId = 5448, Level = LogLevel.Warning, Message = "Graph states {Minutes} minutes until it takes calls for the Page again.")]
     public static partial void GraphUsageWait(this ILogger logger, int minutes);
-
-    [LoggerMessage(EventId = 5413, Level = LogLevel.Warning, Message = "Graph call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
-    public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
 
     [LoggerMessage(EventId = 5437, Level = LogLevel.Warning, Message = "Messenger attachment given up; the placeholder message is delivered (kind {Kind}, failure {Failure}).")]
     public static partial void MediaDeadLettered(this ILogger logger, string kind, Nx.Satellites.Http.MediaDownloadFailure failure);

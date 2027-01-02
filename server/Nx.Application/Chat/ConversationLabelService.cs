@@ -10,6 +10,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Contacts;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Domain.Chat;
 using Nx.Domain.Chat.Contacts;
@@ -51,7 +52,7 @@ public sealed class ConversationLabelService : IConversationLabelService
         RequestContext context,
         CancellationToken ct = default)
     {
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         if (caller is null)
@@ -73,7 +74,7 @@ public sealed class ConversationLabelService : IConversationLabelService
     {
         ArgumentNullException.ThrowIfNull(command);
 
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         if (caller is null)
@@ -131,7 +132,7 @@ public sealed class ConversationLabelService : IConversationLabelService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         if (caller is null)
@@ -166,7 +167,7 @@ public sealed class ConversationLabelService : IConversationLabelService
             return OpStatus.Invalid;
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         if (caller is null)

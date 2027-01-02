@@ -61,6 +61,18 @@ public interface IRetentionStore
     /// </summary>
     Task<int> PurgeInvalidatedPushDevicesAsync(OrganizationId organizationId, DateTimeOffset invalidatedBefore, int limit, CancellationToken ct = default);
 
+    /// <summary>
+    /// Empties the provider user id of up to <paramref name="limit"/> friend calls, in any final state, asked for before
+    /// <paramref name="createdBefore"/>; the rows stay. Returns the number emptied.
+    /// </summary>
+    Task<int> ForgetFriendRequestPeopleAsync(OrganizationId organizationId, DateTimeOffset createdBefore, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// Deletes up to <paramref name="limit"/> changes of conversation markers still waiting for a connector that were asked
+    /// for before <paramref name="createdBefore"/>; returns the number deleted.
+    /// </summary>
+    Task<int> PurgeMarkerPushesAsync(OrganizationId organizationId, DateTimeOffset createdBefore, int limit, CancellationToken ct = default);
+
     /// <summary>Lists every organization with its legal-hold flag (global registry read: ids and the flag only).</summary>
     Task<IReadOnlyList<OrganizationRetentionState>> ListOrganizationRetentionStateAsync(CancellationToken ct = default);
 

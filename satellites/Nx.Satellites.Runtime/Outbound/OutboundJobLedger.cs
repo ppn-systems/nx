@@ -86,6 +86,9 @@ public sealed class OutboundJobLedger
         _logger.Finished(job.Id, "retry:" + reason);
     }
 
+    /// <summary>Records that the deadline of a provider call ran out before its answer.</summary>
+    public static void ReportSendTimedOut(ILogger logger, Guid jobId) => logger.OutboundSendTimedOut(jobId);
+
     /// <summary>
     /// Records that the provider gave the account a definite answer other than a refusal, so the next refusal is the first of a
     /// new streak. An unknown outcome is not such an answer.

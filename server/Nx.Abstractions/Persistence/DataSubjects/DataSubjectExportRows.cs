@@ -184,3 +184,46 @@ public sealed record DataSubjectExportGroupMention(
     short Ordinal,
     int Offset,
     int Length);
+
+/// <summary>Another member the member has as a contact, and since when.</summary>
+public sealed record DataSubjectExportFriendship(Guid OtherMemberId, DateTimeOffset Since);
+
+/// <summary>A room invitation the member sent or received.</summary>
+public sealed record DataSubjectExportRoomInvitation(
+    Guid InvitationId,
+    Guid RoomId,
+    Guid OtherMemberId,
+    bool Sent,
+    short Status,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+/// <summary>A device of the member registered for push. Never the token.</summary>
+public sealed record DataSubjectExportDevice(short Platform, string Locale, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt, DateTimeOffset? InvalidatedAt);
+
+/// <summary>An organization unit the member is in.</summary>
+public sealed record DataSubjectExportOrganizationUnit(Guid UnitId, string Name, DateTimeOffset AssignedAt);
+
+/// <summary>A pipeline of deals the member is listed on.</summary>
+public sealed record DataSubjectExportPipelineMembership(Guid PipelineId, string Name, bool Archived);
+
+/// <summary>Where the member was mentioned. Never the text.</summary>
+public sealed record DataSubjectExportMention(Guid RoomId, long Seq, DateTimeOffset CreatedAt);
+
+/// <summary>A message the member hid from their own view. Never the text.</summary>
+public sealed record DataSubjectExportHiddenMessage(Guid MessageId, Guid RoomId, long Seq, DateTimeOffset HiddenAt);
+
+/// <summary>How far the member read one customer conversation.</summary>
+public sealed record DataSubjectExportConversationRead(Guid ConversationId, long LastReadSeq, DateTimeOffset UpdatedAt);
+
+/// <summary>The member's availability as an agent.</summary>
+public sealed record DataSubjectExportAgentAvailability(short Availability, DateTimeOffset UpdatedAt);
+
+/// <summary>The member's place in the distribution of one channel account.</summary>
+public sealed record DataSubjectExportAgentPlace(
+    Guid ChannelAccountId,
+    int? Weight,
+    int? SortOrder,
+    DateTimeOffset? LastAssignedAt,
+    int? CyclePosition,
+    int? CycleRemaining);

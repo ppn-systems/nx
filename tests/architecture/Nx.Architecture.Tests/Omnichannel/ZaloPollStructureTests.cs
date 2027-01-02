@@ -12,7 +12,7 @@ namespace Nx.Architecture.Tests.Omnichannel;
 /// <summary>Polls of a Zalo group are read, voted, ended and created only when an agent asks, one at a time.</summary>
 public sealed partial class ZaloPollStructureTests
 {
-    private const string Seam = "Runtime/ZaloClientFactory.cs";
+    private const string Seam = "Api/ZaloSessionApi.cs";
 
     [Fact]
     public void OnlyThePollHandlers_CallThePollMembersOfTheSession()

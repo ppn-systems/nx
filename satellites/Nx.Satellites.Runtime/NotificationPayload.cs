@@ -37,14 +37,14 @@ public static class NotificationPayload
     }
 
     /// <summary>
-    /// Reads the organization (segment 0) and account (segment 2) of an outbound payload;
+    /// Reads the organization (segment 0) and account (segment 2) of a payload that names an account (outbound, media, marker);
     /// succeeds only when there are at least three segments and both parse as <see cref="Guid"/>.
     /// </summary>
     /// <param name="payload">The raw notification payload.</param>
     /// <param name="organization">The parsed organization identifier, or <see cref="Guid.Empty"/>.</param>
     /// <param name="account">The parsed account identifier, or <see cref="Guid.Empty"/>.</param>
     /// <returns><see langword="true"/> when both identifiers were read.</returns>
-    public static bool TryReadOutbound(string payload, out Guid organization, out Guid account)
+    public static bool TryReadAccount(string payload, out Guid organization, out Guid account)
     {
         ArgumentNullException.ThrowIfNull(payload);
 

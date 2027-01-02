@@ -11,6 +11,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Rooms;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Access;
 using Nx.Application.Internal;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
@@ -73,7 +74,7 @@ public sealed class RoomCreationService : IRoomCreationService
             return new OpenRoomResult { Status = OpStatus.Invalid };
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         if (caller is null)
@@ -168,7 +169,7 @@ public sealed class RoomCreationService : IRoomCreationService
             return new OpenRoomResult { Status = OpStatus.Invalid };
         }
 
-        MemberRecord? caller = await OrganizationMemberValidator
+        MemberRecord? caller = await CallerAccess
             .GetActiveCallerAsync(_memberDirectory, context, ct)
             .ConfigureAwait(false);
         if (caller is null)

@@ -25,6 +25,7 @@ using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Sessions;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;

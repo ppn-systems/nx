@@ -17,6 +17,7 @@ using Nx.FCM.Delivery;
 using Nx.FCM.Payload;
 using Nx.FCM.Providers;
 using Nx.Infrastructure.Persistence;
+using Nx.Satellites.Runtime.Hosting;
 using Xunit;
 
 namespace Nx.FCM.Tests;
@@ -160,7 +161,7 @@ public sealed class PushWorkerResilienceTests
     {
         FakePushStore store = new() { ExpireResult = 3 };
         CapturingLogger logger = new();
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), new FakeTimeProvider(DateTimeOffset.UnixEpoch), logger);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), new FakeTimeProvider(DateTimeOffset.UnixEpoch), logger);
 
         _ = await worker.ProcessOrganizationAsync(s_organizationA, CancellationToken.None);
 
@@ -198,13 +199,13 @@ public sealed class PushWorkerResilienceTests
         FakePushStore store = new();
         store.ClaimScript[Samples.Organization.Value] = new Queue<IReadOnlyList<PushJob>>([jobs]);
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
 
         using CancellationTokenSource stop = new();
         Task pass = worker.ProcessOrganizationAsync(Samples.Organization, stop.Token);
         await allHung.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         await stop.CancelAsync().ConfigureAwait(true);
-        time.Advance(PushWorker.DrainTime - TimeSpan.FromSeconds(1));
+        time.Advance(ShutdownTiming.DrainTime - TimeSpan.FromSeconds(1));
         Assert.False(pass.IsCompleted);
         time.Advance(TimeSpan.FromSeconds(1));
         await pass.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -243,7 +244,7 @@ public sealed class PushWorkerResilienceTests
         List<PushJob> jobs = [.. Job(Samples.Organization, PushWorker.MaxSendsPerOrganization, "held"), Job(Samples.Organization, 1, "queued")[0]];
         FakePushStore store = new();
         store.ClaimScript[Samples.Organization.Value] = new Queue<IReadOnlyList<PushJob>>([jobs]);
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), new FakeTimeProvider(DateTimeOffset.UnixEpoch), NullLogger.Instance);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(sender), new FakeTimeProvider(DateTimeOffset.UnixEpoch), NullLogger.Instance);
 
         using CancellationTokenSource stop = new();
         Task pass = worker.ProcessOrganizationAsync(Samples.Organization, stop.Token);
@@ -310,16 +311,16 @@ public sealed class PushWorkerResilienceTests
         store.ClaimScript[s_organizationA.Value] = new Queue<IReadOnlyList<PushJob>>([Job(s_organizationA, 1)]);
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
         CapturingLogger logger = new();
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), time, logger);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))), time, logger);
         using CancellationTokenSource stop = new();
 
         Task pass = worker.ProcessOrganizationAsync(s_organizationA, stop.Token);
         await began.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        time.Advance(PushWorker.RecordLimit * 10);
+        time.Advance(ShutdownTiming.WriteLimit * 10);
         Assert.False(writing.IsCancellationRequested);
 
         await stop.CancelAsync().ConfigureAwait(true);
-        time.Advance(PushWorker.RecordLimit);
+        time.Advance(ShutdownTiming.WriteLimit);
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pass.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
         Assert.Contains(logger.Lines, static l => l.Contains("lost during a stop (TaskCanceledException)", StringComparison.Ordinal));
@@ -433,7 +434,7 @@ public sealed class PushWorkerResilienceTests
             }
         };
         FakeTimeProvider time = new(DateTimeOffset.UnixEpoch);
-        PushWorker worker = new(store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
+        PushWorker worker = new(store, store, new BlockingListener(), NewDispatcher(sender), time, NullLogger.Instance);
 
         using CancellationTokenSource cts = new(TimeSpan.FromSeconds(10));
         worker.Enqueue(s_organizationA);
@@ -442,7 +443,7 @@ public sealed class PushWorkerResilienceTests
 
         await otherSent.Task.WaitAsync(cts.Token).ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
-        time.Advance(PushWorker.DrainTime);
+        time.Advance(ShutdownTiming.DrainTime);
         await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
     }
 
@@ -475,6 +476,7 @@ public sealed class PushWorkerResilienceTests
         }
 
         PushWorker worker = new(
+            store,
             store,
             new BlockingListener(),
             NewDispatcher(sender),
@@ -574,6 +576,7 @@ public sealed class PushWorkerResilienceTests
 
     private static PushWorker NewWorker(FakePushStore store, IPostgresNotificationListener listener, int maxParallelOrganizations = PushWorker.MaxParallelOrganizations)
         => new(
+            store,
             store,
             listener,
             NewDispatcher(new AsyncSender(static _ => Task.FromResult(PushSendResult.Accepted(200)))),

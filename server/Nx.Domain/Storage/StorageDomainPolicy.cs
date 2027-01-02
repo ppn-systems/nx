@@ -51,6 +51,39 @@ public static class StorageDomainPolicy
         return left < TicketLifetime ? left : TicketLifetime;
     }
 
+    /// <summary>
+    /// The closed list of upload links: whether a finished upload link may be had for <paramref name="purpose"/>.
+    /// </summary>
+    public static bool IsUploadLinkPurpose(StorageObjectPurpose purpose) => purpose switch
+    {
+        StorageObjectPurpose.OrganizationLogo => true,
+        StorageObjectPurpose.UserAvatar => false,
+        StorageObjectPurpose.UserCover => false,
+        StorageObjectPurpose.RoomAvatar => false,
+        StorageObjectPurpose.ChatAttachment => false,
+        StorageObjectPurpose.OmniMedia => false,
+        StorageObjectPurpose.DataExport => false,
+        StorageObjectPurpose.StaffRecordFile => false,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Whether the generic request for a finished download link serves <paramref name="purpose"/>. The pictures members set
+    /// of themselves are loaded and never uploaded by this way.
+    /// </summary>
+    public static bool IsDownloadLinkPurpose(StorageObjectPurpose purpose) => purpose switch
+    {
+        StorageObjectPurpose.OrganizationLogo => true,
+        StorageObjectPurpose.UserAvatar => true,
+        StorageObjectPurpose.UserCover => false,
+        StorageObjectPurpose.RoomAvatar => false,
+        StorageObjectPurpose.ChatAttachment => false,
+        StorageObjectPurpose.OmniMedia => false,
+        StorageObjectPurpose.DataExport => false,
+        StorageObjectPurpose.StaffRecordFile => false,
+        _ => false,
+    };
+
     /// <summary>Validates upload metadata and normalizes file name and content type.</summary>
     public static bool TryValidateUploadRequest(
         StorageObjectPurpose purpose,

@@ -441,6 +441,44 @@ public sealed class PostgresRetentionStore : IRetentionStore
         }
     }
 
+    /// <inheritdoc />
+    public async Task<int> ForgetFriendRequestPeopleAsync(OrganizationId organizationId, DateTimeOffset createdBefore, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(RetentionSql.ForgetFriendRequestPeople, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(createdBefore.ToUniversalTime());
+            _ = cmd.Parameters.AddWithValue(limit);
+
+            int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return changed;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<int> PurgeMarkerPushesAsync(OrganizationId organizationId, DateTimeOffset createdBefore, int limit, CancellationToken ct = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
+
+        OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
+        await using (session.ConfigureAwait(false))
+        {
+            using NpgsqlCommand cmd = new(RetentionSql.PurgeMarkerPushes, session.Connection, session.Transaction);
+            _ = cmd.Parameters.AddWithValue(organizationId.Value);
+            _ = cmd.Parameters.AddWithValue(createdBefore.ToUniversalTime());
+            _ = cmd.Parameters.AddWithValue(limit);
+
+            int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            await session.CommitAsync(ct).ConfigureAwait(false);
+            return changed;
+        }
+    }
+
     private async Task<OrganizationDbSession> OpenAsync(OrganizationId organizationId, CancellationToken ct)
     {
         OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);

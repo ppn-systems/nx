@@ -31,6 +31,7 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportFriendRequest Row)> _friendRequests = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportConversationLabel Row)> _conversationLabels = [];
     private readonly List<(OrganizationId Organization, Guid Member, DataSubjectExportReaction Row)> _reactions = [];
+    private readonly Dictionary<(Type Row, OrganizationId Organization, Guid Subject), List<object>> _exportRows = [];
     private readonly List<string> _writtenSectionReads = [];
     private readonly List<DataSubjectRequest> _requests = [];
     private readonly List<AuditLogEntry> _audits = [];
@@ -639,6 +640,92 @@ public sealed class InMemoryDataSubjectStore : IDataSubjectRequestStore, IDataSu
             return Task.FromResult(new DataSubjectMemberScrub(false, revoked));
         }
     }
+
+    /// <summary>Seeds one row of an export section that has no shape of its own here; the subject is a member or a contact.</summary>
+    public void SeedExportRow<T>(OrganizationId organizationId, Guid subjectId, T row)
+        where T : class
+    {
+        lock (_gate)
+        {
+            if (!_exportRows.TryGetValue((typeof(T), organizationId, subjectId), out List<object>? rows))
+            {
+                _exportRows[(typeof(T), organizationId, subjectId)] = rows = [];
+            }
+
+            rows.Add(row);
+        }
+    }
+
+    // One page is every row: a second read, after a cursor, finds nothing.
+    private Task<IReadOnlyList<T>> ExportRows<T>(OrganizationId organizationId, bool firstPage, params Guid[] subjectIds)
+        where T : class
+    {
+        lock (_gate)
+        {
+            List<T> result = [];
+            for (int i = 0; firstPage && i < subjectIds.Length; i++)
+            {
+                if (_exportRows.TryGetValue((typeof(T), organizationId, subjectIds[i]), out List<object>? rows))
+                {
+                    result.AddRange(rows.Cast<T>());
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<T>>(result);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportFriendship>> ListExportFriendshipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportFriendship>(organizationId, true, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportRoomInvitation>> ListExportRoomInvitationsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportRoomInvitation>(organizationId, true, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportDevice>> ListExportDevicesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportDevice>(organizationId, true, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportOrganizationUnit>> ListExportOrganizationUnitsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportOrganizationUnit>(organizationId, true, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportPipelineMembership>> ListExportPipelineMembershipsAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportPipelineMembership>(organizationId, true, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportAgentAvailability>> ListExportAgentAvailabilityAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportAgentAvailability>(organizationId, true, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportAgentPlace>> ListExportAgentPlacesAsync(OrganizationId organizationId, MemberId memberId, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportAgentPlace>(organizationId, true, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportMention>> ListExportMentionsAsync(OrganizationId organizationId, MemberId memberId, DateTimeOffset afterCreatedAt, Guid afterRoomId, long afterSeq, int limit, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportMention>(organizationId, afterRoomId == Guid.Empty, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportHiddenMessage>> ListExportHiddenMessagesAsync(OrganizationId organizationId, MemberId memberId, Guid afterMessageId, int limit, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportHiddenMessage>(organizationId, afterMessageId == Guid.Empty, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportConversationRead>> ListExportConversationReadsAsync(OrganizationId organizationId, MemberId memberId, Guid afterConversationId, int limit, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportConversationRead>(organizationId, afterConversationId == Guid.Empty, memberId.Value);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactDealStep>> ListExportContactDealStepsAsync(OrganizationId organizationId, Guid[] contactIds, Guid afterDealId, Guid afterStepId, int limit, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportContactDealStep>(organizationId, afterDealId == Guid.Empty, contactIds ?? []);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactMerge>> ListExportContactMergesAsync(OrganizationId organizationId, Guid[] contactIds, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportContactMerge>(organizationId, true, contactIds ?? []);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<DataSubjectExportContactRequest>> ListExportContactRequestsAsync(OrganizationId organizationId, Guid[] contactIds, Guid currentRequestId, CancellationToken ct = default)
+        => this.ExportRows<DataSubjectExportContactRequest>(organizationId, true, contactIds ?? []);
 
     /// <summary>Seeds a vote of a member in a poll.</summary>
     public void SeedPollVote(OrganizationId organizationId, MemberId memberId, DataSubjectExportPollVote vote)

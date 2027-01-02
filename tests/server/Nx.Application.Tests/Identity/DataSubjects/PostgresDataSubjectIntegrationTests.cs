@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.DataSubjects;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.DataSubjects;
 using Nx.Contracts.Common;
@@ -36,7 +36,7 @@ using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat.Board;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Xunit;
@@ -356,7 +356,7 @@ public sealed class PostgresDataSubjectIntegrationTests : IAsyncLifetime
         using ZipArchive zip = new(buffer, ZipArchiveMode.Read);
         string[] names = [.. zip.Entries.Select(static e => e.FullName).Order(StringComparer.Ordinal)];
         Assert.Equal(
-            ["announcement-confirmations.json", "announcements.json", "answered-waits.json", "attachments.json", "audit-events.json", "board-items.json", "channel-poll-actions.json", "conversation-labels.json", "deal-pipelines.json", "friend-requests.json", "manifest.json", "memberships.json", "messages-0001.json", "poll-votes.json", "polls.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "reactions.json", "reply-counts.json", "sessions.json"],
+            ["agent-availability.json", "agent-places.json", "announcement-confirmations.json", "announcements.json", "answered-waits.json", "attachments.json", "audit-events.json", "board-items.json", "channel-poll-actions.json", "contacts.json", "conversation-labels.json", "conversation-reads.json", "deal-pipeline-memberships.json", "deal-pipelines.json", "devices.json", "friend-requests.json", "hidden-messages.json", "manifest.json", "memberships.json", "mentions.json", "messages-0001.json", "organization-units.json", "poll-votes.json", "polls.json", "privacy-acknowledgements.json", "profile.json", "quick-replies.json", "reactions.json", "reply-counts.json", "room-invitations.json", "sessions.json"],
             names);
         foreach (ZipArchiveEntry entry in zip.Entries)
         {

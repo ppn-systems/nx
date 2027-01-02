@@ -14,8 +14,10 @@ using Nx.Abstractions.Identity.Roles;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
+using Nx.Application.Access;
 using Nx.Application.Identity;
 using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Common;
@@ -115,15 +117,15 @@ public sealed class FileDeletionService : IFileDeletionService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(objectIds);
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        OpStatus gate = CallerAccess.RequirePermission(context, Permissions.ComplianceFileRead);
+        if (gate == OpStatus.Ok)
         {
-            return FileDeletionOutcome.Refused(OpStatus.Unauthorized);
+            gate = CallerAccess.RequirePermission(context, Permissions.ComplianceFileDelete);
         }
 
-        if (!context.Permissions.HasPermission(Permissions.ComplianceFileRead)
-            || !context.Permissions.HasPermission(Permissions.ComplianceFileDelete))
+        if (gate != OpStatus.Ok)
         {
-            return FileDeletionOutcome.Refused(OpStatus.Forbidden);
+            return FileDeletionOutcome.Refused(gate);
         }
 
         if (objectIds.Count == 0 || objectIds.Count > MaxFiles)

@@ -87,7 +87,7 @@ public sealed class MediaDiskCache
 
     /// <summary>
     /// Sets the process-wide key store used by caches created without an explicit one. It must be the instance that
-    /// backs the database key (<c>DesktopScopeKeyStoreFactory.Create()</c>), never a new <c>FileScopeKeyStore</c>.
+    /// backs the database key (<c>ScopeKeyStoreFactory.Create()</c>), never a new <c>FileScopeKeyStore</c>.
     /// </summary>
     public static void UseKeyStore(IScopeKeyStore keyStore)
     {

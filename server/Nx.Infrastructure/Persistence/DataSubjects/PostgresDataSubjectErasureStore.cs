@@ -12,10 +12,11 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Infrastructure.Persistence.Identity.Audit;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Infrastructure.Persistence.Omnichannel.Deals;
-using Nx.Infrastructure.Persistence.OrganizationUnits;
+using Nx.Infrastructure.Persistence.Omnichannel.Routing;
 using Nx.Infrastructure.Persistence.Storage;
 
 namespace Nx.Infrastructure.Persistence.DataSubjects;
@@ -24,6 +25,16 @@ namespace Nx.Infrastructure.Persistence.DataSubjects;
 public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
 {
     private const int MaxScrubAttempts = 4;
+
+    private static readonly string[] s_ownStateStatements =
+    [
+        DataSubjectSql.DeleteMemberRoutingAgents,
+        DataSubjectSql.DeleteMemberRoutingCycleSlots,
+        DataSubjectSql.DeleteMemberAgentStatus,
+        DataSubjectSql.DeleteMemberHiddenMessages,
+        DataSubjectSql.DeleteMemberConversationReads,
+        DataSubjectSql.ResetMemberRoomSettings,
+    ];
 
     private readonly NpgsqlDataSource _dataSource;
 
@@ -49,6 +60,13 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
         {
             // The scrub deletes role assignments: the permission lock before any row lock, as in every other writer of them.
             _ = await ExecAsync(db, OrganizationRoleSql.LockPermissionWrites, ct, organizationId.Value).ConfigureAwait(false);
+
+            // Then the inbox locks of the accounts the member is an agent of, also before any row lock: a pick that runs
+            // now ends first, and none refills a cycle with the member afterwards.
+            foreach (Guid accountId in await ReadIdsAsync(db, DataSubjectSql.ListMemberRoutingAccounts, organizationId, memberId.Value, ct).ConfigureAwait(false))
+            {
+                await RoutingSessionQueries.LockAccountAsync(db, organizationId, accountId, ct).ConfigureAwait(false);
+            }
 
             // The owner rows next, then the member row and its sessions: the order of disable. Another owner may have been
             // disabled, demoted or erased since the request was created, so the decision is taken again here.
@@ -86,6 +104,11 @@ public sealed class PostgresDataSubjectErasureStore : IDataSubjectErasureStore
             _ = await ExecAsync(db, DataSubjectSql.RevokeMemberSessions, ct, organizationId.Value, memberId.Value, nowUtc, (short)revokeReason).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberSessionTokenLookups, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
             _ = await ExecAsync(db, DataSubjectSql.DeleteMemberPushDevices, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
+            foreach (string statement in s_ownStateStatements)
+            {
+                _ = await ExecAsync(db, statement, ct, organizationId.Value, memberId.Value).ConfigureAwait(false);
+            }
+
             await db.CommitAsync(ct).ConfigureAwait(false);
             return new DataSubjectMemberScrub(false, revoked);
         }

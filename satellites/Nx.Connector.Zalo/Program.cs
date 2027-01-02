@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Connector.Zalo.Internal;
+using Nx.Contracts.Omnichannel;
 using Npgsql;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Configuration;
@@ -15,6 +16,7 @@ using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Connector.Zalo.Security;
 using Nx.Infrastructure.Persistence;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Omnichannel.Accounts;
 using Nx.Infrastructure.Persistence.Omnichannel.Conversations;
 using Nx.Infrastructure.Persistence.Omnichannel.Friends;
@@ -26,7 +28,11 @@ using Nx.Infrastructure.Security;
 using Nx.Satellites.Http;
 using Nx.Satellites.Media;
 using Nx.Satellites.Runtime;
+using Nx.Satellites.Runtime.Commands;
 using Nx.Satellites.Runtime.Hosting;
+using Nx.Connector.Zalo.Api;
+using Nx.Connector.Zalo.Proxies;
+using Nx.Connector.Zalo.Markers;
 
 namespace Nx.Connector.Zalo;
 
@@ -69,6 +75,7 @@ public static class Program
             }
 
             PostgresChannelRegistryStore channelRegistry = new(dataSource);
+            PostgresOrganizationDirectory organizations = new(dataSource);
             PostgresChannelAccountStore accounts = new(dataSource);
             PostgresChannelAccountAuditStore accountAudit = new(dataSource);
             PostgresConnectorCommandStore connectorCommands = new(dataSource);
@@ -79,7 +86,7 @@ public static class Program
             PostgresMediaObjectStore mediaObjects = new(dataSource);
             PostgresContactAvatarStore contactAvatars = new(dataSource);
             using SessionMaterialProtector protector = new(options.SecretKey);
-            PostgresNotificationListener listener = new(options.ConnectionString, errorObserver: ZaloConnectorSupervisor.CreateListenerErrorObserver(logger));
+            PostgresNotificationListener listener = new(options.ConnectionString, errorObserver: ConnectorRunLoop.ListenerErrorObserver(logger));
             ZaloUidLeases leases = new(dataSource);
             await using (leases.ConfigureAwait(false))
             {
@@ -111,8 +118,22 @@ public static class Program
                 ZaloPollTurns pollTurns = new();
                 ZaloPollReadCommandHandler polls = new(connectorCommands, pollStore, services.SessionApi, registry, providerThrottle, options.CallTimeout, TimeProvider.System, logger, pollTurns);
                 ZaloPollActionCommandHandler pollActions = new(connectorCommands, pollStore, new PostgresChannelPollActionStore(dataSource), services.SessionApi, registry, providerThrottle, pollTurns, options.CallTimeout, TimeProvider.System, logger);
-                ZaloCommandProcessor commands = new(accounts, connectorCommands, messageStates, services.ClientFactory, services.SessionApi, protector, registry, TimeProvider.System, logger, history, registry, accountAudit, friendRequests, options.CallTimeout, proxies, egressProxies, polls, pollActions, new PostgresChannelFriendInviteStore(dataSource));
-                ZaloOutboundDelivery sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.RefuseProxy);
+                ZaloCommandResultWriter results = new(connectorCommands, logger);
+                ZaloAccountAuditor auditor = new(accountAudit, TimeProvider.System, logger);
+                ZaloFriendTurns friendTurns = new();
+                ZaloCommandRouter router = new(
+                    new ZaloLoginCommandHandler(accounts, services.ClientFactory, services.SessionApi, protector, registry, auditor, results, TimeProvider.System, logger, options.CallTimeout, proxies, egressProxies),
+                    new ZaloAccountCommandHandler(accounts, registry, auditor, results),
+                    new ZaloThreadCommandHandler(messageStates, services.SessionApi, registry, TimeProvider.System, results, options.CallTimeout),
+                    new ZaloFriendRequestCommandHandler(friendRequests, services.SessionApi, registry, friendTurns, results, TimeProvider.System, logger, options.CallTimeout),
+                    new ZaloFriendAnswerCommandHandler(friendRequests, new PostgresChannelFriendInviteStore(dataSource), services.SessionApi, registry, friendTurns, results, TimeProvider.System, logger, options.CallTimeout),
+                    history,
+                    polls,
+                    pollActions,
+                    new ZaloProxyCheckCommandHandler(proxies, results),
+                    results);
+                ConnectorCommandPump commands = new(connectorCommands, ChannelKind.ZaloPersonal, router.HandleAsync, TimeProvider.System, logger);
+                ZaloOutboundDelivery sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.RefuseProxy);
                 ZaloConversationMarkerFlusher? markers = null;
                 ZaloConversationMarkerPuller? markerPuller = null;
                 if (options.ConversationMarkerSyncEnabled)
@@ -122,7 +143,7 @@ public static class Program
                     markerPuller = new ZaloConversationMarkerPuller(new PostgresConversationMarkerPullStore(dataSource), accounts, registry, markerApi, providerThrottle, TimeProvider.System, options.CallTimeout, logger);
                 }
 
-                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller, egressProxies);
+                using ZaloConnectorSupervisor supervisor = new(accounts, channelRegistry, organizations, listener, registry, commands, sender, leases, options.SweepInterval, TimeProvider.System, logger, markers, markerPuller, egressProxies);
 
                 logger.Started(options.Environment);
                 Task avatarTask = avatars?.RunAsync(shutdown.Token) ?? Task.CompletedTask;

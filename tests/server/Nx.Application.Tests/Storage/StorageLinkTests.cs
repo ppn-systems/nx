@@ -104,16 +104,16 @@ public sealed class StorageLinkTests
     [MemberData(nameof(EveryPurpose))]
     public async Task GenericRequests_AnswerEveryPurposeAsDecided(StorageObjectPurpose purpose)
     {
-        (OpStatus upload, OpStatus complete, OpStatus download, OpStatus link) = purpose switch
+        (OpStatus upload, OpStatus uploadLink, OpStatus complete, OpStatus download, OpStatus link) = purpose switch
         {
-            StorageObjectPurpose.UserAvatar => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Ok),
-            StorageObjectPurpose.UserCover => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
-            StorageObjectPurpose.RoomAvatar => (OpStatus.Invalid, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
-            StorageObjectPurpose.ChatAttachment => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
-            StorageObjectPurpose.OmniMedia => (OpStatus.Forbidden, OpStatus.Ok, OpStatus.NotFound, OpStatus.NotFound),
-            StorageObjectPurpose.DataExport => (OpStatus.Invalid, OpStatus.Ok, OpStatus.NotFound, OpStatus.NotFound),
-            StorageObjectPurpose.OrganizationLogo => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Ok),
-            StorageObjectPurpose.StaffRecordFile => (OpStatus.Invalid, OpStatus.NotFound, OpStatus.NotFound, OpStatus.NotFound),
+            StorageObjectPurpose.UserAvatar => (OpStatus.Ok, OpStatus.Invalid, OpStatus.Ok, OpStatus.Ok, OpStatus.Ok),
+            StorageObjectPurpose.UserCover => (OpStatus.Ok, OpStatus.Invalid, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
+            StorageObjectPurpose.RoomAvatar => (OpStatus.Invalid, OpStatus.Invalid, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
+            StorageObjectPurpose.ChatAttachment => (OpStatus.Ok, OpStatus.Invalid, OpStatus.Ok, OpStatus.Ok, OpStatus.Invalid),
+            StorageObjectPurpose.OmniMedia => (OpStatus.Forbidden, OpStatus.Invalid, OpStatus.Ok, OpStatus.NotFound, OpStatus.NotFound),
+            StorageObjectPurpose.DataExport => (OpStatus.Invalid, OpStatus.Invalid, OpStatus.Ok, OpStatus.NotFound, OpStatus.NotFound),
+            StorageObjectPurpose.OrganizationLogo => (OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Ok, OpStatus.Ok),
+            StorageObjectPurpose.StaffRecordFile => (OpStatus.Invalid, OpStatus.Invalid, OpStatus.NotFound, OpStatus.NotFound, OpStatus.NotFound),
             _ => throw new InvalidOperationException($"No answer decided for purpose {purpose}."),
         };
         StorageService service = this.Service(_links);
@@ -121,9 +121,29 @@ public sealed class StorageLinkTests
         StorageObjectId committed = await this.CommitAsync(purpose).ConfigureAwait(true);
 
         Assert.Equal(upload, (await service.RequestUploadAsync(this.Owner(), Logo("image/png") with { Purpose = purpose }).ConfigureAwait(true)).Status);
+        Assert.Equal(uploadLink, (await service.RequestUploadLinkAsync(this.Owner(), Logo("image/png") with { Purpose = purpose }).ConfigureAwait(true)).Status);
         Assert.Equal(complete, await service.CompleteUploadAsync(this.Owner(), pending).ConfigureAwait(true));
         Assert.Equal(download, (await service.RequestDownloadAsync(this.Owner(), committed).ConfigureAwait(true)).Status);
         Assert.Equal(link, (await service.RequestDownloadLinkAsync(this.Owner(), committed).ConfigureAwait(true)).Status);
+    }
+
+    // What the three operations of staff files answer the owner for their own file of each purpose: only a staff file is
+    // served. The sidecar that checks stored bytes is not configured here, so a staff file that passes the row check is
+    // Unavailable.
+    [Theory]
+    [MemberData(nameof(EveryPurpose))]
+    public async Task StaffFileRequests_AnswerEveryPurposeAsDecided(StorageObjectPurpose purpose)
+    {
+        (OpStatus verify, OpStatus download) = purpose == StorageObjectPurpose.StaffRecordFile
+            ? (OpStatus.Unavailable, OpStatus.Ok)
+            : (OpStatus.NotFound, OpStatus.NotFound);
+        StaffFileTransfer service = new(_objects, _identity, _time, null, TestDependencies.Quota(), _links);
+        StorageObjectId pending = await this.PendingAsync(purpose).ConfigureAwait(true);
+        StorageObjectId committed = await this.CommitAsync(purpose).ConfigureAwait(true);
+
+        Assert.Equal(verify, await service.VerifyStaffFileUploadAsync(this.Owner(), pending).ConfigureAwait(true));
+        Assert.Equal(download, (await service.IssueStaffFileLinkAsync(this.Owner(), committed).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.RequestStaffFileUploadLinkAsync(this.Owner(), "application/pdf", 1024).ConfigureAwait(true)).Status);
     }
 
     [Theory]
@@ -144,6 +164,21 @@ public sealed class StorageLinkTests
     {
         RequestObjectUploadLinkOutcome outcome = await this.Service(_links)
             .RequestUploadLinkAsync(this.Context(_organization, _member, OrganizationRole.Member), Logo("image/png")).ConfigureAwait(true);
+
+        Assert.Equal(OpStatus.Forbidden, outcome.Status);
+        Assert.Empty(_links.Asked);
+        Assert.Equal(0, _objects.CountObjects(_organization));
+    }
+
+    [Fact]
+    public async Task StaffFileUploadLink_ByADisabledMember_IsForbiddenAndAsksForNoLink()
+    {
+        MemberId disabled = MemberId.NewVersion7();
+        this.SeedMember(_organization, disabled, "Disabled", OrganizationRole.Owner, MemberStatus.Disabled);
+        StaffFileTransfer service = new(_objects, _identity, _time, null, TestDependencies.Quota(), _links);
+
+        RequestObjectUploadLinkOutcome outcome = await service
+            .RequestStaffFileUploadLinkAsync(this.Context(_organization, disabled, OrganizationRole.Owner), "application/pdf", 1024).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, outcome.Status);
         Assert.Empty(_links.Asked);
@@ -305,7 +340,7 @@ public sealed class StorageLinkTests
             EffectivePermissionSet.FromDefinitions(assigned), 1, 101, CancellationToken.None);
     }
 
-    private void SeedMember(OrganizationId organization, MemberId member, string name, OrganizationRole role)
+    private void SeedMember(OrganizationId organization, MemberId member, string name, OrganizationRole role, MemberStatus status = MemberStatus.Active)
     {
         _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
@@ -325,7 +360,7 @@ public sealed class StorageLinkTests
                 DisplayName = name,
                 EmailNormalized = $"{name}@example.com",
                 Role = role,
-                Status = MemberStatus.Active,
+                Status = status,
                 PasswordHash = "test-hash",
                 CreatedAt = _time.GetUtcNow(),
             },

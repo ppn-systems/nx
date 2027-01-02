@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Codec.Security.Hashing;
@@ -12,8 +11,9 @@ using Nx.Abstractions.Identity.Members;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Realtime;
-using Nx.Abstractions.Storage;
+using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members.C2S;
@@ -175,39 +175,24 @@ public sealed class MemberAccountService : IMemberAccountService
         for (int i = 0; i < revokedSessions.Count; i++)
         {
             DeviceSessionId revoked = revokedSessions[i];
-            await AttemptAfterCommitAsync(() => _realtimeControl.DisconnectDeviceSessionAsync(
-                context.OrganizationId,
-                context.MemberId,
-                revoked,
-                SessionRevokeReason.AdminRevoked,
-                CancellationToken.None)).ConfigureAwait(false);
+            await AfterCommit.PublishAsync(
+                token => _realtimeControl.DisconnectDeviceSessionAsync(
+                    context.OrganizationId,
+                    context.MemberId,
+                    revoked,
+                    SessionRevokeReason.AdminRevoked,
+                    token),
+                static _ => { /* The session is revoked in the store: it cannot authenticate again. */ }).ConfigureAwait(false);
         }
 
         if (revokedSessions.Count > 0)
         {
-            await AttemptAfterCommitAsync(() => _pushDevices.InvalidateDevicesForSessionsAsync(
-                context.OrganizationId,
-                revokedSessions,
-                CancellationToken.None)).ConfigureAwait(false);
+            await AfterCommit.PublishAsync(
+                token => _pushDevices.InvalidateDevicesForSessionsAsync(context.OrganizationId, revokedSessions, token),
+                static _ => { /* The sessions are revoked in the store: none of them can authenticate again. */ }).ConfigureAwait(false);
         }
 
         return OpStatus.Ok;
-    }
-
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "The password is changed; a failed clean-up of the revoked sessions cannot take that back.")]
-    private static async Task AttemptAfterCommitAsync(Func<Task> step)
-    {
-        try
-        {
-            await step().ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // The sessions are revoked in the store: none of them can authenticate again.
-        }
     }
 
     private async Task<SignInRules> ReadRulesAsync(OrganizationId organizationId, CancellationToken ct)

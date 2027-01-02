@@ -61,8 +61,9 @@ public sealed class AttachmentSessionServiceTests
         _ = await f.Socket.Messages.Received(1).SendMessageAsync(s_room, clientId, "cap", Arg.Any<Guid?>(), null, false, objectId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await f.Socket.ChannelMessages.DidNotReceiveWithAnyArgs().SendChannelMessageAsync(default, default, default!, default, default!, default).ConfigureAwait(true);
 
-        // Sending into an internal room writes no row, so no quoted name reaches the store.
-        Assert.Empty(await f.Store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
+        // The row is kept, and no quoted name reaches the store with it.
+        ChatMessageItem stored = Assert.Single(await f.Store.LoadMessagesAsync(s_room, 10).ConfigureAwait(true));
+        Assert.Equal("quoted", stored.QuoteReply?.AuthorName);
     }
 
     [Fact]

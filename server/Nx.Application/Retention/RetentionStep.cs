@@ -14,6 +14,8 @@ internal enum RetentionStep
     NotificationOutbox,
     ConnectorCommands,
     PollActions,
+    MarkerPushes,
+    FriendRequestPeople,
     PushDevices,
     CareFigures,
     RecalledAttachments,
