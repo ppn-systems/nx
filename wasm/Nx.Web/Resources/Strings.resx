@@ -1993,7 +1993,7 @@
   <data name="Announcements_End_Own" xml:space="preserve"><value>Chọn ngày</value></data>
   <data name="Announcements_Ends" xml:space="preserve"><value>Sẽ kết thúc lúc {0}.</value></data>
   <data name="Staff_Tab_History" xml:space="preserve"><value>Quá trình</value></data>
-  <data name="Staff_Papers" xml:space="preserve"><value>Giấy tờ</value></data>
+  <data name="Staff_Papers" xml:space="preserve"><value>Giấy tờ tùy thân</value></data>
   <data name="Staff_PaperKind" xml:space="preserve"><value>Loại giấy tờ</value></data>
   <data name="Staff_PaperKind_IdCard" xml:space="preserve"><value>Căn cước công dân</value></data>
   <data name="Staff_PaperKind_Passport" xml:space="preserve"><value>Hộ chiếu</value></data>
