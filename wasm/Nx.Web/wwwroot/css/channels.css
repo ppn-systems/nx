@@ -1,6 +1,10 @@
 /* The channels area: accounts and how their customers are shared out, who is on duty, tags and quick replies. */
 
 /* Accounts. The proxy is the column that goes when the table has no room for it. */
+@media (min-width: 900px) {
+    /* Wide enough for "since" and a date to stay together in either language. */
+    table.grid td.channel-since { min-width: 13em; }
+}
 @media (min-width: 900px) and (max-width: 1279.98px) {
     table.grid .channel-proxy { display: none; }
 }
