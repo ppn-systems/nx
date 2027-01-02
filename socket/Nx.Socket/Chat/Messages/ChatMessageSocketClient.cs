@@ -184,7 +184,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
             },
             static reply => (reply.Status, ChatMessageMapper.CopyMessages(reply.Messages)),
             ct,
-            RequestRetryMode.None);
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)

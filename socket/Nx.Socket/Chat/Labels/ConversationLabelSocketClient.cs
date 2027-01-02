@@ -29,7 +29,7 @@ internal sealed class ConversationLabelSocketClient : IConversationLabelSocketCl
             static _ => { },
             static reply => new SyncConversationLabelsOutcome(reply.Status, CopyLabels(reply.Labels)),
             ct,
-            RequestRetryMode.None);
+            RequestRetryMode.Idempotent);
 
     /// <summary>Creates or updates a personal conversation label and its assigned room IDs.</summary>
     public Task<UpsertConversationLabelOutcome> UpsertConversationLabelAsync(

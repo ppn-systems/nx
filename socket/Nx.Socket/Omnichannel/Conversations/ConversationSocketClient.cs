@@ -28,7 +28,8 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
         => _channel.RequestPooledAsync<SyncConversations, SyncConversationsReply, SyncConversationsOutcome>(
             req => req.Limit = limit,
             static reply => new SyncConversationsOutcome(reply.Status, CopyConversations(reply.Conversations)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<InboxListOutcome> ListInboxAsync(InboxListQuery query, InboxPageKey? after, CancellationToken ct = default)
@@ -84,7 +85,8 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
         => _channel.RequestPooledAsync<GetConversation, GetConversationReply, GetConversationOutcome>(
             req => req.ConversationId = conversationId,
             static reply => CopyOutcome(reply),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     internal static GetConversationOutcome CopyOutcome(GetConversationReply reply)
         => new(reply.Status, reply.Status == OpStatus.Ok ? CopyConversation(reply.Conversation) : null);

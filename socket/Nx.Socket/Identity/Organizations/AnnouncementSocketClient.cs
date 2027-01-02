@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Announcements;
 using Nx.Contracts.Identity.Announcements.C2S;
 using Nx.Contracts.Identity.Announcements.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Abstractions;
 
@@ -26,7 +27,8 @@ internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient
         => _channel.RequestPooledAsync<ListMyAnnouncements, ListMyAnnouncementsReply, (OpStatus, IReadOnlyList<AnnouncementSnapshot>)>(
             static _ => { },
             static reply => (reply.Status, CopyMine(reply)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> DismissAnnouncementAsync(Guid announcementId, CancellationToken ct = default)
@@ -39,7 +41,8 @@ internal sealed class AnnouncementSocketClient : IAnnouncementSocketClient
         => _channel.RequestPooledAsync<ListAnnouncements, ListAnnouncementsReply, (OpStatus, IReadOnlyList<ManagedAnnouncementSnapshot>, bool)>(
             req => PopulatePage(req, after),
             static reply => (reply.Status, CopyManaged(reply), reply.HasMore),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> CreateAnnouncementAsync(AnnouncementText text, CancellationToken ct = default)

@@ -96,10 +96,6 @@ public sealed class SocketReplyMappingTests
             where TResponse : class, IPacket, IPacketStaticOpcode
             => ValueTask.FromResult((TResponse)reply!);
 
-        public ValueTask<TResponse> RequestIdempotentAsync<TResponse>(IPacket request, int timeoutMs, CancellationToken ct)
-            where TResponse : class, IPacket, IPacketStaticOpcode
-            => ValueTask.FromResult((TResponse)reply!);
-
         public Task<OpStatus> SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
             Action<TRequest> populate,
             CancellationToken ct,

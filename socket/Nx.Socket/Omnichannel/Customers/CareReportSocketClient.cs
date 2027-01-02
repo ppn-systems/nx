@@ -9,6 +9,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Reports;
 using Nx.Contracts.Omnichannel.Reports.C2S;
 using Nx.Contracts.Omnichannel.Reports.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -37,7 +38,8 @@ internal sealed class CareReportSocketClient : ICareReportSocketClient
                 req.ChannelAccountId = channelAccountId;
             },
             static reply => new CareReportOutcome(reply.Status, reply.Status == OpStatus.Ok ? Copy(reply) : null),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     internal static CareReportSnapshot Copy(GetCareReportReply reply)
     {

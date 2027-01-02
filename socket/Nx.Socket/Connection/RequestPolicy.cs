@@ -16,6 +16,6 @@ internal enum RequestRetryMode
     /// <summary>Fail fast on rejection; never retry.</summary>
     None,
 
-    /// <summary>Idempotent call: SDK retries retryable rejections within a bounded budget.</summary>
+    /// <summary>Safe to send twice: the SDK retries timeouts and retryable rejections within a bounded budget, never a broken connection.</summary>
     Idempotent,
 }

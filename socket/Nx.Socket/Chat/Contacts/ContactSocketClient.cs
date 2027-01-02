@@ -37,7 +37,7 @@ internal sealed class ContactSocketClient : IContactSocketClient
                 MapFriendRequests(reply.OutgoingRequests),
                 MapRoomInvitations(reply.RoomInvitations)),
             ct,
-            RequestRetryMode.None);
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<SendFriendRequestOutcome> SendFriendRequestAsync(
