@@ -89,7 +89,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(audit);
 
-        OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await DealSessionQueries.OpenForWriteAsync(_dataSource, organizationId, now, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             try
@@ -175,7 +175,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
     {
         ArgumentNullException.ThrowIfNull(audit);
 
-        OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await DealSessionQueries.OpenForWriteAsync(_dataSource, organizationId, now, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             try
@@ -249,7 +249,7 @@ public sealed class PostgresDealStageStore : IDealStageStore
         ArgumentNullException.ThrowIfNull(stageIds);
         ArgumentNullException.ThrowIfNull(audit);
 
-        OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await DealSessionQueries.OpenForWriteAsync(_dataSource, organizationId, now, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             // The first step named says which pipeline is put in order.
@@ -338,28 +338,8 @@ public sealed class PostgresDealStageStore : IDealStageStore
             return DealStageWriteStatus.Invalid;
         }
 
-        List<Guid> deals = [];
-        using (NpgsqlCommand move = session.CreateCommand(DealSql.MoveOpenDealsOfStage, organizationId.Value, stageId, moveToStageId, now))
-        {
-            NpgsqlDataReader reader = await move.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    deals.Add(reader.GetGuid(0));
-                }
-            }
-        }
-
-        using NpgsqlCommand steps = session.CreateCommand(
-            DealSql.InsertSteps,
-            organizationId.Value,
-            deals.Select(static _ => Guid.CreateVersion7()).ToArray(),
-            deals.ToArray(),
-            moveToStageId,
-            audit.ActorMemberId?.Value,
-            now);
-        _ = await steps.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await DealSessionQueries.MoveOpenDealsAsync(session, DealSql.MoveOpenDealsOfStage, organizationId, stageId, moveToStageId, audit.ActorMemberId?.Value, now, ct)
+            .ConfigureAwait(false);
         return DealStageWriteStatus.Ok;
     }
 
@@ -400,23 +380,6 @@ public sealed class PostgresDealStageStore : IDealStageStore
                 await reader.ReadNullableGuidAsync(6, ct).ConfigureAwait(false) ?? Guid.Empty,
                 reader.GetBoolean(7),
                 await reader.ReadNullableGuidAsync(8, ct).ConfigureAwait(false));
-        }
-    }
-
-    // Every write starts the same way: the lock of the steps, then the first pipeline and steps if there are none.
-    private async Task<OrganizationDbSession> OpenForWriteAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
-    {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        try
-        {
-            await DealSessionQueries.LockStagesAsync(session, organizationId, ct).ConfigureAwait(false);
-            await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
-            return session;
-        }
-        catch
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            throw;
         }
     }
 

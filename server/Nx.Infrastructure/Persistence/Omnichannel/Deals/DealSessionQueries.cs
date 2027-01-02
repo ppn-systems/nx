@@ -245,6 +245,68 @@ internal static class DealSessionQueries
         return rows;
     }
 
+    /// <summary>
+    /// Opens the session of a write of the pipelines or the steps: the lock of the steps, then the first pipeline and steps if
+    /// there are none.
+    /// </summary>
+    public static async Task<OrganizationDbSession> OpenForWriteAsync(
+        NpgsqlDataSource dataSource,
+        OrganizationId organizationId,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(dataSource, organizationId, ct).ConfigureAwait(false);
+        try
+        {
+            await LockStagesAsync(session, organizationId, ct).ConfigureAwait(false);
+            await EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
+            return session;
+        }
+        catch
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Moves open deals to <paramref name="stageId"/> and records that each of them reached it. <paramref name="moveSql"/> names
+    /// the deals: $1 organization, $2 <paramref name="fromId"/>, $3 the step, $4 now; it returns their ids.
+    /// </summary>
+    public static async Task MoveOpenDealsAsync(
+        OrganizationDbSession session,
+        string moveSql,
+        OrganizationId organizationId,
+        Guid fromId,
+        Guid stageId,
+        Guid? by,
+        DateTimeOffset now,
+        CancellationToken ct)
+    {
+        List<Guid> deals = [];
+        using (NpgsqlCommand move = session.CreateCommand(moveSql, organizationId.Value, fromId, stageId, now))
+        {
+            NpgsqlDataReader reader = await move.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            await using (reader.ConfigureAwait(false))
+            {
+                while (await reader.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    deals.Add(reader.GetGuid(0));
+                }
+            }
+        }
+
+        using NpgsqlCommand steps = session.CreateCommand(
+            DealSql.InsertSteps,
+            organizationId.Value,
+            deals.Select(static _ => Guid.CreateVersion7()).ToArray(),
+            deals.ToArray(),
+            stageId,
+            by,
+            now);
+        _ = await steps.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
     /// <summary>Records that a deal reached a step.</summary>
     public static async Task InsertStepAsync(
         OrganizationDbSession session,
