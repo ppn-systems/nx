@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
+using Nx.Contracts.Omnichannel.Capabilities;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Satellites.Media;
 using Nx.Satellites.Runtime.Outbound;
@@ -19,6 +20,7 @@ public abstract class OutboundAttachmentContractTests : IDisposable
     private static readonly DateTimeOffset s_now = new(2026, 12, 18, 9, 0, 0, TimeSpan.Zero);
 
     private IOutboundAdapterHarness? _harness;
+    private FakeBlobStore? _blobs;
 
     /// <summary>Declared type, stored bytes (<see langword="null"/>: the read fails), recorded size, code, whether it is tried again.</summary>
     public static TheoryData<string, byte[]?, long, string, bool> RefusedFiles => new()
@@ -73,6 +75,15 @@ public abstract class OutboundAttachmentContractTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task TheRead_IsBoundedByThePlatformsRow_NotByASettingOfTheConnector()
+    {
+        _ = await this.DeliverAsync("image/png", MediaBytes.Png, 64).ConfigureAwait(true);
+
+        ChannelAttachmentRule rule = ChannelCapabilitiesTable.For(_harness!.Sender.Kind).FindAttachment("image/png")!;
+        Assert.Equal(rule.MaxBytes, _blobs!.ReadLimit);
+    }
+
     /// <summary>Whether the platform sends WebP images.</summary>
     protected abstract bool TakesWebP { get; }
 
@@ -91,6 +102,7 @@ public abstract class OutboundAttachmentContractTests : IDisposable
         RecordingOutboundJobStore store = new();
         FakeTimeProvider time = new(s_now);
         FakeBlobStore blobs = new();
+        _blobs = blobs;
         if (bytes is not null)
         {
             blobs.Objects["organization/omni-media/obj"] = (bytes, declaredType);
