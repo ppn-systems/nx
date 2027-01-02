@@ -76,6 +76,9 @@ table.compare .compare__group th { position: static; max-width: none; background
 .swatch--pink { background: #d81b60; }
 .swatch--indigo { background: #3949ab; }
 
+/* A room without a badge keeps no empty line over its facts. */
+#room-panel > .cluster:empty { display: none; }
+
 @media (min-width: 900px) {
     table.compare tbody th { min-width: 260px; }
     .settings-card > .fold { display: grid; grid-template-columns: 300px minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: start; gap: var(--space-2) var(--space-6); }
@@ -87,6 +90,9 @@ table.compare .compare__group th { position: static; max-width: none; background
 }
 
 @media (max-width: 899.98px) {
+    /* The section's strip says "rooms", not which room is open: its name stays on screen. */
+    .content--named > .page-header.room-header > h1 { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+    .content--named > .page-header.room-header:has(> h1:only-child) { margin-bottom: var(--space-3); }
     .shell--tabbed .save-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
     html:has(.shell--tabbed .save-bar) { scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 12rem); }
     /* The reply text stands first in its card, so it keeps clear of the card's "…" button. */

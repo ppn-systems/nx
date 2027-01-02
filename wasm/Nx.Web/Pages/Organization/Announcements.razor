@@ -250,7 +250,7 @@
                             · @string.Format(CultureInfo.CurrentCulture, L["Announcements_Author"].Value, item.AuthorErased ? L["Announcements_ErasedAuthor"].Value : item.AuthorName)
                             @if (item.State != AnnouncementState.Planned)
                             {
-                                <span class="announcement-count">· @string.Format(CultureInfo.CurrentCulture, L[item.Level == AnnouncementLevel.Important ? "Announcements_Confirmed" : "Announcements_Closed"].Value, item.ConfirmedCount)</span>
+                                <span class="announcement-count">@(" · ")@string.Format(CultureInfo.CurrentCulture, L[item.Level == AnnouncementLevel.Important ? "Announcements_Confirmed" : "Announcements_Closed"].Value, item.ConfirmedCount)</span>
                             }
                         </p>
                         @if (_screen.CanManage && item.State is AnnouncementState.Planned or AnnouncementState.Active)

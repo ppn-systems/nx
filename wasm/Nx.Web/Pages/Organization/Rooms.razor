@@ -13,7 +13,7 @@
 {
     <button id="rooms-back" class="back-link" type="button" @onclick="_screen.CloseRoom">@L["Rooms_Back"]</button>
 }
-<div class="page-header">
+<div class="@(_screen.Selected is null ? "page-header" : "page-header room-header")">
     @* The page of the menu keeps the menu's word; a room that is open is a page of its own, titled with its name. *@
     @if (_screen.Selected is null)
     {
