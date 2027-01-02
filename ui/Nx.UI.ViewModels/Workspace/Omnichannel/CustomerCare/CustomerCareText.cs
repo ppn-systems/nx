@@ -137,21 +137,21 @@ public static class CustomerCareText
 
     internal static string Kind(FollowUpKind kind, LocalizationService loc) => loc.Get(kind switch
     {
-        FollowUpKind.Message => "CareKindMessage",
-        FollowUpKind.Call => "CareKindCall",
-        FollowUpKind.Meet => "CareKindMeet",
-        FollowUpKind.Other => "CareKindOther",
-        _ => "CareKindOther",
+        FollowUpKind.Message => nameof(LocalizationService.CareKindMessage),
+        FollowUpKind.Call => nameof(LocalizationService.CareKindCall),
+        FollowUpKind.Meet => nameof(LocalizationService.CareKindMeet),
+        FollowUpKind.Other => nameof(LocalizationService.CareKindOther),
+        _ => nameof(LocalizationService.CareKindOther),
     });
 
     internal static string Reason(DealLostReason reason, LocalizationService loc) => loc.Get(reason switch
     {
-        DealLostReason.Price => "CareReasonPrice",
-        DealLostReason.NotNow => "CareReasonNotNow",
-        DealLostReason.BoughtElsewhere => "CareReasonElsewhere",
-        DealLostReason.NoAnswer => "CareReasonNoAnswer",
-        DealLostReason.Merged => "CareReasonMerged",
-        DealLostReason.None or DealLostReason.Other or _ => "CareReasonOther",
+        DealLostReason.Price => nameof(LocalizationService.CareReasonPrice),
+        DealLostReason.NotNow => nameof(LocalizationService.CareReasonNotNow),
+        DealLostReason.BoughtElsewhere => nameof(LocalizationService.CareReasonElsewhere),
+        DealLostReason.NoAnswer => nameof(LocalizationService.CareReasonNoAnswer),
+        DealLostReason.Merged => nameof(LocalizationService.CareReasonMerged),
+        DealLostReason.None or DealLostReason.Other or _ => nameof(LocalizationService.CareReasonOther),
     });
 
     /// <summary>When a task is due, in this device's time: today, tomorrow or the date.</summary>
@@ -159,9 +159,9 @@ public static class CustomerCareText
     {
         DateTime local = TimeZoneInfo.ConvertTime(due, time.LocalTimeZone).DateTime;
         DateTime today = TimeZoneInfo.ConvertTime(time.GetUtcNow(), time.LocalTimeZone).Date;
-        string key = local.Date == today ? "CareDueTodayFormat"
-            : local.Date == today.AddDays(1) ? "CareDueTomorrowFormat"
-            : "CareDueDateFormat";
+        string key = local.Date == today ? nameof(LocalizationService.CareDueTodayFormat)
+            : local.Date == today.AddDays(1) ? nameof(LocalizationService.CareDueTomorrowFormat)
+            : nameof(LocalizationService.CareDueDateFormat);
         return loc.Format(key, local);
     }
 }

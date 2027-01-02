@@ -116,7 +116,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _onOpenMemberProfile = onOpenMemberProfile;
         this.RemovedRoomNotice = new(_time);
         this.RateLimit = new(_time);
-        this.StrangerMessages = new StrangerMessagesSetting(_session);
+        this.StrangerMessages = new StrangerMessagesSetting(_session.Contacts);
         _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, () => _refresher!.OnRoomPreferencesApplied());
 
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
@@ -143,7 +143,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             saveFailureText: this.OmnichannelTagErrorFor);
         _avatars = new AvatarBytesHydrator(_session, _dispatcher);
         this.Contacts = new ContactsViewModel(
-            _session,
+            _session.Contacts,
             _loc,
             _time,
             _dispatcher.Post,
@@ -696,7 +696,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
             if (room is null)
             {
-                string key = status is OpStatus.NotFound or OpStatus.Forbidden ? "ConversationGoneNotice" : "ConversationOpenFailedNotice";
+                string key = status is OpStatus.NotFound or OpStatus.Forbidden ? nameof(LocalizationService.ConversationGoneNotice) : nameof(LocalizationService.ConversationOpenFailedNotice);
                 this.ActionBanner.Show(_loc.Get(key));
                 return;
             }
@@ -760,7 +760,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         tell?.Invoke(
             room?.RoomId ?? task.ConversationId,
             task.ContactId,
-            room?.Title ?? _loc.Get("CareCustomerFallback"),
+            room?.Title ?? _loc.CareCustomerFallback,
             CustomerCareText.Kind(task.Kind, _loc));
     }
 
@@ -823,7 +823,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>What to tell the member while <see cref="IsServerKeyChanged"/>: the server's name and whom to contact.</summary>
     public string ServerKeyChangedMessage
-        => _loc.Format("ErrorHostKeyChangedMessageFormat", ServerName(_session.Account.Server.HostKey));
+        => _loc.Format(nameof(LocalizationService.ErrorHostKeyChangedMessageFormat), ServerName(_session.Account.Server.HostKey));
 
     // The default port is not part of the name a member knows the server by.
     private static string ServerName(string hostKey)
@@ -848,7 +848,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
 
     /// <summary>Updates whether non-friend colleagues may send direct messages to the signed-in user.</summary>
     public Task<OpStatus> SetAllowStrangerMessagesPreferenceAsync(bool allowStrangerMessages, CancellationToken ct = default)
-        => _session.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
+        => _session.Contacts.SetStrangerMessagingPrivacyAsync(allowStrangerMessages, ct);
 
     private void OnContactsSnapshotApplied()
     {

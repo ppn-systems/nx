@@ -141,7 +141,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
                 saveToDevice: (messageId, objectId, fileName, bytes) => _attachments.RevealAsync(messageId, objectId, fileName, bytes, this.SizeOf(a => a.ObjectId == objectId), _cache.TryGetSavedAttachmentPath(messageId, out string? saved) ? saved : null),
                 deleteForMe: id => _operations!.DeleteForMe(id)),
             showsLinks: this.ShowsLinks,
-            onBulkDownloadFailed: count => actionBanner.Show(_loc.Format("AttachmentBulkFailedFormat", count)),
+            onBulkDownloadFailed: count => actionBanner.Show(_loc.Format(nameof(LocalizationService.AttachmentBulkFailedFormat), count)),
             bulkDownload: (roomId, objectId, fileName) => _attachments.DownloadObjectAsync(objectId, fileName, this.SizeIn(roomId, a => a.ObjectId == objectId), roomId),
             onBulkDownloadSaved: _attachments.TellSaved,
             activeRoom: () => _cache.FindRoom(_room.ActiveRoomId),

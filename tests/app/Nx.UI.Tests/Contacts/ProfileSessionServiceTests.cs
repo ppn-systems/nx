@@ -44,7 +44,7 @@ public sealed class ProfileSessionServiceTests
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         FakeWorkspaceSessionState state = new();
-        ProfileSessionService service = new(socket.Members, transfer, state);
+        ProfileSessionService service = new(socket.Members, transfer, state, static read => read);
         string? nameWhenDownloadStarted = null;
         MemberProfileSnapshot snapshot = ContactAndManagementBehaviourTests.Snapshot("Tên mới") with { AvatarObjectId = avatar };
         ArrangeUpdate(socket, OpStatus.Ok, snapshot);
@@ -66,7 +66,7 @@ public sealed class ProfileSessionServiceTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        ProfileSessionService service = new(socket.Members, transfer, new FakeWorkspaceSessionState());
+        ProfileSessionService service = new(socket.Members, transfer, new FakeWorkspaceSessionState(), static read => read);
         _ = socket.Members.GetMemberProfileAsync(SessionHarness.Other, Arg.Any<CancellationToken>()).Returns((OpStatus.Forbidden, null));
 
         (OpStatus status, MemberProfileModel? profile) = await service.GetMemberProfileAsync(SessionHarness.Other).ConfigureAwait(true);
@@ -81,7 +81,7 @@ public sealed class ProfileSessionServiceTests
         ISocketSession socket = Substitute.For<ISocketSession>();
         using HttpClient http = new(new FakeSidecarHandler());
         using WorkspaceObjectTransferService transfer = new(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
-        ProfileSessionService service = new(socket.Members, transfer, new FakeWorkspaceSessionState());
+        ProfileSessionService service = new(socket.Members, transfer, new FakeWorkspaceSessionState(), static read => read);
         Guid avatar = Guid.CreateVersion7();
         Guid cover = Guid.CreateVersion7();
         MemberProfileSnapshot snapshot = ContactAndManagementBehaviourTests.Snapshot("Tên") with { AvatarObjectId = avatar, CoverObjectId = cover };

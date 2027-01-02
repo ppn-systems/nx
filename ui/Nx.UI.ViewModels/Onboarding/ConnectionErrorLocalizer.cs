@@ -18,21 +18,21 @@ internal static class ConnectionErrorLocalizer
         {
             ServerProbeStatus.TrustedPinned => (string.Empty, string.Empty),
             ServerProbeStatus.InvalidEndpoint => (
-                localization.Get("ErrorInvalidEndpointTitle"),
-                localization.Get("ErrorInvalidEndpointMessage")),
+                localization.ErrorInvalidEndpointTitle,
+                localization.ErrorInvalidEndpointMessage),
             ServerProbeStatus.TlsRequired => (
-                localization.Get("ErrorTlsRequiredTitle"),
-                localization.Get("ErrorTlsRequiredMessage")),
+                localization.ErrorTlsRequiredTitle,
+                localization.ErrorTlsRequiredMessage),
             ServerProbeStatus.HostKeyMismatch => (
-                localization.Get("ErrorHostKeyChangedTitle"),
-                localization.Format("ErrorHostKeyChangedMessageFormat", serverUrlInput.Trim())),
+                localization.ErrorHostKeyChangedTitle,
+                localization.Format(nameof(LocalizationService.ErrorHostKeyChangedMessageFormat), serverUrlInput.Trim())),
             ServerProbeStatus.ProtocolVersionMismatch => (
-                localization.Get("ErrorUpgradeRequiredTitle"),
-                localization.Format("ErrorUpgradeRequiredMessageFormat", outcome.RequiredProtocolVersion)),
+                localization.ErrorUpgradeRequiredTitle,
+                localization.Format(nameof(LocalizationService.ErrorUpgradeRequiredMessageFormat), outcome.RequiredProtocolVersion)),
             ServerProbeStatus.TofuConfirmationRequired => (string.Empty, string.Empty),
             ServerProbeStatus.NetworkError or _ => (
-                localization.Get("ErrorNetworkTitle"),
-                localization.Get("ErrorNetworkDefaultMessage")),
+                localization.ErrorNetworkTitle,
+                localization.ErrorNetworkDefaultMessage),
         };
 
     public static string DescribeSignInFailure(
@@ -40,14 +40,14 @@ internal static class ConnectionErrorLocalizer
         PasswordSignInOutcome outcome)
         => localization.Get(outcome switch
         {
-            { Connection: ServerProbeStatus.NetworkError } => "ErrorNetworkDefaultMessage",
-            { Connection: ServerProbeStatus.ProtocolVersionMismatch } => "ErrorSignInUpdateRequiredMessage",
-            { Failure: IdentityAuthFailure.RateLimited } => "ErrorSignInRateLimitedMessage",
-            { ServerBusy: true } => "ErrorSignInServerBusyMessage",
-            { Failure: IdentityAuthFailure.NotProvisioned } => "ErrorNotProvisionedMessage",
-            { Failure: IdentityAuthFailure.InvalidCredentials } => "ErrorInvalidCredentialsMessage",
-            { Failure: IdentityAuthFailure.AccountDisabled } => "ErrorAccountDisabledMessage",
-            { Failure: IdentityAuthFailure.OrganizationSuspended } => "ErrorOrganizationSuspendedMessage",
-            _ => "ErrorSignInFailedMessage",
+            { Connection: ServerProbeStatus.NetworkError } => nameof(LocalizationService.ErrorNetworkDefaultMessage),
+            { Connection: ServerProbeStatus.ProtocolVersionMismatch } => nameof(LocalizationService.ErrorSignInUpdateRequiredMessage),
+            { Failure: IdentityAuthFailure.RateLimited } => nameof(LocalizationService.ErrorSignInRateLimitedMessage),
+            { ServerBusy: true } => nameof(LocalizationService.ErrorSignInServerBusyMessage),
+            { Failure: IdentityAuthFailure.NotProvisioned } => nameof(LocalizationService.ErrorNotProvisionedMessage),
+            { Failure: IdentityAuthFailure.InvalidCredentials } => nameof(LocalizationService.ErrorInvalidCredentialsMessage),
+            { Failure: IdentityAuthFailure.AccountDisabled } => nameof(LocalizationService.ErrorAccountDisabledMessage),
+            { Failure: IdentityAuthFailure.OrganizationSuspended } => nameof(LocalizationService.ErrorOrganizationSuspendedMessage),
+            _ => nameof(LocalizationService.ErrorSignInFailedMessage),
         });
 }

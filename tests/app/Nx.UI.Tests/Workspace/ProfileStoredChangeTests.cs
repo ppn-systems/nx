@@ -172,9 +172,9 @@ public sealed class ProfileStoredChangeTests
         ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
         FakeFilePickerService picker = new();
         picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
-        _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs((OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
-        _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
-        ProfileDialogViewModel vm = new(loc, picker, () => session, () => account);
+        _ = session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs((OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
+        _ = session.Profile.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Conflict, Guid.Empty)));
+        ProfileDialogViewModel vm = new(loc, picker, () => session.Profile, () => account);
         await vm.OpenOwnProfileAsync().ConfigureAwait(true);
 
         await (cover ? vm.Changes.UploadCoverCommand : vm.Changes.UploadAvatarCommand).ExecuteAsync(null).ConfigureAwait(true);
@@ -203,13 +203,13 @@ public sealed class ProfileStoredChangeTests
 
             Server server = new()
             {
-                Dialog = new ProfileDialogViewModel(new LocalizationService(), picker, () => session, () => account),
+                Dialog = new ProfileDialogViewModel(new LocalizationService(), picker, () => session.Profile, () => account),
                 Stored = new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me", AvatarObjectId = s_oldPicture, CoverObjectId = s_oldPicture },
             };
-            _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
-            _ = session.ReadOwnProfileAsync().ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
-            _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, s_newPicture)));
-            _ = session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
+            _ = session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
+            _ = session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs(_ => Task.FromResult((OpStatus.Ok, (MemberProfileModel?)server.Stored)));
+            _ = session.Profile.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, s_newPicture)));
+            _ = session.Profile.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs(call => server.UpdateAsync(server.Stored with
                 {
                     DisplayName = call.ArgAt<string>(0),

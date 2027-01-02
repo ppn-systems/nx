@@ -141,7 +141,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             status => _omnichannel.Fail(OmnichannelAction.QuickReplyDelete, Guid.Empty, status),
             this.PreviewQuickReply);
         this.QuickBoardDialog = new QuickBoardDialogViewModel(
-            _session,
+            _session.RoomBoard,
             _loc,
             time,
             _room,
@@ -301,7 +301,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>The line shown in the composer's place while <see cref="IsPostingRestricted"/>.</summary>
     /// <remarks>Empty otherwise: a screen reader announces the line when its text appears.</remarks>
     public string PostingRestrictedText
-        => this.IsPostingRestricted ? _loc.Get(_room.IsRoomClosed ? "ComposerRoomClosed" : "ComposerPostingRestricted") : string.Empty;
+        => this.IsPostingRestricted ? _loc.Get(_room.IsRoomClosed ? nameof(LocalizationService.ComposerRoomClosed) : nameof(LocalizationService.ComposerPostingRestricted)) : string.Empty;
 
     /// <summary>True when sending an omnichannel internal note.</summary>
     public bool IsInternalNoteMode => _room.IsOmnichannelRoom && this.ActiveComposerMode == ComposerMode.InternalNote;
@@ -333,10 +333,10 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// </summary>
     public string SendUnavailableText
         => _loc.Get(this.IsChannelSendRefused
-            ? "OmnichannelSendUnavailableText"
+            ? nameof(LocalizationService.OmnichannelSendUnavailableText)
             : this.IsReplyWindowBlocked
-                ? "OmnichannelReplyWindowClosedText"
-                : this.IsQuoteWithFileBlocked ? "OmnichannelQuoteWithFileText" : "OmnichannelSendUnavailableText");
+                ? nameof(LocalizationService.OmnichannelReplyWindowClosedText)
+                : this.IsQuoteWithFileBlocked ? nameof(LocalizationService.OmnichannelQuoteWithFileText) : nameof(LocalizationService.OmnichannelSendUnavailableText));
 
     private bool IsChannelSendRefused
         => (_room.IsOmnichannelRoom && _room.IsExternalSendUnavailable && !this.IsInternalNoteMode) || _room.ActiveRoomRefusesSend;
@@ -356,7 +356,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         {
             ChannelKind? channel = this.ActiveChannel;
             return _room.IsOmnichannelRoom && !ComposerLimits.BodyFits(this.ComposerTextWithPreedit, isOmnichannelRoom: true, this.IsInternalNoteMode, channel)
-                ? _loc.Format("TextLimitExceededFormat", ComposerLimits.CustomerTextLimit(channel, this.IsInternalNoteMode))
+                ? _loc.Format(nameof(LocalizationService.TextLimitExceededFormat), ComposerLimits.CustomerTextLimit(channel, this.IsInternalNoteMode))
                 : string.Empty;
         }
     }
@@ -408,7 +408,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
                 named[i] = $"{_loc.Get(PlaceholderMeaningKey(left[i]))} {left[i]}";
             }
 
-            return _loc.Format(_placeholderStoppedSend ? "QuickReplyPlaceholderStopped" : "QuickReplyPlaceholderFill", string.Join(", ", named));
+            return _loc.Format(_placeholderStoppedSend ? nameof(LocalizationService.QuickReplyPlaceholderStopped) : nameof(LocalizationService.QuickReplyPlaceholderFill), string.Join(", ", named));
         }
     }
 
@@ -418,26 +418,26 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
     /// <summary>Localized composer placeholder text. The formatting hint names keys, which a phone does not have.</summary>
     public string ComposerWatermark
         => this.IsInternalNoteMode
-            ? _loc.Get("ComposerNotePlaceholder")
+            ? _loc.ComposerNotePlaceholder
             : (this.Formatting.IsFormattingToolbarOpen && !_navigation.IsCompactLayout
                 ? _loc.ComposerFormatWatermark
                 : (_room.IsOmnichannelRoom
-                    ? _loc.Get("ComposerOmnichannelReplyPlaceholder")
+                    ? _loc.ComposerOmnichannelReplyPlaceholder
                     : (_navigation.IsCompactLayout
-                        ? _loc.Get("ComposerPhonePlaceholder")
+                        ? _loc.ComposerPhonePlaceholder
                         : this.PublicPlaceholder())));
 
     /// <summary>What a screen reader calls the composer: the placeholder of a phone does not name the room.</summary>
     public string ComposerAccessibleName
         => !this.IsInternalNoteMode && !_room.IsOmnichannelRoom ? this.PublicPlaceholder() : this.ComposerWatermark;
 
-    private string PublicPlaceholder() => _loc.Format("ComposerPublicPlaceholder", _room.ActiveRoomTitle).Trim();
+    private string PublicPlaceholder() => _loc.Format(nameof(LocalizationService.ComposerPublicPlaceholder), _room.ActiveRoomTitle).Trim();
 
     /// <summary>Localized send button label.</summary>
     public string SendButtonLabel
         => this.IsInternalNoteMode
-            ? _loc.Get("SaveNoteActionLabel")
-            : _loc.Get("SendActionLabel");
+            ? _loc.SaveNoteActionLabel
+            : _loc.SendActionLabel;
 
     // What a dialog sends goes to the conversation and in the mode it was opened in, whatever is on screen at Confirm.
     private Func<string, Task> BindDialogSend(bool tellRefusal)
@@ -795,10 +795,10 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     private static string PlaceholderMeaningKey(string token) => token switch
     {
-        QuickReplyPlaceholders.ContactName => "QuickReplyPlaceholderContactName",
-        QuickReplyPlaceholders.ContactFirstName => "QuickReplyPlaceholderContactFirstName",
-        QuickReplyPlaceholders.AgentName => "QuickReplyPlaceholderAgentName",
-        _ => "QuickReplyPlaceholderAccountName",
+        QuickReplyPlaceholders.ContactName => nameof(LocalizationService.QuickReplyPlaceholderContactName),
+        QuickReplyPlaceholders.ContactFirstName => nameof(LocalizationService.QuickReplyPlaceholderContactFirstName),
+        QuickReplyPlaceholders.AgentName => nameof(LocalizationService.QuickReplyPlaceholderAgentName),
+        _ => nameof(LocalizationService.QuickReplyPlaceholderAccountName),
     };
 
     private void NotifyPlaceholderNoticeChanged()
@@ -888,7 +888,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
 
     // A quoted message that ended: the reply stays, its quoted text goes, here and in the draft of its room.
     internal void BlankQuote(Guid roomId, IReadOnlySet<Guid> ended)
-        => this.BlankQuote(roomId, ended, _loc.Get("QuoteOriginalSnippetFallback"));
+        => this.BlankQuote(roomId, ended, _loc.QuoteOriginalSnippetFallback);
 
     // A quoted message whose file an administrator removed: a quote that showed only the file now says so.
     internal void BlankRemovedQuotes(Guid roomId, IReadOnlyList<ChatMessageItem> removed)

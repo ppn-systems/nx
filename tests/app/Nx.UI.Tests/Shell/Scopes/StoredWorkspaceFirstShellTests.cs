@@ -350,7 +350,7 @@ public sealed class StoredWorkspaceFirstShellTests
             _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>(stored ? [Room(s_first), Room(s_second)] : []));
             _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(this.Rooms.Task);
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
+            _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
         }
 
         public IWorkspaceSession Session { get; }

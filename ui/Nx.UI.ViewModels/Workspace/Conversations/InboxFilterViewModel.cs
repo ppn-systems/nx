@@ -111,19 +111,19 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             localization,
             time,
             new AssigneeFilterKeys(
-                "InboxChargeTitle",
-                "InboxChargeAnyone",
-                "InboxChargeMe",
-                "InboxChargeNobody",
-                "InboxChargeColleague",
-                "SearchPlaceholder",
-                "InboxChargeTitle"),
+                nameof(LocalizationService.InboxChargeTitle),
+                nameof(LocalizationService.InboxChargeAnyone),
+                nameof(LocalizationService.InboxChargeMe),
+                nameof(LocalizationService.InboxChargeNobody),
+                nameof(LocalizationService.InboxChargeColleague),
+                nameof(LocalizationService.SearchPlaceholder),
+                nameof(LocalizationService.InboxChargeTitle)),
             () => this.Permissions.CanAssign,
             this.OnFilterChosen);
         this.Dates = new DateRangeFilter(
             localization,
             time,
-            ["InboxDatesAny", "InboxDatesToday", "InboxDatesWeek", "InboxDatesMonth", "InboxDatesRange"],
+            [nameof(LocalizationService.InboxDatesAny), nameof(LocalizationService.InboxDatesToday), nameof(LocalizationService.InboxDatesWeek), nameof(LocalizationService.InboxDatesMonth), nameof(LocalizationService.InboxDatesRange)],
             static select => new FilterChoiceViewModel(select),
             this.OnFilterChosen);
         this.Dates.DaysPicked += this.OnDaysPicked;
@@ -179,7 +179,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
 
     /// <summary>The filter button's name for assistive technology.</summary>
     public string ButtonName
-        => this.HasChoices ? _loc.Format("InboxFilterChosenName", this.ChoiceCount) : _loc.Get("InboxFilterButton");
+        => this.HasChoices ? _loc.Format(nameof(LocalizationService.InboxFilterChosenName), this.ChoiceCount) : _loc.InboxFilterButton;
 
     /// <summary>True when rows are shown though the server gave no answer about them.</summary>
     public bool HasStrip { get; private set; }
@@ -482,9 +482,9 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
 
     private void ShowChoices()
     {
-        Show(this.PhoneChoices, (int)_phone, "InboxPhoneAny", "InboxPhoneWith", "InboxPhoneWithout");
+        Show(this.PhoneChoices, (int)_phone, nameof(LocalizationService.InboxPhoneAny), nameof(LocalizationService.InboxPhoneWith), nameof(LocalizationService.InboxPhoneWithout));
         this.Assignee.NobodyText = _totals is { } totals
-            ? _loc.Format("InboxChargeNobodyCount", BadgeTextFormatter.FormatUnread(totals.Unassigned) is { Length: > 0 } some ? some : "0")
+            ? _loc.Format(nameof(LocalizationService.InboxChargeNobodyCount), BadgeTextFormatter.FormatUnread(totals.Unassigned) is { Length: > 0 } some ? some : "0")
             : null;
         this.Assignee.Show();
         this.Dates.Show();
@@ -757,7 +757,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnTagRefused() => this.TagNotice = _loc.Format("InboxTagLimit", ComposerLimits.MaxInboxTags);
+    private void OnTagRefused() => this.TagNotice = _loc.Format(nameof(LocalizationService.InboxTagLimit), ComposerLimits.MaxInboxTags);
 
     private void OnNavigationChanged(object? sender, PropertyChangedEventArgs e)
     {

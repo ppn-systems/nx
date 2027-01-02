@@ -90,7 +90,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
     private void ShowTotal(int count)
     {
         this.CountText = _loc.FormatMemberCount(count);
-        this.RowText = _loc.Format("MembersRowFormat", count);
+        this.RowText = _loc.Format(nameof(LocalizationService.MembersRowFormat), count);
     }
 
     /// <summary>
@@ -190,7 +190,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
             return;
         }
 
-        if (await this.Notice.RunAsync(() => _session.SetRoomMemberRoleAsync(roomId, targetMemberId, role)).ConfigureAwait(true)
+        if (await this.Notice.RunAsync(() => _session.RoomManagement.SetRoomMemberRoleAsync(roomId, targetMemberId, role)).ConfigureAwait(true)
             && _room.ActiveRoomId == roomId)
         {
             // The change is stored: a list that cannot be read again is not a refused change.
@@ -205,7 +205,7 @@ public sealed partial class RoomMembersViewModel : ObservableObject
             return;
         }
 
-        if (await this.Notice.RunAsync(() => _session.RemoveRoomMemberAsync(roomId, targetMemberId)).ConfigureAwait(true)
+        if (await this.Notice.RunAsync(() => _session.RoomManagement.RemoveRoomMemberAsync(roomId, targetMemberId)).ConfigureAwait(true)
             && _room.ActiveRoomId == roomId)
         {
             _ = await SessionCallGuard

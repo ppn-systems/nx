@@ -202,7 +202,7 @@ public sealed class RowNameHeadlessTests
         => RunAsync(async (vm, fake) =>
         {
             LocalizationService loc = vm.L;
-            ProfileDialogViewModel profile = new(loc, new FakeFilePickerService(), () => fake, () => fake.Account);
+            ProfileDialogViewModel profile = new(loc, new FakeFilePickerService(), () => fake.Profile, () => fake.Account);
             await profile.OpenOwnProfileAsync().ConfigureAwait(true);
             profile.BeginEditCommand.Execute(null);
             profile.Form.SelectedBirthDay = 12;

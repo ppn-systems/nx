@@ -43,7 +43,7 @@ public sealed class WorkspaceLoadStateTests
     public WorkspaceLoadStateTests()
     {
         SessionStub.SignIn(_session);
-        _ = _session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
+        _ = _session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
     }
 
     [Fact]

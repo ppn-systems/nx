@@ -11,9 +11,9 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Text;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Workspace.Notices;
@@ -23,7 +23,7 @@ namespace Nx.UI.ViewModels.Workspace.Rooms.Board;
 /// <summary>Group and 1-1 board of the active room: notes and reminders.</summary>
 public sealed partial class RoomBoardViewModel : ObservableObject
 {
-    private readonly IWorkspaceSession _session;
+    private readonly IRoomBoardWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
@@ -36,7 +36,7 @@ public sealed partial class RoomBoardViewModel : ObservableObject
 
     /// <summary>Creates the board over the active-room context.</summary>
     public RoomBoardViewModel(
-        IWorkspaceSession session,
+        IRoomBoardWorkspaceSession session,
         LocalizationService localization,
         TimeProvider time,
         IActiveRoomContext room)
@@ -214,7 +214,7 @@ public sealed partial class RoomBoardViewModel : ObservableObject
 
         if (title.Length == 0)
         {
-            this.Notice.Show(_loc.Get("BoardTitleRequired"));
+            this.Notice.Show(_loc.BoardTitleRequired);
             return;
         }
 

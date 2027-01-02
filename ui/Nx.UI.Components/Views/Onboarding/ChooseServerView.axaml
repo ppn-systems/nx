@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:media="clr-namespace:Nx.UI.Components.Media"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
              xmlns:vm="clr-namespace:Nx.UI.ViewModels.Onboarding;assembly=Nx.UI.ViewModels"
@@ -87,7 +88,7 @@
                                     Background="{DynamicResource Nx.BrandTile}"
                                     BorderBrush="{DynamicResource Nx.BorderStrong}"
                                     BorderThickness="1">
-                                <Image Source="avares://Nx.UI.Components/Assets/logo.png"
+                                <Image Source="{x:Static media:BrandLogoAssets.LogoBitmap}"
                                        Stretch="UniformToFill"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
                             </Border>
@@ -119,7 +120,7 @@
                                         Background="{DynamicResource Nx.BrandTile}"
                                         BorderBrush="{DynamicResource Nx.BorderStrong}"
                                         BorderThickness="1">
-                                    <Image Source="avares://Nx.UI.Components/Assets/logo.png"
+                                    <Image Source="{x:Static media:BrandLogoAssets.LogoBitmap}"
                                            Stretch="UniformToFill"
                                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                                 </Border>
@@ -499,7 +500,7 @@
                                       Height="20"
                                       VerticalAlignment="Center"
                                       Foreground="{DynamicResource Nx.Accent}" />
-                            <TextBlock Text="{Binding L.TofuModalTitle}"
+                            <TextBlock Text="{Binding L.TofuDialogTitle}"
                                        FontSize="16"
                                        FontWeight="Bold"
                                        VerticalAlignment="Center"

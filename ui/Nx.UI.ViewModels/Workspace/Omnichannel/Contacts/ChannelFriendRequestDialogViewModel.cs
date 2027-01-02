@@ -499,7 +499,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
                 string? name = _session.FindChannelAccountName(accountId);
                 this.Accounts.Add(new FriendRequestAccountOption(
                     accountId,
-                    string.IsNullOrWhiteSpace(name) ? _loc.Format("FriendRequestAccountNumbered", _numbered) : name));
+                    string.IsNullOrWhiteSpace(name) ? _loc.Format(nameof(LocalizationService.FriendRequestAccountNumbered), _numbered) : name));
             }
         }
 
@@ -660,7 +660,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
 
     private static string PollKey(ChannelFriendRequestPoll? poll)
         => poll is null
-            ? "FriendRequestExpired"
+            ? nameof(LocalizationService.FriendRequestExpired)
             : poll.Status != OpStatus.Ok
                 ? FriendRequestOutcomeText.KeyForStart(poll.Status, ChannelFriendRequestRefusal.None)
                 : FriendRequestOutcomeText.KeyForPoll(poll.RequestStatus, poll.ErrorCode);
@@ -670,7 +670,7 @@ public sealed partial class ChannelFriendRequestDialogViewModel : ObservableObje
         if (start.Status == OpStatus.Unavailable || start.Refusal == ChannelFriendRequestRefusal.KillSwitchOff)
         {
             this.IsUnavailable = true;
-            this.SetStatus("FriendRequestUnavailable");
+            this.SetStatus(nameof(LocalizationService.FriendRequestUnavailable));
         }
     }
 

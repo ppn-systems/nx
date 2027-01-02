@@ -1,4 +1,4 @@
-# The notes of a release: the draft on master (release-drafter.yml) and a release that Apps (packages.yml) creates by hand.
+# The notes of a release: the draft on master (release-drafter.yml) and a draft that Release: Apps (packages.yml) creates by hand.
 # Variables and keys are those of release-drafter 8, the major version both workflows pin.
 name-template: 'v$RESOLVED_VERSION'
 tag-template: 'v$RESOLVED_VERSION'

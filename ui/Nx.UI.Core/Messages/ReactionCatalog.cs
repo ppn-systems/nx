@@ -3,6 +3,7 @@
 
 using System.Collections.Generic;
 using Nx.Contracts.Omnichannel.Messages;
+using Nx.UI.Core.Localization;
 
 namespace Nx.UI.Core.Messages;
 
@@ -17,12 +18,12 @@ public static class ReactionCatalog
 {
     private static readonly ReactionChoice[] s_choices =
     [
-        new(Reaction.Like, "\U0001F44D", "ReactionLikeName"),
-        new(Reaction.Heart, "\u2764\uFE0F", "ReactionHeartName"),
-        new(Reaction.Haha, "\U0001F606", "ReactionHahaName"),
-        new(Reaction.Wow, "\U0001F62E", "ReactionWowName"),
-        new(Reaction.Cry, "\U0001F62D", "ReactionCryName"),
-        new(Reaction.Angry, "\U0001F621", "ReactionAngryName"),
+        new(Reaction.Like, "\U0001F44D", nameof(LocalizationService.ReactionLikeName)),
+        new(Reaction.Heart, "\u2764\uFE0F", nameof(LocalizationService.ReactionHeartName)),
+        new(Reaction.Haha, "\U0001F606", nameof(LocalizationService.ReactionHahaName)),
+        new(Reaction.Wow, "\U0001F62E", nameof(LocalizationService.ReactionWowName)),
+        new(Reaction.Cry, "\U0001F62D", nameof(LocalizationService.ReactionCryName)),
+        new(Reaction.Angry, "\U0001F621", nameof(LocalizationService.ReactionAngryName)),
     ];
 
     /// <summary>Gets the six choices in contract order.</summary>

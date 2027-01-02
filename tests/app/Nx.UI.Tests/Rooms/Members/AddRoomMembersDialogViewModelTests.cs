@@ -142,7 +142,7 @@ public sealed class AddRoomMembersDialogViewModelTests
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
         Assert.False(h.Vm.IsOpen);
-        _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
         Assert.Equal(0, h.MembersAddedCalls);
     }
 
@@ -151,7 +151,7 @@ public sealed class AddRoomMembersDialogViewModelTests
     {
         Harness h = new();
         int callsWhenSessionReturned = -1;
-        _ = h.Session.AddRoomMembersAsync(s_room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomManagement.AddRoomMembersAsync(s_room, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(_ =>
             {
                 callsWhenSessionReturned = h.MembersAddedCalls;
@@ -165,7 +165,7 @@ public sealed class AddRoomMembersDialogViewModelTests
         Assert.Equal(0, callsWhenSessionReturned);
         Assert.Equal(1, h.MembersAddedCalls);
         Assert.False(h.Vm.IsOpen);
-        _ = await h.Session.Received(1).AddRoomMembersAsync(
+        _ = await h.Session.RoomManagement.Received(1).AddRoomMembersAsync(
             s_room,
             Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == 1 && ids[0] == s_free),
             Arg.Any<CancellationToken>());
@@ -175,7 +175,7 @@ public sealed class AddRoomMembersDialogViewModelTests
     public async Task Confirm_Failure_StaysOpenAndSkipsOnMembersAdded()
     {
         Harness h = new();
-        _ = h.Session.AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomManagement.AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(OpStatus.Forbidden);
         await h.OpenAsync();
         h.Vm.Candidates.Single(c => c.MemberId == s_free).IsSelected = true;
@@ -198,7 +198,7 @@ public sealed class AddRoomMembersDialogViewModelTests
 
         Assert.True(h.Vm.IsOpen);
         Assert.True(h.Vm.Notice.HasText);
-        _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public sealed class AddRoomMembersDialogViewModelTests
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
         Assert.True(h.Vm.Notice.HasText);
-        _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -225,6 +225,6 @@ public sealed class AddRoomMembersDialogViewModelTests
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
         Assert.False(h.Vm.IsOpen);
-        _ = await h.Session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
     }
 }

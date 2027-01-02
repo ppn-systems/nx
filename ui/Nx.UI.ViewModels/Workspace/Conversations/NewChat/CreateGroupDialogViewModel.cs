@@ -140,7 +140,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
     public bool IsSelectionOverLimit => !ComposerLimits.SelectionFits(this.SelectedCount, ComposerLimits.MaxMembersPerRequest);
 
     /// <summary>Localized inline message shown while <see cref="IsSelectionOverLimit"/> is true.</summary>
-    public string SelectionLimitText => _loc.Format("SelectionLimitExceededFormat", ComposerLimits.MaxMembersPerRequest);
+    public string SelectionLimitText => _loc.Format(nameof(LocalizationService.SelectionLimitExceededFormat), ComposerLimits.MaxMembersPerRequest);
 
     /// <summary>Filtered colleagues available to invite.</summary>
     public ObservableRangeList<AddMemberCandidateViewModel> Candidates { get; } = [];
@@ -215,7 +215,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
 
         (OpStatus status, MemberProfileModel? profile) = await SessionCallGuard
             .RunAsync(
-                () => _session.GetMemberProfileAsync(memberId, ct),
+                () => _session.Profile.GetMemberProfileAsync(memberId, ct),
                 (OpStatus.Unavailable, null))
             .ConfigureAwait(true);
         if (status == OpStatus.NotFound)
@@ -396,7 +396,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         try
         {
             (OpStatus uploadStatus, Guid avatarObjectId) = await _session
-                .UploadRoomAvatarAsync(created.RoomId, avatarFile, ct)
+                .RoomManagement.UploadRoomAvatarAsync(created.RoomId, avatarFile, ct)
                 .ConfigureAwait(true);
             if (uploadStatus != OpStatus.Ok || avatarObjectId == Guid.Empty)
             {
@@ -404,7 +404,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
             }
 
             OpStatus saved = await _session
-                .UpdateRoomProfileAsync(created.RoomId, name, topic, avatarObjectId, ct)
+                .RoomManagement.UpdateRoomProfileAsync(created.RoomId, name, topic, avatarObjectId, ct)
                 .ConfigureAwait(true);
             return saved == OpStatus.Ok
                 ? (created with { AvatarObjectId = avatarObjectId, AvatarBytes = avatarFile.Data }, false)

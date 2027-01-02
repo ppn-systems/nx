@@ -124,7 +124,7 @@ public sealed class DangerConfirmHeadlessTests
             Assert.True(confirm.IsEffectivelyEnabled);
 
             // The room is gone on the server: the dissolve is refused.
-            _ = await scene.Vm.Session.DeleteRoomAsync(scene.RoomId).ConfigureAwait(true);
+            _ = await scene.Vm.Session.RoomManagement.DeleteRoomAsync(scene.RoomId).ConfigureAwait(true);
             scene.Click(confirm);
 
             Assert.True(scene.Question.IsOpen);
@@ -328,7 +328,7 @@ public sealed class DangerConfirmHeadlessTests
                 && r.MyRole == RoomMemberRole.Owner
                 && r.ManagedUnitKind == OrganizationUnitKind.None);
             this.RoomId = room.RoomId;
-            _ = await this.Vm.Session.UpdateRoomProfileAsync(room.RoomId, LongName, room.Topic, Guid.Empty).ConfigureAwait(true);
+            _ = await this.Vm.Session.RoomManagement.UpdateRoomProfileAsync(room.RoomId, LongName, room.Topic, Guid.Empty).ConfigureAwait(true);
             await this.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
             await this.Vm.SelectRoomAsync(room.RoomId).ConfigureAwait(true);
             Pump();

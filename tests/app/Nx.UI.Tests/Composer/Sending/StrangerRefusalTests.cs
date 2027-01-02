@@ -119,7 +119,7 @@ public sealed class StrangerRefusalTests
         _ = _session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = _session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(rooms));
         _ = _session.LoadKeptMessagesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<KeptMessage>>([]));
-        _ = _session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
+        _ = _session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
         IRoomPresenceSource presence = Substitute.For<IRoomPresenceSource>();
         _ = _session.Presence.Returns(presence);
         _ = _session.SendMessageAsync(

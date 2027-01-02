@@ -93,7 +93,7 @@ public sealed class DesktopFilePickerService : IFilePickerService
             onFileRejected,
             tooLargeMessage: () => localization.AttachmentTooLarge,
             folderRejectedMessage: reason => reason == FolderRejection.TooManyFiles
-                ? localization.Format("AttachmentFolderTooManyFiles", FilePickerLimits.MaxFolderFiles)
+                ? localization.Format(nameof(LocalizationService.AttachmentFolderTooManyFiles), FilePickerLimits.MaxFolderFiles)
                 : localization.AttachmentFolderTooLarge,
             unreadableMessage: () => localization.AttachmentUnreadable,
             emptyMessage: () => localization.AttachmentEmpty);

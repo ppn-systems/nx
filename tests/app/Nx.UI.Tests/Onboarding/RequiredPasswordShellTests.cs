@@ -83,7 +83,7 @@ public sealed class RequiredPasswordShellTests
             Assert.False(shell.PrivacyNotice.IsBlocking);
             _ = held.Session.DidNotReceive().LoadRoomsAsync(Arg.Any<CancellationToken>());
             _ = held.Session.DidNotReceive().LoadCachedRoomsAsync(Arg.Any<CancellationToken>());
-            _ = held.Session.DidNotReceive().LoadContactsAsync(Arg.Any<CancellationToken>());
+            _ = held.Session.Contacts.DidNotReceive().LoadContactsAsync(Arg.Any<CancellationToken>());
 
             Fill(shell, Chosen);
             await shell.RequiredPassword.Form.ChangePasswordCommand.ExecuteAsync(null).ConfigureAwait(true);

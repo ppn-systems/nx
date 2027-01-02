@@ -4,7 +4,7 @@
              xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
              x:Class="Nx.UI.Components.Views.Rooms.RoomDisappearingDialogView"
              x:DataType="rooms:RoomDisappearingViewModel">
-    <controls:DialogFrame Title="{Binding L.DisappearingModalTitle}"
+    <controls:DialogFrame Title="{Binding L.DisappearingDialogTitle}"
                           Close="{Binding CloseCommand}"
                           CloseName="{Binding L.CloseButton}"
                           CloseOnTapBeside="True"

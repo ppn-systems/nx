@@ -136,7 +136,7 @@ public sealed class RefusedActionTests
         WorkspaceViewModel vm = await OpenWorkspaceAsync(session =>
         {
             DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
-            _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
+            _ = session.Contacts.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                 async _ => (await Failing(timesOut).ConfigureAwait(true), Guid.Empty, false));
         }).ConfigureAwait(true);
         await vm.NewDirectChatDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -186,7 +186,7 @@ public sealed class RefusedActionTests
             session =>
             {
                 _ = session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(answer.Task);
-                _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
+                _ = session.Contacts.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                     async _ => (await answer.Task.ConfigureAwait(true), Guid.Empty, false));
                 _ = session.LoadMembersAsync(other.RoomId, Arg.Any<CancellationToken>()).Returns(members.Task);
             },
@@ -228,7 +228,7 @@ public sealed class RefusedActionTests
     {
         WorkspaceViewModel vm = await OpenWorkspaceAsync(session =>
         {
-            _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
+            _ = session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(
                 new ContactsSnapshot { Friends = [new FriendContactItem { MemberId = s_other, DisplayName = "Anna", Email = "a@example.test" }] }));
             _ = session.OpenDirectConversationAsync(default).ReturnsForAnyArgs(_ => timesOut
                 ? Task.FromException<ConversationRoomItem?>(new TimeoutException())
@@ -248,10 +248,10 @@ public sealed class RefusedActionTests
     {
         TaskCompletionSource<OpStatus> answer = new();
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ReturnsForAnyArgs(
+        _ = session.RoomBoard.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ReturnsForAnyArgs(
             async _ => (await answer.Task.ConfigureAwait(true), (RoomBoardEntryItem?)new RoomBoardEntryItem { ItemId = s_item, RoomId = s_roomId, AuthorId = s_self, Title = "Draft", Content = string.Empty, AuthorName = "Me" }));
         FakeActiveRoomContext context = new() { ActiveRoomId = s_roomId, ActiveRoom = Room() };
-        RoomBoardViewModel vm = new(session, new LocalizationService(), new FakeTimeProvider(), context) { NewItemTitle = "Draft" };
+        RoomBoardViewModel vm = new(session.RoomBoard, new LocalizationService(), new FakeTimeProvider(), context) { NewItemTitle = "Draft" };
         Task create = vm.CreateCommand.ExecuteAsync(null);
 
         context.ActiveRoomId = Guid.CreateVersion7();
@@ -424,7 +424,7 @@ public sealed class RefusedActionTests
         {
             _ = session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(_ => answer);
             _ = session.LeaveRoomAsync(default).ReturnsForAnyArgs(_ => answer);
-            _ = session.DeleteRoomAsync(default).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomManagement.DeleteRoomAsync(default).ReturnsForAnyArgs(_ => answer);
             // Only an owner is offered "dissolve".
             context.ActiveRoom = context.ActiveRoom! with { MyRole = RoomMemberRole.Owner };
             int changes = 0;
@@ -460,8 +460,8 @@ public sealed class RefusedActionTests
 
         private static Scene Member(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc, FakeActiveRoomContext context)
         {
-            _ = session.SetRoomMemberRoleAsync(default, default, default).ReturnsForAnyArgs(_ => answer);
-            _ = session.RemoveRoomMemberAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomManagement.SetRoomMemberRoleAsync(default, default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomManagement.RemoveRoomMemberAsync(default, default).ReturnsForAnyArgs(_ => answer);
             RoomMembersViewModel vm = new(
                 session,
                 loc,
@@ -485,7 +485,7 @@ public sealed class RefusedActionTests
         private static async Task<Scene> AddMembersAsync(IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
             DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
-            _ = session.AddRoomMembersAsync(default, default!).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomManagement.AddRoomMembersAsync(default, default!).ReturnsForAnyArgs(_ => answer);
             int added = 0;
             AddRoomMembersDialogViewModel vm = new(
                 session,
@@ -518,12 +518,12 @@ public sealed class RefusedActionTests
 
         private static async Task<Scene> BoardAsync(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc, FakeActiveRoomContext context)
         {
-            _ = session.LoadRoomBoardItemsAsync(default).ReturnsForAnyArgs(
+            _ = session.RoomBoard.LoadRoomBoardItemsAsync(default).ReturnsForAnyArgs(
                 [new RoomBoardEntryItem { ItemId = s_item, RoomId = s_roomId, AuthorId = s_other, Title = "Old", Content = string.Empty, AuthorName = "Anna" }]);
-            _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
+            _ = session.RoomBoard.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (RoomBoardEntryItem?)null));
-            _ = session.DeleteRoomBoardItemAsync(default, default).ReturnsForAnyArgs(_ => answer);
-            RoomBoardViewModel vm = new(session, loc, new FakeTimeProvider(), context);
+            _ = session.RoomBoard.DeleteRoomBoardItemAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            RoomBoardViewModel vm = new(session.RoomBoard, loc, new FakeTimeProvider(), context);
             await vm.ReloadAsync(s_roomId).ConfigureAwait(true);
             vm.NewItemTitle = "Draft";
             return new Scene
@@ -536,11 +536,11 @@ public sealed class RefusedActionTests
 
         private static Scene QuickBoard(IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc, FakeActiveRoomContext context)
         {
-            _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
+            _ = session.RoomBoard.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (RoomBoardEntryItem?)null));
             int posted = 0;
             QuickBoardDialogViewModel vm = new(
-                session,
+                session.RoomBoard,
                 loc,
                 new FakeTimeProvider(),
                 context,
@@ -587,10 +587,10 @@ public sealed class RefusedActionTests
 
         private static Scene Banner(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
-            _ = session.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
+            _ = session.Contacts.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                 async _ => (await answer.ConfigureAwait(true), Guid.Empty, false));
-            _ = session.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
-            _ = session.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.Contacts.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
+            _ = session.Contacts.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
             int refreshes = 0;
             ConversationRoomItem chat = Room() with { Kind = ConversationKind.Direct, PeerMemberId = s_other };
             RoomPeerRelationshipViewModel vm = new(
@@ -627,16 +627,16 @@ public sealed class RefusedActionTests
         private static async Task<Scene> ProfileAsync(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
             ServerAccountDescriptor account = session.Account;
-            _ = session.GetMemberProfileAsync(default).ReturnsForAnyArgs(
+            _ = session.Profile.GetMemberProfileAsync(default).ReturnsForAnyArgs(
                 (OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
-            _ = session.ReadOwnProfileAsync().ReturnsForAnyArgs(
+            _ = session.Profile.ReadOwnProfileAsync().ReturnsForAnyArgs(
                 (OpStatus.Ok, new MemberProfileModel { MemberId = account.MemberId, DisplayName = "Me" }));
-            _ = session.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
+            _ = session.Profile.UpdateOwnProfileAsync(default!, default!, default, default, default, default, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (MemberProfileModel?)null));
-            _ = session.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), Guid.Empty));
+            _ = session.Profile.UploadProfileImageAsync(default, default!).ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), Guid.Empty));
             FakeFilePickerService picker = new();
             picker.NextImages.Add(new PickedMediaFile { FileName = "a.png", ContentType = "image/png", Data = [1] });
-            ProfileDialogViewModel vm = new(loc, picker, () => session, () => account);
+            ProfileDialogViewModel vm = new(loc, picker, () => session.Profile, () => account);
             await vm.OpenOwnProfileAsync().ConfigureAwait(true);
             if (act == Act.SaveProfile)
             {
@@ -685,8 +685,8 @@ public sealed class RefusedActionTests
         private static async Task<Scene> DirectoryAsync(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
             DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
-            _ = session.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
-            _ = session.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.Contacts.CancelFriendRequestAsync(default).ReturnsForAnyArgs(_ => answer);
+            _ = session.Contacts.RespondFriendRequestAsync(default, default).ReturnsForAnyArgs(_ => answer);
             int refreshes = 0;
             NewDirectChatDialogViewModel vm = new(
                 session,

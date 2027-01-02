@@ -112,8 +112,8 @@ public sealed partial class NewDirectChatDialogViewModel : ObservableObject
                 requestId,
                 _loc,
                 id => _sendFriendRequest(id, this.Greeting),
-                reqId => this.ChangeRequestAsync(() => _session.RespondFriendRequestAsync(reqId, true)),
-                reqId => this.ChangeRequestAsync(() => _session.CancelFriendRequestAsync(reqId))));
+                reqId => this.ChangeRequestAsync(() => _session.Contacts.RespondFriendRequestAsync(reqId, true)),
+                reqId => this.ChangeRequestAsync(() => _session.Contacts.CancelFriendRequestAsync(reqId))));
         }
 
         this.Colleagues.ReplaceAll(rows);
@@ -151,7 +151,7 @@ public sealed partial class NewDirectChatDialogViewModel : ObservableObject
     {
         this.Search.Close();
         this.SearchQuery = string.Empty;
-        this.Greeting = _loc.Format("ContactsDefaultGreetingFormat", _account().DisplayName);
+        this.Greeting = _loc.Format(nameof(LocalizationService.ContactsDefaultGreetingFormat), _account().DisplayName);
         this.Notice.Clear();
         this.IsOpen = true;
         return this.Search.OpenAsync();

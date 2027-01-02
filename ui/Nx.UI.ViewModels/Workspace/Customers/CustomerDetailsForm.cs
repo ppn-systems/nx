@@ -96,34 +96,34 @@ public sealed partial class CustomerDetailsForm : ObservableObject
     private bool _emailRefused;
 
     /// <summary>Said at the birthday when it cannot be kept; empty otherwise.</summary>
-    public string BirthdayError => _birthdayRefused ? _loc.Get("BookAddBirthday") : string.Empty;
+    public string BirthdayError => _birthdayRefused ? _loc.BookAddBirthday : string.Empty;
 
     /// <summary>True when <see cref="BirthdayError"/> is shown.</summary>
     public bool HasBirthdayError => _birthdayRefused;
 
     /// <summary>Said at the e-mail when it cannot be kept; empty otherwise.</summary>
-    public string EmailError => _emailRefused ? _loc.Get("DetailsEmailWrong") : string.Empty;
+    public string EmailError => _emailRefused ? _loc.DetailsEmailWrong : string.Empty;
 
     /// <summary>True when <see cref="EmailError"/> is shown.</summary>
     public bool HasEmailError => _emailRefused;
 
     /// <summary>Label of the birthday.</summary>
-    public string BirthdayLabel => _loc.Get("DetailsBirthday");
+    public string BirthdayLabel => _loc.DetailsBirthday;
 
     /// <summary>Label of the day.</summary>
-    public string DayLabel => _loc.Get("DetailsDay");
+    public string DayLabel => _loc.DetailsDay;
 
     /// <summary>Label of the month.</summary>
-    public string MonthLabel => _loc.Get("DetailsMonth");
+    public string MonthLabel => _loc.DetailsMonth;
 
     /// <summary>Label of the year.</summary>
-    public string YearLabel => _loc.Get("DetailsYear");
+    public string YearLabel => _loc.DetailsYear;
 
     /// <summary>Label of the e-mail.</summary>
-    public string EmailLabel => _loc.Get("DetailsEmail");
+    public string EmailLabel => _loc.DetailsEmail;
 
     /// <summary>Label of the gender.</summary>
-    public string GenderLabel => _loc.Get("DetailsGender");
+    public string GenderLabel => _loc.DetailsGender;
 
     /// <summary>The chosen gender.</summary>
     internal MemberGender Gender => _gender;
@@ -186,10 +186,10 @@ public sealed partial class CustomerDetailsForm : ObservableObject
 
     internal static string GenderText(MemberGender gender, LocalizationService loc) => loc.Get(gender switch
     {
-        MemberGender.Male => "ProfileGenderMale",
-        MemberGender.Female => "ProfileGenderFemale",
-        MemberGender.Other => "ProfileGenderOther",
-        MemberGender.Unspecified or _ => "DetailsNone",
+        MemberGender.Male => nameof(LocalizationService.ProfileGenderMale),
+        MemberGender.Female => nameof(LocalizationService.ProfileGenderFemale),
+        MemberGender.Other => nameof(LocalizationService.ProfileGenderOther),
+        MemberGender.Unspecified or _ => nameof(LocalizationService.DetailsNone),
     });
 
     private void ChooseGender(MemberGender gender)

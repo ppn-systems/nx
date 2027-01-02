@@ -10,11 +10,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Nx.Releases.Branding;
 using Nx.Shell.Theme;
+using Nx.UI.Components.Media;
 using Nx.UI.ViewModels.Shell;
 
 namespace Nx.Shell.Platform.Desktop;
@@ -159,7 +159,7 @@ internal sealed class DesktopShell : IDisposable
 
     private void ShowTray()
     {
-        using (Stream stream = AssetLoader.Open(new Uri("avares://Nx.UI.Components/Assets/logo.ico")))
+        using (Stream stream = BrandLogoAssets.OpenIcoStream())
         {
             using Bitmap logo = new(stream);
             using RenderTargetBitmap unread = DrawUnread(logo);
@@ -182,12 +182,12 @@ internal sealed class DesktopShell : IDisposable
 
     private void ShowTrayState()
     {
-        _open.Header = _shell.L.Get("TrayOpenLabel");
+        _open.Header = _shell.L.TrayOpenLabel;
         _quit.Header = _shell.L.MenuQuitLabel;
         if (this.Tray is { } tray)
         {
             tray.Icon = _shell.HasUnread ? this.UnreadIcon : this.IdleIcon;
-            tray.ToolTipText = _shell.HasUnread ? _shell.L.Get("TrayUnreadTooltip") : AppName;
+            tray.ToolTipText = _shell.HasUnread ? _shell.L.TrayUnreadTooltip : AppName;
         }
     }
 

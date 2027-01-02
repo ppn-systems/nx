@@ -95,9 +95,9 @@ internal static class LateFailureSession
         TaskCompletionSource<OpStatus> stored = new();
         _ = session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
             .Returns(created.Task);
-        _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(stored.Task);
-        _ = session.UpdateRoomManagementAsync(default, default, default, default, default, default)
+        _ = session.RoomManagement.UpdateRoomManagementAsync(default, default, default, default, default, default)
             .ReturnsForAnyArgs(stored.Task);
 
         await OpenAsync(workspace, dialog).ConfigureAwait(true);

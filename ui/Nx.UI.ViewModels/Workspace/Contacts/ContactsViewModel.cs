@@ -368,7 +368,7 @@ public sealed partial class ContactsViewModel : ObservableObject
         => count > 99 ? "99+" : count.ToString(CultureInfo.InvariantCulture);
 
     private string FormatAccessibleName(string label, int count)
-        => count > 0 ? _loc.Format("ContactsTabPendingFormat", label, count) : label;
+        => count > 0 ? _loc.Format(nameof(LocalizationService.ContactsTabPendingFormat), label, count) : label;
 
     private void OnRequestsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {

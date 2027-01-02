@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Omnichannel;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;
@@ -20,10 +21,10 @@ internal sealed class CustomerWrites
     /// <summary>The word for a write the server did not take.</summary>
     public static string RefusalKey(OpStatus status) => status switch
     {
-        OpStatus.Stale or OpStatus.Conflict => "CareStale",
-        OpStatus.Forbidden => "CareForbidden",
+        OpStatus.Stale or OpStatus.Conflict => nameof(LocalizationService.CareStale),
+        OpStatus.Forbidden => nameof(LocalizationService.CareForbidden),
         OpStatus.Ok or OpStatus.Unauthorized or OpStatus.NotFound or OpStatus.Invalid or OpStatus.RateLimited
-            or OpStatus.Unavailable or OpStatus.Fault or _ => "CareWriteFailed",
+            or OpStatus.Unavailable or OpStatus.Fault or _ => nameof(LocalizationService.CareWriteFailed),
     };
 
     /// <summary>True while a write for the customer is under way.</summary>

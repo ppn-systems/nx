@@ -72,7 +72,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         this.Confirmation = new DangerConfirmViewModel(localization);
         this.NotifyLevel = new RoomNotifyLevelViewModel(session, localization, room, findRoom, applyRoom, refreshConversationList);
         this.Disappearing = new RoomDisappearingViewModel(localization, room, findRoom, this.CommitDisappearingAsync);
-        this.SharingBlocked = new RoomSharingBlockedViewModel(session, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
+        this.SharingBlocked = new RoomSharingBlockedViewModel(session.RoomManagement, localization, room, canManage, callerIsOrganizationAdmin, applyRoom);
     }
 
     /// <summary>The question asked before clear history, leave or dissolve.</summary>
@@ -146,7 +146,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         }
 
         OpStatus status = await SessionCallGuard.RunAsync(
-            () => _session.UpdateRoomManagementAsync(
+            () => _session.RoomManagement.UpdateRoomManagementAsync(
                 room.RoomId,
                 room.MemberPermissions,
                 room.HighlightAdminMessages,
@@ -291,7 +291,7 @@ public sealed partial class RoomActionsViewModel : ObservableObject
         return allowed
             ? new EveryoneClear(
                 direct ? _loc.DangerClearBothChoice : _loc.DangerClearEveryoneChoice,
-                _loc.Format(direct ? "DangerClearBothMessageFormat" : "DangerClearEveryoneMessageFormat", room.Title),
+                _loc.Format(direct ? nameof(LocalizationService.DangerClearBothMessageFormat) : nameof(LocalizationService.DangerClearEveryoneMessageFormat), room.Title),
                 () => _session.ClearRoomHistoryForEveryoneAsync(room.RoomId, room.LastSeq))
             : null;
     }
@@ -328,6 +328,6 @@ public sealed partial class RoomActionsViewModel : ObservableObject
             return;
         }
 
-        this.Confirmation.AskDissolve(room, () => _session.DeleteRoomAsync(room.RoomId), () => _removeFromList(room.RoomId));
+        this.Confirmation.AskDissolve(room, () => _session.RoomManagement.DeleteRoomAsync(room.RoomId), () => _removeFromList(room.RoomId));
     }
 }

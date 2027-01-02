@@ -27,13 +27,13 @@ internal static class ConversationSidebarFilter
     {
         List<FilterTabItemViewModel> tabs =
         [
-            new FilterTabItemViewModel(ConversationFilterKind.All, loc.Get("FilterAll"), onSelected),
-            new FilterTabItemViewModel(ConversationFilterKind.Unread, loc.Get("FilterUnread"), onSelected),
+            new FilterTabItemViewModel(ConversationFilterKind.All, loc.FilterAll, onSelected),
+            new FilterTabItemViewModel(ConversationFilterKind.Unread, loc.FilterUnread, onSelected),
         ];
 
         if (inbox.IsOffered)
         {
-            tabs.Add(new FilterTabItemViewModel(ConversationFilterKind.NotAnswered, loc.Get("InboxFilterNotAnswered"), onSelected));
+            tabs.Add(new FilterTabItemViewModel(ConversationFilterKind.NotAnswered, loc.InboxFilterNotAnswered, onSelected));
         }
 
         for (int i = 0; i < tabs.Count; i++)
@@ -159,12 +159,12 @@ internal static class ConversationSidebarFilter
     {
         if (room.IsOverseeReadOnly)
         {
-            return loc.Get("OverseeRoomSubtitle");
+            return loc.OverseeRoomSubtitle;
         }
 
         if (room.IsGroup)
         {
-            return room.GroupMemberCount > 0 ? loc.FormatMemberCount(room.GroupMemberCount) : loc.Get("GroupConversationFallbackTitle");
+            return room.GroupMemberCount > 0 ? loc.FormatMemberCount(room.GroupMemberCount) : loc.GroupConversationFallbackTitle;
         }
 
         if (room.Kind == ConversationKind.Direct)

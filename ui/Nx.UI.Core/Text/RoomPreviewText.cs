@@ -21,7 +21,7 @@ public static class RoomPreviewText
     public static string SenderName(Guid senderId, bool isErased, LocalizationService loc)
     {
         ArgumentNullException.ThrowIfNull(loc);
-        return isErased ? loc.Get("ErasedMemberName") : loc.Format("FallbackColleagueNameFormat", senderId.ToString("N")[..4]);
+        return isErased ? loc.ErasedMemberName : loc.Format(nameof(LocalizationService.FallbackColleagueNameFormat), senderId.ToString("N")[..4]);
     }
 
     /// <summary>What stands before the preview: who wrote it.</summary>
@@ -31,7 +31,7 @@ public static class RoomPreviewText
     public static string SenderPrefix(bool isMine, string senderName, LocalizationService loc)
     {
         ArgumentNullException.ThrowIfNull(loc);
-        return isMine ? loc.Get("PreviewSelfPrefix") : senderName + ": ";
+        return isMine ? loc.PreviewSelfPrefix : senderName + ": ";
     }
 
     /// <summary>The words that stand where an administrator removed a file; empty for <see cref="RemovedFileKind.None"/>.</summary>
@@ -42,8 +42,8 @@ public static class RoomPreviewText
         ArgumentNullException.ThrowIfNull(loc);
         return removed switch
         {
-            RemovedFileKind.Picture => loc.Get("PictureRemovedByAdministrator"),
-            RemovedFileKind.File => loc.Get("FileRemovedByAdministrator"),
+            RemovedFileKind.Picture => loc.PictureRemovedByAdministrator,
+            RemovedFileKind.File => loc.FileRemovedByAdministrator,
             RemovedFileKind.None or _ => string.Empty,
         };
     }
@@ -79,7 +79,7 @@ public static class RoomPreviewText
         ArgumentNullException.ThrowIfNull(loc);
         if (isRecalled)
         {
-            return loc.Get("MessageRecalledShort");
+            return loc.MessageRecalledShort;
         }
 
         if (!string.IsNullOrWhiteSpace(body))
@@ -89,9 +89,9 @@ public static class RoomPreviewText
 
         return attachment switch
         {
-            LastMessageAttachmentKind.Image => loc.Get("PreviewImageAttachment"),
-            LastMessageAttachmentKind.Video => loc.Get("PreviewVideoAttachment"),
-            LastMessageAttachmentKind.File => loc.Get("PreviewFileAttachment"),
+            LastMessageAttachmentKind.Image => loc.PreviewImageAttachment,
+            LastMessageAttachmentKind.Video => loc.PreviewVideoAttachment,
+            LastMessageAttachmentKind.File => loc.PreviewFileAttachment,
             LastMessageAttachmentKind.RemovedPicture => RemovedFileNotice(RemovedFileKind.Picture, loc),
             LastMessageAttachmentKind.RemovedFile => RemovedFileNotice(RemovedFileKind.File, loc),
             LastMessageAttachmentKind.None or _ => string.Empty,

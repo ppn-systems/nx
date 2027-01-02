@@ -1,11 +1,10 @@
-name: Apps
+name: "Release: Apps"
 
 # The apps for Windows and Android; the server images are built by images.yml. The file keeps its name: the version number
-# of the Android app is the count of its runs. The apps are built ONLY when a release is published or when run by hand.
+# of the Android app is the count of its runs. The apps are built ONLY when run by hand and put on a draft release with
+# <brand>-latest.json ready; publishing the release starts images.yml alone.
 # Never add push / pull_request triggers here (slow + costly by owner decision).
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       version:
@@ -20,19 +19,15 @@ on:
         description: "Windows app"
         default: true
         type: boolean
-      prerelease:
-        description: "Test build (prerelease). Untick ONLY for the official release: it becomes Latest and apps update to it"
-        default: true
-        type: boolean
       brand:
-        description: "Client brand slug under brands/ (empty = every brand; e.g. sto)"
+        description: "Client brand slug(s) under brands/, comma-separated (empty = every brand; e.g. sto or nx,sto)"
         required: false
         default: ""
         type: string
 
 # One run at a time for a version, never cancelled half way.
 concurrency:
-  group: apps-${{ github.event.release.tag_name || (startsWith(inputs.version, 'v') && inputs.version || format('v{0}', inputs.version)) }}
+  group: apps-${{ startsWith(inputs.version, 'v') && inputs.version || format('v{0}', inputs.version) }}
   cancel-in-progress: false
 
 permissions:
@@ -46,7 +41,6 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
-      prerelease: ${{ steps.plan.outputs.prerelease }}
       android: ${{ steps.plan.outputs.android }}
       windows: ${{ steps.plan.outputs.windows }}
       brand: ${{ steps.plan.outputs.brand }}
@@ -61,15 +55,9 @@ jobs:
 
       - id: plan
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-          RELEASE_PRERELEASE: ${{ github.event.release.prerelease }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_ANDROID: ${{ inputs.android }}
           INPUT_WINDOWS: ${{ inputs.windows }}
-          INPUT_PRERELEASE: ${{ inputs.prerelease }}
           INPUT_BRAND: ${{ inputs.brand }}
         run: bash scripts/release.sh plan-apps
 
@@ -244,13 +232,54 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The Windows app and its installer, x64 and x86: the zips the app and the installer download, and one .msi for people.
-  windows:
-    name: Windows app (${{ matrix.brand }})
+  # Single-shell Windows build: publishes Nx.Desktop ONCE per architecture (x64 Native AOT and x86 CoreCLR in parallel),
+  # regardless of how many brands are released. Each brand job below stamps its own metadata, icons and VersionInfo onto
+  # a copy of this shell before signing.
+  windows-shell:
+    name: Windows shell (${{ matrix.arch }})
     needs: plan
     if: needs.plan.outputs.windows == 'true'
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, x86]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Without the shared package cache, as for the Android app.
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Publish and check shell
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $ErrorActionPreference = 'Stop'
+          ./scripts/publish-windows-shell.ps1 -Arch $env:ARCH -Version $env:VERSION -OutDir "$env:RUNNER_TEMP/shell"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-shell-${{ matrix.arch }}
+          path: ${{ runner.temp }}/shell
+          if-no-files-found: error
+          retention-days: 1
+
+  # Per-brand Windows packaging: stamps the brand onto copies of the x64/x86 shells, publishes the tiny Nx.Install per
+  # brand, verifies startup, signs all executables, packs both zips and builds + signs the single MSI.
+  windows:
+    name: Windows app (${{ matrix.brand }})
+    needs: [plan, windows-shell]
+    if: needs.plan.outputs.windows == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -271,9 +300,13 @@ jobs:
           dotnet tool install --global wix --version 5.0.2
           wix extension add --global WixToolset.UI.wixext/5.0.2
 
-      # Both editions: x64 (Native AOT) and x86 (CoreCLR). What is done with the files is in scripts that CI runs too
-      # (job windows-installer); only signing and the upload are written here.
-      - name: Publish and check
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: windows-shell-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/shell
+
+      - name: Stamp brand, publish installer and check
         shell: pwsh
         env:
           VERSION: ${{ needs.plan.outputs.version }}
@@ -282,12 +315,14 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $ErrorActionPreference = 'Stop'
           foreach ($arch in 'x64', 'x86') {
-            ./scripts/publish-windows.ps1 -Arch $arch -Brand $env:BRAND -Version $env:VERSION -OutDir "$env:RUNNER_TEMP/windows"
+            ./scripts/prepare-windows-brand.ps1 -Arch $arch -Brand $env:BRAND -Version $env:VERSION `
+              -ShellDir "$env:RUNNER_TEMP/shell" -OutDir "$env:RUNNER_TEMP/windows"
           }
 
       - name: Sign the apps and the installers
         shell: pwsh
         env:
+          BRAND: ${{ matrix.brand }}
           WINDOWS_PFX_B64: ${{ secrets.WINDOWS_PFX_B64 }}
           WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: |
@@ -300,7 +335,7 @@ jobs:
           $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
             Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
           if (-not $signtool) { throw "signtool.exe not found on runner" }
-          $name = Get-BrandName '${{ matrix.brand }}'
+          $name = Get-BrandName $env:BRAND
           $targets = foreach ($arch in 'x64', 'x86') {
             "$env:RUNNER_TEMP/windows/$arch/app/$name.exe"
             "$env:RUNNER_TEMP/windows/$arch/setup/$name-Install.exe"
@@ -360,7 +395,7 @@ jobs:
   notes:
     name: Release notes
     needs: plan
-    if: github.event_name == 'workflow_dispatch' && (needs.plan.outputs.android == 'true' || needs.plan.outputs.windows == 'true')
+    if: needs.plan.outputs.android == 'true' || needs.plan.outputs.windows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -401,14 +436,13 @@ jobs:
           merge-multiple: true
           path: ${{ runner.temp }}/files
 
-      - name: Put them on the release, with the update manifests on an official one
+      - name: Put them on the release with the update manifests
         id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.plan.outputs.version }}
           TAG: ${{ needs.plan.outputs.tag }}
-          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           BRANDS_MATRIX: ${{ needs.plan.outputs.brands_matrix }}
           ANDROID: ${{ needs.plan.outputs.android }}
           ANDROID_CHECK_RESULT: ${{ needs.android-check.result }}
@@ -465,7 +499,6 @@ jobs:
       - name: Write the summary of the run
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
           APPS_RESULT: ${{ needs.app-release.result }}
           FILES: ${{ needs.app-release.outputs.files }}
         run: bash scripts/release.sh summary-apps

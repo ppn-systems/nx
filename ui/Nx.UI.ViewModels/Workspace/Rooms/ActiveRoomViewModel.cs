@@ -100,12 +100,12 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
             time,
             this.MayAddMembers);
         this.MuteDialog = new MuteConversationDialogViewModel(session, loc, time, this, cache.FindRoom, this.ApplyRoomMuteChanged);
-        this.EditRoomProfileDialog = new EditRoomProfileDialogViewModel(session, loc, cache.FindRoom, filePicker.PickImageAsync, this.ApplyRoomProfileSaved);
+        this.EditRoomProfileDialog = new EditRoomProfileDialogViewModel(session.RoomManagement, loc, cache.FindRoom, filePicker.PickImageAsync, this.ApplyRoomProfileSaved);
         this.GroupParticipants = new GroupParticipantsViewModel(session.GroupParticipantClient, loc, () => navigation.IsCompactLayout ? navigation.IsMobileDetailsOpen : navigation.IsDetailsPaneOpen, time);
-        this.Board = new RoomBoardViewModel(session, loc, time, this);
+        this.Board = new RoomBoardViewModel(session.RoomBoard, loc, time, this);
         this.Presence = new RoomPresenceViewModel(session.Presence, this, () => cache.ActiveMembers, session.Account.MemberId, () => preferences.Current.SendTypingIndicator, dispatcher, time, loc, room => this.TimelineInvalidated?.Invoke(room));
         this.Management = new RoomManagementViewModel(
-            session,
+            session.RoomManagement,
             this,
             cache.FindRoom,
             () => this.CanChangeRoomSettings,
@@ -255,7 +255,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
     /// <summary>The title as a screen reader says it, with the mark when there is one.</summary>
     public string SpokenTitle => this.IsActiveCustomerStranger
-        ? string.Format(_loc.ActiveCulture, _loc.Get("CustomerStrangerNameFormat"), this.ActiveRoomTitle)
+        ? string.Format(_loc.ActiveCulture, _loc.CustomerStrangerNameFormat, this.ActiveRoomTitle)
         : this.ActiveRoomTitle;
 
     /// <summary>Shows the title of <paramref name="room"/> and the initials made from it.</summary>
@@ -507,7 +507,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
 
         if (!this.IsGroupOrChannel && room.PeerMemberId != Guid.Empty)
         {
-            IReadOnlyList<ConversationRoomItem> mutual = await _session.LoadMutualGroupsAsync(room.PeerMemberId, ct).ConfigureAwait(true);
+            IReadOnlyList<ConversationRoomItem> mutual = await _session.RoomManagement.LoadMutualGroupsAsync(room.PeerMemberId, ct).ConfigureAwait(true);
             this.MutualGroups.ReplaceAll(mutual);
             this.ActiveRoomMutualGroupsCountText = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} {1}", mutual.Count, _loc.DetailsMutualGroupsHeaderTitle);
         }
@@ -903,6 +903,6 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>Localized audited Oversee banner text.</summary>
     public string OverseeBannerText
         => this.IsOverseenRoomDeleted
-            ? $"{_loc.OverseeDeletedRoom}. {_loc.Get("OverseeBannerText")}"
-            : _loc.Get("OverseeBannerText");
+            ? $"{_loc.OverseeDeletedRoom}. {_loc.OverseeBannerText}"
+            : _loc.OverseeBannerText;
 }

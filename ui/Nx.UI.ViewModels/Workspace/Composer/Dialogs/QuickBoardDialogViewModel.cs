@@ -8,7 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Notices;
 using Nx.UI.ViewModels.Workspace.Rooms.Board;
@@ -18,7 +18,7 @@ namespace Nx.UI.ViewModels.Workspace.Composer.Dialogs;
 /// <summary>Composer-tool dialog that creates a pinned quick reminder or note on the room board and announces it.</summary>
 public sealed partial class QuickBoardDialogViewModel : ObservableObject
 {
-    private readonly IWorkspaceSession _session;
+    private readonly IRoomBoardWorkspaceSession _session;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly IActiveRoomContext _room;
@@ -32,7 +32,7 @@ public sealed partial class QuickBoardDialogViewModel : ObservableObject
 
     /// <summary>Creates the dialog over the active-room context and the host callbacks.</summary>
     public QuickBoardDialogViewModel(
-        IWorkspaceSession session,
+        IRoomBoardWorkspaceSession session,
         LocalizationService localization,
         TimeProvider time,
         IActiveRoomContext room,
@@ -165,7 +165,7 @@ public sealed partial class QuickBoardDialogViewModel : ObservableObject
             : Contracts.Chat.Board.RoomBoardItemKind.Note;
         if (title.Length == 0)
         {
-            this.Notice.Show(_loc.Get("BoardTitleRequired"));
+            this.Notice.Show(_loc.BoardTitleRequired);
             return;
         }
 
@@ -212,7 +212,7 @@ public sealed partial class QuickBoardDialogViewModel : ObservableObject
         string summary = string.IsNullOrEmpty(content) ? title : $"{title} — {content}";
         if (dueAt is { } at)
         {
-            summary = _loc.Format("BoardReminderPostFormat", summary, ReminderTimeViewModel.Text(at, _time, _loc));
+            summary = _loc.Format(nameof(LocalizationService.BoardReminderPostFormat), summary, ReminderTimeViewModel.Text(at, _time, _loc));
         }
 
         await post(summary).ConfigureAwait(true);

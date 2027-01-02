@@ -298,56 +298,56 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     public partial string RescheduleTitle { get; private set; } = string.Empty;
 
     /// <summary>Title of the section.</summary>
-    public string TitleText => _loc.Get("CustomerSectionTitle");
+    public string TitleText => _loc.CustomerSectionTitle;
 
     /// <summary>Text of the switch's first part.</summary>
-    public string BoardText => _loc.Get("CustomerViewBoard");
+    public string BoardText => _loc.CustomerViewBoard;
 
     /// <summary>Text of the switch's second part.</summary>
-    public string ListText => _loc.Get("CustomerViewList");
+    public string ListText => _loc.CustomerViewList;
 
     /// <summary>Text of the switch's third part.</summary>
-    public string BookText => _loc.Get("CustomerViewBook");
+    public string BookText => _loc.CustomerViewBook;
 
     /// <summary>Name of the step line of a phone.</summary>
-    public string StepsName => _loc.Get("CustomerStepsName");
+    public string StepsName => _loc.CustomerStepsName;
 
     /// <summary>Name of the list for a screen reader.</summary>
-    public string ListName => _loc.Get("CustomerViewName");
+    public string ListName => _loc.CustomerViewName;
 
     /// <summary>Text of the "mine" choice.</summary>
-    public string MineText => _loc.Get("CustomerMineOnly");
+    public string MineText => _loc.CustomerMineOnly;
 
     /// <summary>Text while loading.</summary>
-    public string LoadingText => _loc.Get("CustomerLoading");
+    public string LoadingText => _loc.CustomerLoading;
 
     /// <summary>Title with nothing in care.</summary>
-    public string EmptyText => _loc.Get("CustomerEmpty");
+    public string EmptyText => _loc.CustomerEmpty;
 
     /// <summary>How a customer gets on the list.</summary>
-    public string EmptyHint => _loc.Get("CustomerEmptyHint");
+    public string EmptyHint => _loc.CustomerEmptyHint;
 
     /// <summary>Text when the filters leave nothing.</summary>
-    public string NothingText => _loc.Get("CustomerNothingForFilter");
+    public string NothingText => _loc.CustomerNothingForFilter;
 
     /// <summary>Text when the server refused.</summary>
-    public string RefusedText => _loc.Get("CustomerRefused");
+    public string RefusedText => _loc.CustomerRefused;
 
     /// <summary>Text without a connection.</summary>
-    public string OfflineText => _loc.Get("CustomerOffline");
+    public string OfflineText => _loc.CustomerOffline;
 
     /// <summary>Text of the action that moves a card to <paramref name="column"/>.</summary>
     public string MoveToText(CustomerBoardColumnViewModel column)
     {
         ArgumentNullException.ThrowIfNull(column);
-        return _loc.Format("CustomerMoveToFormat", column.Name);
+        return _loc.Format(nameof(LocalizationService.CustomerMoveToFormat), column.Name);
     }
 
     /// <summary>Text of the finish action.</summary>
-    public string DoneText => _loc.Get("CustomerDone");
+    public string DoneText => _loc.CustomerDone;
 
     /// <summary>Text of the move action.</summary>
-    public string RescheduleText => _loc.Get("CustomerReschedule");
+    public string RescheduleText => _loc.CustomerReschedule;
 
     private bool MineByDefault => _permissions() is { CanHandle: true, CanAssign: false };
 
@@ -797,7 +797,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             .ConfigureAwait(true);
         if (answer is null)
         {
-            this.Tell(row.Name, "CareBusy");
+            this.Tell(row.Name, nameof(LocalizationService.CareBusy));
             return;
         }
 
@@ -814,7 +814,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         else if (from != into && _stages.Pipeline(into) is { } pipeline)
         {
             // The card goes to another board: that is said, and is not an error.
-            this.Tell(row.Name, "CustomerMovedToPipelineFormat", pipeline.Name);
+            this.Tell(row.Name, nameof(LocalizationService.CustomerMovedToPipelineFormat), pipeline.Name);
         }
 
         // The rows may have been read again meanwhile, and a push may have replaced the deal that was moved.
@@ -854,10 +854,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     }
 
     /// <summary>Text of the menu that moves a card to another pipeline.</summary>
-    public string ChangePipelineText => _loc.Get("CustomerChangePipeline");
+    public string ChangePipelineText => _loc.CustomerChangePipeline;
 
     /// <summary>Text of the action that opens a closed deal again.</summary>
-    public string ReopenText => _loc.Get("CustomerReopen");
+    public string ReopenText => _loc.CustomerReopen;
 
     /// <summary>Asks the amount or the reason: the card stays where it is until that is answered.</summary>
     [RelayCommand]
@@ -908,7 +908,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             .ConfigureAwait(true);
         if (answer is null)
         {
-            this.Tell(card.Name, "CareBusy");
+            this.Tell(card.Name, nameof(LocalizationService.CareBusy));
             return;
         }
 
@@ -926,7 +926,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
             if (moved.Status != OpStatus.Ok)
             {
-                this.Tell(card.Name, "CustomerReopenedNotMoved");
+                this.Tell(card.Name, nameof(LocalizationService.CustomerReopenedNotMoved));
             }
         }
         else if (answer.Status == OpStatus.Ok && answer.Deal is { } open)
@@ -935,13 +935,13 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             if (_stages.PipelineOf(open.StageId) != pipeline)
             {
                 // Its pipeline was archived: the server put it into the default one, where no step of the drop is.
-                this.Tell(card.Name, "CustomerReopenedElsewhereFormat", _stages.Pipeline(_stages.PipelineOf(open.StageId))?.Name ?? string.Empty);
+                this.Tell(card.Name, nameof(LocalizationService.CustomerReopenedElsewhereFormat), _stages.Pipeline(_stages.PipelineOf(open.StageId))?.Name ?? string.Empty);
             }
         }
         else if (answer.Status == OpStatus.Conflict)
         {
             // The customer has an open deal again; it never takes the place of this closed one.
-            this.Tell(card.Name, "CustomerAlreadyInCare");
+            this.Tell(card.Name, nameof(LocalizationService.CustomerAlreadyInCare));
         }
         else
         {
@@ -993,7 +993,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             .ConfigureAwait(true);
         if (answer is null)
         {
-            this.Tell(row.Name, "CareBusy");
+            this.Tell(row.Name, nameof(LocalizationService.CareBusy));
             return;
         }
 
@@ -1009,7 +1009,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         _rescheduled = (row.ContactId, row.Name, task);
-        this.RescheduleTitle = _loc.Format("CustomerRescheduleTitleFormat", row.Name);
+        this.RescheduleTitle = _loc.Format(nameof(LocalizationService.CustomerRescheduleTitleFormat), row.Name);
         this.TaskForm.Close();
         this.TaskForm.Open(canChooseMember: false, preset: task.DueAtUtc > _time.GetUtcNow() ? task.DueAtUtc : null);
 
@@ -1041,7 +1041,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             .ConfigureAwait(true);
         if (answer is null)
         {
-            this.Tell(held.Name, "CareBusy");
+            this.Tell(held.Name, nameof(LocalizationService.CareBusy));
             return;
         }
 
@@ -1126,7 +1126,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             _rescheduled = null;
             this.TaskForm.Close();
-            this.Tell(held.Name, "CareStale");
+            this.Tell(held.Name, nameof(LocalizationService.CareStale));
         }
     }
 
@@ -1413,7 +1413,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                     : string.Empty;
             column.AccessibleName = column.CountText.Length == 0
                 ? column.Name
-                : _loc.Format("CustomerChipNameFormat", column.Name, column.CountText);
+                : _loc.Format(nameof(LocalizationService.CustomerChipNameFormat), column.Name, column.CountText);
         }
 
         foreach (ClosedDealsColumnViewModel column in this.Closed.Columns)
@@ -1421,7 +1421,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             int? total = _reader.Totals is null ? null : column.Outcome == DealOutcome.Won ? _reader.Totals.Won : _reader.Totals.Lost;
             column.CountText = total?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
             column.AccessibleName = total is { } n
-                ? _loc.Format("CustomerChipNameFormat", column.Name, n) + ", " + column.PeriodText
+                ? _loc.Format(nameof(LocalizationService.CustomerChipNameFormat), column.Name, n) + ", " + column.PeriodText
                 : column.Name + ", " + column.PeriodText;
         }
 
@@ -1462,7 +1462,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         this.OffersEveryPipeline = everywhere && count is > 0;
         this.NoStepText = count is > 0
-            ? _loc.Format(everywhere ? "CustomerElsewhereFormat" : "CustomerNoStepFormat", count)
+            ? _loc.Format(everywhere ? nameof(LocalizationService.CustomerElsewhereFormat) : nameof(LocalizationService.CustomerNoStepFormat), count)
             : string.Empty;
     }
 
@@ -1574,7 +1574,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         CustomerTask? task = row.NextTask;
         row.IsOverdue = task is not null && task.DueAtUtc <= _time.GetUtcNow();
         row.TaskText = task is null
-            ? _loc.Get("CustomerNoTask")
+            ? _loc.CustomerNoTask
             : CustomerCareText.Kind(task.Kind, _loc) + " · " + CustomerListText.Due(task.DueAtUtc, _time, _loc);
         row.HasActions = task is not null && _permissions().CanHandle;
 
@@ -1591,7 +1591,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             channelKey.Length == 0 ? string.Empty : _loc.Get(channelKey),
             row.StageCaption,
             row.TaskText,
-            row.HasAssignee ? _loc.Format("CustomerAssignedFormat", name) : string.Empty,
+            row.HasAssignee ? _loc.Format(nameof(LocalizationService.CustomerAssignedFormat), name) : string.Empty,
         }.Where(static t => t.Length > 0));
     }
 
@@ -1753,7 +1753,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         if (_rescheduled is { } held)
         {
-            this.RescheduleTitle = _loc.Format("CustomerRescheduleTitleFormat", held.Name);
+            this.RescheduleTitle = _loc.Format(nameof(LocalizationService.CustomerRescheduleTitleFormat), held.Name);
             this.TaskForm.Refill();
         }
 
@@ -1773,23 +1773,23 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             (string key, int? count) = chip.Filter switch
             {
-                CustomerListFilter.Overdue => ("CustomerChipOverdue", _reader.Totals?.Overdue),
-                CustomerListFilter.Today => ("CustomerChipToday", _reader.Totals?.Today),
-                CustomerListFilter.WithoutFollowUp => ("CustomerChipNoTask", _reader.Totals?.WithoutTask),
-                CustomerListFilter.All or _ => ("CustomerChipAll", _reader.Totals?.All),
+                CustomerListFilter.Overdue => (nameof(LocalizationService.CustomerChipOverdue), _reader.Totals?.Overdue),
+                CustomerListFilter.Today => (nameof(LocalizationService.CustomerChipToday), _reader.Totals?.Today),
+                CustomerListFilter.WithoutFollowUp => (nameof(LocalizationService.CustomerChipNoTask), _reader.Totals?.WithoutTask),
+                CustomerListFilter.All or _ => (nameof(LocalizationService.CustomerChipAll), _reader.Totals?.All),
             };
             string text = _loc.Get(key);
             chip.IsSelected = chip.Filter == _filter;
             chip.Label = text;
             chip.CountText = count is { } n ? n.ToString(CultureInfo.CurrentCulture) : string.Empty;
-            chip.AccessibleName = count is { } c ? _loc.Format("CustomerChipNameFormat", text, c) : text;
+            chip.AccessibleName = count is { } c ? _loc.Format(nameof(LocalizationService.CustomerChipNameFormat), text, c) : text;
         }
     }
 
     // The steps of the shown pipeline, or with all of them shown those of each under its name.
     private void ShowSteps()
     {
-        List<CustomerStageOptionViewModel> steps = [new(Guid.Empty, _loc.Get("CustomerAllSteps"), 0, _stageId == Guid.Empty)];
+        List<CustomerStageOptionViewModel> steps = [new(Guid.Empty, _loc.CustomerAllSteps, 0, _stageId == Guid.Empty)];
         bool grouped = _scope == Guid.Empty && this.Chooser.IsMulti;
         IReadOnlyList<CustomerPipeline> pipelines = grouped
             ? _stages.Active
@@ -1804,8 +1804,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                 string text = _reader.Totals is null
                     ? stage.Name
                     : total is { Amount: > 0 }
-                        ? _loc.Format("CustomerStepTotalFormat", stage.Name, total.OpenDeals, CustomerCareText.Money(total.Amount))
-                        : _loc.Format("CustomerStepCountFormat", stage.Name, total?.OpenDeals ?? 0);
+                        ? _loc.Format(nameof(LocalizationService.CustomerStepTotalFormat), stage.Name, total.OpenDeals, CustomerCareText.Money(total.Amount))
+                        : _loc.Format(nameof(LocalizationService.CustomerStepCountFormat), stage.Name, total?.OpenDeals ?? 0);
                 steps.Add(new(stage.StageId, text, stage.ColorArgb, stage.StageId == _stageId) { GroupText = group });
                 group = string.Empty;
             }
@@ -1824,11 +1824,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         if (_mine != this.MineByDefault)
         {
-            parts.Add(_loc.Get(_mine ? "CustomerMineOnly" : "CustomerEveryone"));
+            parts.Add(_loc.Get(_mine ? nameof(LocalizationService.CustomerMineOnly) : nameof(LocalizationService.CustomerEveryone)));
         }
 
         this.HasExtraFilter = parts.Count > 0;
-        this.FilterText = parts.Count > 0 ? string.Join(" · ", parts) : _loc.Get("CustomerFilterButton");
+        this.FilterText = parts.Count > 0 ? string.Join(" · ", parts) : _loc.CustomerFilterButton;
     }
 
     private void ShowState()
@@ -1904,7 +1904,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private string NoticeText(string name, string key, string argument)
     {
         string text = argument.Length == 0 ? _loc.Get(key) : _loc.Format(key, argument);
-        return name.Length == 0 ? text : _loc.Format("CustomerNoticeFormat", name, text);
+        return name.Length == 0 ? text : _loc.Format(nameof(LocalizationService.CustomerNoticeFormat), name, text);
     }
 
     private bool IsReplyClosedAt(DateTimeOffset instant)

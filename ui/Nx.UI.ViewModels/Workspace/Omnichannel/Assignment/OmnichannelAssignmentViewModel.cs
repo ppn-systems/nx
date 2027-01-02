@@ -311,7 +311,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
                 id => this.RemoveAgentAsync(room.RoomId, id),
                 this.AskAbout,
                 _askingAbout == memberId,
-                _loc.Format("AssigneeRemoveQuestionFormat", name ?? _loc.AgentAvailabilityUnknownMember)));
+                _loc.Format(nameof(LocalizationService.AssigneeRemoveQuestionFormat), name ?? _loc.AgentAvailabilityUnknownMember)));
         }
 
         this.AssignedAgents.ReplaceAll(assigned);

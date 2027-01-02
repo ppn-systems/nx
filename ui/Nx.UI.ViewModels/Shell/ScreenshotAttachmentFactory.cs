@@ -50,10 +50,10 @@ internal sealed class ScreenshotAttachmentFactory
             ContentType = "image/png",
             SizeBytes = outcome.ByteLength,
             FileSizeLabel = StorageSizeFormatter.FormatBytes(outcome.ByteLength),
-            PreviewTitle = _loc.Get("CapturedImagePreviewTitle"),
+            PreviewTitle = _loc.CapturedImagePreviewTitle,
             PreviewSummary = includeAppWindow
-                ? _loc.Get("CapturedImageWithWindowSummary")
-                : _loc.Get("CapturedImageCleanSummary"),
+                ? _loc.CapturedImageWithWindowSummary
+                : _loc.CapturedImageCleanSummary,
             IsImage = true,
             ImageBytes = bytes,
         };

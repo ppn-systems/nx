@@ -38,10 +38,10 @@ public sealed partial class ClosedAccountViewModel : ObservableObject
     public partial bool NeedsConnection { get; set; }
 
     /// <summary>What the screen says first.</summary>
-    public string Title => _loc.Get(this.NeedsConnection ? "ClosedDataOfflineTitle" : "ClosedDataConnectingTitle");
+    public string Title => _loc.Get(this.NeedsConnection ? nameof(LocalizationService.ClosedDataOfflineTitle) : nameof(LocalizationService.ClosedDataConnectingTitle));
 
     /// <summary>What the screen says below the title.</summary>
-    public string Message => _loc.Get(this.NeedsConnection ? "ClosedDataOfflineMessage" : "ClosedDataConnectingMessage");
+    public string Message => _loc.Get(this.NeedsConnection ? nameof(LocalizationService.ClosedDataOfflineMessage) : nameof(LocalizationService.ClosedDataConnectingMessage));
 
     /// <summary>Signs this account out.</summary>
     public IAsyncRelayCommand SignOutCommand { get; }

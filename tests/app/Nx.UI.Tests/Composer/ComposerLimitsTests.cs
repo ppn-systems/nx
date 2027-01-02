@@ -161,7 +161,7 @@ public sealed class ComposerLimitsTests
         Assert.False(vm.CanConfirm);
         Assert.True(vm.IsSelectionOverLimit);
         await vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
-        _ = session.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = session.RoomManagement.DidNotReceive().AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
         Assert.True(vm.IsOpen);
     }
 

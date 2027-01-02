@@ -12,7 +12,6 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.Releases.Branding;
 using Nx.UI.Core.Contacts;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
@@ -213,7 +212,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         this.Profile = new ProfileDialogViewModel(
             _loc,
             _filePickerService,
-            () => this.ProfileWorkspace?.Session,
+            () => this.ProfileWorkspace?.Session.Profile,
             () => this.ProfileWorkspace?.Account,
             this.OnOwnProfileUpdated,
             this.StartDirectChatFromProfileAsync,
@@ -336,7 +335,7 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
     public Action? QuitRequested { get; set; }
 
     /// <summary>Full localized name of the active language.</summary>
-    public string LocaleDisplayName => _loc.Get("CurrentLanguageDisplayName");
+    public string LocaleDisplayName => _loc.CurrentLanguageDisplayName;
 
     /// <summary>Display name of the signed-in user in the active workspace.</summary>
     public string ActiveAccountDisplayName => this.ActiveWorkspace?.Account.DisplayName ?? string.Empty;
@@ -910,15 +909,15 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
 
     /// <summary>Says that the server did not answer or the connection is gone.</summary>
     public void NotifyConnectionFailure()
-        => _toasts.ShowFailure("ToastConnectionFailureTitle", "ToastConnectionFailureSubtitle");
+        => _toasts.ShowFailure(nameof(LocalizationService.ToastConnectionFailureTitle), nameof(LocalizationService.ToastConnectionFailureSubtitle));
 
     /// <summary>Says that the last action failed for an unexpected reason.</summary>
     public void NotifyUnexpectedFailure()
-        => _toasts.ShowFailure("ToastUnexpectedFailureTitle", "ToastUnexpectedFailureSubtitle");
+        => _toasts.ShowFailure(nameof(LocalizationService.ToastUnexpectedFailureTitle), nameof(LocalizationService.ToastUnexpectedFailureSubtitle));
 
     /// <summary>Says that the server refused the last action: the member is not allowed to do it.</summary>
     public void NotifyNotAllowed()
-        => _toasts.ShowFailure("OmnichannelErrorNoPermission", "ToastUnexpectedFailureSubtitle");
+        => _toasts.ShowFailure(nameof(LocalizationService.OmnichannelErrorNoPermission), nameof(LocalizationService.ToastUnexpectedFailureSubtitle));
 
     /// <summary>Keeps what every composer holds; ends when it is stored. For an app that is about to end.</summary>
     public Task StoreDraftsAsync()
@@ -1136,9 +1135,9 @@ public sealed partial class AppShellViewModel : ObservableObject, IAsyncDisposab
         }
     }
 
-    private async Task RefreshActiveAccountAvatarAsync(IProfileWorkspaceSession session)
+    private async Task RefreshActiveAccountAvatarAsync(IWorkspaceSession session)
     {
-        (OpStatus status, MemberProfileModel? profile) = await session.GetMemberProfileAsync(null).ConfigureAwait(true);
+        (OpStatus status, MemberProfileModel? profile) = await session.Profile.GetMemberProfileAsync(null).ConfigureAwait(true);
         if (!ReferenceEquals(this.ActiveWorkspace?.Session, session))
         {
             return;

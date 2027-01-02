@@ -57,13 +57,13 @@ public sealed class RoomBoardViewModelTests
                 };
             }
 
-            _ = this.Session.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = this.Session.RoomBoard.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>([]));
-            this.Vm = new RoomBoardViewModel(this.Session, this.Loc, this.Time, this.Context);
+            this.Vm = new RoomBoardViewModel(this.Session.RoomBoard, this.Loc, this.Time, this.Context);
         }
 
         public void ReplyUpsert(OpStatus status)
-            => _ = this.Session.UpsertRoomBoardItemAsync(
+            => _ = this.Session.RoomBoard.UpsertRoomBoardItemAsync(
                     Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<RoomBoardItemKind>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<DateTimeOffset?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((
@@ -74,7 +74,7 @@ public sealed class RoomBoardViewModelTests
     }
 
     private static async Task AssertNoUpsertAsync(Harness h)
-        => _ = await h.Session.DidNotReceiveWithAnyArgs()
+        => _ = await h.Session.RoomBoard.DidNotReceiveWithAnyArgs()
             .UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default, default).ConfigureAwait(true);
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class RoomBoardViewModelTests
 
         await h.Vm.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
+        _ = await h.Session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
             Guid.Empty, s_roomId, RoomBoardItemKind.Note, "Title", "Body", null, isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -120,7 +120,7 @@ public sealed class RoomBoardViewModelTests
 
         await h.Vm.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
+        _ = await h.Session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
             Guid.Empty, s_roomId, RoomBoardItemKind.Reminder, "Call", string.Empty, s_now.AddHours(1), isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -138,7 +138,7 @@ public sealed class RoomBoardViewModelTests
         Assert.Equal(string.Empty, h.Vm.NewItemTitle);
         Assert.Equal(string.Empty, h.Vm.NewItemContent);
         Assert.True(h.Vm.NewItemIsReminder);
-        _ = await h.Session.Received(1).LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.RoomBoard.Received(1).LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public sealed class RoomBoardViewModelTests
 
         Assert.Equal("Call", h.Vm.NewItemTitle);
         Assert.Equal("x", h.Vm.NewItemContent);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().LoadRoomBoardItemsAsync(default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomBoard.DidNotReceiveWithAnyArgs().LoadRoomBoardItemsAsync(default, default).ConfigureAwait(true);
     }
 
     [Theory]
@@ -179,7 +179,7 @@ public sealed class RoomBoardViewModelTests
     {
         Harness h = new();
         Guid itemId = Guid.NewGuid();
-        _ = h.Session.LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>())
+        _ = h.Session.RoomBoard.LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
             [
                 new RoomBoardEntryItem
@@ -202,16 +202,16 @@ public sealed class RoomBoardViewModelTests
     {
         Harness h = new();
         Guid itemId = Guid.NewGuid();
-        _ = h.Session.LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>())
+        _ = h.Session.RoomBoard.LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
                 [new RoomBoardEntryItem { ItemId = itemId, RoomId = s_roomId, AuthorId = Guid.NewGuid(), AuthorName = "A", Title = "T" }]));
-        _ = h.Session.DeleteRoomBoardItemAsync(s_roomId, itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+        _ = h.Session.RoomBoard.DeleteRoomBoardItemAsync(s_roomId, itemId, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         await h.Vm.ReloadAsync(s_roomId).ConfigureAwait(true);
 
         await h.Vm.Items[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).DeleteRoomBoardItemAsync(s_roomId, itemId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await h.Session.Received(2).LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.RoomBoard.Received(1).DeleteRoomBoardItemAsync(s_roomId, itemId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.RoomBoard.Received(2).LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -219,13 +219,13 @@ public sealed class RoomBoardViewModelTests
     {
         Harness h = new(withRoom: false);
         Guid itemId = Guid.NewGuid();
-        _ = h.Session.LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>())
+        _ = h.Session.RoomBoard.LoadRoomBoardItemsAsync(s_roomId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
                 [new RoomBoardEntryItem { ItemId = itemId, RoomId = s_roomId, AuthorId = Guid.NewGuid(), AuthorName = "A", Title = "T" }]));
         await h.Vm.ReloadAsync(s_roomId).ConfigureAwait(true);
 
         await h.Vm.Items[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().DeleteRoomBoardItemAsync(default, default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomBoard.DidNotReceiveWithAnyArgs().DeleteRoomBoardItemAsync(default, default, default).ConfigureAwait(true);
     }
 }

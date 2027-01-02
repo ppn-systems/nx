@@ -42,11 +42,11 @@ internal static class OmnichannelModelMapper
         }
         else if (isGroup)
         {
-            title = loc.Get("GroupConversationFallbackTitle");
+            title = loc.GroupConversationFallbackTitle;
         }
         else
         {
-            title = loc.Format("FallbackMemberNameFormat", s.ContactId.ToString("N")[..6]);
+            title = loc.Format(nameof(LocalizationService.FallbackMemberNameFormat), s.ContactId.ToString("N")[..6]);
         }
 
         List<string> names = new(s.AssigneeMemberIds.Count);
@@ -125,7 +125,7 @@ internal static class OmnichannelModelMapper
         if (inbound && room.IsGroup)
         {
             senderName = string.IsNullOrWhiteSpace(m.SenderDisplayName)
-                ? loc?.Get("GroupSenderFallbackName") ?? string.Empty
+                ? loc?.GroupSenderFallbackName ?? string.Empty
                 : m.SenderDisplayName;
             Guid groupSenderId = GroupSenderIdentity.ToSenderId(m.SenderProviderUserId);
             if (groupSenderId != Guid.Empty)
@@ -144,7 +144,7 @@ internal static class OmnichannelModelMapper
         else if (m.SenderMemberId == Guid.Empty && m.Direction == MessageDirection.Outbound)
         {
             // Typed in the provider's own app, so no member stands behind it.
-            senderName = loc?.Get("SenderPhoneOrOtherApp") ?? string.Empty;
+            senderName = loc?.SenderPhoneOrOtherApp ?? string.Empty;
         }
         else
         {
@@ -171,7 +171,7 @@ internal static class OmnichannelModelMapper
             FriendInvite = m.IsRecalled || m.FriendInvite is null ? null : ChannelFriendInviteSessionService.Map(m.FriendInvite),
             QuoteReply = m.QuotedMessageId == Guid.Empty
                 ? null
-                : new QuoteReplyPreview(m.QuotedMessageId, loc?.Get("QuoteOriginalAuthorFallback") ?? string.Empty, string.Empty),
+                : new QuoteReplyPreview(m.QuotedMessageId, loc?.QuoteOriginalAuthorFallback ?? string.Empty, string.Empty),
             RemovedFile = m.IsRecalled ? RemovedFileKind.None : m.RemovedFile,
             RemovedFileObjectId = m.IsRecalled || m.RemovedFile == RemovedFileKind.None ? Guid.Empty : m.AttachmentObjectId,
             Attachment = m.AttachmentObjectId == Guid.Empty || m.IsRecalled || m.RemovedFile != RemovedFileKind.None

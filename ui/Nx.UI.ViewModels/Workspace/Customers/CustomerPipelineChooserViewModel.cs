@@ -138,8 +138,8 @@ public sealed partial class CustomerPipelineChooserViewModel : ObservableObject
         this.IsVisible = _catalog.IsKnown && (multi || this.OffersMine);
 
         CustomerPipeline? shown = _catalog.Pipeline(scope == Guid.Empty && (board || !multi) ? this.BoardPipeline : scope);
-        this.Title = shown?.Name ?? _loc.Get("CustomerAllPipelines");
-        this.ButtonName = _loc.Format("CustomerPipelineButtonFormat", this.Title);
+        this.Title = shown?.Name ?? _loc.CustomerAllPipelines;
+        this.ButtonName = _loc.Format(nameof(LocalizationService.CustomerPipelineButtonFormat), this.Title);
 
         List<CustomerPipeline> listed = [.. _catalog.Active];
         if (_held != Guid.Empty && !_catalog.IsListed(_held) && _catalog.Pipeline(_held) is { IsArchived: false } kept)
@@ -152,7 +152,7 @@ public sealed partial class CustomerPipelineChooserViewModel : ObservableObject
         List<CustomerPipelineChoice> choices = [];
         if (multi && !board)
         {
-            choices.Add(this.Choice(Guid.Empty, _loc.Get("CustomerAllPipelines"), count: null, scope == Guid.Empty, string.Empty));
+            choices.Add(this.Choice(Guid.Empty, _loc.CustomerAllPipelines, count: null, scope == Guid.Empty, string.Empty));
         }
 
         bool headed = false;
@@ -162,7 +162,7 @@ public sealed partial class CustomerPipelineChooserViewModel : ObservableObject
             if (canHandle && !pipeline.CanUse && !headed)
             {
                 headed = true;
-                group = _loc.Get("CustomerPipelineViewOnly");
+                group = _loc.CustomerPipelineViewOnly;
             }
 
             string owner = Rank(pipeline) == 2 ? nameOf(pipeline.OwnerMemberId) : string.Empty;
@@ -186,7 +186,7 @@ public sealed partial class CustomerPipelineChooserViewModel : ObservableObject
             pipelineId,
             text,
             count?.ToString(CultureInfo.CurrentCulture) ?? string.Empty,
-            count is { } n ? _loc.Format("CustomerChipNameFormat", text, n) : text,
+            count is { } n ? _loc.Format(nameof(LocalizationService.CustomerChipNameFormat), text, n) : text,
             selected,
             group);
 }

@@ -573,7 +573,7 @@ public sealed class PhotoViewerOwnRoomTests
             this.List(Chat(s_room) with { IsOverseeReadOnly = overseen }, Chat(s_otherRoom));
             _ = this.Session.LoadMessagesAsync(s_otherRoom, Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Picture(s_otherRoom, s_elsewhere, 1, "other", s_bytes)]));
-            _ = this.Session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
+            _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(new ContactsSnapshot()));
             _ = this.Session.TryReadCachedObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(null));
             _ = this.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(Task.FromResult<byte[]?>(s_bytes));
             this.Serve(this.First, this.Second);

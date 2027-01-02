@@ -108,7 +108,7 @@ public sealed partial class AddRoomMembersDialogViewModel : ObservableObject
     public bool IsSelectionOverLimit => !ComposerLimits.SelectionFits(this.SelectedCount, ComposerLimits.MaxMembersPerRequest);
 
     /// <summary>Localized inline message shown while <see cref="IsSelectionOverLimit"/> is true.</summary>
-    public string SelectionLimitText => _loc.Format("SelectionLimitExceededFormat", ComposerLimits.MaxMembersPerRequest);
+    public string SelectionLimitText => _loc.Format(nameof(LocalizationService.SelectionLimitExceededFormat), ComposerLimits.MaxMembersPerRequest);
 
     /// <summary>Filtered candidates inside the Add Members dialog.</summary>
     public ObservableRangeList<AddMemberCandidateViewModel> Candidates { get; } = [];
@@ -173,7 +173,7 @@ public sealed partial class AddRoomMembersDialogViewModel : ObservableObject
         ConversationRoomItem? room = _findRoom(roomId) is { Kind: ConversationKind.PublicChannel or ConversationKind.PrivateChannel } found ? found : null;
         OpStatus refusal = room is null ? OpStatus.NotFound : _mayAdd?.Invoke(room) == false ? OpStatus.Forbidden : OpStatus.Ok;
         if (!await this.Notice
-                .RunAsync(() => refusal == OpStatus.Ok ? _session.AddRoomMembersAsync(roomId, toAdd, ct) : Task.FromResult(refusal))
+                .RunAsync(() => refusal == OpStatus.Ok ? _session.RoomManagement.AddRoomMembersAsync(roomId, toAdd, ct) : Task.FromResult(refusal))
                 .ConfigureAwait(true))
         {
             return;

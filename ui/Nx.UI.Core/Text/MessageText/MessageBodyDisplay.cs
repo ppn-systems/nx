@@ -40,16 +40,16 @@ public static class MessageBodyDisplay
 
     private static string? KeyOf(string? body) => body switch
     {
-        MessagePlaceholders.MissedCall => "ChannelBodyCallMissed",
-        MessagePlaceholders.AnsweredCall => "ChannelBodyCallAnswered",
-        MessagePlaceholders.Picture or MessagePlaceholders.StoredAnimatedPicture => "ChannelBodyImageNotFetched",
-        MessagePlaceholders.Video => "ChannelBodyVideoNotFetched",
-        MessagePlaceholders.Voice => "ChannelBodyVoiceNotFetched",
-        MessagePlaceholders.File => "ChannelBodyFileNotFetched",
-        MessagePlaceholders.Sticker => "ChannelBodySticker",
-        MessagePlaceholders.Link => "ChannelBodyLink",
-        MessagePlaceholders.Unsupported => "ChannelBodyUnsupported",
-        MessagePlaceholders.FriendRequest => "ChannelBodyFriendRequest",
+        MessagePlaceholders.MissedCall => nameof(LocalizationService.ChannelBodyCallMissed),
+        MessagePlaceholders.AnsweredCall => nameof(LocalizationService.ChannelBodyCallAnswered),
+        MessagePlaceholders.Picture or MessagePlaceholders.StoredAnimatedPicture => nameof(LocalizationService.ChannelBodyImageNotFetched),
+        MessagePlaceholders.Video => nameof(LocalizationService.ChannelBodyVideoNotFetched),
+        MessagePlaceholders.Voice => nameof(LocalizationService.ChannelBodyVoiceNotFetched),
+        MessagePlaceholders.File => nameof(LocalizationService.ChannelBodyFileNotFetched),
+        MessagePlaceholders.Sticker => nameof(LocalizationService.ChannelBodySticker),
+        MessagePlaceholders.Link => nameof(LocalizationService.ChannelBodyLink),
+        MessagePlaceholders.Unsupported => nameof(LocalizationService.ChannelBodyUnsupported),
+        MessagePlaceholders.FriendRequest => nameof(LocalizationService.ChannelBodyFriendRequest),
         _ => null,
     };
 }
