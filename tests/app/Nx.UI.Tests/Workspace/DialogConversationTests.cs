@@ -102,9 +102,9 @@ public sealed class DialogConversationTests
             new ConversationMemberItem { MemberId = s_member, DisplayName = "Tùng", Role = RoomMemberRole.Member },
         ]));
         DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Anna" }]);
-        _ = session.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
+        _ = session.RoomBoard.LoadRoomBoardItemsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
             [new RoomBoardEntryItem { ItemId = s_item, RoomId = call.Arg<Guid>(), AuthorId = s_member, AuthorName = "A", Title = "t" }]));
-        _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
+        _ = session.RoomBoard.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
             .ReturnsForAnyArgs(Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((
                 OpStatus.Ok,
                 new RoomBoardEntryItem { ItemId = s_item, RoomId = s_groupA, AuthorId = s_member, AuthorName = "A", Title = "t" })));
@@ -197,8 +197,8 @@ public sealed class DialogConversationTests
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             await add.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).AddRoomMembersAsync(s_groupA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await session.DidNotReceive().AddRoomMembersAsync(s_groupB, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.RoomManagement.Received(1).AddRoomMembersAsync(s_groupA, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.RoomManagement.DidNotReceive().AddRoomMembersAsync(s_groupB, Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         });
 
     [Theory]
@@ -221,7 +221,7 @@ public sealed class DialogConversationTests
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             await vm.MessageComposer.QuickBoardDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).UpsertRoomBoardItemAsync(
+            _ = await session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
                 Guid.Empty, s_groupA, reminder ? RoomBoardItemKind.Reminder : RoomBoardItemKind.Note, "Nhắc", string.Empty,
                 Arg.Any<DateTimeOffset?>(), true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             await AssertSentOnceToAsync(session, s_groupA).ConfigureAwait(true);
@@ -388,8 +388,8 @@ public sealed class DialogConversationTests
             await row.PromoteAdminCommand.ExecuteAsync(null).ConfigureAwait(true);
             await row.RemoveFromRoomCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).SetRoomMemberRoleAsync(s_groupA, s_member, RoomMemberRole.Moderator, Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            _ = await session.Received(1).RemoveRoomMemberAsync(s_groupA, s_member, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.RoomManagement.Received(1).SetRoomMemberRoleAsync(s_groupA, s_member, RoomMemberRole.Moderator, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.RoomManagement.Received(1).RemoveRoomMemberAsync(s_groupA, s_member, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         });
 
     [Fact]
@@ -421,7 +421,7 @@ public sealed class DialogConversationTests
 
             RoomMemberEntryViewModel row = Assert.Single(vm.Room.RoomMembers.Entries, e => e.MemberId == onlyInNext);
             await row.RemoveFromRoomCommand.ExecuteAsync(null).ConfigureAwait(true);
-            _ = await session.Received(1).RemoveRoomMemberAsync(s_groupB, onlyInNext, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.RoomManagement.Received(1).RemoveRoomMemberAsync(s_groupB, onlyInNext, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         });
 
     [Fact]
@@ -447,7 +447,7 @@ public sealed class DialogConversationTests
         => RunAsync(s_groupA, async (vm, session) =>
         {
             TaskCompletionSource<IReadOnlyList<RoomBoardEntryItem>> late = new();
-            _ = session.LoadRoomBoardItemsAsync(s_groupA, Arg.Any<CancellationToken>()).Returns(late.Task);
+            _ = session.RoomBoard.LoadRoomBoardItemsAsync(s_groupA, Arg.Any<CancellationToken>()).Returns(late.Task);
             Task reloading = vm.Room.Board.ReloadAsync(s_groupA);
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             RoomBoardEntryViewModel shown = Assert.Single(vm.Room.Board.Items);
@@ -483,7 +483,7 @@ public sealed class DialogConversationTests
             Assert.Equal(string.Empty, vm.Room.Board.NewItemTitle);
             await vm.Room.Board.CreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.DidNotReceiveWithAnyArgs().UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ConfigureAwait(true);
+            _ = await session.RoomBoard.DidNotReceiveWithAnyArgs().UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ConfigureAwait(true);
         });
 
     [Fact]
@@ -495,6 +495,6 @@ public sealed class DialogConversationTests
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
             await row.DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).DeleteRoomBoardItemAsync(s_groupA, s_item, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.RoomBoard.Received(1).DeleteRoomBoardItemAsync(s_groupA, s_item, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         });
 }

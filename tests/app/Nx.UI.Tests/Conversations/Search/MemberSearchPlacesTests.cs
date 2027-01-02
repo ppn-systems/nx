@@ -114,7 +114,7 @@ public sealed class MemberSearchPlacesTests
                         static () => [new ConversationMemberItem { MemberId = PagedDirectory.Id(2), DisplayName = "Người 002" }],
                         static _ => Task.CompletedTask,
                         _time);
-                    _ = this.Session.AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.RoomManagement.AddRoomMembersAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(call =>
                         {
                             this.Used.AddRange(call.Arg<IReadOnlyList<Guid>>());

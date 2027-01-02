@@ -62,7 +62,7 @@ public sealed class QuickBoardDialogViewModelTests
             }
 
             this.Vm = new QuickBoardDialogViewModel(
-                this.Session,
+                this.Session.RoomBoard,
                 this.Loc,
                 this.Time,
                 this.Context,
@@ -82,7 +82,7 @@ public sealed class QuickBoardDialogViewModelTests
         }
 
         public void ReplyUpsert(OpStatus status)
-            => _ = this.Session.UpsertRoomBoardItemAsync(
+            => _ = this.Session.RoomBoard.UpsertRoomBoardItemAsync(
                     Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<RoomBoardItemKind>(), Arg.Any<string>(), Arg.Any<string>(),
                     Arg.Any<DateTimeOffset?>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((
@@ -169,7 +169,7 @@ public sealed class QuickBoardDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs()
+        _ = await h.Session.RoomBoard.DidNotReceiveWithAnyArgs()
             .UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default, default).ConfigureAwait(true);
         Assert.Empty(h.Log);
     }
@@ -184,7 +184,7 @@ public sealed class QuickBoardDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs()
+        _ = await h.Session.RoomBoard.DidNotReceiveWithAnyArgs()
             .UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default, default).ConfigureAwait(true);
     }
 
@@ -201,7 +201,7 @@ public sealed class QuickBoardDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
+        _ = await h.Session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
             Guid.Empty, s_roomId, RoomBoardItemKind.Reminder, "Call", "Lan", s_now.AddHours(1), isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -216,7 +216,7 @@ public sealed class QuickBoardDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).UpsertRoomBoardItemAsync(
+        _ = await h.Session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
             Guid.Empty, s_roomId, RoomBoardItemKind.Note, "Idea", string.Empty, null, isPinned: true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -252,7 +252,7 @@ public sealed class QuickBoardDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs()
+        _ = await h.Session.RoomBoard.DidNotReceiveWithAnyArgs()
             .UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default, default).ConfigureAwait(true);
         Assert.True(h.Vm.IsOpen);
         Assert.True(h.Vm.Notice.HasText);

@@ -15,6 +15,7 @@ using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
 
@@ -22,6 +23,8 @@ namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {
+    private FakeRoomBoard? _roomBoardCalls;
+    private FakeRoomManagement? _roomManagementCalls;
     private FakeProfile? _profileCalls;
     private readonly Dictionary<Guid, MemberProfileModel> _profiles = [];
     private readonly Dictionary<Guid, byte[]> _objectBytes = [];
@@ -118,139 +121,189 @@ public sealed partial class FakeWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> AddRoomMembersAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> memberIds,
-        CancellationToken ct = default)
+    public IRoomManagementWorkspaceSession RoomManagement => _roomManagementCalls ??= new FakeRoomManagement(this);
+
+    private sealed class FakeRoomManagement(FakeWorkspaceSession session) : IRoomManagementWorkspaceSession
     {
-        ArgumentNullException.ThrowIfNull(memberIds);
-        _ = ct;
-
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        /// <inheritdoc />
+        public Task<OpStatus> AddRoomMembersAsync(
+            Guid roomId,
+            IReadOnlyList<Guid> memberIds,
+            CancellationToken ct = default)
         {
-            return Task.FromResult(OpStatus.NotFound);
-        }
+            ArgumentNullException.ThrowIfNull(memberIds);
+            _ = ct;
 
-        List<ConversationMemberItem> list = _members.TryGetValue(roomId, out List<ConversationMemberItem>? existing)
-            ? existing
-            : [];
-        _members[roomId] = list;
-
-        IReadOnlyList<ConversationMemberItem> directory = this.GetDirectorySnapshot();
-        int addedCount = 0;
-        for (int i = 0; i < memberIds.Count; i++)
-        {
-            Guid targetId = memberIds[i];
-            if (list.Exists(m => m.MemberId == targetId))
+            if (!session._rooms.TryGetValue(roomId, out ConversationRoomItem? room))
             {
-                continue;
+                return Task.FromResult(OpStatus.NotFound);
             }
 
-            ConversationMemberItem? dirEntry = null;
-            for (int j = 0; j < directory.Count; j++)
+            List<ConversationMemberItem> list = session._members.TryGetValue(roomId, out List<ConversationMemberItem>? existing)
+                ? existing
+                : [];
+            session._members[roomId] = list;
+
+            IReadOnlyList<ConversationMemberItem> directory = session.GetDirectorySnapshot();
+            int addedCount = 0;
+            for (int i = 0; i < memberIds.Count; i++)
             {
-                if (directory[j].MemberId == targetId)
+                Guid targetId = memberIds[i];
+                if (list.Exists(m => m.MemberId == targetId))
                 {
-                    dirEntry = directory[j];
-                    break;
+                    continue;
+                }
+
+                ConversationMemberItem? dirEntry = null;
+                for (int j = 0; j < directory.Count; j++)
+                {
+                    if (directory[j].MemberId == targetId)
+                    {
+                        dirEntry = directory[j];
+                        break;
+                    }
+                }
+
+                if (dirEntry is not null)
+                {
+                    list.Add(dirEntry with { Role = RoomMemberRole.Member });
+                    addedCount++;
                 }
             }
 
-            if (dirEntry is not null)
+            if (addedCount > 0)
             {
-                list.Add(dirEntry with { Role = RoomMemberRole.Member });
-                addedCount++;
+                session._rooms[roomId] = room with { MemberCount = list.Count };
             }
+
+            return Task.FromResult(OpStatus.Ok);
         }
 
-        if (addedCount > 0)
+        /// <inheritdoc />
+        public Task<OpStatus> RemoveRoomMemberAsync(
+            Guid roomId,
+            Guid targetMemberId,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<OpStatus> SetRoomMemberRoleAsync(
+            Guid roomId,
+            Guid targetMemberId,
+            RoomMemberRole role,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        /// <inheritdoc />
+        public Task<OpStatus> UpdateRoomProfileAsync(
+            Guid roomId,
+            string name,
+            string topic,
+            Guid avatarObjectId,
+            CancellationToken ct = default)
         {
-            _rooms[roomId] = room with { MemberCount = list.Count };
+            _ = ct;
+            if (!session._rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            string trimmedName = (name ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmedName))
+            {
+                return Task.FromResult(OpStatus.Invalid);
+            }
+
+            Guid effectiveAvatar = avatarObjectId != Guid.Empty ? avatarObjectId : room.AvatarObjectId;
+            session._rooms[roomId] = room with
+            {
+                Title = trimmedName,
+                Topic = (topic ?? string.Empty).Trim(),
+                AvatarObjectId = effectiveAvatar,
+                AvatarBytes = effectiveAvatar != Guid.Empty && session._objectBytes.TryGetValue(effectiveAvatar, out byte[]? bytes)
+                    ? bytes
+                    : room.AvatarBytes,
+            };
+
+            return Task.FromResult(OpStatus.Ok);
         }
 
-        return Task.FromResult(OpStatus.Ok);
-    }
+        /// <inheritdoc />
+        public Task<(OpStatus Status, Guid ObjectId)> UploadRoomAvatarAsync(
+            Guid roomId,
+            PickedMediaFile file,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
 
-    /// <inheritdoc />
-    public Task<OpStatus> RemoveRoomMemberAsync(
-        Guid roomId,
-        Guid targetMemberId,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomMemberRoleAsync(
-        Guid roomId,
-        Guid targetMemberId,
-        RoomMemberRole role,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> UpdateRoomProfileAsync(
-        Guid roomId,
-        string name,
-        string topic,
-        Guid avatarObjectId,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+        /// <inheritdoc />
+        public Task<OpStatus> UpdateRoomManagementAsync(
+            Guid roomId,
+            RoomMemberPermissions memberPermissions,
+            bool highlightAdminMessages,
+            bool allowNewMemberHistory,
+            int disappearingSeconds,
+            CancellationToken ct = default)
         {
-            return Task.FromResult(OpStatus.NotFound);
+            _ = ct;
+            if (!session._rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            session._rooms[roomId] = room with
+            {
+                MemberPermissions = memberPermissions,
+                HighlightAdminMessages = highlightAdminMessages,
+                AllowNewMemberHistory = allowNewMemberHistory,
+                DisappearingSeconds = disappearingSeconds,
+            };
+
+            return Task.FromResult(OpStatus.Ok);
         }
 
-        string trimmedName = (name ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmedName))
+        /// <inheritdoc />
+        public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
         {
-            return Task.FromResult(OpStatus.Invalid);
+            _ = ct;
+            if (!session._rooms.TryGetValue(roomId, out ConversationRoomItem? room))
+            {
+                return Task.FromResult(OpStatus.NotFound);
+            }
+
+            session._rooms[roomId] = room with { IsSharingBlocked = isBlocked };
+            return Task.FromResult(OpStatus.Ok);
         }
 
-        Guid effectiveAvatar = avatarObjectId != Guid.Empty ? avatarObjectId : room.AvatarObjectId;
-        _rooms[roomId] = room with
+        /// <inheritdoc />
+        public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
         {
-            Title = trimmedName,
-            Topic = (topic ?? string.Empty).Trim(),
-            AvatarObjectId = effectiveAvatar,
-            AvatarBytes = effectiveAvatar != Guid.Empty && _objectBytes.TryGetValue(effectiveAvatar, out byte[]? bytes)
-                ? bytes
-                : room.AvatarBytes,
-        };
-
-        return Task.FromResult(OpStatus.Ok);
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, Guid ObjectId)> UploadRoomAvatarAsync(
-        Guid roomId,
-        PickedMediaFile file,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> UpdateRoomManagementAsync(
-        Guid roomId,
-        RoomMemberPermissions memberPermissions,
-        bool highlightAdminMessages,
-        bool allowNewMemberHistory,
-        int disappearingSeconds,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            return Task.FromResult(OpStatus.NotFound);
+            _ = ct;
+            return Task.FromResult(session._rooms.Remove(roomId) ? OpStatus.Ok : OpStatus.NotFound);
         }
 
-        _rooms[roomId] = room with
+        /// <inheritdoc />
+        public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
+            Guid peerMemberId,
+            CancellationToken ct = default)
         {
-            MemberPermissions = memberPermissions,
-            HighlightAdminMessages = highlightAdminMessages,
-            AllowNewMemberHistory = allowNewMemberHistory,
-            DisappearingSeconds = disappearingSeconds,
-        };
+            _ = ct;
+            List<ConversationRoomItem> mutual = [];
+            foreach (ConversationRoomItem room in session._rooms.Values)
+            {
+                if (room.Kind == ConversationKind.Direct || room.Section != WorkspaceSection.InternalChat)
+                {
+                    continue;
+                }
 
-        return Task.FromResult(OpStatus.Ok);
+                if (session._members.TryGetValue(room.RoomId, out List<ConversationMemberItem>? list)
+                    && list.Exists(m => m.MemberId == peerMemberId))
+                {
+                    mutual.Add(room);
+                }
+            }
+
+            return Task.FromResult<IReadOnlyList<ConversationRoomItem>>(mutual);
+        }
     }
 
     /// <summary>Changes a room as another device or the admin portal would, and tells the workspace.</summary>
@@ -279,13 +332,6 @@ public sealed partial class FakeWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(_rooms.Remove(roomId) ? OpStatus.Ok : OpStatus.NotFound);
-    }
-
-    /// <inheritdoc />
     /// <remarks>Raised only by <see cref="ChangeRoomElsewhere"/>: the fake has a single local writer.</remarks>
     public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged;
 
@@ -300,19 +346,6 @@ public sealed partial class FakeWorkspaceSession
     /// <inheritdoc />
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
         => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        _rooms[roomId] = room with { IsSharingBlocked = isBlocked };
-        return Task.FromResult(OpStatus.Ok);
-    }
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomPreferenceAsync(
@@ -466,109 +499,91 @@ public sealed partial class FakeWorkspaceSession
         => throw new NotSupportedException();
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
-        Guid peerMemberId,
-        CancellationToken ct = default)
+    public IRoomBoardWorkspaceSession RoomBoard => _roomBoardCalls ??= new FakeRoomBoard(this);
+
+    private sealed class FakeRoomBoard(FakeWorkspaceSession session) : IRoomBoardWorkspaceSession
     {
-        _ = ct;
-        List<ConversationRoomItem> mutual = [];
-        foreach (ConversationRoomItem room in _rooms.Values)
+        /// <inheritdoc />
+        public Task<IReadOnlyList<RoomBoardEntryItem>> LoadRoomBoardItemsAsync(
+            Guid roomId,
+            CancellationToken ct = default)
         {
-            if (room.Kind == ConversationKind.Direct || room.Section != WorkspaceSection.InternalChat)
+            _ = ct;
+            session.EnsureManagementSeeded();
+            return Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
+                session._boardItems.TryGetValue(roomId, out List<RoomBoardEntryItem>? list) ? [.. list] : []);
+        }
+
+        /// <inheritdoc />
+        public Task<(OpStatus Status, RoomBoardEntryItem? Item)> UpsertRoomBoardItemAsync(
+            Guid itemId,
+            Guid roomId,
+            RoomBoardItemKind kind,
+            string title,
+            string content,
+            DateTimeOffset? dueAtUtc,
+            bool isPinned,
+            CancellationToken ct = default)
+        {
+            _ = ct;
+            session.EnsureManagementSeeded();
+
+            string trimmedTitle = (title ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmedTitle))
             {
-                continue;
+                return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.Invalid, null));
             }
 
-            if (_members.TryGetValue(room.RoomId, out List<ConversationMemberItem>? list)
-                && list.Exists(m => m.MemberId == peerMemberId))
+            if (!session._boardItems.TryGetValue(roomId, out List<RoomBoardEntryItem>? list))
             {
-                mutual.Add(room);
+                list = [];
+                session._boardItems[roomId] = list;
             }
+
+            RoomBoardEntryItem? stored = list.Find(x => x.ItemId == itemId);
+            if (itemId != Guid.Empty && stored is null)
+            {
+                return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.NotFound, null));
+            }
+
+            bool keepsTime = stored is { Kind: RoomBoardItemKind.Reminder } && stored.DueAtUtc == dueAtUtc;
+            if (kind == RoomBoardItemKind.Reminder && !keepsTime && !(dueAtUtc > session._time.GetUtcNow()))
+            {
+                return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.Invalid, null));
+            }
+
+            Guid effectiveId = stored?.ItemId ?? Guid.CreateVersion7();
+            RoomBoardEntryItem entry = new()
+            {
+                ItemId = effectiveId,
+                RoomId = roomId,
+                AuthorId = stored?.AuthorId ?? session._meId,
+                AuthorName = stored?.AuthorName ?? session.Account.DisplayName,
+                Kind = kind,
+                Title = trimmedTitle,
+                Content = (content ?? string.Empty).Trim(),
+                DueAtUtc = kind == RoomBoardItemKind.Reminder ? dueAtUtc : null,
+                IsPinned = isPinned,
+                UpdatedAtUtc = session._time.GetUtcNow(),
+            };
+
+            int idx = list.FindIndex(x => x.ItemId == effectiveId);
+            if (idx >= 0)
+            {
+                list[idx] = entry;
+            }
+            else
+            {
+                list.Insert(0, entry);
+            }
+
+            return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.Ok, entry));
         }
 
-        return Task.FromResult<IReadOnlyList<ConversationRoomItem>>(mutual);
+        /// <inheritdoc />
+        public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<RoomBoardEntryItem>> LoadRoomBoardItemsAsync(
-        Guid roomId,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        this.EnsureManagementSeeded();
-        return Task.FromResult<IReadOnlyList<RoomBoardEntryItem>>(
-            _boardItems.TryGetValue(roomId, out List<RoomBoardEntryItem>? list) ? [.. list] : []);
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, RoomBoardEntryItem? Item)> UpsertRoomBoardItemAsync(
-        Guid itemId,
-        Guid roomId,
-        RoomBoardItemKind kind,
-        string title,
-        string content,
-        DateTimeOffset? dueAtUtc,
-        bool isPinned,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        this.EnsureManagementSeeded();
-
-        string trimmedTitle = (title ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmedTitle))
-        {
-            return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.Invalid, null));
-        }
-
-        if (!_boardItems.TryGetValue(roomId, out List<RoomBoardEntryItem>? list))
-        {
-            list = [];
-            _boardItems[roomId] = list;
-        }
-
-        RoomBoardEntryItem? stored = list.Find(x => x.ItemId == itemId);
-        if (itemId != Guid.Empty && stored is null)
-        {
-            return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.NotFound, null));
-        }
-
-        bool keepsTime = stored is { Kind: RoomBoardItemKind.Reminder } && stored.DueAtUtc == dueAtUtc;
-        if (kind == RoomBoardItemKind.Reminder && !keepsTime && !(dueAtUtc > _time.GetUtcNow()))
-        {
-            return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.Invalid, null));
-        }
-
-        Guid effectiveId = stored?.ItemId ?? Guid.CreateVersion7();
-        RoomBoardEntryItem entry = new()
-        {
-            ItemId = effectiveId,
-            RoomId = roomId,
-            AuthorId = stored?.AuthorId ?? _meId,
-            AuthorName = stored?.AuthorName ?? this.Account.DisplayName,
-            Kind = kind,
-            Title = trimmedTitle,
-            Content = (content ?? string.Empty).Trim(),
-            DueAtUtc = kind == RoomBoardItemKind.Reminder ? dueAtUtc : null,
-            IsPinned = isPinned,
-            UpdatedAtUtc = _time.GetUtcNow(),
-        };
-
-        int idx = list.FindIndex(x => x.ItemId == effectiveId);
-        if (idx >= 0)
-        {
-            list[idx] = entry;
-        }
-        else
-        {
-            list.Insert(0, entry);
-        }
-
-        return Task.FromResult<(OpStatus, RoomBoardEntryItem?)>((OpStatus.Ok, entry));
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
-        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<ChatMessageItem> RepeatAttachmentMessageAsync(

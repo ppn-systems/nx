@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
@@ -16,63 +15,8 @@ namespace Nx.Shell.Services.Session;
 public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
-    public Task<OpStatus> AddRoomMembersAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> memberIds,
-        CancellationToken ct = default)
-        => _roomManagement.AddRoomMembersAsync(roomId, memberIds, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> RemoveRoomMemberAsync(Guid roomId, Guid targetMemberId, CancellationToken ct = default)
-        => _roomManagement.RemoveRoomMemberAsync(roomId, targetMemberId, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomMemberRoleAsync(
-        Guid roomId,
-        Guid targetMemberId,
-        RoomMemberRole role,
-        CancellationToken ct = default)
-        => _roomManagement.SetRoomMemberRoleAsync(roomId, targetMemberId, role, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> UpdateRoomProfileAsync(
-        Guid roomId,
-        string name,
-        string topic,
-        Guid avatarObjectId,
-        CancellationToken ct = default)
-        => _roomManagement.UpdateRoomProfileAsync(roomId, name, topic, avatarObjectId, ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, Guid ObjectId)> UploadRoomAvatarAsync(
-        Guid roomId,
-        PickedMediaFile file,
-        CancellationToken ct = default)
-        => _roomManagement.UploadRoomAvatarAsync(roomId, file, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> UpdateRoomManagementAsync(
-        Guid roomId,
-        RoomMemberPermissions memberPermissions,
-        bool highlightAdminMessages,
-        bool allowNewMemberHistory,
-        int disappearingSeconds,
-        CancellationToken ct = default)
-        => _roomManagement.UpdateRoomManagementAsync(
-            roomId,
-            memberPermissions,
-            highlightAdminMessages,
-            allowNewMemberHistory,
-            disappearingSeconds,
-            ct);
-
-    /// <inheritdoc />
     public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
         => _roomList.RunOwnRemovalAsync(roomId, () => _roomManagement.LeaveRoomAsync(roomId, ct));
-
-    /// <inheritdoc />
-    public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
-        => _roomList.RunOwnRemovalAsync(roomId, () => _roomManagement.DeleteRoomAsync(roomId, ct));
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomPreferenceAsync(
@@ -88,10 +32,6 @@ public sealed partial class SocketWorkspaceSession
     /// <inheritdoc />
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
         => _roomManagement.SetRoomNotifyLevelAsync(roomId, level, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomSharingBlockedAsync(Guid roomId, bool isBlocked, CancellationToken ct = default)
-        => _roomManagement.SetRoomSharingBlockedAsync(roomId, isBlocked, ct);
 
     /// <inheritdoc />
     public async Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
@@ -138,32 +78,6 @@ public sealed partial class SocketWorkspaceSession
         _roomSync.NoteHistory(roomId, page.Messages);
         return page with { Messages = await this.NamedAsync(Task.FromResult(page.Messages), ct).ConfigureAwait(false) };
     }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default)
-        => _roomManagement.LoadMutualGroupsAsync(peerMemberId, ct);
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<RoomBoardEntryItem>> LoadRoomBoardItemsAsync(
-        Guid roomId,
-        CancellationToken ct = default)
-        => _roomManagement.LoadRoomBoardItemsAsync(roomId, ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, RoomBoardEntryItem? Item)> UpsertRoomBoardItemAsync(
-        Guid itemId,
-        Guid roomId,
-        RoomBoardItemKind kind,
-        string title,
-        string content,
-        DateTimeOffset? dueAtUtc,
-        bool isPinned,
-        CancellationToken ct = default)
-        => _roomManagement.UpsertRoomBoardItemAsync(itemId, roomId, kind, title, content, dueAtUtc, isPinned, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> DeleteRoomBoardItemAsync(Guid roomId, Guid itemId, CancellationToken ct = default)
-        => _roomManagement.DeleteRoomBoardItemAsync(roomId, itemId, ct);
 
     /// <inheritdoc />
     public Task<ChatMessageItem> SendAttachmentMessageAsync(

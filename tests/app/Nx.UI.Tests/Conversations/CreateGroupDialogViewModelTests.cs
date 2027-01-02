@@ -60,9 +60,9 @@ public sealed class CreateGroupDialogViewModelTests
                 ], s_self);
             _ = this.Session.CreateChannelAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<IReadOnlyList<Guid>?>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromResult<ConversationRoomItem?>(NewCreated()));
-            _ = this.Session.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
+            _ = this.Session.RoomManagement.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
                 .Returns((OpStatus.Ok, s_avatar));
-            _ = this.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = this.Session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(OpStatus.Ok);
             this.Vm = new CreateGroupDialogViewModel(
                 this.Session,
@@ -278,8 +278,8 @@ public sealed class CreateGroupDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UploadRoomAvatarAsync(s_created, file, Arg.Any<CancellationToken>());
-        _ = await h.Session.Received(1).UpdateRoomProfileAsync(s_created, "Team", "t", s_avatar, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UploadRoomAvatarAsync(s_created, file, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomProfileAsync(s_created, "Team", "t", s_avatar, Arg.Any<CancellationToken>());
         ConversationRoomItem inserted = Assert.Single(h.Inserted);
         Assert.Equal(s_avatar, inserted.AvatarObjectId);
         Assert.Same(file.Data, inserted.AvatarBytes);
@@ -289,7 +289,7 @@ public sealed class CreateGroupDialogViewModelTests
     public async Task Confirm_AvatarUploadFails_SkipsProfileUpdate()
     {
         Harness h = new() { Picked = NewFile() };
-        _ = h.Session.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomManagement.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
             .Returns((OpStatus.Forbidden, Guid.Empty));
         await h.OpenAsync();
         await h.Vm.PickAvatarCommand.ExecuteAsync(null);
@@ -297,7 +297,7 @@ public sealed class CreateGroupDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        _ = await h.Session.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
         Assert.Equal(Guid.Empty, Assert.Single(h.Inserted).AvatarObjectId);
     }
 
@@ -325,7 +325,7 @@ public sealed class CreateGroupDialogViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        _ = await h.Session.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.DidNotReceive().UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

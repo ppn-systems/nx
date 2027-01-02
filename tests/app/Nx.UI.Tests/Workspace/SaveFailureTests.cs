@@ -68,13 +68,13 @@ public sealed class SaveFailureTests
     private static IWorkspaceSession FailingSession(bool timesOut)
     {
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = session.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = session.RoomManagement.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
-        _ = session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
+        _ = session.RoomManagement.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
         _ = session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
         _ = session.SetRoomNotifyLevelAsync(Arg.Any<Guid>(), Arg.Any<NotifyLevel>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
-        _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
         return session;
     }
@@ -105,7 +105,7 @@ public sealed class SaveFailureTests
         IWorkspaceSession session = FailingSession(timesOut);
         List<ConversationRoomItem> applied = [];
         FakeActiveRoomContext room = NewContext();
-        RoomManagementViewModel vm = new(session, room, room.Find, static () => true, applied.Add, new LocalizationService());
+        RoomManagementViewModel vm = new(session.RoomManagement, room, room.Find, static () => true, applied.Add, new LocalizationService());
         vm.Load(NewRoom());
 
         vm.AllowPinMessages = true;
@@ -115,7 +115,7 @@ public sealed class SaveFailureTests
         Assert.True(vm.AllowSendMessages);
         Assert.True(vm.SaveFailed);
         Assert.Empty(applied);
-        _ = session.ReceivedWithAnyArgs(1).UpdateRoomManagementAsync(default, default, default, default, default, default);
+        _ = session.RoomManagement.ReceivedWithAnyArgs(1).UpdateRoomManagementAsync(default, default, default, default, default, default);
     }
 
     [SingleThreadFact]
@@ -125,7 +125,7 @@ public sealed class SaveFailureTests
         TaskCompletionSource<OpStatus> first = new();
         TaskCompletionSource<OpStatus> second = new();
         TaskCompletionSource secondSent = new();
-        _ = session.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+        _ = session.RoomManagement.UpdateRoomManagementAsync(Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(
                 _ => first.Task,
                 _ =>
@@ -136,7 +136,7 @@ public sealed class SaveFailureTests
         // Continues the test after the save loop has ended, so that the switches are read as they stay.
         TaskCompletionSource<ConversationRoomItem> applied = new(TaskCreationOptions.RunContinuationsAsynchronously);
         FakeActiveRoomContext room = NewContext();
-        RoomManagementViewModel vm = new(session, room, room.Find, static () => true, updated =>
+        RoomManagementViewModel vm = new(session.RoomManagement, room, room.Find, static () => true, updated =>
         {
             // As the host does: the saved room is what Find returns from now on.
             room.ActiveRoom = updated;
@@ -167,7 +167,7 @@ public sealed class SaveFailureTests
     public async Task BlockSharing_ThatIsNotSaved_ShowsOffAgain(bool timesOut)
     {
         List<ConversationRoomItem> applied = [];
-        RoomSharingBlockedViewModel vm = new(FailingSession(timesOut), new LocalizationService(), NewContext(), static () => true, static () => false, applied.Add);
+        RoomSharingBlockedViewModel vm = new(FailingSession(timesOut).RoomManagement, new LocalizationService(), NewContext(), static () => true, static () => false, applied.Add);
         List<bool> shown = [];
         vm.PropertyChanged += (_, e) =>
         {
@@ -267,7 +267,7 @@ public sealed class SaveFailureTests
     {
         int applied = 0;
         EditRoomProfileDialogViewModel vm = new(
-            FailingSession(timesOut),
+            FailingSession(timesOut).RoomManagement,
             new LocalizationService(),
             NewContext().Find,
             static _ => Task.FromResult<PickedMediaFile?>(null),
@@ -308,9 +308,9 @@ public sealed class SaveFailureTests
         try
         {
             IWorkspaceSession session = TestSessions.Substitute();
-            _ = session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            _ = session.RoomManagement.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
                 .Returns(_ => Task.FromException<OpStatus>(new InvalidOperationException(Marker)));
-            RoomSharingBlockedViewModel vm = new(session, new LocalizationService(), NewContext(), static () => true, static () => false, static _ => { });
+            RoomSharingBlockedViewModel vm = new(session.RoomManagement, new LocalizationService(), NewContext(), static () => true, static () => false, static _ => { });
 
             await vm.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
             Assert.True(vm.SaveFailed);
@@ -329,9 +329,9 @@ public sealed class SaveFailureTests
     public async Task AFatalFailure_IsNotSwallowed()
     {
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = session.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+        _ = session.RoomManagement.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<OpStatus>(new InsufficientMemoryException()));
-        RoomSharingBlockedViewModel vm = new(session, new LocalizationService(), NewContext(), static () => true, static () => false, static _ => { });
+        RoomSharingBlockedViewModel vm = new(session.RoomManagement, new LocalizationService(), NewContext(), static () => true, static () => false, static _ => { });
 
         _ = await Assert.ThrowsAsync<InsufficientMemoryException>(() => vm.ToggleCommand.ExecuteAsync(null)).ConfigureAwait(true);
 
@@ -388,11 +388,11 @@ public sealed class SaveFailureTests
     public async Task NewGroup_WhosePictureFails_IsOpenedOnceAndSaysSo(bool timesOut, bool failsAtProfile)
     {
         GroupHarness h = new();
-        _ = h.Session.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomManagement.UploadRoomAvatarAsync(Arg.Any<Guid>(), Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>())
             .Returns(_ => !failsAtProfile && timesOut
                 ? Task.FromException<(OpStatus, Guid)>(new TimeoutException())
                 : Task.FromResult(failsAtProfile ? (OpStatus.Ok, Guid.CreateVersion7()) : (OpStatus.Forbidden, Guid.Empty)));
-        _ = h.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+        _ = h.Session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
         await h.FillAsync().ConfigureAwait(true);
 
@@ -504,12 +504,12 @@ public sealed class SaveFailureTests
             TaskCompletionSource<OpStatus> second = new();
             if (dialog == LateFailureBannerHeadlessTests.Dialog.GroupProfile)
             {
-                _ = session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                _ = session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                     .Returns(first.Task, second.Task);
             }
             else
             {
-                _ = session.UpdateRoomManagementAsync(default, default, default, default, default, default)
+                _ = session.RoomManagement.UpdateRoomManagementAsync(default, default, default, default, default, default)
                     .ReturnsForAnyArgs(first.Task, second.Task);
             }
 

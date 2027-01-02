@@ -30,6 +30,7 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly TimeProvider _time;
     private readonly ILocalWorkspaceStore _store;
     private readonly Action<Guid, long> _keepCleared;
+    private readonly Func<Guid, Func<Task<OpStatus>>, Task<OpStatus>> _runOwnRemoval;
 
     public RoomManagementSessionService(
         IRoomSocketClient rooms,
@@ -37,13 +38,16 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         LocalizationService localization,
         TimeProvider time,
         ILocalWorkspaceStore store,
-        Action<Guid, long> keepCleared)
+        Action<Guid, long> keepCleared,
+        Func<Guid, Func<Task<OpStatus>>, Task<OpStatus>> runOwnRemoval)
     {
         ArgumentNullException.ThrowIfNull(rooms);
         ArgumentNullException.ThrowIfNull(objectTransfer);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(keepCleared);
+        ArgumentNullException.ThrowIfNull(runOwnRemoval);
+        _runOwnRemoval = runOwnRemoval;
         _keepCleared = keepCleared;
         _rooms = rooms;
         _objectTransfer = objectTransfer;
@@ -104,8 +108,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
         => RefusableAsync(() => _rooms.LeaveRoomAsync(roomId, ct));
 
+    // Run as this device's own removal, so that the push it causes is not taken for somebody else's.
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
-        => RefusableAsync(() => _rooms.DeleteRoomAsync(roomId, ct));
+        => _runOwnRemoval(roomId, () => RefusableAsync(() => _rooms.DeleteRoomAsync(roomId, ct)));
 
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
         => _rooms.SetRoomNotifyLevelAsync(roomId, level, ct);

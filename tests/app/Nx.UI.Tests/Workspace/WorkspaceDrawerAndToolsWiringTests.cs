@@ -47,7 +47,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
         PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
         IWorkspaceSession session = scene.Session;
         bool takeTheRightWhileStoring = false;
-        _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
+        _ = session.RoomBoard.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
             .ReturnsForAnyArgs(_ =>
             {
                 if (takeTheRightWhileStoring)
@@ -80,7 +80,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
             vm.MessageComposer.QuickBoardDialog.Title = "Nhắc";
             await vm.MessageComposer.QuickBoardDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.Received(1).UpsertRoomBoardItemAsync(
+            _ = await session.RoomBoard.Received(1).UpsertRoomBoardItemAsync(
                 Guid.Empty, PostingRestrictionScene.RoomId, RoomBoardItemKind.Note, "Nhắc", string.Empty, null, true, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             object?[] announced = Assert.Single(
                 session.ReceivedCalls(),
@@ -91,11 +91,12 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
 
             takeTheRightWhileStoring = true;
             session.ClearReceivedCalls();
+            session.RoomBoard.ClearReceivedCalls();
             vm.MessageComposer.QuickBoardDialog.OpenNoteCommand.Execute(null);
             vm.MessageComposer.QuickBoardDialog.Title = "Ghi chú";
             await vm.MessageComposer.QuickBoardDialog.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-            _ = await session.ReceivedWithAnyArgs(1).UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ConfigureAwait(true);
+            _ = await session.RoomBoard.ReceivedWithAnyArgs(1).UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ConfigureAwait(true);
             _ = await session.DidNotReceiveWithAnyArgs().SendMessageAsync(default, default, default!, default, default, default!, default, default!).ConfigureAwait(true);
         }
     }

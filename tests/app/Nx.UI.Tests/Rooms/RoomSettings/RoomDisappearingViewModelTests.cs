@@ -41,7 +41,7 @@ public sealed class RoomDisappearingViewModelTests
                 Title = "Team",
                 DisappearingSeconds = current,
             };
-            _ = this.Session.UpdateRoomManagementAsync(
+            _ = this.Session.RoomManagement.UpdateRoomManagementAsync(
                     Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
                 .Returns(status);
             this.Actions = new RoomActionsViewModel(
@@ -97,7 +97,7 @@ public sealed class RoomDisappearingViewModelTests
         h.Vm.CloseCommand.Execute(null);
 
         Assert.False(h.Vm.IsOpen);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomManagement.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class RoomDisappearingViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).UpdateRoomManagementAsync(
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomManagementAsync(
             s_roomId, Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), 86400, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(86400, Assert.Single(h.Applied).DisappearingSeconds);
         Assert.Equal(86400, h.Actions.DisappearingSeconds);
@@ -128,7 +128,7 @@ public sealed class RoomDisappearingViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.RoomManagement.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default).ConfigureAwait(true);
         Assert.Empty(h.Applied);
         Assert.False(h.Vm.IsOpen);
     }
@@ -192,7 +192,7 @@ public sealed class RoomDisappearingViewModelTests
 
         await h.Vm.ConfirmCommand.ExecuteAsync(null);
 
-        _ = await h.Session.Received(1).UpdateRoomManagementAsync(s_roomId, opened.MemberPermissions, opened.HighlightAdminMessages, opened.AllowNewMemberHistory, 86400, Arg.Any<CancellationToken>());
+        _ = await h.Session.RoomManagement.Received(1).UpdateRoomManagementAsync(s_roomId, opened.MemberPermissions, opened.HighlightAdminMessages, opened.AllowNewMemberHistory, 86400, Arg.Any<CancellationToken>());
         ConversationRoomItem applied = Assert.Single(h.Applied);
         Assert.Equal(s_roomId, applied.RoomId);
         Assert.Equal(86400, applied.DisappearingSeconds);
@@ -210,7 +210,7 @@ public sealed class RoomDisappearingViewModelTests
 
         Assert.True(h.Vm.IsOpen);
         Assert.True(h.Vm.SaveFailed);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default);
+        _ = await h.Session.RoomManagement.DidNotReceiveWithAnyArgs().UpdateRoomManagementAsync(default, default, default, default, default, default);
     }
 
     [Fact]
@@ -218,7 +218,7 @@ public sealed class RoomDisappearingViewModelTests
     {
         Harness h = new(current: 604800);
         TaskCompletionSource<OpStatus> answer = new();
-        _ = h.Session.UpdateRoomManagementAsync(
+        _ = h.Session.RoomManagement.UpdateRoomManagementAsync(
                 Arg.Any<Guid>(), Arg.Any<RoomMemberPermissions>(), Arg.Any<bool>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
             .Returns(answer.Task);
         h.Vm.OpenCommand.Execute(null);

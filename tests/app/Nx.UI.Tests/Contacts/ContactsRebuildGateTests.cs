@@ -96,7 +96,7 @@ public sealed class ContactsRebuildGateTests
     public Task ChannelRenamedOrMemberCountChanged_RebuildsContacts()
         => RunAsync(async (h, counter) =>
         {
-            _ = h.Session.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            _ = h.Session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(OpStatus.Ok));
             Guid active = h.Vm.Room.ActiveRoomId;
             Assert.Contains(h.Vm.Contacts.Groups.JoinedGroups, g => g.RoomId == active);

@@ -61,25 +61,29 @@ public sealed class SocketWorkspaceRoomPreferencesPushTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task LeftPush_RaisesRoomRemoved_AndSaysWhetherThisDeviceAsked(bool leftHere)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task LeftPush_RaisesRoomRemoved_AndSaysWhetherThisDeviceAsked(bool askedHere, bool dissolved)
     {
         SignalingTimeProvider time = new(s_now);
         ISocketSession socket = CreateSocket(out Action<ChatRoomListPush> push);
         _ = socket.Rooms.LeaveRoomAsync(s_room, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = socket.Rooms.DeleteRoomAsync(s_room, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         await using SocketWorkspaceSession session = CreateSession(socket, time);
         List<(Guid, bool)> removed = [];
         session.RoomRemoved += (id, own) => removed.Add((id, own));
 
-        if (leftHere)
+        if (askedHere)
         {
-            _ = await session.LeaveRoomAsync(s_room).ConfigureAwait(true);
+            _ = dissolved
+                ? await session.RoomManagement.DeleteRoomAsync(s_room).ConfigureAwait(true)
+                : await session.LeaveRoomAsync(s_room).ConfigureAwait(true);
         }
 
         push(new ChatRoomListPush(s_room, RoomListChangeKind.Left, 0, 0));
 
-        Assert.Equal((s_room, leftHere), Assert.Single(removed));
+        Assert.Equal((s_room, askedHere), Assert.Single(removed));
     }
 
     private static SocketWorkspaceSession CreateSession(ISocketSession socket, TimeProvider time)

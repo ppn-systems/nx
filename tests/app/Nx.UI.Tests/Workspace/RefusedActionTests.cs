@@ -248,10 +248,10 @@ public sealed class RefusedActionTests
     {
         TaskCompletionSource<OpStatus> answer = new();
         IWorkspaceSession session = TestSessions.Substitute();
-        _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ReturnsForAnyArgs(
+        _ = session.RoomBoard.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ReturnsForAnyArgs(
             async _ => (await answer.Task.ConfigureAwait(true), (RoomBoardEntryItem?)new RoomBoardEntryItem { ItemId = s_item, RoomId = s_roomId, AuthorId = s_self, Title = "Draft", Content = string.Empty, AuthorName = "Me" }));
         FakeActiveRoomContext context = new() { ActiveRoomId = s_roomId, ActiveRoom = Room() };
-        RoomBoardViewModel vm = new(session, new LocalizationService(), new FakeTimeProvider(), context) { NewItemTitle = "Draft" };
+        RoomBoardViewModel vm = new(session.RoomBoard, new LocalizationService(), new FakeTimeProvider(), context) { NewItemTitle = "Draft" };
         Task create = vm.CreateCommand.ExecuteAsync(null);
 
         context.ActiveRoomId = Guid.CreateVersion7();
@@ -424,7 +424,7 @@ public sealed class RefusedActionTests
         {
             _ = session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(_ => answer);
             _ = session.LeaveRoomAsync(default).ReturnsForAnyArgs(_ => answer);
-            _ = session.DeleteRoomAsync(default).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomManagement.DeleteRoomAsync(default).ReturnsForAnyArgs(_ => answer);
             // Only an owner is offered "dissolve".
             context.ActiveRoom = context.ActiveRoom! with { MyRole = RoomMemberRole.Owner };
             int changes = 0;
@@ -460,8 +460,8 @@ public sealed class RefusedActionTests
 
         private static Scene Member(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc, FakeActiveRoomContext context)
         {
-            _ = session.SetRoomMemberRoleAsync(default, default, default).ReturnsForAnyArgs(_ => answer);
-            _ = session.RemoveRoomMemberAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomManagement.SetRoomMemberRoleAsync(default, default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomManagement.RemoveRoomMemberAsync(default, default).ReturnsForAnyArgs(_ => answer);
             RoomMembersViewModel vm = new(
                 session,
                 loc,
@@ -485,7 +485,7 @@ public sealed class RefusedActionTests
         private static async Task<Scene> AddMembersAsync(IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
             DirectoryStub.Answers(session, [new ConversationMemberItem { MemberId = s_other, DisplayName = "Anna" }]);
-            _ = session.AddRoomMembersAsync(default, default!).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomManagement.AddRoomMembersAsync(default, default!).ReturnsForAnyArgs(_ => answer);
             int added = 0;
             AddRoomMembersDialogViewModel vm = new(
                 session,
@@ -518,12 +518,12 @@ public sealed class RefusedActionTests
 
         private static async Task<Scene> BoardAsync(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc, FakeActiveRoomContext context)
         {
-            _ = session.LoadRoomBoardItemsAsync(default).ReturnsForAnyArgs(
+            _ = session.RoomBoard.LoadRoomBoardItemsAsync(default).ReturnsForAnyArgs(
                 [new RoomBoardEntryItem { ItemId = s_item, RoomId = s_roomId, AuthorId = s_other, Title = "Old", Content = string.Empty, AuthorName = "Anna" }]);
-            _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
+            _ = session.RoomBoard.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (RoomBoardEntryItem?)null));
-            _ = session.DeleteRoomBoardItemAsync(default, default).ReturnsForAnyArgs(_ => answer);
-            RoomBoardViewModel vm = new(session, loc, new FakeTimeProvider(), context);
+            _ = session.RoomBoard.DeleteRoomBoardItemAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            RoomBoardViewModel vm = new(session.RoomBoard, loc, new FakeTimeProvider(), context);
             await vm.ReloadAsync(s_roomId).ConfigureAwait(true);
             vm.NewItemTitle = "Draft";
             return new Scene
@@ -536,11 +536,11 @@ public sealed class RefusedActionTests
 
         private static Scene QuickBoard(IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc, FakeActiveRoomContext context)
         {
-            _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
+            _ = session.RoomBoard.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default)
                 .ReturnsForAnyArgs(async _ => (await answer.ConfigureAwait(true), (RoomBoardEntryItem?)null));
             int posted = 0;
             QuickBoardDialogViewModel vm = new(
-                session,
+                session.RoomBoard,
                 loc,
                 new FakeTimeProvider(),
                 context,

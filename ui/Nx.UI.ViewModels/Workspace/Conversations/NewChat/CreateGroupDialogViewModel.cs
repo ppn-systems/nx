@@ -396,7 +396,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         try
         {
             (OpStatus uploadStatus, Guid avatarObjectId) = await _session
-                .UploadRoomAvatarAsync(created.RoomId, avatarFile, ct)
+                .RoomManagement.UploadRoomAvatarAsync(created.RoomId, avatarFile, ct)
                 .ConfigureAwait(true);
             if (uploadStatus != OpStatus.Ok || avatarObjectId == Guid.Empty)
             {
@@ -404,7 +404,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
             }
 
             OpStatus saved = await _session
-                .UpdateRoomProfileAsync(created.RoomId, name, topic, avatarObjectId, ct)
+                .RoomManagement.UpdateRoomProfileAsync(created.RoomId, name, topic, avatarObjectId, ct)
                 .ConfigureAwait(true);
             return saved == OpStatus.Ok
                 ? (created with { AvatarObjectId = avatarObjectId, AvatarBytes = avatarFile.Data }, false)

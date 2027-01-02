@@ -26,11 +26,9 @@ public interface IWorkspaceSession
       IAccountWorkspaceSession,
       IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
-      IRoomManagementWorkspaceSession,
       IAttachmentWorkspaceSession,
       IMessageSearchWorkspaceSession,
       IRoomPreferenceWorkspaceSession,
-      IRoomBoardWorkspaceSession,
       IObjectStorageWorkspaceSession,
       ILocalCacheWorkspaceSession,
       IChatMessageActionWorkspaceSession,
@@ -52,6 +50,12 @@ public interface IWorkspaceSession
 
     /// <summary>The profiles of the member and of the colleagues.</summary>
     IProfileWorkspaceSession Profile { get; }
+
+    /// <summary>The members, the profile and the rules of a group or channel, and the groups shared with a colleague.</summary>
+    IRoomManagementWorkspaceSession RoomManagement { get; }
+
+    /// <summary>The notes and reminders on a room's board.</summary>
+    IRoomBoardWorkspaceSession RoomBoard { get; }
 
     /// <summary>The member's own conversation labels.</summary>
     IConversationLabelWorkspaceSession Labels { get; }
