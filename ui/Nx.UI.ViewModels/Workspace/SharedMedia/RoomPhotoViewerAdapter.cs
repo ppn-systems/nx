@@ -18,6 +18,7 @@ using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Notices;
 using Nx.UI.ViewModels.Workspace.Pictures;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 
@@ -176,6 +177,9 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
 
         if (photos.Count > 0)
         {
+            // Every picture of the viewer is a file of its message.
+            this.Viewer.CanLike = !MessageActionPolicy.IsReadOnly(room);
+            this.Viewer.CanForward = MessageActionPolicy.CanForward(room, hasFile: true);
             this.Viewer.Open(room.Title, photos, targetMessageId);
             this.WatchExpiry();
         }

@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Text;
 using Nx.UI.ViewModels.Workspace.Timeline.Attachments;
+using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
 
 namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 
@@ -17,6 +18,7 @@ namespace Nx.UI.ViewModels.Workspace.SharedMedia;
 public sealed partial class SharedMediaEntryViewModel : ObservableObject
 {
     private readonly SharedMediaRowActions _actions;
+    private readonly bool _messageHasFile;
 
     /// <summary>Initializes a new <see cref="SharedMediaEntryViewModel"/>.</summary>
     public SharedMediaEntryViewModel(SharedMediaEntryContent content, SharedMediaRowActions actions)
@@ -24,6 +26,7 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(actions);
         this.MessageId = content.MessageId;
+        _messageHasFile = content.MessageHasFile;
         this.ObjectId = content.ObjectId;
         this.FileName = content.FileName;
         this.SizeLabel = content.SizeLabel;
@@ -62,8 +65,9 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
         && !this.IsUndecodable
         && (this.IsLink ? _actions.Items?.CopyText is not null : this.Kind == SharedMediaKind.Image && _actions.Items?.CopyImage is not null);
 
-    /// <summary>True when Forward is available and the room does not block sharing.</summary>
-    public bool CanForward => !this.Blocked && _actions.Items?.Forward is not null;
+    /// <summary>True when Forward is available, the room does not block sharing and the message may leave it.</summary>
+    public bool CanForward => !this.Blocked && _actions.Items?.Forward is not null
+        && (_actions.ActiveRoom?.Invoke() is not { } room || MessageActionPolicy.CanForward(room, _messageHasFile));
 
     /// <summary>True when Save to device is available (attachments only) and the room does not block sharing.</summary>
     public bool CanSaveToDevice => !this.Blocked && !this.IsLink && _actions.Items?.SaveToDevice is not null;
@@ -74,8 +78,9 @@ public sealed partial class SharedMediaEntryViewModel : ObservableObject
     /// <summary>True when the source message can be jumped to (never gated by sharing).</summary>
     public bool CanJumpToMessage => _actions.JumpToMessage is not null;
 
-    /// <summary>True when Delete for me is available (never gated by sharing).</summary>
-    public bool CanDeleteForMe => _actions.Items?.DeleteForMe is not null;
+    /// <summary>True when Delete for me is available: never gated by sharing, and not in a room that is only read.</summary>
+    public bool CanDeleteForMe => _actions.Items?.DeleteForMe is not null
+        && (_actions.ActiveRoom?.Invoke() is not { } room || !MessageActionPolicy.IsReadOnly(room));
 
     /// <summary>Raises change notification for the sharing-gated flags after the room's sharing flag flipped.</summary>
     public void NotifySharingBlockedChanged()

@@ -415,13 +415,18 @@
                     <Button Classes="pv-btn"
                             Command="{Binding SharePhotoCommand}"
                             IsEnabled="{Binding !SelectedPhoto.IsRemoved, FallbackValue=True}"
-                            IsVisible="{Binding !IsSharingBlocked}"
                             AutomationProperties.Name="{Binding L.ShareMessageTooltip}"
                             ToolTip.Tip="{Binding L.ShareMessageTooltip}"
                             Width="34"
                             Height="34"
                             Padding="0"
                             CornerRadius="{DynamicResource Nx.RadiusMedium}">
+                        <Button.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                <Binding Path="!IsSharingBlocked" />
+                                <Binding Path="CanForward" />
+                            </MultiBinding>
+                        </Button.IsVisible>
                         <PathIcon Data="{DynamicResource Nx.Icon.Forward}" Width="15" Height="15" />
                     </Button>
                     <Button Classes="pv-btn"

@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
 using Nx.UI.Core.Text.MessageText;
 using Nx.UI.ViewModels.Collections;
@@ -52,7 +53,8 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         Action<int>? onBulkDownloadFailed = null,
         Func<Guid, Guid, string, Task<AttachmentDownloadOutcome>>? bulkDownload = null,
         Action<int>? onBulkDownloadSaved = null,
-        Func<bool>? showsLinks = null)
+        Func<bool>? showsLinks = null,
+        Func<ConversationRoomItem?>? activeRoom = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
@@ -73,6 +75,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
             OpenExternalLink = openExternalLink,
             IsSharingBlocked = _isSharingBlocked,
             Items = itemActions,
+            ActiveRoom = activeRoom,
             SelectionToggled = this.OnEntrySelectionToggled,
         };
         _onBulkDownloadFailed = onBulkDownloadFailed;
@@ -240,6 +243,7 @@ public sealed partial class RoomSharedMediaViewModel : ObservableObject
         => new()
         {
             MessageId = message.MessageId,
+            MessageHasFile = message.Attachment is not null,
             SenderName = message.SenderName,
             TimestampText = timestampText,
             SenderId = message.SenderId,

@@ -26,6 +26,7 @@ using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Scenes;
+using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.Timeline;
 using Nx.UI.ViewModels.Workspace.Timeline.Abstractions;
 using Nx.UI.ViewModels.Workspace.Timeline.MessageActions;
@@ -347,12 +348,15 @@ public sealed class MessageMenuListHeadlessTests
             }).ConfigureAwait(true);
     }
 
-    // Every act of a message, as a member and as somebody who only oversees the same room (D13).
+    // Every act of a message, on its row, in the media list and in the photo viewer, as a member and as somebody who
+    // only oversees the same room (D13).
     [Theory]
     [InlineData("text", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete!", "Share Copy Star Details")]
     [InlineData("file", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete!", "Download Copy Star Details")]
     [InlineData("poll", "Reply Picker Chip Vote ClosePoll Voters Copy Pin Star Details Recall! Delete!", "Copy Star Details")]
     [InlineData("unsent", "SendAgain Remove Copy Pin Star Details Delete!", "Remove Copy Star Details")]
+    [InlineData("link", "Reply Share Picker Chip Copy Pin Edit Star Details Recall! Delete! | list: Copy Forward Delete BulkDelete", "Share Copy Star Details | list: Copy Forward")]
+    [InlineData("picture", "Reply Share Picker Chip Download Copy Pin Star Details Recall! Delete! | list: Forward Save Delete BulkDelete | viewer: Like Forward Copy Save", "Download Copy Star Details | list: Save | viewer: Copy Save")]
     public async Task InAnOverseenRoom_AMessageOffersOnlyWhatReadsCopiesOrStaysOnTheDevice(string scene, string asMember, string asOverseer)
     {
         // The overseer may have written here before they left the room, so the message is their own.
@@ -360,12 +364,21 @@ public sealed class MessageMenuListHeadlessTests
         {
             CreatedAtUtc = new DateTimeOffset(2026, 12, 23, 7, 55, 0, TimeSpan.Zero),
             Reactions = [new ReactionSummaryItem("👍", 1, false)],
-            Attachment = scene == "file" ? ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048, null) : null,
+            Attachment = scene switch
+            {
+                "file" => ChatAttachmentPreview.Create(Guid.CreateVersion7(), "ke-hoach.pdf", "application/pdf", 2048),
+                "picture" => ChatAttachmentPreview.Create(Guid.CreateVersion7(), "anh.png", "image/png", 2048),
+                _ => null,
+            },
             Poll = scene == "poll" ? new PollItem { Options = ["Phở", "Cơm"], Counts = [1, 0], VoterCount = 1, ViewerMask = 0, Version = 1 } : null,
             IsKept = scene == "unsent",
             DeliveryState = scene == "unsent" ? MessageDeliveryState.Failed : MessageDeliveryState.Sent,
             IsRefusalTransient = scene == "unsent",
         };
+        if (scene == "link")
+        {
+            message = message with { Body = "Xem https://example.test/lich-hop" };
+        }
 
         foreach ((bool overseen, string expected) in new[] { (false, asMember), (true, asOverseer) })
         {
@@ -375,18 +388,67 @@ public sealed class MessageMenuListHeadlessTests
                 {
                     MessageEntryViewModel row = host.Workspace.MessageTimeline.TimelineEntries.OfType<MessageEntryViewModel>().Single();
 
-                    Assert.Equal(expected, Offered(row));
+                    Assert.Equal(expected, Offered(row) + InTheList(host) + InTheViewer(host, row));
                     return Task.CompletedTask;
                 }).ConfigureAwait(true);
         }
     }
 
+    // A file in the list of files is listed too, but only the links and pictures of these scenes are told here: the
+    // file row offers what a picture does.
+    private static string InTheList(ConversationViewHost host)
+    {
+        RoomSharedMediaViewModel media = host.Workspace.MessageTimeline.SharedMedia;
+        media.Rebuild(PhoneRoom.Room);
+        SharedMediaEntryViewModel[] entries = [.. media.PhotosVideos.Concat(media.Links)];
+        if (entries.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        media.EnterSelectionCommand.Execute(null);
+        foreach (SharedMediaEntryViewModel entry in entries)
+        {
+            entry.ToggleSelectionCommand.Execute(null);
+        }
+
+        string said = Acts(
+            ("Copy", entries[0].CanCopy),
+            ("Forward", entries[0].CanForward),
+            ("Save", entries[0].CanSaveToDevice),
+            ("Delete", entries[0].CanDeleteForMe),
+            ("BulkDelete", media.CanBulkDeleteForMe));
+        media.ClearSelection();
+        return " | list: " + said;
+    }
+
+    private static string InTheViewer(ConversationViewHost host, MessageEntryViewModel row)
+    {
+        if (row.OpenImagePreviewCommand is null)
+        {
+            return string.Empty;
+        }
+
+        row.OpenImagePreviewCommand.Execute(null);
+        PhotoViewerViewModel viewer = host.Workspace.MessageTimeline.PhotoViewer;
+        Assert.True(viewer.IsOpen);
+        string said = Acts(
+            ("Like", viewer.ToggleLikeCommand.CanExecute(null)),
+            ("Forward", viewer.SharePhotoCommand.CanExecute(null)),
+            ("Copy", viewer.CopyImageCommand.CanExecute(null)),
+            ("Save", viewer.SaveImageCommand.CanExecute(null)));
+        viewer.IsOpen = false;
+        return " | viewer: " + said;
+    }
+
+    private static string Acts(params (string Act, bool Offered)[] acts)
+        => string.Join(' ', acts.Where(static a => a.Offered).Select(static a => a.Act));
+
     // What the buttons of a row and of its cards offer, then the lines of its menu. A row held on the device shows no
     // buttons beside its bubble, only its own two under it.
     private static string Offered(MessageEntryViewModel row)
     {
-        (string Act, bool Offered)[] buttons =
-        [
+        string buttons = Acts(
             ("Reply", row.HasMessageActions && row.CanReply),
             ("Share", row.HasMessageActions && row.CanShare),
             ("QuickReact", row.ShowQuickReact),
@@ -397,11 +459,8 @@ public sealed class MessageMenuListHeadlessTests
             ("ClosePoll", row.Poll?.CanClose == true),
             ("Voters", row.Poll?.CanOpenVoters == true),
             ("SendAgain", row.CanSendAgain),
-            ("Remove", row.HasUnsentActions),
-        ];
-        return string.Join(' ', buttons.Where(static b => b.Offered).Select(static b => b.Act)) is var said && said.Length > 0
-            ? said + " " + Said(row.BuildMenuActions())
-            : Said(row.BuildMenuActions());
+            ("Remove", row.HasUnsentActions));
+        return buttons.Length > 0 ? buttons + " " + Said(row.BuildMenuActions()) : Said(row.BuildMenuActions());
     }
 
     private static string Said(MessageMenuAction[] menu)

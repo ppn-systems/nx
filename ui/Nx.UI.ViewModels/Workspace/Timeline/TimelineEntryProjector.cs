@@ -291,7 +291,7 @@ internal static class TimelineEntryProjector
                         && (msg.ChannelPoll.CreatedByMemberId == context.MemberId || context.RecallAuthority.CanAssign),
                     NameOf(context, msg.ChannelPoll?.LastVoteMemberId),
                     NameOf(context, msg.ChannelPoll?.CreatedByMemberId),
-                    MessageActionPolicy.CanForward(room, msg)),
+                    MessageActionPolicy.CanForward(room, msg.Attachment is not null)),
                 labels);
 
             MessageEntryViewModel row = Row(model, context, held);

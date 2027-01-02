@@ -83,6 +83,16 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsSharingBlocked { get; set; }
 
+    /// <summary>False in a room the viewed pictures are only read from: Like is disabled.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ToggleLikeCommand))]
+    public partial bool CanLike { get; set; } = true;
+
+    /// <summary>False when the viewed pictures may not go on to another room: Share is hidden.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SharePhotoCommand))]
+    public partial bool CanForward { get; set; } = true;
+
     /// <summary>True on Desktop when hosted inside a dedicated <c>PhotoViewerWindow</c> instead of an embedded overlay.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsEmbeddedOverlayVisible))]
@@ -338,7 +348,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
     private void ToggleFilmstrip()
         => this.IsFilmstripVisible = !this.IsFilmstripVisible;
 
-    [RelayCommand(AllowConcurrentExecutions = false)]
+    [RelayCommand(AllowConcurrentExecutions = false, CanExecute = nameof(CanLike))]
     private async Task ToggleLikeAsync()
     {
         if (this.SelectedPhoto is not { } photo)
@@ -354,7 +364,7 @@ public sealed partial class PhotoViewerViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanForward))]
     private void SharePhoto()
     {
         if (this.SelectedPhoto is not { IsRemoved: false } photo)

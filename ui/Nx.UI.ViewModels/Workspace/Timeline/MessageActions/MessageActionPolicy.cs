@@ -31,7 +31,7 @@ internal static class MessageActionPolicy
     /// False for a message with a file in a read-only room: the server takes a file only from a member of its room. A text
     /// goes on to another room as a message of its own, so it may.
     /// </summary>
-    public static bool CanForward(ConversationRoomItem room, ChatMessageItem msg) => !IsReadOnly(room) || msg.Attachment is null;
+    public static bool CanForward(ConversationRoomItem room, bool hasFile) => !IsReadOnly(room) || !hasFile;
 
     /// <summary>True when the caller may edit <paramref name="msg"/>: own, live, text-only message in a room the caller may post in.</summary>
     public static bool CanEdit(ConversationRoomItem room, ChatMessageItem msg)
