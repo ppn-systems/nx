@@ -47,8 +47,8 @@ public sealed class PostgresConversationMarkerStore : IConversationMarkerStore
             string? ownerUid;
             using (NpgsqlCommand load = new(ConversationMarkerSql.LoadConversation, session.Connection, session.Transaction))
             {
-                Add(load, organizationId.Value);
-                Add(load, conversationId);
+                load.AddValue(organizationId.Value);
+                load.AddValue(conversationId);
                 NpgsqlDataReader reader = await load.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
@@ -69,8 +69,8 @@ public sealed class PostgresConversationMarkerStore : IConversationMarkerStore
 
             using (NpgsqlCommand ensure = new(ConversationMarkerSql.EnsureMarker, session.Connection, session.Transaction))
             {
-                Add(ensure, organizationId.Value);
-                Add(ensure, conversationId);
+                ensure.AddValue(organizationId.Value);
+                ensure.AddValue(conversationId);
                 _ = await ensure.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -79,8 +79,8 @@ public sealed class PostgresConversationMarkerStore : IConversationMarkerStore
             bool oldManualUnread;
             using (NpgsqlCommand lockRow = new(ConversationMarkerSql.LockMarker, session.Connection, session.Transaction))
             {
-                Add(lockRow, organizationId.Value);
-                Add(lockRow, conversationId);
+                lockRow.AddValue(organizationId.Value);
+                lockRow.AddValue(conversationId);
                 NpgsqlDataReader reader = await lockRow.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
@@ -99,14 +99,14 @@ public sealed class PostgresConversationMarkerStore : IConversationMarkerStore
 
             using (NpgsqlCommand apply = new(ConversationMarkerSql.ApplyMarker, session.Connection, session.Transaction))
             {
-                Add(apply, organizationId.Value);
-                Add(apply, conversationId);
-                Add(apply, (short)change.Kind);
-                Add(apply, change.Kind != ConversationMarkerKind.Mute && change.Enabled);
-                Add(apply, desiredUntil);
-                Add(apply, (short)ConversationMarkerKind.Pin);
-                Add(apply, (short)ConversationMarkerKind.Mute);
-                Add(apply, (short)ConversationMarkerKind.ManualUnread);
+                apply.AddValue(organizationId.Value);
+                apply.AddValue(conversationId);
+                apply.AddValue((short)change.Kind);
+                apply.AddValue(change.Kind != ConversationMarkerKind.Mute && change.Enabled);
+                apply.AddValue(desiredUntil);
+                apply.AddValue((short)ConversationMarkerKind.Pin);
+                apply.AddValue((short)ConversationMarkerKind.Mute);
+                apply.AddValue((short)ConversationMarkerKind.ManualUnread);
                 _ = await apply.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -124,16 +124,16 @@ public sealed class PostgresConversationMarkerStore : IConversationMarkerStore
 
             using (NpgsqlCommand push = new(ConversationMarkerSql.UpsertPush, session.Connection, session.Transaction))
             {
-                Add(push, organizationId.Value);
-                Add(push, conversationId);
-                Add(push, (short)change.Kind);
-                Add(push, channelAccountId);
-                Add(push, ownerUid);
-                Add(push, change.Enabled);
-                Add(push, desiredUntil);
-                Add(push, previousEnabled);
-                Add(push, previousUntil);
-                Add(push, requestedBy.Value);
+                push.AddValue(organizationId.Value);
+                push.AddValue(conversationId);
+                push.AddValue((short)change.Kind);
+                push.AddValue(channelAccountId);
+                push.AddValue(ownerUid);
+                push.AddValue(change.Enabled);
+                push.AddValue(desiredUntil);
+                push.AddValue(previousEnabled);
+                push.AddValue(previousUntil);
+                push.AddValue(requestedBy.Value);
                 _ = await push.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -151,8 +151,8 @@ public sealed class PostgresConversationMarkerStore : IConversationMarkerStore
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ConversationMarkerSql.GetState, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, conversationId);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(conversationId);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -172,7 +172,4 @@ public sealed class PostgresConversationMarkerStore : IConversationMarkerStore
             }
         }
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

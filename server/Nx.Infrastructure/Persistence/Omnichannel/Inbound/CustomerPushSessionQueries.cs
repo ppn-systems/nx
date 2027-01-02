@@ -32,10 +32,10 @@ internal static class CustomerPushSessionQueries
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(CustomerPushSql.ListMessageRecipients, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, conversationId);
-        Add(cmd, now);
-        Add(cmd, now - CustomerPushPolicy.CollapseWindow);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(conversationId);
+        cmd.AddValue(now);
+        cmd.AddValue(now - CustomerPushPolicy.CollapseWindow);
 
         await InsertAsync(session, organizationId, conversationId, cmd, NotificationReason.CustomerMessage, now, ct).ConfigureAwait(false);
     }
@@ -75,9 +75,9 @@ internal static class CustomerPushSessionQueries
         }
 
         using NpgsqlCommand cmd = new(CustomerPushSql.ListAssignmentRecipients, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, conversationId);
-        Add(cmd, added.ToArray());
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(conversationId);
+        cmd.AddValue(added.ToArray());
 
         await InsertAsync(session, organizationId, conversationId, cmd, NotificationReason.ConversationAssigned, now, ct).ConfigureAwait(false);
     }
@@ -130,12 +130,12 @@ internal static class CustomerPushSessionQueries
         }
 
         using NpgsqlCommand insert = new(CustomerPushSql.InsertPush, session.Connection, session.Transaction);
-        Add(insert, organizationId.Value);
-        Add(insert, conversationId);
-        Add(insert, now);
-        Add(insert, ids);
-        Add(insert, members.ToArray());
-        Add(insert, (short)reason);
+        insert.AddValue(organizationId.Value);
+        insert.AddValue(conversationId);
+        insert.AddValue(now);
+        insert.AddValue(ids);
+        insert.AddValue(members.ToArray());
+        insert.AddValue((short)reason);
         _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -216,8 +216,6 @@ internal static class CustomerPushSessionQueries
             return null;
         }
     }
-
-    private static void Add(NpgsqlCommand cmd, object value) => _ = cmd.Parameters.AddWithValue(value);
 
     private readonly record struct Candidate(Guid MemberId, OrganizationRole Role, OrganizationCapabilities Capabilities);
 }

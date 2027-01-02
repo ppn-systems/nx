@@ -46,13 +46,13 @@ public sealed class PostgresReactionJobStore : IReactionJobStore
             Guid jobId = Guid.CreateVersion7();
             object? inserted;
             NpgsqlBatchCommand first = session.CreateFirstCommand(ReactionJobSql.InsertReactionJob);
-            Add(first, organizationId.Value);
-            Add(first, conversationId);
-            Add(first, jobId);
-            Add(first, now.ToUniversalTime());
-            Add(first, requestedByMemberId.Value);
-            Add(first, messageId);
-            Add(first, (short)reaction);
+            first.AddValue(organizationId.Value);
+            first.AddValue(conversationId);
+            first.AddValue(jobId);
+            first.AddValue(now.ToUniversalTime());
+            first.AddValue(requestedByMemberId.Value);
+            first.AddValue(messageId);
+            first.AddValue((short)reaction);
             inserted = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
 
             await session.CommitAsync(ct).ConfigureAwait(false);
@@ -69,8 +69,8 @@ public sealed class PostgresReactionJobStore : IReactionJobStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ReactionJobSql.GetActionDispatch);
-            Add(first, organizationId.Value);
-            Add(first, jobId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(jobId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -94,7 +94,4 @@ public sealed class PostgresReactionJobStore : IReactionJobStore
     /// <inheritdoc />
     public async Task CompleteReactionJobAsync(OrganizationId organizationId, Guid jobId, CancellationToken ct = default)
         => _ = await OmnichannelSessionQueries.ExecuteFlagAsync(_dataSource, ReactionJobSql.CompleteActionJob, organizationId, ct, jobId).ConfigureAwait(false);
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

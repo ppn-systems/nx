@@ -1,7 +1,6 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
-using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -21,10 +20,10 @@ internal static class OmnichannelSessionQueries
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(sql);
-            Add(first, organizationId.Value);
+            first.AddValue(organizationId.Value);
             foreach (object value in values)
             {
-                Add(first, value);
+                first.AddValue(value);
             }
 
             bool changed = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is not null;
@@ -32,7 +31,4 @@ internal static class OmnichannelSessionQueries
             return changed;
         }
     }
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

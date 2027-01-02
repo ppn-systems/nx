@@ -39,8 +39,8 @@ public sealed class PostgresAgentAvailabilityStore : IAgentAvailabilityStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.GetAvailability);
-            RoutingSessionQueries.Add(first, organizationId.Value);
-            RoutingSessionQueries.Add(first, memberId.Value);
+            first.AddValue(organizationId.Value);
+            first.AddValue(memberId.Value);
             object? scalar = await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false);
             return scalar is short value ? (AgentAvailability)value : AgentAvailability.Available;
         }
@@ -103,7 +103,7 @@ public sealed class PostgresAgentAvailabilityStore : IAgentAvailabilityStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ListAvailability);
-            RoutingSessionQueries.Add(first, organizationId.Value);
+            first.AddValue(organizationId.Value);
 
             List<AgentStatus> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);

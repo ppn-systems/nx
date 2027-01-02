@@ -58,13 +58,13 @@ public sealed class PostgresInboxStore : IInboxStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(memberId.IsEmpty ? InboxSql.GetEventRows : InboxSql.GetRows);
-            Add(first, organizationId.Value);
+            first.AddValue(organizationId.Value);
             if (!memberId.IsEmpty)
             {
-                Add(first, memberId.Value);
+                first.AddValue(memberId.Value);
             }
 
-            Add(first, (Guid[])[.. conversationIds]);
+            first.AddValue((Guid[])[.. conversationIds]);
             return await ReadRowsAsync(session, ct).ConfigureAwait(false);
         }
     }
@@ -88,10 +88,10 @@ public sealed class PostgresInboxStore : IInboxStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(InboxSql.ListVisibleConversationIds);
-            Add(first, organizationId.Value);
-            Add(first, memberId.Value);
-            Add(first, applyVisibility);
-            Add(first, (Guid[])[.. conversationIds]);
+            first.AddValue(organizationId.Value);
+            first.AddValue(memberId.Value);
+            first.AddValue(applyVisibility);
+            first.AddValue((Guid[])[.. conversationIds]);
 
             List<Guid> ids = new(conversationIds.Count);
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -114,8 +114,8 @@ public sealed class PostgresInboxStore : IInboxStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(InboxSql.GetContactProfile);
-            Add(first, organizationId.Value);
-            Add(first, contactId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(contactId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -143,11 +143,11 @@ public sealed class PostgresInboxStore : IInboxStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(InboxSql.ListPhoneDuplicates);
-            Add(first, organizationId.Value);
-            Add(first, memberId.Value);
-            Add(first, applyVisibility);
-            Add(first, contactId);
-            Add(first, limit);
+            first.AddValue(organizationId.Value);
+            first.AddValue(memberId.Value);
+            first.AddValue(applyVisibility);
+            first.AddValue(contactId);
+            first.AddValue(limit);
 
             List<PhoneDuplicate> duplicates = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -184,11 +184,11 @@ public sealed class PostgresInboxStore : IInboxStore
             int written;
             using (NpgsqlCommand update = new(InboxSql.UpdateContact, session.Connection, session.Transaction))
             {
-                Add(update, organizationId.Value);
-                Add(update, contactId);
-                Add(update, displayNameOverride);
-                Add(update, phone);
-                Add(update, now);
+                update.AddValue(organizationId.Value);
+                update.AddValue(contactId);
+                update.AddValue(displayNameOverride);
+                update.AddValue(phone);
+                update.AddValue(now);
                 written = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -329,12 +329,12 @@ public sealed class PostgresInboxStore : IInboxStore
             List<Guid> movedConversations = [];
             using (NpgsqlCommand move = new(InboxSql.MoveSourcesToSurvivor, session.Connection, session.Transaction))
             {
-                Add(move, organizationId.Value);
-                Add(move, sourceRoots);
-                Add(move, survivorId);
-                Add(move, actorMemberId.Value);
-                Add(move, now);
-                Add(move, logIds);
+                move.AddValue(organizationId.Value);
+                move.AddValue(sourceRoots);
+                move.AddValue(survivorId);
+                move.AddValue(actorMemberId.Value);
+                move.AddValue(now);
+                move.AddValue(logIds);
                 NpgsqlDataReader moved = await move.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (moved.ConfigureAwait(false))
                 {
@@ -347,28 +347,28 @@ public sealed class PostgresInboxStore : IInboxStore
 
             using (NpgsqlCommand phone = new(InboxSql.FillSurvivorPhone, session.Connection, session.Transaction))
             {
-                Add(phone, organizationId.Value);
-                Add(phone, sourceRoots);
-                Add(phone, survivorId);
-                Add(phone, now);
+                phone.AddValue(organizationId.Value);
+                phone.AddValue(sourceRoots);
+                phone.AddValue(survivorId);
+                phone.AddValue(now);
                 _ = await phone.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             using (NpgsqlCommand details = new(InboxSql.FillSurvivorDetails, session.Connection, session.Transaction))
             {
-                Add(details, organizationId.Value);
-                Add(details, sourceRoots);
-                Add(details, survivorId);
-                Add(details, now);
+                details.AddValue(organizationId.Value);
+                details.AddValue(sourceRoots);
+                details.AddValue(survivorId);
+                details.AddValue(now);
                 _ = await details.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             using (NpgsqlCommand mark = new(InboxSql.MarkContactsMerged, session.Connection, session.Transaction))
             {
-                Add(mark, organizationId.Value);
-                Add(mark, sourceRoots);
-                Add(mark, survivorId);
-                Add(mark, now);
+                mark.AddValue(organizationId.Value);
+                mark.AddValue(sourceRoots);
+                mark.AddValue(survivorId);
+                mark.AddValue(now);
                 _ = await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -412,8 +412,8 @@ public sealed class PostgresInboxStore : IInboxStore
         int count = 0;
         HashSet<Guid> erased = [];
         using NpgsqlCommand cmd = new(InboxSql.LockContactsForMerge, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, ids);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(ids);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -437,8 +437,8 @@ public sealed class PostgresInboxStore : IInboxStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboxSql.ListConversationsOfContacts, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, contactIds);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(contactIds);
         List<Guid> ids = [];
         bool hasGroup = false;
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -462,8 +462,8 @@ public sealed class PostgresInboxStore : IInboxStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(sql, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, contactIds);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(contactIds);
         List<Guid> ids = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -495,8 +495,8 @@ public sealed class PostgresInboxStore : IInboxStore
     private static async Task<bool> IsMergedAsync(OrganizationDbSession session, OrganizationId organizationId, Guid contactId, CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboxSql.IsContactMerged, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, contactId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(contactId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
     }
 
@@ -507,8 +507,8 @@ public sealed class PostgresInboxStore : IInboxStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboxSql.ResolveContacts, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, contactIds);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(contactIds);
         Dictionary<Guid, Guid> roots = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -529,8 +529,8 @@ public sealed class PostgresInboxStore : IInboxStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboxSql.GetContactProfile, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, contactId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(contactId);
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -552,10 +552,4 @@ public sealed class PostgresInboxStore : IInboxStore
             CreatedByMemberId = await reader.ReadNullableGuidAsync(3, ct).ConfigureAwait(false) ?? Guid.Empty,
             ConversationIds = await reader.GetFieldValueAsync<Guid[]>(4, ct).ConfigureAwait(false),
         };
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

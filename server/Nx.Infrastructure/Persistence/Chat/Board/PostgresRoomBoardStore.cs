@@ -227,7 +227,7 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
             // Room first, then item.
             RoomKind kind;
             bool isShut;
-            using (NpgsqlCommand lockRoom = Command(session, RoomMessageAppendSql.LockRoomRowForSend, organizationId.Value, reminder.RoomId.Value))
+            using (NpgsqlCommand lockRoom = session.CreateCommand(RoomMessageAppendSql.LockRoomRowForSend, organizationId.Value, reminder.RoomId.Value))
             {
                 NpgsqlDataReader room = await lockRoom.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (room.ConfigureAwait(false))
@@ -245,7 +245,7 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
 
             MemberId creatorId;
             DateTimeOffset dueAt;
-            using (NpgsqlCommand claim = Command(session, RoomBoardSql.ClaimDueReminder, organizationId.Value, reminder.RoomId.Value, reminder.ItemId.Value, now, (short)RoomBoardItemKind.Reminder))
+            using (NpgsqlCommand claim = session.CreateCommand(RoomBoardSql.ClaimDueReminder, organizationId.Value, reminder.RoomId.Value, reminder.ItemId.Value, now, (short)RoomBoardItemKind.Reminder))
             {
                 NpgsqlDataReader claimed = await claim.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (claimed.ConfigureAwait(false))
@@ -264,7 +264,7 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
             bool isSilent = isShut || ReminderPolicy.IsTooLate(dueAt, now);
             if (!isSilent && kind == RoomKind.Direct)
             {
-                using NpgsqlCommand allowed = Command(session, RoomSendPrecheckSql.GetDirectMessageAllowedForRoom, organizationId.Value, reminder.RoomId.Value, creatorId.Value);
+                using NpgsqlCommand allowed = session.CreateCommand(RoomSendPrecheckSql.GetDirectMessageAllowedForRoom, organizationId.Value, reminder.RoomId.Value, creatorId.Value);
                 isSilent = await allowed.ExecuteScalarAsync(ct).ConfigureAwait(false) is false;
             }
 
@@ -285,24 +285,13 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
         }
     }
 
-    private static NpgsqlCommand Command(OrganizationDbSession session, string sql, params object[] values)
-    {
-        NpgsqlCommand command = new(sql, session.Connection, session.Transaction);
-        foreach (object value in values)
-        {
-            _ = command.Parameters.AddWithValue(value);
-        }
-
-        return command;
-    }
-
     private static async Task<List<RoomMemberRecord>> ReadMembersAsync(
         OrganizationDbSession session,
         OrganizationId organizationId,
         RoomId roomId,
         CancellationToken ct)
     {
-        using NpgsqlCommand command = Command(session, RoomMessageAppendSql.ListRoomMembersForFanOut, organizationId.Value, roomId.Value);
+        using NpgsqlCommand command = session.CreateCommand(RoomMessageAppendSql.ListRoomMembersForFanOut, organizationId.Value, roomId.Value);
         List<RoomMemberRecord> members = [];
         NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -348,8 +337,7 @@ public sealed class PostgresRoomBoardStore : IRoomBoardStore
             reasons[i] = (short)NotificationReason.ReminderDue;
         }
 
-        using NpgsqlCommand command = Command(
-            session,
+        using NpgsqlCommand command = session.CreateCommand(
             RoomMessageAppendSql.FanOutMessage,
             organizationId.Value,
             roomId.Value,

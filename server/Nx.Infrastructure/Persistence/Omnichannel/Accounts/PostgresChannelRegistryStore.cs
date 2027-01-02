@@ -36,7 +36,7 @@ public sealed class PostgresChannelRegistryStore : IChannelRegistryStore
         await using (connection.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ChannelRegistrySql.ListRegisteredChannelAccounts, connection);
-            Add(cmd, (short)kind);
+            cmd.AddValue((short)kind);
 
             List<(OrganizationId OrganizationId, Guid ChannelAccountId)> rows = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
@@ -51,7 +51,4 @@ public sealed class PostgresChannelRegistryStore : IChannelRegistryStore
             return rows;
         }
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

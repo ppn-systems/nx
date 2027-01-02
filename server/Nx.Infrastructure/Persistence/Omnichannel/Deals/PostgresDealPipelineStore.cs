@@ -41,7 +41,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
         {
             await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
             List<PipelineRow> rows;
-            using (NpgsqlCommand cmd = DealSessionQueries.Command(session, DealPipelineSql.List, organizationId.Value, includeArchived, actor.MemberId, actor.ManagesAll))
+            using (NpgsqlCommand cmd = session.CreateCommand(DealPipelineSql.List, organizationId.Value, includeArchived, actor.MemberId, actor.ManagesAll))
             {
                 rows = await DealSessionQueries.ReadPipelinesAsync(cmd, ct).ConfigureAwait(false);
             }
@@ -54,8 +54,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
             }
 
             Dictionary<Guid, List<Guid>> members = [];
-            using (NpgsqlCommand cmd = DealSessionQueries.Command(
-                session,
+            using (NpgsqlCommand cmd = session.CreateCommand(
                 DealPipelineSql.ListMembers,
                 organizationId.Value,
                 rows.Where(p => actor.MayChange(p.OwnerMemberId)).Select(static p => p.Id).ToArray()))
@@ -77,7 +76,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
             }
 
             List<DealStageRecord> stages;
-            using (NpgsqlCommand cmd = DealSessionQueries.Command(session, DealStageSql.ListEvery, organizationId.Value))
+            using (NpgsqlCommand cmd = session.CreateCommand(DealStageSql.ListEvery, organizationId.Value))
             {
                 stages = await DealSessionQueries.ReadStagesAsync(cmd, ct).ConfigureAwait(false);
             }
@@ -116,7 +115,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
         ArgumentNullException.ThrowIfNull(draft);
         ArgumentNullException.ThrowIfNull(audit);
 
-        OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await DealSessionQueries.OpenForWriteAsync(_dataSource, organizationId, now, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             try
@@ -147,15 +146,14 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
                         _ = insert.Parameters.AddWithValue(id);
                         _ = insert.Parameters.AddWithValue(draft.Name);
                         _ = insert.Parameters.AddWithValue(draft.Personal ? actor.MemberId : Guid.Empty);
-                        AddUuid(insert, draft.Personal ? actor.MemberId : null);
+                        insert.AddNullable<Guid>(draft.Personal ? actor.MemberId : null, NpgsqlDbType.Uuid);
                         _ = insert.Parameters.AddWithValue(forEverybody);
                         _ = insert.Parameters.AddWithValue(now);
                         _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                     }
 
                     IReadOnlyList<DefaultDealStage> defaults = DealRules.DefaultStages;
-                    using NpgsqlCommand stages = DealSessionQueries.Command(
-                        session,
+                    using NpgsqlCommand stages = session.CreateCommand(
                         DealStageSql.InsertPipelineDefaults,
                         organizationId.Value,
                         defaults.Select(static _ => Guid.CreateVersion7()).ToArray(),
@@ -198,17 +196,17 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
                     _ = update.Parameters.AddWithValue(organizationId.Value);
                     _ = update.Parameters.AddWithValue(id);
                     _ = update.Parameters.AddWithValue(draft.Name);
-                    AddUuid(update, current.Name == draft.Name ? null : current.OwnerMemberId);
+                    update.AddNullable<Guid>(current.Name == draft.Name ? null : current.OwnerMemberId, NpgsqlDbType.Uuid);
                     _ = update.Parameters.AddWithValue(forEverybody);
                     _ = update.Parameters.AddWithValue(now);
                     _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                    using NpgsqlCommand delete = DealSessionQueries.Command(session, DealPipelineSql.DeleteMembers, organizationId.Value, id);
+                    using NpgsqlCommand delete = session.CreateCommand(DealPipelineSql.DeleteMembers, organizationId.Value, id);
                     _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
                 if (members.Length > 0)
                 {
-                    using NpgsqlCommand insert = DealSessionQueries.Command(session, DealPipelineSql.InsertMembers, organizationId.Value, id, members);
+                    using NpgsqlCommand insert = session.CreateCommand(DealPipelineSql.InsertMembers, organizationId.Value, id, members);
                     if (await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false) != members.Length)
                     {
                         return Refused(DealPipelineWriteStatus.Invalid);
@@ -239,7 +237,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
     {
         ArgumentNullException.ThrowIfNull(audit);
 
-        OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await DealSessionQueries.OpenForWriteAsync(_dataSource, organizationId, now, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             try
@@ -279,7 +277,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
                     _ = set.Parameters.AddWithValue(organizationId.Value);
                     _ = set.Parameters.AddWithValue(pipelineId);
                     _ = set.Parameters.AddWithValue(archived);
-                    AddUuid(set, archived ? null : current.OwnerMemberId);
+                    set.AddNullable<Guid>(archived ? null : current.OwnerMemberId, NpgsqlDbType.Uuid);
                     _ = set.Parameters.AddWithValue(now);
                     _ = await set.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
@@ -316,7 +314,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
         ArgumentNullException.ThrowIfNull(pipelineIds);
         ArgumentNullException.ThrowIfNull(audit);
 
-        OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await DealSessionQueries.OpenForWriteAsync(_dataSource, organizationId, now, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             // The first pipeline named says whose are put in order.
@@ -333,9 +331,9 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
             }
 
             List<Guid> current = [];
-            using (NpgsqlCommand list = DealSessionQueries.Command(session, DealPipelineSql.ListActiveIds, organizationId.Value))
+            using (NpgsqlCommand list = session.CreateCommand(DealPipelineSql.ListActiveIds, organizationId.Value))
             {
-                AddUuid(list, first.OwnerMemberId == Guid.Empty ? null : first.OwnerMemberId);
+                list.AddNullable<Guid>(first.OwnerMemberId == Guid.Empty ? null : first.OwnerMemberId, NpgsqlDbType.Uuid);
                 NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
                 {
@@ -353,7 +351,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
 
             if (!pipelineIds.SequenceEqual(current))
             {
-                using NpgsqlCommand order = DealSessionQueries.Command(session, DealPipelineSql.Reorder, organizationId.Value, pipelineIds.ToArray(), now);
+                using NpgsqlCommand order = session.CreateCommand(DealPipelineSql.Reorder, organizationId.Value, pipelineIds.ToArray(), now);
                 _ = await order.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit, ct).ConfigureAwait(false);
             }
@@ -373,7 +371,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
     {
         ArgumentNullException.ThrowIfNull(audit);
 
-        OrganizationDbSession session = await this.OpenForWriteAsync(organizationId, now, ct).ConfigureAwait(false);
+        OrganizationDbSession session = await DealSessionQueries.OpenForWriteAsync(_dataSource, organizationId, now, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
             DealActor anyone = new(Guid.Empty, ManagesAll: true, OwnsPipelines: false);
@@ -390,12 +388,12 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
             if (!current.IsDefault)
             {
                 // Two statements: one index holds one default at a time, row by row.
-                using (NpgsqlCommand clear = DealSessionQueries.Command(session, DealPipelineSql.ClearDefault, organizationId.Value, now))
+                using (NpgsqlCommand clear = session.CreateCommand(DealPipelineSql.ClearDefault, organizationId.Value, now))
                 {
                     _ = await clear.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
-                using NpgsqlCommand set = DealSessionQueries.Command(session, DealPipelineSql.SetDefault, organizationId.Value, pipelineId, now);
+                using NpgsqlCommand set = session.CreateCommand(DealPipelineSql.SetDefault, organizationId.Value, pipelineId, now);
                 _ = await set.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit with { TargetId = pipelineId }, ct).ConfigureAwait(false);
             }
@@ -424,7 +422,7 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
         // As for a single move: nobody moves a customer they do not see, and no deal stays behind in an archived pipeline.
         if (!actor.ManagesAll)
         {
-            using NpgsqlCommand unseen = DealSessionQueries.Command(session, DealPipelineSql.HasUnseenOpenDeals, organizationId.Value, actor.MemberId, pipelineId);
+            using NpgsqlCommand unseen = session.CreateCommand(DealPipelineSql.HasUnseenOpenDeals, organizationId.Value, actor.MemberId, pipelineId);
             if (await unseen.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
             {
                 return DealPipelineWriteStatus.Forbidden;
@@ -448,29 +446,8 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
             return DealPipelineWriteStatus.Forbidden;
         }
 
-        List<Guid> deals = [];
-        using (NpgsqlCommand move = DealSessionQueries.Command(session, DealPipelineSql.MoveOpenDeals, organizationId.Value, pipelineId, moveToStageId, now))
-        {
-            NpgsqlDataReader reader = await move.ExecuteReaderAsync(ct).ConfigureAwait(false);
-            await using (reader.ConfigureAwait(false))
-            {
-                while (await reader.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    deals.Add(reader.GetGuid(0));
-                }
-            }
-        }
-
-        using NpgsqlCommand steps = DealSessionQueries.Command(
-            session,
-            DealSql.InsertSteps,
-            organizationId.Value,
-            deals.Select(static _ => Guid.CreateVersion7()).ToArray(),
-            deals.ToArray(),
-            moveToStageId,
-            audit.ActorMemberId?.Value,
-            now);
-        _ = await steps.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        await DealSessionQueries.MoveOpenDealsAsync(session, DealPipelineSql.MoveOpenDeals, organizationId, pipelineId, moveToStageId, audit.ActorMemberId?.Value, now, ct)
+            .ConfigureAwait(false);
         return DealPipelineWriteStatus.Ok;
     }
 
@@ -478,13 +455,13 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
 
     private static async Task<long> CountAsync(OrganizationDbSession session, string sql, object?[] parameters, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = DealSessionQueries.Command(session, sql, parameters);
+        using NpgsqlCommand cmd = session.CreateCommand(sql, parameters);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L);
     }
 
     private static async Task<List<Guid>> ReadMembersAsync(OrganizationDbSession session, OrganizationId organizationId, Guid pipelineId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = DealSessionQueries.Command(session, DealPipelineSql.ListMembers, organizationId.Value, new[] { pipelineId });
+        using NpgsqlCommand cmd = session.CreateCommand(DealPipelineSql.ListMembers, organizationId.Value, new[] { pipelineId });
         List<Guid> members = [];
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -496,25 +473,5 @@ public sealed class PostgresDealPipelineStore : IDealPipelineStore
         }
 
         return [.. members.Order()];
-    }
-
-    private static void AddUuid(NpgsqlCommand cmd, Guid? value)
-        => _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = NpgsqlDbType.Uuid, Value = value is { } id ? id : DBNull.Value });
-
-    // The same start as a write of the steps.
-    private async Task<OrganizationDbSession> OpenForWriteAsync(OrganizationId organizationId, DateTimeOffset now, CancellationToken ct)
-    {
-        OrganizationDbSession session = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
-        try
-        {
-            await DealSessionQueries.LockStagesAsync(session, organizationId, ct).ConfigureAwait(false);
-            await DealSessionQueries.EnsureStagesAsync(session, organizationId, now, ct).ConfigureAwait(false);
-            return session;
-        }
-        catch
-        {
-            await session.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
     }
 }

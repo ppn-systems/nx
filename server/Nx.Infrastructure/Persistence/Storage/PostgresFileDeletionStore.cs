@@ -51,7 +51,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
             Guid roomId = Guid.Empty;
             bool held = false;
             bool customer;
-            using (NpgsqlCommand file = Command(db, FileDeletionSql.GetFile, organizationId.Value, objectId))
+            using (NpgsqlCommand file = db.CreateCommand(FileDeletionSql.GetFile, organizationId.Value, objectId))
             {
                 NpgsqlDataReader reader = await file.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -91,7 +91,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
             }
 
             List<FileHolder> holders = [];
-            using (NpgsqlCommand list = Command(db, FileDeletionSql.ListHolders, organizationId.Value, objectId, nowUtc.UtcDateTime, roomId))
+            using (NpgsqlCommand list = db.CreateCommand(FileDeletionSql.ListHolders, organizationId.Value, objectId, nowUtc.UtcDateTime, roomId))
             {
                 NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -124,7 +124,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
         await using (db.ConfigureAwait(false))
         {
             bool organizationHeld;
-            using (NpgsqlCommand hold = Command(db, FileDeletionSql.LockOrganizationHold, organizationId.Value))
+            using (NpgsqlCommand hold = db.CreateCommand(FileDeletionSql.LockOrganizationHold, organizationId.Value))
             {
                 organizationHeld = await hold.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
             }
@@ -136,7 +136,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
             }
 
             List<(Guid Id, Guid SenderId)> holders = [];
-            using (NpgsqlCommand list = Command(db, FileDeletionSql.LockHolders, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime, removal.RoomId.Value))
+            using (NpgsqlCommand list = db.CreateCommand(FileDeletionSql.LockHolders, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime, removal.RoomId.Value))
             {
                 NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -165,7 +165,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
 
             string objectKey;
             long sizeBytes;
-            using (NpgsqlCommand retire = Command(db, FileDeletionSql.RetireObject, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime))
+            using (NpgsqlCommand retire = db.CreateCommand(FileDeletionSql.RetireObject, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime))
             {
                 NpgsqlDataReader reader = await retire.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -215,7 +215,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
         await using (db.ConfigureAwait(false))
         {
             bool organizationHeld;
-            using (NpgsqlCommand hold = Command(db, FileDeletionSql.LockOrganizationHold, organizationId.Value))
+            using (NpgsqlCommand hold = db.CreateCommand(FileDeletionSql.LockOrganizationHold, organizationId.Value))
             {
                 organizationHeld = await hold.ExecuteScalarAsync(ct).ConfigureAwait(false) is true;
             }
@@ -223,7 +223,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
             List<CustomerFileHolder> holders = [];
             bool visible = false;
             bool pending = false;
-            using (NpgsqlCommand list = Command(db, FileDeletionSql.LockCustomerHolders, organizationId.Value, removal.ObjectId))
+            using (NpgsqlCommand list = db.CreateCommand(FileDeletionSql.LockCustomerHolders, organizationId.Value, removal.ObjectId))
             {
                 NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -262,7 +262,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
             // Waits for a send or a quick reply that is storing the file now; what they stored is seen below.
             string objectKey;
             long sizeBytes;
-            using (NpgsqlCommand retire = Command(db, FileDeletionSql.RetireCustomerObject, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime))
+            using (NpgsqlCommand retire = db.CreateCommand(FileDeletionSql.RetireCustomerObject, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime))
             {
                 NpgsqlDataReader reader = await retire.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -277,7 +277,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
                 }
             }
 
-            using (NpgsqlCommand quick = Command(db, FileDeletionSql.IsHeldByQuickReply, organizationId.Value, removal.ObjectId))
+            using (NpgsqlCommand quick = db.CreateCommand(FileDeletionSql.IsHeldByQuickReply, organizationId.Value, removal.ObjectId))
             {
                 if (await quick.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
                 {
@@ -286,8 +286,8 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
             }
 
             int marked = 0;
-            using (NpgsqlCommand mark = Command(
-                db, FileDeletionSql.RemoveCustomerMessageFiles, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime, removal.ActorId.Value))
+            using (NpgsqlCommand mark = db.CreateCommand(
+                FileDeletionSql.RemoveCustomerMessageFiles, organizationId.Value, removal.ObjectId, removal.NowUtc.UtcDateTime, removal.ActorId.Value))
             {
                 NpgsqlDataReader reader = await mark.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -330,8 +330,8 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand command = Command(
-                db, FileDeletionSql.ListCopies, organizationId.Value, objectKeys.ToArray(), excluded.ToArray(), nowUtc.UtcDateTime, limit);
+            using NpgsqlCommand command = db.CreateCommand(
+                FileDeletionSql.ListCopies, organizationId.Value, objectKeys.ToArray(), excluded.ToArray(), nowUtc.UtcDateTime, limit);
             List<Guid> ids = [];
             NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -357,7 +357,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand command = Command(db, FileDeletionSql.SumFreed, organizationId.Value, objectKeys.ToArray());
+            using NpgsqlCommand command = db.CreateCommand(FileDeletionSql.SumFreed, organizationId.Value, objectKeys.ToArray());
             NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -374,7 +374,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
         Guid objectId,
         CancellationToken ct)
     {
-        using (NpgsqlCommand quick = Command(db, FileDeletionSql.IsHeldByQuickReply, organizationId.Value, objectId))
+        using (NpgsqlCommand quick = db.CreateCommand(FileDeletionSql.IsHeldByQuickReply, organizationId.Value, objectId))
         {
             if (await quick.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
             {
@@ -384,7 +384,7 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
 
         List<FileHolder> holders = [];
         bool visible = false;
-        using (NpgsqlCommand list = Command(db, FileDeletionSql.ListCustomerHolders, organizationId.Value, objectId))
+        using (NpgsqlCommand list = db.CreateCommand(FileDeletionSql.ListCustomerHolders, organizationId.Value, objectId))
         {
             NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -405,24 +405,13 @@ public sealed class PostgresFileDeletionStore : IFileDeletionStore
 
     private static FileDeletionCandidate Candidate(FileDeletionState state) => new(state, default, []);
 
-    private static NpgsqlCommand Command(OrganizationDbSession db, string sql, params ReadOnlySpan<object> values)
-    {
-        NpgsqlCommand command = new(sql, db.Connection, db.Transaction);
-        foreach (object value in values)
-        {
-            _ = command.Parameters.AddWithValue(value);
-        }
-
-        return command;
-    }
-
     private static async Task<(long Seq, bool RoomHeld)?> AllocateAsync(
         OrganizationDbSession db,
         OrganizationId organizationId,
         RoomId roomId,
         CancellationToken ct)
     {
-        using NpgsqlCommand command = Command(db, FileDeletionSql.AllocateSeqAndReadHold, organizationId.Value, roomId.Value);
+        using NpgsqlCommand command = db.CreateCommand(FileDeletionSql.AllocateSeqAndReadHold, organizationId.Value, roomId.Value);
         NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
