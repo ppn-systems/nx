@@ -17,6 +17,7 @@ using Nx.FCM.Delivery;
 using Nx.FCM.Payload;
 using Nx.FCM.Providers;
 using Nx.Infrastructure.Persistence;
+using Nx.Satellites.Runtime.Hosting;
 using Xunit;
 
 namespace Nx.FCM.Tests;
@@ -204,7 +205,7 @@ public sealed class PushWorkerResilienceTests
         Task pass = worker.ProcessOrganizationAsync(Samples.Organization, stop.Token);
         await allHung.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
         await stop.CancelAsync().ConfigureAwait(true);
-        time.Advance(PushWorker.DrainTime - TimeSpan.FromSeconds(1));
+        time.Advance(ShutdownTiming.DrainTime - TimeSpan.FromSeconds(1));
         Assert.False(pass.IsCompleted);
         time.Advance(TimeSpan.FromSeconds(1));
         await pass.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
@@ -315,11 +316,11 @@ public sealed class PushWorkerResilienceTests
 
         Task pass = worker.ProcessOrganizationAsync(s_organizationA, stop.Token);
         await began.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
-        time.Advance(PushWorker.RecordLimit * 10);
+        time.Advance(ShutdownTiming.WriteLimit * 10);
         Assert.False(writing.IsCancellationRequested);
 
         await stop.CancelAsync().ConfigureAwait(true);
-        time.Advance(PushWorker.RecordLimit);
+        time.Advance(ShutdownTiming.WriteLimit);
 
         _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pass.WaitAsync(TimeSpan.FromSeconds(10))).ConfigureAwait(true);
         Assert.Contains(logger.Lines, static l => l.Contains("lost during a stop (TaskCanceledException)", StringComparison.Ordinal));
@@ -442,7 +443,7 @@ public sealed class PushWorkerResilienceTests
 
         await otherSent.Task.WaitAsync(cts.Token).ConfigureAwait(true);
         await cts.CancelAsync().ConfigureAwait(true);
-        time.Advance(PushWorker.DrainTime);
+        time.Advance(ShutdownTiming.DrainTime);
         await run.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
     }
 

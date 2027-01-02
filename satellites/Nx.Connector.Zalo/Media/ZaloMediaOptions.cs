@@ -13,14 +13,11 @@ internal sealed class ZaloMediaOptions
 {
     public const string BucketVariable = "NX_S3_BUCKET";
 
-    /// <summary>Default size cap of one downloaded or sent image, voice note, file or avatar (25 MiB).</summary>
+    /// <summary>Default size cap of one downloaded image, voice note, file or avatar (25 MiB).</summary>
     public const long DefaultMaxBytes = 25L * 1024 * 1024;
 
     /// <summary>Size cap of one downloaded video (50 MiB, equal to <c>StorageDomainPolicy.MaxChatAttachmentBytes</c>).</summary>
     public const long VideoMaxBytes = 50L * 1024 * 1024;
-
-    /// <summary>Size cap of one outbound PDF (25 MiB; Zalo's own file limit is unknown, so this stays conservative).</summary>
-    public const long OutboundDocumentMaxBytes = 25L * 1024 * 1024;
 
     /// <summary>Default Zalo CDN host suffixes media may be downloaded from.</summary>
     public static readonly string[] DefaultHostSuffixes = ["zadn.vn", "zdn.vn", "zalo.me", "zaloapp.com"];
@@ -28,7 +25,10 @@ internal sealed class ZaloMediaOptions
     /// <summary>The private S3 bucket settings (secrets never printed).</summary>
     public required S3BlobStoreSettings S3 { get; init; }
 
-    /// <summary>Cap for image, audio, document and avatar bytes (<c>NX_ZALO_MEDIA_MAX_BYTES</c>); videos use <see cref="VideoMaxBytes"/>.</summary>
+    /// <summary>
+    /// Cap for downloaded image, audio, document and avatar bytes (<c>NX_ZALO_MEDIA_MAX_BYTES</c>); videos use <see cref="VideoMaxBytes"/>.
+    /// What is sent to Zalo is limited by its capability row.
+    /// </summary>
     public long MaxBytes { get; init; } = DefaultMaxBytes;
 
     /// <summary>The single limit handed to the downloader: the largest per-kind cap, which the rehoster then narrows per kind.</summary>

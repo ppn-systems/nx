@@ -176,7 +176,7 @@ public sealed class ZaloOutboundDeliveryTests : ZaloOutboundFixture
 
         await sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "media_unavailable", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
     }
 
     [Fact]

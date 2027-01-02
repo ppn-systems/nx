@@ -111,7 +111,7 @@ public sealed class ZaloOutboundAtMostOnceTests : ZaloOutboundFixture
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         // Nothing reached Zalo, so the send fence was never taken and a crash here could not be mistaken for a send.
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "transport_error", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "media_unavailable", _time.GetUtcNow().AddSeconds(30), Arg.Any<CancellationToken>());
         _ = _jobs.DidNotReceiveWithAnyArgs().MarkOutboundSendStartedAsync(default, default, default);
 
         _time.Advance(TimeSpan.FromSeconds(30));
