@@ -267,7 +267,7 @@ internal sealed class ComposerSender
         OpStatus status;
         try
         {
-            status = await _session.CreatePollAsync(roomId, clientMessageId, poll).ConfigureAwait(true);
+            status = await _session.Polls.CreatePollAsync(roomId, clientMessageId, poll).ConfigureAwait(true);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {

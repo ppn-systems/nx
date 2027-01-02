@@ -60,6 +60,9 @@ public sealed class ChannelPollSessionServiceTests
         return socket;
     }
 
+    private static ChannelPollSessionService Service(IChannelMessageSocketClient socket, LocalWorkspaceStore store, TimeProvider time)
+        => new(socket, store, time, static () => true, static () => true, static _ => null);
+
     [Fact]
     public async Task APushedState_IsStored_WithoutMovingTheCursor_AndAnOlderOneIsNot()
     {
@@ -70,11 +73,12 @@ public sealed class ChannelPollSessionServiceTests
             long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
             List<ChannelPollItem> changes = [];
             using SemaphoreSlim told = new(0);
-            ChannelPollSessionService service = new(Socket(Guid.Empty), store, TimeProvider.System, (_, _, poll) =>
+            ChannelPollSessionService service = Service(Socket(Guid.Empty), store, TimeProvider.System);
+            service.ChannelPollChanged += (_, _, poll) =>
             {
                 changes.Add(poll);
                 _ = told.Release();
-            });
+            };
 
             // A push is stored behind the back of its caller: each is waited for before the next.
             foreach (ChannelPollSnapshot pushed in (ChannelPollSnapshot[])[Poll(3, false, 3, 2), Poll(1, false, 0, 1), Poll(3, true, 3, 2)])
@@ -121,9 +125,9 @@ public sealed class ChannelPollSessionServiceTests
             _ = socket.VoteChannelPollAsync(default, default, default, default, default!, default)
                 .ReturnsForAnyArgs(Task.FromException<VoteChannelPollOutcome>(new TimeoutException()));
             _ = socket.GetChannelPollActionAsync(default, default).ReturnsForAnyArgs(new ChannelPollActionOutcome(found, state));
-            ChannelPollSessionService service = new(socket, store, new FakeTimeProvider(), static (_, _, _) => { });
+            ChannelPollSessionService service = Service(socket, store, new FakeTimeProvider());
 
-            ChannelPollActResult result = await service.VoteAsync(s_room, s_message, 1, [0], CancellationToken.None).ConfigureAwait(true);
+            ChannelPollActResult result = await service.VoteChannelPollAsync(s_room, s_message, 1, [0], CancellationToken.None).ConfigureAwait(true);
 
             Assert.Equal(expected, result);
             _ = await socket.ReceivedWithAnyArgs(1).VoteChannelPollAsync(default, default, default, default, default!, default).ConfigureAwait(true);
@@ -144,13 +148,13 @@ public sealed class ChannelPollSessionServiceTests
             _ = socket.VoteChannelPollAsync(default, default, default, default, default!, default).ThrowsAsyncForAnyArgs(refusal);
             _ = socket.EndChannelPollAsync(default, default, default, default).ThrowsAsyncForAnyArgs(refusal);
             _ = socket.CreateChannelPollAsync(default, default, default!, default!, default, default, default).ThrowsAsyncForAnyArgs(refusal);
-            ChannelPollSessionService service = new(socket, store, new FakeTimeProvider(), static (_, _, _) => { });
+            ChannelPollSessionService service = Service(socket, store, new FakeTimeProvider());
 
             ChannelPollActResult result = act switch
             {
-                "vote" => await service.VoteAsync(s_room, s_message, 1, [0], CancellationToken.None).ConfigureAwait(true),
-                "end" => await service.EndAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true),
-                _ => await service.CreateAsync(s_room, new NewChannelPoll("Ăn gì?", ["Phở", "Bún"], false, false), CancellationToken.None).ConfigureAwait(true),
+                "vote" => await service.VoteChannelPollAsync(s_room, s_message, 1, [0], CancellationToken.None).ConfigureAwait(true),
+                "end" => await service.EndChannelPollAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true),
+                _ => await service.CreateChannelPollAsync(s_room, new NewChannelPoll("Ăn gì?", ["Phở", "Bún"], false, false), CancellationToken.None).ConfigureAwait(true),
             };
 
             Assert.Equal(ChannelPollActResult.NotSent, result);
@@ -165,9 +169,9 @@ public sealed class ChannelPollSessionServiceTests
         LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
-            ChannelPollSessionService service = new(Socket(s_command), store, time, static (_, _, _) => { });
+            ChannelPollSessionService service = Service(Socket(s_command), store, time);
 
-            ChannelPollRefresh answer = await service.RefreshAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+            ChannelPollRefresh answer = await service.RefreshChannelPollAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
             time.Advance(TimeSpan.FromSeconds(74));
             Assert.False(answer.Finished!.IsCompleted);
             time.Advance(TimeSpan.FromSeconds(1));
@@ -186,13 +190,13 @@ public sealed class ChannelPollSessionServiceTests
         LocalWorkspaceStore store = MemoryStore.Open(ScopeKey);
         await using (store.ConfigureAwait(true))
         {
-            ChannelPollSessionService service = new(Socket(s_command), store, new FakeTimeProvider(), static (_, _, _) => { });
+            ChannelPollSessionService service = Service(Socket(s_command), store, new FakeTimeProvider());
             if (early)
             {
                 service.OnFinished(new ChannelPollReadFinishedSnapshot(s_command, outcome));
             }
 
-            ChannelPollRefresh answer = await service.RefreshAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+            ChannelPollRefresh answer = await service.RefreshChannelPollAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
             if (!early)
             {
                 service.OnFinished(new ChannelPollReadFinishedSnapshot(s_command, outcome));

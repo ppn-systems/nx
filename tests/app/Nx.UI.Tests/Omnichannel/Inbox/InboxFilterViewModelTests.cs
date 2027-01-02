@@ -1040,7 +1040,7 @@ public sealed class InboxFilterViewModelTests
             Name = $"thẻ {i}",
             SortOrder = i,
         })];
-        SectionScene scene = await this.StartAsync(arrange: s => _ = s.Session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>())
+        SectionScene scene = await this.StartAsync(arrange: s => _ = s.Session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(tags))).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
@@ -1072,7 +1072,7 @@ public sealed class InboxFilterViewModelTests
     public async Task UntilTheServerAnswers_TagsAreDecidedByWhatTheTagsName()
     {
         Guid tag = Guid.Parse("01930000-0000-7000-8000-000000009301");
-        SectionScene scene = await this.StartAsync(arrange: s => _ = s.Session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>())
+        SectionScene scene = await this.StartAsync(arrange: s => _ = s.Session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([new() { LabelId = tag, Name = "VIP", RoomIds = [Id(2)] }]))).ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {

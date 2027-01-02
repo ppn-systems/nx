@@ -61,7 +61,7 @@ public sealed class QuickReplyBehaviourTests
                 throw new InvalidOperationException("list failed");
             });
             int raised = 0;
-            h.Session.QuickRepliesChanged += list => _ = Interlocked.Increment(ref raised);
+            h.Session.QuickReplies.QuickRepliesChanged += list => _ = Interlocked.Increment(ref raised);
 
             Exception? thrown = Record.Exception(() => h.PushQuickReplies(QuickReplyScope.Personal));
 
@@ -80,7 +80,7 @@ public sealed class QuickReplyBehaviourTests
             TaskCompletionSource<ListQuickRepliesOutcome> gate = new();
             _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(gate.Task);
             TaskCompletionSource raised = new();
-            h.Session.QuickRepliesChanged += list => _ = raised.TrySetResult();
+            h.Session.QuickReplies.QuickRepliesChanged += list => _ = raised.TrySetResult();
             CountingSynchronizationContext context = new();
 
             SynchronizationContext? previous = SynchronizationContext.Current;
@@ -116,7 +116,7 @@ public sealed class QuickReplyBehaviourTests
             _ = h.Socket.QuickReplies.ListQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(new ListQuickRepliesOutcome(OpStatus.Ok, []));
 
             (OpStatus status, _) = await h.Session
-                .UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, "  Hello World ", "Title", "Body")
+                .QuickReplies.UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, "  Hello World ", "Title", "Body")
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);

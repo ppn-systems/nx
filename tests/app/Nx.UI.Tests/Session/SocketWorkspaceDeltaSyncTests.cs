@@ -149,13 +149,13 @@ public sealed class SocketWorkspaceDeltaSyncTests
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
             _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
             _ = await session.LoadMembersAsync(s_room).ConfigureAwait(true);
-            _ = await session.LoadLabelsAsync().ConfigureAwait(true);
+            _ = await session.Labels.LoadLabelsAsync().ConfigureAwait(true);
 
             // Non-OK status.
             _ = Assert.Single(await session.LoadRoomsAsync().ConfigureAwait(true));
             _ = Assert.Single(await session.LoadMessagesAsync(s_room).ConfigureAwait(true));
             _ = Assert.Single(await session.LoadMembersAsync(s_room).ConfigureAwait(true));
-            _ = Assert.Single(await session.LoadLabelsAsync().ConfigureAwait(true));
+            _ = Assert.Single(await session.Labels.LoadLabelsAsync().ConfigureAwait(true));
 
             // Thrown exception.
             _ = socket.Rooms.SyncRoomsAsync(Arg.Any<CancellationToken>()).Returns<SyncRoomsOutcome>(_ => throw new IOException("down"));
@@ -166,7 +166,7 @@ public sealed class SocketWorkspaceDeltaSyncTests
             _ = Assert.Single(await session.LoadRoomsAsync().ConfigureAwait(true));
             _ = Assert.Single(await session.LoadMessagesAsync(s_room).ConfigureAwait(true));
             _ = Assert.Single(await session.LoadMembersAsync(s_room).ConfigureAwait(true));
-            _ = Assert.Single(await session.LoadLabelsAsync().ConfigureAwait(true));
+            _ = Assert.Single(await session.Labels.LoadLabelsAsync().ConfigureAwait(true));
         }
     }
 

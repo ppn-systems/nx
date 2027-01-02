@@ -11,7 +11,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Text.Search;
-using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.ViewModels.Collections;
 
 namespace Nx.UI.ViewModels.Workspace.Composer.Panels;
@@ -19,7 +19,7 @@ namespace Nx.UI.ViewModels.Workspace.Composer.Panels;
 /// <summary>Quick-reply library: toolbar flyout list, search and create/edit/delete editor.</summary>
 public sealed partial class QuickReplyLibraryViewModel : ObservableObject
 {
-    private readonly IWorkspaceSession _session;
+    private readonly IQuickReplyWorkspaceSession _session;
     private readonly Func<IReadOnlyList<QuickReplyTemplate>> _currentReplies;
     private readonly Action<IReadOnlyList<QuickReplyTemplate>> _applyReplies;
     private readonly Action<QuickReplyTemplate> _insert;
@@ -33,8 +33,8 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
     private Guid _editingQuickReplyId;
     private QuickReplyScope _editingQuickReplyScope = QuickReplyScope.Personal;
 
-    /// <summary>Creates the library over the session and the facade callbacks.</summary>
-    /// <param name="session">Workspace session used for the upsert/delete calls.</param>
+    /// <summary>Creates the library over the quick replies of a session and the facade callbacks.</summary>
+    /// <param name="session">Quick replies of the session, used for the upsert/delete calls.</param>
     /// <param name="currentReplies">Returns the cached quick replies.</param>
     /// <param name="applyReplies">Applies a (possibly optimistic) reply list to the cache and the composer.</param>
     /// <param name="insert">Inserts a reply into the composer.</param>
@@ -46,7 +46,7 @@ public sealed partial class QuickReplyLibraryViewModel : ObservableObject
     /// <param name="reportDeleteFailure">Reports a failed delete.</param>
     /// <param name="preview">Fills a reply's placeholders for its card; without it the card shows the reply as written.</param>
     public QuickReplyLibraryViewModel(
-        IWorkspaceSession session,
+        IQuickReplyWorkspaceSession session,
         Func<IReadOnlyList<QuickReplyTemplate>> currentReplies,
         Action<IReadOnlyList<QuickReplyTemplate>> applyReplies,
         Action<QuickReplyTemplate> insert,

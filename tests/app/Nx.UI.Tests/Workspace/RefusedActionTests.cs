@@ -571,8 +571,8 @@ public sealed class RefusedActionTests
 
         private static Scene QuickLabel(IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
-            _ = session.SetRoomLabelsAsync(default, default!).ReturnsForAnyArgs(_ => answer);
-            ConversationLabelManagerViewModel labels = new(session, loc, static () => [], static () => { });
+            _ = session.Labels.SetRoomLabelsAsync(default, default!).ReturnsForAnyArgs(_ => answer);
+            ConversationLabelManagerViewModel labels = new(session.Labels, loc, static () => [], static () => { });
             labels.ApplyLabels([new ConversationLabelItem { LabelId = s_item, Name = "VIP", RoomIds = [] }]);
             RoomQuickLabelsViewModel vm = new(
                 session, loc, Room, labels, labels, static () => true, static _ => { }, static _ => { }, static (_, _) => { });
@@ -663,10 +663,10 @@ public sealed class RefusedActionTests
 
         private static Scene Label(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc)
         {
-            _ = session.UpsertLabelAsync(default, default!, default, default, default!).ReturnsForAnyArgs(
+            _ = session.Labels.UpsertLabelAsync(default, default!, default, default, default!).ReturnsForAnyArgs(
                 async _ => (await answer.ConfigureAwait(true), (ConversationLabelItem?)null));
-            _ = session.DeleteLabelAsync(default).ReturnsForAnyArgs(_ => answer);
-            ConversationLabelManagerViewModel vm = new(session, loc, static () => [], static () => { });
+            _ = session.Labels.DeleteLabelAsync(default).ReturnsForAnyArgs(_ => answer);
+            ConversationLabelManagerViewModel vm = new(session.Labels, loc, static () => [], static () => { });
             vm.ApplyLabels([new ConversationLabelItem { LabelId = s_item, Name = "VIP", RoomIds = [] }]);
             if (act == Act.SaveLabel)
             {

@@ -11,6 +11,7 @@ using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
@@ -19,9 +20,8 @@ public sealed partial class FakeWorkspaceSession
 {
     private readonly List<ConversationLabelItem> _omnichannelLabels = [];
     private FakeWorkspaceInboxClient? _inbox;
-
-    /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelTagsChanged;
+    private FakeTags? _tagCalls;
+    private FakeQuickReplies? _quickReplyCalls;
 
     /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
@@ -77,14 +77,6 @@ public sealed partial class FakeWorkspaceSession
     /// <inheritdoc />
     public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]);
-
-    /// <inheritdoc />
-    /// <remarks>Never raised: the fake has a single local writer.</remarks>
-    public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
-    {
-        add { }
-        remove { }
-    }
 
     /// <inheritdoc />
     public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;
@@ -156,139 +148,160 @@ public sealed partial class FakeWorkspaceSession
         => throw new NotSupportedException();
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
-        Guid id,
-        QuickReplyScope scope,
-        string shortcut,
-        string title,
-        string content,
-        CancellationToken ct = default)
+    public IQuickReplyWorkspaceSession QuickReplies => _quickReplyCalls ??= new FakeQuickReplies(this);
+
+    private sealed class FakeQuickReplies(FakeWorkspaceSession session) : IQuickReplyWorkspaceSession
     {
-        _ = ct;
-        string normalizedShortcut = NormalizeQuickReplyShortcut(shortcut);
-        string trimmedTitle = (title ?? string.Empty).Trim();
-        string trimmedContent = (content ?? string.Empty).Trim();
-
-        if (normalizedShortcut.Length <= 1 || string.IsNullOrEmpty(trimmedTitle) || string.IsNullOrEmpty(trimmedContent))
+        // Never raised: the fake has a single local writer.
+        public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
         {
-            return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Invalid, [.. _quickReplies]));
+            add { }
+            remove { }
         }
 
-        int existingIndex = id == Guid.Empty
-            ? _quickReplies.FindIndex(q => string.Equals(q.Shortcut, normalizedShortcut, StringComparison.OrdinalIgnoreCase))
-            : _quickReplies.FindIndex(q => q.Id == id);
-        QuickReplyTemplate updated = new(
-            existingIndex >= 0 ? _quickReplies[existingIndex].Id : Guid.CreateVersion7(),
-            existingIndex >= 0 ? _quickReplies[existingIndex].Scope : scope,
-            normalizedShortcut,
-            trimmedTitle,
-            trimmedContent);
-        if (existingIndex >= 0)
+        public Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
         {
-            _quickReplies[existingIndex] = updated;
-        }
-        else
-        {
-            _quickReplies.Add(updated);
+            _ = ct;
+            return Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [.. session._quickReplies]));
         }
 
-        return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Ok, [.. _quickReplies]));
+        public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
+            Guid id,
+            QuickReplyScope scope,
+            string shortcut,
+            string title,
+            string content,
+            CancellationToken ct = default)
+        {
+            _ = ct;
+            string normalizedShortcut = NormalizeQuickReplyShortcut(shortcut);
+            string trimmedTitle = (title ?? string.Empty).Trim();
+            string trimmedContent = (content ?? string.Empty).Trim();
+
+            if (normalizedShortcut.Length <= 1 || string.IsNullOrEmpty(trimmedTitle) || string.IsNullOrEmpty(trimmedContent))
+            {
+                return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Invalid, [.. session._quickReplies]));
+            }
+
+            int existingIndex = id == Guid.Empty
+                ? session._quickReplies.FindIndex(q => string.Equals(q.Shortcut, normalizedShortcut, StringComparison.OrdinalIgnoreCase))
+                : session._quickReplies.FindIndex(q => q.Id == id);
+            QuickReplyTemplate updated = new(
+                existingIndex >= 0 ? session._quickReplies[existingIndex].Id : Guid.CreateVersion7(),
+                existingIndex >= 0 ? session._quickReplies[existingIndex].Scope : scope,
+                normalizedShortcut,
+                trimmedTitle,
+                trimmedContent);
+            if (existingIndex >= 0)
+            {
+                session._quickReplies[existingIndex] = updated;
+            }
+            else
+            {
+                session._quickReplies.Add(updated);
+            }
+
+            return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Ok, [.. session._quickReplies]));
+        }
+
+        public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
+            Guid id,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
-        Guid id,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
+    public IConversationLabelWorkspaceSession Tags => _tagCalls ??= new FakeTags(this);
 
-    /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelTagsAsync(CancellationToken ct = default)
+    private sealed class FakeTags(FakeWorkspaceSession session) : IConversationLabelWorkspaceSession
     {
-        _ = ct;
-        return Task.FromResult<IReadOnlyList<ConversationLabelItem>>([.. _omnichannelLabels]);
-    }
+        public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
 
-    /// <inheritdoc />
-    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelTagAsync(
-        Guid labelId,
-        string name,
-        byte colorIndex,
-        int sortOrder,
-        IReadOnlyList<Guid> roomIds,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        string trimmed = (name ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 40)
+        public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
         {
-            return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Invalid, null));
+            _ = ct;
+            return Task.FromResult<IReadOnlyList<ConversationLabelItem>>([.. session._omnichannelLabels]);
         }
 
-        Guid targetId = labelId == Guid.Empty ? Guid.CreateVersion7() : labelId;
-        for (int i = 0; i < _omnichannelLabels.Count; i++)
+        public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
+            Guid labelId,
+            string name,
+            byte colorIndex,
+            int sortOrder,
+            IReadOnlyList<Guid> roomIds,
+            CancellationToken ct = default)
         {
-            if (_omnichannelLabels[i].LabelId != targetId
-                && string.Equals(_omnichannelLabels[i].Name, trimmed, StringComparison.OrdinalIgnoreCase))
+            _ = ct;
+            string trimmed = (name ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(trimmed) || trimmed.Length > 40)
             {
-                return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Conflict, null));
+                return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Invalid, null));
             }
-        }
 
-        ConversationLabelItem item = new()
-        {
-            LabelId = targetId,
-            Name = trimmed,
-            ColorIndex = Math.Min(colorIndex, (byte)7),
-            SortOrder = Math.Max(0, sortOrder),
-            RoomIds = [.. roomIds],
-        };
-
-        int existingIndex = _omnichannelLabels.FindIndex(l => l.LabelId == targetId);
-        if (existingIndex >= 0)
-        {
-            _omnichannelLabels[existingIndex] = item;
-        }
-        else
-        {
-            _omnichannelLabels.Add(item);
-        }
-
-        this.OmnichannelTagsChanged?.Invoke([.. _omnichannelLabels]);
-        return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Ok, item));
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> DeleteOmnichannelTagAsync(Guid labelId, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetOmnichannelRoomTagsAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> labelIds,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(labelIds);
-        _ = ct;
-
-        HashSet<Guid> targetSet = [.. labelIds];
-        for (int i = 0; i < _omnichannelLabels.Count; i++)
-        {
-            ConversationLabelItem current = _omnichannelLabels[i];
-            bool shouldHave = targetSet.Contains(current.LabelId);
-            List<Guid> updated = [.. current.RoomIds];
-            if (shouldHave && !updated.Contains(roomId))
+            Guid targetId = labelId == Guid.Empty ? Guid.CreateVersion7() : labelId;
+            for (int i = 0; i < session._omnichannelLabels.Count; i++)
             {
-                updated.Add(roomId);
-                _omnichannelLabels[i] = current with { RoomIds = updated };
+                if (session._omnichannelLabels[i].LabelId != targetId
+                    && string.Equals(session._omnichannelLabels[i].Name, trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Conflict, null));
+                }
             }
-            else if (!shouldHave && updated.Remove(roomId))
+
+            ConversationLabelItem item = new()
             {
-                _omnichannelLabels[i] = current with { RoomIds = updated };
+                LabelId = targetId,
+                Name = trimmed,
+                ColorIndex = Math.Min(colorIndex, (byte)7),
+                SortOrder = Math.Max(0, sortOrder),
+                RoomIds = [.. roomIds],
+            };
+
+            int existingIndex = session._omnichannelLabels.FindIndex(l => l.LabelId == targetId);
+            if (existingIndex >= 0)
+            {
+                session._omnichannelLabels[existingIndex] = item;
             }
+            else
+            {
+                session._omnichannelLabels.Add(item);
+            }
+
+            this.LabelsChanged?.Invoke([.. session._omnichannelLabels]);
+            return Task.FromResult<(OpStatus, ConversationLabelItem?)>((OpStatus.Ok, item));
         }
 
-        this.OmnichannelTagsChanged?.Invoke([.. _omnichannelLabels]);
-        return Task.FromResult(OpStatus.Ok);
+        public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<OpStatus> SetRoomLabelsAsync(
+            Guid roomId,
+            IReadOnlyList<Guid> labelIds,
+            CancellationToken ct = default)
+        {
+            ArgumentNullException.ThrowIfNull(labelIds);
+            _ = ct;
+
+            HashSet<Guid> targetSet = [.. labelIds];
+            for (int i = 0; i < session._omnichannelLabels.Count; i++)
+            {
+                ConversationLabelItem current = session._omnichannelLabels[i];
+                bool shouldHave = targetSet.Contains(current.LabelId);
+                List<Guid> updated = [.. current.RoomIds];
+                if (shouldHave && !updated.Contains(roomId))
+                {
+                    updated.Add(roomId);
+                    session._omnichannelLabels[i] = current with { RoomIds = updated };
+                }
+                else if (!shouldHave && updated.Remove(roomId))
+                {
+                    session._omnichannelLabels[i] = current with { RoomIds = updated };
+                }
+            }
+
+            this.LabelsChanged?.Invoke([.. session._omnichannelLabels]);
+            return Task.FromResult(OpStatus.Ok);
+        }
     }
 
     private void SeedOmnichannelLabels()

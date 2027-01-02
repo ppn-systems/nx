@@ -199,8 +199,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         room.AvatarLoaded += this.ShowWelcomeAvatar;
         _expiry = new DeadlineTimer(_time, _dispatcher.Post, this.NextEnd, this.DropEnded, s_expiryCheck);
         _pollEnds = new DeadlineTimer(_time, _dispatcher.Post, () => _nextPollEnd, this.ShowEndedPolls, s_expiryCheck);
-        _session.PollChanged += this.OnPollChanged;
-        _session.ChannelPollChanged += this.OnChannelPollChanged;
+        _session.Polls.PollChanged += this.OnPollChanged;
+        _session.ChannelPolls.ChannelPollChanged += this.OnChannelPollChanged;
         this.WatchFriendInvites();
         _cache.NextEndChanged += _expiry.Rearm;
         this.InChatSearch.ResultsChanged += _expiry.Rearm;
@@ -285,8 +285,8 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
     {
         _disposed = true;
         _pictures.Detach(this);
-        _session.PollChanged -= this.OnPollChanged;
-        _session.ChannelPollChanged -= this.OnChannelPollChanged;
+        _session.Polls.PollChanged -= this.OnPollChanged;
+        _session.ChannelPolls.ChannelPollChanged -= this.OnChannelPollChanged;
         this.UnwatchFriendInvites();
         _expiry.Dispose();
         _pollEnds.Dispose();
@@ -570,12 +570,12 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             IsOnline = _session.ConnectionState == WorkspaceConnectionState.Connected,
             IsComposingNote = _isComposingNote,
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
-            CanReadChannelPolls = _session.CanReadChannelPolls,
-            CanActOnChannelPolls = _session.CanActOnChannelPolls,
+            CanReadChannelPolls = _session.ChannelPolls.CanReadChannelPolls,
+            CanActOnChannelPolls = _session.ChannelPolls.CanActOnChannelPolls,
             CanAnswerFriendInvites = _session.CanAnswerChannelFriendInvites,
             FriendInviteAct = this.FindFriendInviteAct,
             AnswerFriendInvite = this.AnswerFriendInvite,
-            ChannelPollMemberName = _session.ChannelPollMemberName,
+            ChannelPollMemberName = _session.ChannelPolls.ChannelPollMemberName,
             MemberId = _session.Account.MemberId,
             Loc = _loc,
             Labels = _rowLabels,

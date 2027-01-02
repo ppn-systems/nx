@@ -66,9 +66,9 @@ public sealed class PollCardTests
     {
         IWorkspaceSession session = TestSessions.Substitute();
         _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
-        _ = session.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
-        _ = session.ClosePollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
-        _ = session.RefreshPollsAsync(default, default!, default).ReturnsForAnyArgs(Task.CompletedTask);
+        _ = session.Polls.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = session.Polls.ClosePollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = session.Polls.RefreshPollsAsync(default, default!, default).ReturnsForAnyArgs(Task.CompletedTask);
         return session;
     }
 
@@ -84,7 +84,7 @@ public sealed class PollCardTests
     private static PollCardViewModel Card(WorkspaceViewModel vm) => Row(vm).Poll!;
 
     private static void RaisePoll(IWorkspaceSession session, PollItem poll)
-        => session.PollChanged += Raise.Event<Action<Guid, Guid, PollItem>>(PhoneRoom.Room, s_message, poll);
+        => session.Polls.PollChanged += Raise.Event<Action<Guid, Guid, PollItem>>(PhoneRoom.Room, s_message, poll);
 
     [Theory]
     [InlineData(false)]
@@ -112,7 +112,7 @@ public sealed class PollCardTests
             host.Window.MouseUp(at, MouseButton.Left);
             host.Pump();
 
-            _ = session.Received(1).VotePollAsync(PhoneRoom.Room, s_message, 2, Arg.Any<CancellationToken>());
+            _ = session.Polls.Received(1).VotePollAsync(PhoneRoom.Room, s_message, 2, Arg.Any<CancellationToken>());
             return Task.CompletedTask;
         }, width: 1280).ConfigureAwait(true);
     }
@@ -125,11 +125,11 @@ public sealed class PollCardTests
         await using (vm.ConfigureAwait(true))
         {
             await Card(vm).Options[0].VoteCommand.ExecuteAsync(null).ConfigureAwait(true);
-            _ = await session.Received(1).VotePollAsync(PhoneRoom.Room, s_message, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Polls.Received(1).VotePollAsync(PhoneRoom.Room, s_message, 0, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
             RaisePoll(session, Poll(version: 3) with { Multiple = true });
             await Card(vm).Options[1].VoteCommand.ExecuteAsync(null).ConfigureAwait(true);
-            _ = await session.Received(1).VotePollAsync(PhoneRoom.Room, s_message, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Polls.Received(1).VotePollAsync(PhoneRoom.Room, s_message, 3, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -158,17 +158,17 @@ public sealed class PollCardTests
     public async Task ARefusedVote_LeavesTheShownChoice_AndAsksForTheStateAgain()
     {
         IWorkspaceSession session = Session();
-        _ = session.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
+        _ = session.Polls.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict));
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            session.ClearReceivedCalls();
+            session.Polls.ClearReceivedCalls();
 
             await Card(vm).Options[1].VoteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
             Assert.True(Card(vm).Options[0].IsMine);
             Assert.False(Card(vm).Options[1].IsMine);
-            await session.Received(1).RefreshPollsAsync(PhoneRoom.Room, Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { s_message })), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            await session.Polls.Received(1).RefreshPollsAsync(PhoneRoom.Room, Arg.Is<IReadOnlyList<Guid>>(ids => ids.SequenceEqual(new[] { s_message })), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -179,8 +179,8 @@ public sealed class PollCardTests
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            await session.Received().RefreshPollsAsync(PhoneRoom.Room, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Contains(s_message)), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-            session.ClearReceivedCalls();
+            await session.Polls.Received().RefreshPollsAsync(PhoneRoom.Room, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Contains(s_message)), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            session.Polls.ClearReceivedCalls();
             ISessionConnectionWorkspaceSession connection = session;
 
             _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
@@ -194,7 +194,7 @@ public sealed class PollCardTests
             _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Connected);
             connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
-            await session.Received().RefreshPollsAsync(PhoneRoom.Room, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Contains(s_message)), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            await session.Polls.Received().RefreshPollsAsync(PhoneRoom.Room, Arg.Is<IReadOnlyList<Guid>>(ids => ids.Contains(s_message)), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.True(Card(vm).Options[1].VoteCommand.CanExecute(null));
         }
     }
@@ -244,11 +244,11 @@ public sealed class PollCardTests
 
                 // It asks first: nothing is sent before the answer.
                 Assert.True(vm.Room.RoomActions.Confirmation.IsOpen);
-                _ = await session.DidNotReceiveWithAnyArgs().ClosePollAsync(default, default, default).ConfigureAwait(true);
+                _ = await session.Polls.DidNotReceiveWithAnyArgs().ClosePollAsync(default, default, default).ConfigureAwait(true);
 
                 await vm.Room.RoomActions.Confirmation.ConfirmCommand.ExecuteAsync(null).ConfigureAwait(true);
                 Assert.False(vm.Room.RoomActions.Confirmation.IsOpen);
-                _ = await session.Received(1).ClosePollAsync(PhoneRoom.Room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+                _ = await session.Polls.Received(1).ClosePollAsync(PhoneRoom.Room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
             }
         }
     }
@@ -278,9 +278,9 @@ public sealed class PollCardTests
     {
         IWorkspaceSession session = Session();
         PollVoterItem first = new(Guid.CreateVersion7(), "Lan");
-        _ = session.ListPollVotersAsync(PhoneRoom.Room, s_message, 0, Guid.Empty, Arg.Any<CancellationToken>())
+        _ = session.Polls.ListPollVotersAsync(PhoneRoom.Room, s_message, 0, Guid.Empty, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, IReadOnlyList<PollVoterItem>, bool)>((OpStatus.Ok, [first], true)));
-        _ = session.ListPollVotersAsync(PhoneRoom.Room, s_message, 0, first.MemberId, Arg.Any<CancellationToken>())
+        _ = session.Polls.ListPollVotersAsync(PhoneRoom.Room, s_message, 0, first.MemberId, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, IReadOnlyList<PollVoterItem>, bool)>((OpStatus.Ok, [new(Guid.CreateVersion7(), "Hoa")], false)));
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll() with { Anonymous = anonymous })).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -309,7 +309,7 @@ public sealed class PollCardTests
     {
         IWorkspaceSession session = Session();
         NewPoll? sent = null;
-        _ = session.CreatePollAsync(default, default, default!, default)
+        _ = session.Polls.CreatePollAsync(default, default, default!, default)
             .ReturnsForAnyArgs(call =>
             {
                 sent = call.ArgAt<NewPoll>(2);
@@ -382,7 +382,7 @@ public sealed class PollCardTests
         IWorkspaceSession session = Session();
         IReadOnlyList<PollVoterItem> names = [new(Guid.CreateVersion7(), "Lan")];
         OpStatus status = OpStatus.Ok;
-        _ = session.ListPollVotersAsync(default, default, default, default, default)
+        _ = session.Polls.ListPollVotersAsync(default, default, default, default, default)
             .ReturnsForAnyArgs(_ => Task.FromResult<(OpStatus, IReadOnlyList<PollVoterItem>, bool)>((status, names, false)));
         WorkspaceViewModel vm = await OpenAsync(session, Asking(Poll())).ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
@@ -404,7 +404,7 @@ public sealed class PollCardTests
             Assert.Equal("Lan, Hoa", Names(sections[0]));
             // A list that was never opened asks for nothing.
             Assert.Empty(sections[1].Rows);
-            _ = await session.DidNotReceive().ListPollVotersAsync(PhoneRoom.Room, s_message, 1, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            _ = await session.Polls.DidNotReceive().ListPollVotersAsync(PhoneRoom.Room, s_message, 1, Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 

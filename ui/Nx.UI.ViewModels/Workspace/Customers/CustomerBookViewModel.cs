@@ -534,7 +534,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
         _subscriptions.Add(_book.SubscribeContactChanged((id, name, phone) => _dispatcher.Post(() => this.OnContactPush(id, name, phone))));
         _session.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
-        _session.OmnichannelTagsChanged += this.OnLabelsOffThread;
+        _session.Tags.LabelsChanged += this.OnLabelsOffThread;
         _stages.EnsureLoaded();
         this.ShowFilterChoices();
         _ = this.LoadTagsAsync();
@@ -556,7 +556,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
 
         _subscriptions.Clear();
         _session.OmnichannelConversationChanged -= this.OnConversationPushedOffThread;
-        _session.OmnichannelTagsChanged -= this.OnLabelsOffThread;
+        _session.Tags.LabelsChanged -= this.OnLabelsOffThread;
         _typingCall.Cancel();
         _rereadCall.Cancel();
         _pushed.Clear();
@@ -857,7 +857,7 @@ public sealed partial class CustomerBookViewModel : ObservableObject, IDisposabl
     private async Task LoadTagsAsync()
     {
         IReadOnlyList<ConversationLabelItem>? tags = await SessionCallGuard
-            .RunAsync<IReadOnlyList<ConversationLabelItem>?>(async () => await _session.LoadOmnichannelTagsAsync().ConfigureAwait(true), null)
+            .RunAsync<IReadOnlyList<ConversationLabelItem>?>(async () => await _session.Tags.LoadLabelsAsync().ConfigureAwait(true), null)
             .ConfigureAwait(true);
         if (_open && tags is not null)
         {

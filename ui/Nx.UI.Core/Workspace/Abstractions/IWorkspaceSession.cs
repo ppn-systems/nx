@@ -24,7 +24,6 @@ public interface IWorkspaceSession
     : IChatWorkspaceSession,
       IOmnichannelWorkspaceSession,
       IAccountWorkspaceSession,
-      IConversationLabelWorkspaceSession,
       IProfileWorkspaceSession,
       IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
@@ -38,8 +37,6 @@ public interface IWorkspaceSession
       ILocalCacheWorkspaceSession,
       IChatMessageActionWorkspaceSession,
       IChannelMessageRecallWorkspaceSession,
-      IPollWorkspaceSession,
-      IChannelPollWorkspaceSession,
       ISessionConnectionWorkspaceSession,
       IConnectionCheckWorkspaceSession,
       IRateLimitWorkspaceSession,
@@ -52,6 +49,21 @@ public interface IWorkspaceSession
       IChannelFriendInviteWorkspaceSession,
       ICustomerExportSource
 {
+    /// <summary>The member's own conversation labels.</summary>
+    IConversationLabelWorkspaceSession Labels { get; }
+
+    /// <summary>The organization's tags on customer conversations, through the same calls as the labels.</summary>
+    IConversationLabelWorkspaceSession Tags { get; }
+
+    /// <summary>The quick replies of customer conversations.</summary>
+    IQuickReplyWorkspaceSession QuickReplies { get; }
+
+    /// <summary>The polls of internal rooms.</summary>
+    IPollWorkspaceSession Polls { get; }
+
+    /// <summary>The polls of a platform's groups.</summary>
+    IChannelPollWorkspaceSession ChannelPolls { get; }
+
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();
 

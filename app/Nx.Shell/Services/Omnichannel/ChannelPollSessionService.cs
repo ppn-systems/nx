@@ -12,6 +12,7 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Omnichannel;
@@ -21,7 +22,7 @@ namespace Nx.Shell.Services.Omnichannel;
 /// each new state into the stored message. It moves no cursor and does nothing by itself: a request that changes
 /// something is sent once, and after a lost reply only its state is asked for.
 /// </summary>
-internal sealed class ChannelPollSessionService
+internal sealed class ChannelPollSessionService : IChannelPollWorkspaceSession
 {
     /// <summary>How long the finish push is awaited before the read counts as failed: a stopped connector never answers.</summary>
     public static readonly TimeSpan FinishTimeout = TimeSpan.FromSeconds(75);
@@ -37,24 +38,49 @@ internal sealed class ChannelPollSessionService
     private readonly IChannelMessageSocketClient _socket;
     private readonly ILocalWorkspaceStore _store;
     private readonly TimeProvider _time;
-    private readonly Action<Guid, Guid, ChannelPollItem> _changed;
+    private readonly Func<bool> _canRead;
+    private readonly Func<bool> _canAct;
+    private readonly Func<Guid, string?> _memberName;
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, TaskCompletionSource<bool>> _waiters = [];
     private readonly List<ChannelPollReadFinishedSnapshot> _early = [];
 
-    public ChannelPollSessionService(IChannelMessageSocketClient socket, ILocalWorkspaceStore store, TimeProvider time, Action<Guid, Guid, ChannelPollItem> changed)
+    public ChannelPollSessionService(
+        IChannelMessageSocketClient socket,
+        ILocalWorkspaceStore store,
+        TimeProvider time,
+        Func<bool> canRead,
+        Func<bool> canAct,
+        Func<Guid, string?> memberName)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(changed);
+        ArgumentNullException.ThrowIfNull(canRead);
+        ArgumentNullException.ThrowIfNull(canAct);
+        ArgumentNullException.ThrowIfNull(memberName);
         _socket = socket;
         _store = store;
         _time = time;
-        _changed = changed;
+        _canRead = canRead;
+        _canAct = canAct;
+        _memberName = memberName;
     }
 
-    public async Task<ChannelPollRefresh> RefreshAsync(Guid roomId, Guid messageId, CancellationToken ct)
+    /// <inheritdoc />
+    public event Action<Guid, Guid, ChannelPollItem>? ChannelPollChanged;
+
+    /// <inheritdoc />
+    public bool CanReadChannelPolls => _canRead();
+
+    /// <inheritdoc />
+    public bool CanActOnChannelPolls => _canAct();
+
+    /// <inheritdoc />
+    public string? ChannelPollMemberName(Guid memberId) => _memberName(memberId);
+
+    /// <inheritdoc />
+    public async Task<ChannelPollRefresh> RefreshChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
     {
         RefreshChannelPollOutcome outcome = await SocketCallGuard.OutcomeAsync(
             () => _socket.RefreshChannelPollAsync(roomId, messageId, ct),
@@ -96,7 +122,8 @@ internal sealed class ChannelPollSessionService
         _ = waiter?.TrySetResult(push.Outcome == ChannelPollReadOutcome.Ok);
     }
 
-    public async Task<ChannelPollActResult> VoteAsync(Guid roomId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<ChannelPollActResult> VoteChannelPollAsync(Guid roomId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct = default)
     {
         Guid request = Guid.CreateVersion7();
         VoteChannelPollOutcome outcome = await SocketCallGuard.OutcomeAsync(
@@ -112,14 +139,16 @@ internal sealed class ChannelPollSessionService
         return await this.OutcomeAsync(request, outcome.Status, ct).ConfigureAwait(false);
     }
 
-    public async Task<ChannelPollActResult> EndAsync(Guid roomId, Guid messageId, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<ChannelPollActResult> EndChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
     {
         Guid request = Guid.CreateVersion7();
         OpStatus status = await SocketCallGuard.StatusAsync(() => _socket.EndChannelPollAsync(request, roomId, messageId, ct)).ConfigureAwait(false);
         return await this.OutcomeAsync(request, status, ct).ConfigureAwait(false);
     }
 
-    public async Task<ChannelPollActResult> CreateAsync(Guid roomId, NewChannelPoll poll, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<ChannelPollActResult> CreateChannelPollAsync(Guid roomId, NewChannelPoll poll, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(poll);
         Guid request = Guid.CreateVersion7();
@@ -285,7 +314,7 @@ internal sealed class ChannelPollSessionService
             // The cache is best-effort; the row on screen still follows.
         }
 
-        _changed(roomId, messageId, poll);
+        this.ChannelPollChanged?.Invoke(roomId, messageId, poll);
     }
 
     private Task<bool> WaitAsync(Guid commandId)

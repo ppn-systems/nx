@@ -38,6 +38,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     private readonly List<QuickReplyTemplate> _quickReplies = [];
     private readonly List<(Guid RoomId, bool IsTyping)> _typingHistory = [];
     private FakeRoomPresence? _presence;
+    private FakeLabels? _labelCalls;
     private readonly List<(Guid RoomId, long UpToRoomSeq)> _markedReadHistory = [];
     private readonly List<ConversationLabelItem> _labels = [];
     [SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "In memory; see DisposeAsync.")]
@@ -118,10 +119,34 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     public event Action<Guid, long, int>? RoomReadStateUpdated;
 
     /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged
+    public IConversationLabelWorkspaceSession Labels => _labelCalls ??= new FakeLabels(this);
+
+    private sealed class FakeLabels(FakeWorkspaceSession session) : IConversationLabelWorkspaceSession
     {
-        add { }
-        remove { }
+        // Never raised: the fake has a single local writer.
+        public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
+            => Task.FromResult<IReadOnlyList<ConversationLabelItem>>([.. session._labels]);
+
+        public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
+            Guid labelId,
+            string name,
+            byte colorIndex,
+            int sortOrder,
+            IReadOnlyList<Guid> roomIds,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
+            => throw new NotSupportedException();
+
+        public Task<OpStatus> SetRoomLabelsAsync(Guid roomId, IReadOnlyList<Guid> labelIds, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 
     /// <summary>Simulates a new incoming message from another participant on the active session.</summary>
@@ -224,13 +249,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
         }
 
         return Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]);
-    }
-
-    /// <inheritdoc />
-    public Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [.. _quickReplies]));
     }
 
     /// <inheritdoc />
@@ -623,34 +641,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult<IReadOnlyList<ConversationLabelItem>>([.. _labels]);
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
-        Guid labelId,
-        string name,
-        byte colorIndex,
-        int sortOrder,
-        IReadOnlyList<Guid> roomIds,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomLabelsAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> labelIds,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
     public Task<IReadOnlyList<ConversationRoomItem>> LoadCachedRoomsAsync(CancellationToken ct = default)
         => this.LoadRoomsAsync(ct);
 
@@ -664,7 +654,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ConversationLabelItem>> LoadCachedLabelsAsync(CancellationToken ct = default)
-        => this.LoadLabelsAsync(ct);
+        => this.Labels.LoadLabelsAsync(ct);
 
     /// <inheritdoc />
     public Task<IReadOnlyDictionary<Guid, RoomDraftState>> LoadDraftsAsync(CancellationToken ct = default)

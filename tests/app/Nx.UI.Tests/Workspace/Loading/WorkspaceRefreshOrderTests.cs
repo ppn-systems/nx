@@ -36,7 +36,7 @@ public sealed class WorkspaceRefreshOrderTests
     {
         IWorkspaceSession session = Session(cached: true);
         TaskCompletionSource<IReadOnlyList<ConversationLabelItem>> labels = new();
-        _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>())
+        _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(fails ? Task.FromException<IReadOnlyList<ConversationLabelItem>>(new TimeoutException()) : labels.Task);
         WorkspaceViewModel vm = New(session);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -55,14 +55,14 @@ public sealed class WorkspaceRefreshOrderTests
     {
         IWorkspaceSession session = Session(cached: true);
         TaskCompletionSource<LoadQuickRepliesResult> replies = new();
-        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(replies.Task);
+        _ = session.QuickReplies.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(replies.Task);
         WorkspaceViewModel vm = New(session);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
         Task load = vm.InitializeAsync();
 
-        _ = await session.Received(1).LoadLabelsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await session.Received(1).LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await session.Labels.Received(1).LoadLabelsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await session.Tags.Received(1).LoadLabelsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await session.Received(1).LoadChannelAccountNoticesAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         _ = await session.Received(1).LoadContactsAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         replies.SetResult(new LoadQuickRepliesResult(Nx.Contracts.Common.OpStatus.Ok, []));
@@ -75,7 +75,7 @@ public sealed class WorkspaceRefreshOrderTests
     {
         IWorkspaceSession session = Session(cached: true);
         TaskCompletionSource<IReadOnlyList<ConversationLabelItem>> labels = new();
-        _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(labels.Task);
+        _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(labels.Task);
         WorkspaceViewModel vm = New(session);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         Task load = vm.InitializeAsync();
@@ -93,7 +93,7 @@ public sealed class WorkspaceRefreshOrderTests
     {
         IWorkspaceSession session = Session(cached: true);
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromException<ContactsSnapshot>(new TimeoutException()));
-        _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+        _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = "VIP", ColorIndex = 1, RoomIds = [] }]));
         WorkspaceViewModel vm = New(session);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -132,7 +132,7 @@ public sealed class WorkspaceRefreshOrderTests
         TaskCompletionSource<ContactsSnapshot> contacts = new();
         TaskCompletionSource<IReadOnlyList<ConversationLabelItem>> labels = new();
         _ = session.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(contacts.Task);
-        _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(labels.Task);
+        _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(labels.Task);
         WorkspaceViewModel vm = New(session);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
