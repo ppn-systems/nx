@@ -57,12 +57,12 @@ internal static class StaffRecordMerge
                 context,
                 AuditAction.StaffRecordDeleted,
                 goes.Id,
-                AuditDetail.StaffRecordDeleted(StaffRecordPolicy.ToWireDate(goes.LeavingDate), gone.Aggregate.RetentionMonths, []),
+                StaffRecordAuditDetail.StaffRecordDeleted(StaffRecordPolicy.ToWireDate(goes.LeavingDate), gone.Aggregate.RetentionMonths, []),
                 now),
         ];
         if (fields.Count > 0)
         {
-            audits.Add(StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, stays.Id, AuditDetail.StaffFieldsChanged(fields), now));
+            audits.Add(StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, stays.Id, StaffRecordAuditDetail.StaffFieldsChanged(fields), now));
         }
 
         return new StaffMergeDecision(OpStatus.Ok, merged, fields.Count > 0, goes.Id, audits);

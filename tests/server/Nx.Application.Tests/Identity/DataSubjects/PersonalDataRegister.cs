@@ -69,7 +69,7 @@ internal static class PersonalDataRegister
             By(Sql(DataSubjectSql.ListExportAnnouncementReceipts)),
             Because("ON DELETE CASCADE from announcement, which PurgeAnnouncements ages out.")),
         new("audit_log",
-            Because("Append-only for the runtime role (SELECT and INSERT only) and ids only (AuditDetail): nothing in a row names anybody once the member or contact is scrubbed."),
+            Because("Append-only for the runtime role (SELECT and INSERT only) and ids only (AuditDetailJson): nothing in a row names anybody once the member or contact is scrubbed."),
             By(Sql(DataSubjectSql.ListExportAuditEvents)).AndOpen(Gaps, "The customer export holds no entry about the customer"),
             Because("PurgeAuditLog calls nx_purge_audit_log (migration 0005), which deletes rows past the sign-in and administrative terms.")),
         new("conversation_label",

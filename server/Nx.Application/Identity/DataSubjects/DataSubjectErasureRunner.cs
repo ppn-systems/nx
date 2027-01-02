@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Identity.StaffRecords;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
 using Nx.Contracts.Identity.Sessions;
@@ -95,7 +96,7 @@ public sealed class DataSubjectErasureRunner
                         current.RequestedBy,
                         AuditAction.StaffFileDeleted,
                         _timeProvider.GetUtcNow(),
-                        detailJson: AuditDetail.StaffFile(fileId, StaffFileKind.Cv),
+                        detailJson: StaffRecordAuditDetail.StaffFile(fileId, StaffFileKind.Cv),
                         targetKind: AuditTargetKind.StaffRecord,
                         targetId: recordId),
                     ct)
@@ -164,7 +165,7 @@ public sealed class DataSubjectErasureRunner
             AuditAction.MemberErased,
             now,
             targetMemberId: member,
-            detailJson: AuditDetail.DataSubjectRequestId(request.Id),
+            detailJson: DataSubjectAuditDetail.DataSubjectRequestId(request.Id),
             targetKind: AuditTargetKind.DataSubjectRequest,
             targetId: request.Id);
         return await this.CompleteAsync(current, audit, now, ct).ConfigureAwait(false);
@@ -215,7 +216,7 @@ public sealed class DataSubjectErasureRunner
             request.RequestedBy,
             AuditAction.ContactErased,
             now,
-            detailJson: AuditDetail.DataSubjectRequestId(request.Id),
+            detailJson: DataSubjectAuditDetail.DataSubjectRequestId(request.Id),
             targetKind: AuditTargetKind.OmniContact,
             targetId: contactId);
         return await this.CompleteAsync(current, audit, now, ct).ConfigureAwait(false);
@@ -264,7 +265,7 @@ public sealed class DataSubjectErasureRunner
             request.RequestedBy,
             AuditAction.GroupSenderErased,
             now,
-            detailJson: AuditDetail.DataSubjectRequestId(request.Id),
+            detailJson: DataSubjectAuditDetail.DataSubjectRequestId(request.Id),
             targetKind: AuditTargetKind.ChannelAccount,
             targetId: accountId);
         return await this.CompleteAsync(current, audit, now, ct).ConfigureAwait(false);
@@ -303,7 +304,7 @@ public sealed class DataSubjectErasureRunner
             AuditAction.DataSubjectRequestBlocked,
             now,
             targetMemberId: request.SubjectMemberId,
-            detailJson: AuditDetail.DataSubjectKind((int)request.Kind),
+            detailJson: DataSubjectAuditDetail.DataSubjectKind((int)request.Kind),
             targetKind: request.Kind == DataSubjectRequestKind.ContactErasure ? AuditTargetKind.OmniContact : AuditTargetKind.DataSubjectRequest,
             targetId: request.Kind == DataSubjectRequestKind.ContactErasure ? request.SubjectContactId : request.Id);
         _ = await _requests.SaveAsync(blocked, audit, ct).ConfigureAwait(false);

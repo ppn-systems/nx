@@ -1,6 +1,8 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using Nx.Contracts.Identity.Audit;
+
 namespace Nx.Infrastructure.Persistence.Identity.Audit;
 
 /// <summary>The audit log.</summary>
@@ -15,7 +17,7 @@ internal static class AuditLogSql
         """;
 
     // The detail of a change that did nothing but tie an account to a staff record.
-    private const string OnlyTiesAnAccount = """{"fields":["account"]}""";
+    private const string OnlyTiesAnAccount = $$"""'{"{{AuditDetailKeys.Fields}}":["account"]}'""";
 
     // What the filters match, the same for a page and for the count, so that a total never tells of a row the caller may not
     // see. $1 organization, $2 actor, $3 actions (empty = any), $4 target member, $5 from, $6 to, $7 whether the caller may
@@ -32,7 +34,7 @@ internal static class AuditLogSql
           AND ($4::uuid IS NULL OR $9::boolean OR NOT (a.action BETWEEN {SqlEnumValues.AuditActionFileListViewed} AND {SqlEnumValues.AuditActionFileFiguresViewed}))
           AND ($5::timestamptz IS NULL OR a.created_at >= $5)
           AND ($6::timestamptz IS NULL OR a.created_at < $6)
-          AND ($7::boolean OR a.action <> $8 OR a.detail_json IS DISTINCT FROM '{OnlyTiesAnAccount}'::jsonb)
+          AND ($7::boolean OR a.action <> $8 OR a.detail_json IS DISTINCT FROM {OnlyTiesAnAccount}::jsonb)
         """;
 
     // $10 cursor id (null = none), $11 limit, $12 to $16 the target kinds role, organization unit, tag, quick reply and staff
