@@ -463,6 +463,29 @@
   <data name="Audit_Detail_inherits" xml:space="preserve"><value>Kế thừa</value></data>
   <data name="Audit_Detail_roles" xml:space="preserve"><value>Vai trò</value></data>
   <data name="Audit_Detail_fields" xml:space="preserve"><value>Trường đã sửa</value></data>
+  <data name="Audit_Detail_proxyRemoved" xml:space="preserve"><value>Đã gỡ proxy</value></data>
+  <data name="Audit_Refusal_11" xml:space="preserve"><value>Vừa có một câu trả lời khác của tài khoản này</value></data>
+  <data name="Audit_Refusal_12" xml:space="preserve"><value>Lần trả lời trước còn lưu ý, cần đợi một lúc</value></data>
+  <data name="Audit_Refusal_13" xml:space="preserve"><value>Lời mời này đã được trả lời đủ số lần trong ngày</value></data>
+  <data name="Audit_Reason_moderator_remove" xml:space="preserve"><value>Người điều hành gỡ tin</value></data>
+  <data name="Audit_Via_operatorAddOwner" xml:space="preserve"><value>Người quản lý máy chủ thêm chủ sở hữu</value></data>
+  <data name="Audit_Row_contract" xml:space="preserve"><value>Hợp đồng</value></data>
+  <data name="Audit_Row_pay" xml:space="preserve"><value>Mức lương</value></data>
+  <data name="Audit_Row_event" xml:space="preserve"><value>Mục trong quá trình</value></data>
+  <data name="Audit_Row_year" xml:space="preserve"><value>Số liệu năm</value></data>
+  <data name="Audit_Change_added" xml:space="preserve"><value>Thêm mới</value></data>
+  <data name="Audit_Change_corrected" xml:space="preserve"><value>Sửa lại</value></data>
+  <data name="Audit_Change_deleted" xml:space="preserve"><value>Xóa</value></data>
+  <data name="Audit_Detail_via" xml:space="preserve"><value>Cách thêm</value></data>
+  <data name="Audit_Detail_proxyId" xml:space="preserve"><value>Mã proxy</value></data>
+  <data name="Audit_Detail_before" xml:space="preserve"><value>Trước khi đổi</value></data>
+  <data name="Audit_Detail_after" xml:space="preserve"><value>Sau khi đổi</value></data>
+  <data name="Audit_Detail_afterRoomId" xml:space="preserve"><value>Xem tiếp sau phòng có mã</value></data>
+  <data name="Audit_Detail_beforeSeq" xml:space="preserve"><value>Xem các tin trước tin số</value></data>
+  <data name="Audit_Detail_limit" xml:space="preserve"><value>Số tin tối đa mỗi lần xem</value></data>
+  <data name="Audit_Detail_survivorId" xml:space="preserve"><value>Mã khách hàng được giữ lại</value></data>
+  <data name="Audit_Detail_mergedIds" xml:space="preserve"><value>Mã các khách hàng đã gộp vào</value></data>
+  <data name="Audit_Detail_conversationCount" xml:space="preserve"><value>Số hội thoại được chuyển</value></data>
   <data name="Audit_Person_Actor" xml:space="preserve"><value>Tìm theo người thực hiện</value></data>
   <data name="Audit_Person_Target" xml:space="preserve"><value>Tìm theo người bị tác động</value></data>
   <data name="Audit_Side" xml:space="preserve"><value>Người cần tìm là</value></data>
@@ -483,7 +506,6 @@
   <data name="Audit_MembersFailed" xml:space="preserve"><value>Chưa tải được danh sách người để tìm.</value></data>
   <data name="Audit_Filtered" xml:space="preserve"><value>Đang lọc theo:</value></data>
   <data name="Audit_RemoveFilter" xml:space="preserve"><value>Bỏ lọc {0}</value></data>
-  <data name="Audit_ClearAll" xml:space="preserve"><value>Bỏ hết bộ lọc</value></data>
   <data name="Audit_UnknownPerson" xml:space="preserve"><value>người đã chọn</value></data>
   <data name="Audit_NoActor" xml:space="preserve"><value>Không rõ</value></data>
   <data name="Audit_FilterByPerson" xml:space="preserve"><value>Chỉ xem việc người này đã làm</value></data>
@@ -495,6 +517,7 @@
   <data name="Audit_Mark_Security" xml:space="preserve"><value>Bảo mật</value></data>
   <data name="Audit_Mark_Access" xml:space="preserve"><value>Quyền truy cập</value></data>
   <data name="Audit_Mark_Data" xml:space="preserve"><value>Dữ liệu</value></data>
+  <data name="Audit_Mark_Other" xml:space="preserve"><value>Khác</value></data>
   <data name="Audit_Name_25" xml:space="preserve"><value>Xem danh sách kênh để giám sát</value></data>
   <data name="Audit_Name_26" xml:space="preserve"><value>Đọc kênh để giám sát</value></data>
   <data name="Audit_Sentence_25" xml:space="preserve"><value>đã xem danh sách kênh để giám sát</value></data>
@@ -2445,6 +2468,7 @@
   <data name="Audit_LibraryKind_3" xml:space="preserve"><value>Âm thanh</value></data>
   <data name="Audit_LibraryKind_4" xml:space="preserve"><value>Tài liệu</value></data>
   <data name="Audit_Details" xml:space="preserve"><value>Chi tiết</value></data>
+  <data name="Audit_DetailsOf" xml:space="preserve"><value>Chi tiết: {0}, lúc {1}</value></data>
   <data name="Audit_When" xml:space="preserve"><value>Lúc</value></data>
   <data name="Audit_Group" xml:space="preserve"><value>Nhóm</value></data>
   <data name="Audit_Newer" xml:space="preserve"><value>Mới hơn</value></data>
