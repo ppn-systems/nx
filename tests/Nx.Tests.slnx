@@ -24,6 +24,7 @@
     <Project Path="../satellites/Nx.Sidecar/Nx.Sidecar.csproj" />
   </Folder>
   <Folder Name="/ui/">
+    <Project Path="../ui/Nx.Releases/Nx.Releases.csproj" />
     <Project Path="../ui/Nx.UI.Components/Nx.UI.Components.csproj" />
     <Project Path="../ui/Nx.UI.Core/Nx.UI.Core.csproj" />
     <Project Path="../ui/Nx.UI.Storage/Nx.UI.Storage.csproj" />

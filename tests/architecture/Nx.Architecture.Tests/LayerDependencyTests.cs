@@ -57,13 +57,14 @@ public sealed partial class LayerDependencyTests
     {
         ["Nx.Socket"] = [],
         ["Nx.Socket.Sessions"] = [],
-        ["Nx.UI.Core"] = [],
+        ["Nx.Releases"] = [],
+        ["Nx.UI.Core"] = ["Nx.Releases"],
         ["Nx.UI.Storage"] = ["Nx.UI.Core"],
         ["Nx.UI.ViewModels"] = ["Nx.UI.Core"],
         ["Nx.UI.Components"] = ["Nx.UI.Core", "Nx.UI.ViewModels"],
         ["Nx.Shell"] = ["Nx.Socket", "Nx.Socket.Sessions", "Nx.UI.Core", "Nx.UI.Storage", "Nx.UI.ViewModels", "Nx.UI.Components"],
         ["Nx.Desktop"] = ["Nx.Shell"],
-        ["Nx.Install"] = ["Nx.UI.Core"],
+        ["Nx.Install"] = ["Nx.Releases"],
         ["Nx.Android"] = ["Nx.Shell"],
         ["Nx.iOS"] = ["Nx.Shell"],
         ["Nx.Web.ViewModels"] = ["Nx.Socket"],
@@ -312,7 +313,7 @@ public sealed partial class LayerDependencyTests
     [Fact]
     public void StorageImplementations_AreNotNamedByCoreViewModelsOrComponents()
     {
-        string[] roots = ["ui/Nx.UI.Core", "ui/Nx.UI.ViewModels", "ui/Nx.UI.Components"];
+        string[] roots = ["ui/Nx.Releases", "ui/Nx.UI.Core", "ui/Nx.UI.ViewModels", "ui/Nx.UI.Components"];
         string[] forbidden = ["Nx.UI.Storage", "Nalix.Database"];
         List<string> violations = [];
 

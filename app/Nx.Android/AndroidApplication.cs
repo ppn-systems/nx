@@ -10,13 +10,13 @@ using Avalonia.Android;
 using Nx.Android.Files;
 using Nx.Android.Push;
 using Nx.Android.Security;
+using Nx.Releases.Branding;
 using Nx.Shell;
 using Nx.Shell.Platform;
 using Nx.Shell.Platform.Files;
 using Nx.Shell.Platform.Protection;
 using Nx.Shell.Push;
 using Nx.Shell.Updates;
-using Nx.UI.Core.Branding;
 using Nx.UI.Core.Updates;
 
 namespace Nx.Android;
