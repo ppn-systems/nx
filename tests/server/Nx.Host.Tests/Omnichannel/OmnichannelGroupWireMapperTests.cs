@@ -9,7 +9,7 @@ using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel;
@@ -22,7 +22,7 @@ public sealed class OmnichannelGroupWireMapperTests
     [Fact]
     public void ToWire_Message_CarriesTheSender()
     {
-        ChannelMessageWire wire = OmnichannelWireMapper.ToWire(new ChannelMessageRecord
+        ChannelMessageWire wire = ConversationWireMapper.ToWire(new ChannelMessageRecord
         {
             OrganizationId = s_organization,
             ConversationId = Guid.CreateVersion7(),
@@ -49,8 +49,8 @@ public sealed class OmnichannelGroupWireMapperTests
             RemovedFile = RemovedFileKind.Picture,
         };
 
-        ChannelMessageWire wire = OmnichannelWireMapper.ToWire(removed);
-        ChannelMessageWire recalled = OmnichannelWireMapper.ToWire(removed with { RecalledAt = DateTimeOffset.UnixEpoch });
+        ChannelMessageWire wire = ConversationWireMapper.ToWire(removed);
+        ChannelMessageWire recalled = ConversationWireMapper.ToWire(removed with { RecalledAt = DateTimeOffset.UnixEpoch });
 
         Assert.Equal((RemovedFileKind.Picture, removed.AttachmentObjectId.Value), (wire.RemovedFile, wire.AttachmentObjectId));
         Assert.Equal(RemovedFileKind.None, recalled.RemovedFile);
@@ -61,7 +61,7 @@ public sealed class OmnichannelGroupWireMapperTests
     [InlineData(ChannelKind.FacebookPage)]
     public void ToWire_ConversationSummary_CarriesTheSummaryChannelKind(ChannelKind kind)
     {
-        ConversationWire wire = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0) with { ChannelKind = kind });
+        ConversationWire wire = ConversationWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0) with { ChannelKind = kind });
 
         Assert.Equal(kind, wire.Channel);
     }
@@ -69,7 +69,7 @@ public sealed class OmnichannelGroupWireMapperTests
     [Fact]
     public void ToWire_ConversationSummary_WithoutAKind_IsNotLabelledAPlatform()
     {
-        ConversationWire wire = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0));
+        ConversationWire wire = ConversationWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0));
 
         Assert.Equal(default, wire.Channel);
         Assert.NotEqual(ChannelKind.ZaloPersonal, wire.Channel);
@@ -81,9 +81,9 @@ public sealed class OmnichannelGroupWireMapperTests
         DateTimeOffset customerWrote = DateTimeOffset.FromUnixTimeMilliseconds(1_800_000_000_123);
         ConversationSummary summary = Summary(ChannelConversationKind.Direct, 0) with { ChannelKind = ChannelKind.FacebookPage };
 
-        ConversationWire open = OmnichannelWireMapper.ToWire(summary with { Conversation = summary.Conversation with { LastInboundAt = customerWrote } });
-        ConversationWire neverWritten = OmnichannelWireMapper.ToGroupEventWire(summary);
-        ConversationWire noWindow = OmnichannelWireMapper.ToWire(summary with { ChannelKind = ChannelKind.ZaloPersonal });
+        ConversationWire open = ConversationWireMapper.ToWire(summary with { Conversation = summary.Conversation with { LastInboundAt = customerWrote } });
+        ConversationWire neverWritten = ConversationWireMapper.ToGroupEventWire(summary);
+        ConversationWire noWindow = ConversationWireMapper.ToWire(summary with { ChannelKind = ChannelKind.ZaloPersonal });
 
         Assert.Equal(1_800_000_000_123L + 86_400_000L, open.ReplyDeadlineAtUnixMs);
         Assert.Equal(1L, neverWritten.ReplyDeadlineAtUnixMs);
@@ -93,7 +93,7 @@ public sealed class OmnichannelGroupWireMapperTests
     [Fact]
     public void ToWire_Conversation_CarriesKindAndMemberCount()
     {
-        ConversationWire wire = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 42));
+        ConversationWire wire = ConversationWireMapper.ToWire(Summary(ChannelConversationKind.Group, 42));
 
         Assert.Equal(ChannelConversationKind.Group, wire.Kind);
         Assert.Equal(42, wire.GroupMemberCount);
@@ -102,7 +102,7 @@ public sealed class OmnichannelGroupWireMapperTests
     [Fact]
     public void ToGroupEventWire_AlsoCarriesKind()
     {
-        ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(Summary(ChannelConversationKind.Group, 7));
+        ConversationWire wire = ConversationWireMapper.ToGroupEventWire(Summary(ChannelConversationKind.Group, 7));
 
         Assert.Equal(ChannelConversationKind.Group, wire.Kind);
         Assert.Equal(7, wire.GroupMemberCount);
@@ -113,9 +113,9 @@ public sealed class OmnichannelGroupWireMapperTests
     {
         DateTimeOffset until = DateTimeOffset.FromUnixTimeMilliseconds(1_800_000_000_123);
 
-        ConversationWire timed = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3, new ConversationMarkerState { Pinned = true, MutedUntil = until, ManualUnread = true }));
-        ConversationWire forever = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3, new ConversationMarkerState { MutedUntil = ConversationMarkerPolicy.MuteForever }));
-        ConversationWire none = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3));
+        ConversationWire timed = ConversationWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3, new ConversationMarkerState { Pinned = true, MutedUntil = until, ManualUnread = true }));
+        ConversationWire forever = ConversationWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3, new ConversationMarkerState { MutedUntil = ConversationMarkerPolicy.MuteForever }));
+        ConversationWire none = ConversationWireMapper.ToWire(Summary(ChannelConversationKind.Group, 3));
 
         Assert.True(timed.Pinned);
         Assert.Equal(1_800_000_000_123L, timed.MutedUntilUnixMs);
@@ -136,7 +136,7 @@ public sealed class OmnichannelGroupWireMapperTests
             UnreadCount = 4,
         };
 
-        ConversationWire wire = OmnichannelWireMapper.ToGroupEventWire(summary);
+        ConversationWire wire = ConversationWireMapper.ToGroupEventWire(summary);
 
         Assert.True(wire.Pinned);
         Assert.Equal(-1L, wire.MutedUntilUnixMs);
@@ -148,8 +148,8 @@ public sealed class OmnichannelGroupWireMapperTests
     [Fact]
     public void ToWire_DirectConversation_HasKindDirectAndEmptySender()
     {
-        ConversationWire conversation = OmnichannelWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0));
-        ChannelMessageWire message = OmnichannelWireMapper.ToWire(new ChannelMessageRecord
+        ConversationWire conversation = ConversationWireMapper.ToWire(Summary(ChannelConversationKind.Direct, 0));
+        ChannelMessageWire message = ConversationWireMapper.ToWire(new ChannelMessageRecord
         {
             OrganizationId = s_organization,
             ConversationId = Guid.CreateVersion7(),

@@ -26,7 +26,7 @@ internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSo
             static _ => { },
             static reply => ToChatSettingsOutcome(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> SetChatReceiptsEnabledAsync(bool enabled, CancellationToken ct = default)
@@ -42,7 +42,7 @@ internal sealed class OrganizationSettingsSocketClient : IOrganizationSettingsSo
                     new SignInRulesSnapshot(reply.MinPasswordLength, reply.SessionIdleDays, reply.SessionMaxDays, reply.MaxDevices),
                     reply.Version),
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             static status => (status, default, 0));
 
     /// <inheritdoc />

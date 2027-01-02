@@ -46,6 +46,12 @@ public sealed class SocketSessionRequestOptionsTests
     }
 
     [Fact]
+    public void BuildRequestOptions_PureRead_RetriesAsAnIdempotentRequestDoes()
+        => Assert.Equal(
+            SocketSession.BuildRequestOptions(10_000, RequestRetryMode.Idempotent),
+            SocketSession.BuildRequestOptions(10_000, RequestRetryMode.PureRead));
+
+    [Fact]
     public async Task IdempotentCalls_UseRetryOptions()
     {
         Guid id = Guid.CreateVersion7();

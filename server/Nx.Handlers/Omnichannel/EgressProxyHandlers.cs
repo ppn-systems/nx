@@ -12,6 +12,7 @@ using Nx.Contracts.Omnichannel.Proxies.C2S;
 using Nx.Contracts.Omnichannel.Proxies.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -53,7 +54,7 @@ public sealed class EgressProxyHandlers
             static (ListEgressProxiesReply reply, ListEgressProxiesResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Proxies = state.Status == OpStatus.Ok ? OmnichannelWireMapper.ToWire(state.Proxies) : [];
+                reply.Proxies = state.Status == OpStatus.Ok ? ChannelAccountWireMapper.ToWire(state.Proxies) : [];
                 reply.CanStoreCredentials = state.CanStoreCredentials;
                 reply.ServerCountry = state.Status == OpStatus.Ok ? state.ServerCountry : string.Empty;
             },

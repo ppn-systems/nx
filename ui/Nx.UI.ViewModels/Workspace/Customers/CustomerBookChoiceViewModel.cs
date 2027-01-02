@@ -2,12 +2,12 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Filters;
 
 namespace Nx.UI.ViewModels.Workspace.Customers;
 
 /// <summary>A choice of the filter panel of the book, which also knows what it stands for.</summary>
-public sealed class CustomerBookChoiceViewModel : InboxChoiceViewModel
+public sealed class CustomerBookChoiceViewModel : FilterChoiceViewModel
 {
     internal CustomerBookChoiceViewModel(Action choose, Guid id = default, uint colorArgb = 0)
         : base(choose)
@@ -16,7 +16,7 @@ public sealed class CustomerBookChoiceViewModel : InboxChoiceViewModel
         this.ColorArgb = colorArgb;
     }
 
-    /// <summary>The step, tag, member or account it stands for; empty otherwise.</summary>
+    /// <summary>The step, tag or account it stands for; empty otherwise.</summary>
     public Guid Id { get; }
 
     /// <summary>Colour of a step; 0 without one.</summary>

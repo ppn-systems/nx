@@ -71,7 +71,7 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
             },
             static reply => ToRooms(reply),
             ct,
-            RequestRetryMode.Idempotent).ConfigureAwait(false);
+            RequestRetryMode.PureRead).ConfigureAwait(false);
     }
 
     private static AdministeredRoomsOutcome ToRooms(ListAdministeredRoomsReply reply)

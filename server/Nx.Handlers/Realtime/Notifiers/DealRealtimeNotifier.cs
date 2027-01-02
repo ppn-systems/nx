@@ -14,7 +14,7 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 
 namespace Nx.Handlers.Realtime.Notifiers;
 
@@ -56,7 +56,7 @@ internal sealed class DealRealtimeNotifier : IDealRealtimeNotifier
             foreach (DealRecord deal in deals)
             {
                 using PacketScope<DealChangedEvent> lease = PacketFactory<DealChangedEvent>.Acquire();
-                lease.Value.Deal = OmnichannelWireMapper.ToWire(deal);
+                lease.Value.Deal = DealWireMapper.ToWire(deal);
                 foreach (Audience audience in audiences)
                 {
                     await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
@@ -66,7 +66,7 @@ internal sealed class DealRealtimeNotifier : IDealRealtimeNotifier
             for (int i = 0; conversationsChanged && i < conversations.Count; i++)
             {
                 using PacketScope<ConversationChangedEvent> lease = PacketFactory<ConversationChangedEvent>.Acquire();
-                lease.Value.Conversation = OmnichannelWireMapper.ToGroupEventWire(conversations[i]);
+                lease.Value.Conversation = ConversationWireMapper.ToGroupEventWire(conversations[i]);
                 await _fanOut.FanOutAsync(organizationId, audiences[i], lease.Value, ct).ConfigureAwait(false);
             }
         }
@@ -91,7 +91,7 @@ internal sealed class DealRealtimeNotifier : IDealRealtimeNotifier
             static (packet, set) =>
             {
                 bool omitted = set.Stages.Count > DealRules.MaxEventStages;
-                packet.Stages = omitted ? [] : OmnichannelWireMapper.ToWire(set.Stages);
+                packet.Stages = omitted ? [] : DealWireMapper.ToWire(set.Stages);
                 packet.DefaultPipelineId = set.DefaultPipelineId;
                 packet.StagesOmitted = omitted;
             },

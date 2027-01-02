@@ -80,7 +80,7 @@ internal sealed class MemberSocketClient : IMemberSocketClient
                 reply.NextSortName ?? string.Empty,
                 reply.NextMemberId),
             ct,
-            RequestRetryMode.Idempotent).ConfigureAwait(false);
+            RequestRetryMode.PureRead).ConfigureAwait(false);
     }
 
     /// <summary>Lists every member (any status) with roles, last seen and active device count.</summary>
@@ -90,7 +90,7 @@ internal sealed class MemberSocketClient : IMemberSocketClient
             static _ => { },
             static reply => (reply.Status, CopyAdminMembers(reply.Members)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <summary>Disables or re-enables a member account (disabling signs out all of its devices).</summary>
     public Task<OpStatus> SetMemberDisabledAsync(Guid memberId, bool disabled, CancellationToken ct = default)
@@ -156,7 +156,7 @@ internal sealed class MemberSocketClient : IMemberSocketClient
             packet => packet.TargetMemberId = targetMemberId,
             static reply => (reply.Status, reply.Status == OpStatus.Ok ? CopyProfile(reply.Profile) : null),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyDictionary<Guid, Guid> Pictures)> GetMemberPicturesAsync(
@@ -170,7 +170,7 @@ internal sealed class MemberSocketClient : IMemberSocketClient
                 ? reply.Pictures.ToDictionary(static p => p.MemberId, static p => p.AvatarObjectId)
                 : new Dictionary<Guid, Guid>()),
             ct,
-            RequestRetryMode.Idempotent).ConfigureAwait(false);
+            RequestRetryMode.PureRead).ConfigureAwait(false);
     }
 
     /// <summary>Updates the caller's own profile details and S3 avatar/cover references.</summary>

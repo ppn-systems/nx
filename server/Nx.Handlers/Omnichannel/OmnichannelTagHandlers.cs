@@ -12,6 +12,7 @@ using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Omnichannel.Tags.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -55,7 +56,7 @@ public sealed class OmnichannelTagHandlers
             static (ListTagsReply reply, TagListResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Tags = state.Status == OpStatus.Ok ? OmnichannelWireMapper.ToWire(state.Tags) : [];
+                reply.Tags = state.Status == OpStatus.Ok ? InboxCatalogWireMapper.ToWire(state.Tags) : [];
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

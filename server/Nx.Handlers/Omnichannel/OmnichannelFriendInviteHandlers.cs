@@ -13,6 +13,7 @@ using Nx.Contracts.Omnichannel.FriendRequests.C2S;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -53,7 +54,7 @@ public sealed class OmnichannelFriendInviteHandlers
             {
                 reply.Status = state.Status;
                 reply.Refusal = state.Refusal;
-                reply.Invite = OmnichannelWireMapper.ToInviteWire(state.Invite);
+                reply.Invite = ConversationWireMapper.ToInviteWire(state.Invite);
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
     }

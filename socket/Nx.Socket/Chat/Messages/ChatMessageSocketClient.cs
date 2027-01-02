@@ -114,7 +114,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
                 BeforeRoomSeq = reply.BeforeRoomSeq,
             },
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <summary>
     /// Subscribes to unsolicited room timeline pushes, copying pooled wire payloads into immutable
@@ -184,7 +184,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
             },
             static reply => (reply.Status, ChatMessageMapper.CopyMessages(reply.Messages)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)
@@ -246,7 +246,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
             req => req.RoomId = roomId,
             static reply => ToReadStatesOutcome(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <summary>Subscribes to unsolicited typing pushes, copying the pooled payload inside the callback.</summary>
     public IDisposable SubscribeRoomTyping(Action<RoomTypingPush> callback)
