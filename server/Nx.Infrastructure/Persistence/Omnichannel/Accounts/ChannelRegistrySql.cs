@@ -16,12 +16,6 @@ internal static class ChannelRegistrySql
         ORDER BY created_at, channel_account_id;
         """;
 
-    internal const string ListOrganizationIds = """
-        SELECT id
-        FROM organization
-        ORDER BY id;
-        """;
-
     internal const string InsertRegistryRow = """
         INSERT INTO omni_channel_account_registry (channel_account_id, organization_id, channel_kind)
         VALUES ($1, $2, $3)

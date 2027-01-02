@@ -22,8 +22,8 @@ using Nx.Domain.Retention;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat.Rooms;
-using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
@@ -462,7 +462,7 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     private RetentionPurgeService Service(TimeProvider time)
         => new(
             new PostgresRetentionStore(_runtime!),
-            new PostgresStorageObjectStore(_runtime!),
+            new PostgresStorageObjectDeletionQueue(_runtime!),
             _inspector,
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             time,

@@ -10,7 +10,7 @@ using System.Net.Http.Headers;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.UI.Core.Updates;
+namespace Nx.Releases;
 
 /// <summary>How far a <see cref="VerifiedArtifactDownloader"/> transfer has come.</summary>
 public readonly record struct ArtifactDownloadProgress(long DownloadedBytes, long TotalBytes, double BytesPerSecond);

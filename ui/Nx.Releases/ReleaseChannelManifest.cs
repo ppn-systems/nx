@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
-namespace Nx.UI.Core.Updates;
+namespace Nx.Releases;
 
 /// <summary>Static release channel manifest published as <c>&lt;brand&gt;-latest.json</c> on GitHub Releases.</summary>
 public sealed class ReleaseChannelManifest

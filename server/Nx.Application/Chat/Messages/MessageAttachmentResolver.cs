@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Rooms;

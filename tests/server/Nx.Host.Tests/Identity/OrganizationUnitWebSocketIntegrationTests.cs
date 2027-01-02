@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
 using Nalix.SDK.Options;
 using Nx.Abstractions.Identity.Organizations;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Organizations;
 using Nx.Application.Identity.Roles;

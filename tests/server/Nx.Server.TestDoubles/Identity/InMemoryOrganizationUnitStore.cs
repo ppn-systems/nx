@@ -9,7 +9,7 @@ using System.Threading;
 using System;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;

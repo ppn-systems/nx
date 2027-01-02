@@ -14,7 +14,7 @@ public sealed class AttachmentCardStructureTests
     [Fact]
     public void ViewLayer_DoesNotLaunchProcessesDirectly()
     {
-        foreach (string project in new[] { "Nx.UI.Components", "Nx.UI.ViewModels", "Nx.UI.Core" })
+        foreach (string project in new[] { "Nx.UI.Components", "Nx.UI.ViewModels", "Nx.UI.Core", "Nx.Releases" })
         {
             string dir = Path.Combine(RepositoryLayout.Root, "ui", project);
             foreach (string file in Directory.EnumerateFiles(dir, "*.*", SearchOption.AllDirectories)

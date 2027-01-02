@@ -35,12 +35,16 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\..\ui\Nx.UI.Core\Nx.UI.Core.csproj" />
+        <ProjectReference Include="..\..\ui\Nx.Releases\Nx.Releases.csproj" />
     </ItemGroup>
 
     <Import Project="..\..\brands\Brand.targets" />
 
     <!-- win-x86 is not Native AOT. -->
     <Import Project="..\..\app\Nx.Desktop\Windows.x86.targets" />
+
+    <!-- The installer holds no Nalix.Codec: the suppressions the x86 app needs for it would name an assembly that is not
+         there, which fails the publish (IL2007). This empty target takes the place of the imported one. -->
+    <Target Name="SuppressUnderstoodTrimWarnings" />
 
 </Project>

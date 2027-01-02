@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Connector.Zalo.Commands;
 using Nx.Connector.Zalo.Internal;
@@ -30,6 +31,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 {
     private readonly IChannelAccountStore _accounts;
     private readonly IChannelRegistryStore _channelRegistry;
+    private readonly IOrganizationDirectory _organizations;
     private readonly IPostgresNotificationListener _listener;
     private readonly ZaloRuntimeRegistry _registry;
     private readonly ZaloCommandProcessor _commands;
@@ -49,6 +51,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
     public ZaloConnectorSupervisor(
         IChannelAccountStore accounts,
         IChannelRegistryStore channelRegistry,
+        IOrganizationDirectory organizations,
         IPostgresNotificationListener listener,
         ZaloRuntimeRegistry registry,
         ZaloCommandProcessor commands,
@@ -68,6 +71,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
 
         _accounts = accounts;
         _channelRegistry = channelRegistry;
+        _organizations = organizations;
         _listener = listener;
         _registry = registry;
         _commands = commands;
@@ -156,7 +160,7 @@ internal sealed class ZaloConnectorSupervisor : IDisposable
         // The accounts just restored, all of them after a process start, do not wait one more interval.
         await this.StampServedAsync(_registry.ManagedAccounts.Except(served), ct).ConfigureAwait(false);
 
-        foreach (OrganizationId organizationId in await _channelRegistry.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
+        foreach (OrganizationId organizationId in await _organizations.ListOrganizationIdsAsync(ct).ConfigureAwait(false))
         {
             try
             {

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Inbound;
@@ -258,7 +259,8 @@ public sealed class ZaloShutdownTests : IDisposable
         TaskCompletionSource answer = this.HoldRecall();
         ConnectorCommandRecord command = this.Command(ConnectorCommandKind.Recall, Recall);
         IChannelRegistryStore registered = Substitute.For<IChannelRegistryStore>();
-        _ = registered.ListOrganizationIdsAsync(default).ReturnsForAnyArgs([_organization]);
+        IOrganizationDirectory organizations = Substitute.For<IOrganizationDirectory>();
+        _ = organizations.ListOrganizationIdsAsync(default).ReturnsForAnyArgs([_organization]);
         _ = registered.ListRegisteredChannelAccountsAsync(default, default).ReturnsForAnyArgs([]);
         TaskCompletionSource swept = new(TaskCreationOptions.RunContinuationsAsynchronously);
         IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
@@ -277,7 +279,7 @@ public sealed class ZaloShutdownTests : IDisposable
         ZaloOutboundDelivery sender = new(
             Substitute.For<IOutboundJobStore>(), Substitute.For<IReactionJobStore>(), _states, _accounts, Substitute.For<IMediaObjectStore>(), registry, _api, _time, TimeSpan.Zero, NullLogger.Instance);
         using ZaloConnectorSupervisor supervisor = new(
-            _accounts, registered, listener, registry, _processor, sender, leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
+            _accounts, registered, organizations, listener, registry, _processor, sender, leases, TimeSpan.FromMinutes(1), _time, NullLogger.Instance, null, null);
         Task run = supervisor.RunAsync(_stop.Token);
         await swept.Task.WaitAsync(s_wait);
 

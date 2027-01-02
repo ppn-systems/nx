@@ -8,7 +8,8 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Branding;
+using Nx.Releases;
+using Nx.Releases.Branding;
 using Nx.UI.Core.Updates.Abstractions;
 
 namespace Nx.UI.Core.Updates;
@@ -114,7 +115,7 @@ public abstract class ManifestUpdateService : IAppUpdateService
                 this.Publish(current =>
                 {
                     // Publish holds the lock here, so a wire mismatch reported while the check ran is seen.
-                    AppUpdateSnapshot found = ReleaseDecision.Evaluate(
+                    AppUpdateSnapshot found = ReleaseOffer.Evaluate(
                         manifest,
                         this.AnnouncesOnly || artifact is not null,
                         ClientBrand.BuildVersion,
@@ -341,7 +342,7 @@ public abstract class ManifestUpdateService : IAppUpdateService
                 return current;
             }
 
-            AppUpdateSnapshot found = ReleaseDecision.Evaluate(
+            AppUpdateSnapshot found = ReleaseOffer.Evaluate(
                 manifest,
                 isForThisDevice: true,
                 ClientBrand.BuildVersion,

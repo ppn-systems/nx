@@ -10,7 +10,8 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.UI.Core.Branding;
+using Nx.Releases;
+using Nx.Releases.Branding;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Updates;
 

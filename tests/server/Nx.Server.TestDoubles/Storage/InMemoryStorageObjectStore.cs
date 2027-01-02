@@ -6,7 +6,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Identity;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Storage;
@@ -16,7 +17,7 @@ namespace Nx.Server.TestDoubles.Storage;
 /// <summary>
 /// Thread-safe, organization-isolated in-memory implementation of <see cref="IStorageObjectStore"/> for tests.
 /// </summary>
-public sealed class InMemoryStorageObjectStore : IStorageObjectStore
+public sealed class InMemoryStorageObjectStore : IStorageObjectStore, IStorageObjectDeletionQueue, IOrganizationDirectory
 {
     private readonly Lock _gate = new();
     private int _claimStatements;

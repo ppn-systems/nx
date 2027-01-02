@@ -241,7 +241,7 @@ public sealed class UnreadCountStoreIntegrationTests : IAsyncLifetime
             $"UPDATE message SET expires_at = '{_db.Now.AddHours(-2).UtcDateTime:yyyy-MM-dd HH:mm:ss}+00' WHERE id = '{s.VisibleMention.Value}';").ConfigureAwait(true);
         RetentionPurgeService purge = new(
             new PostgresRetentionStore(_db.Runtime),
-            new PostgresStorageObjectStore(_db.Runtime),
+            new PostgresStorageObjectDeletionQueue(_db.Runtime),
             new FakeStoredObjectClient(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _db.Time,
