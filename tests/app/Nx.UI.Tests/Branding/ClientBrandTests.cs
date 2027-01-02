@@ -4,7 +4,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using Nx.UI.Core.Branding;
+using Nx.Releases.Branding;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Storage;
 using Nx.UI.Core.Workspace;

@@ -14,7 +14,7 @@ using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Persistence.Chat.Rooms;
-using Nx.Abstractions.Persistence.OrganizationUnits;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.Organizations;
 using Nx.Application.Tests.Chat;

@@ -11,7 +11,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Access;
 using Nx.Application.Internal;
 using Nx.Application.Omnichannel.Tags;

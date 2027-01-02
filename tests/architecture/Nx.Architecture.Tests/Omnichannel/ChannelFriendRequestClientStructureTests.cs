@@ -61,9 +61,10 @@ public sealed partial class ChannelFriendRequestClientStructureTests
             Assert.False(PhoneInException().IsMatch(text), name + " puts the phone in an exception");
         }
 
-        // Everything in the client core but the texts, the client contract and the outcome text, which name both words by design.
+        // Everything in the client core and the release code but the texts, the client contract and the outcome text, which name both words by design.
         string[] wordsAllowed = ["IChannelFriendRequestClient.cs", "FriendRequestOutcomeText.cs"];
         string[] coreFiles = [.. RepositoryLayout.SourceFiles(Path.Combine(RepositoryLayout.Root, "ui", "Nx.UI.Core"))
+            .Concat(RepositoryLayout.SourceFiles(Path.Combine(RepositoryLayout.Root, "ui", "Nx.Releases")))
             .Where(f => !RepositoryLayout.Relative(f).StartsWith("ui/Nx.UI.Core/Localization/", StringComparison.Ordinal)
                 && !wordsAllowed.Contains(Path.GetFileName(f), StringComparer.Ordinal))];
         Assert.Contains(coreFiles, f => Path.GetFileName(f) == "ChannelFriendRequestModels.cs");

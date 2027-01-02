@@ -16,6 +16,7 @@ using Nx.Abstractions.Chat.Messages;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Chat.Messages;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Realtime;
 using Nx.Abstractions.Storage;
 using Nx.Application.Chat.Messages;
@@ -715,7 +716,7 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
     private Task PurgeAsync(Organization organization, FakeStoredObjectClient blobs, DateTimeOffset now)
         => new RetentionPurgeService(
                 new PostgresRetentionStore(_db.Runtime),
-                new PostgresStorageObjectStore(_db.Runtime),
+                new PostgresStorageObjectDeletionQueue(_db.Runtime),
                 blobs,
                 new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
                 new FakeTimeProvider(now),

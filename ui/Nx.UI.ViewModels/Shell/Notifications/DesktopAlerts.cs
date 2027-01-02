@@ -3,7 +3,7 @@
 
 using System;
 using System.Collections.Generic;
-using Nx.UI.Core.Branding;
+using Nx.Releases.Branding;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.ViewModels.Workspace;

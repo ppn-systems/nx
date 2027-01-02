@@ -16,7 +16,7 @@ using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Deals;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
-using Nx.Abstractions.Storage;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Application.Omnichannel.Polls;
 using Nx.Application.Omnichannel.FollowUps;
 using Nx.Application.Omnichannel;
@@ -50,7 +50,6 @@ internal static class OmnichannelComposition
     {
         return new OmnichannelStores
         {
-            Registry = new PostgresChannelRegistryStore(dataSource),
             Accounts = new PostgresChannelAccountStore(dataSource),
             Proxies = new PostgresEgressProxyStore(dataSource),
             Commands = new PostgresConnectorCommandStore(dataSource),

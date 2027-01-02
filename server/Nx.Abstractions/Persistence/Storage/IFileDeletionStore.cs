@@ -10,7 +10,7 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 
-namespace Nx.Abstractions.Storage;
+namespace Nx.Abstractions.Persistence.Storage;
 
 /// <summary>What a file is to a request to delete it.</summary>
 public enum FileDeletionState
