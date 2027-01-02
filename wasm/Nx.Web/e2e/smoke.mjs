@@ -1372,6 +1372,8 @@ function measureLines() {
 // No entry is "pending": the line, sideways, cut and spacing rules hold on every page. The pages with "tall" start low
 // because of what stands inside them, above their first row, which the frame does not move; every other page starts high.
 const LAYOUT_PAGES = {
+    'person-sign-in': { tall: 'the head of a person holds the facts asked most and the tabs, and the facts of the account stand before its devices' },
+    'person-contracts': { tall: 'the head of a person holds the facts asked most and the tabs above the first contract' },
     members: { tall: 'the bar and how long records are kept' },
     overview: { tall: 'figures and cards, not a list' },
     'staff-reminders': { tall: 'the heading of the reminders' },
