@@ -10,6 +10,7 @@ using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Messages.Abstractions;
 using Nx.UI.Core.Omnichannel.Abstractions;
+using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
@@ -36,7 +37,9 @@ public interface IWorkspaceSession
       IChannelPollWorkspaceSession,
       ISessionConnectionWorkspaceSession,
       IConnectionCheckWorkspaceSession,
-      IRateLimitWorkspaceSession
+      IRateLimitWorkspaceSession,
+      ILocalDataWorkspaceSession,
+      IPushRegistrationWorkspaceSession
 {
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();

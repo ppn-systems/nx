@@ -8,7 +8,6 @@ using NSubstitute;
 using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel.Abstractions;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
@@ -27,8 +26,6 @@ internal static class TestSessions
         IWorkspaceSession session = (IWorkspaceSession)NSubstitute.Substitute.For(
             [
                 typeof(IWorkspaceSession),
-                typeof(ILocalDataWorkspaceSession),
-                typeof(IPushRegistrationWorkspaceSession),
                 typeof(IRoomHistoryWorkspaceSession),
                 typeof(IRoomMembersWorkspaceSession),
                 typeof(IMemberNameWorkspaceSession),
@@ -38,7 +35,7 @@ internal static class TestSessions
             ],
             []);
 
-        ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)session;
+        ILocalDataWorkspaceSession data = session;
         _ = data.IsLocalDataOpen.Returns(true);
         _ = data.HasAuthenticatedConnection.Returns(true);
         _ = data.OpenLocalDataAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(true));

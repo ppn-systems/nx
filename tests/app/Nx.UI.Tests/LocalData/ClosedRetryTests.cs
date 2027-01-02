@@ -368,7 +368,7 @@ public sealed class ClosedRetryTests
     private static void AssertSignedOut(IWorkspaceSession session)
     {
         _ = session.Received(1).ForgetTokenAsync(Arg.Any<CancellationToken>());
-        _ = ((IPushRegistrationWorkspaceSession)session).Received(1).UnregisterPushAsync(Arg.Any<CancellationToken>());
+        _ = session.Received(1).UnregisterPushAsync(Arg.Any<CancellationToken>());
         _ = session.Received(1).SignOutAsync(Arg.Any<CancellationToken>());
     }
 
@@ -394,7 +394,7 @@ public sealed class ClosedRetryTests
         IWorkspaceSession session = (IWorkspaceSession)Substitute.For(
             [typeof(IWorkspaceSession), typeof(ILocalDataWorkspaceSession), typeof(ISessionConnectionWorkspaceSession), typeof(IPushRegistrationWorkspaceSession), typeof(IAccountWorkspaceSession), typeof(IConnectionCheckWorkspaceSession)],
             []);
-        ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)session;
+        ILocalDataWorkspaceSession data = session;
         bool isOpen = false;
         _ = data.IsLocalDataOpen.Returns(_ => isOpen);
         _ = data.HasAuthenticatedConnection.Returns(_ => isOnline?.Invoke() ?? true);

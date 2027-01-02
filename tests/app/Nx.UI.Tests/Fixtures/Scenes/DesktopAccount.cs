@@ -28,7 +28,7 @@ internal sealed class DesktopAccount
         this.Session = TestSessions.Substitute();
         if (holdsLocalData)
         {
-            ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)this.Session;
+            ILocalDataWorkspaceSession data = this.Session;
 
             // Closed until asked to open, as a session of the real gateway is.
             bool isOpen = false;

@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
@@ -37,7 +36,7 @@ public sealed class PushRegistrationSignOutTests
 #pragma warning disable CA2012 // Recorded by NSubstitute only; never executed.
             Received.InOrder(() =>
             {
-                _ = ((IPushRegistrationWorkspaceSession)signedOut).UnregisterPushAsync(Arg.Any<CancellationToken>());
+                _ = signedOut.UnregisterPushAsync(Arg.Any<CancellationToken>());
                 _ = signedOut.DisposeAsync();
             });
 #pragma warning restore CA2012
@@ -49,14 +48,14 @@ public sealed class PushRegistrationSignOutTests
         await quitShell.AttachSessionAsync(quit).ConfigureAwait(true);
         await quitShell.DisposeAsync().ConfigureAwait(true);
 
-        _ = ((IPushRegistrationWorkspaceSession)quit).DidNotReceive().UnregisterPushAsync(Arg.Any<CancellationToken>());
+        _ = quit.DidNotReceive().UnregisterPushAsync(Arg.Any<CancellationToken>());
     }
 
     private static IWorkspaceSession CreateSession(string scopeKey)
     {
         IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session, scopeKey: scopeKey);
-        _ = ((IPushRegistrationWorkspaceSession)session).UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _ = session.UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         return session;
     }
 }

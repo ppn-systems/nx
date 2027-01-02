@@ -14,7 +14,6 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.Socket.Sessions;
 using Nx.Socket.Sessions.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace;
@@ -254,7 +253,7 @@ public sealed class HeldSessionOwnershipTests
     public async Task PushUnregistrationThatNeverEnds_DoesNotKeepSignOutFromDisposingTheSession()
     {
         ConnectedSessionProbe stuck = new(state: WorkspaceConnectionState.Connected);
-        _ = ((IPushRegistrationWorkspaceSession)stuck.Session).UnregisterPushAsync(Arg.Any<CancellationToken>())
+        _ = stuck.Session.UnregisterPushAsync(Arg.Any<CancellationToken>())
             .Returns(new TaskCompletionSource().Task);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
@@ -321,7 +320,7 @@ public sealed class HeldSessionOwnershipTests
             shell.PrivacyNotice.SignOutCommand.Execute(null);
             await held.Disposed.WaitAsync(s_signalWait).ConfigureAwait(true);
 
-            await ((IPushRegistrationWorkspaceSession)held.Session).Received(1).UnregisterPushAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
+            await held.Session.Received(1).UnregisterPushAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
         }
     }
 
@@ -336,7 +335,7 @@ public sealed class HeldSessionOwnershipTests
         await using System.Runtime.CompilerServices.ConfiguredAsyncDisposable disposal = lifecycle.ConfigureAwait(true);
         _ = probe.Session.ForgetTokenAsync(Arg.Any<CancellationToken>())
             .Returns(_ => lifecycle.ForgetTokenAsync());
-        _ = ((IPushRegistrationWorkspaceSession)probe.Session).UnregisterPushAsync(Arg.Any<CancellationToken>())
+        _ = probe.Session.UnregisterPushAsync(Arg.Any<CancellationToken>())
             .Returns(new TaskCompletionSource().Task);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))

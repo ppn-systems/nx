@@ -14,7 +14,6 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn.Abstractions;
-using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Performance;
@@ -110,7 +109,7 @@ public sealed class PerformanceStopHeadlessTests
         TimeSpan sinceBoot = TimeSpan.Zero;
         IWorkspaceSession session = TestSessions.Substitute();
         SessionStub.SignIn(session);
-        _ = ((ILocalDataWorkspaceSession)session).IsLocalDataOpen.Returns(true);
+        _ = session.IsLocalDataOpen.Returns(true);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));
         IServerConnectionGateway gateway = Substitute.For<IServerConnectionGateway, ISessionRestoreGateway>();
         return PerformanceScene.RunAsync(

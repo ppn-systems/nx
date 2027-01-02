@@ -27,7 +27,6 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.SignIn;
@@ -39,7 +38,7 @@ namespace Nx.Shell.Services.Session;
 /// <summary>
 /// Live <see cref="IWorkspaceSession"/> wrapping a key-pinned <see cref="ISocketSession"/> over Nalix WebSocket.
 /// </summary>
-public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IPushRegistrationWorkspaceSession, IWorkspaceSessionState, IRoomHistoryWorkspaceSession, IRoomMembersWorkspaceSession, IChannelFriendInviteWorkspaceSession
+public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspaceSessionState, IRoomHistoryWorkspaceSession, IRoomMembersWorkspaceSession, IChannelFriendInviteWorkspaceSession
 {
     private readonly ISocketSession _socket;
     private readonly LocalizationService _loc;

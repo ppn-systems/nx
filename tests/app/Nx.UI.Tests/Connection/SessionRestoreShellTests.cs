@@ -10,7 +10,6 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace;
@@ -138,7 +137,7 @@ public sealed class SessionRestoreShellTests
             Assert.Equal(shell.L.SessionEndedTitle, shell.ChooseServer.ErrorTitle);
             Assert.Equal(shell.L.SessionEndedMessage, shell.ChooseServer.ErrorMessage);
             _ = connection.DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
-            _ = ((IPushRegistrationWorkspaceSession)session).DidNotReceive().UnregisterPushAsync(Arg.Any<CancellationToken>());
+            _ = session.DidNotReceive().UnregisterPushAsync(Arg.Any<CancellationToken>());
             await session.Received(1).DisposeAsync().ConfigureAwait(true);
         }
     }
@@ -156,7 +155,7 @@ public sealed class SessionRestoreShellTests
 #pragma warning disable CA2012 // Recorded by NSubstitute only; never executed.
             Received.InOrder(() =>
             {
-                _ = ((IPushRegistrationWorkspaceSession)session).UnregisterPushAsync(Arg.Any<CancellationToken>());
+                _ = session.UnregisterPushAsync(Arg.Any<CancellationToken>());
                 _ = session.SignOutAsync(Arg.Any<CancellationToken>());
                 _ = session.DisposeAsync();
             });
@@ -175,7 +174,7 @@ public sealed class SessionRestoreShellTests
         SessionStub.SignIn(session, scopeKey: scopeKey);
         _ = session.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
         _ = session.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
-        _ = ((IPushRegistrationWorkspaceSession)session).UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _ = session.UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         return session;
     }
 

@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
@@ -142,9 +141,8 @@ public sealed partial class AppShellViewModel
         string scopeKey = account.Account.ScopeKey;
         try
         {
-            ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)session;
             CancellationToken ct = account.Cancel.Token;
-            bool opened = await Task.Run(() => data.OpenLocalDataAsync(ct), ct).ConfigureAwait(true);
+            bool opened = await Task.Run(() => session.OpenLocalDataAsync(ct), ct).ConfigureAwait(true);
             if (!this.IsCurrent(account))
             {
                 return;
@@ -344,10 +342,7 @@ public sealed partial class AppShellViewModel
                 {
                     if (taken.Session is { } session)
                     {
-                        if (session is ILocalDataWorkspaceSession data)
-                        {
-                            await BoundedSignOut.TryAsync(token => this.AuthenticatedAsync(data, token), _time).ConfigureAwait(true);
-                        }
+                        await BoundedSignOut.TryAsync(token => this.AuthenticatedAsync(session, token), _time).ConfigureAwait(true);
 
                         await this.SignOutUnattachedAsync(session).ConfigureAwait(true);
                     }
@@ -384,10 +379,7 @@ public sealed partial class AppShellViewModel
     {
         await BoundedSignOut.TryAsync(session.ForgetTokenAsync, _time).ConfigureAwait(true);
 
-        if (session is IPushRegistrationWorkspaceSession push)
-        {
-            await BoundedSignOut.TryAsync(push.UnregisterPushAsync, _time).ConfigureAwait(true);
-        }
+        await BoundedSignOut.TryAsync(session.UnregisterPushAsync, _time).ConfigureAwait(true);
 
         await BoundedSignOut.TryAsync(session.SignOutAsync, _time).ConfigureAwait(true);
 
@@ -530,7 +522,7 @@ public sealed partial class AppShellViewModel
 
         foreach (WorkspaceScope scope in _scopes.Scopes.ToArray())
         {
-            if (scope.LastAlive is not { } alive || scope.Workspace.Session is not ILocalDataWorkspaceSession data)
+            if (scope.LastAlive is not { } alive)
             {
                 continue;
             }
@@ -543,14 +535,15 @@ public sealed partial class AppShellViewModel
                 continue;
             }
 
-            long? proofs = scope.Workspace.Session.ConnectionProofs;
+            IWorkspaceSession session = scope.Workspace.Session;
+            long? proofs = session.ConnectionProofs;
             if (since > s_unbrokenLimit)
             {
                 scope.ProofsAtGap ??= proofs;
             }
 
             // A link that is down is left to the session's own waits; its next sign-in is a proof.
-            if (!data.HasAuthenticatedConnection)
+            if (!session.HasAuthenticatedConnection)
             {
                 continue;
             }
@@ -558,7 +551,7 @@ public sealed partial class AppShellViewModel
             // Asked on every look until the proof is there; the session spaces the checks.
             if (scope.ProofsAtGap is { } before && proofs <= before)
             {
-                scope.Workspace.Session.CheckConnectionNow();
+                session.CheckConnectionNow();
                 continue;
             }
 

@@ -97,7 +97,7 @@ public sealed class ClosedDataUnsentTests
     private static IWorkspaceSession Session(Func<bool> isOnline)
     {
         IWorkspaceSession session = TestSessions.Substitute();
-        ILocalDataWorkspaceSession data = (ILocalDataWorkspaceSession)session;
+        ILocalDataWorkspaceSession data = session;
         bool isOpen = false;
         _ = data.IsLocalDataOpen.Returns(_ => isOpen);
         _ = data.HasAuthenticatedConnection.Returns(_ => isOnline());

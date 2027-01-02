@@ -19,7 +19,6 @@ using Nx.Contracts.Identity.Sessions;
 using Nx.UI.Components.Views.Onboarding;
 using Nx.UI.Components.Views.Shell;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Workspace;
@@ -289,7 +288,7 @@ public sealed class PrivacyNoticeGateHeadlessTests
         SessionStub.SignIn(session, scopeKey: Scope);
         _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.SignOutAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
-        _ = ((IPushRegistrationWorkspaceSession)session).UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
+        _ = session.UnregisterPushAsync(Arg.Any<CancellationToken>()).Returns(Task.CompletedTask);
         return session;
     }
 
