@@ -80,6 +80,10 @@ public sealed partial class PostgresHostServicesTests
     [GeneratedRegex(@"^\s*(\w+)\s*:(?!:)(.*)$", RegexOptions.Singleline)]
     private static partial Regex NamedArgumentPattern();
 
+    // Null itself, or a factory written to give it.
+    [GeneratedRegex(@"(?:^|=>)\s*null!?\s*$")]
+    private static partial Regex NullPattern();
+
     // The parameters an expression takes, directly or through the locals it names.
     private static IEnumerable<string> Sources(string startup, string expression, string[] parameters)
     {
@@ -107,7 +111,8 @@ public sealed partial class PostgresHostServicesTests
             Match named = NamedArgumentPattern().Match(arguments[i]);
             string name = named.Success ? named.Groups[1].Value : parameters[i];
             string value = named.Success ? named.Groups[2].Value : arguments[i];
-            if (value.Trim() != "null")
+            // A factory written to give null composes nothing either.
+            if (!NullPattern().IsMatch(value))
             {
                 _ = passed.Add(name);
             }

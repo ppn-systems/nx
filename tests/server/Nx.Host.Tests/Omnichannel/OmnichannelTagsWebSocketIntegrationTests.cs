@@ -14,7 +14,6 @@ using Nalix.Codec.DataFrames;
 using Nalix.Codec.Pooling;
 using Nalix.Codec.Security.Hashing;
 using Nx.Abstractions.Persistence.Omnichannel;
-using Nx.Abstractions.Persistence.Omnichannel.Inbox;
 using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
@@ -82,12 +81,12 @@ public sealed class OmnichannelTagsWebSocketIntegrationTests : IAsyncLifetime
             Markers = new InMemoryConversationMarkerStore(x, x),
             GroupParticipants = new InMemoryGroupParticipantStore(x),
             PollActions = new InMemoryChannelPollActionStore(x),
-            FriendRequests = Substitute.For<IChannelFriendRequestStore>(),
+            FriendRequests = new InMemoryChannelFriendRequestStore(),
             FriendInvites = Substitute.For<IChannelFriendInviteStore>(),
             CareReports = Substitute.For<ICareReportStore>(),
-            CustomerList = Substitute.For<ICustomerListStore>(),
-            CustomerBook = Substitute.For<ICustomerBookStore>(),
-            InboxFilters = Substitute.For<IInboxFilterStore>(),
+            CustomerList = new InMemoryCustomerListStore(),
+            CustomerBook = new InMemoryCustomerBookStore(),
+            InboxFilters = new InMemoryInboxFilterStore(),
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;

@@ -715,12 +715,12 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Markers = _markers = new InMemoryConversationMarkerStore(x, x),
             GroupParticipants = new InMemoryGroupParticipantStore(x),
             PollActions = new InMemoryChannelPollActionStore(x),
-            FriendRequests = Substitute.For<IChannelFriendRequestStore>(),
+            FriendRequests = new InMemoryChannelFriendRequestStore(),
             FriendInvites = Substitute.For<IChannelFriendInviteStore>(),
             CareReports = Substitute.For<ICareReportStore>(),
-            CustomerList = Substitute.For<ICustomerListStore>(),
-            CustomerBook = Substitute.For<ICustomerBookStore>(),
-            InboxFilters = Substitute.For<IInboxFilterStore>(),
+            CustomerList = new InMemoryCustomerListStore(),
+            CustomerBook = new InMemoryCustomerBookStore(),
+            InboxFilters = new InMemoryInboxFilterStore(),
         };
     private string _tempDir = string.Empty;
     private HostRuntime? _runtime;
