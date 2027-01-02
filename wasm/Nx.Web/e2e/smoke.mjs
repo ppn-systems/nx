@@ -1741,6 +1741,8 @@ async function settingsOneSave(page) {
     await page.waitForSelector('#settings-save-bar', { state: 'detached', timeout: 15000 });
 
     await page.fill('#sr-idle', '45');
+    // A number field is read when it is left.
+    await page.press('#sr-idle', 'Tab');
     await page.click('#settings-save');
     await page.waitForSelector('#settings-faults', { timeout: 15000 });
     check('the save bar names the fault', (await page.innerText('#settings-faults')).trim() === 'Có 1 ô cần sửa');
