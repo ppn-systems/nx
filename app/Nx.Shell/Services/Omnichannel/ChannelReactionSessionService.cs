@@ -83,13 +83,7 @@ internal sealed class ChannelReactionSessionService
         OpStatus status = await SocketCallGuard.RefusableAsync(() => _socket.ReactMessageAsync(roomId, messageId, reaction, ct), static refused => refused).ConfigureAwait(false);
         if (status == OpStatus.Unavailable)
         {
-            // The server refused because the account cannot send; remember it so the picker shows the same state.
-            await _rooms.UpdateAsync(roomId, r => r with { IsExternalSendUnavailable = true }, ct).ConfigureAwait(false);
-            if (_rooms.TryGet(roomId, out ConversationRoomItem? unavailableRoom))
-            {
-                _rooms.RaiseRoomChanged(unavailableRoom);
-            }
-
+            await _rooms.MarkSendUnavailableAsync(roomId, ct).ConfigureAwait(false);
             return (status, current);
         }
 

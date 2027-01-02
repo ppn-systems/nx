@@ -73,6 +73,20 @@ public sealed class MessengerOutboundAttachmentTests : MessengerOutboundFixture
     }
 
     [Fact]
+    public async Task PngDeclaredAsJpeg_IsUploadedAsPng()
+    {
+        OutboundJobRecord job = this.Queue(s_png, "image/jpeg", 1024);
+        _handler.EnqueueSuccess("m_png");
+
+        await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
+
+        RecordedRequest request = Assert.Single(_handler.Requests);
+        Assert.Contains("Content-Type: image/png", request.Body, StringComparison.Ordinal);
+        Assert.Contains("filename=B_ng_gi__th_t.png", request.Body, StringComparison.Ordinal);
+        _ = _jobs.Received(1).CompleteOutboundJobAsync(_organization, job.Id, "m_png", Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task PngDeclaredButPdfBytes_FailsContentMismatchAndCallsNoGraph()
     {
         OutboundJobRecord job = this.Queue(s_pdf, "image/png", 1024);

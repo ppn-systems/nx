@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
+using Nx.Application.Access;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -32,7 +33,7 @@ public sealed partial class CustomerBookService
     {
         ArgumentNullException.ThrowIfNull(lines);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerImportResult(gate, []);
@@ -87,7 +88,7 @@ public sealed partial class CustomerBookService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.ComplianceExport, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.ComplianceExport, ct).ConfigureAwait(false);
         if (gate == OpStatus.Ok && !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign))
         {
             gate = OpStatus.Forbidden;

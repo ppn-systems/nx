@@ -191,7 +191,6 @@ public sealed class ZaloConnectorOptionsTests
 
         Assert.Equal(26214400, options.MaxBytes);
         Assert.Equal(52428800, ZaloMediaOptions.VideoMaxBytes);
-        Assert.Equal(26214400, ZaloMediaOptions.OutboundDocumentMaxBytes);
         Assert.Equal(52428800, options.DownloadCeilingBytes);
     }
 

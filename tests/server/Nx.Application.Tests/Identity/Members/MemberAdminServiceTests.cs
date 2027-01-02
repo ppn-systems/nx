@@ -320,6 +320,25 @@ public sealed class MemberAdminServiceTests
         _ = Assert.Single(await f.AuditsAsync(AuditAction.PasswordResetByAdmin).ConfigureAwait(true));
     }
 
+    [Fact]
+    public async Task EveryGatedOperation_RefusesACallerWithoutTheRight_AndOneWithoutAnIdentity()
+    {
+        Fixture f = await Fixture.CreateAsync().ConfigureAwait(true);
+        MemberId target = await f.AddMemberAsync("gated@admin.vn", "Gated", SystemRoleCatalog.MemberSlug).ConfigureAwait(true);
+        RequestContext powerless = f.Owner with { Permissions = EffectivePermissionSet.Empty };
+        RequestContext nobody = f.Owner with { MemberId = MemberId.Empty };
+
+        foreach ((RequestContext caller, OpStatus expected) in new[] { (powerless, OpStatus.Forbidden), (nobody, OpStatus.Unauthorized) })
+        {
+            Assert.Equal(expected, (await f.Service.ListMembersAsync(caller).ConfigureAwait(true)).Status);
+            Assert.Equal(expected, await f.Service.SetDisabledAsync(caller, target, true).ConfigureAwait(true));
+            Assert.Equal(expected, await f.Service.UpdateAsync(caller, target, "Other", "other@admin.vn").ConfigureAwait(true));
+            Assert.Equal(expected, (await f.Service.ResetPasswordAsync(caller, target, "Brand-New-Password-9!").ConfigureAwait(true)).Status);
+            Assert.Equal(expected, (await f.Service.ListDeviceSessionsAsync(caller, target).ConfigureAwait(true)).Status);
+            Assert.Equal(expected, (await f.Service.ListDeviceSessionsAsync(caller, MemberId.Empty).ConfigureAwait(true)).Status);
+        }
+    }
+
     private static async Task UpsertRoleAsync(Fixture f, string slug, short priority, string[] permissions)
     {
         _ = await f.Store.UpsertOrganizationRoleAsync(

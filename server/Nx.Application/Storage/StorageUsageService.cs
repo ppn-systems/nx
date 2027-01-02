@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
+using Nx.Application.Access;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
@@ -46,7 +47,7 @@ public sealed class StorageUsageService : IStorageUsageService
     /// <inheritdoc />
     public async Task<StorageUsageOutcome> GetUsageAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return new StorageUsageOutcome(guard, null, 0, 0);
@@ -88,7 +89,7 @@ public sealed class StorageUsageService : IStorageUsageService
     /// <inheritdoc />
     public async Task<StorageLevelOutcome> GetLevelAsync(RequestContext context, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return new StorageLevelOutcome(guard, 0, 0);
@@ -101,7 +102,7 @@ public sealed class StorageUsageService : IStorageUsageService
     /// <inheritdoc />
     public async Task<OpStatus> SetLimitAsync(RequestContext context, long limitBytes, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationSettingsManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -134,14 +135,4 @@ public sealed class StorageUsageService : IStorageUsageService
 
     private static IEnumerable<StorageHolderUsage> Named(IReadOnlyList<StorageHolderSum> sums, IReadOnlyDictionary<Guid, string> names)
         => sums.Where(s => names.ContainsKey(s.Id)).Select(s => new StorageHolderUsage(names[s.Id], s.SizeBytes));
-
-    private static OpStatus Guard(RequestContext context)
-    {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
-        {
-            return OpStatus.Unauthorized;
-        }
-
-        return context.Permissions.HasPermission(Permissions.OrganizationSettingsManage) ? OpStatus.Ok : OpStatus.Forbidden;
-    }
 }

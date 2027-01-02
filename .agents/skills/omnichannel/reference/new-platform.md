@@ -5,7 +5,7 @@ D15 (c) says: a new platform changes only one table row, one `satellites/Nx.Conn
 ## Contracts
 
 - A member in `ChannelKind` (a wire value: it changes `wire-dto-manifest.v1.txt`).
-- A capabilities class in `contracts/Nx.Contracts.Omnichannel/Capabilities/Platforms`, listed in `ChannelCapabilitiesTable` in both places the table needs it. `ChannelCapabilitiesTableTests` fails until every kind has exactly one row.
+- A capabilities class in `contracts/Nx.Contracts.Omnichannel/Capabilities/Platforms`, listed once in `ChannelCapabilitiesTable`. `ChannelCapabilitiesTableTests` fails until every kind has exactly one row and one pinned copy of it in the test.
 
 ## Clients
 
@@ -22,7 +22,7 @@ D15 (c) says: a new platform changes only one table row, one `satellites/Nx.Conn
 
 ## Tests
 
-- `tests/satellites/Nx.Connector.<Platform>.Tests` with a subclass of `OutboundDeliveryContractTests`.
+- `tests/satellites/Nx.Connector.<Platform>.Tests` with a subclass of `OutboundDeliveryContractTests` and one of `OutboundAttachmentContractTests`.
 - Five architecture guards list today's platform names literally and do not cover a third until they are extended: `InboundNeutralityGuardTests`, `ConnectorRuntimeStructureTests`, `ChannelKindSwitchGuardTests`, `ClientChannelKindGuardTests`, `ChannelKindProductionGuardTests`. Extend them in the same PR.
 
 ## Solutions, CI and deploy

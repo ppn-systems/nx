@@ -238,7 +238,7 @@ public sealed class TagConversationPublishTests
     }
 
     [Fact]
-    public async Task BulkTag_Cancellation_PropagatesFromThePublishStage()
+    public async Task BulkTag_CancellationInThePublishStage_IsLogged_AndTheChangeStands()
     {
         TagService service = await this.CreateAsync().ConfigureAwait(true);
         Guid tag = await this.CreateTagAsync(service, "VIP").ConfigureAwait(true);
@@ -246,9 +246,10 @@ public sealed class TagConversationPublishTests
         OperationCanceledException cancelled = new();
         _faultingInbox.Fault = cancelled;
 
-        _ = await Assert.ThrowsAsync<OperationCanceledException>(() => service.BulkTagAsync(AdminCtx, ids, [tag], [])).ConfigureAwait(true);
+        BulkTagOutcome outcome = await service.BulkTagAsync(AdminCtx, ids, [tag], []).ConfigureAwait(true);
 
-        Assert.Empty(_logger.Entries);
+        Assert.Equal((OpStatus.Ok, 3), (outcome.Status, outcome.Updated));
+        Assert.Same(cancelled, Assert.Single(_logger.Entries).Exception);
         Assert.Empty(_realtime.TaggedConversations);
     }
 

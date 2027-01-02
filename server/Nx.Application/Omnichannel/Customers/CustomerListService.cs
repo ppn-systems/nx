@@ -8,10 +8,12 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Customers;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.Customers;
 
@@ -42,7 +44,7 @@ public sealed class CustomerListService : ICustomerListService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerListResult(gate, null);
@@ -65,7 +67,7 @@ public sealed class CustomerListService : ICustomerListService
     /// <inheritdoc />
     public async Task<CustomerTotalsResult> CountAsync(RequestContext context, bool mine, long endOfDayAtUnixMs, Guid pipelineId, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerTotalsResult(gate, null);
@@ -85,7 +87,7 @@ public sealed class CustomerListService : ICustomerListService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CustomerListResult(gate, null);
@@ -111,7 +113,7 @@ public sealed class CustomerListService : ICustomerListService
         DateTimeOffset now = _time.GetUtcNow();
         CustomerScope scope = new(
             context.MemberId.Value,
-            context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign),
+            context.Permissions.SeesEveryConversation(),
             request.Mine,
             now,
             now);
@@ -152,7 +154,7 @@ public sealed class CustomerListService : ICustomerListService
         scope = CustomerListRules.TryReadEndOfDay(endOfDayAtUnixMs, now, out DateTimeOffset endOfDay)
             ? new CustomerScope(
                 context.MemberId.Value,
-                context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign),
+                context.Permissions.SeesEveryConversation(),
                 mine,
                 now,
                 endOfDay)

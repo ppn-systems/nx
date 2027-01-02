@@ -104,7 +104,7 @@ public sealed class ChannelFriendInviteService : IChannelFriendInviteService
             return new ChannelFriendAnswerResult(OpStatus.NotFound);
         }
 
-        if (conversation.AssigneeMemberIds.Count > 0 && !CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.HasAssign(context))
+        if (conversation.AssigneeMemberIds.Count > 0 && !CallerAccessGuard.IsAssignee(conversation, context) && !CallerAccessGuard.MayAssign(context))
         {
             return new ChannelFriendAnswerResult(OpStatus.Forbidden);
         }

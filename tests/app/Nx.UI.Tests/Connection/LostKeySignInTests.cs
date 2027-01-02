@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using Nx.Shell;
 using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Identity.Sessions;
@@ -649,15 +650,15 @@ public sealed class LostKeySignInTests : IDisposable
             key => protector.Protect(key, SecretPurpose.DatabaseKey),
             stored => UnprotectKey(protector, stored),
             retryDelay: static (_, _) => Task.CompletedTask);
-        return new ServerConnectionGateway(
+        return ShellApplication.CreateGateway(
             hosts ?? new JsonFileKnownHostStore(Path.Combine(_root, "known_hosts.json")),
-            (_, _) => _socket,
-            new FakeTimeProvider(),
-            scopeKeyStore: scopeKeys,
-            sessionVault: this.Vault(fileKeys));
+            this.Vault(fileKeys),
+            scopeKeys,
+            time: new FakeTimeProvider(),
+            socketFactory: (_, _) => _socket);
     }
 
-    // As DesktopScopeKeyStoreFactory reads a key file.
+    // As ScopeKeyStoreFactory reads a key file.
     private static byte[] UnprotectKey(EnvelopeSecretProtector protector, byte[] stored)
     {
         try

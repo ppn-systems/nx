@@ -9,6 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Conversations;
+using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Capabilities;
@@ -83,7 +84,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
 
     private async Task<OpStatus> DecideAsync(RequestContext context, Guid conversationId, ConversationMarkerChange change, CancellationToken ct)
     {
-        bool mayAssign = CallerAccessGuard.HasAssign(context);
+        bool mayAssign = CallerAccessGuard.MayAssign(context);
         OpStatus gate = await _guard
             .RequirePermissionAsync(context, mayAssign ? Permissions.OmnichannelConversationAssign : Permissions.OmnichannelConversationRead, ct)
             .ConfigureAwait(false);
@@ -148,7 +149,7 @@ public sealed class ConversationMarkerService : IConversationMarkerService
                 return OpStatus.Fault;
         }
 
-        await this.PublishAsync(context, conversationId, ct).ConfigureAwait(false);
+        await this.PublishAsync(context, conversationId).ConfigureAwait(false);
         return OpStatus.Ok;
     }
 
@@ -165,19 +166,15 @@ public sealed class ConversationMarkerService : IConversationMarkerService
     }
 
     // The change is already committed: a read or push failure is logged by type name and never changes the answer.
-    private async Task PublishAsync(RequestContext context, Guid conversationId, CancellationToken ct)
-    {
-        try
-        {
-            ConversationMarkerState? state = await _markers.GetMarkerStateAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
-            if (state is not null)
+    private Task PublishAsync(RequestContext context, Guid conversationId)
+        => AfterCommit.PublishAsync(
+            async ct =>
             {
-                await _realtime.PublishConversationMarkerChangedAsync(context.OrganizationId, conversationId, state, ct).ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
-        {
-            s_publishFailed(_logger, conversationId, ex.GetType().Name, null);
-        }
-    }
+                ConversationMarkerState? state = await _markers.GetMarkerStateAsync(context.OrganizationId, conversationId, ct).ConfigureAwait(false);
+                if (state is not null)
+                {
+                    await _realtime.PublishConversationMarkerChangedAsync(context.OrganizationId, conversationId, state, ct).ConfigureAwait(false);
+                }
+            },
+            ex => s_publishFailed(_logger, conversationId, ex.GetType().Name, null));
 }

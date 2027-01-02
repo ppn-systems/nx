@@ -9,6 +9,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Realtime;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
@@ -81,7 +82,7 @@ public sealed class AnnouncementService : IAnnouncementService
     /// <inheritdoc />
     public async Task<(OpStatus Status, ManagedAnnouncementPage? Page)> ListAsync(RequestContext context, long beforeEndsAtUnixMs, Guid beforeId, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationAnnouncementManage);
         if (guard != OpStatus.Ok)
         {
             return (guard, null);
@@ -110,7 +111,7 @@ public sealed class AnnouncementService : IAnnouncementService
     /// <inheritdoc />
     public async Task<OpStatus> CreateAsync(RequestContext context, AnnouncementInput input, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationAnnouncementManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -130,7 +131,7 @@ public sealed class AnnouncementService : IAnnouncementService
     /// <inheritdoc />
     public async Task<OpStatus> UpdateAsync(RequestContext context, Guid announcementId, AnnouncementInput input, long seenUpdatedAtUnixMs, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationAnnouncementManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -153,7 +154,7 @@ public sealed class AnnouncementService : IAnnouncementService
     /// <inheritdoc />
     public async Task<OpStatus> EndAsync(RequestContext context, Guid announcementId, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationAnnouncementManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -169,7 +170,7 @@ public sealed class AnnouncementService : IAnnouncementService
     /// <inheritdoc />
     public async Task<OpStatus> WithdrawAsync(RequestContext context, Guid announcementId, CancellationToken ct = default)
     {
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.OrganizationAnnouncementManage);
         if (guard != OpStatus.Ok)
         {
             return guard;
@@ -217,9 +218,4 @@ public sealed class AnnouncementService : IAnnouncementService
     }
 
     private static bool Authenticated(RequestContext context) => !context.OrganizationId.IsEmpty && !context.MemberId.IsEmpty;
-
-    private static OpStatus Guard(RequestContext context)
-        => !Authenticated(context) ? OpStatus.Unauthorized
-            : context.Permissions.HasPermission(Permissions.OrganizationAnnouncementManage) ? OpStatus.Ok
-            : OpStatus.Forbidden;
 }

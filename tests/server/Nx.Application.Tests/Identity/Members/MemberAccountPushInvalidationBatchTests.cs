@@ -13,6 +13,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.Members;
 using Nx.Abstractions.Identity.Organizations;
 using Nx.Abstractions.Identity.Sessions;
+using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Push;
 using Nx.Abstractions.Realtime;
@@ -20,6 +21,7 @@ using Nx.Application.Identity.Members;
 using Nx.Application.Identity.Organizations;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
+using Nx.Application.Tests.Internal;
 using Nx.Application.Push;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Roles;
@@ -99,13 +101,36 @@ public sealed class MemberAccountPushInvalidationBatchTests
         Assert.Equal(3, _inner.Active(h.Sessions[0].OrganizationId, h.Sessions[0].MemberId).Count);
     }
 
-    private async Task<Harness> ArrangeAsync(int sessions)
+    [Fact]
+    public async Task ChangeOwnPassword_EndsTheOtherSessions_WhenTheCallerStoppedWaitingAfterTheWrite()
+    {
+        using LeavingCaller caller = new();
+        Harness h = await this.ArrangeAsync(sessions: 3, caller);
+
+        (OpStatus status, _) = await h.ChangeAsync(revokeOthers: true, caller.Token);
+
+        Assert.Equal(OpStatus.Ok, status);
+        Assert.True(caller.Left);
+        Assert.Equal(2, caller.Reached.Count(static name => name == "DisconnectDeviceSessionAsync"));
+        Assert.Contains("InvalidateDevicesForSessionsAsync", caller.Reached);
+    }
+
+    private async Task<Harness> ArrangeAsync(int sessions, LeavingCaller? leaving = null)
     {
         TestPbkdf2Config.EnsureFastIterations();
         FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 18, 12, 0, 0, TimeSpan.Zero));
         InMemoryIdentityStore store = new();
         IRealtimePublisher realtime = Substitute.For<IRealtimePublisher>();
-        MemberAccountService accounts = new(store, store, store, store, realtime, time, new InMemoryStorageObjectStore(), _registry, store);
+        MemberAccountService accounts = new(
+            store,
+            store,
+            store,
+            leaving?.Bind<IDeviceSessionStore>(store, "ChangeOwnPasswordAsync") ?? store,
+            leaving?.Bind<ISessionRealtimeControl>(realtime) ?? realtime,
+            time,
+            new InMemoryStorageObjectStore(),
+            leaving?.Bind<IPushDeviceRegistry>(_registry) ?? _registry,
+            store);
         IdentitySessionService identity = new(
             store,
             store,
@@ -172,7 +197,7 @@ public sealed class MemberAccountPushInvalidationBatchTests
     {
         public IReadOnlyList<SignInWithPasswordOutcome> Sessions { get; } = sessions;
 
-        public Task<PasswordWriteOutcome> ChangeAsync(bool revokeOthers)
+        public Task<PasswordWriteOutcome> ChangeAsync(bool revokeOthers, CancellationToken ct = default)
             => accounts.ChangeOwnPasswordAsync(
                 current,
                 new ChangeOwnPasswordCommand
@@ -180,7 +205,8 @@ public sealed class MemberAccountPushInvalidationBatchTests
                     CurrentPassword = "Test-Password-123!",
                     NewPassword = "New-Password-456!",
                     RevokeOtherSessions = revokeOthers,
-                });
+                },
+                ct);
     }
 
     private sealed class CountingPushRegistry(InMemoryPushDeviceRegistry inner) : IPushDeviceRegistry

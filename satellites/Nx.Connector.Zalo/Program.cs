@@ -133,7 +133,7 @@ public static class Program
                     new ZaloProxyCheckCommandHandler(proxies, results),
                     results);
                 ConnectorCommandPump commands = new(connectorCommands, ChannelKind.ZaloPersonal, router.HandleAsync, TimeProvider.System, logger);
-                ZaloOutboundDelivery sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, options.Media?.MaxBytes ?? ZaloMediaOptions.DefaultMaxBytes, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.RefuseProxy);
+                ZaloOutboundDelivery sender = new(outboundJobs, messageActions, messageStates, accounts, mediaObjects, registry, services.SessionApi, TimeProvider.System, options.SendMinInterval, logger, blobs, callTimeout: options.CallTimeout, mayDeliver: registry.CanSend, proxyRefused: registry.RefuseProxy);
                 ZaloConversationMarkerFlusher? markers = null;
                 ZaloConversationMarkerPuller? markerPuller = null;
                 if (options.ConversationMarkerSyncEnabled)

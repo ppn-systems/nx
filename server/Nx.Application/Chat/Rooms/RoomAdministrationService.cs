@@ -76,7 +76,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAdministratorAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return (gate, [], false, default);
@@ -124,7 +124,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAdministratorAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return (gate, [], false, default);
@@ -153,7 +153,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
         RoomMemberRole role,
         CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAdministratorAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -192,7 +192,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
     {
         ArgumentNullException.ThrowIfNull(memberIds);
 
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAdministratorAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -256,7 +256,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
     /// <inheritdoc />
     public async Task<OpStatus> RemoveMemberAsync(RequestContext context, RoomId roomId, MemberId memberId, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAdministratorAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -293,7 +293,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
     /// <inheritdoc />
     public async Task<OpStatus> SetClosedAsync(RequestContext context, RoomId roomId, bool isClosed, CancellationToken ct = default)
     {
-        OpStatus gate = await this.GateAsync(context, ct).ConfigureAwait(false);
+        OpStatus gate = await this.RequireAdministratorAsync(context, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -311,7 +311,7 @@ public sealed class RoomAdministrationService : IRoomAdministrationService
         return change.Status;
     }
 
-    private async Task<OpStatus> GateAsync(RequestContext context, CancellationToken ct)
+    private async Task<OpStatus> RequireAdministratorAsync(RequestContext context, CancellationToken ct)
     {
         (OpStatus callerStatus, _) = await CallerRoomAccessGuard.RequireActiveCallerAsync(_memberDirectory, context, ct).ConfigureAwait(false);
         return callerStatus != OpStatus.Ok
