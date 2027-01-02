@@ -37,8 +37,6 @@ namespace Nx.UI.ViewModels.Workspace.Customers;
 /// </summary>
 public sealed partial class CustomerListViewModel : ObservableObject, IDisposable
 {
-    private static readonly TimeSpan s_totalsGap = TimeSpan.FromSeconds(2);
-
     private readonly IWorkspaceSession _session;
     private readonly ICustomerCareClient? _client;
     private readonly IUIDispatcher _dispatcher;
@@ -50,7 +48,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private readonly Func<Guid, ConversationRoomItem?> _room;
     private readonly Action<Guid, Action<byte[]>> _requestAvatar;
     private readonly Action<string> _late;
-    private readonly DeadlineTimer _clock;
+    private readonly CustomerTotalsReader _reader;
     private readonly List<IDisposable> _subscriptions = [];
     private readonly Dictionary<Guid, CustomerRowViewModel> _byContact = [];
     private readonly CustomerColumnViewModel _list;
@@ -65,22 +63,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private readonly Dictionary<Guid, Pushed> _pushed = [];
     private readonly MemberNameLookup _names;
 
-    // By conversation, what of a pushed one the totals can depend on: a contact may have two with different assignees.
-    private readonly Dictionary<Guid, (Guid ContactId, IReadOnlyList<Guid> Assignees, Guid StageId)> _heard = [];
-
     // Contacts with a write under way, here or on the card: neither lets a second one out.
     private readonly CustomerWrites _writes;
 
     private long _pushSequence;
     private int _generation;
-    private int _totalsGeneration;
-    private DateTimeOffset _totalsAskedAt = DateTimeOffset.MinValue;
-    private readonly DelayedCall _totalsCall;
-    private CustomerTotals? _totals;
-
-    // The totals of every pipeline; the same as _totals while the view shows them all.
-    private CustomerTotals? _everyPipeline;
-
     // The pipeline the rows on screen were asked for.
     private Guid _scope;
 
@@ -94,14 +81,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private bool _book;
     private bool _open;
     private bool _disposed;
-    private DateTimeOffset _boundary = DateTimeOffset.MaxValue;
     private (Guid ContactId, string Name, CustomerTask Task)? _rescheduled;
 
-    // The next task of today that the rows may not hold, and what reads it.
-    private DateTimeOffset? _dueElsewhere;
-    private DateTimeOffset _dueAskedAt = DateTimeOffset.MinValue;
-    private readonly DelayedCall _dueCall;
-    private int _dueGeneration;
     private bool _readAfterLock;
     private bool _withheld;
     private (string Name, string Key, string Argument)? _notice;
@@ -128,8 +109,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _dispatcher = dispatcher;
         _loc = localization;
         _time = time;
-        _totalsCall = new DelayedCall(time, dispatcher.Post);
-        _dueCall = new DelayedCall(time, dispatcher.Post);
         _navigation = navigation;
         _stages = stages;
         _permissions = permissions;
@@ -137,7 +116,11 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Record = record;
         _requestAvatar = requestAvatar;
         _late = late;
-        _clock = new DeadlineTimer(time, dispatcher.Post, this.ArmedBoundary, this.OnClock, TimeSpan.FromHours(1));
+        _reader = new CustomerTotalsReader(
+            _client, time, dispatcher.Post, () => _open, () => this.Request(Guid.Empty), this.RowsGiveNextDue, this.FirstDue);
+        _reader.Read += this.OnTotalsRead;
+        _reader.Asked += this.ReadStale;
+        _reader.BoundaryPassed += this.OnBoundaryPassed;
         _list = new(Guid.Empty, time, dispatcher.Post);
         _list.Screen.Changed += this.ShowState;
         _columnsWait = new LoadingPlaceholder(time, dispatcher.Post);
@@ -442,8 +425,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Record.OnConversationGone(conversationId);
         this.Closing.OnConversationGone(conversationId);
         this.Closed.OnConversationGone(conversationId);
-        // Handed back later, it is new again.
-        _ = _heard.Remove(conversationId);
+        _reader.Unhear(conversationId);
         foreach (CustomerColumnViewModel bucket in this.Columns.Append(_list))
         {
             bucket.Screen.RemoveOld(r => r.ConversationId == conversationId);
@@ -452,7 +434,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (_open && _byContact.Values.FirstOrDefault(r => r.ConversationId == conversationId) is { } row)
         {
             this.Remove(row);
-            this.AskTotals();
+            _reader.Ask();
             this.AfterRowsChanged();
         }
     }
@@ -537,9 +519,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Close();
         this.Forget();
         this.Pipelines.Dispose();
-        _clock.Dispose();
-        _totalsCall.Dispose();
-        _dueCall.Dispose();
+        _reader.Dispose();
     }
 
     [RelayCommand]
@@ -893,7 +873,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             this.AfterDealElsewhere(moved2);
         }
 
-        this.AskTotals();
+        _reader.Ask();
         this.AfterRowsChanged();
     }
 
@@ -1159,7 +1139,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             this.Refit(row);
         }
 
-        this.AskTotals();
+        _reader.Ask();
         this.AfterRowsChanged();
     }
 
@@ -1171,9 +1151,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         this.CloseStaleForm(contactId, task);
-        if (task is not null && task.DueAtUtc > _time.GetUtcNow() && !(_dueElsewhere <= task.DueAtUtc))
+        if (task is not null)
         {
-            _dueElsewhere = task.DueAtUtc;
+            _reader.NoteDue(task.DueAtUtc);
         }
 
         this.TakeTask(contactId, task);
@@ -1213,7 +1193,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         this.AfterDealElsewhere(deal);
-        this.AskTotals();
+        _reader.Ask();
         this.AfterRowsChanged();
     }
 
@@ -1254,19 +1234,12 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Closed.ReadStale();
     }
 
-    // A customer handed to the member shows in no push of a deal or a task: the totals say it. A new message alone
-    // changes no count.
     private void OnConversationPushed(ConversationRoomItem room)
     {
         if (_open && room.Section == WorkspaceSection.Omnichannel)
         {
             _ = _stages.Find(room.OpenDealStageId);
-            if (!_heard.TryGetValue(room.RoomId, out (Guid ContactId, IReadOnlyList<Guid> Assignees, Guid StageId) heard)
-                || heard.ContactId != room.ChannelContactId || heard.StageId != room.OpenDealStageId || !heard.Assignees.SequenceEqual(room.AssigneeMemberIds))
-            {
-                _heard[room.RoomId] = (room.ChannelContactId, room.AssigneeMemberIds, room.OpenDealStageId);
-                this.AskTotals();
-            }
+            _reader.Hear(room);
         }
     }
 
@@ -1301,7 +1274,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         else if (e.PropertyName == nameof(WorkspaceNavigationViewModel.IsInView) && _navigation.IsInView)
         {
             // A computer that slept or a phone in the background may have missed its clock.
-            this.OnClock();
+            _reader.OnClock();
         }
     }
 
@@ -1328,7 +1301,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void OpenView()
     {
         _open = true;
-        _heard.Clear();
+        _reader.UnhearAll();
         _subscriptions.Add(_client!.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
         _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskPush(contact, task))));
         _session.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
@@ -1350,7 +1323,6 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         _open = false;
         _generation++;
-        _totalsGeneration++;
         foreach (CustomerColumnViewModel bucket in this.Buckets)
         {
             bucket.StopReading();
@@ -1369,10 +1341,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         this.Closing.Close();
         this.Chooser.Release();
         _pushed.Clear();
-        _totalsCall.Cancel();
-        this.ForgetNextDue();
-        _boundary = DateTimeOffset.MaxValue;
-        _clock.Rearm();
+        _reader.Stop();
         _rescheduled = null;
         this.TaskForm.Close();
     }
@@ -1380,10 +1349,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void Forget()
     {
         _generation++;
-        _totalsGeneration++;
-        _totals = null;
-        _everyPipeline = null;
-        this.ForgetNextDue();
+        _reader.Forget();
         this.Closed.Clear();
         _columnsWait.Stop();
         this.Closing.Close();
@@ -1403,9 +1369,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void ChangeMine(bool keep = true)
     {
         _mine = _mineChosen ?? this.MineByDefault;
-        _totals = null;
-        _everyPipeline = null;
-        this.ForgetNextDue();
+        _reader.Drop();
         this.OnPropertyChanged(nameof(this.IsMineOnly));
         this.StartOver(keep);
     }
@@ -1432,9 +1396,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         if (scope != _scope)
         {
             _scope = scope;
-            _totals = null;
-            _everyPipeline = null;
-            this.ForgetNextDue();
+            _reader.Drop();
         }
 
         this.BuildColumns();
@@ -1557,9 +1519,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         foreach (CustomerColumnViewModel column in this.Columns)
         {
             // The totals count without the chips; under one, the cards say what there is.
-            int? total = _totals is null || _filter != CustomerListFilter.All
+            int? total = _reader.Totals is null || _filter != CustomerListFilter.All
                 ? null
-                : _totals.Stages.FirstOrDefault(s => s.StageId == column.StageId)?.OpenDeals ?? 0;
+                : _reader.Totals.Stages.FirstOrDefault(s => s.StageId == column.StageId)?.OpenDeals ?? 0;
             column.CountText = total is { } n
                 ? n.ToString(CultureInfo.CurrentCulture)
                 : column.IsLoaded
@@ -1572,7 +1534,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         foreach (ClosedDealsColumnViewModel column in this.Closed.Columns)
         {
-            int? total = _totals is null ? null : column.Outcome == DealOutcome.Won ? _totals.Won : _totals.Lost;
+            int? total = _reader.Totals is null ? null : column.Outcome == DealOutcome.Won ? _reader.Totals.Won : _reader.Totals.Lost;
             column.CountText = total?.ToString(CultureInfo.CurrentCulture) ?? string.Empty;
             column.AccessibleName = total is { } n
                 ? _loc.Format("CustomerChipNameFormat", column.Name, n) + ", " + column.PeriodText
@@ -1586,29 +1548,30 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     private void ShowNoStep()
     {
         int? count = null;
+        CustomerTotals? totals = _reader.Totals;
         bool everywhere = _scope != Guid.Empty;
-        if (_stageId == Guid.Empty && _totals is not null)
+        if (_stageId == Guid.Empty && totals is not null)
         {
             if (everywhere)
             {
-                count = _everyPipeline is { } all
+                count = _reader.EveryPipeline is { } all
                     ? _filter switch
                     {
-                        CustomerListFilter.Overdue => all.Overdue - _totals.Overdue,
-                        CustomerListFilter.Today => all.Today - _totals.Today,
-                        CustomerListFilter.WithoutFollowUp => all.WithoutTask - _totals.WithoutTask,
-                        CustomerListFilter.All or _ => all.All - _totals.All,
+                        CustomerListFilter.Overdue => all.Overdue - totals.Overdue,
+                        CustomerListFilter.Today => all.Today - totals.Today,
+                        CustomerListFilter.WithoutFollowUp => all.WithoutTask - totals.WithoutTask,
+                        CustomerListFilter.All or _ => all.All - totals.All,
                     }
                     : null;
             }
             else if (this.IsBoard && _filter == CustomerListFilter.All)
             {
-                count = _totals.All - _totals.Stages.Sum(static s => s.OpenDeals);
+                count = totals.All - totals.Stages.Sum(static s => s.OpenDeals);
             }
             else if (this.IsBoard && _filter != CustomerListFilter.WithoutFollowUp
                 && this.Columns.Count > 0 && this.Columns.All(static c => c.IsLoaded && c.Next is null))
             {
-                count = (_filter == CustomerListFilter.Overdue ? _totals.Overdue : _totals.Today)
+                count = (_filter == CustomerListFilter.Overdue ? totals.Overdue : totals.Today)
                     - this.Columns.Sum(static c => c.Rows.Count);
             }
         }
@@ -1637,9 +1600,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         this.ShowState();
-        _totalsCall.Cancel();
         _stale.Clear();
-        _ = this.ReadTotalsAsync();
+        _reader.ReadNow();
         if (this.IsBoard)
         {
             _ = this.Closed.RefreshAsync(keepTail);
@@ -1733,7 +1695,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
 
         this.AfterRowsChanged();
-        this.AskNextDue();
+        _reader.AskNextDue();
     }
 
     // True when a push or a move not answered yet says more about a customer than a read sent at since.
@@ -1855,7 +1817,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         this.ShowState();
         this.ShowColumns();
-        this.ArmClock();
+        _reader.ArmClock();
         this.AskNames();
 
         // Rows that left can leave too few to scroll, and then nothing else would ask for more.
@@ -1927,68 +1889,19 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         }
     }
 
-    private async Task ReadTotalsAsync()
+    private void OnTotalsRead()
     {
-        _totalsAskedAt = _time.GetUtcNow();
-        int generation = ++_totalsGeneration;
-        bool mine = _mine;
-        DateTimeOffset endOfDay = this.Request(Guid.Empty).EndOfDayUtc;
-        Guid scope = _scope;
-        CustomerTotals none = new(OpStatus.Unavailable, 0, 0, 0, 0, []);
-        Task<CustomerTotals> everyRead = SessionCallGuard.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, Guid.Empty), none);
-        Task<CustomerTotals> scopeRead = scope == Guid.Empty
-            ? everyRead
-            : SessionCallGuard.RunAsync(() => _client!.LoadCustomerTotalsAsync(mine, endOfDay, scope), none);
-        CustomerTotals every = await everyRead.ConfigureAwait(true);
-        CustomerTotals totals = await scopeRead.ConfigureAwait(true);
-        // The newest read got no totals: what was heard is not counted yet, so the next push asks again.
-        if (generation == _totalsGeneration && (totals.Status != OpStatus.Ok || every.Status != OpStatus.Ok))
+        // A step nobody knows stands in the totals: the pipelines are read again.
+        foreach (CustomerStageTotal total in _reader.EveryPipeline!.Stages)
         {
-            _heard.Clear();
+            _ = _stages.Find(total.StageId);
         }
 
-        if (generation == _totalsGeneration && mine == _mine && scope == _scope && totals.Status == OpStatus.Ok
-            && every.Status == OpStatus.Ok)
-        {
-            _totals = totals;
-            _everyPipeline = every;
-
-            // A step nobody knows stands in the totals: the pipelines are read again.
-            foreach (CustomerStageTotal total in every.Stages)
-            {
-                _ = _stages.Find(total.StageId);
-            }
-
-            this.ShowChooser();
-            this.ShowChips();
-            this.ShowSteps();
-            this.ShowColumns();
-            this.ShowState();
-        }
-    }
-
-    // New totals at most once in two seconds: what is pushed within that time is answered by one read after it.
-    private void AskTotals()
-    {
-        if (!_open || _totalsCall.IsWaiting)
-        {
-            return;
-        }
-
-        TimeSpan wait = _totalsAskedAt + s_totalsGap - _time.GetUtcNow();
-        if (wait <= TimeSpan.Zero)
-        {
-            _ = this.ReadTotalsAsync();
-            this.ReadStale();
-            return;
-        }
-
-        _totalsCall.Start(wait, () =>
-        {
-            _ = this.ReadTotalsAsync();
-            this.ReadStale();
-            this.AskNextDue();
-        });
+        this.ShowChooser();
+        this.ShowChips();
+        this.ShowSteps();
+        this.ShowColumns();
+        this.ShowState();
     }
 
     // The rows say when the next task of today passes only when they are ordered by time and hold one, or hold everybody.
@@ -1996,97 +1909,27 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         => !this.IsBoard && _stageId == Guid.Empty && _filter is CustomerListFilter.All or CustomerListFilter.Today
             && (_list.Next is null || this.Rows.Any(r => r.NextTask is { } task && task.DueAtUtc > _time.GetUtcNow()));
 
-    // Otherwise the first customer of today is read, at most once in two seconds like the totals.
-    private void AskNextDue()
+    private DateTimeOffset FirstDue(DateTimeOffset after, DateTimeOffset before)
     {
-        if (!_open || _dueCall.IsWaiting || this.RowsGiveNextDue())
-        {
-            return;
-        }
-
-        TimeSpan wait = _dueAskedAt + s_totalsGap - _time.GetUtcNow();
-        if (wait <= TimeSpan.Zero)
-        {
-            _ = this.ReadNextDueAsync();
-            return;
-        }
-
-        _dueCall.Start(wait, () => _ = this.ReadNextDueAsync());
-    }
-
-    private async Task ReadNextDueAsync()
-    {
-        _dueAskedAt = _time.GetUtcNow();
-        int generation = ++_dueGeneration;
-        CustomerListRequest request = this.Request(Guid.Empty) with { Filter = CustomerListFilter.Today };
-        CustomerListPage page = await SessionCallGuard
-            .RunAsync(() => _client!.LoadCustomersAsync(request, null), new CustomerListPage(OpStatus.Unavailable, [], null))
-            .ConfigureAwait(true);
-        if (generation == _dueGeneration && page.Status == OpStatus.Ok)
-        {
-            _dueElsewhere = page.Customers.Count > 0 ? page.Customers[0].Task?.DueAtUtc : null;
-            this.ArmClock();
-        }
-    }
-
-    private void ForgetNextDue()
-    {
-        _dueGeneration++;
-        _dueElsewhere = null;
-        _dueCall.Cancel();
-    }
-
-    private DateTimeOffset? ArmedBoundary() => _open && _boundary != DateTimeOffset.MaxValue ? _boundary : null;
-
-    // The next moment that changes what the list says: a task passing its time, or midnight.
-    private void ArmClock()
-    {
-        if (!_open)
-        {
-            return;
-        }
-
-        // A moment that passed and was not acted on yet stays: moving on would lose what it changes.
-        DateTimeOffset now = _time.GetUtcNow();
-        if (_boundary <= now)
-        {
-            _clock.Rearm();
-            return;
-        }
-
-        DateTimeOffset next = CustomerListText.NextMidnight(_time);
         foreach (CustomerRowViewModel row in _byContact.Values)
         {
-            if (row.NextTask is { } task && task.DueAtUtc > now && task.DueAtUtc < next)
+            if (row.NextTask is { } task && task.DueAtUtc > after && task.DueAtUtc < before)
             {
-                next = task.DueAtUtc;
+                before = task.DueAtUtc;
             }
         }
 
-        if (_dueElsewhere is { } elsewhere && elsewhere > now && elsewhere < next)
-        {
-            next = elsewhere;
-        }
-
-        _boundary = next;
-        _clock.Rearm();
+        return before;
     }
 
-    // The timer also ticks in between, so that a sleeping computer is not missed: only a passed moment reads again.
-    private void OnClock()
+    private void OnBoundaryPassed()
     {
-        if (!_open || _time.GetUtcNow() < _boundary)
-        {
-            return;
-        }
-
-        _boundary = DateTimeOffset.MaxValue;
         foreach (CustomerRowViewModel row in _byContact.Values.ToArray())
         {
             this.Refit(row);
         }
 
-        this.ArmClock();
+        _reader.ArmClock();
         _ = this.RefreshAsync(keepTail: true);
     }
 
@@ -2124,7 +1967,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             }
             else if (_open)
             {
-                this.AskTotals();
+                _reader.Ask();
             }
         }
 
@@ -2162,7 +2005,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             this.IsBoard,
             permissions.CanHandle,
             permissions.CanOwnPipelines,
-            _everyPipeline,
+            _reader.EveryPipeline,
             this.Me,
             _names.NameOf);
     }
@@ -2212,10 +2055,10 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         {
             (string key, int? count) = chip.Filter switch
             {
-                CustomerListFilter.Overdue => ("CustomerChipOverdue", _totals?.Overdue),
-                CustomerListFilter.Today => ("CustomerChipToday", _totals?.Today),
-                CustomerListFilter.WithoutFollowUp => ("CustomerChipNoTask", _totals?.WithoutTask),
-                CustomerListFilter.All or _ => ("CustomerChipAll", _totals?.All),
+                CustomerListFilter.Overdue => ("CustomerChipOverdue", _reader.Totals?.Overdue),
+                CustomerListFilter.Today => ("CustomerChipToday", _reader.Totals?.Today),
+                CustomerListFilter.WithoutFollowUp => ("CustomerChipNoTask", _reader.Totals?.WithoutTask),
+                CustomerListFilter.All or _ => ("CustomerChipAll", _reader.Totals?.All),
             };
             string text = _loc.Get(key);
             chip.IsSelected = chip.Filter == _filter;
@@ -2238,9 +2081,9 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             string group = grouped ? pipeline.Name : string.Empty;
             foreach (CustomerDealStage stage in CustomerStageCatalog.StagesOf(pipeline))
             {
-                CustomerStageTotal? total = _totals?.Stages.FirstOrDefault(s => s.StageId == stage.StageId);
+                CustomerStageTotal? total = _reader.Totals?.Stages.FirstOrDefault(s => s.StageId == stage.StageId);
                 // A sum of nothing is not written.
-                string text = _totals is null
+                string text = _reader.Totals is null
                     ? stage.Name
                     : total is { Amount: > 0 }
                         ? _loc.Format("CustomerStepTotalFormat", stage.Name, total.OpenDeals, CustomerCareText.Money(total.Amount))
