@@ -22,7 +22,7 @@
     {
         <span class="file-card__kind">@LibraryText.KindAndSize(L, File)</span>
     }
-    else if (Access == LibraryAccess.Open)
+    else
     {
         <span class="file-card__where">@LibraryText.Where(L, File)</span>
     }
@@ -30,10 +30,7 @@
     {
         <span class="file-card__who">@by</span>
     }
-    @if (Access != LibraryAccess.Elsewhere)
-    {
-        <span class="file-card__when">@TimeText.Format(File.CreatedAtUnixMs, TimeZoneInfo.Local)</span>
-    }
+    <span class="file-card__when">@TimeText.Format(File.CreatedAtUnixMs, TimeZoneInfo.Local)</span>
     @if (File.IsAlsoElsewhere)
     {
         <span class="badge badge--neutral">@L["Files_AlsoElsewhere"]</span>
@@ -44,9 +41,6 @@
     [Parameter, EditorRequired] public LibraryFileSnapshot File { get; set; } = default!;
 
     [Parameter] public EventCallback<LibraryFileSnapshot> OnOpen { get; set; }
-
-    // A file that may not be opened says no place, and one of a staff record or an export only its kind and size (D12).
-    private LibraryAccess Access => LibraryRules.Access(File);
 
     private string? Name => LibraryRules.ShownName(File);
 

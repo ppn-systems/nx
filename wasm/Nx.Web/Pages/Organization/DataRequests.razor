@@ -186,8 +186,8 @@
         _downloading = true;
         string? url = await _screen!.GetDownloadUrlAsync(item);
         _downloading = false;
-        // A late answer does not move a browser that has left this page or signed out.
-        if (url is not null && !_gone)
+        // A late answer does not move a browser that has left this page or ended its session.
+        if (url is not null && !_gone && Session.State == AdminState.SignedIn)
         {
             Nav.NavigateTo(url, forceLoad: true);
             url = null;

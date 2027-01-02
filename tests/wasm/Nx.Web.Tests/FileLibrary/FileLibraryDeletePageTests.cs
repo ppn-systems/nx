@@ -58,8 +58,8 @@ public sealed class FileLibraryDeletePageTests : CrmHarness
     [Theory]
     [InlineData(LibraryPlace.Customer, "Files_NoDelete_Customer")]
     [InlineData(LibraryPlace.Profile, "Files_NoDelete_Profile")]
-    [InlineData(LibraryPlace.StaffRecord, "Files_NoDelete_Elsewhere")]
-    [InlineData(LibraryPlace.DataExport, "Files_NoDelete_Elsewhere")]
+    [InlineData(LibraryPlace.StaffRecord, "Files_NoDelete_Staff")]
+    [InlineData(LibraryPlace.DataExport, "Files_NoDelete_Export")]
     [InlineData(LibraryPlace.Unused, "Files_NoDelete_Unused")]
     public async Task ACardOfAnotherPlace_HasNoBox_AndItsDetailSaysWhy(LibraryPlace place, string sentence)
     {

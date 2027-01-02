@@ -13,7 +13,8 @@
             <button id="files-figures-close" type="button" class="btn btn--secondary btn--sm btn--icon" data-dialog-cancel aria-label="@L["Common_Close"]" @onclick="OnClose">×</button>
         </div>
         <div id="files-figures" class="dialog__body stack">
-            @if (Screen.FiguresErrorKey is { } error)
+            @* A new read forgets the error at once, so the notice is held while its own retry runs. *@
+            @if ((Screen.FiguresErrorKey ?? (_retrying ? _retried : null)) is { } error)
             {
                 <div id="files-figures-error" class="notice notice--warning" role="alert">
                     <span>@L["Files_Figures_Failed"] @L[error]</span>
@@ -94,9 +95,16 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     private bool _retrying;
+    private string? _retried;
 
     private async Task RetryAsync()
     {
+        if (_retrying)
+        {
+            return;
+        }
+
+        _retried = Screen.FiguresErrorKey;
         _retrying = true;
         await Screen.LoadFiguresAsync();
         _retrying = false;

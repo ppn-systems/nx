@@ -48,6 +48,18 @@ public sealed class DataRequestsPageTests : CrmHarness
         Assert.Empty(this.Navigation.Visited);
     }
 
+    [Fact]
+    public async Task AnAnswerAfterTheSessionEnded_MovesNoBrowser()
+    {
+        (_, Task press) = await this.PressAsync().ConfigureAwait(true);
+
+        await this.Admin.SignOutAsync().ConfigureAwait(true);
+        _answer.SetResult((OpStatus.Ok, new DataSubjectExportDownloadSnapshot(Link)));
+        _ = await Task.WhenAny(press, Task.Delay(TimeSpan.FromSeconds(1))).ConfigureAwait(true);
+
+        Assert.DoesNotContain(Link, this.Navigation.Visited);
+    }
+
     private static async Task<DomNode> DownloadButtonAsync(DomRenderer page)
         => Assert.Single(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("act-download"));
 
