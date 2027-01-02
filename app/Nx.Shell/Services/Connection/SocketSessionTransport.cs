@@ -72,42 +72,38 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
             throw new SessionRefusedException(refusal, ex);
         }
 
-        return new SessionAuthReply(
-            o.Status,
-            o.Failure,
-            o.SessionToken ?? string.Empty,
-            o.OrganizationId,
-            o.MemberId,
-            o.DeviceSessionId,
-            o.DisplayName ?? string.Empty,
-            o.EffectivePermissions ?? [],
-            o.MustChangePassword,
-            o.IsOrganizationAdmin)
-        {
-            OrganizationName = o.OrganizationName,
-            OrganizationLogoObjectId = o.OrganizationLogoObjectId,
-        };
+        return ToReply(
+            status: o.Status,
+            failure: o.Failure,
+            token: o.SessionToken,
+            organizationId: o.OrganizationId,
+            memberId: o.MemberId,
+            deviceSessionId: o.DeviceSessionId,
+            displayName: o.DisplayName,
+            permissions: o.EffectivePermissions,
+            mustChangePassword: o.MustChangePassword,
+            isOrganizationAdmin: o.IsOrganizationAdmin,
+            organizationName: o.OrganizationName,
+            organizationLogoObjectId: o.OrganizationLogoObjectId);
     }
 
     public async Task<SessionAuthReply> AuthenticateAsync(string sessionToken, Guid deviceId, CancellationToken ct = default)
     {
         SessionAuthOutcome o = await socket.DeviceSessions.AuthenticateSessionAsync(sessionToken, deviceId, ct).ConfigureAwait(false);
 
-        return new SessionAuthReply(
-            o.Status,
-            o.Failure,
-            o.RotatedSessionToken ?? string.Empty,
-            o.OrganizationId,
-            o.MemberId,
-            o.DeviceSessionId,
-            o.DisplayName ?? string.Empty,
-            o.EffectivePermissions ?? [],
-            o.MustChangePassword,
-            o.IsOrganizationAdmin)
-        {
-            OrganizationName = o.OrganizationName,
-            OrganizationLogoObjectId = o.OrganizationLogoObjectId,
-        };
+        return ToReply(
+            status: o.Status,
+            failure: o.Failure,
+            token: o.RotatedSessionToken,
+            organizationId: o.OrganizationId,
+            memberId: o.MemberId,
+            deviceSessionId: o.DeviceSessionId,
+            displayName: o.DisplayName,
+            permissions: o.EffectivePermissions,
+            mustChangePassword: o.MustChangePassword,
+            isOrganizationAdmin: o.IsOrganizationAdmin,
+            organizationName: o.OrganizationName,
+            organizationLogoObjectId: o.OrganizationLogoObjectId);
     }
 
     public async Task<KeyShareReply> GetKeyShareAsync(CancellationToken ct = default)
@@ -128,4 +124,34 @@ internal sealed class SocketSessionTransport(ISocketSession socket) : ISessionTr
     public Task<OpStatus> SignOutAsync(CancellationToken ct = default) => socket.DeviceSessions.SignOutSessionAsync(false, ct);
 
     public IDisposable SubscribeRevoked(Action<SessionRevokeReason> callback) => socket.DeviceSessions.SubscribeSessionRevoked(callback);
+
+    // The sign-in answer and the resume answer are different types with the same fields.
+    private static SessionAuthReply ToReply(
+        OpStatus status,
+        IdentityAuthFailure failure,
+        string? token,
+        Guid organizationId,
+        Guid memberId,
+        Guid deviceSessionId,
+        string? displayName,
+        string[]? permissions,
+        bool mustChangePassword,
+        bool isOrganizationAdmin,
+        string organizationName,
+        Guid organizationLogoObjectId)
+        => new(
+            status,
+            failure,
+            token ?? string.Empty,
+            organizationId,
+            memberId,
+            deviceSessionId,
+            displayName ?? string.Empty,
+            permissions ?? [],
+            mustChangePassword,
+            isOrganizationAdmin)
+        {
+            OrganizationName = organizationName,
+            OrganizationLogoObjectId = organizationLogoObjectId,
+        };
 }
