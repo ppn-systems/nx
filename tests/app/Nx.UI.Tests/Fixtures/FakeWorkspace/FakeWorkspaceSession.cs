@@ -342,59 +342,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(
-        Guid roomId,
-        Guid messageId,
-        string emoji,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
-        {
-            return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.NotFound, []));
-        }
-
-        for (int i = 0; i < list.Count; i++)
-        {
-            if (list[i].MessageId != messageId)
-            {
-                continue;
-            }
-
-            List<ReactionSummaryItem> updated = [.. list[i].Reactions];
-            int idx = updated.FindIndex(r => string.Equals(r.Emoji, emoji, StringComparison.Ordinal));
-            if (idx >= 0)
-            {
-                ReactionSummaryItem existing = updated[idx];
-                if (existing.ReactedByMe)
-                {
-                    if (existing.Count <= 1)
-                    {
-                        updated.RemoveAt(idx);
-                    }
-                    else
-                    {
-                        updated[idx] = existing with { Count = existing.Count - 1, ReactedByMe = false };
-                    }
-                }
-                else
-                {
-                    updated[idx] = existing with { Count = existing.Count + 1, ReactedByMe = true };
-                }
-            }
-            else
-            {
-                updated.Add(new ReactionSummaryItem(emoji, 1, true));
-            }
-
-            list[i] = list[i] with { Reactions = updated };
-            return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, updated));
-        }
-
-        return Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.NotFound, []));
-    }
-
-    /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
     {
         _ = ct;

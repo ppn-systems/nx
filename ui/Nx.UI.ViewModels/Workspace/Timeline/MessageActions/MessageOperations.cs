@@ -225,7 +225,7 @@ internal sealed class MessageOperations(
     internal async Task ToggleReactionAsync(Guid roomId, Guid messageId, string emoji)
     {
         (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await actionBanner
-            .RunAsync(() => session.ToggleReactionAsync(roomId, messageId, emoji), static a => a.Status)
+            .RunAsync(() => session.Reactions.ToggleReactionAsync(roomId, messageId, emoji), static a => a.Status)
             .ConfigureAwait(true);
         if (!done)
         {

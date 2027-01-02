@@ -494,7 +494,7 @@ public sealed class RefusedElsewhereTests
         ReactionSummaryItem[] held = [new ReactionSummaryItem("👍", 2, false)];
         _ = session.LoadMessagesAsync(s_room, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Photo(s_room) with { Reactions = held }]));
-        _ = session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => Reacting(timesOut));
+        _ = session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => Reacting(timesOut));
         WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         LocalizationService loc = new();
@@ -528,7 +528,7 @@ public sealed class RefusedElsewhereTests
         _ = session.LoadMessagesAsync(s_otherRoom, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([Photo(s_otherRoom)]));
         TaskCompletionSource<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        _ = session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
         WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 

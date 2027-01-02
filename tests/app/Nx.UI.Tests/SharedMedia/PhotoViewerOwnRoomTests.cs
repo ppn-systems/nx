@@ -44,14 +44,14 @@ public sealed class PhotoViewerOwnRoomTests
     public async Task Like_FromAnotherRoom_ReactsInTheViewersRoom()
     {
         Scene scene = new();
-        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(
+        _ = scene.Session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(
             Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, [new ReactionSummaryItem("👍", 3, true)])));
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
         await Viewer(vm).ToggleLikeCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await scene.Session.Received(1).ToggleReactionAsync(s_room, s_first, "👍", Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await scene.Session.Reactions.Received(1).ToggleReactionAsync(s_room, s_first, "👍", Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.Equal(3, Viewer(vm).SelectedPhoto!.LikeCount);
         Assert.True(Viewer(vm).SelectedPhoto!.LikedByMe);
         await vm.SelectRoomAsync(s_room).ConfigureAwait(true);
@@ -62,7 +62,7 @@ public sealed class PhotoViewerOwnRoomTests
     public async Task Like_RefusedFromAnotherRoom_KeepsTheCount_AndTellsTheViewer()
     {
         Scene scene = new();
-        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(
+        _ = scene.Session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(
             Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Forbidden, [])));
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -80,7 +80,7 @@ public sealed class PhotoViewerOwnRoomTests
     {
         Scene scene = new();
         TaskCompletionSource<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        _ = scene.Session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
@@ -479,7 +479,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _ = scene.Session.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
+        _ = scene.Session.Reactions.ToggleReactionAsync(default, default, default!).ReturnsForAnyArgs(_ => answer.Task);
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = scene.Session.Objects.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
         Viewer(vm).SelectedPhoto!.ImageBytes = null;

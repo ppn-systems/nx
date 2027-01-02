@@ -202,7 +202,7 @@ public sealed class ZaloReactionPickerTests
     {
         IWorkspaceSession session = Session(ChannelKind.ZaloPersonal, false, Message());
         List<string> toggled = [];
-        _ = session.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+        _ = session.Reactions.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 toggled.Add(call.ArgAt<string>(2));

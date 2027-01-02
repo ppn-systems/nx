@@ -313,6 +313,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IChannelMessageRecallWorkspaceSession ChannelRecall => _channelRecall;
 
+    /// <inheritdoc />
+    public IReactionWorkspaceSession Reactions => _reactions;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;
@@ -467,10 +470,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         => _channelRoomStore.Contains(roomId)
             ? _messageSend.SendChannelAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, channelMentions, ct)
             : _messageSend.SendInternalAsync(roomId, clientMessageId, body, quoteReply, isInternalNote, mentionIds, mentionAll, ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct = default)
-        => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)

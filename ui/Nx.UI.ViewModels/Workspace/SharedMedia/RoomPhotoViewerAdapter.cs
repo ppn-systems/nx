@@ -446,7 +446,7 @@ public sealed class RoomPhotoViewerAdapter : IDisposable
         ActionNotice attempt = new(_loc);
         this.Viewer.Notice.Show(string.Empty);
         (bool done, (OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions) answer) = await this
-            .HoldingAsync(roomId, photo, () => attempt.RunAsync(() => _session.ToggleReactionAsync(roomId, photo.MessageId, "👍"), static a => a.Status))
+            .HoldingAsync(roomId, photo, () => attempt.RunAsync(() => _session.Reactions.ToggleReactionAsync(roomId, photo.MessageId, "👍"), static a => a.Status))
             .ConfigureAwait(true);
         if (!done)
         {

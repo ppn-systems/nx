@@ -69,7 +69,7 @@ public sealed class TimelineRowReuseTests
         Harness h = await Harness.CreateAsync([.. Enumerable.Range(1, MessageCount).Select(static i => Msg(i))]).ConfigureAwait(true);
         await using (h.Vm.ConfigureAwait(true))
         {
-            _ = h.Session.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            _ = h.Session.Reactions.ToggleReactionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)>((OpStatus.Ok, [new ReactionSummaryItem("👍", 1, true)])));
             TimelineEntryViewModel[] before = [.. h.Vm.MessageTimeline.TimelineEntries];
             MessageEntryViewModel target = h.Row(250);

@@ -59,6 +59,9 @@ public interface IWorkspaceSession
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
 
+    /// <summary>Reactions to messages.</summary>
+    IReactionWorkspaceSession Reactions { get; }
+
     /// <summary>The recall of a message sent to a customer.</summary>
     IChannelMessageRecallWorkspaceSession ChannelRecall { get; }
 
