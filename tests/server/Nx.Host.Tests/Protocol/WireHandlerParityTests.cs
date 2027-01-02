@@ -91,7 +91,7 @@ public sealed class WireHandlerParityTests
         Assert.NotEmpty(handlerClasses);
 
         string[] missing = [.. handlerClasses
-            .Where(t => !composition.Contains($"new {t.Name}(", StringComparison.Ordinal))
+            .Where(t => !composition.Contains($"MapHandlers(() => new {t.Name}(", StringComparison.Ordinal))
             .Select(static t => t.Name)];
 
         Assert.True(missing.Length == 0, $"Handler classes not registered in Startup.cs or a file of Composition/: {string.Join(", ", missing)}.");
