@@ -95,6 +95,10 @@ nowhere, but the browser may print its own line about a failed request.
 `portraits.js`, reads one picture at a time into pixels; the small copies (240 px, at most 200) live in memory only. Each user of
 `transfer.js` has a group of its own, so stopping one leaves the others running.
 With `compliance.file.delete` too, `LibraryChoice` holds what is ticked and `LibraryDeletionRun` sends it (`LibraryDeleteDialog`).
+A card starts with the file's name. A file that may not be opened has none anywhere, whatever the reply carries: its kind and size
+stand in its place (`LibraryRules.ShownName`). The detail of a file and the figures ("Số liệu") open in a panel at the side
+(`.panel-side` in `files.css`), which the data requests page uses for the detail of a request too. Closing the figures or a detail
+changes nothing about the list, and pressing a sender or a place there narrows it and closes the panel.
 
 **Files of a staff record** (`Components/StaffRecords/RecordFiles/StaffFilesTab.razor`). Nothing is fetched without a press: showing the tab asks the server for the
 list only, and there are no thumbnails. A picture is put into a dialog by `transfer.js`; its bytes never pass through .NET. A PDF or Word
