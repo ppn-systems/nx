@@ -112,7 +112,7 @@ public sealed class AssigneeRemoveButtonHeadlessTests
                         assignment.Candidates[0].IsSelected = true;
                         Render();
                         Assert.Equal(
-                            assignment.Candidates.Select(c => string.Join(", ", new[] { c.DisplayName, c.RoleLabel, c.IsSelected ? vm.L.SelectedState : string.Empty }.Where(t => t.Length > 0))),
+                            assignment.Candidates.Select(c => string.Join(", ", new[] { c.DisplayName, c.SecondLine, c.IsSelected ? vm.L.SelectedState : string.Empty }.Where(t => t.Length > 0))),
                             offered.Select(b => AutomationTree.Peer(b).GetName()));
                         open.Flyout.Hide();
                     }

@@ -173,7 +173,7 @@
                                     <AutomationProperties.Name>
                                         <MultiBinding Converter="{x:Static controls:AccessibleNames.Lines}">
                                             <Binding Path="DisplayName" />
-                                            <Binding Path="RoleLabel" />
+                                            <Binding Path="SecondLine" />
                                             <MultiBinding Converter="{x:Static controls:AccessibleNames.Choice}">
                                                 <Binding Path="IsSelected" />
                                                 <Binding Path="$parent[ItemsControl].((conversations:CreateGroupDialogViewModel)DataContext).L.SelectedState" />
@@ -189,7 +189,7 @@
                                                                      InitialsFontSize="12" />
                                         <StackPanel Grid.Column="4" VerticalAlignment="Center" Spacing="1">
                                             <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" Classes="row-title" FontWeight="SemiBold" Foreground="{DynamicResource Nx.TextPrimary}" />
-                                            <TextBlock Text="{Binding RoleLabel}" AutomationProperties.AccessibilityView="Raw" Classes="mini" Foreground="{DynamicResource Nx.TextMuted}" />
+                                            <TextBlock Text="{Binding SecondLine}" AutomationProperties.AccessibilityView="Raw" Classes="mini" Foreground="{DynamicResource Nx.TextMuted}" />
                                         </StackPanel>
                                     </Grid>
                                 </Button>

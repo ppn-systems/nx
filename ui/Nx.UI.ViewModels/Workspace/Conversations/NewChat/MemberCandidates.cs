@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
@@ -15,10 +16,15 @@ internal sealed class MemberCandidates
 {
     private readonly Dictionary<Guid, AddMemberCandidateViewModel> _rows = [];
     private readonly HashSet<Guid> _joined = [];
+    private readonly LocalizationService _loc;
     private readonly Action _selectionChanged;
     private string _joinedLabel = string.Empty;
 
-    public MemberCandidates(Action selectionChanged) => _selectionChanged = selectionChanged;
+    public MemberCandidates(LocalizationService localization, Action selectionChanged)
+    {
+        _loc = localization;
+        _selectionChanged = selectionChanged;
+    }
 
     /// <summary>Forgets every row and tick.</summary>
     public void Reset(IEnumerable<Guid> joinedIds, string joinedLabel)
@@ -48,7 +54,7 @@ internal sealed class MemberCandidates
     public void Rename(Guid memberId, string displayName)
     {
         // A row from a page carries the email as its second line and already has its name.
-        if (_rows.TryGetValue(memberId, out AddMemberCandidateViewModel? row) && row.RoleLabel.Length == 0)
+        if (_rows.TryGetValue(memberId, out AddMemberCandidateViewModel? row) && row.SecondLine.Length == 0)
         {
             _ = this.Replace(row, displayName, string.Empty);
         }
@@ -62,14 +68,15 @@ internal sealed class MemberCandidates
         for (int i = 0; i < results.Count; i++)
         {
             ConversationMemberItem member = results[i];
+            string secondLine = MemberSecondLine.Of(member, _loc);
             if (!_rows.TryGetValue(member.MemberId, out AddMemberCandidateViewModel? row))
             {
-                row = this.Create(member.MemberId, member.DisplayName, member.RoleLabel);
+                row = this.Create(member.MemberId, member.DisplayName, secondLine);
                 _rows[member.MemberId] = row;
             }
-            else if (row.DisplayName != member.DisplayName || row.RoleLabel != member.RoleLabel)
+            else if (row.DisplayName != member.DisplayName || row.SecondLine != secondLine)
             {
-                row = this.Replace(row, member.DisplayName, member.RoleLabel);
+                row = this.Replace(row, member.DisplayName, secondLine);
             }
 
             _ = foundIds.Add(member.MemberId);
@@ -104,12 +111,12 @@ internal sealed class MemberCandidates
         return ids;
     }
 
-    private AddMemberCandidateViewModel Create(Guid memberId, string displayName, string roleLabel)
-        => new(memberId, displayName, roleLabel, _joined.Contains(memberId), _joinedLabel, _selectionChanged);
+    private AddMemberCandidateViewModel Create(Guid memberId, string displayName, string secondLine)
+        => new(memberId, displayName, secondLine, _joined.Contains(memberId), _joinedLabel, _selectionChanged);
 
-    private AddMemberCandidateViewModel Replace(AddMemberCandidateViewModel old, string displayName, string roleLabel)
+    private AddMemberCandidateViewModel Replace(AddMemberCandidateViewModel old, string displayName, string secondLine)
     {
-        AddMemberCandidateViewModel row = this.Create(old.MemberId, displayName, roleLabel);
+        AddMemberCandidateViewModel row = this.Create(old.MemberId, displayName, secondLine);
         _rows[old.MemberId] = row;
         row.IsSelected = old.IsSelected;
         return row;

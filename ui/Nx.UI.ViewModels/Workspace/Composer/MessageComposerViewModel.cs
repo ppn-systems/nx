@@ -514,6 +514,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
         this.OnPropertyChanged(nameof(this.PostingRestrictedText));
         this.OnPropertyChanged(nameof(this.TextLimitText));
         this.NotifyPlaceholderNoticeChanged();
+        this.Autocomplete.RefreshMembers();
     }
 
     /// <summary>Fills the previews of the quick replies with the names of the open conversation.</summary>
