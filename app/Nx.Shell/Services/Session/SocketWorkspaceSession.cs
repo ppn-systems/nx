@@ -17,7 +17,6 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
 using Nx.Shell.Services.Timeline;
-using Nx.Socket.Chat.Labels;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
@@ -151,7 +150,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             _roomList.OnPush(push);
         }).OnPush));
         _subscriptions.Add(_socket.Rooms.SubscribeRoomMembersChanged(roomId => this.RoomMembersChanged?.Invoke(roomId)));
-        _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
+        _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(_labels.OnPush));
         _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnContactsChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationChanged(this.OnConversationPush));
@@ -232,6 +231,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IInboxClient InboxClient { get; }
 
+    /// <inheritdoc />
+    public IConversationLabelWorkspaceSession Labels => _labels;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;
@@ -250,9 +252,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public event Action<Guid>? RoomMembersChanged;
-
-    /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
@@ -552,31 +551,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         => _roomSync.OpenDirectAsync(peerMemberId, ct);
 
     /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
-        => _labels.LoadAsync(ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
-        Guid labelId,
-        string name,
-        byte colorIndex,
-        int sortOrder,
-        IReadOnlyList<Guid> roomIds,
-        CancellationToken ct = default)
-        => _labels.UpsertAsync(labelId, name, colorIndex, sortOrder, roomIds, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
-        => _labels.DeleteAsync(labelId, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomLabelsAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> labelIds,
-        CancellationToken ct = default)
-        => _labels.SetRoomLabelsAsync(roomId, labelIds, ct);
-
-    /// <inheritdoc />
     public Task UnregisterPushAsync(CancellationToken ct = default)
         => _push is null ? Task.CompletedTask : _push.SignOutAsync(ct);
 
@@ -630,9 +604,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         // After the last write: the server's value leaves memory, and with it the way to the key.
         this.ReleaseKeyShare();
     }
-
-    private void OnLabelsPush(IReadOnlyList<ConversationLabelSnapshot> labels)
-        => this.LabelsChanged?.Invoke(WorkspaceModelMapper.MapLabels(labels));
 
     private void OnTimelinePush(ChatTimelinePush push)
     {

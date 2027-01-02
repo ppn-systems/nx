@@ -328,7 +328,7 @@ public sealed class ConversationListEmptyStateTests
     [Fact]
     public async Task ALaterStepThatFails_LeavesTheAnswerTheListGave()
     {
-        _ = _server.Session.LoadLabelsAsync(Arg.Any<CancellationToken>())
+        _ = _server.Session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<IReadOnlyList<ConversationLabelItem>>(new InvalidOperationException("no labels")));
         await using WorkspaceViewModel vm = _server.Create();
 

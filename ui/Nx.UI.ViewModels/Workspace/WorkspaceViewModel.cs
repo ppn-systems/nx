@@ -126,7 +126,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _cache.RoomList.Name = _session.WithMemberName;
 
         _labels = new(
-            _session,
+            _session.Labels,
             _loc,
             () => _refresher!.GetRoomsForSection(WorkspaceSection.InternalChat),
             () => _refresher!.OnPersonalLabelsOrFiltersChanged());

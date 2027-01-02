@@ -40,7 +40,7 @@ public sealed class RefusedRequestTests
             .ThrowsAsyncForAnyArgs(new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x2010, 7, TimeSpan.Zero, 0));
         ConversationLabelSessionService service = new(socket, Substitute.For<ILocalWorkspaceStore>());
 
-        Assert.Equal((OpStatus.Forbidden, null), await service.UpsertAsync(Guid.Empty, "VIP", 0, 0, [], CancellationToken.None).ConfigureAwait(true));
+        Assert.Equal((OpStatus.Forbidden, null), await service.UpsertLabelAsync(Guid.Empty, "VIP", 0, 0, [], CancellationToken.None).ConfigureAwait(true));
     }
 
     [Fact]

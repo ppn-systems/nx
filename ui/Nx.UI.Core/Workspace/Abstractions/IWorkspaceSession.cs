@@ -24,7 +24,6 @@ public interface IWorkspaceSession
     : IChatWorkspaceSession,
       IOmnichannelWorkspaceSession,
       IAccountWorkspaceSession,
-      IConversationLabelWorkspaceSession,
       IProfileWorkspaceSession,
       IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
@@ -52,6 +51,9 @@ public interface IWorkspaceSession
       IChannelFriendInviteWorkspaceSession,
       ICustomerExportSource
 {
+    /// <summary>The member's own conversation labels.</summary>
+    IConversationLabelWorkspaceSession Labels { get; }
+
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();
 

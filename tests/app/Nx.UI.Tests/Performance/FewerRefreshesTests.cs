@@ -412,7 +412,7 @@ public sealed class FewerRefreshesTests
         TaskCompletionSource<ContactsSnapshot> contacts = new();
         _ = scene.Session.LoadContactsAsync(Arg.Any<CancellationToken>())
             .Returns(fails ? Task.FromException<ContactsSnapshot>(new TimeoutException()) : contacts.Task);
-        _ = scene.Session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([Label()]));
+        _ = scene.Session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([Label()]));
 
         Reconnect(scene);
 
@@ -429,7 +429,7 @@ public sealed class FewerRefreshesTests
         await scene.Workspace.InitializeAsync().ConfigureAwait(true);
 
         IReadOnlyList<ConversationLabelItem> pushed = [Label()];
-        scene.Session.LabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(pushed);
+        scene.Session.Labels.LabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(pushed);
 
         Assert.True(scene.Workspace.ConversationList.Conversations.Single(static r => r.RoomId == s_open).HasPrimaryLabel);
     }

@@ -186,12 +186,12 @@ public sealed partial class RoomQuickLabelsViewModel : ObservableObject
         {
             bool saved = await this.Notice
                 .RunAsync(() => ComposerLimits.SelectionFits(assignedIds.Count, ComposerLimits.MaxLabelsPerRoom)
-                    ? _session.SetRoomLabelsAsync(room.RoomId, assignedIds)
+                    ? _session.Labels.SetRoomLabelsAsync(room.RoomId, assignedIds)
                     : Task.FromResult(OpStatus.Invalid))
                 .ConfigureAwait(true);
             if (saved)
             {
-                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadLabelsAsync().ConfigureAwait(true);
+                IReadOnlyList<ConversationLabelItem> refreshed = await _session.Labels.LoadLabelsAsync().ConfigureAwait(true);
                 _labels.ApplyLabels(refreshed);
             }
             else

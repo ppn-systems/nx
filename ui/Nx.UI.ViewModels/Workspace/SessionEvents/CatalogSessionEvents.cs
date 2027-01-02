@@ -44,7 +44,7 @@ internal sealed class CatalogSessionEvents : IDisposable
         _omnichannel = omnichannel;
         _reloadFromPush = reloadFromPush;
 
-        _session.LabelsChanged += this.OnSessionLabelsChanged;
+        _session.Labels.LabelsChanged += this.OnSessionLabelsChanged;
         _session.OmnichannelTagsChanged += this.OnSessionOmnichannelLabelsChanged;
         _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
         _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
@@ -55,7 +55,7 @@ internal sealed class CatalogSessionEvents : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        _session.LabelsChanged -= this.OnSessionLabelsChanged;
+        _session.Labels.LabelsChanged -= this.OnSessionLabelsChanged;
         _session.OmnichannelTagsChanged -= this.OnSessionOmnichannelLabelsChanged;
         _session.ChannelAccountNoticesChanged -= this.OnSessionChannelAccountNoticesChanged;
         _session.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;

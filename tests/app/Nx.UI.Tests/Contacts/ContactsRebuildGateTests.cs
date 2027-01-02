@@ -146,7 +146,7 @@ public sealed class ContactsRebuildGateTests
     private static void RaiseLabels(NotifyLevelWorkspaceHarness h, ConversationLabelItem label)
     {
         IReadOnlyList<ConversationLabelItem> labels = [label];
-        h.Session.LabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(labels);
+        h.Session.Labels.LabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(labels);
     }
 
     private static async Task RunAsync(Func<NotifyLevelWorkspaceHarness, RebuildCounter, Task> body)

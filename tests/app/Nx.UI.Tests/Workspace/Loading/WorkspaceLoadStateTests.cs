@@ -110,7 +110,7 @@ public sealed class WorkspaceLoadStateTests
         _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(Message(1));
         _session.OmnichannelConversationChanged += Raise.Event<Action<ConversationRoomItem>>(other);
         IReadOnlyList<ConversationLabelItem> labels = [new ConversationLabelItem { LabelId = Guid.Parse("01930000-0000-7000-8000-00000000d001"), Name = "nhãn" }];
-        _session.LabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(labels);
+        _session.Labels.LabelsChanged += Raise.Event<Action<IReadOnlyList<ConversationLabelItem>>>(labels);
 
         await vm.DisposeAsync().ConfigureAwait(true);
         dispatcher.RunAll();
