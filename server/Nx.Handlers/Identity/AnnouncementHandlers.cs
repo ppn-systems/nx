@@ -14,6 +14,7 @@ using Nx.Contracts.Identity.Announcements.S2C;
 using Nx.Domain.Identity;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 

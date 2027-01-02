@@ -11,7 +11,7 @@ using Nx.Contracts.Identity.StaffRecords.C2S;
 using Nx.Contracts.Identity.StaffRecords.S2C;
 using Nx.Contracts.Storage;
 
-namespace Nx.Handlers.Internal;
+namespace Nx.Handlers.Mapping;
 
 /// <summary>Fills the staff file replies. Every field is set on every path; replies come from a pool.</summary>
 internal static class StaffFileWireMapper
