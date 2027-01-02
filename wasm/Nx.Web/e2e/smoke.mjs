@@ -2008,7 +2008,9 @@ async function checkListShape(page) {
             const crooked = await page.evaluate(() => {
                 const spread = values => values.length ? Math.round(Math.max(...values) - Math.min(...values)) : 0;
                 const middle = e => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; };
-                const headings = [...document.querySelectorAll('#people-table thead th:not(.th-sub):not(.cell-select):not(.cell-portrait):not(.actions)')];
+                // The head of a column that a narrow window leaves out is not drawn and has no line.
+                const headings = [...document.querySelectorAll('#people-table thead th:not(.th-sub):not(.cell-select):not(.cell-portrait):not(.actions)')]
+                    .filter(th => th.getClientRects().length > 0);
                 const stacks = [...document.querySelectorAll('#people-table .person-marks .cluster')]
                     .map(c => spread([...c.querySelectorAll('.badge')].filter((b, _, all) => b.offsetTop !== all[0].offsetTop || b === all[0]).map(b => b.getBoundingClientRect().left)));
                 return { headings: spread(headings.map(middle)), stacked: Math.max(0, ...stacks) };
