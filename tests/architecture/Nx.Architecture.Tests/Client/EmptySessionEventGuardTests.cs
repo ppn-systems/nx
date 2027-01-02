@@ -21,11 +21,19 @@ public sealed class EmptySessionEventGuardTests
         RegexOptions.CultureInvariant,
         TimeSpan.FromSeconds(5));
 
+    // Literals are matched with the comments, so that a "//" inside a string is not taken for the start of one.
+    private static readonly Regex s_notCode = new(
+        """
+        \"{3}[\s\S]*?\"{3}|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'|//[^\n]*|/\*[\s\S]*?\*/
+        """,
+        RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(5));
+
     [Fact]
     public void NoSessionServiceHasAnEventThatDropsItsHandlers()
     {
         string[] found = [.. RepositoryLayout.SourceFiles("app/Nx.Shell/Services")
-            .Where(static file => s_empty.IsMatch(WithoutComments(File.ReadAllText(file))))
+            .Where(static file => HasEmptyAccessor(File.ReadAllText(file)))
             .Select(RepositoryLayout.Relative)];
 
         Assert.True(
@@ -39,15 +47,20 @@ public sealed class EmptySessionEventGuardTests
     [InlineData("remove{}")]
     [InlineData("add\n        {\n        }")]
     [InlineData("remove => { };")]
+    [InlineData("add /* nobody */ { }")]
+    [InlineData("string u = \"https://x\"; public event Action? E { add { } remove { } }")]
+    [InlineData("char quote = '\"'; string u = @\"c:\\\"; event Action? E { add { } }")]
     public void AnEmptyAccessorIsFound(string source)
-        => Assert.Matches(s_empty, source);
+        => Assert.True(HasEmptyAccessor(source));
 
     [Theory]
     [InlineData("add => _roomList.RoomRemoved += value;")]
     [InlineData("remove { _roomSync.HistoryRemoved -= value; }")]
+    [InlineData("// add { }")]
+    [InlineData("string text = \"add { }\";")]
     public void AnAccessorThatActsIsLeftAlone(string source)
-        => Assert.DoesNotMatch(s_empty, source);
+        => Assert.False(HasEmptyAccessor(source));
 
-    private static string WithoutComments(string source)
-        => Regex.Replace(source, "//.*$", string.Empty, RegexOptions.Multiline, TimeSpan.FromSeconds(5));
+    private static bool HasEmptyAccessor(string source)
+        => s_empty.IsMatch(s_notCode.Replace(source, " "));
 }
