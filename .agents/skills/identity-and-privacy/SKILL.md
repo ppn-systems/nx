@@ -57,7 +57,7 @@ Rules no test fully covers:
 ## Audit log
 
 - An audit row is written in the same transaction as the change it records.
-- It carries ids only: no names, phone numbers or message text (D17). Its detail JSON is written only through `AuditDetailJson` (`server/Nx.Domain/Identity/Audit`), with the key names of `AuditDetailKeys` in the contracts: in the `<Feature>AuditDetail` class beside the services that write it, or in `StoreAuditDetail` when a store builds it. A method names each value by its type (id, number, date, enum, fixed word), never an object, a dictionary or a text. A key never changes, since old rows keep it; a new one also needs the portal's `AuditDetail` known keys, and a row in `AuditDetailTableTests`.
+- It carries ids only: no names, phone numbers or message text (D17). Its detail JSON is written only through `AuditDetailJson` (`server/Nx.Domain/Identity/Audit`), with the key names of `AuditDetailKeys` in the contracts: in the `<Feature>AuditDetail` class beside the services that write it, or in `StoreAuditDetail` when a store builds it. Only those classes use `AuditDetailJson` (`AuditDetailGuardTests`). A method names each value by its type (id, number, date, enum, fixed word), never an object, a dictionary or a text. A key never changes, since old rows keep it; a new one also needs the portal's `AuditDetail` known keys, and a row in `AuditDetailTableTests`.
 - The runtime role can only insert and select audit rows.
 - A new action is a new member of `AuditAction` in `contracts/Nx.Contracts.Identity`. The numbers are stored: never renumber or reuse one. The portal needs `Audit_Name_<N>` and `Audit_Sentence_<N>` in both of its resx files and an entry in `AuditText.KnownActions`; the enum change also changes `wire-dto-manifest.v1.txt`.
 

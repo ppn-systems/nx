@@ -86,7 +86,8 @@ internal static class StaffRecordAuditDetail
             w.WriteNumber(AuditDetailKeys.After, afterMonths);
         });
 
-    // A kind without a constant can only be one a newer release stored; it keeps the same form of key.
+    // NotGiven is refused before a file is stored and has no constant; it, like a kind of a newer release, keeps the same
+    // form of key.
     private static string FilesKey(StaffFileKind kind)
         => kind switch
         {

@@ -24,6 +24,7 @@ using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Sessions;
+using Nx.Infrastructure.Persistence.Identity.Audit;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity;
@@ -43,8 +44,9 @@ public sealed class AuditDetailTableTests
 
     private static readonly Type[] s_builders =
     [
-        typeof(AuditDetail), typeof(ChannelAuditDetail), typeof(DataSubjectAuditDetail), typeof(FileAuditDetail),
-        typeof(RoleAuditDetail), typeof(StaffRecordAuditDetail), typeof(StoreAuditDetail),
+        .. new[] { typeof(StoreAuditDetail).Assembly, typeof(AuditDetail).Assembly }
+            .SelectMany(static assembly => assembly.GetTypes())
+            .Where(static type => type.Name.EndsWith("AuditDetail", StringComparison.Ordinal)),
     ];
 
     // The call as written beside its text: it names the builder in a failure, and tells which builders have a row.
@@ -171,6 +173,15 @@ public sealed class AuditDetailTableTests
         ];
 
         Assert.True(missing.Length == 0, "Add a row with the text of each of these details: " + string.Join(", ", missing));
+    }
+
+    // The audit log compares with this text inside its SQL, out of reach of the builder.
+    [Fact]
+    public void TheDetailTheAuditLogHides_IsWhatTheBuilderWrites()
+    {
+        object? hidden = typeof(AuditLogSql).GetField("OnlyTiesAnAccount", BindingFlags.NonPublic | BindingFlags.Static)?.GetRawConstantValue();
+
+        Assert.Equal($"'{StaffRecordAuditDetail.StaffFieldsChanged(["account"])}'::jsonb", hidden);
     }
 
     [Fact]
