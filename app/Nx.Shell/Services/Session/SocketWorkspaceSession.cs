@@ -310,6 +310,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IChatMessageActionWorkspaceSession MessageActions => _messageActions;
 
+    /// <inheritdoc />
+    public IChannelMessageRecallWorkspaceSession ChannelRecall => _channelRecall;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;

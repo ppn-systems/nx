@@ -105,12 +105,12 @@ public sealed class GroupConversationOutboundTests
     {
         (ChannelRecallSessionService zalo, IChannelMessageSocketClient zaloSocket) = RecallService(ChannelKind.ZaloPersonal);
         _ = zaloSocket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
-        ChannelRecallResult ok = await zalo.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult ok = await zalo.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, ok.Status);
         _ = await zaloSocket.Received(1).RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
 
         (ChannelRecallSessionService facebook, IChannelMessageSocketClient facebookSocket) = RecallService(ChannelKind.FacebookPage);
-        ChannelRecallResult refused = await facebook.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult refused = await facebook.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, refused.Status);
         _ = await facebookSocket.DidNotReceiveWithAnyArgs().RecallChannelMessageAsync(default, default, default).ConfigureAwait(true);
     }

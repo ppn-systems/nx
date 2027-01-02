@@ -34,7 +34,7 @@ public sealed class ChannelRecallSessionServiceTests
         Fixture f = Fixture.Create();
         _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult result = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         _ = await f.Socket.Received(1).RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
@@ -49,8 +49,8 @@ public sealed class ChannelRecallSessionServiceTests
         Fixture f = Fixture.Create();
         _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        ChannelRecallResult first = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
-        ChannelRecallResult second = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult first = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult second = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, first.Status);
         Assert.Equal(OpStatus.Conflict, second.Status);
@@ -58,7 +58,7 @@ public sealed class ChannelRecallSessionServiceTests
 
         f.Service.OnChannelMessage(s_message, true);
         Assert.True(await first.Confirmed.ConfigureAwait(true));
-        ChannelRecallResult third = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult third = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, third.Status);
         _ = await f.Socket.Received(2).RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
@@ -73,7 +73,7 @@ public sealed class ChannelRecallSessionServiceTests
             return Task.FromResult(OpStatus.Ok);
         });
 
-        ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult result = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
 
         Assert.True(await result.Confirmed.ConfigureAwait(true));
     }
@@ -83,7 +83,7 @@ public sealed class ChannelRecallSessionServiceTests
     {
         Fixture f = Fixture.Create(ChannelKind.FacebookPage);
 
-        ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult result = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
         Assert.False(await result.Confirmed.ConfigureAwait(true));
@@ -96,8 +96,8 @@ public sealed class ChannelRecallSessionServiceTests
         Fixture unknown = Fixture.Create(register: false);
         Fixture oversee = Fixture.Create(oversee: true);
 
-        ChannelRecallResult a = await unknown.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
-        ChannelRecallResult b = await oversee.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult a = await unknown.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult b = await oversee.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, a.Status);
         Assert.Equal(OpStatus.Invalid, b.Status);
@@ -112,7 +112,7 @@ public sealed class ChannelRecallSessionServiceTests
         Fixture f = Fixture.Create();
         _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(status);
 
-        ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult result = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
 
         Assert.Equal(status, result.Status);
         Assert.False(await result.Confirmed.ConfigureAwait(true));
@@ -125,10 +125,10 @@ public sealed class ChannelRecallSessionServiceTests
         TimeoutException timeout = new("slow");
         _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns<Task<OpStatus>>(_ => throw timeout);
 
-        _ = await Assert.ThrowsAsync<TimeoutException>(() => f.Service.RecallAsync(s_room, s_message, CancellationToken.None)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<TimeoutException>(() => f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None)).ConfigureAwait(true);
 
         _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
-        ChannelRecallResult again = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult again = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, again.Status);
     }
 
@@ -138,7 +138,7 @@ public sealed class ChannelRecallSessionServiceTests
         Fixture f = Fixture.Create();
         _ = f.Socket.RecallChannelMessageAsync(s_room, s_message, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
-        ChannelRecallResult result = await f.Service.RecallAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
+        ChannelRecallResult result = await f.Service.RecallChannelMessageAsync(s_room, s_message, CancellationToken.None).ConfigureAwait(true);
         f.Service.OnChannelMessage(s_message, false);
 
         Assert.False(result.Confirmed.IsCompleted);

@@ -22,7 +22,6 @@ public interface IWorkspaceSession
       IOmnichannelWorkspaceSession,
       IAccountWorkspaceSession,
       ILocalCacheWorkspaceSession,
-      IChannelMessageRecallWorkspaceSession,
       ISessionConnectionWorkspaceSession,
       IConnectionCheckWorkspaceSession,
       IRateLimitWorkspaceSession,
@@ -59,6 +58,9 @@ public interface IWorkspaceSession
 
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
+
+    /// <summary>The recall of a message sent to a customer.</summary>
+    IChannelMessageRecallWorkspaceSession ChannelRecall { get; }
 
     /// <summary>Edit, recall, pin and removal from the member's own view.</summary>
     IChatMessageActionWorkspaceSession MessageActions { get; }

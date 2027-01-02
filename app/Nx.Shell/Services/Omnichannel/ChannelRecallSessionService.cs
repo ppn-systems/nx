@@ -12,12 +12,13 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.UI.Core.Channels;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 
 namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>Recalls an agent-sent channel message and reports whether the recalled push confirmed it; the push, not this class, changes the row.</summary>
-internal sealed class ChannelRecallSessionService
+internal sealed class ChannelRecallSessionService : IChannelMessageRecallWorkspaceSession
 {
     /// <summary>How long the recalled push is awaited after the server accepted the request.</summary>
     public static readonly TimeSpan ConfirmationWindow = TimeSpan.FromSeconds(30);
@@ -38,7 +39,7 @@ internal sealed class ChannelRecallSessionService
     }
 
     /// <summary>Sends the recall of <paramref name="messageId"/>; rooms of a platform without recall, oversee rooms and unknown rooms are refused without sending.</summary>
-    public async Task<ChannelRecallResult> RecallAsync(Guid roomId, Guid messageId, CancellationToken ct)
+    public async Task<ChannelRecallResult> RecallChannelMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
     {
         if (roomId == Guid.Empty
             || messageId == Guid.Empty

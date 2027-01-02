@@ -169,7 +169,7 @@ public sealed class RefusedElsewhereTests
         IWorkspaceSession session = Session(room);
         _ = session.MessageActions.EditMessageAsync(default, default, default!).ReturnsForAnyArgs(_ => Failing(timesOut));
         _ = session.MessageActions.RecallMessageAsync(default, default).ReturnsForAnyArgs(_ => Failing(timesOut));
-        _ = session.RecallChannelMessageAsync(default, default).ReturnsForAnyArgs(
+        _ = session.ChannelRecall.RecallChannelMessageAsync(default, default).ReturnsForAnyArgs(
             async _ => new ChannelRecallResult(await Failing(timesOut).ConfigureAwait(true), Task.FromResult(false)));
         WorkspaceViewModel vm = await OpenAsync(session, s_room).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);

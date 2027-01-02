@@ -8,16 +8,11 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Messages.Abstractions;
-using Nx.UI.Core.Omnichannel;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {
-    /// <inheritdoc />
-    public Task<ChannelRecallResult> RecallChannelMessageAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
     private FakeMessageActions? _messageActionsCalls;
 
     /// <inheritdoc />
