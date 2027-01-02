@@ -73,7 +73,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             },
             static reply => new PublicChannelsOutcome(reply.Status, CopyPublicChannels(reply.Channels), reply.HasMore),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     private static PublicChannelSnapshot[] CopyPublicChannels(PublicChannelWire[]? wires)
         => wires is null
@@ -111,7 +111,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             static _ => { },
             static reply => new SyncRoomsOutcome(reply.Status, CopyRoomSummaries(reply.Rooms)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     private static ChatRoomSummarySnapshot[] CopyRoomSummaries(RoomSummaryWire[]? wireRooms)
         => wireRooms is null ? [] : [.. wireRooms.Select(CopyRoomSummary)];
@@ -185,7 +185,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             packet => packet.RoomId = roomId,
             static reply => (reply.Status, CopyRoomMembers(reply.Members)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     internal static RoomMemberSnapshot[] CopyRoomMembers(RoomMemberWire[]? wires)
         => wires is null
@@ -331,7 +331,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             packet => packet.PeerMemberId = peerMemberId,
             static reply => (reply.Status, CopyMutualGroups(reply.Rooms)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     private static MutualGroupSnapshot[] CopyMutualGroups(MutualGroupWire[]? wires)
         => wires is null
@@ -346,7 +346,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             packet => packet.RoomId = roomId,
             static reply => (reply.Status, reply.Items is null ? [] : [.. reply.Items.Select(CopyBoardItem)]),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <summary>Creates or updates a note or reminder on a room's board.</summary>
     public Task<(OpStatus Status, RoomBoardItemSnapshot? Item)> UpsertRoomBoardItemAsync(

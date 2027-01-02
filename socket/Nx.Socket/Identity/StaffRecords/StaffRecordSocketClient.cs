@@ -32,7 +32,7 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 req => req.RecordId = recordId,
                 ToRecord,
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, null)).ConfigureAwait(false);
     }
 
@@ -57,7 +57,7 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 req => Populate(req, query),
                 ToPeople,
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, null)).ConfigureAwait(false);
     }
 
@@ -357,7 +357,7 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 static _ => { },
                 static reply => (reply.Status, reply.Months),
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, 0)).ConfigureAwait(false);
     }
 
@@ -373,7 +373,7 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                 req => req.RecordId = recordId,
                 ToFiles,
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, null)).ConfigureAwait(false);
     }
 

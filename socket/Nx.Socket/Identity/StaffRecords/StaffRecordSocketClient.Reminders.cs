@@ -24,7 +24,7 @@ internal sealed partial class StaffRecordSocketClient
                 static _ => { },
                 ToSummary,
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, null)).ConfigureAwait(false);
     }
 
@@ -38,7 +38,7 @@ internal sealed partial class StaffRecordSocketClient
                 req => Populate(req, query),
                 ToReminders,
                 ct,
-                RequestRetryMode.Idempotent),
+                RequestRetryMode.PureRead),
             status => (status, null)).ConfigureAwait(false);
     }
 
