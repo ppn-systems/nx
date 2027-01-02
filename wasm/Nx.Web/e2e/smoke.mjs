@@ -4010,7 +4010,7 @@ async function bookShots(browser, base, watch) {
             await shoot('import-result', false);
             await page.click('#book-import-close');
             await closed(page);
-            await openRowMenu(page.locator('.toolbar__end'));
+            await openRowMenu(page.locator('.page-header__actions'));
             await page.click('#book-export');
             await page.waitForSelector('#book-export-warning');
             await shoot('export-confirm', false);
