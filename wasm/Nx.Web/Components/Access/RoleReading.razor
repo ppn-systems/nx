@@ -11,59 +11,65 @@
     {
         <p class="notice notice--info">@L[locked]</p>
     }
-    <dl class="facts card">
-        @if (Screen.MemberCount(Role.Slug) is { } count)
-        {
-            <div><dt>@L["Roles_Members"]</dt><dd class="facts__figure">@count</dd></div>
-        }
-        <div><dt>@L["Roles_ManageQuestion"]</dt><dd id="role-manages">@L[Role.Priority >= PermissionCatalog.AdminPriority ? "Roles_Manage_Yes" : "Roles_Manage_No"]</dd></div>
-        @if (Role.Inherits.Length > 0)
-        {
-            <div><dt>@L["Roles_Inherits"]</dt><dd>@RoleText.List(L, Role.Inherits, Screen.Roles)</dd></div>
-        }
-    </dl>
-    <RoleWarnings Permissions="held.Keys" Priority="Role.Priority" />
-    @if (held.Count == 0)
-    {
-        <p>@L["Roles_NoPermissions"]</p>
-    }
-    <FoldGroup>
-        @foreach (var group in PermissionGroup.Arrange(held.Keys))
-        {
-            var total = Screen.EditorCatalog.FirstOrDefault(g => g.Key == group.Key)?.Nodes.Count ?? group.Nodes.Count;
-            <div class="perm-group" data-group="@group.Key" @key="group.Key">
-                <Fold Kind="@("role.group." + group.Key)" Title="@L[group.TitleKey]" Summary="@Format("Roles_GroupCount", group.Nodes.Count, total)" FoldedAtFirst>
-                    <ul class="perm-list">
-                        @foreach (var node in group.Nodes)
-                        {
-                            <li @key="node" data-node="@node">
-                                <PermissionLabel Entry="@node" />
-                                @if (held[node].InheritedFrom is { } parent)
-                                {
-                                    <span class="badge badge--info">@Format("Roles_InheritedFrom", RoleText.Name(L, parent, Screen.Roles))</span>
-                                }
-                            </li>
-                        }
-                    </ul>
-                </Fold>
-            </div>
-        }
-        <Fold Kind="role.advanced" Id="role-advanced" Title="@L["Roles_Advanced"]" FoldedAtFirst>
-            <p>@L["Roles_Slug"]: <span class="mono" id="role-code">@Role.Slug</span></p>
-            <p>@L["Roles_Priority"]: @Role.Priority</p>
-            @if (Role.Permissions.Any(PermissionCatalog.IsCombined))
+    <div class="role-layout">
+        <div class="stack">
+            @if (held.Count == 0)
             {
-                <p class="notice notice--info">@Format("Roles_CombinedHint", string.Join(", ", Role.Permissions.Where(PermissionCatalog.IsCombined)))</p>
+                <p>@L["Roles_NoPermissions"]</p>
             }
-            <PermissionNodes Entries="held.Keys" />
-        </Fold>
-    </FoldGroup>
-    @if (Screen.CanManage)
-    {
-        <div class="cluster">
-            <button id="role-view-copy" type="button" class="btn btn--secondary" @onclick="() => Nav.NavigateTo(RoleRoutes.Copy(Role.Slug))">@L["Roles_Copy"]</button>
+            <FoldGroup>
+                @foreach (var group in PermissionGroup.Arrange(held.Keys))
+                {
+                    var total = Screen.EditorCatalog.FirstOrDefault(g => g.Key == group.Key)?.Nodes.Count ?? group.Nodes.Count;
+                    <div class="perm-group" data-group="@group.Key" @key="group.Key">
+                        <Fold Kind="@("role.group." + group.Key)" Title="@L[group.TitleKey]" Summary="@Format("Roles_GroupCount", group.Nodes.Count, total)" FoldedAtFirst>
+                            <ul class="perm-list">
+                                @foreach (var node in group.Nodes)
+                                {
+                                    <li @key="node" data-node="@node">
+                                        <PermissionLabel Entry="@node" />
+                                        @if (held[node].InheritedFrom is { } parent)
+                                        {
+                                            <span class="badge badge--info">@Format("Roles_InheritedFrom", RoleText.Name(L, parent, Screen.Roles))</span>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        </Fold>
+                    </div>
+                }
+                <Fold Kind="role.advanced" Id="role-advanced" Title="@L["Roles_Advanced"]" FoldedAtFirst>
+                    <p>@L["Roles_Slug"]: <span class="mono" id="role-code">@Role.Slug</span></p>
+                    <p>@L["Roles_Priority"]: @Role.Priority</p>
+                    @if (Role.Permissions.Any(PermissionCatalog.IsCombined))
+                    {
+                        <p class="notice notice--info">@Format("Roles_CombinedHint", string.Join(", ", Role.Permissions.Where(PermissionCatalog.IsCombined)))</p>
+                    }
+                    <PermissionNodes Entries="held.Keys" />
+                </Fold>
+            </FoldGroup>
+            @if (Screen.CanManage)
+            {
+                <div class="cluster">
+                    <button id="role-view-copy" type="button" class="btn btn--secondary" @onclick="() => Nav.NavigateTo(RoleRoutes.Copy(Role.Slug))">@L["Roles_Copy"]</button>
+                </div>
+            }
         </div>
-    }
+        <aside class="stack role-overview">
+            <dl class="facts card">
+                @if (Screen.MemberCount(Role.Slug) is { } count)
+                {
+                    <div><dt>@L["Roles_Members"]</dt><dd class="facts__figure">@count</dd></div>
+                }
+                <div><dt>@L["Roles_ManageQuestion"]</dt><dd id="role-manages">@L[Role.Priority >= PermissionCatalog.AdminPriority ? "Roles_Manage_Yes" : "Roles_Manage_No"]</dd></div>
+                @if (Role.Inherits.Length > 0)
+                {
+                    <div><dt>@L["Roles_Inherits"]</dt><dd>@RoleText.List(L, Role.Inherits, Screen.Roles)</dd></div>
+                }
+            </dl>
+            <RoleWarnings Permissions="held.Keys" Priority="Role.Priority" />
+        </aside>
+    </div>
 </div>
 
 @code {
