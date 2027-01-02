@@ -285,7 +285,7 @@ public sealed class RefusedActionTests
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Forbidden));
-        _ = session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+        _ = session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(session.LoadCachedRoomsAsync(CancellationToken.None));
         WorkspaceViewModel vm = NewWorkspace(session);
         await using (vm.ConfigureAwait(true))
@@ -305,7 +305,7 @@ public sealed class RefusedActionTests
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         _ = session.SetOmnichannelManualUnreadAsync(ChannelVmFixture.Room, Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromException<OpStatus>(new TimeoutException()));
-        _ = session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+        _ = session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
         _ = session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(session.LoadCachedRoomsAsync(CancellationToken.None));
         WorkspaceViewModel vm = NewWorkspace(session);
         await using (vm.ConfigureAwait(true))

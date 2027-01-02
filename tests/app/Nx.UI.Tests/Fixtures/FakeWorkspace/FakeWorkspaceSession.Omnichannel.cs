@@ -59,24 +59,8 @@ public sealed partial class FakeWorkspaceSession
     public IAgentAvailabilityClient AgentAvailabilityClient { get; } = new FakeWorkspaceAvailabilityClient();
 
     /// <inheritdoc />
-    /// <remarks>Always false: the fake holds every omnichannel permission node.</remarks>
-    public bool IsChannelAccountManager(Guid channelAccountId) => false;
-
-    /// <inheritdoc />
     public Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default)
         => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    /// <remarks>Never raised: the fake has no channel accounts.</remarks>
-    public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged
-    {
-        add { }
-        remove { }
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
-        => Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]);
 
     /// <inheritdoc />
     public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;
@@ -138,10 +122,6 @@ public sealed partial class FakeWorkspaceSession
         string customerPhone,
         CancellationToken ct = default)
         => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public string? FindChannelAccountName(Guid channelAccountId)
-        => channelAccountId == FakeWorkspaceData.SeedChannelAccountId ? "PPN Systems" : null;
 
     /// <inheritdoc />
     public Task<OpStatus> MergeOmnichannelCustomersAsync(Guid roomId, IReadOnlyList<Guid> sourceContactIds, CancellationToken ct = default)

@@ -616,7 +616,7 @@ public sealed partial class CustomerInfoViewModel : ObservableObject, IDisposabl
         this.OmnichannelMerge);
 
     /// <summary>Phone lookup and friend request dialog of the omnichannel conversation drawer.</summary>
-    public ChannelFriendRequestDialogViewModel ChannelFriendRequestDialog => _friendRequestDialog ??= new(_session, _loc, _time, _room, _cache.FindRoom, () => _omnichannel.Permissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
+    public ChannelFriendRequestDialogViewModel ChannelFriendRequestDialog => _friendRequestDialog ??= new(_session, _session.ChannelAccounts, _loc, _time, _room, _cache.FindRoom, () => _omnichannel.Permissions, () => _cache.Rooms, this.IsConversationShown) { HasWaitingInvite = _cache.HasOpenFriendInvite };
 
     private ChannelFriendRequestDialogViewModel? _friendRequestDialog;
 

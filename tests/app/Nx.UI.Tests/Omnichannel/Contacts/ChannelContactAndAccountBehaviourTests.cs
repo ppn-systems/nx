@@ -106,7 +106,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
             int rooms = 0;
             int notices = 0;
             h.Session.OmnichannelConversationChanged += _ => rooms++;
-            h.Session.ChannelAccountNoticesChanged += _ => notices++;
+            h.Session.ChannelAccounts.ChannelAccountNoticesChanged += _ => notices++;
 
             h.PushChannelAccount(ChannelSnapshots.AccountSnap(ChannelAccountState.Active));
 
@@ -124,7 +124,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
             _ = h.Socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>()).Returns(
                 new ListChannelAccountsOutcome(OpStatus.Ok, [ChannelSnapshots.AccountSnap(ChannelAccountState.NeedsRelogin)], true));
             int notices = 0;
-            h.Session.ChannelAccountNoticesChanged += _ => notices++;
+            h.Session.ChannelAccounts.ChannelAccountNoticesChanged += _ => notices++;
             await h.SeedChannelRoomsAsync(ChannelSnapshots.Conv(s_roomA)).ConfigureAwait(true);
             Assert.Equal(1, notices);
 
@@ -134,7 +134,7 @@ public sealed class ChannelContactAndAccountBehaviourTests
 
             Assert.Equal(1, notices);
             Assert.True(Assert.Single(rooms).IsExternalSendUnavailable);
-            ChannelAccountNoticeItem notice = Assert.Single(await h.Session.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
+            ChannelAccountNoticeItem notice = Assert.Single(await h.Session.ChannelAccounts.LoadChannelAccountNoticesAsync().ConfigureAwait(true));
             Assert.Equal("Zalo A", notice.DisplayName);
         }
     }

@@ -250,7 +250,7 @@ internal sealed class WorkspaceLoader
         Task<LoadQuickRepliesResult> repliesRead = _session.QuickReplies.LoadQuickRepliesAsync(ct);
         Task<IReadOnlyList<ConversationLabelItem>> labelsRead = _session.Labels.LoadLabelsAsync(ct);
         Task<IReadOnlyList<ConversationLabelItem>> omnichannelLabelsRead = _session.Tags.LoadLabelsAsync(ct);
-        Task<IReadOnlyList<ChannelAccountNoticeItem>> noticesRead = _session.LoadChannelAccountNoticesAsync(ct);
+        Task<IReadOnlyList<ChannelAccountNoticeItem>> noticesRead = _session.ChannelAccounts.LoadChannelAccountNoticesAsync(ct);
         Task contactsRead = _contacts.RefreshAsync(ct);
         if (!renderedFromCache)
         {

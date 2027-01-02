@@ -715,7 +715,7 @@ public sealed partial class ActiveRoomViewModel : ObservableObject, IActiveRoomC
     /// <summary>True when the member may set markers on the active room (assign right, or read right as the account manager).</summary>
     public bool CanSetActiveRoomMarkers
         => _cache.FindRoom(this.ActiveRoomId) is { } room
-            && ThreadMarkerPolicy.Allows(room, _omnichannel().Permissions, _session.IsChannelAccountManager(room.ChannelAccountId));
+            && ThreadMarkerPolicy.Allows(room, _omnichannel().Permissions, _session.ChannelAccounts.IsChannelAccountManager(room.ChannelAccountId));
 
     private void RefreshActiveRoomMarkerState(ConversationRoomItem? room)
     {

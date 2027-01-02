@@ -10,7 +10,6 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
 
 namespace Nx.Shell.Services.Session;
@@ -41,20 +40,6 @@ public sealed partial class SocketWorkspaceSession
         add => _channelRoomStore.RoomChanged += value;
         remove => _channelRoomStore.RoomChanged -= value;
     }
-
-    /// <inheritdoc />
-    public event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged
-    {
-        add => _channelAccounts.ChannelAccountNoticesChanged += value;
-        remove => _channelAccounts.ChannelAccountNoticesChanged -= value;
-    }
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
-        => _channelAccounts.LoadChannelAccountNoticesAsync();
-
-    /// <inheritdoc />
-    public string? FindChannelAccountName(Guid channelAccountId) => _channelAccounts.FindName(channelAccountId);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
@@ -138,9 +123,6 @@ public sealed partial class SocketWorkspaceSession
     }
 
     private void OnConversationRemovedPush(Guid conversationId) => _ = _omnichannelRooms.DropRemovedAsync(conversationId);
-
-    /// <inheritdoc />
-    public bool IsChannelAccountManager(Guid channelAccountId) => _channelAccounts.IsChannelAccountManager(channelAccountId);
 
     private Task<IReadOnlyList<ChatMessageItem>> LoadRoutedMessagesAsync(Guid roomId, CancellationToken ct)
         => _oversee.Contains(roomId) ? this.NamedAsync(_oversee.LoadMessagesAsync(roomId, ct), ct) : _omnichannelRooms.LoadMessagesAsync(roomId, ct);

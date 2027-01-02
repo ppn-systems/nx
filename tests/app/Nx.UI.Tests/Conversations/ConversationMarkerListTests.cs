@@ -48,7 +48,7 @@ public sealed class ConversationMarkerListTests
     {
         // The newest dummy room is the one the section switch opens, so the rooms under test stay untouched.
         NotifyLevelWorkspaceHarness h = new([Internal(), Omni(s_dummy, 0), .. omni]);
-        _ = h.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(manager);
+        _ = h.Session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(manager);
         _ = h.Session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(permissions));
         _ = h.Session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         _ = h.Session.SetOmnichannelManualUnreadAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);

@@ -180,7 +180,7 @@ public sealed class ConversationListEmptyHeadlessTests
     public Task TheInbox_WithNoAccountConnected_SaysWhoConnectsOne(bool compact)
         => RunAsync(compact, new EmptyListSession(Browse), async (server, vm, view) =>
         {
-            _ = server.Session.HasNoChannelAccount.Returns(true);
+            _ = server.Session.ChannelAccounts.HasNoChannelAccount.Returns(true);
             await vm.InitializeAsync().ConfigureAwait(true);
             server.Rights(OmnichannelPermissions.Read);
             await vm.SwitchSectionCommand.ExecuteAsync(WorkspaceSection.Omnichannel).ConfigureAwait(true);

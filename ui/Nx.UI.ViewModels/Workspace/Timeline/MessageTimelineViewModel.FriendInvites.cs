@@ -22,13 +22,13 @@ public sealed partial class MessageTimelineViewModel
     {
         _session.FriendInvites.ChannelFriendInviteChanged += this.OnFriendInviteChanged;
         // The account list says whether answering is on.
-        _session.ChannelAccountNoticesChanged += this.OnAccountsListed;
+        _session.ChannelAccounts.ChannelAccountNoticesChanged += this.OnAccountsListed;
     }
 
     private void UnwatchFriendInvites()
     {
         _session.FriendInvites.ChannelFriendInviteChanged -= this.OnFriendInviteChanged;
-        _session.ChannelAccountNoticesChanged -= this.OnAccountsListed;
+        _session.ChannelAccounts.ChannelAccountNoticesChanged -= this.OnAccountsListed;
     }
 
     private void OnAccountsListed(IReadOnlyList<ChannelAccountNoticeItem> notices)

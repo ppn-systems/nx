@@ -40,12 +40,6 @@ public interface IOmnichannelWorkspaceSession
     /// </summary>
     event Action<Guid>? OmnichannelConversationGone;
 
-    /// <summary>
-    /// True when the signed-in member is the appointed manager of the channel account. Answers from the session's
-    /// state without a network call; false for an empty or unknown id.
-    /// </summary>
-    bool IsChannelAccountManager(Guid channelAccountId);
-
     /// <summary>Sets or clears the shared manual-unread marker of an omnichannel conversation; the server re-checks the caller's right.</summary>
     Task<OpStatus> SetOmnichannelManualUnreadAsync(Guid roomId, bool unread, CancellationToken ct = default);
 
@@ -83,28 +77,6 @@ public interface IOmnichannelWorkspaceSession
     /// conversations, so that the ones it returned are only what this device had stored.
     /// </summary>
     bool LastConversationListLoadFailed { get; }
-
-    /// <summary>
-    /// True only when the server has answered which channel accounts there are and none of them is connected. False
-    /// while that is not known, also for a member who may not read the accounts. <see cref="ChannelAccountNoticesChanged"/>
-    /// is raised when it may have changed.
-    /// </summary>
-    bool HasNoChannelAccount { get; }
-
-    /// <summary>Raised when the channel accounts that need a manager's attention changed.</summary>
-    event Action<IReadOnlyList<ChannelAccountNoticeItem>>? ChannelAccountNoticesChanged;
-
-    /// <summary>
-    /// Gets the channel accounts that need to be signed in again. Always empty for members without channel
-    /// account management. Answers from the session's state without a network call.
-    /// </summary>
-    Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default);
-
-    /// <summary>
-    /// The display name of a channel account, or <see langword="null"/> when the session does not know it. Answers from the
-    /// session's state without a network call.
-    /// </summary>
-    string? FindChannelAccountName(Guid channelAccountId);
 
     /// <summary>Replaces the list of organization agents assigned to an omnichannel customer conversation.</summary>
     Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(

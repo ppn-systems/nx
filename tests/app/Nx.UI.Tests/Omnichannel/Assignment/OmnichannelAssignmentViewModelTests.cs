@@ -118,7 +118,7 @@ public sealed class OmnichannelAssignmentViewModelTests
     {
         Harness h = new() { CanAssign = false };
         Assert.False(h.Vm.CanAssignActiveRoom);
-        _ = h.Session.IsChannelAccountManager(s_account).Returns(true);
+        _ = h.Session.ChannelAccounts.IsChannelAccountManager(s_account).Returns(true);
         Assert.True(h.Vm.CanAssignActiveRoom);
     }
 

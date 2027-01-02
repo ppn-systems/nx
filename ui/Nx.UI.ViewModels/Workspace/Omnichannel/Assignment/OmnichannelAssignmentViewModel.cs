@@ -114,7 +114,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
 
             ConversationRoomItem? room = _room.ActiveRoom;
             return room is not null
-                && (_canAssign() || _session.IsChannelAccountManager(room.ChannelAccountId));
+                && (_canAssign() || _session.ChannelAccounts.IsChannelAccountManager(room.ChannelAccountId));
         }
     }
 

@@ -546,7 +546,7 @@ public sealed class SectionSwitchTests
         SectionScene scene = await StartAsync(arrange: s =>
         {
             _ = s.Session.CustomerCareClient.Returns(care);
-            _ = s.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+            _ = s.Session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
             Hold(s, Customer(2), static r => r with { LastSeq = 3, LastReadSeq = 2, UnreadCount = 1, IsMarkedUnread = true, ChannelContactId = Guid.CreateVersion7() });
         }).ConfigureAwait(true);
         AppShellViewModel shell = FakeWorkspaceShell.Create(new FakeSynchronousUIDispatcher(), startInWorkspace: false);
@@ -789,7 +789,7 @@ public sealed class SectionSwitchTests
             .ConfigureAwait(true);
         await using (scene.ConfigureAwait(true))
         {
-            _ = scene.Session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+            _ = scene.Session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
             TaskCompletionSource<(OpStatus, string)> contact = new();
             _ = scene.Session.LoadCustomerPhoneAsync(Customer(0), Arg.Any<CancellationToken>()).Returns(contact.Task);
             Task switching = ToCustomersAsync(scene);

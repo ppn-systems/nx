@@ -425,7 +425,7 @@ public sealed class RefusedElsewhereTests
     public async Task AssigningAndPinningAConversation_RefusedOrUnanswered_SaySo(bool timesOut)
     {
         IWorkspaceSession session = Session(Customer(s_room, Guid.CreateVersion7(), "Lan"));
-        _ = session.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
+        _ = session.ChannelAccounts.IsChannelAccountManager(Arg.Any<Guid>()).Returns(true);
         _ = session.SetOmnichannelAssigneesAsync(default, default!).ReturnsForAnyArgs(
             async _ => (await Failing(timesOut).ConfigureAwait(true), (IReadOnlyList<Guid>)[], string.Empty));
         _ = session.SetRoomPreferenceAsync(default, default, default, default).ReturnsForAnyArgs(_ => Failing(timesOut));
