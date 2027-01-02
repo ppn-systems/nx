@@ -138,6 +138,12 @@ public sealed partial class DealStagesScreen : IDisposable
     /// </summary>
     public int? Standing { get; private set; }
 
+    /// <summary>
+    /// Gets a value indicating whether the server refused to archive the step asked about because this member may not move
+    /// everyone on it: an open deal there is of a customer they do not see. Nothing says so before the server is asked.
+    /// </summary>
+    public bool ArchiveBlocked { get; private set; }
+
     /// <summary>Gets a value indicating whether the step awaiting the archive confirmation was changed since it was asked about.</summary>
     public bool PendingArchiveChanged
         => !this.IsBusy && this.PendingArchive is { } pending && this.Find(pending.StageId) is { } current && !Same(pending, current);
@@ -341,6 +347,7 @@ public sealed partial class DealStagesScreen : IDisposable
         this.ArchiveErrorKey = null;
         this.ListActionErrorKey = null;
         this.Standing = null;
+        this.ArchiveBlocked = false;
         if (_customers?.Invoke() is not { } customers || !_can(AdminPermissions.ConversationRead))
         {
             return;
@@ -413,6 +420,13 @@ public sealed partial class DealStagesScreen : IDisposable
                 // Not a failure to report: the dialog now asks its second question.
                 this.NeedsMoveTarget = true;
                 this.ArchiveErrorKey = null;
+            }
+            else if (answered == OpStatus.Forbidden && !this.CanManage)
+            {
+                // The store moves nobody's unseen customer, whatever target is named: no move is offered any more.
+                this.ArchiveBlocked = true;
+                this.NeedsMoveTarget = false;
+                this.ArchiveErrorKey = "Crm_ArchiveBlocked";
             }
 
             return false;

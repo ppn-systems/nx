@@ -251,8 +251,8 @@
 {
     <ConfirmDialog Title="@L["DealStages_ArchiveTitle"]" MessageId="stage-archive-text" Message="@Named("DealStages_ArchiveConfirm", pending)" Note="@Standing"
                    ErrorKey="@(_screen.ArchiveErrorKey ?? (_screen.PendingArchiveChanged ? "DealStages_ArchiveChanged" : null))"
-                   ConfirmText="@L[_screen.NeedsMoveTarget ? "DealStages_ArchiveMove" : "DealStages_Archive"]" ConfirmId="stage-archive-confirm" IsBusy="_screen.IsBusy"
-                   OnConfirm="ArchiveAsync" OnCancel="_screen.CancelArchive">
+                   ConfirmText="@L[_screen.ArchiveBlocked ? "Common_Close" : _screen.NeedsMoveTarget ? "DealStages_ArchiveMove" : "DealStages_Archive"]" ConfirmId="stage-archive-confirm"
+                   IsBusy="_screen.IsBusy" OnConfirm="ArchiveAsync" OnCancel="_screen.CancelArchive">
         @* There before its text is: a screen reader says only what changes in a status that already exists. *@
         <p id="stage-move-note" class="field__help" role="status">@(_screen.NeedsMoveTarget ? L["DealStages_MoveNote"].Value : string.Empty)</p>
         @if (_screen.NeedsMoveTarget)
@@ -447,14 +447,26 @@
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
-    // How many customers the archiving moves, as far as the member sees them: the server has the last word.
+    // How many customers the archiving moves. A member who may not assign conversations sees only some of them, and one
+    // they do not see stops the whole archive: they are told so beforehand.
     private string? Standing
-        => _screen.Standing switch
+    {
+        get
         {
-            null => L["Crm_ArchiveUnknown"].Value,
-            0 => L["Crm_ArchiveNone"].Value,
-            { } count => string.Format(CultureInfo.CurrentCulture, L["Crm_ArchiveStanding"].Value, count),
-        };
+            if (_screen.ArchiveBlocked)
+            {
+                return null;
+            }
+
+            string count = _screen.Standing switch
+            {
+                null => L["Crm_ArchiveUnknown"].Value,
+                0 => L["Crm_ArchiveNone"].Value,
+                { } standing => string.Format(CultureInfo.CurrentCulture, L["Crm_ArchiveStanding"].Value, standing),
+            };
+            return _screen.CanManage ? count : count + " " + L["Crm_ArchiveMayRefuse"].Value;
+        }
+    }
 
     // The refusals about a name stand under its field.
     private static bool IsNameError(string? key)
@@ -586,6 +598,12 @@
 
     private async Task ArchiveAsync()
     {
+        if (_screen.ArchiveBlocked)
+        {
+            _screen.CancelArchive();
+            return;
+        }
+
         if (await _screen.ConfirmArchiveAsync())
         {
             Toasts.Show("Toast_DealStageArchived");

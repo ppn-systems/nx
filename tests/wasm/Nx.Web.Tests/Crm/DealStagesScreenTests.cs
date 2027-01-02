@@ -455,6 +455,27 @@ public sealed class DealStagesScreenTests
         _ = await fake.Client.ReceivedWithAnyArgs(2).ArchiveDealStageAsync(default, default, default, default);
     }
 
+    // The store refuses the whole archive when a deal on the step is of a customer the member does not see.
+    [Theory]
+    [InlineData(AdminPermissions.ConversationRead, true)]
+    [InlineData(AdminPermissions.ConversationAssign, false)]
+    public async Task Archive_RefusedForAnUnseenCustomer_OffersNoMove(string permission, bool blocked)
+    {
+        FakeDealStages fake = new(New, Advise, Quote, Old);
+        using DealStagesScreen screen = Screen(fake, () => fake.Client, new PermissionSet([permission]).Has);
+        await screen.LoadAsync();
+        _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Conflict), Task.FromResult(OpStatus.Forbidden));
+        _ = screen.RequestArchiveAsync(Advise);
+        Assert.False(await screen.ConfirmArchiveAsync());
+        screen.MoveToStageId = Quote.StageId;
+
+        Assert.False(await screen.ConfirmArchiveAsync());
+
+        Assert.Equal(blocked, screen.ArchiveBlocked);
+        Assert.Equal(!blocked, screen.NeedsMoveTarget);
+        Assert.Equal(blocked ? "Crm_ArchiveBlocked" : "Error_Forbidden", screen.ArchiveErrorKey);
+    }
+
     [Fact]
     public async Task Archive_TheChosenTargetArchivedMeanwhile_AsksAgain()
     {

@@ -302,6 +302,27 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         Assert.Contains(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("error") && n.Text.Contains("DealStages_ArchiveChanged", StringComparison.Ordinal));
     }
 
+    // The owner of a pipeline who sees only some customers learns from the refusal that the step is not theirs to archive.
+    [Fact]
+    public async Task Archive_BlockedByAnUnseenCustomer_SaysSo_AndOffersNoMove()
+    {
+        (DomRenderer page, FakeDealStages fake) = await this.ShowAsync(permissions: [AdminPermissions.ConversationRead], ownPipeline: true).ConfigureAwait(true);
+        _ = fake.Client.ArchiveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Forbidden));
+        await page.ClickAsync(await ButtonOfAsync(page, "Tư vấn", "act-archive").ConfigureAwait(true)).ConfigureAwait(true);
+        Assert.Contains(await page.NodesAsync().ConfigureAwait(true), static n => n.Tag == "p" && n.Text.Contains("Crm_ArchiveMayRefuse", StringComparison.Ordinal));
+
+        await page.ClickAsync(await page.ByIdAsync("stage-archive-confirm").ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Contains(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("error") && n.Text.Contains("Crm_ArchiveBlocked", StringComparison.Ordinal));
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "stage-move-to").ConfigureAwait(true));
+        Assert.Contains("Common_Close", (await page.ByIdAsync("stage-archive-confirm").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+
+        await page.ClickAsync(await page.ByIdAsync("stage-archive-confirm").ConfigureAwait(true)).ConfigureAwait(true);
+
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "stage-archive-text").ConfigureAwait(true));
+        _ = await fake.Client.ReceivedWithAnyArgs(1).ArchiveDealStageAsync(default, default, default, default).ConfigureAwait(true);
+    }
+
     [Fact]
     public async Task TheLastStepInUse_OffersNoArchive()
     {
@@ -466,7 +487,8 @@ public sealed class DealStagesPageTests : IAsyncLifetime
     }
 
     private async Task<(DomRenderer Page, FakeDealStages Fake)> ShowAsync(
-        string[]? permissions = null, DealStageSnapshot[]? stages = null, OpStatus status = OpStatus.Ok, bool translated = false)
+        string[]? permissions = null, DealStageSnapshot[]? stages = null, OpStatus status = OpStatus.Ok, bool translated = false,
+        bool ownPipeline = false)
     {
         ISocketSession session = this.NewSession(permissions ?? ["*"]);
         FakeDealStages fake = new(session.Deals, stages ?? [New, Advise, Quote, Old]);
@@ -478,7 +500,7 @@ public sealed class DealStagesPageTests : IAsyncLifetime
         // The server offers a change only to who may make it.
         if (permissions is not null && !permissions.Contains(AdminPermissions.ConversationAssign))
         {
-            fake.ReturnsPipelines(OpStatus.Ok, Sales(stages ?? [New, Advise, Quote, Old]) with { CanChange = false });
+            fake.ReturnsPipelines(OpStatus.Ok, Sales(stages ?? [New, Advise, Quote, Old]) with { CanChange = ownPipeline });
         }
 
         this._clock = fake.Time;
