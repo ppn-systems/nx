@@ -372,9 +372,7 @@ public sealed class RequiredPasswordShellTests
 
         public static Held Create(WorkspaceConnectionState state)
         {
-            IWorkspaceSession session = (IWorkspaceSession)Substitute.For(
-                [typeof(IWorkspaceSession), typeof(ISessionConnectionWorkspaceSession), typeof(IAccountWorkspaceSession)],
-                []);
+            IWorkspaceSession session = TestSessions.Substitute();
             Held held = new() { Session = session };
             SessionStub.SignIn(session, scopeKey: Scope);
 #pragma warning disable CA2012 // NSubstitute records the call; the returned task is completed.

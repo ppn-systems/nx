@@ -1567,7 +1567,7 @@ public sealed class CustomerCareCardHeadlessTests
     private IWorkspaceSession CreateSession(
         string[] permissions, ChannelKind channel, DateTimeOffset? replyDeadline, Guid roomStage, DateTimeOffset? roomDue)
     {
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(permissions), withConnection: true);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(OmnichannelPermissionSet.Create(permissions));
         ConversationRoomItem Customer(Guid room, Guid contact, string title) => new()
         {
             RoomId = room,

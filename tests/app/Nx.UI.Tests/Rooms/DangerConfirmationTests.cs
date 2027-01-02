@@ -111,14 +111,13 @@ public sealed class DangerConfirmationTests
 
     private static async Task<Scene> OpenAsync(
         ConversationRoomItem? room = null,
-        bool withConnection = false,
         IReadOnlyList<ConversationMemberItem>? members = null,
         bool organizationAdmin = false,
         Action<IWorkspaceSession>? arrange = null,
         bool awaitRoom = true)
     {
         ConversationRoomItem[] rooms = [room ?? Room(), Room(s_other), Room(s_third)];
-        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, withConnection: withConnection);
+        IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions);
         if (organizationAdmin)
         {
             ServerAccountDescriptor admin = session.Account with { IsOrganizationAdmin = true };
@@ -376,7 +375,7 @@ public sealed class DangerConfirmationTests
     [Fact]
     public async Task TheSessionEnding_ClosesTheQuestion()
     {
-        Scene scene = await OpenAsync(withConnection: true).ConfigureAwait(true);
+        Scene scene = await OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         scene.Vm.Room.RoomActions.LeaveCommand.Execute(null);
 

@@ -53,7 +53,7 @@ internal sealed class SectionScene : IAsyncDisposable
         IWorkspaceSession session = TestSessions.Substitute();
         this.Session = session;
         _ = session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002"), permissions: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { OmnichannelPermissions.Read, OmnichannelPermissions.Handle }.ToHashSet(StringComparer.OrdinalIgnoreCase)));
-        _ = session.InboxClient.Returns(inbox);
+        _ = session.InboxClient.Returns(inbox ?? new FakeInboxClient());
         _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.OmnichannelPermissions.Returns(OmnichannelPermissionSet.Create(new HashSet<string> { OmnichannelPermissions.Read, OmnichannelPermissions.Handle }));
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<ConversationRoomItem>>([.. this.Rooms]));

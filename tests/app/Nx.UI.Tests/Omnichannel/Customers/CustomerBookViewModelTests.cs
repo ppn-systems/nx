@@ -1213,7 +1213,7 @@ public sealed partial class CustomerBookViewModelTests
         this._book.Customers.Add(Lan);
         this._book.Customers.Add(Minh);
         this._session = ChannelVmFixture.CreateSession(
-            OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true, withAccess: true);
+            OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]));
         _ = this._session.CustomerBook.Returns(this._book);
         _ = this._session.CustomerCareClient.Returns(this._care);
         _ = this._session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(

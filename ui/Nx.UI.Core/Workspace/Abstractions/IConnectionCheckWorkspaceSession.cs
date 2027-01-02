@@ -3,7 +3,7 @@
 
 namespace Nx.UI.Core.Workspace.Abstractions;
 
-/// <summary>A session whose connection can be looked at before its own next look. Optional: probed with <c>is</c>.</summary>
+/// <summary>A session whose connection can be looked at before its own next look.</summary>
 public interface IConnectionCheckWorkspaceSession
 {
     /// <summary>
@@ -13,8 +13,8 @@ public interface IConnectionCheckWorkspaceSession
     void CheckConnectionNow();
 
     /// <summary>
-    /// How often the server has shown that it is there; a greater number is a new proof. <see langword="null"/> for a
-    /// session that cannot tell.
+    /// How often the server has shown that it is there; a greater number is a new proof. <see langword="null"/> while the
+    /// session cannot tell.
     /// </summary>
     long? ConnectionProofs { get; }
 }

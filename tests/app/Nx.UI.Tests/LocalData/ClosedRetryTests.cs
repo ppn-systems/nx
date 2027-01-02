@@ -12,13 +12,13 @@ using Microsoft.Extensions.Time.Testing;
 using NSubstitute;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
-using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.SignIn.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Shell;
@@ -391,9 +391,7 @@ public sealed class ClosedRetryTests
     // Open from the first ask, as a session of the real gateway is once the server answered.
     private static IWorkspaceSession Session(string scope, bool requiresPassword = false, Func<bool>? isOnline = null)
     {
-        IWorkspaceSession session = (IWorkspaceSession)Substitute.For(
-            [typeof(IWorkspaceSession), typeof(ILocalDataWorkspaceSession), typeof(ISessionConnectionWorkspaceSession), typeof(IPushRegistrationWorkspaceSession), typeof(IAccountWorkspaceSession), typeof(IConnectionCheckWorkspaceSession)],
-            []);
+        IWorkspaceSession session = TestSessions.Substitute();
         ILocalDataWorkspaceSession data = session;
         bool isOpen = false;
         _ = data.IsLocalDataOpen.Returns(_ => isOpen);

@@ -147,7 +147,7 @@ public sealed class CustomerSectionMomentsTests
             new CustomerListKey(contact, true, s_now.AddDays(-1).ToUnixTimeMilliseconds())));
         customers.Customers.Add(new CustomerBookRow { ContactId = contact, Name = "Lan", ConversationId = ChannelVmFixture.Room });
         IWorkspaceSession session = ChannelVmFixture.CreateSession(
-            OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true, withAccess: true);
+            OmnichannelPermissionSet.Create([OmnichannelPermissions.Read, OmnichannelPermissions.Handle]));
         _ = session.CustomerCareClient.Returns(care);
         _ = session.CustomerBook.Returns(customers);
         ISessionConnectionWorkspaceSession connection = session;

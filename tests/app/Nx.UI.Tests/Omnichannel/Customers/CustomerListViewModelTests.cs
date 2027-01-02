@@ -956,7 +956,7 @@ public sealed partial class CustomerListViewModelTests
         this._care.Customers.Add(Entry("Lan", ChannelVmFixture.Contact));
         this._care.Customers.Add(Entry("Minh", s_minh));
         this._session = ChannelVmFixture.CreateSession(
-            OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]), withConnection: true, withAccess: true);
+            OmnichannelPermissionSet.Create(permissions ?? [OmnichannelPermissions.Read, OmnichannelPermissions.Handle]));
         IReadOnlyList<ConversationRoomItem> rooms =
         [
             .. new[] { (ChannelVmFixture.Contact, "Lan"), (s_minh, "Minh") }.Select(c => new ConversationRoomItem

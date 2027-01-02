@@ -120,7 +120,7 @@ public sealed class ClosedDealsColumnViewModel : CustomerBoardColumnViewModel
 /// </summary>
 internal sealed class CustomerClosedDealsViewModel
 {
-    private readonly ICustomerCareClient? _client;
+    private readonly ICustomerCareClient _client;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
     private readonly Func<(Guid PipelineId, bool Mine)> _scope;
@@ -136,7 +136,7 @@ internal sealed class CustomerClosedDealsViewModel
     private bool _open;
 
     public CustomerClosedDealsViewModel(
-        ICustomerCareClient? client,
+        ICustomerCareClient client,
         LocalizationService localization,
         TimeProvider time,
         Func<(Guid PipelineId, bool Mine)> scope,
@@ -445,7 +445,7 @@ internal sealed class CustomerClosedDealsViewModel
     {
         (Guid pipelineId, bool mine) = _scope();
         return SessionCallGuard.RunAsync(
-            () => _client!.LoadClosedDealsAsync(new ClosedDealRequest(outcome, pipelineId, mine), after),
+            () => _client.LoadClosedDealsAsync(new ClosedDealRequest(outcome, pipelineId, mine), after),
             new ClosedDealPage(OpStatus.Unavailable, [], null));
     }
 }

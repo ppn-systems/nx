@@ -280,7 +280,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             customerCare,
             record,
             customerWrites);
-        _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
+        _dueTasks = _session.CustomerCareClient.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
         this.ConversationList.ConversationPicked += roomId =>
         {
             _wishes++;

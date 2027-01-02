@@ -23,7 +23,7 @@ public sealed partial class FakeWorkspaceSession
     private FakeWorkspaceCustomerBook? _customerBook;
 
     /// <inheritdoc />
-    public ICustomerBook? CustomerBook => _customerBook ??= new FakeWorkspaceCustomerBook(
+    public ICustomerBook CustomerBook => _customerBook ??= new FakeWorkspaceCustomerBook(
         _time, _meId, [.. _rooms.Values.Where(static r => r.ExternalChannel is not null).OrderBy(static r => r.RoomId).Select(static r => r.ExternalChannel!.Value)]);
 
     // Made-up customers; none of the numbers belongs to anyone.

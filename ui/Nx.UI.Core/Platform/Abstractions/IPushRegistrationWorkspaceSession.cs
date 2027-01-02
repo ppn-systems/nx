@@ -7,8 +7,7 @@ using System.Threading.Tasks;
 namespace Nx.UI.Core.Platform.Abstractions;
 
 /// <summary>
-/// Segregated workspace session port for push device registration. Sessions without push support
-/// simply do not implement it.
+/// Segregated workspace session port for push device registration.
 /// </summary>
 public interface IPushRegistrationWorkspaceSession
 {

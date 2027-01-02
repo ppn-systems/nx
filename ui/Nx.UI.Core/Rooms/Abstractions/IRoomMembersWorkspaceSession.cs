@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace Nx.UI.Core.Rooms.Abstractions;
 
-/// <summary>Optional capability: the server says when somebody else changed who is in a room, or a role in it.</summary>
+/// <summary>The server says when somebody else changed who is in a room, or a role in it.</summary>
 public interface IRoomMembersWorkspaceSession
 {
     /// <summary>Raised, on any thread, with the id of the room whose members are worth reading again.</summary>
