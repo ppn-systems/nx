@@ -134,7 +134,7 @@ public sealed class CustomerAddScreen
 
         if (!added)
         {
-            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Phone : FormField.None;
+            this.FieldInError = answer?.Status == OpStatus.Conflict ? FormField.Phone : FormField.None;
             this.HolderId = answer?.Status == OpStatus.Conflict ? answer.ContactId : Guid.Empty;
             return Guid.Empty;
         }

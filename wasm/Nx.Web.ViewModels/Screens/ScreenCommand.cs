@@ -17,9 +17,6 @@ internal sealed class ScreenCommand
     /// <summary>Gets a value indicating whether a command is in flight.</summary>
     public bool IsBusy { get; private set; }
 
-    /// <summary>Gets what the server answered to the last command, or null while none has been answered and after a failed request.</summary>
-    public OpStatus? LastStatus { get; private set; }
-
     /// <summary>
     /// Sends one command. Returns <see langword="true"/> only when the server answered <see cref="OpStatus.Ok"/>.
     /// Cancellation of <paramref name="ct"/> propagates (see <see cref="ScreenErrors.IsTransport"/>).
@@ -44,11 +41,9 @@ internal sealed class ScreenCommand
         this.IsBusy = true;
         try
         {
-            this.LastStatus = null;
             setError(null);
             started?.Invoke();
             OpStatus status = await send().ConfigureAwait(false);
-            this.LastStatus = status;
             if (status == OpStatus.Ok)
             {
                 return true;

@@ -193,14 +193,20 @@ public sealed class TagsScreen : IDisposable
             return false;
         }
 
+        OpStatus? answered = null;
         bool saved = await _command.RunAsync(
-            async () => (await client.UpsertTagAsync(draft.TagId, name, draft.ColorArgb, ct).ConfigureAwait(false)).Status,
+            async () =>
+            {
+                OpStatus status = (await client.UpsertTagAsync(draft.TagId, name, draft.ColorArgb, ct).ConfigureAwait(false)).Status;
+                answered = status;
+                return status;
+            },
             k => this.EditorErrorKey = k,
             ct,
             static status => Explain(status, "Tags_Error_Duplicate", "Tags_Error_Invalid")).ConfigureAwait(false);
         if (!saved)
         {
-            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Name : FormField.None;
+            this.FieldInError = answered == OpStatus.Conflict ? FormField.Name : FormField.None;
             return false;
         }
 
