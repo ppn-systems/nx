@@ -61,7 +61,7 @@ public sealed class AuditDetailTableTests
         Row("""{"slug":"support-lead","priority":5,"permissions":["a.b","c.d"],"inherits":[]}""", RoleAuditDetail.RoleUpserted("support-lead", 5, ["a.b", "c.d"], [])),
         Row("""{"slug":"support-lead"}""", RoleAuditDetail.RoleDeleted("support-lead")),
         Row("""{"roles":["agent","lead"]}""", RoleAuditDetail.MemberRoles(["agent", "lead"])),
-        Row("""{"fields":["email","displayName"]}""", AuditDetail.MemberFields([AuditFieldName.MemberEmail, AuditFieldName.MemberDisplayName])),
+        Row("""{"fields":["email","displayName"]}""", AuditDetail.MemberFields(["email", "displayName"])),
         Row("""{"via":"operatorAddOwner"}""", AuditDetail.OwnerAddedByOperator()),
         Row("""{"count":12,"filters":["tag","search"]}""", AuditDetail.CustomerListExported(12, ["tag", "search"])),
         Row("""{"count":2}""", AuditDetail.CustomersImported(2)),

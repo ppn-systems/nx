@@ -265,7 +265,7 @@ public sealed class MemberAdminService : IMemberAdminService
                 AuditAction.MemberUpdatedByAdmin,
                 _timeProvider.GetUtcNow(),
                 targetMemberId: target.Id,
-                detailJson: AuditDetail.MemberFields(changed));
+                detailJson: AuditDetail.MemberFields(AuditFieldName.NamesOf(changed)));
         }
 
         MemberMutationOutcome outcome = await _administrationStore
