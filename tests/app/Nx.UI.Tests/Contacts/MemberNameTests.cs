@@ -64,7 +64,7 @@ public sealed class MemberNameTests
         Assert.Equal("Lan", Assert.Single((await h.Session.Search.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
         Assert.Equal("Lan", Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true)).SenderName);
         Assert.Equal("Lan", Assert.Single((await h.Session.Search.LoadRoomHistoryAsync(s_room, 21, 40).ConfigureAwait(true)).Messages).SenderName);
-        Assert.Equal("Lan", Assert.Single((await h.Session.ReadOverseeRoomHistoryAsync(s_room, 0).ConfigureAwait(true)).Messages).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.Oversee.ReadHistoryAsync(s_room, 0).ConfigureAwait(true)).Messages).SenderName);
     }
 
     [Fact]

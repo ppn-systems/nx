@@ -104,7 +104,7 @@ public sealed class RefusedRequestTests
                 () => session.Contacts.RemoveFriendAsync(SessionHarness.Other),
                 () => session.Contacts.RespondRoomInvitationAsync(message, true),
                 async () => (await session.SetOmnichannelAssigneesAsync(room, []).ConfigureAwait(true)).Status,
-                async () => (await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true)).Status,
+                async () => (await session.Oversee.ListRoomsAsync(Guid.Empty).ConfigureAwait(true)).Status,
             ];
 
             foreach (Func<Task<OpStatus>> call in calls)

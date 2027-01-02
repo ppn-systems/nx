@@ -96,7 +96,7 @@ public sealed class RefusedElsewhereTests
         ServerAccountDescriptor account = session.Account with { EffectivePermissions = new HashSet<string> { OverseeViewModel.Permission } };
         _ = session.Account.Returns(account);
         bool listed = false;
-        _ = session.ListOverseeRoomsAsync(default, default, default).ReturnsForAnyArgs(async call =>
+        _ = session.Oversee.ListRoomsAsync(default, default, default).ReturnsForAnyArgs(async call =>
         {
             if (act == Act.OverseeLoadMore && !listed)
             {

@@ -97,7 +97,7 @@ public sealed class WorkspaceOverseeTests
     private static readonly ConversationRoomItem s_gone = EmptyListSession.Chat("Phòng 2", 4) with { IsOverseeReadOnly = true, IsDeleted = true, LastMessageSenderPrefix = "Quốc Bảo: " };
 
     private static void Pages(EmptyListSession list, Guid after, bool hasMore, params ConversationRoomItem[] rooms)
-        => _ = list.Session.ListOverseeRoomsAsync(after, 50, Arg.Any<CancellationToken>())
+        => _ = list.Session.Oversee.ListRoomsAsync(after, 50, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, bool, IReadOnlyList<ConversationRoomItem>)>((OpStatus.Ok, hasMore, rooms)));
 
     private static async Task WithListAsync(Func<EmptyListSession, WorkspaceViewModel, Task> body, bool compact = false)
@@ -131,11 +131,11 @@ public sealed class WorkspaceOverseeTests
             Assert.True(ws.Oversee.IsOpen);
             Assert.Equal(ws.L.OverseeCloseLabel, ws.Oversee.EntryLabel);
             Assert.Equal(4, ws.ConversationList.Conversations.Count);
-            list.Session.DidNotReceive().CloseOverseeRooms();
+            list.Session.Oversee.DidNotReceive().Close();
 
             await ToggleAsync(ws).ConfigureAwait(true);
 
-            list.Session.Received(1).CloseOverseeRooms();
+            list.Session.Oversee.Received(1).Close();
             Assert.False(ws.Oversee.IsOpen);
             Assert.False(ws.Oversee.HasMore);
             Assert.Empty(ws.Oversee.Rooms);
@@ -191,7 +191,7 @@ public sealed class WorkspaceOverseeTests
         await WithListAsync(async (list, ws) =>
         {
             TaskCompletionSource<(OpStatus, bool, IReadOnlyList<ConversationRoomItem>)> late = new();
-            _ = list.Session.ListOverseeRoomsAsync(s_gone.RoomId, 50, Arg.Any<CancellationToken>()).Returns(late.Task);
+            _ = list.Session.Oversee.ListRoomsAsync(s_gone.RoomId, 50, Arg.Any<CancellationToken>()).Returns(late.Task);
             await ToggleAsync(ws).ConfigureAwait(true);
             Task next = ws.Oversee.LoadMoreCommand.ExecuteAsync(null);
 
@@ -269,7 +269,7 @@ public sealed class WorkspaceOverseeTests
             if (keepsOneOpen)
             {
                 await ToggleAsync(ws).ConfigureAwait(true);
-                list.Session.Received(1).CloseOverseeRooms();
+                list.Session.Oversee.Received(1).Close();
             }
 
             await ToggleAsync(ws).ConfigureAwait(true);
@@ -290,7 +290,7 @@ public sealed class WorkspaceOverseeTests
 
             list.Session.Contacts.ContactsChanged += Raise.Event<Action>();
 
-            list.Session.Received().CloseOverseeRooms();
+            list.Session.Oversee.Received().Close();
             Assert.False(ws.Oversee.IsOpen);
         }).ConfigureAwait(true);
     }

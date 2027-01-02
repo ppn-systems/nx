@@ -9,36 +9,12 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
 
 public sealed partial class FakeWorkspaceSession
 {
-    /// <inheritdoc />
-    public void CloseOverseeRooms()
-    {
-        // The seeded rooms stand for the server's: a listing opened again reads them again.
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListOverseeRoomsAsync(
-        Guid afterRoomId,
-        int limit = 50,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        IReadOnlyList<ConversationRoomItem> rooms = [.. _rooms.Values.Where(static r => r.IsOverseeReadOnly).Take(limit <= 0 ? 50 : limit)];
-        return Task.FromResult((OpStatus.Ok, false, rooms));
-    }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadOverseeRoomHistoryAsync(
-        Guid roomId,
-        long beforeRoomSeq,
-        int limit = 50,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
-
     /// <summary>Grants or revokes the oversee permission on the fake account.</summary>
     public void SetOverseePermission(bool granted)
     {
@@ -49,5 +25,38 @@ public sealed partial class FakeWorkspaceSession
         }
 
         this.Account = this.Account with { EffectivePermissions = nodes };
+    }
+
+    private FakeOversee? _overseeCalls;
+
+    /// <inheritdoc />
+    public IOverseeWorkspaceSession Oversee => _overseeCalls ??= new FakeOversee(this);
+
+    private sealed class FakeOversee(FakeWorkspaceSession session) : IOverseeWorkspaceSession
+    {
+        /// <inheritdoc />
+        public void Close()
+        {
+            // The seeded rooms stand for the server's: a listing opened again reads them again.
+        }
+
+        /// <inheritdoc />
+        public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ConversationRoomItem> Rooms)> ListRoomsAsync(
+            Guid afterRoomId,
+            int limit = 50,
+            CancellationToken ct = default)
+        {
+            _ = ct;
+            IReadOnlyList<ConversationRoomItem> rooms = [.. session._rooms.Values.Where(static r => r.IsOverseeReadOnly).Take(limit <= 0 ? 50 : limit)];
+            return Task.FromResult((OpStatus.Ok, false, rooms));
+        }
+
+        /// <inheritdoc />
+        public Task<(OpStatus Status, bool HasMore, IReadOnlyList<ChatMessageItem> Messages)> ReadHistoryAsync(
+            Guid roomId,
+            long beforeRoomSeq,
+            int limit = 50,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 }

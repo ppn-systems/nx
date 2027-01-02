@@ -71,6 +71,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly ChannelPollSessionService _channelPolls;
     private readonly ChannelFriendInviteSessionService _friendInvites;
     private readonly MemberDirectoryService _memberDirectory;
+    private readonly OverseeSessionService _oversee;
     private bool _disposed;
 
     /// <summary>Initializes a new <see cref="SocketWorkspaceSession"/>.</summary>
@@ -126,6 +127,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             this.ColleagueName);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
+        _oversee = new OverseeSessionService(socket.Oversee, this, _loc, _time, this.WithMemberNamesAsync);
         _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
         _inbox = new InboxSessionService(
             socket.Conversations, this, () => this.IsCustomerAccessWithheld,
@@ -272,6 +274,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IChannelFriendInviteWorkspaceSession FriendInvites => _friendInvites;
 
+    /// <inheritdoc />
+    public IOverseeWorkspaceSession Oversee => _oversee;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;
@@ -373,20 +378,20 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public Task<IReadOnlyList<ChatMessageItem>> LoadMessagesAsync(Guid roomId, CancellationToken ct = default)
-        => _channelRoomStore.Contains(roomId) || this.Oversee.Contains(roomId)
+        => _channelRoomStore.Contains(roomId) || _oversee.Contains(roomId)
             ? this.LoadRoutedMessagesAsync(roomId, ct)
             : this.NamedAsync(_roomSync.LoadMessagesAsync(roomId, ct), ct);
 
     /// <inheritdoc />
     public bool LastMessageLoadFailed(Guid roomId)
-        => this.Oversee.Contains(roomId) ? this.Oversee.LastLoadFailed(roomId)
+        => _oversee.Contains(roomId) ? _oversee.LastLoadFailed(roomId)
             : _channelRoomStore.Contains(roomId) ? _omnichannelRooms.LastLoadFailed(roomId)
             : _roomSync.LastLoadFailed(roomId);
 
     /// <inheritdoc />
     public IReadOnlyList<ChatMessageItem>? SyncedChanges(Guid roomId)
     {
-        if (this.Oversee.Contains(roomId))
+        if (_oversee.Contains(roomId))
         {
             return [];
         }
@@ -403,7 +408,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     public Task<(bool Answered, IReadOnlyList<ConversationMemberItem> Members)> ReloadMembersAsync(Guid roomId, CancellationToken ct = default)
     {
         _omnichannelRooms.NoteOpened(roomId);
-        return this.Oversee.Contains(roomId)
+        return _oversee.Contains(roomId)
             ? Task.FromResult<(bool, IReadOnlyList<ConversationMemberItem>)>((false, []))
             : this.LoadRoomMembersAsync(roomId, ct);
     }

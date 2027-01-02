@@ -442,7 +442,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
-            _ = await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true);
+            _ = await session.Oversee.ListRoomsAsync(Guid.Empty).ConfigureAwait(true);
 
             foreach ((OpStatus status, bool failed) in new[] { (OpStatus.RateLimited, true), (OpStatus.Ok, false) })
             {
@@ -480,11 +480,11 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         await using (session.ConfigureAwait(true))
         {
             _ = await session.LoadRoomsAsync().ConfigureAwait(true);
-            (_, _, IReadOnlyList<ConversationRoomItem> rooms) = await session.ListOverseeRoomsAsync(Guid.Empty).ConfigureAwait(true);
+            (_, _, IReadOnlyList<ConversationRoomItem> rooms) = await session.Oversee.ListRoomsAsync(Guid.Empty).ConfigureAwait(true);
             Assert.True(Assert.Single(rooms).IsDeleted);
             _ = await session.LoadMessagesAsync(overseen).ConfigureAwait(true);
 
-            session.CloseOverseeRooms();
+            session.Oversee.Close();
             _ = await session.LoadMessagesAsync(overseen).ConfigureAwait(true);
 
             // Only the read before the close went the audited way.

@@ -59,7 +59,7 @@ public sealed partial class WorkspaceViewModel
         _closer.ForgetReadRefusal(roomId);
         if (!_cache.Rooms.Any(static r => r.IsOverseeReadOnly))
         {
-            _session.CloseOverseeRooms();
+            _session.Oversee.Close();
         }
     }
 
