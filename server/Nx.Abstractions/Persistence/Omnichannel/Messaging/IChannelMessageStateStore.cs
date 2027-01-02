@@ -36,6 +36,16 @@ public interface IChannelMessageStateStore
         bool byCustomer,
         CancellationToken ct = default);
 
+    /// <summary>Sets the customer's or the agents' reaction by provider message id in a thread.</summary>
+    Task<RecallByProviderIdResult> SetReactionByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        Reaction reaction,
+        bool byCustomer,
+        CancellationToken ct = default);
+
     /// <summary>Marks the message with a provider id in a thread recalled (customer undo); returns <see langword="false"/> when nothing changed.</summary>
     Task<bool> MarkRecalledByProviderIdAsync(
         OrganizationId organizationId,

@@ -53,6 +53,7 @@ public sealed class InMemoryOmnichannelStore :
     IOutboundJobStore,
     IReactionJobStore,
     IChannelMessageStateStore,
+    IChannelLiveSignalStore,
     IMediaObjectStore,
     IContactAvatarStore
 {
@@ -1312,6 +1313,61 @@ public sealed class InMemoryOmnichannelStore :
             m => (byCustomer ? m.CustomerReaction : m.AgentReaction) == reaction
                 ? null
                 : byCustomer ? m with { CustomerReaction = reaction } : m with { AgentReaction = reaction }));
+
+    public Task<RecallByProviderIdResult> SetReactionByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        Reaction reaction,
+        bool byCustomer,
+        CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            foreach (KeyValuePair<(OrganizationId OrganizationId, Guid ConversationId), List<ChannelMessageRecord>> pair in _messages)
+            {
+                if (pair.Key.OrganizationId != organizationId
+                    || !_conversations.TryGetValue(pair.Key, out ConversationRecord? conv)
+                    || conv.ChannelAccountId != channelAccountId
+                    || !string.Equals(conv.ProviderThreadId, providerThreadId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                for (int i = 0; i < pair.Value.Count; i++)
+                {
+                    ChannelMessageRecord m = pair.Value[i];
+                    if (m.Direction == MessageDirection.InternalNote
+                        || (!string.Equals(m.ProviderMessageId, providerMessageId, StringComparison.Ordinal)
+                            && !string.Equals(m.ProviderCliMessageId, providerMessageId, StringComparison.Ordinal)))
+                    {
+                        continue;
+                    }
+
+                    if ((byCustomer ? m.CustomerReaction : m.AgentReaction) == reaction)
+                    {
+                        return Task.FromResult(RecallByProviderIdResult.AlreadyRecalled);
+                    }
+
+                    pair.Value[i] = byCustomer ? m with { CustomerReaction = reaction } : m with { AgentReaction = reaction };
+                    return Task.FromResult(RecallByProviderIdResult.Marked);
+                }
+            }
+
+            return Task.FromResult(RecallByProviderIdResult.NotFound);
+        }
+    }
+
+    public Task PublishLiveSignalAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        int signalKind,
+        string summaryCode,
+        long timestampUnixMs,
+        CancellationToken ct = default)
+        => Task.CompletedTask;
 
     public Task<string?> GetLatestInboundProviderMessageIdAsync(
         OrganizationId organizationId,

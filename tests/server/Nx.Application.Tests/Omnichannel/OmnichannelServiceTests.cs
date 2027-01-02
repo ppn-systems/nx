@@ -132,14 +132,14 @@ public sealed class OmnichannelServiceTests
         Assert.Equal(s_organizationA, command.OrganizationId);
         Assert.Equal(_time.GetUtcNow().AddMinutes(3), command.ExpiresAt);
         Assert.Contains($"\"tosWarningVersion\":{ChannelAccountService.QrLoginWarningVersion}", command.PayloadJson, StringComparison.Ordinal);
-        Assert.Contains("\"tosWarningVersion\":4", command.PayloadJson, StringComparison.Ordinal);
-        Assert.Equal("{\"tosWarningVersion\":4}", command.PayloadJson);
-        Assert.Equal(new BeginLoginRequest(4), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.BeginLoginRequest));
+        Assert.Contains("\"tosWarningVersion\":5", command.PayloadJson, StringComparison.Ordinal);
+        Assert.Equal("{\"tosWarningVersion\":5}", command.PayloadJson);
+        Assert.Equal(new BeginLoginRequest(5), JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.BeginLoginRequest));
     }
 
     [Theory]
-    [InlineData(false, "{\"channelKind\":1,\"warningVersion\":4}")]
-    [InlineData(true, "{\"channelKind\":1,\"warningVersion\":4,\"channelAccountId\":\"01930000-0000-7000-8000-00000000c201\"}")]
+    [InlineData(false, "{\"channelKind\":1,\"warningVersion\":5}")]
+    [InlineData(true, "{\"channelKind\":1,\"warningVersion\":5,\"channelAccountId\":\"01930000-0000-7000-8000-00000000c201\"}")]
     public async Task StartQrLogin_RecordsWhoAcceptedWhichWarning_AndTheAccountOnlyWhenItIsKnown(bool known, string detail)
     {
         OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);

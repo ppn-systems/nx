@@ -54,7 +54,12 @@ public sealed class ChannelAccountsScreen : IDisposable
     /// <param name="client">Accessor of the live channel-account client.</param>
     /// <param name="can">Permission check of the signed-in member.</param>
     /// <param name="time">Time source for the poll and the QR login time-outs.</param>
-    public ChannelAccountsScreen(Func<IChannelAccountSocketClient?> client, Func<string, bool> can, TimeProvider time)
+    /// <param name="operations">Optional accessor of the live channel operations client.</param>
+    public ChannelAccountsScreen(
+        Func<IChannelAccountSocketClient?> client,
+        Func<string, bool> can,
+        TimeProvider time,
+        Func<IChannelOperationSocketClient?>? operations = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(can);
@@ -71,6 +76,9 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.QrLogin.Changed += this.OnQrLoginChanged;
         this.TokenConnect = new AccessTokenConnectFlow(client, () => this.LoadAsync());
         this.TokenConnect.Changed += this.RaiseChanged;
+        Func<IChannelOperationSocketClient?> opAccessor = operations ?? (static () => null);
+        this.AccountControl = new ChannelAccountControlFlow(opAccessor);
+        this.AccountControl.Changed += this.RaiseChanged;
     }
 
     /// <summary>Raised after any observable state change.</summary>
@@ -84,6 +92,9 @@ public sealed class ChannelAccountsScreen : IDisposable
 
     /// <summary>Gets the access-token connect dialog state.</summary>
     public AccessTokenConnectFlow TokenConnect { get; }
+
+    /// <summary>Gets the account control dialog state.</summary>
+    public ChannelAccountControlFlow AccountControl { get; }
 
     /// <summary>Gets the proxies of the organization, read only when something needs them.</summary>
     public ProxyDirectory Proxies { get; }
@@ -247,6 +258,7 @@ public sealed class ChannelAccountsScreen : IDisposable
                 this.Detach();
                 this.QrLogin.OnConnectionReplaced();
                 this.TokenConnect.OnConnectionReplaced();
+                this.AccountControl.Close();
                 this.ProxyChange.Close();
                 this.Proxies.Clear();
                 this.Rows = [];
@@ -273,6 +285,7 @@ public sealed class ChannelAccountsScreen : IDisposable
         _pollTimer = _time.CreateTimer(this.OnPoll, null, s_poll, s_poll);
         this.QrLogin.OnConnectionReplaced();
         this.TokenConnect.OnConnectionReplaced();
+        this.AccountControl.Close();
         this.ProxyChange.Close();
         this.Proxies.Clear();
         _ = this.QrLogin.ReadProxiesAsync();
@@ -318,6 +331,8 @@ public sealed class ChannelAccountsScreen : IDisposable
         this.QrLogin.Dispose();
         this.TokenConnect.Changed -= this.RaiseChanged;
         this.TokenConnect.Dispose();
+        this.AccountControl.Changed -= this.RaiseChanged;
+        this.AccountControl.Dispose();
         this.ProxyChange.Changed -= this.RaiseChanged;
         this.Proxies.Changed -= this.RaiseChanged;
     }

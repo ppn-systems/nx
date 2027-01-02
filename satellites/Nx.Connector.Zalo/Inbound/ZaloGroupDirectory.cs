@@ -68,6 +68,45 @@ internal sealed class ZaloGroupDirectory : IDisposable
         }
     }
 
+    /// <summary>Applies a realtime <see cref="ZaloGroupEvent"/> to the cached group metadata.</summary>
+    public void ApplyRealtimeEvent(Guid channelAccountId, ZaloGroupEvent groupEvent)
+    {
+        ArgumentNullException.ThrowIfNull(groupEvent);
+        if (string.IsNullOrEmpty(groupEvent.GroupId) || !_accounts.TryGetValue(channelAccountId, out AccountEntry? entry))
+        {
+            return;
+        }
+
+        ListState? current = Volatile.Read(ref entry.State);
+        if (current is null)
+        {
+            return;
+        }
+
+        Dictionary<string, ZaloGroupMeta> updated = new(current.Groups, StringComparer.Ordinal);
+        if (groupEvent.IsDisbanded || groupEvent.Kind == ZaloGroupEventKind.Disband)
+        {
+            _ = updated.Remove(groupEvent.GroupId);
+            Volatile.Write(ref entry.State, current with { Groups = updated });
+            return;
+        }
+
+        if (updated.TryGetValue(groupEvent.GroupId, out ZaloGroupMeta? existing))
+        {
+            string name = string.IsNullOrWhiteSpace(groupEvent.GroupName) ? existing.Name : groupEvent.GroupName;
+            string? avatar = string.IsNullOrWhiteSpace(groupEvent.GroupAvatarUrl) ? existing.AvatarUrl : groupEvent.GroupAvatarUrl;
+            updated[groupEvent.GroupId] = new ZaloGroupMeta(name, existing.MemberCount, avatar);
+            DateTimeOffset fetchedAt = groupEvent.Kind is ZaloGroupEventKind.Join or ZaloGroupEventKind.Leave or ZaloGroupEventKind.RemoveMember
+                ? DateTimeOffset.MinValue
+                : current.FetchedAt;
+            Volatile.Write(ref entry.State, current with { Groups = updated, FetchedAt = fetchedAt });
+        }
+        else if (groupEvent.Kind == ZaloGroupEventKind.Join)
+        {
+            Volatile.Write(ref entry.State, current with { FetchedAt = DateTimeOffset.MinValue });
+        }
+    }
+
     /// <summary>Looks up a group of the account; <see langword="null"/> when it is not in the (cached) list.</summary>
     /// <param name="channelAccountId">The channel account.</param>
     /// <param name="groupId">The provider group id.</param>

@@ -344,6 +344,13 @@
 0x4117 Nx.Contracts.Omnichannel.Polls.S2C.EndChannelPollReply | 0:Status:OpStatus
 0x4118 Nx.Contracts.Omnichannel.Polls.C2S.GetChannelPollAction | 0:ClientRequestId:Guid
 0x4119 Nx.Contracts.Omnichannel.Polls.S2C.GetChannelPollActionReply | 0:Status:OpStatus | 1:Kind:ChannelPollActionKind | 2:ActionStatus:ChannelPollActionStatus
+0x4122 Nx.Contracts.Omnichannel.Operations.C2S.RunChannelAccountOperation | 0:ChannelAccountId:Guid | 1:Kind:ChannelAccountOperationKind | 2:TargetId:String | 3:SecondaryValue:String | 4:TextValue:String | 5:NumberValue:Int64 | 6:FlagValue:Boolean | 7:AttachmentObjectId:Guid | 8:Items:String[]
+0x4123 Nx.Contracts.Omnichannel.Operations.S2C.RunChannelAccountOperationReply | 0:Status:OpStatus | 1:CommandId:Guid | 2:State:ChannelOperationState | 3:SummaryCode:String | 4:TextResult:String | 5:NumberResult:Int64 | 6:AccountId:Guid | 7:FailureReason:String | 8:Items:ChannelOperationItemWire[]
+0x4124 Nx.Contracts.Omnichannel.Operations.C2S.RunChannelWorkspaceOperation | 0:ConversationId:Guid | 1:ChannelAccountId:Guid | 2:MessageId:Guid | 3:Kind:ChannelWorkspaceOperationKind | 4:TargetId:String | 5:SecondaryValue:String | 6:TextValue:String | 7:NumberValue:Int64 | 8:SecondNumberValue:Int64 | 9:FlagValue:Boolean | 10:AttachmentObjectId:Guid | 11:Items:String[]
+0x4125 Nx.Contracts.Omnichannel.Operations.S2C.RunChannelWorkspaceOperationReply | 0:Status:OpStatus | 1:CommandId:Guid | 2:State:ChannelOperationState | 3:SummaryCode:String | 4:TextResult:String | 5:NumberResult:Int64 | 6:AccountId:Guid | 7:FailureReason:String | 8:Items:ChannelOperationItemWire[]
+0x4126 Nx.Contracts.Omnichannel.Operations.C2S.GetChannelOperationResult | 0:CommandId:Guid
+0x4127 Nx.Contracts.Omnichannel.Operations.S2C.GetChannelOperationResultReply | 0:Status:OpStatus | 1:CommandId:Guid | 2:State:ChannelOperationState | 3:SummaryCode:String | 4:TextResult:String | 5:NumberResult:Int64 | 6:AccountId:Guid | 7:FailureReason:String | 8:Items:ChannelOperationItemWire[]
+0x4128 Nx.Contracts.Omnichannel.Operations.C2S.SendConversationTyping | 0:ConversationId:Guid | 1:IsTyping:Boolean
 0x4800 Nx.Contracts.Omnichannel.Linking.S2C.QrLoginUpdatedEvent | 0:LoginId:Guid | 1:Status:QrLoginStatus | 2:QrImagePngBase64:String | 3:ExpiresAtUnixMs:Int64 | 4:DisplayName:String | 5:Failure:QrLoginFailure
 0x4801 Nx.Contracts.Omnichannel.Accounts.S2C.ChannelAccountStatusChangedEvent | 0:Account:ChannelAccountWire
 0x4802 Nx.Contracts.Omnichannel.Messages.S2C.ChannelMessageEvent | 0:Message:ChannelMessageWire
@@ -364,6 +371,8 @@
 0x4821 Nx.Contracts.Omnichannel.Polls.S2C.ChannelPollReadFinishedEvent | 0:CommandId:Guid | 1:Outcome:ChannelPollReadOutcome
 0x4822 Nx.Contracts.Omnichannel.Polls.S2C.ChannelPollActionFinishedEvent | 0:ClientRequestId:Guid | 1:Kind:ChannelPollActionKind | 2:Outcome:ChannelPollActionStatus
 0x4823 Nx.Contracts.Omnichannel.FriendRequests.S2C.ChannelFriendInviteChangedEvent | 0:ConversationId:Guid | 1:MessageId:Guid | 2:Invite:ChannelFriendInviteWire
+0x4830 Nx.Contracts.Omnichannel.Operations.S2C.ChannelOperationFinishedEvent | 0:CommandId:Guid | 1:ChannelAccountId:Guid | 2:State:ChannelOperationState | 3:SummaryCode:String | 4:TextResult:String | 5:NumberResult:Int64 | 6:AccountId:Guid | 7:FailureReason:String | 8:Items:ChannelOperationItemWire[]
+0x4831 Nx.Contracts.Omnichannel.Operations.S2C.ChannelLiveSignalEvent | 0:Kind:ChannelLiveSignalKind | 1:ChannelAccountId:Guid | 2:ConversationId:Guid | 3:SummaryCode:String | 4:OccurredAtUnixMs:Int64
 0x6000 Nx.Contracts.Storage.C2S.RequestObjectUpload | 0:Purpose:StorageObjectPurpose | 1:RoomId:Guid | 2:OriginalFileName:String | 3:ContentType:String | 4:SizeBytes:Int64 | 5:ImageWidth:Int32 | 6:ImageHeight:Int32
 0x6001 Nx.Contracts.Storage.S2C.RequestObjectUploadReply | 0:Status:OpStatus | 1:ObjectId:Guid | 2:SidecarBaseUrl:String | 3:PresignTicket:String
 0x6002 Nx.Contracts.Storage.C2S.CompleteObjectUpload | 0:ObjectId:Guid

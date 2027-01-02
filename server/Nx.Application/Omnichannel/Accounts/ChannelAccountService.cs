@@ -32,7 +32,7 @@ namespace Nx.Application.Omnichannel.Accounts;
 public sealed class ChannelAccountService : IChannelAccountService
 {
     /// <summary>Version of the terms-of-service warning the client shows before a QR login is started.</summary>
-    public const int QrLoginWarningVersion = 4;
+    public const int QrLoginWarningVersion = 5;
 
     private static readonly TimeSpan s_qrLoginLifetime = TimeSpan.FromMinutes(3);
 

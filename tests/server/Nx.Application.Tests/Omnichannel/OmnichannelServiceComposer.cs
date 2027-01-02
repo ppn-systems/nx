@@ -12,6 +12,7 @@ using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Application.Omnichannel.Conversations;
 using Nx.Application.Omnichannel.Messaging;
+using Nx.Application.Omnichannel.Operations;
 using Nx.Application.Storage;
 using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Omnichannel;
@@ -44,6 +45,7 @@ internal static class OmnichannelServiceComposer
         MediaAccess mediaAccess = new(store, routing);
         OutboundMessageService outbound = new(store, store, outboundStore ?? store, store, store, routing, mediaAccess, guard, publisher, log, new InMemoryGroupParticipantStore(store), time);
         ChannelMessageActionService actions = new(store, store, store, store, store, guard, time);
+        ChannelOperationService operations = new(store, store, store, guard, time);
 
         AccessTokenAccountService tokenAccounts = new(store, store, pageTokens, guard, time, log);
         ConversationMarkerService markers = new(new InMemoryConversationMarkerStore(store, store), store, store, guard, realtime, log, time);
@@ -59,6 +61,7 @@ internal static class OmnichannelServiceComposer
             Markers = markers,
             Outbound = outbound,
             MessageActions = actions,
+            Operations = operations,
         };
     }
 }

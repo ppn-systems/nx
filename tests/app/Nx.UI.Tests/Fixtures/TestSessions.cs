@@ -46,6 +46,7 @@ internal static class TestSessions
             .Returns(async call => (true, await session.LoadMembersAsync(call.Arg<Guid>(), call.Arg<CancellationToken>()).ConfigureAwait(false)));
 
         _ = session.FriendInvites.CanAnswerChannelFriendInvites.Returns((bool?)null);
+        _ = session.ChannelTools.Returns(NSubstitute.Substitute.For<IChannelToolsWorkspaceSession>());
         return session;
     }
 }

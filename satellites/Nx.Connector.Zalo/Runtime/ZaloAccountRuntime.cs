@@ -11,11 +11,13 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
+using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Zalo.Inbound;
 using Nx.Connector.Zalo.Internal;
 using Nx.Connector.Zalo.Outbound;
 using Nx.Connector.Zalo.Security;
 using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Operations;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Accounts;
@@ -44,6 +46,21 @@ internal sealed record ZaloRuntimeServices(
 
     /// <summary>The limit of one Zalo call (<c>NX_ZALO_CALL_TIMEOUT_SECONDS</c>).</summary>
     public TimeSpan CallTimeout { get; init; } = ZaloMessageSender.DefaultCallTimeout;
+
+    /// <summary>Optional store for transient live signals (typing, receipts, VoIP, sync).</summary>
+    public IChannelLiveSignalStore? LiveSignals { get; init; }
+
+    /// <summary>Optional callback invoked when a conversation sync event arrives from another device.</summary>
+    public Action<Guid>? OnConversationSync { get; init; }
+
+    /// <summary>Optional callback invoked when a group event arrives.</summary>
+    public Action<OrganizationId, Guid, ZaloGroupEvent>? OnGroupEvent { get; init; }
+
+    /// <summary>Optional recall marker for realtime <see cref="ZaloUndoEvent"/> frames.</summary>
+    public ZaloRecallMarker? Recalls { get; init; }
+
+    /// <summary>Optional reaction mapper for realtime <see cref="ZaloReactionEvent"/> frames.</summary>
+    public ZaloInboundReactionMapper? Reactions { get; init; }
 }
 
 /// <summary>
@@ -236,6 +253,14 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         EventHandler<ZaloMessageEvent>? onMessage = null;
         EventHandler<ZaloFriendEvent>? onFriend = null;
         EventHandler<ZaloSessionStatusChanged>? onStatus = null;
+        EventHandler<ZaloUndoEvent>? onUndone = null;
+        EventHandler<ZaloReactionEvent>? onReaction = null;
+        EventHandler<ZaloTypingEvent>? onTyping = null;
+        EventHandler<ZaloReceiptEvent>? onReceipt = null;
+        EventHandler<ZaloConversationSyncEvent>? onConvSync = null;
+        EventHandler<ZaloGroupEvent>? onGroupEvent = null;
+        EventHandler<ZaloSyncControlEvent>? onSyncEvent = null;
+        EventHandler<ZaloVoipEvent>? onVoipEvent = null;
         string faultReason = "connect_failed";
         string? fault = null;
         try
@@ -253,10 +278,26 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 _services.ClientFactory.LimitSilence(client, _restart.SilenceTimeout);
                 onMessage = this.OnMessage;
                 onStatus = this.OnStatus;
+                onUndone = this.OnMessageUndone;
+                onReaction = this.OnReactionReceived;
+                onTyping = this.OnTypingReceived;
+                onReceipt = this.OnReceiptReceived;
+                onConvSync = this.OnConversationSyncReceived;
+                onGroupEvent = this.OnGroupEventReceived;
+                onSyncEvent = this.OnSyncEventReceived;
+                onVoipEvent = this.OnVoipEventReceived;
                 client.MessageReceived += onMessage;
                 onFriend = this.OnFriend;
                 client.FriendEventReceived += onFriend;
                 client.StatusChanged += onStatus;
+                client.MessageUndone += onUndone;
+                client.ReactionReceived += onReaction;
+                client.TypingReceived += onTyping;
+                client.ReceiptReceived += onReceipt;
+                client.ConversationSyncReceived += onConvSync;
+                client.GroupEventReceived += onGroupEvent;
+                client.SyncEventReceived += onSyncEvent;
+                client.VoipEventReceived += onVoipEvent;
 
                 IZaloClient listener = client;
                 ZaloSession loggedIn = session;
@@ -344,6 +385,14 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 client.MessageReceived -= onMessage;
                 client.FriendEventReceived -= onFriend;
                 client.StatusChanged -= onStatus;
+                client.MessageUndone -= onUndone;
+                client.ReactionReceived -= onReaction;
+                client.TypingReceived -= onTyping;
+                client.ReceiptReceived -= onReceipt;
+                client.ConversationSyncReceived -= onConvSync;
+                client.GroupEventReceived -= onGroupEvent;
+                client.SyncEventReceived -= onSyncEvent;
+                client.VoipEventReceived -= onVoipEvent;
             }
 
             await _listening.CancelAsync().ConfigureAwait(false);
@@ -453,6 +502,75 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
     private void OnFriend(object? sender, ZaloFriendEvent friend)
         => this.Queue(new Delivery(null, friend, ZaloInboundMapper.FriendEventKey(friend)));
 
+    private void OnMessageUndone(object? sender, ZaloUndoEvent undo)
+        => this.Queue(new Delivery(null, null, string.Empty, Undo: undo));
+
+    private void OnReactionReceived(object? sender, ZaloReactionEvent reaction)
+        => this.Queue(new Delivery(null, null, string.Empty, Reaction: reaction));
+
+    private void OnTypingReceived(object? sender, ZaloTypingEvent typing)
+    {
+        if (!string.IsNullOrEmpty(typing.ThreadId))
+        {
+            this.Queue(new Delivery(null, null, string.Empty, Signal: new LiveSignalItem(
+                typing.ThreadId,
+                ChannelLiveSignalKind.Typing,
+                typing.IsPc ? "pc" : "mobile",
+                typing.TimestampMs ?? _services.Time.GetUtcNow().ToUnixTimeMilliseconds())));
+        }
+    }
+
+    private void OnReceiptReceived(object? sender, ZaloReceiptEvent receipt)
+    {
+        if (!string.IsNullOrEmpty(receipt.ThreadId))
+        {
+            this.Queue(new Delivery(null, null, string.Empty, Signal: new LiveSignalItem(
+                receipt.ThreadId,
+                receipt.Kind == ZaloReceiptKind.Seen ? ChannelLiveSignalKind.Seen : ChannelLiveSignalKind.Delivered,
+                receipt.IsSelf ? "self" : "peer",
+                receipt.TimestampMs ?? _services.Time.GetUtcNow().ToUnixTimeMilliseconds())));
+        }
+    }
+
+    private void OnConversationSyncReceived(object? sender, ZaloConversationSyncEvent sync)
+    {
+        _services.OnConversationSync?.Invoke(_channelAccountId);
+        this.Queue(new Delivery(null, null, string.Empty, Signal: new LiveSignalItem(
+            sync.ThreadId ?? string.Empty,
+            ChannelLiveSignalKind.ConversationSync,
+            sync.Kind.ToString(),
+            _services.Time.GetUtcNow().ToUnixTimeMilliseconds())));
+    }
+
+    private void OnGroupEventReceived(object? sender, ZaloGroupEvent groupEvent)
+    {
+        _services.OnGroupEvent?.Invoke(_organizationId, _channelAccountId, groupEvent);
+        this.Queue(new Delivery(null, null, string.Empty, Signal: new LiveSignalItem(
+            groupEvent.GroupId ?? string.Empty,
+            ChannelLiveSignalKind.GroupChanged,
+            groupEvent.Kind.ToString(),
+            groupEvent.TimestampMs)));
+    }
+
+    private void OnSyncEventReceived(object? sender, ZaloSyncControlEvent syncEvent)
+        => this.Queue(new Delivery(null, null, string.Empty, Signal: new LiveSignalItem(
+            string.Empty,
+            ChannelLiveSignalKind.CloudSync,
+            syncEvent.Action ?? string.Empty,
+            _services.Time.GetUtcNow().ToUnixTimeMilliseconds())));
+
+    private void OnVoipEventReceived(object? sender, ZaloVoipEvent voip)
+    {
+        string threadId = !string.IsNullOrEmpty(voip.GroupId)
+            ? voip.GroupId
+            : (voip.IsSelf ? voip.CalleeUid : voip.CallerUid) ?? string.Empty;
+        this.Queue(new Delivery(null, null, string.Empty, Signal: new LiveSignalItem(
+            threadId,
+            ChannelLiveSignalKind.Voip,
+            voip.CallType.ToString(),
+            voip.TimestampMs ?? _services.Time.GetUtcNow().ToUnixTimeMilliseconds())));
+    }
+
     private void Queue(Delivery delivery)
     {
         if (!_messages.Writer.TryWrite(delivery))
@@ -526,6 +644,24 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 continue;
             }
 
+            if (delivery.Undo is { } undo)
+            {
+                await this.ApplyUndoAsync(undo, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            if (delivery.Reaction is { } reaction)
+            {
+                await this.ApplyReactionAsync(reaction, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            if (delivery.Signal is { } signal)
+            {
+                await this.PublishSignalAsync(signal, ct).ConfigureAwait(false);
+                continue;
+            }
+
             ZaloMessageEvent message = delivery.Message!;
             try
             {
@@ -553,6 +689,74 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
                 // The listener replays recent history, so a lost write is recovered by the next replay.
                 _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
             }
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: a failed undo write must not stop the inbound reader.")]
+    private async Task ApplyUndoAsync(ZaloUndoEvent undo, CancellationToken ct)
+    {
+        if (_services.Recalls is null || string.IsNullOrEmpty(undo.ThreadId) || string.IsNullOrEmpty(undo.GlobalMsgId))
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.Recalls.MarkAsync(_organizationId, _channelAccountId, undo.ThreadId, [undo.GlobalMsgId], fromHistory: false, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Stopping.
+        }
+        catch (Exception ex)
+        {
+            _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: a failed reaction write must not stop the inbound reader.")]
+    private async Task ApplyReactionAsync(ZaloReactionEvent reaction, CancellationToken ct)
+    {
+        if (_services.Reactions is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.Reactions.ApplyAsync(_organizationId, _channelAccountId, reaction, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Stopping.
+        }
+        catch (Exception ex)
+        {
+            _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
+        }
+    }
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Fault barrier: a failed live signal publish must not stop the inbound reader.")]
+    private async Task PublishSignalAsync(LiveSignalItem signal, CancellationToken ct)
+    {
+        if (_services.LiveSignals is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _services.LiveSignals
+                .PublishLiveSignalAsync(_organizationId, _channelAccountId, signal.ProviderThreadId, (int)signal.Kind, signal.SummaryCode, signal.TimestampUnixMs, ct)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Stopping.
+        }
+        catch (Exception ex)
+        {
+            _services.Logger.InboundFailed(ErrorDescription.Of(ex), _channelAccountId);
         }
     }
 
@@ -709,7 +913,19 @@ internal sealed class ZaloAccountRuntime : IAsyncDisposable
         }
     }
 
-    private readonly record struct Delivery(ZaloMessageEvent? Message, ZaloFriendEvent? Friend, string EventKey);
+    private readonly record struct Delivery(
+        ZaloMessageEvent? Message,
+        ZaloFriendEvent? Friend,
+        string EventKey,
+        ZaloUndoEvent? Undo = null,
+        ZaloReactionEvent? Reaction = null,
+        LiveSignalItem? Signal = null);
+
+    private readonly record struct LiveSignalItem(
+        string ProviderThreadId,
+        ChannelLiveSignalKind Kind,
+        string SummaryCode,
+        long TimestampUnixMs);
 
     private readonly record struct LostConnection(TimeSpan Lasted, int Count);
 

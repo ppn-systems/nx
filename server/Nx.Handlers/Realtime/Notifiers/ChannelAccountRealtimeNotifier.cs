@@ -9,10 +9,13 @@ using Nalix.Abstractions.Networking;
 using Nalix.Codec.Pooling;
 using Nalix.Runtime.Extensions;
 using Nx.Abstractions.Omnichannel.Accounts;
+using Nx.Abstractions.Omnichannel.Operations;
 using Nx.Contracts.Omnichannel.Accounts.S2C;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Linking.S2C;
+using Nx.Contracts.Omnichannel.Operations;
+using Nx.Contracts.Omnichannel.Operations.S2C;
 using Nx.Contracts.Omnichannel.Polls;
 using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Domain.Identifiers;
@@ -170,4 +173,93 @@ internal sealed class ChannelAccountRealtimeNotifier : IChannelAccountRealtimeNo
             },
             null,
             ct);
+
+    public Task PublishChannelOperationFinishedAsync(
+        OrganizationId organizationId,
+        MemberId requestedByMemberId,
+        Guid channelAccountId,
+        ChannelOperationOutcome outcome,
+        CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+
+        return _sender.ToMemberAsync<ChannelOperationFinishedEvent, (Guid ChannelAccountId, ChannelOperationOutcome Outcome)>(
+            RealtimeOperation.ChannelOperationFinished,
+            organizationId,
+            requestedByMemberId,
+            static () => PacketFactory<ChannelOperationFinishedEvent>.Acquire(),
+            (channelAccountId, outcome),
+            static (packet, result) =>
+            {
+                packet.CommandId = result.Outcome.CommandId;
+                packet.ChannelAccountId = result.ChannelAccountId;
+                packet.State = result.Outcome.State;
+                packet.SummaryCode = result.Outcome.SummaryCode;
+                packet.TextResult = result.Outcome.TextResult;
+                packet.NumberResult = result.Outcome.NumberResult;
+                packet.AccountId = result.Outcome.AccountId;
+                packet.FailureReason = result.Outcome.FailureReason;
+                packet.Items = MapOperationItems(result.Outcome.Items);
+            },
+            null,
+            ct);
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel live signal push.")]
+    public async Task PublishAccountLiveSignalAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        ChannelLiveSignalKind kind,
+        string summaryCode,
+        long occurredAtUnixMs,
+        CancellationToken ct)
+    {
+        try
+        {
+            using PacketScope<ChannelLiveSignalEvent> lease = PacketFactory<ChannelLiveSignalEvent>.Acquire();
+            lease.Value.Kind = kind;
+            lease.Value.ChannelAccountId = channelAccountId;
+            lease.Value.ConversationId = Guid.Empty;
+            lease.Value.SummaryCode = summaryCode ?? string.Empty;
+            lease.Value.OccurredAtUnixMs = occurredAtUnixMs;
+            await _broadcaster
+                .MulticastAsync(_groups, RealtimeGroupNames.Omnichannel(organizationId), lease.Value, true, ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            _failures.Report(RealtimeOperation.ChannelLiveSignal, organizationId, ex);
+        }
+    }
+
+    private static ChannelOperationItemWire[] MapOperationItems(System.Collections.Generic.IReadOnlyList<ChannelOperationItemResult> items)
+    {
+        if (items.Count == 0)
+        {
+            return [];
+        }
+
+        ChannelOperationItemWire[] wires = new ChannelOperationItemWire[items.Count];
+        for (int i = 0; i < items.Count; i++)
+        {
+            ChannelOperationItemResult item = items[i];
+            wires[i] = new ChannelOperationItemWire
+            {
+                Id = item.Id,
+                SecondaryId = item.SecondaryId,
+                Title = item.Title,
+                Subtitle = item.Subtitle,
+                Detail = item.Detail,
+                Badge = item.Badge,
+                Count = item.Count,
+                TimestampUnixMs = item.TimestampUnixMs,
+                Enabled = item.Enabled,
+            };
+        }
+
+        return wires;
+    }
 }

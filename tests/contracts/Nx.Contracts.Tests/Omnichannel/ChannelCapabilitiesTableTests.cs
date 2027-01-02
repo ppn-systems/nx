@@ -50,14 +50,14 @@ public sealed class ChannelCapabilitiesTableTests
     }
 
     [Fact]
-    public void Zalo_Attachments_AreFiveRulesWithCaptionOnImages()
+    public void Zalo_Attachments_AreTenRulesWithCaptionOnImages()
     {
         IReadOnlyList<ChannelAttachmentRule> rules = ChannelCapabilitiesTable.For(ChannelKind.ZaloPersonal).Attachments;
 
-        Assert.Equal(5, rules.Count);
+        Assert.Equal(10, rules.Count);
         Assert.All(rules, static r => Assert.Equal(25 * MiB, r.MaxBytes));
         Assert.All(rules.Where(static r => r.ContentType.StartsWith("image/", StringComparison.Ordinal)), static r => Assert.True(r.AllowsCaption));
-        Assert.False(rules.Single(static r => r.ContentType == "application/pdf").AllowsCaption);
+        Assert.All(rules.Where(static r => !r.ContentType.StartsWith("image/", StringComparison.Ordinal)), static r => Assert.False(r.AllowsCaption));
     }
 
     [Fact]
@@ -92,6 +92,11 @@ public sealed class ChannelCapabilitiesTableTests
                     new ChannelAttachmentRule("image/gif", 25 * MiB, true),
                     new ChannelAttachmentRule("image/webp", 25 * MiB, true),
                     new ChannelAttachmentRule("application/pdf", 25 * MiB, false),
+                    new ChannelAttachmentRule("audio/aac", 25 * MiB, false),
+                    new ChannelAttachmentRule("audio/mp4", 25 * MiB, false),
+                    new ChannelAttachmentRule("audio/mpeg", 25 * MiB, false),
+                    new ChannelAttachmentRule("audio/ogg", 25 * MiB, false),
+                    new ChannelAttachmentRule("audio/wav", 25 * MiB, false),
                 ],
                 Linking = AccountLinking.QrLogin,
                 Groups = true,
@@ -108,6 +113,21 @@ public sealed class ChannelCapabilitiesTableTests
                 HomeCountry = "VN",
                 Polls = true,
                 ReceivedFriendRequests = true,
+                AccountProfileManagement = true,
+                ProviderLabels = true,
+                ProviderQuickMessages = true,
+                OriginalPhoto = true,
+                RichVideoAndLinks = true,
+                StickersAndGifs = true,
+                GroupManagement = true,
+                GroupBoard = true,
+                PollManagement = true,
+                ConversationTools = true,
+                MessagePinsAndReceipts = true,
+                FriendDirectory = true,
+                VoipCalling = true,
+                CataloguesAndProducts = true,
+                RemindersAndAutoReply = true,
             },
             ChannelKind.FacebookPage => new()
             {

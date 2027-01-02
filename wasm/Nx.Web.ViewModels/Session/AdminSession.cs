@@ -236,6 +236,10 @@ public sealed class AdminSession : IAsyncDisposable
     public IChannelAccountSocketClient? ChannelAccounts
         => this.State == AdminState.MustChangePassword ? null : _session?.ChannelAccounts;
 
+    /// <summary>Gets the live channel operations client when signed in.</summary>
+    public IChannelOperationSocketClient? ChannelOperations
+        => this.State == AdminState.MustChangePassword ? null : _session?.ChannelOperations;
+
     /// <summary>Gets the routing client of the live connection, or null when not connected.</summary>
     public IRoutingSocketClient? Routing => _session?.Routing;
 

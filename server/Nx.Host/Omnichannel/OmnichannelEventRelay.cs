@@ -13,6 +13,8 @@ using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Abstractions.Omnichannel.Conversations;
+using Nx.Abstractions.Omnichannel.Operations;
+using Nx.Contracts.Omnichannel.Operations;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
@@ -124,7 +126,7 @@ internal sealed class OmnichannelEventRelay
         {
             await _listener
                 .RunAsync(
-                    [NotificationChannels.CommandResult, NotificationChannels.Account, NotificationChannels.Delivery, NotificationChannels.MarkerChanged, NotificationChannels.Contact, NotificationChannels.Poll, NotificationChannels.FriendInvite],
+                    [NotificationChannels.CommandResult, NotificationChannels.Account, NotificationChannels.Delivery, NotificationChannels.MarkerChanged, NotificationChannels.Contact, NotificationChannels.Poll, NotificationChannels.FriendInvite, NotificationChannels.LiveSignal],
                     (channel, payload, token) => this.DispatchAsync(queue, channel, payload, token),
                     static _ => Task.CompletedTask,
                     ct)
@@ -228,6 +230,22 @@ internal sealed class OmnichannelEventRelay
             {
                 await this.RelayFriendInviteAsync(organizationId, inviteConversationId, inviteSeq, ct).ConfigureAwait(false);
             }
+            else if (string.Equals(channel, NotificationChannels.LiveSignal, StringComparison.Ordinal)
+                && parts.Length >= 6
+                && Guid.TryParse(parts[1], CultureInfo.InvariantCulture, out Guid liveAccountId)
+                && int.TryParse(parts[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out int liveSignalKindInt)
+                && Enum.IsDefined((ChannelLiveSignalKind)liveSignalKindInt)
+                && long.TryParse(parts[5], NumberStyles.Integer, CultureInfo.InvariantCulture, out long liveOccurredAtUnixMs))
+            {
+                await this.RelayLiveSignalAsync(
+                    organizationId,
+                    liveAccountId,
+                    parts[2],
+                    (ChannelLiveSignalKind)liveSignalKindInt,
+                    parts[4],
+                    liveOccurredAtUnixMs,
+                    ct).ConfigureAwait(false);
+            }
         }
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
@@ -285,6 +303,12 @@ internal sealed class OmnichannelEventRelay
             return;
         }
 
+        if (command is { Kind: ConnectorCommandKind.RunAccountOperation or ConnectorCommandKind.RunWorkspaceOperation })
+        {
+            await this.RelayOperationFinishedAsync(organizationId, command, ct).ConfigureAwait(false);
+            return;
+        }
+
         if (command is null
             || command.Kind != ConnectorCommandKind.BeginLogin
             || ChannelCapabilitiesTable.For(command.ChannelKind).Linking != AccountLinking.QrLogin)
@@ -322,6 +346,87 @@ internal sealed class OmnichannelEventRelay
         await _accountEvents
             .PublishQrLoginUpdatedAsync(organizationId, command.RequestedByMemberId, update, ct)
             .ConfigureAwait(false);
+    }
+
+    private async Task RelayOperationFinishedAsync(OrganizationId organizationId, ConnectorCommandRecord command, CancellationToken ct)
+    {
+        if (command.State is not (ConnectorCommandState.Succeeded or ConnectorCommandState.Failed or ConnectorCommandState.Expired))
+        {
+            return;
+        }
+
+        ChannelOperationCommandResult? parsed = null;
+        if (!string.IsNullOrWhiteSpace(command.PayloadJson))
+        {
+            try
+            {
+                parsed = JsonSerializer.Deserialize(command.PayloadJson, ConnectorCommandJsonContext.Default.ChannelOperationCommandResult);
+            }
+            catch (JsonException)
+            {
+                parsed = null;
+            }
+        }
+
+#pragma warning disable IDE0072 // Non-terminal states return above; remaining states map to terminal outcomes.
+        ChannelOperationState terminal = command.State switch
+        {
+            ConnectorCommandState.Succeeded => ChannelOperationState.Succeeded,
+            ConnectorCommandState.Expired => ChannelOperationState.Expired,
+            _ => ChannelOperationState.Failed,
+        };
+#pragma warning restore IDE0072
+
+        List<ChannelOperationItemResult> items = [];
+        if (parsed?.Items is { Length: > 0 })
+        {
+            for (int i = 0; i < parsed.Items.Length; i++)
+            {
+                ChannelOperationItemPayload item = parsed.Items[i];
+                items.Add(new ChannelOperationItemResult(
+                    item.Id,
+                    item.SecondaryId,
+                    item.Title,
+                    item.Subtitle,
+                    item.Detail,
+                    item.Badge,
+                    item.Count,
+                    item.TimestampUnixMs,
+                    item.Enabled));
+            }
+        }
+
+        ChannelOperationOutcome outcome = new(
+            Nx.Contracts.Common.OpStatus.Ok,
+            command.Id,
+            terminal,
+            parsed?.SummaryCode ?? string.Empty,
+            parsed?.TextResult ?? string.Empty,
+            parsed?.NumberResult ?? 0,
+            command.ChannelAccountId ?? Guid.Empty,
+            parsed?.Reason ?? string.Empty,
+            items);
+
+        await _accountEvents
+            .PublishChannelOperationFinishedAsync(organizationId, command.RequestedByMemberId, command.ChannelAccountId ?? Guid.Empty, outcome, ct)
+            .ConfigureAwait(false);
+    }
+
+    private Task RelayLiveSignalAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string conversationIdText,
+        ChannelLiveSignalKind kind,
+        string summaryCode,
+        long occurredAtUnixMs,
+        CancellationToken ct)
+    {
+        if (Guid.TryParse(conversationIdText, CultureInfo.InvariantCulture, out Guid conversationId) && conversationId != Guid.Empty)
+        {
+            return _realtime.PublishChannelLiveSignalAsync(organizationId, channelAccountId, conversationId, kind, summaryCode, occurredAtUnixMs, ct);
+        }
+
+        return _accountEvents.PublishAccountLiveSignalAsync(organizationId, channelAccountId, kind, summaryCode, occurredAtUnixMs, ct);
     }
 
     // Sent once to the requester when a history fetch reaches a terminal state; the result carries codes only, never text.
@@ -472,7 +577,7 @@ internal sealed class OmnichannelEventRelay
         ChannelMessageRecord? message = await _messages
             .GetMessageBySeqAsync(organizationId, conversationId, seq, ct)
             .ConfigureAwait(false);
-        if (message is { Direction: MessageDirection.Outbound })
+        if (message is not null && message.Direction != MessageDirection.InternalNote)
         {
             await _realtime.PublishChannelMessageAsync(organizationId, message, ct).ConfigureAwait(false);
         }

@@ -18,6 +18,28 @@ internal static class ChannelMessageStateSql
         RETURNING id;
         """;
 
+    internal const string SetReactionByProviderId = $"""
+        UPDATE omni_message AS m
+        SET customer_reaction = CASE WHEN $6 THEN $5 ELSE m.customer_reaction END,
+            agent_reaction = CASE WHEN $6 THEN m.agent_reaction ELSE $5 END
+        FROM omni_conversation AS c
+        WHERE m.organization_id = $1 AND c.organization_id = m.organization_id AND c.id = m.conversation_id
+          AND c.channel_account_id = $2 AND c.provider_thread_id = $3
+          AND (m.provider_message_id = $4 OR m.provider_cli_message_id = $4)
+          AND m.direction <> {MessageDirectionInternalNote}
+          AND (CASE WHEN $6 THEN m.customer_reaction ELSE m.agent_reaction END) <> $5
+        RETURNING m.id;
+        """;
+
+    internal const string FindMessageByProviderId = $"""
+        SELECT m.id
+        FROM omni_message AS m
+        JOIN omni_conversation AS c ON c.organization_id = m.organization_id AND c.id = m.conversation_id
+        WHERE m.organization_id = $1 AND c.channel_account_id = $2 AND c.provider_thread_id = $3
+          AND (m.provider_message_id = $4 OR m.provider_cli_message_id = $4)
+          AND m.direction <> {MessageDirectionInternalNote};
+        """;
+
     internal const string MarkRecalledByProviderId = $"""
         UPDATE omni_message AS m
         SET recalled_at = $5

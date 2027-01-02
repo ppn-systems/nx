@@ -684,5 +684,8 @@ public sealed class ZaloRecallTests : IAsyncLifetime
 
         public Task<bool> SetReactionAsync(OrganizationId organizationId, Guid messageId, Reaction reaction, bool byCustomer, CancellationToken ct = default)
             => throw new NotSupportedException();
+
+        public Task<RecallByProviderIdResult> SetReactionByProviderIdAsync(OrganizationId organizationId, Guid channelAccountId, string providerThreadId, string providerMessageId, Reaction reaction, bool byCustomer, CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
 }

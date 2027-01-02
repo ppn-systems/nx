@@ -41,6 +41,7 @@ using Nx.Socket.Omnichannel.Contacts;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.Socket.Omnichannel.Customers;
 using Nx.Socket.Omnichannel.Messages;
+using Nx.Socket.Omnichannel.Operations;
 using Nx.Socket.Omnichannel.Routing;
 using Nx.Socket.Storage;
 using Nx.Socket.Storage.Abstractions;
@@ -163,6 +164,7 @@ public sealed class SocketSession : ISocketSession, ISocketRequestChannel
         this.StaffRecords = new StaffRecordSocketClient(this);
         this.Announcements = new AnnouncementSocketClient(this);
         this.ChannelAccounts = new ChannelAccountSocketClient(this);
+        this.ChannelOperations = new ChannelOperationSocketClient(this);
         this.Conversations = new ConversationSocketClient(this);
         this.ChannelMessages = new ChannelMessageSocketClient(this);
         this.ChannelContacts = new ChannelContactSocketClient(this);
@@ -231,6 +233,9 @@ public sealed class SocketSession : ISocketSession, ISocketRequestChannel
 
     /// <inheritdoc />
     public IChannelAccountSocketClient ChannelAccounts { get; }
+
+    /// <inheritdoc />
+    public IChannelOperationSocketClient ChannelOperations { get; }
 
     /// <inheritdoc />
     public IConversationSocketClient Conversations { get; }

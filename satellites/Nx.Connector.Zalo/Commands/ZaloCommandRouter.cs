@@ -5,6 +5,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Omnichannel.Commands;
+using Nx.Connector.Zalo.Commands.Account;
+using Nx.Connector.Zalo.Commands.Messaging;
 using Nx.Domain.Omnichannel.Accounts;
 
 namespace Nx.Connector.Zalo.Commands;
@@ -25,6 +27,9 @@ internal sealed class ZaloCommandRouter
     private readonly ZaloPollActionCommandHandler _pollActions;
     private readonly ZaloProxyCheckCommandHandler _proxyCheck;
     private readonly ZaloCommandResultWriter _results;
+    private readonly ZaloAccountControlCommandHandler? _accountControl;
+    private readonly ZaloWorkspaceOperationRouter? _workspaceOperations;
+    private readonly ZaloRichMessagingCommandHandler? _richMessaging;
 
     public ZaloCommandRouter(
         ZaloLoginCommandHandler login,
@@ -36,7 +41,10 @@ internal sealed class ZaloCommandRouter
         ZaloPollReadCommandHandler polls,
         ZaloPollActionCommandHandler pollActions,
         ZaloProxyCheckCommandHandler proxyCheck,
-        ZaloCommandResultWriter results)
+        ZaloCommandResultWriter results,
+        ZaloAccountControlCommandHandler? accountControl = null,
+        ZaloWorkspaceOperationRouter? workspaceOperations = null,
+        ZaloRichMessagingCommandHandler? richMessaging = null)
     {
         ArgumentNullException.ThrowIfNull(login);
         ArgumentNullException.ThrowIfNull(account);
@@ -58,6 +66,9 @@ internal sealed class ZaloCommandRouter
         _pollActions = pollActions;
         _proxyCheck = proxyCheck;
         _results = results;
+        _accountControl = accountControl;
+        _workspaceOperations = workspaceOperations;
+        _richMessaging = richMessaging;
     }
 
     public Task HandleAsync(ConnectorCommandRecord command, CancellationToken ct)
@@ -79,6 +90,9 @@ internal sealed class ZaloCommandRouter
             ConnectorCommandKind.UndoFriendRequest => _friendRequests.UndoAsync(command, ct),
             ConnectorCommandKind.AcceptFriendRequest => _friendAnswers.AcceptAsync(command, ct),
             ConnectorCommandKind.DeclineFriendRequest => _friendAnswers.DeclineAsync(command, ct),
+            ConnectorCommandKind.RunAccountOperation when _accountControl is not null => _accountControl.RunAsync(command, ct),
+            ConnectorCommandKind.RunWorkspaceOperation when _workspaceOperations is not null => _workspaceOperations.RunAsync(command, ct),
+            ConnectorCommandKind.SendTyping when _richMessaging is not null => _richMessaging.SendTypingAsync(command, ct),
             _ => _results.FinishAsync(command, ConnectorCommandState.Failed, ConnectorCommandResultPayload.Failed(ConnectorCommandReasons.UnsupportedCommand)),
         };
 }

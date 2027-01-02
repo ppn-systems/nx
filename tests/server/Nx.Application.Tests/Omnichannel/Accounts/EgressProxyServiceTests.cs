@@ -240,8 +240,8 @@ public sealed class EgressProxyServiceTests : IDisposable
 
         Assert.Equal(OpStatus.Ok, status);
         string payload = Assert.Single(_store.Commands).PayloadJson;
-        Assert.Equal("{\"tosWarningVersion\":4,\"proxyId\":\"" + id.ToString("D") + "\"}", payload);
-        Assert.Equal(new BeginLoginRequest(4, id), JsonSerializer.Deserialize(payload, ConnectorCommandJsonContext.Default.BeginLoginRequest));
+        Assert.Equal("{\"tosWarningVersion\":5,\"proxyId\":\"" + id.ToString("D") + "\"}", payload);
+        Assert.Equal(new BeginLoginRequest(5, id), JsonSerializer.Deserialize(payload, ConnectorCommandJsonContext.Default.BeginLoginRequest));
     }
 
     [Fact]

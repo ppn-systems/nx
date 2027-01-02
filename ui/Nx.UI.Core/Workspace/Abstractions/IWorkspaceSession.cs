@@ -62,6 +62,9 @@ public interface IWorkspaceSession
     /// <summary>The colleagues of the organization, found and named.</summary>
     IMemberDirectoryWorkspaceSession MemberDirectory { get; }
 
+    /// <summary>Extended channel workspace operations, live signals, and outbound typing.</summary>
+    IChannelToolsWorkspaceSession ChannelTools { get; }
+
     /// <summary>Creating, finding and opening internal rooms.</summary>
     IRoomDirectoryWorkspaceSession RoomDirectory { get; }
 

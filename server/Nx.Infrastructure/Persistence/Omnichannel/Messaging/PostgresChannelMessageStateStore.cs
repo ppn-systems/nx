@@ -43,6 +43,41 @@ public sealed class PostgresChannelMessageStateStore : IChannelMessageStateStore
             byCustomer);
 
     /// <inheritdoc />
+    public async Task<RecallByProviderIdResult> SetReactionByProviderIdAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        string providerThreadId,
+        string providerMessageId,
+        Reaction reaction,
+        bool byCustomer,
+        CancellationToken ct = default)
+    {
+        if (await OmnichannelSessionQueries.ExecuteFlagAsync(
+                _dataSource,
+                ChannelMessageStateSql.SetReactionByProviderId,
+                organizationId,
+                ct,
+                channelAccountId,
+                providerThreadId,
+                providerMessageId,
+                (short)reaction,
+                byCustomer).ConfigureAwait(false))
+        {
+            return RecallByProviderIdResult.Marked;
+        }
+
+        bool exists = await OmnichannelSessionQueries.ExecuteFlagAsync(
+            _dataSource,
+            ChannelMessageStateSql.FindMessageByProviderId,
+            organizationId,
+            ct,
+            channelAccountId,
+            providerThreadId,
+            providerMessageId).ConfigureAwait(false);
+        return exists ? RecallByProviderIdResult.AlreadyRecalled : RecallByProviderIdResult.NotFound;
+    }
+
+    /// <inheritdoc />
     public Task<bool> MarkRecalledByProviderIdAsync(
         OrganizationId organizationId,
         Guid channelAccountId,

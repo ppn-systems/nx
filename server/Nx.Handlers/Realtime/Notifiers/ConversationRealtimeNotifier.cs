@@ -10,6 +10,8 @@ using Nalix.Codec.Pooling;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Conversations.S2C;
 using Nx.Contracts.Omnichannel.Messages.S2C;
+using Nx.Contracts.Omnichannel.Operations;
+using Nx.Contracts.Omnichannel.Operations.S2C;
 using Nx.Contracts.Omnichannel.FriendRequests.S2C;
 using Nx.Contracts.Omnichannel.Polls.S2C;
 using Nx.Domain.Identifiers;
@@ -282,6 +284,36 @@ internal sealed class ConversationRealtimeNotifier : IConversationRealtimeNotifi
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             _failures.Report(RealtimeOperation.ConversationTagsChanged, organizationId, ex);
+        }
+    }
+
+    [SuppressMessage(
+        "Design",
+        "CA1031:Do not catch general exception types",
+        Justification = "Best-effort omnichannel live signal push.")]
+    public async Task PublishChannelLiveSignalAsync(
+        OrganizationId organizationId,
+        Guid channelAccountId,
+        Guid conversationId,
+        ChannelLiveSignalKind kind,
+        string summaryCode,
+        long occurredAtUnixMs,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            Audience audience = await _fanOut.ResolveAudienceAsync(organizationId, conversationId, ct).ConfigureAwait(false);
+            using PacketScope<ChannelLiveSignalEvent> lease = PacketFactory<ChannelLiveSignalEvent>.Acquire();
+            lease.Value.Kind = kind;
+            lease.Value.ChannelAccountId = channelAccountId;
+            lease.Value.ConversationId = conversationId;
+            lease.Value.SummaryCode = summaryCode ?? string.Empty;
+            lease.Value.OccurredAtUnixMs = occurredAtUnixMs;
+            await _fanOut.FanOutAsync(organizationId, audience, lease.Value, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+        {
+            _failures.Report(RealtimeOperation.ChannelLiveSignal, organizationId, ex);
         }
     }
 }

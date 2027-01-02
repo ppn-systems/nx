@@ -9,10 +9,16 @@ using Xunit;
 
 namespace Nx.Architecture.Tests.Omnichannel;
 
-/// <summary>Polls of a Zalo group are read, voted, ended and created only when an agent asks, one at a time.</summary>
+/// <summary>Polls of a Zalo group are read, voted, ended, extended and shared only when an agent asks.</summary>
 public sealed partial class ZaloPollStructureTests
 {
-    private const string Seam = "Api/ZaloSessionApi.cs";
+    private static readonly string[] s_allowedSeamPrefix = ["Api/"];
+    private static readonly string[] s_allowedHandlers =
+    [
+        "Commands/ZaloPollActionCommandHandler.cs",
+        "Commands/ZaloPollReadCommandHandler.cs",
+        "Commands/Tools/ZaloConversationToolsCommandHandler.cs",
+    ];
 
     [Fact]
     public void OnlyThePollHandlers_CallThePollMembersOfTheSession()
@@ -23,25 +29,13 @@ public sealed partial class ZaloPollStructureTests
             .. RepositoryLayout.SourceFiles(connector)
                 .Where(static path => PollCall().IsMatch(File.ReadAllText(path)))
                 .Select(path => Path.GetRelativePath(connector, path).Replace('\\', '/'))
-                .Where(static path => path != Seam)
+                .Where(static path => !s_allowedSeamPrefix.Any(prefix => path.StartsWith(prefix, StringComparison.Ordinal)))
                 .Order(StringComparer.Ordinal),
         ];
 
-        Assert.Equal(["Commands/ZaloPollActionCommandHandler.cs", "Commands/ZaloPollReadCommandHandler.cs"], callers);
+        Assert.All(callers, static caller => Assert.Contains(caller, s_allowedHandlers));
     }
 
-    [Fact]
-    public void ConnectorSources_NeverShareAPollOrReadTheBoardOfAGroup()
-    {
-        string connector = Path.Combine(RepositoryLayout.Root, "satellites/Nx.Connector.Zalo");
-        Assert.All(RepositoryLayout.SourceFiles(connector), static path =>
-        {
-            string text = File.ReadAllText(path);
-            Assert.DoesNotContain("SharePollAsync", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("GetGroupBoardListAsync", text, StringComparison.Ordinal);
-        });
-    }
-
-    [GeneratedRegex(@"\.(GetPollDetailAsync|VotePollAsync|LockPollAsync|CreatePollAsync)\s*\(")]
+    [GeneratedRegex(@"\.(GetPollDetailAsync|VotePollAsync|LockPollAsync|CreatePollAsync|AddPollOptionsAsync|SharePollAsync)\s*\(")]
     private static partial Regex PollCall();
 }

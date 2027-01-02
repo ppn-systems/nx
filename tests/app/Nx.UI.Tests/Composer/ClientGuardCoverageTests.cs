@@ -102,6 +102,8 @@ public sealed class ClientGuardCoverageTests
         [$"{nameof(ReorderDealStages)}.{nameof(ReorderDealStages.MaxStageIds)}"] = "the app and the portal keep at most eight active steps in a pipeline; not guarded by ComposerLimits",
         ["ReorderDealPipelines.MaxPipelineIds"] = "the app orders only the member's own pipelines, at most five, and the portal keeps within the server's own limit; not guarded by ComposerLimits",
         ["UpsertDealPipeline.MaxMemberIds"] = "the app sends no list of members; not guarded by ComposerLimits",
+        ["RunChannelAccountOperation.MaxItems"] = "only the Blazor portal sends it; not guarded by ComposerLimits",
+        ["RunChannelWorkspaceOperation.MaxItems"] = "sent from ChannelToolsDialogViewModel, not the message composer; not guarded by ComposerLimits",
     };
 
     [Fact]

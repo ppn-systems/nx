@@ -4392,4 +4392,109 @@
   <data name="SettingsPerformanceCopied" xml:space="preserve">
     <value>Đã sao chép</value>
   </data>
+  <data name="ChannelToolsEntryLabel" xml:space="preserve">
+    <value>Công cụ kênh</value>
+  </data>
+  <data name="ChannelToolsModalTitle" xml:space="preserve">
+    <value>Công cụ kênh</value>
+  </data>
+  <data name="ChannelToolsOperationLabel" xml:space="preserve">
+    <value>Thao tác</value>
+  </data>
+  <data name="ChannelToolsTargetIdLabel" xml:space="preserve">
+    <value>Mã mục tiêu</value>
+  </data>
+  <data name="ChannelToolsSecondaryLabel" xml:space="preserve">
+    <value>Giá trị phụ</value>
+  </data>
+  <data name="ChannelToolsTextLabel" xml:space="preserve">
+    <value>Nội dung</value>
+  </data>
+  <data name="ChannelToolsNumberLabel" xml:space="preserve">
+    <value>Giá trị số</value>
+  </data>
+  <data name="ChannelToolsSecondNumberLabel" xml:space="preserve">
+    <value>Giá trị số thứ hai</value>
+  </data>
+  <data name="ChannelToolsFlagLabel" xml:space="preserve">
+    <value>Bật tùy chọn</value>
+  </data>
+  <data name="ChannelToolsItemsLabel" xml:space="preserve">
+    <value>Danh sách mã (cách nhau bằng dấu phẩy hoặc xuống dòng)</value>
+  </data>
+  <data name="ChannelToolsRunButton" xml:space="preserve">
+    <value>Thực hiện</value>
+  </data>
+  <data name="ChannelToolsRefreshButton" xml:space="preserve">
+    <value>Làm mới</value>
+  </data>
+  <data name="ChannelToolsRequestFailed" xml:space="preserve">
+    <value>Không gửi được yêu cầu. Vui lòng thử lại.</value>
+  </data>
+  <data name="ChannelToolsStatePending" xml:space="preserve">
+    <value>Đang xử lý</value>
+  </data>
+  <data name="ChannelToolsStateSucceeded" xml:space="preserve">
+    <value>Hoàn tất</value>
+  </data>
+  <data name="ChannelToolsStateFailed" xml:space="preserve">
+    <value>Thất bại</value>
+  </data>
+  <data name="ChannelToolsStateExpired" xml:space="preserve">
+    <value>Đã hết hạn</value>
+  </data>
+  <data name="ChannelToolsCategoryMedia" xml:space="preserve">
+    <value>Ảnh, video và thẻ</value>
+  </data>
+  <data name="ChannelToolsCategoryStickers" xml:space="preserve">
+    <value>Nhãn dán và ảnh động</value>
+  </data>
+  <data name="ChannelToolsCategoryPins" xml:space="preserve">
+    <value>Ghim tin và xác nhận</value>
+  </data>
+  <data name="ChannelToolsCategoryReminders" xml:space="preserve">
+    <value>Nhắc hẹn</value>
+  </data>
+  <data name="ChannelToolsCategoryBoard" xml:space="preserve">
+    <value>Bảng tin nhóm</value>
+  </data>
+  <data name="ChannelToolsCategoryPolls" xml:space="preserve">
+    <value>Bình chọn</value>
+  </data>
+  <data name="ChannelToolsCategoryConversation" xml:space="preserve">
+    <value>Công cụ hội thoại</value>
+  </data>
+  <data name="ChannelToolsCategoryGroups" xml:space="preserve">
+    <value>Quản trị nhóm</value>
+  </data>
+  <data name="ChannelToolsCategoryFriends" xml:space="preserve">
+    <value>Danh bạ và bạn bè</value>
+  </data>
+  <data name="ChannelToolsCategoryVoip" xml:space="preserve">
+    <value>Cuộc gọi</value>
+  </data>
+  <data name="ChannelToolsCategoryCatalogues" xml:space="preserve">
+    <value>Danh mục</value>
+  </data>
+  <data name="ChannelSignalTyping" xml:space="preserve">
+    <value>Đang nhập</value>
+  </data>
+  <data name="ChannelSignalDelivered" xml:space="preserve">
+    <value>Đã nhận</value>
+  </data>
+  <data name="ChannelSignalSeen" xml:space="preserve">
+    <value>Đã xem</value>
+  </data>
+  <data name="ChannelSignalCloudSync" xml:space="preserve">
+    <value>Đồng bộ dữ liệu</value>
+  </data>
+  <data name="ChannelSignalGroup" xml:space="preserve">
+    <value>Sự kiện nhóm</value>
+  </data>
+  <data name="ChannelSignalSync" xml:space="preserve">
+    <value>Đồng bộ hội thoại</value>
+  </data>
+  <data name="ChannelSignalVoip" xml:space="preserve">
+    <value>Tín hiệu cuộc gọi</value>
+  </data>
 </root>

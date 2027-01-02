@@ -145,6 +145,51 @@ public sealed record ChannelCapabilities
     /// <summary>Gets a value indicating whether the friend requests an account receives are shown and can be answered.</summary>
     public bool ReceivedFriendRequests { get; init; }
 
+    /// <summary>Gets a value indicating whether account profile, avatar, settings and active devices can be managed.</summary>
+    public bool AccountProfileManagement { get; init; }
+
+    /// <summary>Gets a value indicating whether provider-side conversation labels can be read and updated.</summary>
+    public bool ProviderLabels { get; init; }
+
+    /// <summary>Gets a value indicating whether provider-side quick messages can be listed and edited.</summary>
+    public bool ProviderQuickMessages { get; init; }
+
+    /// <summary>Gets a value indicating whether original-quality photos and album layouts can be sent.</summary>
+    public bool OriginalPhoto { get; init; }
+
+    /// <summary>Gets a value indicating whether video, link cards, contact/bank cards and message forwarding are supported.</summary>
+    public bool RichVideoAndLinks { get; init; }
+
+    /// <summary>Gets a value indicating whether stickers, sticker packs, Giphy and Tenor search are supported.</summary>
+    public bool StickersAndGifs { get; init; }
+
+    /// <summary>Gets a value indicating whether group creation, roster, roles, invite links, blocks and settings are supported.</summary>
+    public bool GroupManagement { get; init; }
+
+    /// <summary>Gets a value indicating whether group board notes, reminders and pinned items are supported.</summary>
+    public bool GroupBoard { get; init; }
+
+    /// <summary>Gets a value indicating whether creating, ending, adding options to and sharing polls are supported.</summary>
+    public bool PollManagement { get; init; }
+
+    /// <summary>Gets a value indicating whether conversation pin, mute, archive, auto-delete, hidden, history delete and sync are supported.</summary>
+    public bool ConversationTools { get; init; }
+
+    /// <summary>Gets a value indicating whether message pins, typing indicators and receipt/unread controls are supported.</summary>
+    public bool MessagePinsAndReceipts { get; init; }
+
+    /// <summary>Gets a value indicating whether friend directory, recommendations, aliases, blocking and profile/QR lookups are supported.</summary>
+    public bool FriendDirectory { get; init; }
+
+    /// <summary>Gets a value indicating whether VoIP call and reject signaling are supported.</summary>
+    public bool VoipCalling { get; init; }
+
+    /// <summary>Gets a value indicating whether provider product catalogues and products are supported.</summary>
+    public bool CataloguesAndProducts { get; init; }
+
+    /// <summary>Gets a value indicating whether provider reminders and auto-reply rules are supported.</summary>
+    public bool RemindersAndAutoReply { get; init; }
+
     /// <summary>Capabilities of a kind with no table row: no recall, no cap, no attachments and no linking flow.</summary>
     /// <param name="kind">The kind with no row.</param>
     /// <returns>The empty capabilities.</returns>

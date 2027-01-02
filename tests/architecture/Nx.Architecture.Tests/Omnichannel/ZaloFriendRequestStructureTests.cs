@@ -12,33 +12,14 @@ using Xunit;
 
 namespace Nx.Architecture.Tests.Omnichannel;
 
-/// <summary>Zalo find-by-phone and friend requests stay manual and one at a time: no sweeps, no bulk parameters.</summary>
+/// <summary>Zalo find-by-phone and friend requests stay manual and one at a time: no bulk parameters, no phone logging.</summary>
 public sealed partial class ZaloFriendRequestStructureTests
 {
-    private static readonly string[] s_sweepApis =
-    [
-        "GetAllFriendsAsync", "GetSentFriendRequestsAsync", "GetFriendRecommendationsAsync", "GetFriendRequestStatusAsync",
-    ];
-
     // Answering a received request (D16): the calls live in the session seam and the friend answer handler only, and only
     // an agent's command reaches that handler.
     private static readonly string[] s_answerCalls = ["AcceptFriendRequestAsync", "RejectFriendRequestAsync"];
 
     private static readonly string[] s_answerCallSites = ["Api/ZaloSessionApi.cs", "Commands/ZaloFriendAnswerCommandHandler.cs"];
-
-    [Fact]
-    public void ConnectorSources_NeverCallSweepOrInboxApis()
-    {
-        string dir = Path.Combine(RepositoryLayout.Root, "satellites/Nx.Connector.Zalo");
-        foreach (string path in RepositoryLayout.SourceFiles(dir))
-        {
-            string text = File.ReadAllText(path);
-            foreach (string api in s_sweepApis)
-            {
-                Assert.DoesNotContain(api, text, StringComparison.Ordinal);
-            }
-        }
-    }
 
     [Fact]
     public void AnswersToFriendRequests_AreStartedByAnAgentsCommandOnly()

@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:behaviors="clr-namespace:Nx.UI.Components.Behaviors"
+             xmlns:controls="clr-namespace:Nx.UI.Components.Controls"
+             xmlns:omniCore="clr-namespace:Nx.UI.Core.Workspace.Omnichannel;assembly=Nx.UI.Core"
+             xmlns:omniVm="clr-namespace:Nx.UI.ViewModels.Workspace.Omnichannel;assembly=Nx.UI.ViewModels"
+             x:Class="Nx.UI.Components.Views.Details.Omnichannel.ChannelToolsDialogView"
+             x:DataType="omniVm:ChannelToolsDialogViewModel">
+    <controls:DialogFrame Title="{Binding L.ChannelToolsModalTitle}"
+                          Close="{Binding CloseCommand}"
+                          CloseName="{Binding L.CloseButton}"
+                          CloseOnTapBeside="True"
+                          CardMaxWidth="560">
+        <ScrollViewer MaxHeight="560">
+            <StackPanel Margin="16" Spacing="10" behaviors:DialogBehavior.Confirm="{Binding RunCommand}">
+                <TextBlock Text="{Binding L.ChannelToolsOperationLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                <controls:LabelledComboBox SelectionName="{Binding SelectedOperationLabel}"
+                                           ItemsSource="{Binding Operations}"
+                                           SelectedItem="{Binding SelectedOperation, Mode=TwoWay}"
+                                           AutomationProperties.Name="{Binding L.ChannelToolsOperationLabel}"
+                                           HorizontalAlignment="Stretch"
+                                           IsEnabled="{Binding !IsBusy}">
+                    <controls:LabelledComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="omniCore:ChannelWorkspaceOperationDescriptor">
+                            <TextBlock Text="{Binding DisplayName}" AutomationProperties.AccessibilityView="Raw" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </controls:LabelledComboBox.ItemTemplate>
+                </controls:LabelledComboBox>
+                <TextBlock Text="{Binding SelectedOperationLabel}" FontSize="12" Foreground="{DynamicResource Nx.TextSecondary}" TextWrapping="Wrap" />
+
+                <StackPanel Spacing="4" IsVisible="{Binding UsesTargetId}">
+                    <TextBlock Text="{Binding L.ChannelToolsTargetIdLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBox Text="{Binding TargetId, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+
+                <StackPanel Spacing="4" IsVisible="{Binding UsesSecondaryValue}">
+                    <TextBlock Text="{Binding L.ChannelToolsSecondaryLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBox Text="{Binding SecondaryValue, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+
+                <StackPanel Spacing="4" IsVisible="{Binding UsesTextValue}">
+                    <TextBlock Text="{Binding L.ChannelToolsTextLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBox Text="{Binding TextValue, Mode=TwoWay}" AcceptsReturn="True" MaxHeight="96" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+
+                <StackPanel Spacing="4" IsVisible="{Binding UsesNumberValue}">
+                    <TextBlock Text="{Binding L.ChannelToolsNumberLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBox Text="{Binding NumberText, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+
+                <StackPanel Spacing="4" IsVisible="{Binding UsesSecondNumberValue}">
+                    <TextBlock Text="{Binding L.ChannelToolsSecondNumberLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBox Text="{Binding SecondNumberText, Mode=TwoWay}" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+
+                <CheckBox IsChecked="{Binding FlagValue, Mode=TwoWay}"
+                          Content="{Binding L.ChannelToolsFlagLabel}"
+                          IsVisible="{Binding UsesFlagValue}"
+                          IsEnabled="{Binding !IsBusy}" />
+
+                <StackPanel Spacing="4" IsVisible="{Binding UsesItems}">
+                    <TextBlock Text="{Binding L.ChannelToolsItemsLabel}" FontSize="12.5" Foreground="{DynamicResource Nx.TextSecondary}" />
+                    <TextBox Text="{Binding ItemsText, Mode=TwoWay}" AcceptsReturn="True" MaxHeight="96" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+
+                <TextBlock Text="{Binding StatusText}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+
+                <ItemsControl ItemsSource="{Binding ResultRows}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="omniVm:ChannelToolResultRow">
+                            <Border Padding="8" Margin="0,2" CornerRadius="{DynamicResource Nx.RadiusSmall}" Background="{DynamicResource Nx.Surface}" AutomationProperties.Name="{Binding PrimaryText}">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding PrimaryText}" AutomationProperties.AccessibilityView="Raw" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextPrimary}" />
+                                    <TextBlock Text="{Binding SecondaryText}" AutomationProperties.AccessibilityView="Raw" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                    <TextBlock Text="{Binding BadgeText}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" Foreground="{DynamicResource Nx.Accent}" />
+                                    <TextBlock Text="{Binding DetailText}" AutomationProperties.AccessibilityView="Raw" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+        <controls:DialogFrame.Footer>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
+                <Button Command="{Binding CloseCommand}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Elevated}">
+                    <TextBlock Text="{Binding L.CloseButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+                <Button Command="{Binding RefreshCommand}" IsVisible="{Binding CanRefresh}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Elevated}">
+                    <TextBlock Text="{Binding L.ChannelToolsRefreshButton}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
+                </Button>
+                <Button Classes="primary" Command="{Binding RunCommand}" IsEnabled="{Binding !IsBusy}" Padding="14,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.PrimaryButtonBg}" Foreground="{DynamicResource Nx.TextOnAccent}">
+                    <TextBlock Text="{Binding L.ChannelToolsRunButton}" FontSize="13" FontWeight="SemiBold" />
+                </Button>
+            </StackPanel>
+        </controls:DialogFrame.Footer>
+    </controls:DialogFrame>
+</UserControl>

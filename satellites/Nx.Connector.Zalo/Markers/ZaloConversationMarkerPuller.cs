@@ -69,6 +69,15 @@ internal sealed class ZaloConversationMarkerPuller
         _logger = logger;
     }
 
+    /// <summary>Marks the account due for an immediate marker pull on the next pass.</summary>
+    public void NotifyExternalSync(Guid channelAccountId)
+    {
+        if (_states.TryGetValue(channelAccountId, out PullState? state))
+        {
+            state.NextAt = DateTimeOffset.MinValue;
+        }
+    }
+
     /// <summary>Runs one pull pass of an account when it is due, serialised per account.</summary>
     public async Task ProcessAccountAsync(OrganizationId organizationId, Guid channelAccountId, CancellationToken ct)
     {
