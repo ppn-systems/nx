@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Shell.Services.Abstractions;
 using Nx.Shell.Services.Composer;
@@ -116,10 +115,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             this,
             message => this.MessageReceived?.Invoke(message));
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
-        _friendInvites = new ChannelFriendInviteSessionService(
-            socket.ChannelFriends,
-            _store,
-            (roomId, messageId, invite) => this.ChannelFriendInviteChanged?.Invoke(roomId, messageId, invite));
+        _friendInvites = new ChannelFriendInviteSessionService(socket.ChannelFriends, _store, () => _channelAccounts!.CanAnswerFriendInvites);
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
         _channelPolls = new ChannelPollSessionService(
             socket.ChannelMessages,
@@ -272,6 +268,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IObjectStorageWorkspaceSession Objects => _objectTransfer;
+
+    /// <inheritdoc />
+    public IChannelFriendInviteWorkspaceSession FriendInvites => _friendInvites;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
@@ -434,16 +433,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public Task<(OpStatus Status, IReadOnlyList<ReactionSummaryItem> Reactions)> ToggleReactionAsync(Guid roomId, Guid messageId, string emoji, CancellationToken ct = default)
         => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
-
-    /// <inheritdoc />
-    public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged;
-
-    /// <inheritdoc />
-    public bool? CanAnswerChannelFriendInvites => _channelAccounts.CanAnswerFriendInvites;
-
-    /// <inheritdoc />
-    public Task<ChannelFriendInviteReply> AnswerChannelFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
-        => _friendInvites.AnswerAsync(roomId, messageId, answer, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)

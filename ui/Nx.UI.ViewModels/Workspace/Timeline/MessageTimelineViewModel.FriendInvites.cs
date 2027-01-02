@@ -20,14 +20,14 @@ public sealed partial class MessageTimelineViewModel
 
     private void WatchFriendInvites()
     {
-        _session.ChannelFriendInviteChanged += this.OnFriendInviteChanged;
+        _session.FriendInvites.ChannelFriendInviteChanged += this.OnFriendInviteChanged;
         // The account list says whether answering is on.
         _session.ChannelAccountNoticesChanged += this.OnAccountsListed;
     }
 
     private void UnwatchFriendInvites()
     {
-        _session.ChannelFriendInviteChanged -= this.OnFriendInviteChanged;
+        _session.FriendInvites.ChannelFriendInviteChanged -= this.OnFriendInviteChanged;
         _session.ChannelAccountNoticesChanged -= this.OnAccountsListed;
     }
 
@@ -82,7 +82,7 @@ public sealed partial class MessageTimelineViewModel
         ChannelFriendInviteReply reply = new(OpStatus.Fault, ChannelFriendRequestRefusal.None, null);
         try
         {
-            reply = await _session.AnswerChannelFriendInviteAsync(roomId, messageId, answer).ConfigureAwait(true);
+            reply = await _session.FriendInvites.AnswerChannelFriendInviteAsync(roomId, messageId, answer).ConfigureAwait(true);
         }
         finally
         {

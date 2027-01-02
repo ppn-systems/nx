@@ -92,14 +92,15 @@ public sealed class ChannelFriendInviteSessionServiceTests
             long cursor = await store.GetHighestModSeqAsync(s_room).ConfigureAwait(true);
             List<ChannelFriendInviteState> raised = [];
             TaskCompletionSource allRaised = new(TaskCreationOptions.RunContinuationsAsynchronously);
-            ChannelFriendInviteSessionService service = new(Substitute.For<IChannelFriendSocketClient>(), store, (_, _, invite) =>
+            ChannelFriendInviteSessionService service = new(Substitute.For<IChannelFriendSocketClient>(), store, static () => null);
+            service.ChannelFriendInviteChanged += (_, _, invite) =>
             {
                 raised.Add(invite.State);
                 if (raised.Count == 3)
                 {
                     allRaised.SetResult();
                 }
-            });
+            };
 
             service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Accepted)));
             service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Waiting)));
@@ -124,14 +125,15 @@ public sealed class ChannelFriendInviteSessionServiceTests
         _ = store.UpdateFriendInviteAsync(default, default, default!, default).ReturnsForAnyArgs(_ => writes[written++].Task);
         ConcurrentQueue<ChannelFriendInviteState> raised = new();
         TaskCompletionSource allRaised = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        ChannelFriendInviteSessionService service = new(Substitute.For<IChannelFriendSocketClient>(), store, (_, _, invite) =>
+        ChannelFriendInviteSessionService service = new(Substitute.For<IChannelFriendSocketClient>(), store, static () => null);
+        service.ChannelFriendInviteChanged += (_, _, invite) =>
         {
             raised.Enqueue(invite.State);
             if (raised.Count == writes.Length)
             {
                 allRaised.SetResult();
             }
-        });
+        };
 
         service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Accepting)));
         service.OnChanged(new ChannelFriendInviteChangedSnapshot(s_room, s_message, Snapshot(ChannelFriendInviteState.Waiting)));
@@ -223,9 +225,9 @@ public sealed class ChannelFriendInviteSessionServiceTests
             IChannelFriendSocketClient socket = Substitute.For<IChannelFriendSocketClient>();
             _ = socket.AnswerChannelFriendInviteAsync(s_room, s_message, ChannelFriendInviteAnswer.Decline, Arg.Any<CancellationToken>())
                 .Returns(new AnswerChannelFriendInviteOutcome(OpStatus.Ok, ChannelFriendRequestRefusal.None, Snapshot(ChannelFriendInviteState.Declining)));
-            ChannelFriendInviteSessionService service = new(socket, store, static (_, _, _) => { });
+            ChannelFriendInviteSessionService service = new(socket, store, static () => null);
 
-            ChannelFriendInviteReply reply = await service.AnswerAsync(s_room, s_message, ChannelFriendInviteAnswer.Decline, CancellationToken.None).ConfigureAwait(true);
+            ChannelFriendInviteReply reply = await service.AnswerChannelFriendInviteAsync(s_room, s_message, ChannelFriendInviteAnswer.Decline, CancellationToken.None).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, reply.Status);
             Assert.Equal(ChannelFriendInviteState.Declining, reply.Invite!.State);
@@ -243,9 +245,9 @@ public sealed class ChannelFriendInviteSessionServiceTests
         {
             IChannelFriendSocketClient socket = Substitute.For<IChannelFriendSocketClient>();
             _ = socket.AnswerChannelFriendInviteAsync(default, default, default, default).ThrowsAsyncForAnyArgs(new TimeoutException());
-            ChannelFriendInviteSessionService service = new(socket, store, static (_, _, _) => { });
+            ChannelFriendInviteSessionService service = new(socket, store, static () => null);
 
-            ChannelFriendInviteReply reply = await service.AnswerAsync(s_room, s_message, ChannelFriendInviteAnswer.Accept, CancellationToken.None).ConfigureAwait(true);
+            ChannelFriendInviteReply reply = await service.AnswerChannelFriendInviteAsync(s_room, s_message, ChannelFriendInviteAnswer.Accept, CancellationToken.None).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Fault, reply.Status);
             Assert.Null(reply.Invite);

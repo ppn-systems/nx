@@ -572,7 +572,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             CanReadChannelPolls = _session.ChannelPolls.CanReadChannelPolls,
             CanActOnChannelPolls = _session.ChannelPolls.CanActOnChannelPolls,
-            CanAnswerFriendInvites = _session.CanAnswerChannelFriendInvites,
+            CanAnswerFriendInvites = _session.FriendInvites.CanAnswerChannelFriendInvites,
             FriendInviteAct = this.FindFriendInviteAct,
             AnswerFriendInvite = this.AnswerFriendInvite,
             ChannelPollMemberName = _session.ChannelPolls.ChannelPollMemberName,

@@ -38,7 +38,6 @@ public interface IWorkspaceSession
       IRoomMembersWorkspaceSession,
       IMemberNameWorkspaceSession,
       ICustomerAccessWorkspaceSession,
-      IChannelFriendInviteWorkspaceSession,
       ICustomerExportSource
 {
     /// <summary>The colleagues the member is a friend of, the requests and the invitations.</summary>
@@ -67,6 +66,9 @@ public interface IWorkspaceSession
 
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
+
+    /// <summary>The friend requests a channel account received.</summary>
+    IChannelFriendInviteWorkspaceSession FriendInvites { get; }
 
     /// <summary>The bytes of stored objects: pictures and files, from this device or the server.</summary>
     IObjectStorageWorkspaceSession Objects { get; }
