@@ -14,25 +14,20 @@ internal static class FacebookPageCapabilities
     /// <summary>Longest text the Messenger Send API accepts in one message.</summary>
     private const int MaxTextChars = 2000;
 
-    internal static readonly ChannelCapabilities Row = new(
-        ChannelKind.FacebookPage,
-        null,
-        MaxTextChars,
+    internal static readonly ChannelCapabilities Row = new()
+    {
+        Kind = ChannelKind.FacebookPage,
+        MaxTextChars = MaxTextChars,
+        Attachments =
         [
             new ChannelAttachmentRule("image/jpeg", MaxAttachmentBytes, false),
             new ChannelAttachmentRule("image/png", MaxAttachmentBytes, false),
             new ChannelAttachmentRule("image/gif", MaxAttachmentBytes, false),
             new ChannelAttachmentRule("application/pdf", MaxAttachmentBytes, false),
         ],
-        AccountLinking.AccessToken,
-        groups: false,
-        friendRequests: false,
-        threadMarkers: false,
-        mentions: false,
-        historyPaging: ChannelHistoryPaging.None,
-        externalAccountIdFormat: ExternalAccountIdFormat.Digits,
-        unofficialInterface: false,
-        replyWindow: TimeSpan.FromHours(24),
-        quotes: true,
-        polls: false);
+        Linking = AccountLinking.AccessToken,
+        ExternalAccountIdFormat = ExternalAccountIdFormat.Digits,
+        ReplyWindow = TimeSpan.FromHours(24),
+        Quotes = true,
+    };
 }

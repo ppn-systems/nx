@@ -461,7 +461,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
         IKnownHostStore hosts = Substitute.For<IKnownHostStore>();
         _ = hosts.GetAsync("127.0.0.1:1", Arg.Any<CancellationToken>())
             .Returns(new KnownHostRecord("127.0.0.1:1", "ws://127.0.0.1:1/ws/", ServerKey.ToUpperInvariant(), DateTimeOffset.UnixEpoch));
-        ServerConnectionGateway gateway = new(hosts, new FakeTimeProvider(), sessionVault: vault);
+        ServerConnectionGateway gateway = new(hosts, ServerConnectionGateway.CreateSocket, new FakeTimeProvider(), sessionVault: vault);
 
         IWorkspaceSession? restored = await gateway.RestoreLastSessionAsync().ConfigureAwait(true);
 
@@ -491,7 +491,7 @@ public sealed class SocketWorkspaceConnectionTests : IDisposable
             .Returns(pinnedWithOtherKey
                 ? new KnownHostRecord("chat.example.test:443", s_server.WebSocketUrl, new string('c', 64), DateTimeOffset.UnixEpoch)
                 : null);
-        ServerConnectionGateway gateway = new(hosts, new FakeTimeProvider(), sessionVault: vault);
+        ServerConnectionGateway gateway = new(hosts, ServerConnectionGateway.CreateSocket, new FakeTimeProvider(), sessionVault: vault);
 
         IWorkspaceSession? restored = await gateway.RestoreLastSessionAsync().ConfigureAwait(true);
 

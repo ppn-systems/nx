@@ -117,6 +117,46 @@ internal static partial class DataSubjectSql
         DELETE FROM push_device WHERE organization_id = $1 AND member_id = $2;
         """;
 
+    // ---- The member's own state, in the transaction of the scrub. A re-run finds nothing left. ----
+
+    // The accounts whose distribution the member takes part in, in the order their locks are taken.
+    internal const string ListMemberRoutingAccounts = """
+        SELECT channel_account_id FROM omni_routing_agent WHERE organization_id = $1 AND member_id = $2
+        UNION
+        SELECT channel_account_id FROM omni_routing_cycle WHERE organization_id = $1 AND member_id = $2
+        ORDER BY channel_account_id;
+        """;
+
+    internal const string DeleteMemberRoutingAgents = """
+        DELETE FROM omni_routing_agent WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    // The slots of the others keep their place, so the next one in turn stays the next one.
+    internal const string DeleteMemberRoutingCycleSlots = """
+        DELETE FROM omni_routing_cycle WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    internal const string DeleteMemberAgentStatus = """
+        DELETE FROM omni_agent_status WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    internal const string DeleteMemberHiddenMessages = """
+        DELETE FROM message_hidden WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    internal const string DeleteMemberConversationReads = """
+        DELETE FROM omni_conversation_read WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    // The membership stays. What the member chose about the room goes back to its default; role, read position, history
+    // floor and mention count are not choices: the order of the room and the purge of cleared history read them.
+    internal const string ResetMemberRoomSettings = """
+        UPDATE room_member
+        SET muted_until = NULL, notify_level = 0, is_pinned = false, pinned_at = NULL, is_hidden = false
+        WHERE organization_id = $1 AND member_id = $2
+          AND (muted_until IS NOT NULL OR notify_level <> 0 OR is_pinned OR pinned_at IS NOT NULL OR is_hidden);
+        """;
+
     // $3 batch size. One statement per table; the store spends a shared budget across them.
     internal const string DeleteMemberFriendships = """
         DELETE FROM friendship

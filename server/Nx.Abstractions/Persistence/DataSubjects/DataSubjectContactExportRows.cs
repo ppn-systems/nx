@@ -99,3 +99,12 @@ public sealed record DataSubjectExportContactFriendRequest(
     short State,
     DateTimeOffset RequestedAt,
     DateTimeOffset? ClosedAt);
+
+/// <summary>A step a deal with the customer reached, and when. Never who moved it.</summary>
+public sealed record DataSubjectExportContactDealStep(Guid DealId, Guid StepId, string Step, DateTimeOffset ChangedAt);
+
+/// <summary>A merge into the customer's record, and when. Never who did it.</summary>
+public sealed record DataSubjectExportContactMerge(Guid SurvivorContactId, Guid MergedContactId, DateTimeOffset MergedAt);
+
+/// <summary>An earlier data-subject request about the customer. Never who asked for it.</summary>
+public sealed record DataSubjectExportContactRequest(short Kind, short Status, DateTimeOffset RequestedAt, DateTimeOffset? CompletedAt);

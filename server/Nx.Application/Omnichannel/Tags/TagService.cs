@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,12 +13,15 @@ using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Inbox;
+using Nx.Application.Access;
+using Nx.Application.Internal;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Conversations;
+using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Omnichannel.Tags;
 
 namespace Nx.Application.Omnichannel.Tags;
@@ -83,7 +85,7 @@ public sealed class TagService : ITagService
     /// <inheritdoc />
     public async Task<TagListResult> ListAsync(RequestContext context, bool includeArchived, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new TagListResult(gate, []);
@@ -96,7 +98,7 @@ public sealed class TagService : ITagService
     /// <inheritdoc />
     public async Task<TagUpsertOutcome> UpsertAsync(RequestContext context, Guid tagId, string name, uint colorArgb, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new TagUpsertOutcome(gate, Guid.Empty);
@@ -119,14 +121,14 @@ public sealed class TagService : ITagService
             return new TagUpsertOutcome(status, Guid.Empty);
         }
 
-        await this.PublishCatalogAsync(context.OrganizationId, ct).ConfigureAwait(false);
+        await this.PublishCatalogAsync(context.OrganizationId).ConfigureAwait(false);
         return new TagUpsertOutcome(OpStatus.Ok, result.Tag.Id);
     }
 
     /// <inheritdoc />
     public async Task<OpStatus> SetArchivedAsync(RequestContext context, Guid tagId, bool archived, CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationAssign, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -139,7 +141,7 @@ public sealed class TagService : ITagService
             .ConfigureAwait(false));
         if (status == OpStatus.Ok)
         {
-            await this.PublishCatalogAsync(context.OrganizationId, ct).ConfigureAwait(false);
+            await this.PublishCatalogAsync(context.OrganizationId).ConfigureAwait(false);
         }
 
         return status;
@@ -154,7 +156,7 @@ public sealed class TagService : ITagService
     {
         ArgumentNullException.ThrowIfNull(tagIds);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return gate;
@@ -192,7 +194,7 @@ public sealed class TagService : ITagService
             .ConfigureAwait(false);
         if (result.Status == TagWriteStatus.Ok)
         {
-            await this.PublishConversationsAsync(context.OrganizationId, result.Changed, ct).ConfigureAwait(false);
+            await this.PublishConversationsAsync(context.OrganizationId, result.Changed).ConfigureAwait(false);
         }
 
         return await this.MapAssignmentAsync(context.OrganizationId, result.Status, tagIds, ct).ConfigureAwait(false);
@@ -210,7 +212,7 @@ public sealed class TagService : ITagService
         ArgumentNullException.ThrowIfNull(addTagIds);
         ArgumentNullException.ThrowIfNull(removeTagIds);
 
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelConversationHandle, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new BulkTagOutcome(gate, 0);
@@ -257,7 +259,7 @@ public sealed class TagService : ITagService
 
         IReadOnlyList<Guid> changed = result.Changed;
         _logger.ConversationsTagged(context.OrganizationId.Value, changed.Count);
-        await this.PublishConversationsAsync(context.OrganizationId, changed, ct).ConfigureAwait(false);
+        await this.PublishConversationsAsync(context.OrganizationId, changed).ConfigureAwait(false);
         return new BulkTagOutcome(OpStatus.Ok, changed.Count);
     }
 
@@ -308,58 +310,39 @@ public sealed class TagService : ITagService
             .ListVisibleConversationIdsAsync(
                 context.OrganizationId,
                 context.MemberId,
-                applyVisibility: !context.Permissions.HasPermission(Permissions.OmnichannelConversationAssign),
+                applyVisibility: !context.Permissions.SeesEveryConversation(),
                 conversationIds,
                 ct)
             .ConfigureAwait(false);
         return visible.Count == conversationIds.Count;
     }
 
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through ListTags.")]
-    private async Task PublishCatalogAsync(OrganizationId organizationId, CancellationToken ct)
-    {
-        try
-        {
-            IReadOnlyList<TagRecord> tags = await _tags.ListAsync(organizationId, true, ct).ConfigureAwait(false);
-            await _catalogs.PublishTagsChangedAsync(organizationId, tags, ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            _logger.PublishFailed(ex, organizationId.Value, Guid.Empty);
-        }
-    }
-
-    [SuppressMessage(
-        "Design",
-        "CA1031:Do not catch general exception types",
-        Justification = "Realtime push is best-effort; clients converge through the sync operations.")]
-    private async Task PublishConversationsAsync(OrganizationId organizationId, IReadOnlyList<Guid> conversationIds, CancellationToken ct)
-    {
-        if (conversationIds.Count == 0)
-        {
-            return;
-        }
-
-        try
-        {
-            IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> tagIds = await _tags
-                .GetConversationTagIdsAsync(organizationId, conversationIds, ct)
-                .ConfigureAwait(false);
-            IReadOnlyList<ConversationSummary> summaries = await ConversationSummaryPublishing
-                .ReadInOrderAsync(_inbox, organizationId, conversationIds, ct)
-                .ConfigureAwait(false);
-            for (int i = 0; i < summaries.Count; i++)
+    private Task PublishCatalogAsync(OrganizationId organizationId)
+        => AfterCommit.PublishAsync(
+            async ct =>
             {
-                IReadOnlyList<Guid> ids = tagIds.TryGetValue(summaries[i].Conversation.Id, out IReadOnlyList<Guid>? found) ? found : [];
-                await _realtime.PublishConversationTagsChangedAsync(organizationId, summaries[i], ids, ct).ConfigureAwait(false);
-            }
-        }
-        catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-        {
-            _logger.PublishFailed(ex, organizationId.Value, conversationIds[0]);
-        }
-    }
+                IReadOnlyList<TagRecord> tags = await _tags.ListAsync(organizationId, true, ct).ConfigureAwait(false);
+                await _catalogs.PublishTagsChangedAsync(organizationId, tags, ct).ConfigureAwait(false);
+            },
+            ex => _logger.PublishFailed(ex, organizationId.Value, Guid.Empty));
+
+    private Task PublishConversationsAsync(OrganizationId organizationId, IReadOnlyList<Guid> conversationIds)
+        => conversationIds.Count == 0
+            ? Task.CompletedTask
+            : AfterCommit.PublishAsync(
+                async ct =>
+                {
+                    IReadOnlyDictionary<Guid, IReadOnlyList<Guid>> tagIds = await _tags
+                        .GetConversationTagIdsAsync(organizationId, conversationIds, ct)
+                        .ConfigureAwait(false);
+                    IReadOnlyList<ConversationSummary> summaries = await ConversationSummaryPublishing
+                        .ReadInOrderAsync(_inbox, organizationId, conversationIds, ct)
+                        .ConfigureAwait(false);
+                    for (int i = 0; i < summaries.Count; i++)
+                    {
+                        IReadOnlyList<Guid> ids = tagIds.TryGetValue(summaries[i].Conversation.Id, out IReadOnlyList<Guid>? found) ? found : [];
+                        await _realtime.PublishConversationTagsChangedAsync(organizationId, summaries[i], ids, ct).ConfigureAwait(false);
+                    }
+                },
+                ex => _logger.PublishFailed(ex, organizationId.Value, conversationIds[0]));
 }

@@ -1,8 +1,11 @@
 // Copyright (c) 2026 PPN Systems. All rights reserved.
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
+using System;
+using System.IO;
 using Nx.Shell.Platform.Protection;
 using Nx.Socket.Sessions.Protection;
+using Nx.UI.Core.Storage;
 using Xunit;
 
 namespace Nx.UI.Tests.Protection;
@@ -80,5 +83,17 @@ public sealed class SecretProtectorFactoryTests
 
         Assert.Equal("file", selection.StoreName);
         Assert.Equal("no-os-store", selection.FallbackReason);
+    }
+
+    // The key file is written on the first use of a file protector: using what was chosen must not get that far.
+    [Fact]
+    public void AndroidWithoutTheHeadsProtector_Fails_AndWritesNoKeyFile()
+    {
+        string keyFile = Path.Combine(Path.GetDirectoryName(ClientStoragePaths.SessionVaultFilePath)!, "secret-wrap.key");
+        bool before = File.Exists(keyFile);
+
+        _ = Assert.Throws<InvalidOperationException>(() => Select(SecretPlatform.Android).Protector.Protect([1, 2, 3], SecretPurpose.DatabaseKey));
+
+        Assert.Equal(before, File.Exists(keyFile));
     }
 }

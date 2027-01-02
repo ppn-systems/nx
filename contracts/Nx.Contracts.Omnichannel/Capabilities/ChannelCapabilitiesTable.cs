@@ -20,10 +20,16 @@ public static class ChannelCapabilitiesTable
     /// <summary>Gets the capabilities of <paramref name="kind"/>; an undefined kind yields <see cref="ChannelCapabilities.Unsupported(ChannelKind)"/>.</summary>
     /// <param name="kind">The channel kind.</param>
     /// <returns>The row, never <see langword="null"/>.</returns>
-    public static ChannelCapabilities For(ChannelKind kind) => kind switch
+    public static ChannelCapabilities For(ChannelKind kind)
     {
-        ChannelKind.ZaloPersonal => ZaloPersonalCapabilities.Row,
-        ChannelKind.FacebookPage => FacebookPageCapabilities.Row,
-        _ => ChannelCapabilities.Unsupported(kind),
-    };
+        foreach (ChannelCapabilities row in s_all)
+        {
+            if (row.Kind == kind)
+            {
+                return row;
+            }
+        }
+
+        return ChannelCapabilities.Unsupported(kind);
+    }
 }

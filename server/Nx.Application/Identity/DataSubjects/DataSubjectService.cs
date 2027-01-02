@@ -14,6 +14,7 @@ using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
+using Nx.Application.Access;
 using Nx.Application.Identity.Members;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -343,14 +344,10 @@ public sealed class DataSubjectService : IDataSubjectService
         static (OpStatus Status, string Url) none(OpStatus status)
             => (status, string.Empty);
 
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
+        OpStatus gate = CallerAccess.RequirePermission(context, Permissions.ComplianceExport);
+        if (gate != OpStatus.Ok)
         {
-            return none(OpStatus.Unauthorized);
-        }
-
-        if (!context.Permissions.HasPermission(Permissions.ComplianceExport))
-        {
-            return none(OpStatus.Forbidden);
+            return none(gate);
         }
 
         DataSubjectRequest? request = requestId == Guid.Empty

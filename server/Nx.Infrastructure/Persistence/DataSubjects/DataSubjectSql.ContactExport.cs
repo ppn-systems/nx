@@ -102,4 +102,37 @@ internal static partial class DataSubjectSql
         ORDER BY conversation_id, seq
         LIMIT $5;
         """;
+
+    // $3/$4 keyset position. Who moved a deal is not read.
+    internal const string ListExportContactDealSteps = """
+        SELECT p.deal_id, p.id, s.name, p.changed_at
+        FROM omni_deal_step p
+        JOIN omni_deal d ON d.organization_id = p.organization_id AND d.id = p.deal_id
+        JOIN omni_deal_stage s ON s.organization_id = p.organization_id AND s.id = p.stage_id
+        WHERE p.organization_id = $1 AND d.organization_id = $1 AND s.organization_id = $1
+          AND d.contact_id = ANY($2::uuid[]) AND (p.deal_id, p.id) > ($3::uuid, $4::uuid)
+        ORDER BY p.deal_id, p.id
+        LIMIT $5;
+        """;
+
+    internal const string ListExportContactMerges = """
+        SELECT survivor_id, merged_id, created_at
+        FROM omni_contact_merge_log
+        WHERE organization_id = $1 AND survivor_id = ANY($2::uuid[])
+        ORDER BY created_at, id;
+        """;
+
+    // A request names the customer by contact, or, for a sender in a group, by account and provider user. $3 is the
+    // request this file answers.
+    internal const string ListExportContactRequests = """
+        SELECT q.kind, q.status, q.requested_at, q.completed_at
+        FROM data_subject_request q
+        WHERE q.organization_id = $1 AND q.id <> $3
+          AND (q.subject_contact_id = ANY($2::uuid[])
+               OR EXISTS (SELECT 1 FROM omni_channel_identity i
+                          WHERE i.organization_id = $1 AND i.contact_id = ANY($2::uuid[])
+                            AND i.channel_account_id = q.subject_channel_account_id
+                            AND i.provider_user_id = q.subject_provider_user_id))
+        ORDER BY q.requested_at, q.id;
+        """;
 }

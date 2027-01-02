@@ -12,6 +12,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Inbox;
+using Nx.Domain.Omnichannel.Routing;
 
 namespace Nx.Application.Omnichannel.Inbox;
 
@@ -78,7 +79,7 @@ public sealed class InboxFilterService : IInboxFilterService
 
         int limit = request.Limit <= 0 || request.Limit > MaxPageSize ? MaxPageSize : request.Limit;
         InboxPage page = await _inbox
-            .ListAsync(context.OrganizationId, context.MemberId, _guard.AppliesVisibility(context), filter, after, limit, ct)
+            .ListAsync(context.OrganizationId, context.MemberId, !context.Permissions.SeesEveryConversation(), filter, after, limit, ct)
             .ConfigureAwait(false);
 
         return page.Next is { } next
@@ -98,7 +99,7 @@ public sealed class InboxFilterService : IInboxFilterService
         }
 
         InboxCounts counts = await _inbox
-            .CountAsync(context.OrganizationId, context.MemberId, _guard.AppliesVisibility(context), channelAccountIds, ct)
+            .CountAsync(context.OrganizationId, context.MemberId, !context.Permissions.SeesEveryConversation(), channelAccountIds, ct)
             .ConfigureAwait(false);
         return new InboxCountsResult(OpStatus.Ok, counts);
     }

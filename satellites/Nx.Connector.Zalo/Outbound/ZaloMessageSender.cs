@@ -12,7 +12,6 @@ using Microsoft.Extensions.Logging;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
 using Nx.Connector.Zalo.Internal;
-using Nx.Connector.Zalo.Media;
 using Nx.Connector.Zalo.Runtime;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -53,7 +52,6 @@ internal sealed class ZaloMessageSender : IMessageSender
     private readonly IReactionJobStore _actions;
     private readonly IChannelMessageStateStore _states;
     private readonly IChannelAccountStore _accounts;
-    private readonly IMediaObjectStore _media;
     private readonly IZaloSessionProvider _sessions;
     private readonly IZaloSessionApi _api;
     private readonly OutboundJobLedger _ledger;
@@ -62,8 +60,7 @@ internal sealed class ZaloMessageSender : IMessageSender
     private readonly TimeSpan _minInterval;
     private readonly TimeSpan _callTimeout;
     private readonly ILogger _logger;
-    private readonly IMediaBlobStore? _blobs;
-    private readonly long _maxMediaBytes;
+    private readonly OutboundAttachmentLoader _files;
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _lastSend = new();
 
     public ZaloMessageSender(
@@ -79,7 +76,6 @@ internal sealed class ZaloMessageSender : IMessageSender
         TimeSpan minInterval,
         ILogger logger,
         IMediaBlobStore? blobs = null,
-        long maxMediaBytes = ZaloMediaOptions.DefaultMaxBytes,
         TimeSpan? callTimeout = null,
         Action<Guid>? proxyRefused = null)
     {
@@ -97,15 +93,13 @@ internal sealed class ZaloMessageSender : IMessageSender
         _actions = actions;
         _states = states;
         _accounts = accounts;
-        _media = media;
         _sessions = sessions;
         _api = api;
         _ledger = ledger;
         _time = time;
         _minInterval = minInterval;
         _logger = logger;
-        _blobs = blobs;
-        _maxMediaBytes = maxMediaBytes;
+        _files = new OutboundAttachmentLoader(media, blobs, ChannelCapabilitiesTable.For(this.Kind), asciiFileNames: false);
         _callTimeout = callTimeout ?? DefaultCallTimeout;
         _proxyRefused = proxyRefused;
     }
@@ -161,40 +155,20 @@ internal sealed class ZaloMessageSender : IMessageSender
         bool sendsAttachment = OutboundDeliveryPolicy.SendsAttachment(dispatch.Part, dispatch.AttachmentObjectId);
         string? caption = dispatch.Part == OutboundPart.Whole && !string.IsNullOrWhiteSpace(dispatch.Body) ? dispatch.Body : null;
 
-        OutboundAttachment? attachment = null;
+        // Zalo.Net exposes one media call (it routes by file extension), so the capability row holds only images and PDFs: video and
+        // voice would go out as a generic file with no player.
+        ResolvedOutboundAttachment? attachment = null;
         if (sendsAttachment)
         {
-            attachment = await _media.GetOutboundAttachmentAsync(organizationId, job.Id, ct).ConfigureAwait(false);
+            (attachment, OutboundFileFailure? refused) = await _files.ResolveAsync(organizationId, job.Id, ct).ConfigureAwait(false);
             if (attachment is null)
             {
-                await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentNotFound, false, ct).ConfigureAwait(false);
-                return;
-            }
-
-            // Zalo.Net exposes one media call (it routes by file extension): only images and PDFs are sendable. Video and voice would go
-            // out as a generic file with no player, so every other declared kind is refused before any bytes are fetched.
-            bool isImage = attachment.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
-            bool isPdf = string.Equals(attachment.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
-            if (!isImage && !isPdf)
-            {
-                await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentKindNotSupported, false, ct).ConfigureAwait(false);
-                return;
-            }
-
-            if (_blobs is null)
-            {
-                await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.MediaNotConfigured, false, ct).ConfigureAwait(false);
-                return;
-            }
-
-            if (attachment.SizeBytes > (isPdf ? ZaloMediaOptions.OutboundDocumentMaxBytes : _maxMediaBytes))
-            {
-                await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentTooLarge, false, ct).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, refused!.Code, refused.Retryable, ct).ConfigureAwait(false);
                 return;
             }
 
             // Zalo.Net sends a document caption as its own text message first, so a retry after a failed upload would duplicate it; the server splits such a caption into its own text job.
-            if (isPdf && caption is not null)
+            if (!attachment.Rule.AllowsCaption && caption is not null)
             {
                 await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentCaptionNotSupported, false, ct).ConfigureAwait(false);
                 return;
@@ -230,30 +204,15 @@ internal sealed class ZaloMessageSender : IMessageSender
         }
 
         // The attachment is read before the send fence: nothing has reached Zalo yet, so a failed read is safe to retry.
-        byte[] bytes = [];
-        string providerFileName = string.Empty;
+        LoadedOutboundAttachment? file = null;
         if (attachment is not null)
         {
-            bool isPdf = string.Equals(attachment.ContentType, "application/pdf", StringComparison.OrdinalIgnoreCase);
-            try
+            (file, OutboundFileFailure? failed) = await _files.FetchAsync(attachment, ct).ConfigureAwait(false);
+            if (file is null)
             {
-                bytes = await _blobs!.GetAsync(attachment.ObjectKey, isPdf ? ZaloMediaOptions.OutboundDocumentMaxBytes : _maxMediaBytes, ct).ConfigureAwait(false);
-            }
-            catch (MediaStorageException)
-            {
-                await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.TransportError, true, ct).ConfigureAwait(false);
+                await _ledger.FailAsync(organizationId, job, failed!.Code, failed.Retryable, ct).ConfigureAwait(false);
                 return;
             }
-
-            // Never trust the stored/declared type: the fetched bytes must match the kind before Zalo is called.
-            string sniffed = MediaSniffer.SniffContentType(bytes);
-            if (!(isPdf ? sniffed == "application/pdf" : sniffed is "image/jpeg" or "image/png" or "image/gif" or "image/webp"))
-            {
-                await _ledger.FailAsync(organizationId, job, OutboundFailureCodes.AttachmentContentMismatch, false, ct).ConfigureAwait(false);
-                return;
-            }
-
-            providerFileName = ProviderFileName(attachment.FileName, sniffed);
         }
 
         (bool sent, ZaloSendResult? result) = await this
@@ -269,9 +228,9 @@ internal sealed class ZaloMessageSender : IMessageSender
                         return _api.SendQuoteAsync(session, dispatch.ProviderThreadId, threadType, dispatch.Body, quote, token);
                     }
 
-                    if (attachment is not null)
+                    if (file is not null)
                     {
-                        return _api.SendImageAsync(session, dispatch.ProviderThreadId, threadType, bytes, providerFileName, caption, token);
+                        return _api.SendImageAsync(session, dispatch.ProviderThreadId, threadType, file.Bytes, file.FileName, caption, token);
                     }
 
                     return mentions.Count > 0
@@ -299,12 +258,6 @@ internal sealed class ZaloMessageSender : IMessageSender
 
         return true;
     }
-
-    /// <summary>
-    /// The file name sent to Zalo: the sanitised stem of the stored name plus an extension forced from the sniffed type, because
-    /// Zalo.Net chooses photo versus file delivery from the extension alone. The stored name is never logged.
-    /// </summary>
-    internal static string ProviderFileName(string storedName, string sniffedContentType) => MediaFileName.WithSniffedExtension(storedName, sniffedContentType);
 
     // React jobs reference the TARGET message; failures never touch the target message's delivery state.
     private async Task DeliverActionAsync(OrganizationId organizationId, OutboundJobRecord job, ZaloSession session, OutboundAttempt attempt, CancellationToken ct)

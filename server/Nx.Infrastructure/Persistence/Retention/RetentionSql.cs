@@ -405,7 +405,8 @@ internal static class RetentionSql
         WHERE organization_id = $1::uuid AND id IN (SELECT id FROM victims);
         """;
 
-    // Ages out push outbox rows in any state but sending. SKIP LOCKED keeps the purge from waiting for the push worker; MATERIALIZED
+    // Ages out push outbox rows in any state but sending, and a sending one whose claim is as old: only a push worker that
+    // stopped for good leaves such a row, since a running one takes a stale claim back. SKIP LOCKED keeps the purge from waiting for the push worker; MATERIALIZED
     // makes the locking select run once, so the batch never exceeds $3.
     internal const string PurgeNotificationOutbox = $"""
         WITH victims AS MATERIALIZED (
@@ -413,7 +414,7 @@ internal static class RetentionSql
             FROM notification_outbox n
             WHERE n.organization_id = $1::uuid
               AND n.due_at < $2::timestamptz
-              AND n.state <> {PushDeliveryStateSending}
+              AND (n.state <> {PushDeliveryStateSending} OR n.claimed_at < $2::timestamptz)
               AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = n.organization_id AND o.legal_hold)
             ORDER BY n.due_at
             LIMIT $3::integer
@@ -457,6 +458,44 @@ internal static class RetentionSql
         DELETE FROM omni_poll_action d
         USING victims v
         WHERE d.organization_id = $1::uuid AND d.id = v.id;
+        """;
+
+    // Forgets the person of a friend call that has ended. The row stays, so the limits and the account's pauses still count
+    // it; the runtime role has no DELETE on this table. A pending call is left to the sweep that expires it.
+    internal const string ForgetFriendRequestPeople = $"""
+        WITH victims AS MATERIALIZED (
+            SELECT r.id
+            FROM omni_channel_friend_request r
+            WHERE r.organization_id = $1::uuid
+              AND r.provider_user_id IS NOT NULL
+              AND r.created_at < $2::timestamptz
+              AND r.status <> {ChannelFriendRequestStatusPending}
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = r.organization_id AND o.legal_hold)
+            ORDER BY r.created_at
+            LIMIT $3::integer
+            FOR UPDATE OF r SKIP LOCKED
+        )
+        UPDATE omni_channel_friend_request u
+        SET provider_user_id = NULL
+        FROM victims v
+        WHERE u.organization_id = $1::uuid AND u.id = v.id;
+        """;
+
+    // A change of a conversation marker that no connector took over. Deleting it leaves the marker as it is, and the next
+    // read from the platform overwrites it. A newer intent starts the age again (ConversationMarkerSql.UpsertPush).
+    internal const string PurgeMarkerPushes = """
+        WITH victims AS MATERIALIZED (
+            SELECT p.conversation_id, p.kind
+            FROM omni_conversation_marker_push p
+            WHERE p.organization_id = $1::uuid
+              AND p.created_at < $2::timestamptz
+              AND NOT EXISTS (SELECT 1 FROM organization o WHERE o.id = p.organization_id AND o.legal_hold)
+            LIMIT $3::integer
+            FOR UPDATE OF p SKIP LOCKED
+        )
+        DELETE FROM omni_conversation_marker_push d
+        USING victims v
+        WHERE d.organization_id = $1::uuid AND d.conversation_id = v.conversation_id AND d.kind = v.kind;
         """;
 
     // Removes push registrations that ended; an active row has no invalidated_at and never matches. The locking select judges a row as

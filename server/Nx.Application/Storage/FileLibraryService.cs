@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
+using Nx.Application.Access;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -76,7 +77,7 @@ public sealed class FileLibraryService : IFileLibraryService
     public async Task<LibraryListOutcome> ListAsync(RequestContext context, LibraryListFilter filter, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(filter);
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.ComplianceFileRead);
         if (guard != OpStatus.Ok)
         {
             return LibraryListOutcome.Refused(guard);
@@ -123,7 +124,7 @@ public sealed class FileLibraryService : IFileLibraryService
     public async Task<LibraryFiguresOutcome> GetFiguresAsync(RequestContext context, CancellationToken ct = default)
     {
         // Before the cache: a figure already held is for the same right only.
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.ComplianceFileRead);
         if (guard != OpStatus.Ok)
         {
             return new LibraryFiguresOutcome(guard, null, default);
@@ -150,7 +151,7 @@ public sealed class FileLibraryService : IFileLibraryService
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(objectIds);
-        OpStatus guard = Guard(context);
+        OpStatus guard = CallerAccess.RequirePermission(context, Permissions.ComplianceFileRead);
         if (guard != OpStatus.Ok)
         {
             return LibraryLinksOutcome.Refused(guard);
@@ -271,16 +272,6 @@ public sealed class FileLibraryService : IFileLibraryService
         => (filter.ConversationId != Guid.Empty || filter.SenderContactId != Guid.Empty)
             && (filter.RoomId != Guid.Empty || filter.SenderId != Guid.Empty
                 || (filter.ConversationId != Guid.Empty && filter.SenderContactId != Guid.Empty));
-
-    private static OpStatus Guard(RequestContext context)
-    {
-        if (context.OrganizationId.IsEmpty || context.MemberId.IsEmpty)
-        {
-            return OpStatus.Unauthorized;
-        }
-
-        return context.Permissions.HasPermission(Permissions.ComplianceFileRead) ? OpStatus.Ok : OpStatus.Forbidden;
-    }
 
     // One row for each sender of a tile batch, with the sender as target when it is a member; one row for a file opened or
     // downloaded.

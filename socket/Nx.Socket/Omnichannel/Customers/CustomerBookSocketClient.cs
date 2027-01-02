@@ -184,12 +184,7 @@ internal sealed class CustomerBookSocketClient : ICustomerBookSocketClient
 
     internal static CustomerBookOutcome CopyList(ListCustomerBookReply reply)
     {
-        CustomerBookRowWire[] wires = reply.Customers ?? [];
-        CustomerBookEntry[] rows = new CustomerBookEntry[wires.Length];
-        for (int i = 0; i < wires.Length; i++)
-        {
-            rows[i] = Copy(wires[i]);
-        }
+        CustomerBookEntry[] rows = reply.Customers is null ? [] : [.. reply.Customers.Select(Copy)];
 
         CustomerBookPageKey? next = reply.HasMore && rows.Length > 0 ? new CustomerBookPageKey(rows[^1].ContactId, reply.NextPosition, reply.NextName) : null;
         return new CustomerBookOutcome(reply.Status, rows, next, reply.Total, reply.TotalIsMore);

@@ -29,8 +29,9 @@ namespace Nx.Application.Retention;
 /// <param name="NotificationsDeleted">Push outbox rows removed.</param>
 /// <param name="CareFiguresDeleted">Customer-care wait and counter rows removed.</param>
 /// <param name="AnnouncementsDeleted">Ended announcements removed.</param>
-/// <param name="ConnectorCommandsDeleted">Connector command rows and poll act rows removed.</param>
+/// <param name="ConnectorCommandsDeleted">Connector command rows, poll act rows and waiting marker changes removed.</param>
 /// <param name="PushDevicesDeleted">Invalidated push registration rows removed.</param>
+/// <param name="FriendRequestPeopleForgotten">Friend calls whose provider user id was emptied.</param>
 /// <param name="StepsFailed">Steps that threw; when above zero the other counts cover only the work that was committed.</param>
 public readonly record struct RetentionPassResult(
     int MessagesTombstoned,
@@ -44,11 +45,12 @@ public readonly record struct RetentionPassResult(
     int AnnouncementsDeleted,
     int ConnectorCommandsDeleted,
     int PushDevicesDeleted,
+    int FriendRequestPeopleForgotten,
     int StepsFailed);
 
 /// <summary>
 /// Applies the retention policy: tombstones expired and cleared messages, queues unsent chat files, unheld customer media and unused profile pictures, deletes stored objects through a durable retry queue
-/// (the row is removed only after the object is confirmed gone, or, while another row still uses the object, without deleting it), and ages out sign-in, audit, push outbox, connector command and ended push registration records. Organizations under legal hold
+/// (the row is removed only after the object is confirmed gone, or, while another row still uses the object, without deleting it), and ages out sign-in, audit, push outbox, connector command, waiting marker change and ended push registration records, and forgets the person of old friend calls. Organizations under legal hold
 /// are skipped, and no queued object of a room under legal hold is deleted. Each step of an organization runs on its own, so a failing one does not stop the others.
 /// Logs carry only the organization id, step and exception type names, and counts.
 /// </summary>
@@ -128,6 +130,19 @@ public sealed class RetentionPurgeService
     internal static readonly TimeSpan PollActionRetention = TimeSpan.FromDays(90);
 
     /// <summary>
+    /// How long a waiting change of a conversation marker is kept. A running connector takes one over within seconds. One
+    /// that waited this long belongs to an account whose connector has not run since: it is removed, never sent to the
+    /// platform and not reverted, so the value stays here until the next read of the platform overwrites it.
+    /// </summary>
+    internal static readonly TimeSpan MarkerPushRetention = TimeSpan.FromDays(7);
+
+    /// <summary>
+    /// How long a friend call keeps the provider user id of its person. The limits look back a day
+    /// (<c>ChannelFriendRequestPolicy.Window</c>); withdrawing a sent request is the one call that reads an older id.
+    /// </summary>
+    internal static readonly TimeSpan FriendRequestPersonRetention = TimeSpan.FromDays(90);
+
+    /// <summary>
     /// How long a push registration is kept after it was invalidated. Nothing reads it, and a device that registers again needs no old
     /// row; the days only help to look into a phone that gets no notification, as long as sent notifications are kept.
     /// </summary>
@@ -174,6 +189,18 @@ public sealed class RetentionPurgeService
             static _ => PollActionRetention,
             static (store, organization, cutoff, _, ct) => store.PurgePollActionsAsync(organization, cutoff, RecordBatchSize, ct),
             static (counts, deleted) => counts.CommandsDeleted += deleted),
+
+        // A waiting marker change is a command to a connector in all but its table, and counts with them.
+        new(
+            RetentionStep.MarkerPushes,
+            static _ => MarkerPushRetention,
+            static (store, organization, cutoff, _, ct) => store.PurgeMarkerPushesAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, deleted) => counts.CommandsDeleted += deleted),
+        new(
+            RetentionStep.FriendRequestPeople,
+            static _ => FriendRequestPersonRetention,
+            static (store, organization, cutoff, _, ct) => store.ForgetFriendRequestPeopleAsync(organization, cutoff, RecordBatchSize, ct),
+            static (counts, changed) => counts.FriendPeopleForgotten += changed),
         new(
             RetentionStep.PushDevices,
             static _ => InvalidatedPushDeviceRetention,
@@ -364,6 +391,11 @@ public sealed class RetentionPurgeService
                 pass.AnnouncementsDeleted,
                 pass.ConnectorCommandsDeleted,
                 pass.PushDevicesDeleted);
+        }
+
+        if (pass.FriendRequestPeopleForgotten > 0)
+        {
+            _logger.RetentionFriendRequestPeopleForgotten(organizationId.Value, pass.FriendRequestPeopleForgotten);
         }
 
         if (pass.ObjectsDeferred > 0)
@@ -663,9 +695,10 @@ public sealed class RetentionPurgeService
         public int AnnouncementsDeleted;
         public int CommandsDeleted;
         public int DevicesDeleted;
+        public int FriendPeopleForgotten;
         public int StepsFailed;
 
         public RetentionPassResult ToResult()
-            => new(Tombstoned, Queued, ObjectsDeleted, ObjectsDeferred, AuditDeleted, SessionsDeleted, NotificationsDeleted, CareDeleted, AnnouncementsDeleted, CommandsDeleted, DevicesDeleted, StepsFailed);
+            => new(Tombstoned, Queued, ObjectsDeleted, ObjectsDeferred, AuditDeleted, SessionsDeleted, NotificationsDeleted, CareDeleted, AnnouncementsDeleted, CommandsDeleted, DevicesDeleted, FriendPeopleForgotten, StepsFailed);
     }
 }

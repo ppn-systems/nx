@@ -69,12 +69,20 @@ Decided on 2026-12-31. The admin portal lists, opens and deletes the files as wr
 - **Retention:** as long as the message. A legal hold keeps it.
 - **Erasure and export:** erasing the contact closes an open card, clears the mark and the request id, blanks the greeting with the other messages and removes the person's id from the friend-request ledger. A contact's export holds the state and times of the cards; the greeting is among the messages.
 - Logs, audit rows, push payloads and command results carry ids and codes only, never the person's id, name or greeting. An inbound event is keyed by the request's id or a random one.
+- **The friend-request ledger** (`omni_channel_friend_request`: who asked, on which account, about which platform user, the state and times) keeps its rows, and the retention purge empties the platform user's id from a row 90 days after it was made, once the request is no longer pending. A legal hold keeps it. A request that old can no longer be withdrawn from Nx, and a person who was never a customer is reached by nothing else until then.
 
 ## Connector commands
 
 - **Purpose:** a connector command asks a channel connector to act for an agent or an administrator, and carries the answer back. A find-by-phone or a friend request holds the phone digits or the greeting until it is carried out; a finished lookup then holds the display name found, who may never have written to the organization. A sign-in holds the QR image while it waits and then the linked account's display name; seen, recall and history loading hold provider thread and message ids.
 - **Who reads it:** the connector that carries it out, and the server while it answers the member who asked. The name of a lookup is shown to that agent only.
 - **Retention:** a command is deleted 24 hours after it expires, whatever its state, by the retention purge. A legal hold keeps it.
+
+## Other short-lived rows
+
+The retention purge removes these, and a legal hold keeps them:
+
+- A seen, pin or mute change still waiting for the platform (`omni_conversation_marker_push`: who asked, and the connected account's platform id), 7 days after it was made.
+- A queued notification (`notification_outbox`: ids only), 7 days after it was due; one left half sent, 7 days after a push worker claimed it.
 
 ## Push registrations
 
@@ -98,6 +106,16 @@ The filtered inbox (`ListInboxConversations`, `GetInboxCounts`) stores nothing n
 - `friend-requests.json`: requests sent and received. The other person appears by id only, and the greeting and where the request came from only on requests the member sent.
 - `conversation-labels.json`: the names, colour and order of the member's private conversation labels.
 - `reactions.json`: the member's reactions, by room and message id.
+- `contacts.json`: the other members the member has as contacts, by id, and since when.
+- `room-invitations.json`: invitations sent and received, with the room and the other member by id.
+- `devices.json`: the devices registered for notifications: platform, language and dates. The token is left out.
+- `organization-units.json`: the units the member is in, with the date.
+- `deal-pipeline-memberships.json`: the pipelines of deals the member is listed on.
+- `mentions.json` and `hidden-messages.json`: where the member was mentioned and which messages they hid, by room, message number and time, with no text.
+- `conversation-reads.json`: how far the member read each customer conversation.
+- `agent-availability.json` and `agent-places.json`: the member's availability and place in the distribution of each channel account.
+
+Names of other people are in none of them.
 
 Left out on purpose:
 
@@ -150,6 +168,12 @@ A member with `compliance.export` asks for it from the customer's details in the
 It holds the contact's fields (birthday, e-mail address and gender included) and channel identities, the direct conversations, their messages and attachment metadata, internal notes, tags, deals and follow-ups. Members appear as "agent", without name or id. A recalled message is marked and keeps the text the server still holds, as in the member export. Left out: group conversations and channel account secrets.
 
 A deal or a follow-up of a customer with no conversation, such as one added by hand, is exported like the others, with no channel and an empty conversation, and erasure scrubs its note and need with the rest.
+
+The export also holds the steps each deal went through, with their times (`deal-steps.json`), when other records were merged into this one (`merges.json`), and the earlier data-subject requests about the customer with their kind, state and times (`requests.json`). None of these names a member.
+
+## Erasure of a member's own state
+
+Erasing a member also deletes which messages they hid, how far they read customer conversations, their availability, and their places in the distribution of channel accounts, so that they take no part in it. Their room memberships stay; mute, notification level, pin and hidden go back to the defaults, and the read position and history floor stay. The acknowledgement of the privacy notice stays as the proof that the notice was given.
 
 ## Pipelines of deals
 

@@ -8,6 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel;
 using Nx.Abstractions.Persistence;
 using Nx.Abstractions.Persistence.Omnichannel;
+using Nx.Application.Access;
 using Nx.Contracts.Common;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Reports;
@@ -41,7 +42,7 @@ public sealed class CareReportService : ICareReportService
         Guid channelAccountId,
         CancellationToken ct = default)
     {
-        OpStatus gate = await OmnichannelAccess.RequirePermissionAsync(_members, context, Permissions.OmnichannelReportRead, ct).ConfigureAwait(false);
+        OpStatus gate = await CallerAccess.RequireActivePermissionAsync(_members, context, Permissions.OmnichannelReportRead, ct).ConfigureAwait(false);
         if (gate != OpStatus.Ok)
         {
             return new CareReportResult(gate, null);

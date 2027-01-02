@@ -172,6 +172,91 @@ internal static partial class DataSubjectSql
         ORDER BY created_at, message_id;
         """;
 
+    // Names of the other members are not read: their ids are enough.
+    internal const string ListExportFriendships = """
+        SELECT CASE WHEN member_low_id = $2 THEN member_high_id ELSE member_low_id END, created_at
+        FROM friendship
+        WHERE organization_id = $1 AND (member_low_id = $2 OR member_high_id = $2)
+        ORDER BY created_at, member_low_id, member_high_id;
+        """;
+
+    internal const string ListExportRoomInvitations = """
+        SELECT id, room_id, CASE WHEN inviter_id = $2 THEN invitee_id ELSE inviter_id END, inviter_id = $2,
+               status, created_at, updated_at
+        FROM room_invitation
+        WHERE organization_id = $1 AND (inviter_id = $2 OR invitee_id = $2)
+        ORDER BY created_at, id;
+        """;
+
+    // The token and the application id are secrets of the device and are not read.
+    internal const string ListExportDevices = """
+        SELECT platform, locale, created_at, updated_at, invalidated_at
+        FROM push_device
+        WHERE organization_id = $1 AND member_id = $2
+        ORDER BY created_at, id;
+        """;
+
+    internal const string ListExportOrganizationUnits = """
+        SELECT u.id, u.name, um.assigned_at
+        FROM organization_unit_member um
+        JOIN organization_unit u ON u.organization_id = um.organization_id AND u.id = um.unit_id
+        WHERE um.organization_id = $1 AND u.organization_id = $1 AND um.member_id = $2
+        ORDER BY um.assigned_at, u.id;
+        """;
+
+    internal const string ListExportPipelineMemberships = """
+        SELECT p.id, p.name, p.archived
+        FROM omni_deal_pipeline_member pm
+        JOIN omni_deal_pipeline p ON p.organization_id = pm.organization_id AND p.id = pm.pipeline_id
+        WHERE pm.organization_id = $1 AND p.organization_id = $1 AND pm.member_id = $2
+        ORDER BY p.created_at, p.id;
+        """;
+
+    // $3/$4/$5 keyset position.
+    internal const string ListExportMentions = """
+        SELECT room_id, seq, created_at
+        FROM message_mention
+        WHERE organization_id = $1 AND member_id = $2
+          AND (created_at, room_id, seq) > ($3::timestamptz, $4::uuid, $5::bigint)
+        ORDER BY created_at, room_id, seq
+        LIMIT $6;
+        """;
+
+    internal const string ListExportHiddenMessages = """
+        SELECT h.message_id, h.room_id, m.seq, h.hidden_at
+        FROM message_hidden h
+        JOIN message m ON m.organization_id = h.organization_id AND m.id = h.message_id
+        WHERE h.organization_id = $1 AND m.organization_id = $1 AND h.member_id = $2 AND h.message_id > $3::uuid
+        ORDER BY h.message_id
+        LIMIT $4;
+        """;
+
+    internal const string ListExportConversationReads = """
+        SELECT conversation_id, last_read_seq, updated_at
+        FROM omni_conversation_read
+        WHERE organization_id = $1 AND member_id = $2 AND conversation_id > $3::uuid
+        ORDER BY conversation_id
+        LIMIT $4;
+        """;
+
+    // Who set it may be another member and is not read.
+    internal const string ListExportAgentAvailability = """
+        SELECT availability, updated_at
+        FROM omni_agent_status
+        WHERE organization_id = $1 AND member_id = $2;
+        """;
+
+    internal const string ListExportAgentPlaces = """
+        SELECT COALESCE(a.channel_account_id, c.channel_account_id), a.weight, a.sort_order, a.last_assigned_at, c.position, c.remaining
+        FROM (SELECT channel_account_id, weight, sort_order, last_assigned_at
+              FROM omni_routing_agent
+              WHERE organization_id = $1 AND member_id = $2) a
+        FULL JOIN (SELECT channel_account_id, position, remaining
+                   FROM omni_routing_cycle
+                   WHERE organization_id = $1 AND member_id = $2) c ON c.channel_account_id = a.channel_account_id
+        ORDER BY 1;
+        """;
+
     internal const string ListExportSessions = """
         SELECT id, device_name, created_at, last_seen_at, revoked_at, revoke_reason
         FROM device_session

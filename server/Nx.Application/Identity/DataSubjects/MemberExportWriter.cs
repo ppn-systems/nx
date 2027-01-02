@@ -18,7 +18,7 @@ namespace Nx.Application.Identity.DataSubjects;
 
 /// <summary>
 /// Writes <c>member-export-&lt;requestId&gt;.zip</c>: JSON files (manifest, profile, memberships, messages, attachment metadata,
-/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts, poll votes, created polls, board items, friend requests, poll actions, conversation labels, reactions). Never writes the password hash, token hashes or file bytes.
+/// audit events, privacy acknowledgements, sessions, personal quick replies, answered customer waits, reply counts, poll votes, created polls, board items, friend requests, poll actions, conversation labels, reactions, contacts, room invitations, devices, organization units, pipeline memberships, mentions, hidden messages, read positions in customer conversations, agent availability and places). Never writes the password hash, token hashes, push tokens or file bytes.
 /// </summary>
 internal sealed class MemberExportWriter
 {
@@ -206,6 +206,92 @@ internal sealed class MemberExportWriter
                 "reactions",
                 await _reader.ListExportReactionsAsync(organization, member, ct).ConfigureAwait(false),
                 WriteReaction,
+                null,
+                ct).ConfigureAwait(false);
+
+            await archive.WriteListAsync(
+                "contacts.json",
+                "contacts",
+                await _reader.ListExportFriendshipsAsync(organization, member, ct).ConfigureAwait(false),
+                WriteFriendship,
+                null,
+                ct).ConfigureAwait(false);
+
+            await archive.WriteListAsync(
+                "room-invitations.json",
+                "roomInvitations",
+                await _reader.ListExportRoomInvitationsAsync(organization, member, ct).ConfigureAwait(false),
+                WriteRoomInvitation,
+                null,
+                ct).ConfigureAwait(false);
+
+            await archive.WriteListAsync(
+                "devices.json",
+                "devices",
+                await _reader.ListExportDevicesAsync(organization, member, ct).ConfigureAwait(false),
+                WriteDevice,
+                null,
+                ct).ConfigureAwait(false);
+
+            await archive.WriteListAsync(
+                "organization-units.json",
+                "organizationUnits",
+                await _reader.ListExportOrganizationUnitsAsync(organization, member, ct).ConfigureAwait(false),
+                WriteOrganizationUnit,
+                null,
+                ct).ConfigureAwait(false);
+
+            await archive.WriteListAsync(
+                "deal-pipeline-memberships.json",
+                "dealPipelineMemberships",
+                await _reader.ListExportPipelineMembershipsAsync(organization, member, ct).ConfigureAwait(false),
+                WritePipelineMembership,
+                null,
+                ct).ConfigureAwait(false);
+
+            await archive.WritePagedAsync(
+                "mentions.json",
+                "mentions",
+                (CreatedAt: DateTimeOffset.MinValue, Room: Guid.Empty, Seq: 0L),
+                after => _reader.ListExportMentionsAsync(organization, member, after.CreatedAt, after.Room, after.Seq, ReadBatch, ct),
+                static m => (m.CreatedAt, m.RoomId, m.Seq),
+                include: null,
+                WriteMention,
+                ct).ConfigureAwait(false);
+
+            await archive.WritePagedAsync(
+                "hidden-messages.json",
+                "hiddenMessages",
+                Guid.Empty,
+                after => _reader.ListExportHiddenMessagesAsync(organization, member, after, ReadBatch, ct),
+                static h => h.MessageId,
+                include: null,
+                WriteHiddenMessage,
+                ct).ConfigureAwait(false);
+
+            await archive.WritePagedAsync(
+                "conversation-reads.json",
+                "conversationReads",
+                Guid.Empty,
+                after => _reader.ListExportConversationReadsAsync(organization, member, after, ReadBatch, ct),
+                static c => c.ConversationId,
+                include: null,
+                WriteConversationRead,
+                ct).ConfigureAwait(false);
+
+            await archive.WriteListAsync(
+                "agent-availability.json",
+                "agentAvailability",
+                await _reader.ListExportAgentAvailabilityAsync(organization, member, ct).ConfigureAwait(false),
+                WriteAgentAvailability,
+                null,
+                ct).ConfigureAwait(false);
+
+            await archive.WriteListAsync(
+                "agent-places.json",
+                "agentPlaces",
+                await _reader.ListExportAgentPlacesAsync(organization, member, ct).ConfigureAwait(false),
+                WriteAgentPlace,
                 null,
                 ct).ConfigureAwait(false);
 
@@ -403,6 +489,115 @@ internal sealed class MemberExportWriter
         w.WriteString("emoji", r.Emoji);
         w.WriteString("reactedAt", Iso(r.CreatedAt));
         w.WriteEndObject();
+    }
+
+    private static void WriteFriendship(Utf8JsonWriter w, DataSubjectExportFriendship r)
+    {
+        w.WriteStartObject();
+        w.WriteString("otherMemberId", r.OtherMemberId);
+        w.WriteString("since", Iso(r.Since));
+        w.WriteEndObject();
+    }
+
+    private static void WriteRoomInvitation(Utf8JsonWriter w, DataSubjectExportRoomInvitation r)
+    {
+        w.WriteStartObject();
+        w.WriteString("invitationId", r.InvitationId);
+        w.WriteString("roomId", r.RoomId);
+        w.WriteString("otherMemberId", r.OtherMemberId);
+        w.WriteString("direction", r.Sent ? "sent" : "received");
+        w.WriteNumber("status", r.Status);
+        w.WriteString("createdAt", Iso(r.CreatedAt));
+        w.WriteString("updatedAt", Iso(r.UpdatedAt));
+        w.WriteEndObject();
+    }
+
+    private static void WriteDevice(Utf8JsonWriter w, DataSubjectExportDevice r)
+    {
+        w.WriteStartObject();
+        w.WriteNumber("platform", r.Platform);
+        w.WriteString("language", r.Locale);
+        w.WriteString("registeredAt", Iso(r.CreatedAt));
+        w.WriteString("updatedAt", Iso(r.UpdatedAt));
+        WriteNullableDate(w, "endedAt", r.InvalidatedAt);
+        w.WriteEndObject();
+    }
+
+    private static void WriteOrganizationUnit(Utf8JsonWriter w, DataSubjectExportOrganizationUnit r)
+    {
+        w.WriteStartObject();
+        w.WriteString("unitId", r.UnitId);
+        w.WriteString("name", r.Name);
+        w.WriteString("assignedAt", Iso(r.AssignedAt));
+        w.WriteEndObject();
+    }
+
+    private static void WritePipelineMembership(Utf8JsonWriter w, DataSubjectExportPipelineMembership r)
+    {
+        w.WriteStartObject();
+        w.WriteString("pipelineId", r.PipelineId);
+        w.WriteString("name", r.Name);
+        w.WriteBoolean("archived", r.Archived);
+        w.WriteEndObject();
+    }
+
+    private static void WriteMention(Utf8JsonWriter w, DataSubjectExportMention r)
+    {
+        w.WriteStartObject();
+        w.WriteString("roomId", r.RoomId);
+        w.WriteNumber("roomSeq", r.Seq);
+        w.WriteString("createdAt", Iso(r.CreatedAt));
+        w.WriteEndObject();
+    }
+
+    private static void WriteHiddenMessage(Utf8JsonWriter w, DataSubjectExportHiddenMessage r)
+    {
+        w.WriteStartObject();
+        w.WriteString("roomId", r.RoomId);
+        w.WriteNumber("roomSeq", r.Seq);
+        w.WriteString("hiddenAt", Iso(r.HiddenAt));
+        w.WriteEndObject();
+    }
+
+    private static void WriteConversationRead(Utf8JsonWriter w, DataSubjectExportConversationRead r)
+    {
+        w.WriteStartObject();
+        w.WriteString("conversationId", r.ConversationId);
+        w.WriteNumber("lastReadSeq", r.LastReadSeq);
+        w.WriteString("updatedAt", Iso(r.UpdatedAt));
+        w.WriteEndObject();
+    }
+
+    private static void WriteAgentAvailability(Utf8JsonWriter w, DataSubjectExportAgentAvailability r)
+    {
+        w.WriteStartObject();
+        w.WriteNumber("availability", r.Availability);
+        w.WriteString("updatedAt", Iso(r.UpdatedAt));
+        w.WriteEndObject();
+    }
+
+    private static void WriteAgentPlace(Utf8JsonWriter w, DataSubjectExportAgentPlace r)
+    {
+        w.WriteStartObject();
+        w.WriteString("channelAccountId", r.ChannelAccountId);
+        WriteNullableNumber(w, "weight", r.Weight);
+        WriteNullableNumber(w, "sortOrder", r.SortOrder);
+        WriteNullableDate(w, "lastAssignedAt", r.LastAssignedAt);
+        WriteNullableNumber(w, "cyclePosition", r.CyclePosition);
+        WriteNullableNumber(w, "cycleRemaining", r.CycleRemaining);
+        w.WriteEndObject();
+    }
+
+    private static void WriteNullableNumber(Utf8JsonWriter w, string name, int? value)
+    {
+        if (value is { } number)
+        {
+            w.WriteNumber(name, number);
+        }
+        else
+        {
+            w.WriteNull(name);
+        }
     }
 
     private static void WriteStrings(Utf8JsonWriter w, string name, IReadOnlyList<string> values)
