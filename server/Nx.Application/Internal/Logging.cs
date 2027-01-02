@@ -93,8 +93,8 @@ internal static partial class Logging
     [LoggerMessage(
         EventId = 2203,
         Level = LogLevel.Error,
-        Message = "Storage pending sweep failed (scope {Scope}).")]
-    public static partial void StoragePendingSweepFailed(this ILogger logger, Exception exception, string scope);
+        Message = "Storage pending sweep failed (scope {Scope}). Error={Error}.")]
+    public static partial void StoragePendingSweepFailed(this ILogger logger, string scope, string error);
 
     [LoggerMessage(
         EventId = 2244,
