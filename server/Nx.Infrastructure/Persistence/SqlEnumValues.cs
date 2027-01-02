@@ -97,6 +97,9 @@ internal static class SqlEnumValues
     public const string ContactPhoneSourceAgent = "2";
 
     public const string ChannelAccountStateActive = "2";
+    public const string ChannelAccountStateDegraded = "3";
+    public const string ChannelAccountStateNeedsRelogin = "4";
+    public const string ChannelAccountStateDisabled = "5";
 
     public const string ConversationStateOpen = "1";
     public const string ConversationStateResolved = "3";

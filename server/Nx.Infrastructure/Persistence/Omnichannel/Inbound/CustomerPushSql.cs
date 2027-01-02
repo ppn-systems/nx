@@ -21,7 +21,7 @@ internal static class CustomerPushSql
         JOIN member AS m ON m.organization_id = $1 AND m.id = ANY(c.assignee_member_ids)
         WHERE c.organization_id = $1 AND c.id = $2 AND c.kind = {ChannelConversationKindDirect}
           AND m.status = {MemberStatusActive} AND m.erased_at IS NULL
-          AND EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id)
+          AND {PushDeviceSqlColumns.ActiveDeviceOfMember} m.id)
           AND NOT EXISTS (
                 SELECT 1
                 FROM omni_conversation_marker AS k
@@ -41,7 +41,7 @@ internal static class CustomerPushSql
         JOIN member AS m ON m.organization_id = $1 AND m.id = ANY($3::uuid[])
         WHERE c.organization_id = $1 AND c.id = $2 AND c.kind = {ChannelConversationKindDirect}
           AND m.status = {MemberStatusActive} AND m.erased_at IS NULL
-          AND EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} m.id);
+          AND {PushDeviceSqlColumns.ActiveDeviceOfMember} m.id);
         """;
 
     // $2 contact, $3 now, $4 row id, $5 member, $6 reason. About a customer without a conversation.

@@ -65,7 +65,7 @@ internal sealed record HostServices
     public IQuickReplyService? OmnichannelQuickReplies { get; init; }
 
     /// <summary>Gets the omnichannel contact service.</summary>
-    public IContactService? OmnichannelInbox { get; init; }
+    public IContactService? OmnichannelContacts { get; init; }
 
     /// <summary>Gets the follow-up service.</summary>
     public IFollowUpService? OmnichannelFollowUps { get; init; }

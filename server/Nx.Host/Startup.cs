@@ -159,7 +159,7 @@ internal static class Startup
             OmnichannelTags = omniTagService,
             OmnichannelDeals = omniDealService,
             OmnichannelQuickReplies = omniQuickReplyService,
-            OmnichannelInbox = contactService,
+            OmnichannelContacts = contactService,
             OmnichannelFollowUps = omniFollowUpService,
             OmnichannelFriendRequests = omniFriendRequestService,
             OmnichannelFriendInvites = omniFriendInviteFactory?.Invoke(),

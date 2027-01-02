@@ -709,7 +709,7 @@ public sealed class OmnichannelHandlersWebSocketTests : IAsyncLifetime
             Conversations = x,
             Messages = x,
             OutboundMessages = x,
-            MessageActions = x,
+            ReactionJobs = x,
             Media = x,
             Proxies = x,
             Markers = _markers = new InMemoryConversationMarkerStore(x, x),

@@ -73,6 +73,6 @@ internal static class RoomMessageAppendSql
         INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, attempts, due_at)
         SELECT $1, u.id, u.member_id, $2, $3, u.reason, 0, $4
         FROM unnest($6::uuid[], $7::uuid[], $8::smallint[]) AS u(id, member_id, reason)
-        WHERE EXISTS ({PushDeviceSqlFragments.ActiveDeviceOfMember} u.member_id OFFSET 0);
+        WHERE {PushDeviceSqlColumns.ActiveDeviceOfMember} u.member_id OFFSET 0);
         """;
 }

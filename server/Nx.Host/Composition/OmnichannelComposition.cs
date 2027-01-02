@@ -58,7 +58,7 @@ internal static class OmnichannelComposition
             Conversations = new PostgresConversationStore(dataSource),
             Messages = new PostgresChannelMessageStore(dataSource),
             OutboundMessages = new PostgresOutboundMessageStore(dataSource),
-            MessageActions = new PostgresReactionJobStore(dataSource),
+            ReactionJobs = new PostgresReactionJobStore(dataSource),
             Media = new PostgresMediaObjectStore(dataSource),
             Markers = new PostgresConversationMarkerStore(dataSource),
             GroupParticipants = new PostgresGroupParticipantStore(dataSource),
@@ -233,7 +233,7 @@ internal static class OmnichannelComposition
         ChannelMessageActionService actions = new(
             stores.Conversations,
             stores.Messages,
-            stores.MessageActions,
+            stores.ReactionJobs,
             stores.Accounts,
             stores.Commands,
             guard,
@@ -360,7 +360,7 @@ internal static class OmnichannelComposition
     }
 
     /// <summary>Creates the contact service.</summary>
-    internal static ContactService CreateInboxService(
+    internal static ContactService CreateContactService(
         IInboxStore inbox,
         IMemberDirectoryReader members,
         IContactRealtimeNotifier realtime,

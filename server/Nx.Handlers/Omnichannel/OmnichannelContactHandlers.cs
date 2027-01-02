@@ -23,7 +23,7 @@ namespace Nx.Handlers.Omnichannel;
 /// service enforces <c>omnichannel.conversation.read</c> and replies with the typed packet carrying <c>Forbidden</c>.
 /// Search text and phone numbers are never logged.
 /// </summary>
-[PacketHandler("Nx.OmnichannelInbox")]
+[PacketHandler("Nx.OmnichannelContacts")]
 public sealed class OmnichannelContactHandlers
 {
     private readonly IContactService _service;
