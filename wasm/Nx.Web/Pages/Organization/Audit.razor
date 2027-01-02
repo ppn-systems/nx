@@ -120,13 +120,13 @@
                             <td class="audit-group cell-fix">
                                 @if (row.Category != AuditCategory.None)
                                 {
-                                    <span class="@MarkClass(row.Category)">@L[MarkKey(row.Category)]</span>
+                                    @GroupMark(row.Category)
                                 }
                             </td>
                             <td class="actions">
                                 @if (row.Detail.Length > 0)
                                 {
-                                    <button type="button" class="btn btn--link btn--sm btn--icon act-detail" aria-haspopup="dialog" aria-label="@L["Audit_Details"]" title="@L["Audit_Details"]" @onclick="() => _open = row"><span class="audit-open" aria-hidden="true"></span></button>
+                                    <button type="button" class="btn btn--link btn--sm btn--icon act-detail" aria-label="@L["Audit_Details"]" title="@L["Audit_Details"]" @onclick="() => _open = row"><span class="audit-open" aria-hidden="true"></span></button>
                                 }
                             </td>
                         </tr>
@@ -165,7 +165,7 @@
                         <div><dt>@L["Audit_When"]</dt><dd>@Moment(entry.Entry.CreatedAtUnixMs)</dd></div>
                         @if (entry.Category != AuditCategory.None)
                         {
-                            <div><dt>@L["Audit_Group"]</dt><dd><span class="@MarkClass(entry.Category)">@L[MarkKey(entry.Category)]</span></dd></div>
+                            <div><dt>@L["Audit_Group"]</dt><dd>@GroupMark(entry.Category)</dd></div>
                         }
                         @foreach (AuditDetailItem item in entry.Detail)
                         {
@@ -427,7 +427,9 @@
     };
 
     // Only what asks for a second look is coloured, and amber: a changed password is no fault.
-    private static string MarkClass(AuditCategory category) => category == AuditCategory.Security ? "badge badge--warning" : "audit-mark";
+    private RenderFragment GroupMark(AuditCategory category) => category == AuditCategory.Security
+        ? @<span class="badge badge--warning">@L[MarkKey(category)]</span>
+        : @<span class="audit-mark">@L[MarkKey(category)]</span>;
 
     private static string Moment(long unixMs)
         => TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(unixMs), TimeZoneInfo.Local).ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture);

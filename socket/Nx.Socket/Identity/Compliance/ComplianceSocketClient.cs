@@ -44,19 +44,6 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
             p => p.Version = version,
             ct);
 
-    /// <summary>Reads one page of the organization audit log, newest first.</summary>
-    public Task<(OpStatus Status, IReadOnlyList<AuditEntrySnapshot> Entries, bool HasMore)> ListAuditLogAsync(
-        AuditLogFilter filter,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(filter);
-        return _channel.RequestPooledAsync<ListAuditLog, ListAuditLogReply, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)>(
-            packet => PopulateListAuditLog(packet, filter),
-            static reply => (reply.Status, CopyAuditEntries(reply.Entries), reply.HasMore),
-            ct,
-            RequestRetryMode.Idempotent);
-    }
-
     /// <summary>Reads one page of the organization audit log with its total.</summary>
     public Task<AuditLogPage> ReadAuditLogAsync(AuditLogFilter filter, CancellationToken ct = default)
     {
@@ -165,7 +152,7 @@ internal sealed class ComplianceSocketClient : IComplianceSocketClient
     internal static void PopulateListAuditLog(ListAuditLog packet, AuditLogFilter filter)
     {
         packet.ActorMemberId = filter.ActorMemberId;
-        packet.Actions = filter.Actions.Count > 0 ? [.. filter.Actions] : filter.Action == AuditAction.None ? [] : [filter.Action];
+        packet.Actions = [.. filter.Actions];
         packet.TargetMemberId = filter.TargetMemberId;
         packet.FromUnixMs = filter.FromUnixMs;
         packet.ToUnixMs = filter.ToUnixMs;
