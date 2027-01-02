@@ -171,18 +171,12 @@ internal static class DeadMemberAllowList
         ["OmnichannelAssignmentViewModel.NamesResolved"] = "Tests wait for or watch the names of the assignees to arrive through it.",
         ["RoomStateCache.Time"] = "The workspace sets the clock; the getter pairs with KeptMessages.Time.",
         ["ServerOptions.ConfiguredHostKey"] = "The configured server; the options tests read it.",
-        ["MembersScreen.Check"] = "The page writes it from the address; the screen filters on its own field.",
         ["AdministeredRoomMembersOutcome.Total"] = "Read by the numbered list of rooms in the portal (prompt 833, page R8).",
         ["AdministeredRoomsOutcome.Total"] = "Read by the numbered list of rooms in the portal (prompt 833, page R8).",
         ["AuditLogPage.Entries"] = "Read by the audit log page of the portal (prompt 833, page R9).",
         ["AuditLogPage.HasMore"] = "Read by the audit log page of the portal (prompt 833, page R9).",
         ["AuditLogPage.Status"] = "Read by the audit log page of the portal (prompt 833, page R9).",
         ["Nx.Socket.Identity.Compliance.AuditLogPage.Total"] = "Read by the audit log page of the portal (prompt 833, page R9).",
-        ["PagedTotal.IsMore"] = "Read by the numbered lists of people (R3), customers (R6), rooms (R8) and the audit log (R9) of the portal (prompt 833).",
-        ["PagedTotal.Total"] = "Read by the numbered lists of people (R3), customers (R6), rooms (R8) and the audit log (R9) of the portal (prompt 833).",
-        ["Nx.Socket.Identity.StaffRecords.PeoplePage.Departments"] = "Read by the numbered list of people in the portal (prompt 833, page R3).",
-        ["Nx.Socket.Identity.StaffRecords.PeoplePage.Total"] = "Read by the numbered list of people in the portal (prompt 833, page R3).",
-        ["PersonRow.StartDate"] = "Read by the numbered list of people in the portal (prompt 833, page R3).",
     };
 
     public static readonly Dictionary<string, string> EnumMembers = new(StringComparer.Ordinal)

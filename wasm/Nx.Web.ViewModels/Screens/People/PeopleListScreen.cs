@@ -70,9 +70,6 @@ public sealed class PeopleListScreen
     /// <summary>Gets the localization key of why the last request got no usable answer, or null.</summary>
     public string? ErrorKey { get; private set; }
 
-    /// <summary>Gets today as the server counts it.</summary>
-    public int Today => StaffDates.Today(_time);
-
     /// <summary>Applies <paramref name="filter"/> and reads the first page, unless it is shown already.</summary>
     public Task ShowAsync(StaffListFilter filter, CancellationToken ct = default)
     {
@@ -270,7 +267,7 @@ public sealed class PeoplePagesScreen
     private readonly LoadSequence _loads = new();
     private readonly PageState _page = new(ByName, false, ByName, ByDepartment, ByStart, BySignIn);
     private List<PersonRow> _rows = [];
-    private Question? _asked;
+    private (StaffListFilter, string, string, int, int, string, bool)? _asked;
     private int _typed;
 
     /// <summary>Initializes the screen.</summary>
@@ -489,7 +486,7 @@ public sealed class PeoplePagesScreen
             {
                 while (true)
                 {
-                    Question question = this.Present();
+                    (StaffListFilter Filter, string Search, string Department, int Page, int Size, string Order, bool Descending) question = this.Present();
                     _asked = question;
                     this.Changed?.Invoke();
                     (OpStatus status, PeoplePage? page) = await client
@@ -536,7 +533,7 @@ public sealed class PeoplePagesScreen
             return null;
         }
 
-        Question question = this.Present();
+        (StaffListFilter Filter, string Search, string Department, int Page, int Size, string Order, bool Descending) question = this.Present();
         List<PersonRow> rows = [];
         PeopleCursor? after = null;
         for (int read = 0; read < MaxChosenAtOnce / CursorStep; read++)
@@ -594,8 +591,9 @@ public sealed class PeoplePagesScreen
         this.IsLoading = false;
     }
 
-    private Question Present()
-        => new(this.Filter, this.Search.Trim(), this.Department, _page.Page, _page.Size, this.Order, this.Descending);
+    // Everything that makes the question, to tell whether the answer is still the one asked for.
+    private (StaffListFilter Filter, string Search, string Department, int Page, int Size, string Order, bool Descending) Present()
+        => (this.Filter, this.Search.Trim(), this.Department, _page.Page, _page.Size, this.Order, this.Descending);
 
     // A choice the caller may not use counts as "all" and is not sent: the server would refuse the whole list.
     private PeopleQuery Query()
@@ -622,6 +620,4 @@ public sealed class PeoplePagesScreen
             RoleId = AdminRights.CanListAccounts(_can) && _can(AdminPermissions.RoleRead) ? filter.RoleId : Guid.Empty,
         };
     }
-
-    private sealed record Question(StaffListFilter Filter, string Search, string Department, int Page, int Size, string Order, bool Descending);
 }

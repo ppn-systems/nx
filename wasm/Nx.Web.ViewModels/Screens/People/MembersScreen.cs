@@ -138,9 +138,6 @@ public sealed class MembersScreen
     /// <summary>Gets a value indicating whether the rows carry status, roles and devices, and so the actions on them.</summary>
     public bool IsAdminList { get; private set; }
 
-    /// <summary>Gets a value indicating whether the list is loading.</summary>
-    public bool IsLoading { get; private set; }
-
     /// <summary>Gets a value indicating whether a member list has arrived; before that, an absent member means nothing.</summary>
     public bool HasLoaded { get; private set; }
 
@@ -217,7 +214,7 @@ public sealed class MembersScreen
         }
 
         await _loads.RunAsync(
-            v => this.IsLoading = v,
+            static _ => { },
             k => this.ListErrorKey = k,
             async ticket =>
             {
@@ -339,7 +336,7 @@ public sealed class MembersScreen
     // The roles, the caller's own, the count of owners, and the rows shown read again.
     private Task RefreshAsync(IRoleSocketClient roleClient, CancellationToken ct)
         => _loads.RunAsync(
-            v => this.IsLoading = v,
+            static _ => { },
             k => this.ListErrorKey = k,
             async ticket =>
             {

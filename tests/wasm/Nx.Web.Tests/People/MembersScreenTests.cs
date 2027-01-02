@@ -77,7 +77,6 @@ public sealed class MembersScreenTests
 
         Assert.False(screen.IsAdminList);
         _ = Assert.Single(screen.Visible);
-        Assert.False(screen.IsLoading);
     }
 
     [Fact]
@@ -96,7 +95,6 @@ public sealed class MembersScreenTests
         await older.ConfigureAwait(true);
 
         Assert.Equal(["New"], screen.Visible.Select(static m => m.DisplayName));
-        Assert.False(screen.IsLoading);
     }
 
     private static AdminMemberSnapshot Admin(string name)
