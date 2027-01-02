@@ -151,7 +151,7 @@ public sealed partial class FakeWorkspaceSession
 
             if (dirEntry is not null)
             {
-                list.Add(dirEntry with { Role = RoomMemberRole.Member, RoleLabel = "Thành viên" });
+                list.Add(dirEntry with { Role = RoomMemberRole.Member });
                 addedCount++;
             }
         }

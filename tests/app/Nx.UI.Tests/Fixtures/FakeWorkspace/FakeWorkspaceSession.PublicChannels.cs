@@ -87,7 +87,6 @@ public sealed partial class FakeWorkspaceSession
                 MemberId = _meId,
                 DisplayName = this.Account.DisplayName,
                 Role = RoomMemberRole.Member,
-                RoleLabel = "Thành viên",
                 AvatarColorIndex = 0,
             },
         ];

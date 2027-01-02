@@ -70,7 +70,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         _pickImage = pickImage;
         _insertRoom = insertRoom;
         _openCreatedRoom = openCreatedRoom;
-        _members = new MemberCandidates(this.UpdateSelectedCount);
+        _members = new MemberCandidates(localization, this.UpdateSelectedCount);
         this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
     }
 

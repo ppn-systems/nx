@@ -27,7 +27,7 @@ internal static class DirectoryStub
                 FoldedQuery folded = FoldedQuery.Create(call.Arg<string>());
                 return Task.FromResult(new MemberSearchPage(
                     OpStatus.Ok,
-                    [.. directory.Where(m => m.MemberId != self && (folded.Matches(m.DisplayName) || folded.Matches(m.RoleLabel)))],
+                    [.. directory.Where(m => m.MemberId != self && (folded.Matches(m.DisplayName) || folded.Matches(m.Email)))],
                     null));
             });
         _ = session.ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())

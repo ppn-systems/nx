@@ -105,7 +105,7 @@ public sealed class WorkspaceDrawerAndToolsWiringTests
     {
         Guid colleague = Guid.Parse("01930000-0000-7000-8000-00000000e701");
         PostingRestrictionScene scene = await PostingRestrictionScene.CreateAsync().ConfigureAwait(true);
-        DirectoryStub.Answers(scene.Session, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Tùng", RoleLabel = "Agent" }]);
+        DirectoryStub.Answers(scene.Session, [new ConversationMemberItem { MemberId = colleague, DisplayName = "Tùng" }]);
         WorkspaceViewModel vm = scene.Vm;
         await using (vm.ConfigureAwait(true))
         {
