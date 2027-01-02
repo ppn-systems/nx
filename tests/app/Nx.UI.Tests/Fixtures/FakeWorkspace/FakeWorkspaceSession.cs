@@ -252,13 +252,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     }
 
     /// <inheritdoc />
-    public Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [.. _quickReplies]));
-    }
-
-    /// <inheritdoc />
     public Task<ChatMessageItem> SendMessageAsync(
         Guid roomId,
         Guid clientMessageId,

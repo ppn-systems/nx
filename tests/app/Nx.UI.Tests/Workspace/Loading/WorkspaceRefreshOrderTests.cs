@@ -55,7 +55,7 @@ public sealed class WorkspaceRefreshOrderTests
     {
         IWorkspaceSession session = Session(cached: true);
         TaskCompletionSource<LoadQuickRepliesResult> replies = new();
-        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(replies.Task);
+        _ = session.QuickReplies.LoadQuickRepliesAsync(Arg.Any<CancellationToken>()).Returns(replies.Task);
         WorkspaceViewModel vm = New(session);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 

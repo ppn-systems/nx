@@ -624,7 +624,7 @@ public sealed class RoomFirstLoadPushTests
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
         _ = session.LoadMembersAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationMemberItem>>([]));
-        _ = session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
+        _ = session.QuickReplies.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [])));
         _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));

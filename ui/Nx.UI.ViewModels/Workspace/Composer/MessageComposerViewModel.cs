@@ -129,7 +129,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             time,
             this.BindPollSend);
         this.QuickReplyLibrary = new QuickReplyLibraryViewModel(
-            _session,
+            _session.QuickReplies,
             () => _cache.QuickReplies,
             this.ApplyUpdatedQuickReplies,
             this.InsertQuickReply,

@@ -47,7 +47,7 @@ public sealed class QuickReplyLibraryViewModelTests
         public Harness()
         {
             this.Vm = new QuickReplyLibraryViewModel(
-                this.Session,
+                this.Session.QuickReplies,
                 () => this.Cache,
                 list =>
                 {
@@ -172,7 +172,7 @@ public sealed class QuickReplyLibraryViewModelTests
         h.Fill(" Gia ", "  Giá  ", " Bảng giá ");
         IReadOnlyList<QuickReplyTemplate> server = [s_personal, s_organization];
         _ = h.Session
-            .UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, " Gia ", "  Giá  ", " Bảng giá ", Arg.Any<System.Threading.CancellationToken>())
+            .QuickReplies.UpsertQuickReplyAsync(Guid.Empty, QuickReplyScope.Personal, " Gia ", "  Giá  ", " Bảng giá ", Arg.Any<System.Threading.CancellationToken>())
             .Returns((OpStatus.Ok, server));
 
         await h.Vm.SaveQuickReplyCommand.ExecuteAsync(null);
@@ -198,7 +198,7 @@ public sealed class QuickReplyLibraryViewModelTests
         h.Vm.OpenNewQuickReplyEditorCommand.Execute(null);
         h.Fill("/x", "X", "body");
         _ = h.Session
-            .UpsertQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
+            .QuickReplies.UpsertQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<System.Threading.CancellationToken>())
             .Returns((OpStatus.Conflict, (IReadOnlyList<QuickReplyTemplate>)snapshot));
 
         await h.Vm.SaveQuickReplyCommand.ExecuteAsync(null);
@@ -228,7 +228,7 @@ public sealed class QuickReplyLibraryViewModelTests
         h.Seed(s_personal, s_organization);
         h.Applied.Clear();
         IReadOnlyList<QuickReplyTemplate> server = [s_organization];
-        _ = h.Session.DeleteQuickReplyAsync(s_personal.Id, Arg.Any<System.Threading.CancellationToken>()).Returns((OpStatus.Ok, server));
+        _ = h.Session.QuickReplies.DeleteQuickReplyAsync(s_personal.Id, Arg.Any<System.Threading.CancellationToken>()).Returns((OpStatus.Ok, server));
 
         await h.Vm.QuickReplyEntries.Single(e => e.Template.Id == s_personal.Id).DeleteCommand.ExecuteAsync(null);
 
@@ -245,7 +245,7 @@ public sealed class QuickReplyLibraryViewModelTests
         h.Seed(s_personal, s_organization);
         h.Applied.Clear();
         List<QuickReplyTemplate> snapshot = [.. h.Cache];
-        _ = h.Session.DeleteQuickReplyAsync(s_personal.Id, Arg.Any<System.Threading.CancellationToken>())
+        _ = h.Session.QuickReplies.DeleteQuickReplyAsync(s_personal.Id, Arg.Any<System.Threading.CancellationToken>())
             .Returns((OpStatus.Forbidden, (IReadOnlyList<QuickReplyTemplate>)snapshot));
 
         await h.Vm.QuickReplyEntries.Single(e => e.Template.Id == s_personal.Id).DeleteCommand.ExecuteAsync(null);

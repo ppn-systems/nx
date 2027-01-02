@@ -13,11 +13,12 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Messages;
 using Nx.UI.Core.Omnichannel;
+using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.Shell.Services.Composer;
 
 /// <summary>Quick-reply library: load, upsert, delete and the hint-driven relist.</summary>
-internal sealed class QuickReplySessionService
+internal sealed class QuickReplySessionService : IQuickReplyWorkspaceSession
 {
     private readonly IQuickReplySocketClient _socket;
     private readonly IWorkspaceSessionState _state;
@@ -33,10 +34,10 @@ internal sealed class QuickReplySessionService
         _state = state;
     }
 
-    /// <summary>Raised when the quick-reply catalog changed on the server and was re-listed.</summary>
+    /// <inheritdoc />
     public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
 
-    /// <summary>Loads omnichannel quick replies triggered by <c>/</c>.</summary>
+    /// <inheritdoc />
     public async Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
     {
         if (!_state.OmnichannelPermissions.CanRead)
@@ -48,10 +49,7 @@ internal sealed class QuickReplySessionService
         return new LoadQuickRepliesResult(status, this.CurrentQuickReplies());
     }
 
-    /// <summary>
-    /// Creates (<see cref="Guid.Empty"/> id) or updates a canned omnichannel quick reply. Returns the re-fetched
-    /// list on success and the unchanged list otherwise.
-    /// </summary>
+    /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
         Guid id,
         QuickReplyScope scope,
@@ -123,7 +121,7 @@ internal sealed class QuickReplySessionService
         return (OpStatus.Ok, this.CurrentQuickReplies());
     }
 
-    /// <summary>Deletes a canned omnichannel quick reply template by id.</summary>
+    /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
         Guid id,
         CancellationToken ct = default)

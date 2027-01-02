@@ -57,6 +57,9 @@ public interface IWorkspaceSession
     /// <summary>The organization's tags on customer conversations, through the same calls as the labels.</summary>
     IConversationLabelWorkspaceSession Tags { get; }
 
+    /// <summary>The quick replies of customer conversations.</summary>
+    IQuickReplyWorkspaceSession QuickReplies { get; }
+
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();
 

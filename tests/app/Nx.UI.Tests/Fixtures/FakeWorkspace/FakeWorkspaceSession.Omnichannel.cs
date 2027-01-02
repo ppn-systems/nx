@@ -21,6 +21,7 @@ public sealed partial class FakeWorkspaceSession
     private readonly List<ConversationLabelItem> _omnichannelLabels = [];
     private FakeWorkspaceInboxClient? _inbox;
     private FakeTags? _tagCalls;
+    private FakeQuickReplies? _quickReplyCalls;
 
     /// <inheritdoc />
     public event Action<ConversationRoomItem>? OmnichannelConversationChanged;
@@ -76,14 +77,6 @@ public sealed partial class FakeWorkspaceSession
     /// <inheritdoc />
     public Task<IReadOnlyList<ChannelAccountNoticeItem>> LoadChannelAccountNoticesAsync(CancellationToken ct = default)
         => Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]);
-
-    /// <inheritdoc />
-    /// <remarks>Never raised: the fake has a single local writer.</remarks>
-    public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
-    {
-        add { }
-        remove { }
-    }
 
     /// <inheritdoc />
     public event Action<OmnichannelPermissionSet>? OmnichannelPermissionsChanged;
@@ -155,50 +148,67 @@ public sealed partial class FakeWorkspaceSession
         => throw new NotSupportedException();
 
     /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
-        Guid id,
-        QuickReplyScope scope,
-        string shortcut,
-        string title,
-        string content,
-        CancellationToken ct = default)
+    public IQuickReplyWorkspaceSession QuickReplies => _quickReplyCalls ??= new FakeQuickReplies(this);
+
+    private sealed class FakeQuickReplies(FakeWorkspaceSession session) : IQuickReplyWorkspaceSession
     {
-        _ = ct;
-        string normalizedShortcut = NormalizeQuickReplyShortcut(shortcut);
-        string trimmedTitle = (title ?? string.Empty).Trim();
-        string trimmedContent = (content ?? string.Empty).Trim();
-
-        if (normalizedShortcut.Length <= 1 || string.IsNullOrEmpty(trimmedTitle) || string.IsNullOrEmpty(trimmedContent))
+        // Never raised: the fake has a single local writer.
+        public event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged
         {
-            return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Invalid, [.. _quickReplies]));
+            add { }
+            remove { }
         }
 
-        int existingIndex = id == Guid.Empty
-            ? _quickReplies.FindIndex(q => string.Equals(q.Shortcut, normalizedShortcut, StringComparison.OrdinalIgnoreCase))
-            : _quickReplies.FindIndex(q => q.Id == id);
-        QuickReplyTemplate updated = new(
-            existingIndex >= 0 ? _quickReplies[existingIndex].Id : Guid.CreateVersion7(),
-            existingIndex >= 0 ? _quickReplies[existingIndex].Scope : scope,
-            normalizedShortcut,
-            trimmedTitle,
-            trimmedContent);
-        if (existingIndex >= 0)
+        public Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default)
         {
-            _quickReplies[existingIndex] = updated;
-        }
-        else
-        {
-            _quickReplies.Add(updated);
+            _ = ct;
+            return Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [.. session._quickReplies]));
         }
 
-        return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Ok, [.. _quickReplies]));
+        public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
+            Guid id,
+            QuickReplyScope scope,
+            string shortcut,
+            string title,
+            string content,
+            CancellationToken ct = default)
+        {
+            _ = ct;
+            string normalizedShortcut = NormalizeQuickReplyShortcut(shortcut);
+            string trimmedTitle = (title ?? string.Empty).Trim();
+            string trimmedContent = (content ?? string.Empty).Trim();
+
+            if (normalizedShortcut.Length <= 1 || string.IsNullOrEmpty(trimmedTitle) || string.IsNullOrEmpty(trimmedContent))
+            {
+                return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Invalid, [.. session._quickReplies]));
+            }
+
+            int existingIndex = id == Guid.Empty
+                ? session._quickReplies.FindIndex(q => string.Equals(q.Shortcut, normalizedShortcut, StringComparison.OrdinalIgnoreCase))
+                : session._quickReplies.FindIndex(q => q.Id == id);
+            QuickReplyTemplate updated = new(
+                existingIndex >= 0 ? session._quickReplies[existingIndex].Id : Guid.CreateVersion7(),
+                existingIndex >= 0 ? session._quickReplies[existingIndex].Scope : scope,
+                normalizedShortcut,
+                trimmedTitle,
+                trimmedContent);
+            if (existingIndex >= 0)
+            {
+                session._quickReplies[existingIndex] = updated;
+            }
+            else
+            {
+                session._quickReplies.Add(updated);
+            }
+
+            return Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Ok, [.. session._quickReplies]));
+        }
+
+        public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
+            Guid id,
+            CancellationToken ct = default)
+            => throw new NotSupportedException();
     }
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
-        Guid id,
-        CancellationToken ct = default)
-        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public IConversationLabelWorkspaceSession Tags => _tagCalls ??= new FakeTags(this);
