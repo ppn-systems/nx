@@ -30,7 +30,7 @@ internal sealed class CustomerBookSocketClient : ICustomerBookSocketClient
             req => PopulateList(req, query, after),
             static reply => CopyList(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
     }
 
     // Not repeated: an add that was made answers "in use" the second time.

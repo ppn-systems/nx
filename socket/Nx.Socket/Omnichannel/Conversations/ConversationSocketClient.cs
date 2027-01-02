@@ -29,7 +29,7 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
             req => req.Limit = limit,
             static reply => new SyncConversationsOutcome(reply.Status, CopyConversations(reply.Conversations)),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<InboxListOutcome> ListInboxAsync(InboxListQuery query, InboxPageKey? after, CancellationToken ct = default)
@@ -50,7 +50,7 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
             req => req.ChannelAccountIds = [.. channelAccountIds],
             static reply => CopyInboxCounts(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
     }
 
     // The request is pooled: every field is written, so nothing of an earlier one stays.
@@ -86,7 +86,7 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
             req => req.ConversationId = conversationId,
             static reply => CopyOutcome(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     internal static GetConversationOutcome CopyOutcome(GetConversationReply reply)
         => new(reply.Status, reply.Status == OpStatus.Ok ? CopyConversation(reply.Conversation) : null);
