@@ -7,19 +7,18 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Abstractions;
-using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Session;
 using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Chat.Messages;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Messages.Abstractions;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Rooms.Abstractions;
 
 namespace Nx.Shell.Services.Conversations;
 
-/// <summary>Message search and history loading, split out of <see cref="RoomManagementSessionService"/>.</summary>
-internal sealed class MessageSearchSessionService
+/// <summary>Message search and history loading over the socket.</summary>
+internal sealed class MessageSearchSessionService : IMessageSearchWorkspaceSession
 {
     private readonly IChatMessageSocketClient _socket;
     private readonly LocalizationService _loc;

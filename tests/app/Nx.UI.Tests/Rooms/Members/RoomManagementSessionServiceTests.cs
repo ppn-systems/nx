@@ -9,17 +9,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using NSubstitute;
 using Nx.Contracts.Chat.Board;
-using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
-using Nx.Socket.Chat.Messages;
 using Nx.Socket.Chat.Rooms;
 using Nx.Socket.Connection.Abstractions;
 using Nx.UI.Core.Localization;
-using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Storage.LocalStore;
@@ -45,27 +42,7 @@ public sealed class RoomManagementSessionServiceTests
     {
         transfer = new WorkspaceObjectTransferService(socket.Storage, new SidecarStorageHttpClient(SessionHarness.RandomScope(), http));
         LocalWorkspaceStore store = MemoryStore.Open("0123456789abcdef");
-        return new RoomManagementSessionService(socket.Rooms, socket.Messages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new FakeWorkspaceSessionState(), new ChannelRoomStore(store), store, static (_, _) => { });
-    }
-
-    [Fact]
-    public async Task SearchRoomMessages_NotOk_AnswersTheStatusAndNoHit()
-    {
-        ISocketSession socket = Substitute.For<ISocketSession>();
-        using HttpClient http = new(new FakeSidecarHandler());
-        RoomManagementSessionService service = Create(socket, http, out WorkspaceObjectTransferService transfer);
-        using (transfer)
-        {
-            ChatMessageSnapshot one = new(Guid.CreateVersion7(), s_room, 1, 1, SessionHarness.Other, Guid.Empty, MessageKind.User, Guid.Empty, "x", [], false, 1, 0, false);
-            _ = socket.Messages.SearchRoomMessagesAsync(
-                    Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<long>(), Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
-                .Returns((OpStatus.Forbidden, (IReadOnlyList<ChatMessageSnapshot>)[one]));
-
-            MessageSearchPage page = await service.SearchRoomMessagesAsync(s_room, "xin").ConfigureAwait(true);
-
-            Assert.Equal(OpStatus.Forbidden, page.Status);
-            Assert.Empty(page.Messages);
-        }
+        return new RoomManagementSessionService(socket.Rooms, socket.Messages, transfer, localization ?? new LocalizationService(), TimeProvider.System, new ChannelRoomStore(store), store, static (_, _) => { });
     }
 
     [Fact]

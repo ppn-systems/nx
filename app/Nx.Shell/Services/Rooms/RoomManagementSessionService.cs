@@ -9,8 +9,6 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
-using Nx.Shell.Services.Abstractions;
-using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Session;
 using Nx.Shell.Services.Storage;
@@ -24,7 +22,7 @@ using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Rooms;
 
-/// <summary>Room members, preferences, search and board over the socket.</summary>
+/// <summary>Room members, preferences and board over the socket.</summary>
 internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession, IRoomBoardWorkspaceSession, IObjectStorageWorkspaceSession
 {
     private readonly IRoomSocketClient _rooms;
@@ -32,7 +30,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly WorkspaceObjectTransferService _objectTransfer;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
-    private readonly MessageSearchSessionService _search;
     private readonly ChannelRoomStore _channelRooms;
     private readonly ILocalWorkspaceStore _store;
     private readonly Action<Guid, long> _keepCleared;
@@ -43,7 +40,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         WorkspaceObjectTransferService objectTransfer,
         LocalizationService localization,
         TimeProvider time,
-        IWorkspaceSessionState state,
         ChannelRoomStore channelRooms,
         ILocalWorkspaceStore store,
         Action<Guid, long> keepCleared)
@@ -53,7 +49,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         ArgumentNullException.ThrowIfNull(objectTransfer);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(keepCleared);
         _keepCleared = keepCleared;
         _rooms = rooms;
@@ -63,7 +58,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         _time = time;
         _channelRooms = channelRooms;
         _store = store;
-        _search = new MessageSearchSessionService(messages, localization, state);
     }
 
     public Task<OpStatus> AddRoomMembersAsync(
@@ -189,15 +183,6 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
 
     public Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default)
         => RefusableAsync(() => _messages.SetMessagePinnedAsync(roomId, messageId, isPinned, ct));
-
-    public Task<MessageSearchPage> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
-        => _search.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct);
-
-    public Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
-        => _search.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct);
-
-    public Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
-        => _search.LoadRoomHistoryAroundAsync(roomId, messageId, limit, ct);
 
     public async Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(
         Guid peerMemberId,

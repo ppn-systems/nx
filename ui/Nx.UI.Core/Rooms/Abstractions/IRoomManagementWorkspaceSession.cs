@@ -12,14 +12,7 @@ using Nx.UI.Core.Messages;
 namespace Nx.UI.Core.Rooms.Abstractions;
 
 /// <summary>
-/// Keyset cursor for message-search paging: the next page holds only hits strictly older than this row.
-/// </summary>
-/// <param name="CreatedAtUtc">Creation time of the last hit of the previous page.</param>
-/// <param name="MessageId">Identifier of the last hit of the previous page.</param>
-public readonly record struct MessageSearchCursor(DateTimeOffset CreatedAtUtc, Guid MessageId);
-
-/// <summary>
-/// Segregated workspace session port for group/DM management, search and mutual groups.
+/// Segregated workspace session port for group/DM management and mutual groups.
 /// </summary>
 public interface IRoomManagementWorkspaceSession
 {
@@ -68,33 +61,6 @@ public interface IRoomManagementWorkspaceSession
 
     /// <summary>Pins or unpins a message in a room.</summary>
     Task<OpStatus> SetMessagePinnedAsync(Guid roomId, Guid messageId, bool isPinned, CancellationToken ct = default);
-
-    /// <summary>
-    /// Searches messages inside a room, or every room the caller belongs to when <paramref name="roomId"/> is <see cref="Guid.Empty"/>.
-    /// Results are newest first; <paramref name="before"/> continues after the last row of the previous page.
-    /// A refusal, a fault and a missing answer are the page's status; only <paramref name="ct"/> throws.
-    /// </summary>
-    Task<MessageSearchPage> SearchRoomMessagesAsync(
-        Guid roomId,
-        string query,
-        Guid? senderMemberId = null,
-        DateTimeOffset? fromUtc = null,
-        DateTimeOffset? toUtc = null,
-        int limit = 30,
-        MessageSearchCursor? before = null,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Loads up to <paramref name="limit"/> messages of an internal room with a room sequence below
-    /// <paramref name="beforeRoomSeq"/>. Nothing of it is written to the local store.
-    /// </summary>
-    Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default);
-
-    /// <summary>
-    /// Loads up to <paramref name="limit"/> messages of an internal room around <paramref name="messageId"/>, with the
-    /// sequence they were read below. Nothing of it is written to the local store.
-    /// </summary>
-    Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default);
 
     /// <summary>Lists mutual groups shared with <paramref name="peerMemberId"/>.</summary>
     Task<IReadOnlyList<ConversationRoomItem>> LoadMutualGroupsAsync(Guid peerMemberId, CancellationToken ct = default);

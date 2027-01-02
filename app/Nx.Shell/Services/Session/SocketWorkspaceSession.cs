@@ -49,6 +49,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly ProfileSessionService _profile;
     private readonly RoomManagementSessionService _roomManagement;
     private readonly AttachmentSessionService _attachments;
+    private readonly MessageSearchSessionService _search;
     private readonly CustomerStoreGate _store;
     private readonly List<IDisposable> _subscriptions = [];
     private readonly RoomListPushService _roomList;
@@ -100,8 +101,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
-        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, _objectTransfer, _loc, _time, this, _channelRoomStore, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, socket.Messages, _objectTransfer, _loc, _time, _channelRoomStore, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo));
         _attachments = new AttachmentSessionService(socket.Messages, socket.ChannelMessages, _objectTransfer, _channelRoomStore, _store, this, _time);
+        _search = new MessageSearchSessionService(socket.Messages, _loc, this);
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket.ChannelMessages, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket.Messages, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);

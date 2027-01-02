@@ -13,7 +13,6 @@ using Nx.Contracts.Storage;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Rooms.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 
@@ -172,17 +171,17 @@ public sealed partial class SocketWorkspaceSession
     /// <inheritdoc />
     public async Task<MessageSearchPage> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)
     {
-        MessageSearchPage page = await _roomManagement.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct).ConfigureAwait(false);
+        MessageSearchPage page = await _search.SearchRoomMessagesAsync(roomId, query, senderMemberId, fromUtc, toUtc, limit, before, ct).ConfigureAwait(false);
         return page with { Messages = await this.NamedAsync(Task.FromResult(page.Messages), ct, waitBriefly: true).ConfigureAwait(false) };
     }
 
     /// <inheritdoc />
     public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
-        => await this.TakeHistoryAsync(roomId, await _roomManagement.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        => await this.TakeHistoryAsync(roomId, await _search.LoadRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
 
     /// <inheritdoc />
     public async Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
-        => await this.TakeHistoryAsync(roomId, await _roomManagement.LoadRoomHistoryAroundAsync(roomId, messageId, limit, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
+        => await this.TakeHistoryAsync(roomId, await _search.LoadRoomHistoryAroundAsync(roomId, messageId, limit, ct).ConfigureAwait(false), ct).ConfigureAwait(false);
 
     private async Task<RoomHistoryPage> TakeHistoryAsync(Guid roomId, RoomHistoryPage page, CancellationToken ct)
     {

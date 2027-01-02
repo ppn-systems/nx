@@ -14,7 +14,6 @@ using Nx.Contracts.Storage;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
 

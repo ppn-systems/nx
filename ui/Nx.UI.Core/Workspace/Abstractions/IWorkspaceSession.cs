@@ -30,6 +30,7 @@ public interface IWorkspaceSession
       IAnnouncementWorkspaceSession,
       IRoomManagementWorkspaceSession,
       IAttachmentWorkspaceSession,
+      IMessageSearchWorkspaceSession,
       IRoomPreferenceWorkspaceSession,
       IRoomBoardWorkspaceSession,
       IObjectStorageWorkspaceSession,
