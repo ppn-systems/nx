@@ -79,7 +79,7 @@ internal sealed class StaffRecordEditor
         return new StaffWriteDecision(
             OpStatus.Ok,
             changed,
-            Audit: StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, before.Id, AuditDetail.StaffFieldsChanged([.. fields.Select(static f => f.Name)]), now),
+            Audit: StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, before.Id, StaffRecordAuditDetail.StaffFieldsChanged([.. fields.Select(static f => f.Name)]), now),
             KeyCheck: keyCheck);
     }
 
@@ -343,7 +343,7 @@ internal sealed class StaffRecordEditor
                 OpStatus.Ok,
                 current.Record,
                 new StaffRowWrite(c.Kind, c.RowId, Delete: true),
-                StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, current.Record.Id, AuditDetail.StaffRowChanged(RowName(c.Kind), "deleted"), now));
+                StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, current.Record.Id, StaffRecordAuditDetail.StaffRowChanged(RowName(c.Kind), "deleted"), now));
     }
 
     private static StaffWriteDecision DecideRow(
@@ -371,7 +371,7 @@ internal sealed class StaffRecordEditor
             OpStatus.Ok,
             current.Record with { RemovableAsMistake = false },
             row,
-            StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, current.Record.Id, AuditDetail.StaffRowChanged(RowName(row.Kind), exists ? "corrected" : "added"), now),
+            StaffRecordAudit.Entry(context, AuditAction.StaffRecordChanged, current.Record.Id, StaffRecordAuditDetail.StaffRowChanged(RowName(row.Kind), exists ? "corrected" : "added"), now),
             keyCheck);
     }
 

@@ -145,7 +145,7 @@ public sealed class PostgresAccessTokenAccountStore : IAccessTokenAccountStore
             actorMemberId,
             action,
             nowUtc,
-            detailJson: string.Concat("{\"channelAccountId\":\"", channelAccountId.ToString("D"), "\"}"),
+            detailJson: StoreAuditDetail.ChannelAccount(channelAccountId),
             targetKind: AuditTargetKind.ChannelAccount,
             targetId: channelAccountId);
         return AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct);
