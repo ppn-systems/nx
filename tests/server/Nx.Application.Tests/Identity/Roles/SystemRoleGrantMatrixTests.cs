@@ -49,7 +49,6 @@ public sealed class SystemRoleGrantMatrixTests
         string[] denied =
         [
             Permissions.ChatMessageDeleteAny,
-            "chat.room.manage_settings",
             Permissions.ComplianceOverseeRead,
             Permissions.ComplianceAuditRead,
             Permissions.ComplianceExport,

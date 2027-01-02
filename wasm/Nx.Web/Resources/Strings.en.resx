@@ -139,8 +139,6 @@
   <data name="Perm_Text_organization_member_read" xml:space="preserve"><value>See the list of members of the organization.</value></data>
   <data name="Perm_Name_organization_member_create" xml:space="preserve"><value>Add members</value></data>
   <data name="Perm_Text_organization_member_create" xml:space="preserve"><value>Create accounts for new members. Works only when the role manages other people's accounts.</value></data>
-  <data name="Perm_Name_organization_member_invite" xml:space="preserve"><value>Invite members</value></data>
-  <data name="Perm_Text_organization_member_invite" xml:space="preserve"><value>Not used yet: ticking it changes nothing.</value></data>
   <data name="Perm_Name_organization_member_update" xml:space="preserve"><value>Edit member accounts</value></data>
   <data name="Perm_Text_organization_member_update" xml:space="preserve"><value>Edit other members' name and email and reset their password. Only for members ranked below you whose permissions you all have. Works only when the role manages other people's accounts.</value></data>
   <data name="Perm_Risk_organization_member_update" xml:space="preserve"><value>Resetting someone’s password can open a way into their account.</value></data>
@@ -170,8 +168,6 @@
   <data name="Perm_Text_chat_channel_create_private" xml:space="preserve"><value>Create invite-only channels.</value></data>
   <data name="Perm_Name_chat_room_manage_members" xml:space="preserve"><value>Manage channel members</value></data>
   <data name="Perm_Text_chat_room_manage_members" xml:space="preserve"><value>Add or remove people in channels where you are the owner or a moderator.</value></data>
-  <data name="Perm_Name_chat_room_manage_settings" xml:space="preserve"><value>Change channel settings</value></data>
-  <data name="Perm_Text_chat_room_manage_settings" xml:space="preserve"><value>Not used yet: ticking it changes nothing.</value></data>
   <data name="Perm_Name_chat_message_post" xml:space="preserve"><value>Send messages</value></data>
   <data name="Perm_Text_chat_message_post" xml:space="preserve"><value>Post messages and reactions where they take part.</value></data>
   <data name="Perm_Name_chat_message_edit_own" xml:space="preserve"><value>Edit own messages</value></data>

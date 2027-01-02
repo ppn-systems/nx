@@ -26,9 +26,6 @@ public static class Permissions
     /// <summary>Pre-provision new member accounts in the organization.</summary>
     public const string OrganizationMemberCreate = "organization.member.create";
 
-    /// <summary>Create or manage invitations inside the organization.</summary>
-    public const string OrganizationMemberInvite = "organization.member.invite";
-
     /// <summary>Update member profile or status in the organization.</summary>
     public const string OrganizationMemberUpdate = "organization.member.update";
 
@@ -88,9 +85,6 @@ public static class Permissions
 
     /// <summary>Add or remove members in a channel.</summary>
     public const string ChatRoomManageMembers = "chat.room.manage_members";
-
-    /// <summary>Update room metadata or posting policies.</summary>
-    public const string ChatRoomManageSettings = "chat.room.manage_settings";
 
     /// <summary>
     /// Administer the organization's channels without reading them: list them, change owners and members, close and
@@ -165,7 +159,6 @@ public static class Permissions
             PasswordChangeOwn,
             OrganizationMemberRead,
             OrganizationMemberCreate,
-            OrganizationMemberInvite,
             OrganizationMemberUpdate,
             OrganizationMemberDisable,
             OrganizationRoleRead,
@@ -186,7 +179,6 @@ public static class Permissions
             ChatMessagePin,
             ChatMentionAll,
             ChatRoomManageMembers,
-            ChatRoomManageSettings,
             ChatRoomAdminister,
             OmnichannelConversationRead,
             OmnichannelConversationHandle,
