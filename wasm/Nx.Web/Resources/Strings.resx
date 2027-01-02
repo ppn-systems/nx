@@ -1777,7 +1777,7 @@
   <data name="Staff_SkillGrade" xml:space="preserve"><value>Bậc tay nghề</value></data>
   <data name="Staff_StartDate" xml:space="preserve"><value>Ngày vào làm</value></data>
   <data name="Staff_Tab_Personal" xml:space="preserve"><value>Thông tin cá nhân</value></data>
-  <data name="Staff_Tab_SignIn" xml:space="preserve"><value>Đăng nhập và thiết bị</value></data>
+  <data name="Staff_Tab_SignIn" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Staff_Tab_Work" xml:space="preserve"><value>Công việc</value></data>
   <data name="Staff_Unlink" xml:space="preserve"><value>Tài khoản này không phải của người này</value></data>
   <data name="Staff_Unlink_Body" xml:space="preserve"><value>Tách tài khoản này khỏi người này? Cả hai được giữ lại thành hai mục riêng.</value></data>
@@ -1905,6 +1905,14 @@
   <data name="Person_Error_EmailTaken" xml:space="preserve"><value>Email này đã có người dùng.</value></data>
   <data name="Person_Error_MaybeAdded" xml:space="preserve"><value>Lần gửi trước có thể đã thêm người này. Tìm trong danh sách trước khi thêm lại.</value></data>
   <data name="Person_Error_NeedsAdmin" xml:space="preserve"><value>Việc này cần một quản trị viên thực hiện.</value></data>
+  <data name="Person_Email" xml:space="preserve"><value>Email</value></data>
+  <data name="Person_ContractUntil" xml:space="preserve"><value>Hợp đồng đến</value></data>
+  <data name="Person_DaysLeft" xml:space="preserve"><value>Còn {0} ngày</value></data>
+  <data name="Person_ContractOver" xml:space="preserve"><value>Quá hạn</value></data>
+  <data name="Person_Attention" xml:space="preserve"><value>Cần chú ý</value></data>
+  <data name="Person_InUse" xml:space="preserve"><value>Đang dùng</value></data>
+  <data name="Person_SeeAccount" xml:space="preserve"><value>Xem tài khoản và thiết bị</value></data>
+  <data name="Person_EditAccount" xml:space="preserve"><value>Sửa tài khoản</value></data>
   <data name="Merge_Title" xml:space="preserve"><value>Gộp với người khác…</value></data>
   <data name="Merge_Question" xml:space="preserve"><value>Hai mục dưới đây là cùng một người?</value></data>
   <data name="Merge_SignsIn" xml:space="preserve"><value>Có đăng nhập</value></data>
@@ -1986,10 +1994,8 @@
   <data name="Announcements_End_Week" xml:space="preserve"><value>1 tuần</value></data>
   <data name="Announcements_End_Own" xml:space="preserve"><value>Chọn ngày</value></data>
   <data name="Announcements_Ends" xml:space="preserve"><value>Sẽ kết thúc lúc {0}.</value></data>
-  <data name="Staff_Tab_Contracts" xml:space="preserve"><value>Hợp đồng</value></data>
-  <data name="Staff_Tab_Pay" xml:space="preserve"><value>Lương và bảo hiểm</value></data>
   <data name="Staff_Tab_History" xml:space="preserve"><value>Quá trình</value></data>
-  <data name="Staff_Papers" xml:space="preserve"><value>Giấy tờ</value></data>
+  <data name="Staff_Papers" xml:space="preserve"><value>Giấy tờ tùy thân</value></data>
   <data name="Staff_PaperKind" xml:space="preserve"><value>Loại giấy tờ</value></data>
   <data name="Staff_PaperKind_IdCard" xml:space="preserve"><value>Căn cước công dân</value></data>
   <data name="Staff_PaperKind_Passport" xml:space="preserve"><value>Hộ chiếu</value></data>
@@ -2005,9 +2011,9 @@
   <data name="Staff_RevealNote" xml:space="preserve"><value>Mỗi lần xem đều được ghi vào nhật ký hoạt động.</value></data>
   <data name="Staff_Reveal_Nothing" xml:space="preserve"><value>Chưa nhập, hoặc thông tin đã bị xóa.</value></data>
   <data name="Staff_Reveal_Unavailable" xml:space="preserve"><value>Chưa xem được giá trị này.</value></data>
-  <data name="Staff_Secret_Keep" xml:space="preserve"><value>Giữ nguyên</value></data>
-  <data name="Staff_Secret_Change" xml:space="preserve"><value>Đổi</value></data>
-  <data name="Staff_Secret_Clear" xml:space="preserve"><value>Xóa</value></data>
+  <data name="Staff_Secret_Keep" xml:space="preserve"><value>Giữ số đang lưu</value></data>
+  <data name="Staff_Secret_Change" xml:space="preserve"><value>Nhập số mới</value></data>
+  <data name="Staff_Secret_Clear" xml:space="preserve"><value>Xóa số đang lưu</value></data>
   <data name="Staff_Protection_NoKey" xml:space="preserve"><value>Máy chủ chưa bật bảo vệ cho số giấy tờ, tài khoản và lương. Nhờ người vận hành máy chủ thiết lập.</value></data>
   <data name="Staff_Protection_WrongKey" xml:space="preserve"><value>Máy chủ không mở được số giấy tờ, tài khoản và lương đã lưu. Đừng gõ lại các số này; hãy báo người vận hành máy chủ.</value></data>
   <data name="Staff_Protection_Unknown" xml:space="preserve"><value>Chưa xem và chưa nhập được số giấy tờ, tài khoản và lương.</value></data>
@@ -2027,7 +2033,6 @@
   <data name="Staff_ContractExpiry" xml:space="preserve"><value>Ngày hết hạn</value></data>
   <data name="Staff_Contracts_Empty" xml:space="preserve"><value>Chưa có hợp đồng nào.</value></data>
   <data name="Staff_PayRows" xml:space="preserve"><value>Các mức lương</value></data>
-  <data name="Staff_PayRow" xml:space="preserve"><value>Mức lương</value></data>
   <data name="Staff_Pay_Add" xml:space="preserve"><value>Thêm mức lương</value></data>
   <data name="Staff_EffectiveDate" xml:space="preserve"><value>Áp dụng từ</value></data>
   <data name="Staff_Salary" xml:space="preserve"><value>Lương</value></data>
@@ -2054,7 +2059,6 @@
   <data name="Staff_EventText" xml:space="preserve"><value>Nội dung</value></data>
   <data name="Staff_Events_Empty" xml:space="preserve"><value>Chưa có mục nào.</value></data>
   <data name="Staff_Years" xml:space="preserve"><value>Ngày nghỉ và giờ làm thêm</value></data>
-  <data name="Staff_YearRow" xml:space="preserve"><value>Số liệu của một năm</value></data>
   <data name="Staff_Year_Add" xml:space="preserve"><value>Thêm năm</value></data>
   <data name="Staff_Year" xml:space="preserve"><value>Năm</value></data>
   <data name="Staff_DaysOff" xml:space="preserve"><value>Số ngày nghỉ</value></data>
@@ -2100,7 +2104,6 @@
   <data name="Staff_Error_RowRefused" xml:space="preserve"><value>Không lưu được: đã đủ số dòng, đang có lệnh tạm giữ pháp lý, hoặc thông tin vừa thay đổi.</value></data>
   <data name="Staff_Error_HoldDelete" xml:space="preserve"><value>Đang có lệnh tạm giữ pháp lý nên không xóa được.</value></data>
   <data name="Staff_Delete_Title" xml:space="preserve"><value>Xóa thông tin nhân viên</value></data>
-  <data name="Staff_Delete_Button" xml:space="preserve"><value>Xóa thông tin…</value></data>
   <data name="Staff_Delete_Question" xml:space="preserve"><value>Xóa thông tin của {0}, cùng mọi tệp giấy tờ? Không hoàn tác được.</value></data>
   <data name="Staff_Delete_StaysSignIn" xml:space="preserve"><value>Chỉ thông tin bị xóa; người này vẫn ở trong danh sách và vẫn đăng nhập được.</value></data>
   <data name="Staff_Delete_Stays" xml:space="preserve"><value>Chỉ thông tin bị xóa; người này vẫn ở trong danh sách.</value></data>
@@ -2113,6 +2116,8 @@
   <data name="Staff_Delete_NotYet" xml:space="preserve"><value>Chưa xóa được.</value></data>
   <data name="Staff_Delete_Refused" xml:space="preserve"><value>Không xóa được: có thể đang có lệnh tạm giữ pháp lý, hoặc thông tin vừa thay đổi.</value></data>
   <data name="Toast_PersonDetailsDeleted" xml:space="preserve"><value>Đã xóa thông tin.</value></data>
+  <data name="Toast_LeavingSaved" xml:space="preserve"><value>Đã ghi ngày nghỉ việc.</value></data>
+  <data name="Toast_LeavingLocked" xml:space="preserve"><value>Đã ghi ngày nghỉ việc và khóa tài khoản.</value></data>
   <data name="Staff_Retention" xml:space="preserve"><value>Thời hạn lưu thông tin sau khi nghỉ: {0}</value></data>
   <data name="Staff_Retention_NotSet" xml:space="preserve"><value>chưa đặt</value></data>
   <data name="Staff_Retention_Months" xml:space="preserve"><value>{0} tháng</value></data>
@@ -2172,7 +2177,7 @@
   <data name="Audit_Reminder_retention" xml:space="preserve"><value>Thời hạn lưu</value></data>
   <data name="Audit_Reminder_hidden" xml:space="preserve"><value>Tạm ẩn</value></data>
   <data name="Audit_Reminder_shown" xml:space="preserve"><value>Hiện lại</value></data>
-  <data name="Staff_Tab_Files" xml:space="preserve"><value>Tệp giấy tờ</value></data>
+  <data name="Staff_Tab_Files" xml:space="preserve"><value>Giấy tờ</value></data>
   <data name="StaffFile_Logged" xml:space="preserve"><value>Mỗi lần xem hoặc tải xuống một tệp đều được ghi vào nhật ký.</value></data>
   <data name="StaffFile_NoReveal" xml:space="preserve"><value>Bạn không có quyền mở giấy tờ, nên không xem và không tải xuống được tệp nào.</value></data>
   <data name="StaffFile_NotTaking" xml:space="preserve"><value>Máy chủ này chưa nhận tệp của nhân viên, vì nơi lưu tệp chưa được xác nhận là có mã hóa. Hãy báo người vận hành.</value></data>
@@ -2483,6 +2488,19 @@
   <data name="Proxy_DeleteTitle" xml:space="preserve"><value>Xóa proxy</value></data>
   <data name="Proxy_Total" xml:space="preserve"><value>{0} proxy</value></data>
   <data name="Staff_DeleteRow_Title" xml:space="preserve"><value>Xóa mục</value></data>
+  <data name="Staff_Tab_Profile" xml:space="preserve"><value>Hồ sơ</value></data>
+  <data name="Staff_Tab_ContractsPay" xml:space="preserve"><value>Hợp đồng và lương</value></data>
+  <data name="Staff_Contract_Edit" xml:space="preserve"><value>Sửa hợp đồng</value></data>
+  <data name="Staff_Annex_Edit" xml:space="preserve"><value>Sửa phụ lục</value></data>
+  <data name="Staff_Pay_Edit" xml:space="preserve"><value>Sửa lương</value></data>
+  <data name="Staff_Event_Edit" xml:space="preserve"><value>Sửa sự việc</value></data>
+  <data name="Staff_Year_Edit" xml:space="preserve"><value>Sửa số liệu năm</value></data>
+  <data name="Staff_Leaving_Lock" xml:space="preserve"><value>Khóa tài khoản và đăng xuất mọi thiết bị</value></data>
+  <data name="Staff_Leaving_Lock_Help" xml:space="preserve"><value>Khóa có hiệu lực ngay khi lưu, kể cả khi ngày nghỉ ở sau hôm nay.</value></data>
+  <data name="Staff_Leaving_LockFailed" xml:space="preserve"><value>Đã lưu ngày nghỉ việc, nhưng chưa khóa được tài khoản.</value></data>
+  <data name="Staff_Leaving_RetryLock" xml:space="preserve"><value>Khóa lại</value></data>
+  <data name="Staff_Leave_Title" xml:space="preserve"><value>Rời trang?</value></data>
+  <data name="Staff_Leave_Confirm" xml:space="preserve"><value>Rời trang</value></data>
   <data name="StaffFile_Delete_Title" xml:space="preserve"><value>Xóa tệp</value></data>
   <data name="Pager_Of" xml:space="preserve"><value>trong</value></data>
   <data name="Pager_OfMoreThan" xml:space="preserve"><value>trong hơn</value></data>

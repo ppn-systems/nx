@@ -18,26 +18,30 @@ public static class StaffRecordTabs
     /// <param name="Id">The part of the element id.</param>
     /// <param name="LabelKey">The localization key of the label.</param>
     /// <param name="Component">The component, which takes a <c>Screen</c> parameter.</param>
+    /// <param name="OldKeys">The keys of earlier addresses whose part this tab now holds.</param>
     public sealed record Tab(
         string Key,
         string Id,
         string LabelKey,
         [property: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)]
         [param: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)]
-        Type Component);
+        Type Component,
+        params string[] OldKeys);
+
+    /// <summary>The old address of the devices page.</summary>
+    public const string OldDevicesKey = "sessions";
 
     /// <summary>Gets the tabs in the order shown.</summary>
     public static IReadOnlyList<Tab> All { get; } =
     [
-        new(StaffRoutes.PersonalTab, "personal", "Staff_Tab_Personal", typeof(StaffPersonalTab)),
-        new(StaffRoutes.WorkTab, "work", "Staff_Tab_Work", typeof(StaffWorkTab)),
-        new(StaffRoutes.ContractsTab, "contracts", "Staff_Tab_Contracts", typeof(StaffContractsTab)),
-        new(StaffRoutes.PayTab, "pay", "Staff_Tab_Pay", typeof(StaffPayTab)),
+        new(StaffRoutes.PersonalTab, "personal", "Staff_Tab_Profile", typeof(StaffProfileTab), StaffRoutes.WorkTab),
+        new(StaffRoutes.ContractsTab, "contracts", "Staff_Tab_ContractsPay", typeof(StaffContractsPayTab), StaffRoutes.PayTab),
         new(StaffRoutes.HistoryTab, "history", "Staff_Tab_History", typeof(StaffHistoryTab)),
         new(StaffRoutes.FilesTab, "files", "Staff_Tab_Files", typeof(StaffFilesTab)),
-        new(StaffRoutes.SignInTab, "sign-in", "Staff_Tab_SignIn", typeof(StaffSignInTab)),
+        new(StaffRoutes.SignInTab, "sign-in", "Staff_Tab_SignIn", typeof(StaffSignInTab), OldDevicesKey),
     ];
 
-    /// <summary>Returns the tab of <paramref name="key"/>, or the first one.</summary>
-    public static Tab Find(string? key) => All.FirstOrDefault(t => t.Key == (key ?? string.Empty)) ?? All[0];
+    /// <summary>Returns the tab that holds <paramref name="key"/>, or the first one.</summary>
+    public static Tab Find(string? key)
+        => All.FirstOrDefault(t => t.Key == (key ?? string.Empty) || t.OldKeys.Contains(key, StringComparer.Ordinal)) ?? All[0];
 }

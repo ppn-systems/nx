@@ -1,0 +1,114 @@
+/* The page of one person: the head with its facts, the profile beside the account, the forms and the files. */
+
+/* A protected value while it is shown. */
+.secret-value { font-family: var(--font-mono); font-weight: 600; overflow-wrap: anywhere; }
+
+/* The two entries of a merge, side by side; on a phone one under the other. */
+.pm-sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-3); }
+.pm-side { grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); }
+
+/* The files of a person: one card for each kind, and a picture large enough to read. */
+.file-bare { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); padding-block: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+.file-bare:last-child { border-bottom: 0; }
+.file-bare h3 { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.file-bare .file-keeps { flex-basis: 100%; }
+.file-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.file-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); min-width: 0; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.file-item:last-child { padding-bottom: 0; border-bottom: 0; }
+.file-item__text { display: flex; flex: 1 1 240px; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.file-item__name { font-weight: 600; }
+.file-item__wide { flex: 1 1 100%; min-width: 0; margin: 0; }
+.file-sending { display: flex; align-items: center; gap: var(--space-3); }
+.file-percent { font-variant-numeric: tabular-nums; }
+/* The camera is offered where a finger is the pointer. */
+.btn.file-camera { display: none; }
+@media (pointer: coarse) {
+    .btn.file-camera { display: inline-flex; }
+}
+.file-preview { max-height: 65vh; overflow: auto; }
+.file-preview img { display: block; max-width: 100%; margin: 0 auto; }
+.file-preview img:not([src]) { display: none; }
+.file-preview.is-large img { width: 250%; max-width: none; }
+
+/* A person's page: the name, one line of facts, badges only for the unusual, and cards with the normal gap. */
+.page-header__name { min-width: 0; }
+.page-header__name h1 { overflow-wrap: anywhere; }
+/* What may be done stays beside the name, however long the name is. */
+.page-header:has(.page-header__name) { flex-wrap: nowrap; align-items: flex-start; }
+.page-header:has(.page-header__name) > .page-header__who { flex: 1 1 0; }
+.page-header:has(.page-header__name) > .page-header__actions { flex-wrap: nowrap; }
+.person-facts { margin: var(--space-1) 0 0; color: var(--text-secondary); overflow-wrap: anywhere; }
+.person-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-1) 0 0; }
+.person-badges:empty { display: none; }
+.person-sections { display: flex; flex-direction: column; gap: var(--space-4); }
+.section-none { margin: 0; color: var(--text-secondary); }
+.person-sections .state--empty { padding: var(--space-4); }
+.person-sections .state--empty::before { content: none; }
+
+/* On a phone the tabs are one row that scrolls sideways by itself. */
+@media (max-width: 899.98px) {
+    .tabs.person-tabs { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; }
+    .person-tabs button { flex: none; white-space: nowrap; }
+}
+
+/* Nothing on the page is wider than it can be read. */
+.person-page { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; max-width: 1200px; }
+.person-page > .back-link { align-self: flex-start; margin: 0; }
+.person-page .page-header { margin-bottom: 0; }
+
+/* What is asked most about a person, under the name. */
+.person-head-facts { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin: 0; }
+.person-head-facts > div { min-width: 0; }
+.person-head-facts dt { color: var(--text-secondary); font-size: var(--text-label); }
+/* A badge that wraps under its value starts where the value starts. */
+.person-head-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+
+/* The profile, and beside it the account and what still needs doing. */
+.person-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px); gap: var(--space-4); align-items: start; }
+.person-main,
+.person-side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.person-side:empty { display: none; }
+.person-main > :is(.card, .fold, .notice),
+.person-side > .card { margin-block: 0; }
+.person-missing { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding-left: var(--space-4); }
+.person-side .person-facts { margin-top: 0; }
+/* "More" starts where the links of the list above it start. */
+.person-side .btn--link { align-self: flex-start; min-width: 0; margin-left: var(--space-4); padding-inline: 0; border-inline-width: 0; }
+
+/* A form is read top down: short fields stand two in a row. The card is as wide as the others; only its fields are held. */
+.card.person-form { display: grid; grid-template-columns: repeat(2, minmax(0, 296px)); justify-content: start; gap: var(--space-3) var(--space-4); align-content: start; }
+.person-form > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.person-form > .field.person-short { grid-column: span 1; }
+.person-form-buttons { justify-content: flex-end; }
+
+/* What to do with a stored value: one choice of three, not three commands. */
+.person-segments { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border: 1px solid var(--control-border); border-radius: var(--radius); }
+.person-segments .check { flex: 1 1 auto; justify-content: center; margin: 0; padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); }
+.person-segments .check:has(input:checked) { background: var(--accent-soft); font-weight: 600; }
+
+/* Deleting stands last in the menu and says under itself why it is off. */
+.person-delete .field__help { max-width: 260px; margin: 0; padding: 0 var(--space-3) var(--space-2); white-space: normal; }
+
+/* The files: one card, a row for each kind. */
+.person-notes { display: flex; flex-direction: column; margin: 0; }
+.person-papers { display: flex; flex-direction: column; padding-block: 0; }
+.person-papers .fold { margin: 0; padding-block: var(--space-3); }
+.person-papers > * + * { border-top: 1px solid var(--border-subtle); }
+
+.person-phone-only { display: none; }
+
+@media (max-width: 1099.98px) {
+    .person-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 899.98px) {
+    .person-head-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .card.person-form { grid-template-columns: minmax(0, 1fr); }
+    .person-form > .field.person-short { grid-column: 1 / -1; }
+    .btn.person-wide-only { display: none; }
+    .menu__item.person-phone-only { display: block; }
+}
+
+@media (forced-colors: active) {
+    .person-segments .check:has(input:checked) { outline: 2px solid Highlight; }
+}

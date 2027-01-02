@@ -2,34 +2,36 @@
 
 @if (Screen.Work is { } form)
 {
-    <form id="staff-work-form" class="card stack" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
+    <form id="staff-work-form" class="card person-form" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
         <h2>@L["Staff_Tab_Work"]</h2>
-        <div class="field">
+        <div class="field person-short">
             <label class="field__label" for="sw-code">@L["Staff_Code"]</label>
-            <input id="sw-code" type="text" maxlength="32" value="@form.Draft.EmployeeCode" @oninput="e => Set(d => d with { EmployeeCode = Text(e) })" />
+            <FieldError For="sw-code" Error="@StaffErrorText.For(Screen, L, "sw-code")" Context="invalid">
+                <input id="sw-code" @attributes="invalid" type="text" maxlength="32" value="@form.Draft.EmployeeCode" @oninput="e => Set(d => d with { EmployeeCode = Text(e) })" />
+            </FieldError>
             <StaffStoredValue Present="@form.Present?.EmployeeCode" Typed="@form.Draft.EmployeeCode" />
         </div>
-        <div class="field">
+        <div class="field person-short">
             <label class="field__label" for="sw-position">@L["Staff_Position"]</label>
             <input id="sw-position" type="text" maxlength="200" value="@form.Draft.Position" @oninput="e => Set(d => d with { Position = Text(e) })" />
             <StaffStoredValue Present="@form.Present?.Position" Typed="@form.Draft.Position" />
         </div>
-        <div class="field">
+        <div class="field person-short">
             <label class="field__label" for="sw-department">@L["Staff_Department"]</label>
             <input id="sw-department" type="text" maxlength="200" value="@form.Draft.Department" @oninput="e => Set(d => d with { Department = Text(e) })" />
             <StaffStoredValue Present="@form.Present?.Department" Typed="@form.Draft.Department" />
         </div>
-        <div class="field">
+        <div class="field person-short">
             <label class="field__label" for="sw-start">@L["Staff_StartDate"]</label>
             <input id="sw-start" type="date" value="@StaffDates.ToInput(form.Draft.StartDate)" @onchange="e => Set(d => d with { StartDate = StaffDates.FromInput(Text(e)) })" />
             <StaffStoredValue Present="@(form.Present is null ? null : StaffDates.Show(form.Present.StartDate))" Typed="@StaffDates.Show(form.Draft.StartDate)" />
         </div>
-        <div class="field">
+        <div class="field person-short">
             <label class="field__label" for="sw-qualification">@L["Staff_Qualification"]</label>
             <input id="sw-qualification" type="text" maxlength="200" value="@form.Draft.Qualification" @oninput="e => Set(d => d with { Qualification = Text(e) })" />
             <StaffStoredValue Present="@form.Present?.Qualification" Typed="@form.Draft.Qualification" />
         </div>
-        <div class="field">
+        <div class="field person-short">
             <label class="field__label" for="sw-grade">@L["Staff_SkillGrade"]</label>
             <input id="sw-grade" type="text" maxlength="200" value="@form.Draft.SkillGrade" @oninput="e => Set(d => d with { SkillGrade = Text(e) })" />
             <StaffStoredValue Present="@form.Present?.SkillGrade" Typed="@form.Draft.SkillGrade" />
@@ -49,14 +51,7 @@
                 <p class="field__help staff-present" role="status">@L["Staff_Present"] @(present.ManagerRecordId == Guid.Empty ? L["Staff_NotEntered"].Value : present.ManagerName)</p>
             }
         </div>
-        @if (Screen.ActionErrorKey is not null)
-        {
-            <p class="error" role="alert">@L[Screen.ActionErrorKey]</p>
-        }
-        <div class="cluster">
-            <button id="staff-save" class="@("btn btn--primary" + (Screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@Screen.IsBusy" aria-busy="@(Screen.IsBusy ? "true" : "false")">@L["Staff_Save"]</button>
-            <button id="staff-cancel" type="button" class="btn btn--secondary" disabled="@Screen.IsBusy" @onclick="Screen.Cancel">@L["Common_Cancel"]</button>
-        </div>
+        <StaffFormButtons Screen="Screen" />
     </form>
 
     @if (Screen.IsPickingManager)
@@ -66,11 +61,11 @@
 }
 else if (Screen.Record?.Work is { } work)
 {
-    <Fold Kind="staff.work" Title="@L["Staff_Tab_Work"]" Empty="IsEmpty(work)">
+    <Fold Kind="staff.work" Id="staff-work" Title="@L["Staff_Tab_Work"]" Empty="IsEmpty(work)">
         <Actions>
             @if (Screen.CanManage)
             {
-                <button id="staff-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditWork">@L["Common_Edit"]</button>
+                <button id="staff-work-edit" type="button" class="btn btn--secondary btn--sm" @onclick="Screen.EditWork">@L["Common_Edit"]</button>
             }
         </Actions>
         <ChildContent>

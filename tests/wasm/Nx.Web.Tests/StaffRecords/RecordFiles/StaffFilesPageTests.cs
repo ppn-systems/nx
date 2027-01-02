@@ -153,7 +153,7 @@ public sealed partial class StaffFilesPageTests : CrmHarness
         await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
 
         Assert.Contains(TransferGroup.Upload, _transfer.Stopped);
-        Assert.DoesNotContain(this.Js.Calls, static c => c.Identifier == "confirm");
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") == "staff-leave-confirm").ConfigureAwait(true));
         Assert.Empty(_server.Completed);
         _ = _transfer.Held.TrySetResult(TransferResult.Done);
     }
@@ -169,13 +169,13 @@ public sealed partial class StaffFilesPageTests : CrmHarness
         PersonPage person = (await page.ComponentAsync<PersonPage>().ConfigureAwait(true))!;
         Assert.True((bool)typeof(PersonPage).GetProperty("HasUnfinishedWork", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(person)!);
 
-        // The substitute browser answers false: stay.
+        // The page asks in its own dialog, and stays until answered.
         NavigationLock guard = (await page.ComponentAsync<NavigationLock>().ConfigureAwait(true))!;
         LocationChangingContext leaving = new() { TargetLocation = "members", CancellationToken = CancellationToken.None };
         await page.Dispatcher.InvokeAsync(() => guard.OnBeforeInternalNavigation.InvokeAsync(leaving)).ConfigureAwait(true);
 
-        (string _, string question) = Assert.Single(this.Js.Calls, static c => c.Identifier == "confirm");
-        Assert.Equal("StaffFile_Leave", question);
+        DomNode question = await page.ByIdAsync("staff-leave-message").ConfigureAwait(true);
+        Assert.Equal("StaffFile_Leave", question.Text.Trim());
         Assert.DoesNotContain(TransferGroup.Upload, _transfer.Stopped);
         _ = _transfer.Held.TrySetResult(TransferResult.Done);
         await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);

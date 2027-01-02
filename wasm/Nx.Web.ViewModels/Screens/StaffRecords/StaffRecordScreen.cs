@@ -655,6 +655,7 @@ public sealed partial class StaffRecordScreen
         this.ErrorKey = null;
         this.IsBusy = false;
         this.IsConfirmingUnlink = false;
+        this.LockErrorKey = null;
         this.Close();
         this.Files?.Forget();
     }
