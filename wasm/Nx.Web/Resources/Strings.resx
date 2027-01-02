@@ -100,7 +100,7 @@
   <data name="Provision_Submit" xml:space="preserve"><value>Thêm</value></data>
   <data name="MemberRoles_Title" xml:space="preserve"><value>Vai trò của {0}</value></data>
   <data name="MemberRoles_Hint" xml:space="preserve"><value>Đánh dấu các vai trò thành viên được giữ. Vai trò có thời hạn vẫn giữ nguyên thời hạn.</value></data>
-  <data name="Roles_Col_Purpose" xml:space="preserve"><value>Dùng để làm gì</value></data>
+  <data name="Roles_Col_Purpose" xml:space="preserve"><value>Quyền chính</value></data>
   <data name="Roles_Purpose_All" xml:space="preserve"><value>Mọi việc</value></data>
   <data name="Roles_Purpose_None" xml:space="preserve"><value>Chỉ dùng tài khoản của mình</value></data>
   <data name="Roles_Start" xml:space="preserve"><value>Bắt đầu từ</value></data>
@@ -128,7 +128,7 @@
   <data name="Roles_Priority" xml:space="preserve"><value>Cấp bậc (số)</value></data>
   <data name="Roles_Permissions" xml:space="preserve"><value>Quyền</value></data>
   <data name="Roles_Inherits" xml:space="preserve"><value>Kế thừa vai trò</value></data>
-  <data name="Roles_System" xml:space="preserve"><value>Hệ thống</value></data>
+  <data name="Roles_System" xml:space="preserve"><value>Có sẵn</value></data>
   <data name="Roles_DeleteConfirm" xml:space="preserve"><value>Xóa vai trò {0}?</value></data>
   <data name="Roles_Empty" xml:space="preserve"><value>Chưa có vai trò nào.</value></data>
   <data name="Perm_Name_session_manage_own" xml:space="preserve"><value>Sử dụng ứng dụng (quyền cơ bản)</value></data>
@@ -234,7 +234,7 @@
   <data name="Roles_Tab_Compare" xml:space="preserve"><value>So sánh</value></data>
   <data name="Roles_Copy" xml:space="preserve"><value>Sao chép thành vai trò mới</value></data>
   <data name="Roles_Actions" xml:space="preserve"><value>Thao tác với vai trò {0}</value></data>
-  <data name="Roles_Members" xml:space="preserve"><value>Số thành viên</value></data>
+  <data name="Roles_Members" xml:space="preserve"><value>Số người</value></data>
   <data name="Roles_CountsFailed" xml:space="preserve"><value>Chưa đếm được số thành viên.</value></data>
   <data name="Roles_CountsPartial" xml:space="preserve"><value>Số thành viên chỉ tính trong 5000 người đầu tiên.</value></data>
   <data name="Roles_Locked_Priority" xml:space="preserve"><value>Vai trò này ngang hoặc cao hơn vai trò của bạn.</value></data>
@@ -244,7 +244,7 @@
   <data name="Roles_CombinedHint" xml:space="preserve"><value>Vai trò này dùng quyền gộp {0}: quyền mới thuộc nhóm sẽ tự được thêm.</value></data>
   <data name="Roles_NoPermissions" xml:space="preserve"><value>Vai trò này chưa có quyền nào.</value></data>
   <data name="Roles_Columns" xml:space="preserve"><value>Vai trò đem so sánh</value></data>
-  <data name="Roles_OnlyDifferences" xml:space="preserve"><value>Chỉ hiện khác biệt</value></data>
+  <data name="Roles_OnlyDifferences" xml:space="preserve"><value>Chỉ hiện chỗ khác nhau</value></data>
   <data name="Roles_Compare_NoColumns" xml:space="preserve"><value>Hãy chọn ít nhất một vai trò.</value></data>
   <data name="Roles_Compare_Same" xml:space="preserve"><value>Các vai trò đã chọn giống hệt nhau.</value></data>
   <data name="Roles_Cell_Own" xml:space="preserve"><value>Có</value></data>
@@ -784,11 +784,11 @@
   <data name="Nav_Units" xml:space="preserve"><value>Nhóm nhân viên</value></data>
   <data name="Units_New" xml:space="preserve"><value>Thêm nhóm</value></data>
   <data name="Units_NewTitle" xml:space="preserve"><value>Thêm nhóm</value></data>
-  <data name="Units_EditTitle" xml:space="preserve"><value>Đổi tên nhóm</value></data>
+  <data name="Units_EditTitle" xml:space="preserve"><value>Đổi tên nhóm “{0}”</value></data>
   <data name="Units_Name" xml:space="preserve"><value>Tên nhóm</value></data>
   <data name="Units_Kind" xml:space="preserve"><value>Loại</value></data>
   <data name="Units_KindAll" xml:space="preserve"><value>Tất cả loại</value></data>
-  <data name="Units_Members" xml:space="preserve"><value>Thành viên</value></data>
+  <data name="Units_Members" xml:space="preserve"><value>Số người</value></data>
   <data name="Units_Rename" xml:space="preserve"><value>Đổi tên</value></data>
   <data name="Units_Empty" xml:space="preserve"><value>Chưa có nhóm nào.</value></data>
   <data name="Units_DeleteConfirm" xml:space="preserve"><value>Xóa nhóm "{0}"? Kênh của nhóm sẽ được lưu trữ, không bị xóa.</value></data>
@@ -804,8 +804,7 @@
   <data name="UnitMembers_TitleNamed" xml:space="preserve"><value>Thành viên nhóm: {0}</value></data>
   <data name="UnitMembers_Back" xml:space="preserve"><value>Quay lại</value></data>
   <data name="UnitMembers_Assigned" xml:space="preserve"><value>Đã thêm</value></data>
-  <data name="UnitMembers_Add" xml:space="preserve"><value>Thêm thành viên</value></data>
-  <data name="UnitMembers_AddButton" xml:space="preserve"><value>Thêm</value></data>
+  <data name="UnitMembers_Add" xml:space="preserve"><value>Thêm người</value></data>
   <data name="UnitMembers_Remove" xml:space="preserve"><value>Bỏ</value></data>
   <data name="UnitMembers_Saved" xml:space="preserve"><value>Đã lưu: thêm {0}, bỏ {1}.</value></data>
   <data name="UnitMembers_Unnamed" xml:space="preserve"><value>Thành viên chưa đọc được tên</value></data>
@@ -1184,6 +1183,10 @@
   <data name="Units_NoMatch" xml:space="preserve"><value>Không có nhóm nào thuộc loại này.</value></data>
   <data name="UnitMembers_NoneAssigned" xml:space="preserve"><value>Nhóm chưa có thành viên.</value></data>
   <data name="UnitMembers_NoCandidates" xml:space="preserve"><value>Không còn ai để thêm.</value></data>
+  <data name="UnitMembers_Unsaved_New" xml:space="preserve"><value>Chưa lưu</value></data>
+  <data name="UnitMembers_RemoveNamed" xml:space="preserve"><value>Bỏ {0} khỏi nhóm</value></data>
+  <data name="UnitMembers_PickerTitle" xml:space="preserve"><value>Thêm người vào “{0}”</value></data>
+  <data name="UnitMembers_AddPicked" xml:space="preserve"><value>Thêm {0} người</value></data>
   <data name="Error_Stale" xml:space="preserve"><value>Người khác vừa thay đổi dữ liệu này nên chưa có gì được thay đổi.</value></data>
   <data name="Action_LoadPresent" xml:space="preserve"><value>Tải trạng thái hiện tại</value></data>
   <data name="Action_LoadPresent_Hint" xml:space="preserve"><value>Tải bản hiện tại sẽ thay những gì bạn vừa sửa ở đây.</value></data>
@@ -2167,18 +2170,16 @@
   <data name="Reminders_NoTerm" xml:space="preserve"><value>Chưa đặt thời hạn lưu thông tin nhân viên, nên Nx không nhắc được.</value></data>
   <data name="Reminders_NoTerm_Link" xml:space="preserve"><value>Đặt thời hạn lưu</value></data>
   <data name="Reminders_LegalHold" xml:space="preserve"><value>Hiện đang tạm giữ dữ liệu theo yêu cầu pháp lý nên không xóa được thông tin nhân viên nào. Các nhắc này sẽ hiện lại sau đó.</value></data>
-  <data name="Reminders_ShowHidden" xml:space="preserve"><value>Xem mục đang tạm ẩn</value></data>
-  <data name="Reminders_HiddenCount" xml:space="preserve"><value>{0} mục đang tạm ẩn</value></data>
   <data name="Reminders_Col_What" xml:space="preserve"><value>Việc</value></data>
-  <data name="Reminders_Contract_Ahead" xml:space="preserve"><value>Hợp đồng sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Contract_Ahead" xml:space="preserve"><value>Hợp đồng hết hạn ngày {0}</value></data>
   <data name="Reminders_Contract_Today" xml:space="preserve"><value>Hợp đồng hết hạn hôm nay ({0})</value></data>
-  <data name="Reminders_Contract_Over" xml:space="preserve"><value>Hợp đồng đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
-  <data name="Reminders_Probation_Ahead" xml:space="preserve"><value>Hợp đồng thử việc sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Contract_Over" xml:space="preserve"><value>Hợp đồng đã hết hạn ngày {0}</value></data>
+  <data name="Reminders_Probation_Ahead" xml:space="preserve"><value>Hợp đồng thử việc hết hạn ngày {0}</value></data>
   <data name="Reminders_Probation_Today" xml:space="preserve"><value>Hợp đồng thử việc hết hạn hôm nay ({0})</value></data>
-  <data name="Reminders_Probation_Over" xml:space="preserve"><value>Hợp đồng thử việc đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
-  <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Giấy tờ sắp hết hạn: hết hạn ngày {0}, còn {1} ngày</value></data>
+  <data name="Reminders_Probation_Over" xml:space="preserve"><value>Hợp đồng thử việc đã hết hạn ngày {0}</value></data>
+  <data name="Reminders_Paper_Ahead" xml:space="preserve"><value>Giấy tờ hết hạn ngày {0}</value></data>
   <data name="Reminders_Paper_Today" xml:space="preserve"><value>Giấy tờ hết hạn hôm nay ({0})</value></data>
-  <data name="Reminders_Paper_Over" xml:space="preserve"><value>Giấy tờ đã hết hạn ngày {0}, đã qua {1} ngày</value></data>
+  <data name="Reminders_Paper_Over" xml:space="preserve"><value>Giấy tờ đã hết hạn ngày {0}</value></data>
   <data name="Reminders_Retention" xml:space="preserve"><value>Đã hết thời hạn lưu thông tin nhân viên từ ngày {0}</value></data>
   <data name="Reminders_Retention_Note" xml:space="preserve"><value>Tổ chức quyết định xóa hay giữ; Nx không tự xóa gì.</value></data>
   <data name="Reminders_Retention_NeedsAdmin" xml:space="preserve"><value>Cần quản trị viên tổ chức quyết định.</value></data>
@@ -2189,6 +2190,24 @@
   <data name="Reminders_EmptyHidden" xml:space="preserve"><value>Không có mục nào đang tạm ẩn.</value></data>
   <data name="Reminders_More" xml:space="preserve"><value>Xem thêm</value></data>
   <data name="Reminders_Error_Stale" xml:space="preserve"><value>Mục này vừa thay đổi; danh sách đã được đọc lại.</value></data>
+  <data name="Reminders_View" xml:space="preserve"><value>Đang xem</value></data>
+  <data name="Reminders_ViewShown" xml:space="preserve"><value>Đang nhắc</value></data>
+  <data name="Reminders_ViewHidden" xml:space="preserve"><value>Tạm ẩn</value></data>
+  <data name="Reminders_Col_Due" xml:space="preserve"><value>Hạn</value></data>
+  <data name="Reminders_Due_Ahead" xml:space="preserve"><value>còn {0} ngày</value></data>
+  <data name="Reminders_Due_Today" xml:space="preserve"><value>hôm nay</value></data>
+  <data name="Reminders_Due_Over" xml:space="preserve"><value>đã qua {0} ngày</value></data>
+  <data name="Reminders_Group_Over" xml:space="preserve"><value>Quá hạn</value></data>
+  <data name="Reminders_Group_Week" xml:space="preserve"><value>Trong 7 ngày</value></data>
+  <data name="Reminders_Group_Month" xml:space="preserve"><value>Trong 30 ngày</value></data>
+  <data name="Reminders_Group_Later" xml:space="preserve"><value>Sau 30 ngày</value></data>
+  <data name="Reminders_Group_Counted" xml:space="preserve"><value>{0} ({1})</value></data>
+  <data name="Reminders_Next_Contract" xml:space="preserve"><value>Thêm hợp đồng</value></data>
+  <data name="Reminders_Next_Paper" xml:space="preserve"><value>Cập nhật giấy tờ</value></data>
+  <data name="Reminders_Next_Open" xml:space="preserve"><value>Xem thông tin</value></data>
+  <data name="Reminders_Next_Named" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="Reminders_NoHide" xml:space="preserve"><value>Tạm ẩn</value></data>
+  <data name="Reminders_NoHide_Due" xml:space="preserve"><value>Sắp đến hạn hoặc đến hạn hôm nay nên không tạm ẩn được</value></data>
   <data name="Audit_Name_95" xml:space="preserve"><value>Ẩn hoặc hiện lại nhắc việc nhân viên</value></data>
   <data name="Audit_Sentence_95" xml:space="preserve"><value>đã ẩn hoặc hiện lại một nhắc việc của một nhân viên</value></data>
   <data name="Audit_Detail_reminder" xml:space="preserve"><value>Loại nhắc</value></data>
@@ -2494,12 +2513,35 @@
   <data name="Storage_Library" xml:space="preserve"><value>Xem và dọn tệp</value></data>
   <data name="Announcements_EndTitle" xml:space="preserve"><value>Kết thúc thông báo</value></data>
   <data name="Announcements_WithdrawTitle" xml:space="preserve"><value>Rút thông báo</value></data>
-  <data name="Units_DeleteTitle" xml:space="preserve"><value>Xóa nhóm</value></data>
+  <data name="Units_DeleteTitle" xml:space="preserve"><value>Xóa nhóm “{0}”?</value></data>
   <data name="Units_Total" xml:space="preserve"><value>{0} nhóm</value></data>
+  <data name="Units_OpenMembers" xml:space="preserve"><value>Xem và thêm người</value></data>
+  <data name="Units_DeleteButton" xml:space="preserve"><value>Xóa nhóm</value></data>
+  <data name="Units_LeaveTitle" xml:space="preserve"><value>Rời trang mà không lưu?</value></data>
+  <data name="Units_Leave" xml:space="preserve"><value>Bạn chưa lưu thành viên của nhóm này.</value></data>
+  <data name="Units_LeaveConfirm" xml:space="preserve"><value>Rời trang</value></data>
+  <data name="Units_Unsaved_Label" xml:space="preserve"><value>Thay đổi chưa lưu của nhóm</value></data>
+  <data name="Units_Unsaved" xml:space="preserve"><value>Chưa lưu: thêm {0}, bỏ {1}</value></data>
+  <data name="Units_Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
   <data name="DealStages_ArchiveTitle" xml:space="preserve"><value>Lưu trữ bước</value></data>
   <data name="Pipelines_ArchiveTitle" xml:space="preserve"><value>Lưu trữ quy trình</value></data>
-  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Xóa vai trò</value></data>
+  <data name="Roles_DeleteTitle" xml:space="preserve"><value>Xóa vai trò “{0}”?</value></data>
   <data name="Roles_Total" xml:space="preserve"><value>{0} vai trò</value></data>
+  <data name="Roles_Kind" xml:space="preserve"><value>Loại</value></data>
+  <data name="Roles_KindAll" xml:space="preserve"><value>Mọi loại</value></data>
+  <data name="Roles_Kind_Custom" xml:space="preserve"><value>Tự tạo</value></data>
+  <data name="Roles_SearchList" xml:space="preserve"><value>Tên vai trò hoặc quyền</value></data>
+  <data name="Roles_NoneFound" xml:space="preserve"><value>Không có vai trò nào khớp.</value></data>
+  <data name="Roles_DeleteButton" xml:space="preserve"><value>Xóa vai trò</value></data>
+  <data name="Roles_LeaveTitle" xml:space="preserve"><value>Rời trang mà không lưu?</value></data>
+  <data name="Roles_LeaveConfirm" xml:space="preserve"><value>Rời trang</value></data>
+  <data name="Roles_Overview" xml:space="preserve"><value>Tóm tắt</value></data>
+  <data name="Roles_Overview_Count" xml:space="preserve"><value>Đã có {0} quyền</value></data>
+  <data name="Roles_Unsaved_Label" xml:space="preserve"><value>Thay đổi chưa lưu của vai trò</value></data>
+  <data name="Roles_Unsaved_New" xml:space="preserve"><value>Chưa lưu: vai trò mới</value></data>
+  <data name="Roles_Unsaved_Other" xml:space="preserve"><value>Chưa lưu: thông tin vai trò</value></data>
+  <data name="Roles_Unsaved_Permissions" xml:space="preserve"><value>Chưa lưu: thêm {0} quyền, bỏ {1} quyền</value></data>
+  <data name="Roles_Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Xóa câu trả lời nhanh</value></data>
   <data name="QuickReplies_Total" xml:space="preserve"><value>{0}/{1} câu trả lời cho cả đội</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Ngắt kết nối kênh</value></data>

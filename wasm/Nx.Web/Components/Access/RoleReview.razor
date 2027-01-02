@@ -53,8 +53,7 @@
         }
     </ul>
 }
-<details class="card perm-group">
-    <summary>@L["Roles_Advanced"]</summary>
+<Fold Kind="role.review" Plain Title="@L["Roles_Advanced"]" FoldedAtFirst>
     <p>@L["Roles_Slug"]: <span class="mono">@draft.Slug</span></p>
     <p>@L["Roles_Priority"]: @(changes.OldPriority is { } old ? $"{old} → {draft.Priority}" : draft.Priority.ToString(System.Globalization.CultureInfo.CurrentCulture))</p>
     @if (changes.AddedEntries.Count > 0 || changes.RemovedEntries.Count > 0)
@@ -73,7 +72,7 @@
         </div>
     }
     <PermissionNodes Entries="@([.. changes.Added, .. changes.Removed])" />
-</details>
+</Fold>
 
 @code {
     [Parameter, EditorRequired] public RolesScreen Screen { get; set; } = default!;

@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Push;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;

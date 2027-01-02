@@ -10,6 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Application.Tests.Fixtures;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Migrations;
@@ -144,6 +145,45 @@ public sealed class PostgresPushDeliveryStoreIntegrationTests : IAsyncLifetime
             _ = Assert.Single(await store.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
             Assert.Equal(3, relay.Turns);
         }
+    }
+
+    [Fact]
+    public async Task UpsertDevice_EveryProviderAndPlatform_IsWrittenAsItsNumberAndReadBack()
+    {
+        (OrganizationId organization, MemberId member, _) = await this.SeedOrganizationAsync("push-numbers").ConfigureAwait(true);
+
+        foreach (PushProvider provider in Enum.GetValues<PushProvider>())
+        {
+            foreach (PushPlatform platform in Enum.GetValues<PushPlatform>())
+            {
+                // The store pairs no provider with a platform; only a WNS token has to be a channel address.
+                string token = $"https://db5.notify.windows.com/?token={provider}-{platform}";
+                PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organization, member, provider, platform, token)).ConfigureAwait(true);
+
+                Assert.Equal((provider, platform), (device.Provider, device.Platform));
+                Assert.Equal(
+                    $"{(int)provider}/{(int)platform}",
+                    await this.ScalarAsync<string>($"SELECT provider || '/' || platform FROM push_device WHERE id = '{device.Id}';").ConfigureAwait(true));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(257)]
+    [InlineData(-255)]
+    public async Task ClaimPushJobs_ADeviceNumberThatDoesNotFitTheEnum_IsNoMember(short stored)
+    {
+        (OrganizationId organization, MemberId member, RoomId room) = await this.SeedOrganizationAsync("no-member").ConfigureAwait(true);
+        Guid session = await this.InsertSessionAsync(organization, member).ConfigureAwait(true);
+        PushDeviceRecord device = await _store!.UpsertDeviceAsync(NewDevice(organization, member, PushProvider.Fcm, PushPlatform.Android, "out-of-range") with { DeviceSessionId = session }).ConfigureAwait(true);
+        // Only a write from outside the store can hold such a number; its low byte here is 1, which is a member of both enums.
+        await this.ExecAsync($"UPDATE push_device SET provider = {stored}, platform = {stored} WHERE id = '{device.Id}';").ConfigureAwait(true);
+        _ = await this.InsertOutboxAsync(organization, member, room, seq: 1).ConfigureAwait(true);
+
+        PushJob job = Assert.Single(await _store.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
+
+        PushDeviceRecord read = Assert.Single(job.Devices);
+        Assert.Equal(((PushProvider)0, (PushPlatform)0), (read.Provider, read.Platform));
     }
 
     [Fact]

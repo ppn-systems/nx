@@ -28,12 +28,7 @@
     .avatar, .pick.is-selected { border: 1px solid CanvasText; }
 }
 
-/* The page of one role: groups of permissions that open, each with how much of it the role holds. */
-.card.perm-group { padding-block: var(--space-2); }
-.perm-group > summary { padding: var(--space-2) 0; cursor: pointer; font-weight: 600; }
-.perm-group__count { margin-left: var(--space-2); color: var(--text-secondary); font-weight: 400; }
 .page-header h1 .badge { margin-left: var(--space-3); vertical-align: middle; }
-#role-form .choices + * { margin-top: var(--space-3); }
 
 /* The log and the requests for personal data: one search beside the filter button, and a row that opens. */
 table.grid tr.dsr-detail td { background: var(--state-hover); }

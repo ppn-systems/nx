@@ -163,8 +163,10 @@ public sealed class OrganizationUnitMembersScreenTests
         await screen.LoadAsync();
 
         screen.Query = "bui";
+        screen.PickerQuery = "bui";
         Assert.Empty(screen.Assigned);
         screen.Query = string.Empty;
+        screen.PickerQuery = string.Empty;
 
         Assert.Equal([a], [.. screen.Assigned.Select(m => m.MemberId)]);
         Assert.Equal([b], [.. screen.Candidates.Select(m => m.MemberId)]);
@@ -206,6 +208,7 @@ public sealed class OrganizationUnitMembersScreenTests
         await screen.LoadAsync();
 
         screen.Query = "bui binh";
+        screen.PickerQuery = "bui binh";
 
         Assert.Equal([b], [.. screen.Candidates.Select(m => m.MemberId)]);
         Assert.Empty(screen.Assigned);
@@ -387,6 +390,7 @@ public sealed class OrganizationUnitMembersScreenTests
         await screen.LoadAsync();
 
         screen.Query = "bui";
+        screen.PickerQuery = "bui";
         await screen.Search!.Settled.ConfigureAwait(true);
 
         Assert.Equal([binh], [.. screen.Assigned.Select(m => m.MemberId)]);

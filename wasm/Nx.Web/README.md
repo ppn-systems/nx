@@ -38,7 +38,7 @@ shadow: a shadow is a focus ring.
 Plain CSS in `wwwroot/css/`, loaded in this order by `index.html`: `fonts.css`, `boot.css` (splash), `tokens.css`,
 `brands.css` (generated), then one sheet per group of pieces, each with its narrow-screen rules beside it: `base.css`
 (type, focus, page chrome, cards), `controls.css` (buttons, fields, menus), `lists.css` (tables, filters, states, badges),
-`dialogs.css`, `overview.css`, `audit.css`, `auth.css`, `crm.css`, `setup.css`, `people.css`, `person.css`, and last `layout.css` (the frame and the screens before
+`dialogs.css`, `overview.css`, `audit.css`, `auth.css`, `crm.css`, `setup.css`, `people.css`, `access.css` (roles, staff groups, reminders), `person.css`, `files.css`, and last `layout.css` (the frame and the screens before
 sign-in). `legal.css` styles the two static legal pages, which carry their own copy of the palette. No framework, no
 preprocessor, no icon font.
 
@@ -307,12 +307,20 @@ again.
 
 ## Roles and personal data requests
 
-The role list shows name, what the role is for (made from its permission groups) and how many people hold it; the
-comparison is the second tab. A role is made, changed, copied or read on its own page (`roles/new`,
+The role list shows name, main permissions (made from its permission groups), whether it is built in and how many people
+hold it, and is searched by role or permission name; the comparison is the second tab and opens with three roles. A role is made, changed, copied or read on its own page (`roles/new`,
 `roles/new/{slug}`, `roles/role/{slug}`). The code is made from the name (`RoleSlug`) and the rank follows the question
 "Có quản lý tài khoản của người khác không?"; a save never changes the rank of a present role unless the answer changed.
-Code, rank, inherited roles and permission nodes are under "Nâng cao". Saving takes two presses: the first names what
+Code, rank, inherited roles and permission nodes are under "Nâng cao". A bar at the foot appears once something is
+unsaved, and leaving then asks (`Components/Access/LeaveQuestion.razor`). Saving takes two presses: the first names what
 people gain and lose.
+
+## Staff groups and staff reminders
+
+The page of a group lists its members only; "Thêm người" opens a picker with a search and ticks. Adding and removing are
+a draft, saved or discarded from the bar at the foot, and leaving the group with a draft asks. Reminders are grouped by
+how near they are, counted from the server's date (`StaffReminderListScreen.Groups`); a group's number is shown only when
+all its rows are loaded. Each row offers its next step, and "Tạm ẩn" is in its "…" menu.
 
 The data requests list shows kind, subject, due time and state, overdue ones first; a row opens to show when it was
 asked, its size and until when it can be downloaded. The server lists newest first only, so opening or reloading reads up to

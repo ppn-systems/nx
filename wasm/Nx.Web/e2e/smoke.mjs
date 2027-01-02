@@ -1376,13 +1376,11 @@ const LAYOUT_PAGES = {
     'person-contracts': { tall: 'the head of a person holds the facts asked most and the tabs above the first contract' },
     members: { tall: 'the bar and how long records are kept' },
     overview: { tall: 'stays: two columns of cards for acting, not a list; the five lines that need the reader stand first' },
-    'staff-reminders': { tall: 'the heading of the reminders' },
     availability: { tall: 'the figures that filter and the bar stand before the first row' },
     announcements: { tall: 'the intro and the running and planned announcements' },
     storage: { tall: 'the use and the limit are figures before the first row' },
     statistics: { tall: 'the help, the bar and the figures' },
     'deal-stages': { tall: 'the intro and the head of the pipeline' },
-    'unit-members': { tall: 'the way back, the bar and the list of members before the first row' },
     files: { tall: 'the figures of the library and the bar stand before the files' },
     rooms: { tall: 'the intro and the bar' },
     board: { tall: 'the bar, the steps and the head of a column' },
@@ -2366,7 +2364,7 @@ async function staffRemindersFlow(browser, base, watch, pg) {
 
     await follow(page, page.locator('.areas a.area--people'));
     await follow(page, pageLink(page, 'staff-reminders'));
-    const rows = page.locator('#reminders-table tbody tr');
+    const rows = page.locator('#reminders-table tbody tr[data-kind]');
     await rows.first().waitFor({ timeout: 30000 });
     check('the reminders page keeps the list of the button, and counts nothing hidden',
         (await page.locator('#reminder-notice').count()) === 1 && (await page.locator('#reminders-hidden-count').count()) === 0);
@@ -2374,7 +2372,9 @@ async function staffRemindersFlow(browser, base, watch, pg) {
         (await rows.count()) === 2 && (await rows.first().innerText()).includes('đã qua 3 ngày'), await page.innerText('#reminders-table'));
     await reminderPictures(page, 'page');
 
-    await page.locator('#reminders-table tr[data-kind="Contract"] .act-hide').click();
+    const contract = page.locator('#reminders-table tr[data-kind="Contract"]');
+    await openRowMenu(contract);
+    await contract.locator('.act-hide').click();
     await counted(0);
     await page.waitForSelector('#reminders-hidden-count', { timeout: 30000 });
     await follow(page, pageLink(page, 'members'));
@@ -2709,6 +2709,19 @@ async function openMembers(page) {
 // ---------------------------------------------------------------- Roles (505)
 
 // The first press shows what changes, the second one saves.
+// A part that folds is remembered open or closed, so it is pressed only when it is closed.
+async function unfold(page, part) {
+    const toggle = page.locator(`${part} .fold__toggle`).first();
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') { await toggle.click(); }
+}
+
+// Leaves a role by its way back, answering the question about what is unsaved.
+async function leaveRole(page) {
+    await page.click('a.back-link');
+    await page.click('#leave-confirm');
+    await page.waitForSelector('#roles-table');
+}
+
 async function saveRole(page) {
     await page.click('#role-save');
     await page.waitForSelector('#role-summary');
@@ -2724,11 +2737,7 @@ async function roleShots(page, dir, name) {
         check(`${name} ${label}: no horizontal page overflow`, overflow <= 0, `overflow ${overflow}px`);
     };
     // Leaving a role with something typed asks first.
-    const leave = async () => {
-        page.once('dialog', dialog => dialog.accept());
-        await page.click('a.back-link');
-        await page.waitForSelector('#roles-table');
-    };
+    const leave = () => leaveRole(page);
     // The strip shows the pages of the current area only: go to people first.
     await openAccounts(page);
     await page.click('nav a[href="roles"]:visible');
@@ -2756,7 +2765,7 @@ async function roleShots(page, dir, name) {
     // A new role manages no account and holds nothing: tick one permission that needs the answer "yes".
     await page.click('#roles-tab-list');
     await page.click('#roles-new');
-    await page.click('details[data-group="people"] > summary');
+    await unfold(page, '[data-group="people"]');
     await page.check('input.act-perm[value="organization.member.create"]');
     await page.waitForSelector('.role-warning-rank');
     check(`${name}: a new role warns about the app right and the answer it needs`,
@@ -2768,15 +2777,15 @@ async function roleShots(page, dir, name) {
 // A role is made from its name and permissions alone, changed, copied and refused (prompt 737).
 async function rolePageFlow(page, pg) {
     const row = slug => page.locator(`tr[data-role="${slug}"]`);
-    const open = group => page.click(`details[data-group="${group}"] > summary`);
+    const open = group => unfold(page, `[data-group="${group}"]`);
     const second = `${ROLE_SLUG}-2`;
 
     await page.click('#roles-new');
     await page.waitForURL(/\/roles\/new$/);
     await page.fill('#role-name', 'Smoke role 2');
     check('the groups of permissions are closed, each with how many it holds',
-        (await page.locator('details[data-group][open]').count()) === 0
-        && (await page.innerText('details[data-group="messages"] .perm-group__count')).startsWith('0 '));
+        (await page.locator('[data-group] .fold__toggle[aria-expanded="true"]').count()) === 0
+        && (await page.innerText('[data-group="messages"] .fold__summary')).startsWith('0 '));
     check('neither a code, a number nor a permission node is met on the way',
         !(await page.locator('#role-slug').isVisible()) && !(await page.locator('#role-priority').isVisible())
         && (await page.locator('.perm__node:visible').count()) === 0);
@@ -2796,13 +2805,19 @@ async function rolePageFlow(page, pg) {
     check('the change is kept and the code did not change',
         await page.locator('input.act-perm[value="chat.message.pin"]').isChecked() && (await page.inputValue('#role-slug')) === second);
 
+    check('the bar of unsaved changes is not there before a change', (await page.locator('#role-save-bar').count()) === 0);
     await page.fill('#role-name', 'Smoke role 2 đổi');
-    let asked = '';
-    page.once('dialog', dialog => { asked = dialog.message(); return dialog.dismiss(); });
-    await page.click('#role-cancel');
-    await sleep(500);
+    await page.click('a.back-link');
+    await page.waitForSelector('#leave-confirm');
+    await page.click('.dialog--confirm [data-dialog-cancel]');
+    await page.waitForSelector('#leave-confirm', { state: 'detached' });
     check('leaving with a change asks, and staying keeps what was typed',
-        asked.length > 0 && page.url().endsWith(second) && (await page.inputValue('#role-name')) === 'Smoke role 2 đổi');
+        page.url().endsWith(second) && (await page.inputValue('#role-name')) === 'Smoke role 2 đổi');
+    await page.click('#role-cancel');
+    await page.waitForSelector('#role-save-bar', { state: 'detached' });
+    await expectFocus(page, 'discarding a role: focus goes to its name', '#role-name');
+    check('discarding shows what is saved', (await page.inputValue('#role-name')) === 'Smoke role 2');
+    await page.fill('#role-name', 'Smoke role 2 đổi');
 
     await page.click('#role-save');
     await page.waitForSelector('#role-summary');
@@ -2816,9 +2831,7 @@ async function rolePageFlow(page, pg) {
     await page.click('#role-save');
     await page.waitForSelector('#role-form [role="alert"].error');
     check('the name of a system role is refused', (await page.locator('#role-summary').count()) === 0);
-    page.once('dialog', dialog => dialog.accept());
-    await page.click('#role-cancel');
-    await page.waitForSelector('#roles-table');
+    await leaveRole(page);
 
     await openRowMenu(row(second));
     await row(second).locator('button.act-copy').click();
@@ -2845,7 +2858,7 @@ async function rolesInsight(page) {
 
     await row('owner').locator('a.act-view').click();
     await page.waitForSelector('#role-manages');
-    await page.click('#role-advanced > summary');
+    await unfold(page, '#role-advanced');
     check('a system role is read without fields, with its permissions named and their nodes under "Nâng cao"',
         (await page.locator('#role-form').count()) === 0
         && (await page.locator('#role-advanced .perm__node:text-is("compliance.erase")').count()) === 1);
@@ -2854,7 +2867,7 @@ async function rolesInsight(page) {
     await openRowMenu(row('auditor'));
     await row('auditor').locator('button.act-copy').click();
     await page.waitForSelector('#role-omitted');
-    await page.locator('#role-omitted summary').click();
+    await unfold(page, '#role-omitted');
     check('a copy leaves the explicit-only permission out and says so',
         (await page.locator('#role-omitted li[data-node="compliance.oversee.read"]').count()) === 1
         && !(await page.locator('input.act-perm[value="compliance.oversee.read"]').isChecked()));
@@ -5815,7 +5828,7 @@ async function main() {
         await page.waitForSelector('#roles-new');
         await page.click('#roles-new');
         await page.fill('#role-name', 'Smoke role');
-        await page.click('details[data-group="account"] > summary');
+        await unfold(page, '[data-group="account"]');
         await page.locator('input.act-perm').first().check();
         await saveRole(page);
         await page.waitForSelector(`tr[data-role="${ROLE_SLUG}"]`, { timeout: 30000 });
