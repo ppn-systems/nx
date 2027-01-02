@@ -24,7 +24,7 @@ public sealed class ChannelFriendRequestPolicyTests
         "FriendRequestInvalidPhone", "FriendRequestInvalidGreeting", "FriendRequestUndoTargetMissing", "FriendRequestTooFast",
         "FriendRequestNotFound", "FriendRequestBlocked", "FriendRequestExpired", "FriendRequestAlreadyFriends",
         "FriendRequestAlreadyRequested", "FriendRequestAlreadyReceived", "FriendRequestRejected", "FriendRequestFailedGeneric",
-        "FriendRequestEntryLabel", "FriendRequestModalTitle", "FriendRequestPhoneLabel", "FriendRequestPhoneWatermark",
+        "FriendRequestEntryLabel", "FriendRequestDialogTitle", "FriendRequestPhoneLabel", "FriendRequestPhoneWatermark",
         "FriendRequestFindButton", "FriendRequestSearching", "FriendRequestFoundPrompt", "FriendRequestGreetingLabel",
         "FriendRequestGreetingWatermark", "FriendRequestSendButton", "FriendRequestSending", "FriendRequestSentNotice",
         "FriendRequestSentListTitle", "FriendRequestWithdrawButton", "FriendRequestWithdrawing", "FriendRequestWithdrawnNotice",

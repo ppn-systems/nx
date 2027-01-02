@@ -14,7 +14,7 @@
         <controls:DialogFrame.Title>
             <Grid ColumnDefinitions="Auto,8,*">
                 <PathIcon Data="{DynamicResource Nx.Icon.UserPlus}" Width="16" Height="16" Foreground="{DynamicResource Nx.TextSecondary}" />
-                <TextBlock Grid.Column="2" Text="{Binding L.FriendRequestModalTitle}" />
+                <TextBlock Grid.Column="2" Text="{Binding L.FriendRequestDialogTitle}" />
             </Grid>
         </controls:DialogFrame.Title>
         <StackPanel Margin="16" Spacing="10">

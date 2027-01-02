@@ -77,8 +77,8 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
     /// <summary>Localized Manage Labels dialog title for the active scope.</summary>
     public string DialogTitle => this.IsOrganizationScoped
-        ? _loc.ManageOrganizationLabelsModalTitle
-        : _loc.ManageLabelsModalTitle;
+        ? _loc.ManageOrganizationLabelsDialogTitle
+        : _loc.ManageLabelsDialogTitle;
 
     /// <summary>Localized Manage Labels dialog subtitle for the active scope.</summary>
     public string DialogSubtitle => this.IsOrganizationScoped
@@ -165,8 +165,8 @@ public sealed partial class ConversationLabelManagerViewModel : ObservableObject
 
     /// <summary>Localized header title for the Add/Edit form.</summary>
     public string EditorTitle => this.IsExistingLabel
-        ? _loc.Get("EditLabelModalTitle")
-        : _loc.Get("AddNewLabelModalTitle");
+        ? _loc.Get("EditLabelDialogTitle")
+        : _loc.Get("AddNewLabelDialogTitle");
 
     /// <summary>Localized primary action button label for the Add/Edit form.</summary>
     public string SubmitButtonText => this.IsExistingLabel

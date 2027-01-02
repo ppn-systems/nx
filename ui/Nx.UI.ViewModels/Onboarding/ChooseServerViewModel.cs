@@ -152,7 +152,7 @@ public sealed partial class ChooseServerViewModel : ObservableObject
     public string TofuDialogDescription
         => this.PendingTofuServer is null
             ? string.Empty
-            : _loc.Format("TofuModalDescriptionFormat", this.PendingTofuServer.DisplayHost);
+            : _loc.Format("TofuDialogDescriptionFormat", this.PendingTofuServer.DisplayHost);
 
     /// <summary>True when the server is pinned and Email+Password credentials are non-empty.</summary>
     public bool CanSignInWithPassword

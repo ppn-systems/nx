@@ -29,7 +29,7 @@
                             BorderBrush="{DynamicResource Nx.Border}"
                             BorderThickness="0,0,0,1">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="{Binding L.ProfileModalTitle}"
+                            <TextBlock Text="{Binding L.ProfileDialogTitle}"
                                        FontSize="15"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"

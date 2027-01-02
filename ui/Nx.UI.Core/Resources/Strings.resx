@@ -180,10 +180,10 @@
   <data name="PreProvisionedNotice" xml:space="preserve">
     <value>Đăng nhập bằng tài khoản đã được quản trị viên tổ chức cấp cho bạn.</value>
   </data>
-  <data name="TofuModalTitle" xml:space="preserve">
+  <data name="TofuDialogTitle" xml:space="preserve">
     <value>Xác nhận kết nối máy chủ mới</value>
   </data>
-  <data name="TofuModalDescriptionFormat" xml:space="preserve">
+  <data name="TofuDialogDescriptionFormat" xml:space="preserve">
     <value>Đây là lần đầu bạn kết nối đến máy chủ '{0}' trên thiết bị này. Vui lòng kiểm tra đúng tên máy chủ của tổ chức trước khi tiếp tục.</value>
   </data>
   <data name="TofuEndpointLabel" xml:space="preserve">
@@ -282,7 +282,7 @@
   <data name="NewDirectChatTooltip" xml:space="preserve">
     <value>Nhắn tin riêng mới</value>
   </data>
-  <data name="NewDirectChatModalTitle" xml:space="preserve">
+  <data name="NewDirectChatDialogTitle" xml:space="preserve">
     <value>Nhắn tin riêng mới</value>
   </data>
   <data name="NewDirectChatSearchPlaceholder" xml:space="preserve">
@@ -309,7 +309,7 @@
   <data name="ClearLabelFilterMenuLabel" xml:space="preserve">
     <value>Bỏ lọc phân loại</value>
   </data>
-  <data name="ManageLabelsModalTitle" xml:space="preserve">
+  <data name="ManageLabelsDialogTitle" xml:space="preserve">
     <value>Quản lý thẻ phân loại</value>
   </data>
   <data name="YourLabelsSubtitle" xml:space="preserve">
@@ -318,10 +318,10 @@
   <data name="AddLabelButton" xml:space="preserve">
     <value>Thêm phân loại</value>
   </data>
-  <data name="AddNewLabelModalTitle" xml:space="preserve">
+  <data name="AddNewLabelDialogTitle" xml:space="preserve">
     <value>Thêm phân loại</value>
   </data>
-  <data name="EditLabelModalTitle" xml:space="preserve">
+  <data name="EditLabelDialogTitle" xml:space="preserve">
     <value>Chỉnh sửa phân loại</value>
   </data>
   <data name="LabelNameHeader" xml:space="preserve">
@@ -438,7 +438,7 @@
   <data name="OverseeBannerText" xml:space="preserve">
     <value>Chế độ tra cứu chỉ đọc. Lượt xem được lưu lịch sử.</value>
   </data>
-  <data name="CreateChannelModalTitle" xml:space="preserve">
+  <data name="CreateChannelDialogTitle" xml:space="preserve">
     <value>Tạo nhóm mới</value>
   </data>
   <data name="ChannelNamePlaceholder" xml:space="preserve">
@@ -651,7 +651,7 @@
   <data name="MenuQuitLabel" xml:space="preserve">
     <value>Thoát</value>
   </data>
-  <data name="SettingsModalTitle" xml:space="preserve">
+  <data name="SettingsDialogTitle" xml:space="preserve">
     <value>Cài đặt</value>
   </data>
   <data name="SettingsNavGeneral" xml:space="preserve">
@@ -963,7 +963,7 @@
   <data name="ClipboardInsertLinkButton" xml:space="preserve">
     <value>Chèn</value>
   </data>
-  <data name="ProfileModalTitle" xml:space="preserve">
+  <data name="ProfileDialogTitle" xml:space="preserve">
     <value>Thông tin tài khoản</value>
   </data>
   <data name="ProfileEditPersonalTitle" xml:space="preserve">
@@ -1188,10 +1188,10 @@
   <data name="HideHiddenConversationsMenu" xml:space="preserve">
     <value>Ẩn lại các trò chuyện đã ẩn</value>
   </data>
-  <data name="MuteModalTitle" xml:space="preserve">
+  <data name="MuteDialogTitle" xml:space="preserve">
     <value>Xác nhận</value>
   </data>
-  <data name="MuteModalPrompt" xml:space="preserve">
+  <data name="MuteDialogPrompt" xml:space="preserve">
     <value>Bạn có chắc chắn muốn tắt thông báo hội thoại này:</value>
   </data>
   <data name="MuteOption1Hour" xml:space="preserve">
@@ -1209,7 +1209,7 @@
   <data name="ConfirmAcceptButton" xml:space="preserve">
     <value>Đồng ý</value>
   </data>
-  <data name="AddMembersModalTitle" xml:space="preserve">
+  <data name="AddMembersDialogTitle" xml:space="preserve">
     <value>Thêm thành viên</value>
   </data>
   <data name="ManagedRoomMembersNotice" xml:space="preserve">
@@ -1227,7 +1227,7 @@
   <data name="AddMembersConfirmButton" xml:space="preserve">
     <value>Xác nhận</value>
   </data>
-  <data name="EditGroupModalTitle" xml:space="preserve">
+  <data name="EditGroupDialogTitle" xml:space="preserve">
     <value>Đổi tên và ảnh nhóm</value>
   </data>
   <data name="EditGroupNameLabel" xml:space="preserve">
@@ -1311,7 +1311,7 @@
   <data name="MessageActionDeleteForMe" xml:space="preserve">
     <value>Xóa chỉ ở phía tôi</value>
   </data>
-  <data name="MessageDetailsModalTitle" xml:space="preserve">
+  <data name="MessageDetailsDialogTitle" xml:space="preserve">
     <value>Chi tiết tin nhắn</value>
   </data>
   <data name="MessageDetailsSenderLabel" xml:space="preserve">
@@ -1326,7 +1326,7 @@
   <data name="MessageDetailsStatusLabel" xml:space="preserve">
     <value>Trạng thái</value>
   </data>
-  <data name="ShareModalTitle" xml:space="preserve">
+  <data name="ShareDialogTitle" xml:space="preserve">
     <value>Chia sẻ</value>
   </data>
   <data name="ShareSearchPlaceholder" xml:space="preserve">
@@ -1383,7 +1383,7 @@
   <data name="ComposerSendContactTooltip" xml:space="preserve">
     <value>Gửi danh thiếp</value>
   </data>
-  <data name="ComposerContactModalTitle" xml:space="preserve">
+  <data name="ComposerContactDialogTitle" xml:space="preserve">
     <value>Gửi danh thiếp</value>
   </data>
   <data name="ComposerScreenshotTooltip" xml:space="preserve">
@@ -1425,7 +1425,7 @@
   <data name="ComposerRemoveAllAttachments" xml:space="preserve">
     <value>Xóa tất cả</value>
   </data>
-  <data name="PollModalTitle" xml:space="preserve">
+  <data name="PollDialogTitle" xml:space="preserve">
     <value>Tạo bình chọn</value>
   </data>
   <data name="PollQuestionLabel" xml:space="preserve">
@@ -1827,7 +1827,7 @@
   <data name="QuickActionSearchMessagesLabel" xml:space="preserve">
     <value>Tìm tin nhắn</value>
   </data>
-  <data name="ManageOrganizationLabelsModalTitle" xml:space="preserve">
+  <data name="ManageOrganizationLabelsDialogTitle" xml:space="preserve">
     <value>Quản lý thẻ</value>
   </data>
   <data name="OrganizationLabelsSubtitle" xml:space="preserve">
@@ -2274,16 +2274,16 @@
   <data name="SeenByCount" xml:space="preserve">
     <value>Đã xem bởi {0}</value>
   </data>
-  <data name="DisappearingModalTitle" xml:space="preserve">
+  <data name="DisappearingDialogTitle" xml:space="preserve">
     <value>Đặt thời gian tự xóa tin nhắn</value>
   </data>
   <data name="NotifyLevelRowTitle" xml:space="preserve">
     <value>Mức thông báo</value>
   </data>
-  <data name="NotifyLevelModalTitle" xml:space="preserve">
+  <data name="NotifyLevelDialogTitle" xml:space="preserve">
     <value>Thông báo của cuộc trò chuyện</value>
   </data>
-  <data name="NotifyLevelModalPrompt" xml:space="preserve">
+  <data name="NotifyLevelDialogPrompt" xml:space="preserve">
     <value>Chọn khi nào bạn muốn được thông báo về tin nhắn mới.</value>
   </data>
   <data name="NotifyLevelOptionDefault" xml:space="preserve">
@@ -2547,7 +2547,7 @@
   <data name="FriendRequestEntryLabel" xml:space="preserve">
     <value>Kết bạn</value>
   </data>
-  <data name="FriendRequestModalTitle" xml:space="preserve">
+  <data name="FriendRequestDialogTitle" xml:space="preserve">
     <value>Gửi lời mời kết bạn</value>
   </data>
   <data name="FriendRequestPhoneLabel" xml:space="preserve">

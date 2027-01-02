@@ -4,14 +4,14 @@
              xmlns:rooms="clr-namespace:Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;assembly=Nx.UI.ViewModels"
              x:Class="Nx.UI.Components.Views.Conversations.MuteConversationDialogView"
              x:DataType="rooms:MuteConversationDialogViewModel">
-    <controls:DialogFrame Title="{Binding L.MuteModalTitle}"
+    <controls:DialogFrame Title="{Binding L.MuteDialogTitle}"
                           Close="{Binding CloseCommand}"
                           CloseName="{Binding L.CloseButton}"
                           CloseOnTapBeside="True"
                           CardMaxWidth="380">
         <StackPanel>
             <StackPanel Margin="16" Spacing="10">
-                <TextBlock Text="{Binding L.MuteModalPrompt}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
+                <TextBlock Text="{Binding L.MuteDialogPrompt}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Nx.TextSecondary}" />
                 <Button Command="{Binding SelectOptionCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="10,8" CornerRadius="{DynamicResource Nx.RadiusMedium}" Background="{DynamicResource Nx.Surface}">
                     <Button.CommandParameter><x:Int32>0</x:Int32></Button.CommandParameter>
                     <TextBlock Text="{Binding L.MuteOption1Hour}" FontSize="13" Foreground="{DynamicResource Nx.TextPrimary}" />
