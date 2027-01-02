@@ -56,9 +56,9 @@
 
 @media (max-width: 899.98px) {
     .dialog.panel-side { width: 100%; height: 100%; border-width: 0; border-radius: 0; }
-    /* The box for every file takes a line of its own beside the order, so the bar has to wrap. */
-    .toolbar:has(> .toolbar__end > .check) { flex-wrap: wrap; }
-    .toolbar__end:has(> .check) { display: flex; flex: 1 0 100%; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+    /* The box for every file and the order share what is left of the line, the box above where both do not fit. Only the
+       shared sheet has rules for the bar itself, so its end is what gives way. */
+    .toolbar__end:has(> .check) { flex: 1 1 0; flex-wrap: wrap; justify-content: flex-end; min-width: 0; }
 }
 
 @media (max-width: 599.98px) {
