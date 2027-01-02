@@ -19,7 +19,6 @@ using Nx.Application.Identity.Organizations;
 using Nx.Application.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
@@ -27,6 +26,7 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Xunit;
@@ -119,17 +119,7 @@ public sealed class MemberAdminInterruptedDisconnectTests
             MemberId target = MemberId.NewVersion7();
             await store.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = target,
-                    DisplayName = "Target",
-                    EmailNormalized = "target@interrupted.vn",
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "hash",
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(organization, target, "Target", "target@interrupted.vn", s_now) with { PasswordHash = "hash" },
                 [new MemberRoleAssignment(roles.Single(static r => r.Slug == SystemRoleCatalog.MemberSlug).Id, null)],
                 AuditLogEntry.Create(organization, ownerId, AuditAction.MemberProvisioned, s_now, targetMemberId: target)).ConfigureAwait(false);
             _ = await store.CompletePasswordSignInAsync(
@@ -157,17 +147,11 @@ public sealed class MemberAdminInterruptedDisconnectTests
             {
                 _identity = store,
                 _target = target,
-                _owner = new RequestContext(
+                _owner = TestRequests.Context(
                     organization,
                     ownerId,
-                    DeviceSessionId.NewVersion7(),
-                    Guid.NewGuid(),
-                    OrganizationRole.Owner,
-                    OrganizationCapabilities.None,
                     EffectivePermissionSet.FromDefinitions([roles.Single(static r => r.Slug == SystemRoleCatalog.OwnerSlug)]),
-                    1,
-                    1UL,
-                    CancellationToken.None),
+                    OrganizationRole.Owner),
                 _service = new MemberAdminService(
                     store, administration, store, resolver, realtime, time, push ?? new InMemoryPushDeviceRegistry(), new InMemoryDataSubjectStore(), store),
                 Store = administration,

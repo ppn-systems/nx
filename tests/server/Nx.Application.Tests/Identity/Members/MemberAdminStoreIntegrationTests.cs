@@ -10,7 +10,6 @@ using Nx.Server.TestDoubles.Identity;
 using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -20,6 +19,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Members;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -230,17 +230,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
 
             await this.Store.Credentials.CreateProvisionedMemberAsync(
                 this.Organization,
-                new MemberRecord
-                {
-                    OrganizationId = this.Organization,
-                    Id = id,
-                    DisplayName = name,
-                    EmailNormalized = email,
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "hash",
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(this.Organization, id, name, email, s_now) with { PasswordHash = "hash" },
                 assignments,
                 AuditLogEntry.Create(this.Organization, null, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
         }

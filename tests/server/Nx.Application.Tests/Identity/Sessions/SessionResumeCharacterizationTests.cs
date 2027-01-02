@@ -22,7 +22,6 @@ using Nx.Application.Tests.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -32,6 +31,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
 using Nx.Domain.Push;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Sessions;
@@ -585,17 +585,7 @@ public sealed class SessionResumeCharacterizationTests
         {
             await this.Store.CreateProvisionedMemberAsync(
                 organizationId,
-                new MemberRecord
-                {
-                    OrganizationId = organizationId,
-                    Id = memberId,
-                    DisplayName = email,
-                    EmailNormalized = email,
-                    Role = OrganizationRole.Member,
-                    Status = status,
-                    PasswordHash = Pbkdf2.Encoded.Hash("Test-Password-123!"),
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(organizationId, memberId, email, email, s_now, status: status) with { PasswordHash = Pbkdf2.Encoded.Hash("Test-Password-123!") },
                 assignments,
                 AuditLogEntry.Create(organizationId, memberId, AuditAction.MemberProvisioned, s_now, targetMemberId: memberId)).ConfigureAwait(false);
         }

@@ -27,7 +27,6 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.People;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -42,6 +41,7 @@ using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 using Xunit.Abstractions;
@@ -845,17 +845,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
             });
         }
 
-        return new RequestContext(
-            organization.Id,
-            new MemberId(organization.Actor),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            default,
-            EffectivePermissionSet.FromDefinitions(held),
-            0,
-            1,
-            CancellationToken.None);
+        return TestRequests.Context(organization.Id, new MemberId(organization.Actor), EffectivePermissionSet.FromDefinitions(held));
     }
 
     private MemberProvisioning Provisioning()
@@ -879,7 +869,7 @@ public sealed class OneListOfPeopleIntegrationTests : IAsyncLifetime
     {
         OrganizationId id = OrganizationId.NewVersion7();
         Organization organization = new(id, Guid.CreateVersion7());
-        await _postgres.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', 'o-{id.Value:N}', 'Organization', 1)").ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, id.Value, $"o-{id.Value:N}", "Organization").ConfigureAwait(false);
         await new PostgresOrganizationRoleStore(_postgres.Runtime)
             .EnsureSystemRolesSeededAsync(id, SystemRoleCatalog.CreateSystemRoles(id, s_now))
             .ConfigureAwait(false);

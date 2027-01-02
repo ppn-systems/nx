@@ -19,6 +19,7 @@ using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -104,17 +105,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
 
         await store.Credentials.CreateProvisionedMemberAsync(
             organizationA,
-            new MemberRecord
-            {
-                OrganizationId = organizationA,
-                Id = memberA,
-                DisplayName = "Nguyễn Văn A",
-                EmailNormalized = "a@a.vn",
-                Role = OrganizationRole.Admin,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash-a",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationA, memberA, "Nguyễn Văn A", "a@a.vn", now, OrganizationRole.Admin) with { PasswordHash = "hash-a" },
             [new MemberRoleAssignment(adminRoleA, null)],
             new AuditLogEntry
             {
@@ -128,17 +119,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
 
         await store.Credentials.CreateProvisionedMemberAsync(
             organizationB,
-            new MemberRecord
-            {
-                OrganizationId = organizationB,
-                Id = memberB,
-                DisplayName = "Trần Thị B",
-                EmailNormalized = "b@b.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash-b",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationB, memberB, "Trần Thị B", "b@b.vn", now) with { PasswordHash = "hash-b" },
             [new MemberRoleAssignment(memberRoleB, null)],
             new AuditLogEntry
             {
@@ -263,17 +244,11 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
         MemberId aliceId = MemberId.NewVersion7();
         await store.Credentials.CreateProvisionedMemberAsync(
             organizationA,
-            new MemberRecord
+            TestMembers.Record(organizationA, aliceId, "Alice", "alice@a.vn", now, status: MemberStatus.Invited)
+            with
             {
-                OrganizationId = organizationA,
-                Id = aliceId,
-                DisplayName = "Alice",
-                EmailNormalized = "alice@a.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Invited,
                 PasswordHash = "pbkdf2-sha512$1000$abc$def",
                 MustChangePassword = true,
-                CreatedAt = now,
             },
             [new MemberRoleAssignment(memberRoleA, null)],
             new AuditLogEntry

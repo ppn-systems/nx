@@ -18,14 +18,13 @@ using Nx.Application.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.DataSubjects;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
@@ -221,17 +220,7 @@ public sealed class OwnerPermanenceTests
             MemberId id = MemberId.NewVersion7();
             await _store.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = id,
-                    DisplayName = name,
-                    EmailNormalized = name + "@op.vn",
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = Pbkdf2.Encoded.Hash("Temp-Password-123!"),
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(organization, id, name, name + "@op.vn", s_now) with { PasswordHash = Pbkdf2.Encoded.Hash("Temp-Password-123!") },
                 [new MemberRoleAssignment(await this.RoleIdAsync(organization, slug).ConfigureAwait(false), expiresAt)],
                 AuditLogEntry.Create(organization, this.Owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: id))
                 .ConfigureAwait(false);
@@ -244,17 +233,7 @@ public sealed class OwnerPermanenceTests
         private async Task<RequestContext> ContextAsync(OrganizationId organization, MemberId member, string slug)
         {
             IReadOnlyList<OrganizationRoleDefinition> roles = await _store.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
-            return new RequestContext(
-                organization,
-                member,
-                DeviceSessionId.NewVersion7(),
-                Guid.NewGuid(),
-                OrganizationRole.Member,
-                OrganizationCapabilities.None,
-                EffectivePermissionSet.FromDefinitions([roles.Single(r => r.Slug == slug)]),
-                1,
-                1UL,
-                CancellationToken.None);
+            return TestRequests.Context(organization, member, EffectivePermissionSet.FromDefinitions([roles.Single(r => r.Slug == slug)]));
         }
     }
 

@@ -15,14 +15,13 @@ using Nx.Application.Identity.Organizations;
 using Nx.Application.Identity.Roles;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity;
@@ -65,17 +64,7 @@ public sealed class AuditLogDetailTests
         MemberId target = MemberId.NewVersion7();
         await store.CreateProvisionedMemberAsync(
             owner.OrganizationId,
-            new MemberRecord
-            {
-                OrganizationId = owner.OrganizationId,
-                Id = target,
-                DisplayName = "Target",
-                EmailNormalized = "target@detail.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(owner.OrganizationId, target, "Target", "target@detail.vn", s_now) with { PasswordHash = "hash" },
             [],
             AuditLogEntry.Create(owner.OrganizationId, owner.MemberId, AuditAction.MemberProvisioned, s_now, targetMemberId: target))
             .ConfigureAwait(true);

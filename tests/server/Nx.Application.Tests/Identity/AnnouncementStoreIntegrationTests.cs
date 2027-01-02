@@ -18,6 +18,7 @@ using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity;
@@ -96,17 +97,17 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
 
         // A second process, or this one after a restart, finds nothing left to do.
         Assert.False(await this.Store().ProcessDueAsync(organization, _now.AddMinutes(62)).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}'").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync($"SELECT count(*) FROM notification_outbox WHERE member_id = '{reachable.Value}' AND room_id IS NULL AND announcement_id IS NOT NULL").ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM announcement_receipt").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.CountAsync($"SELECT count(*) FROM notification_outbox WHERE organization_id = '{organization.Value}'").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.CountAsync($"SELECT count(*) FROM notification_outbox WHERE member_id = '{reachable.Value}' AND room_id IS NULL AND announcement_id IS NOT NULL").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.CountAsync("SELECT count(*) FROM announcement_receipt").ConfigureAwait(true));
 
         // The end, reached while nothing ran, is handled by the first sweep afterwards.
         Assert.True(await this.Store().ProcessDueAsync(organization, _now.AddHours(3)).ConfigureAwait(true));
         Assert.False(await this.Store().ProcessDueAsync(organization, _now.AddHours(3)).ConfigureAwait(true));
 
         // Neither the queued notification nor the audit log holds the title or the text.
-        Assert.Equal(0L, await this.ScalarAsync($"SELECT (SELECT count(*) FROM audit_log a WHERE a::text LIKE '%{Secret}%') + (SELECT count(*) FROM notification_outbox n WHERE n::text LIKE '%{Secret}%')").ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}'").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.CountAsync($"SELECT (SELECT count(*) FROM audit_log a WHERE a::text LIKE '%{Secret}%') + (SELECT count(*) FROM notification_outbox n WHERE n::text LIKE '%{Secret}%')").ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.CountAsync($"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}'").ConfigureAwait(true));
     }
 
     [Fact]
@@ -137,7 +138,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Ok, await store.WithdrawAsync(organization, author, id, _now.AddSeconds(1)).ConfigureAwait(true));
 
-        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM notification_outbox").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.CountAsync("SELECT count(*) FROM notification_outbox").ConfigureAwait(true));
     }
 
     [Fact]
@@ -204,7 +205,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
         await pushes.RecordPushOutcomesAsync(organization, [new PushJobOutcome { OutboxId = claimed.Entry.Id, State = PushDeliveryState.Pending, FailureCode = "retry", DueAt = _now.AddSeconds(3) }]).ConfigureAwait(true);
         clock.Advance(withdraw ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(61));
 
-        Assert.Equal(1L, await this.ScalarAsync("SELECT count(*) FROM notification_outbox WHERE state = 1").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.CountAsync("SELECT count(*) FROM notification_outbox WHERE state = 1").ConfigureAwait(true));
         Assert.Empty(await pushes.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
     }
 
@@ -220,7 +221,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
 
         Assert.True(await store.ProcessDueAsync(organization, _now.AddHours(2)).ConfigureAwait(true));
 
-        Assert.Equal(0L, await this.ScalarAsync("SELECT count(*) FROM notification_outbox").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.CountAsync("SELECT count(*) FROM notification_outbox").ConfigureAwait(true));
     }
 
     [Fact]
@@ -239,8 +240,8 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
 
         Assert.Equal(0, await retention.PurgeAnnouncementsAsync(organization, _now.AddMinutes(30), 100).ConfigureAwait(true));
         Assert.Equal(1, await retention.PurgeAnnouncementsAsync(organization, _now.AddHours(2), 100).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync("SELECT count(*) FROM announcement").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync("SELECT count(*) FROM announcement_receipt").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.CountAsync("SELECT count(*) FROM announcement").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.CountAsync("SELECT count(*) FROM announcement_receipt").ConfigureAwait(true));
     }
 
     private PostgresAnnouncementStore Store() => new(_postgres.Runtime);
@@ -257,7 +258,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
     private async Task<(OrganizationId Organization, MemberId Member)> SeedOrganizationAsync()
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await _postgres.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', 'a-{organization.Value:N}', 'School', 1)").ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, $"a-{organization.Value:N}", "School").ConfigureAwait(false);
         return (organization, await this.SeedMemberAsync(organization).ConfigureAwait(false));
     }
 
@@ -273,11 +274,5 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
         }
 
         return member;
-    }
-
-    private async Task<long> ScalarAsync(string sql)
-    {
-        using NpgsqlCommand command = _postgres.Admin.CreateCommand(sql);
-        return Convert.ToInt64(await command.ExecuteScalarAsync().ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
     }
 }

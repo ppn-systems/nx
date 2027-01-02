@@ -14,17 +14,17 @@ using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Application.Identity.DataSubjects;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.DataSubjects;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.DataSubjects;
@@ -267,7 +267,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Assert.Equal(DataSubjectRequestStatus.Failed, cancelled.Status);
         Assert.Equal((byte)DataSubjectFailureCode.Cancelled, cancelled.FailureCode);
         Assert.Equal(DataSubjectRequestStatus.Expired, (await ds.Requests.GetAsync(seed.Organization, zip).ConfigureAwait(true))!.Status);
-        Assert.Equal((short)3, await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", zip)).ConfigureAwait(true));
+        Assert.Equal((short)3, await _postgres.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", zip)).ConfigureAwait(true));
         Assert.Equal(DataSubjectRequestStatus.Queued, (await other.Stores.DataSubjects.Requests.GetAsync(other.Organization, untouched).ConfigureAwait(true))!.Status);
     }
 
@@ -301,11 +301,11 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
 
         Assert.Equal([conversation, conversation], exported.Select(e => e.ConversationId));
         const string ControlIds = "SELECT count(control_id) FROM omni_friend_invite WHERE organization_id = @o";
-        Assert.Equal(0L, await this.ScalarAsync<long>(ControlIds, ("o", seed.Organization.Value)).ConfigureAwait(true));
-        Assert.Equal(2L, await this.ScalarAsync<long>(ControlIds, ("o", other.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>(ControlIds, ("o", seed.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal(2L, await _postgres.ScalarAsync<long>(ControlIds, ("o", other.Organization.Value)).ConfigureAwait(true));
         const string Card = "SELECT concat_ws('|', i.state, i.control_id IS NULL, i.answer_request_id IS NULL, c.is_stranger) FROM omni_friend_invite i JOIN omni_conversation c ON c.organization_id = i.organization_id AND c.id = i.conversation_id WHERE i.organization_id = @o AND i.seq = 1";
-        Assert.Equal("6|t|t|f", await this.ScalarAsync<string>(Card, ("o", seed.Organization.Value)).ConfigureAwait(true));
-        Assert.Equal("1|f|t|t", await this.ScalarAsync<string>(Card, ("o", other.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal("6|t|t|f", await _postgres.ScalarAsync<string>(Card, ("o", seed.Organization.Value)).ConfigureAwait(true));
+        Assert.Equal("1|f|t|t", await _postgres.ScalarAsync<string>(Card, ("o", other.Organization.Value)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -321,7 +321,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         await ds.Erasure.ScrubContactAsync(seed.Organization, customer.Merged, s_now).ConfigureAwait(true);
 
         Assert.Equal(DataSubjectRequestStatus.Expired, (await ds.Requests.GetAsync(seed.Organization, ofSurvivor).ConfigureAwait(true))!.Status);
-        Assert.Equal((short)3, await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", ofSurvivor)).ConfigureAwait(true));
+        Assert.Equal((short)3, await _postgres.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", ofSurvivor)).ConfigureAwait(true));
     }
 
     [Fact]
@@ -342,7 +342,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
             s_now).ConfigureAwait(true);
         Assert.False(completed);
         Assert.Equal(DataSubjectRequestStatus.Failed, (await ds.Requests.GetAsync(seed.Organization, id).ConfigureAwait(true))!.Status);
-        Assert.Equal((short)3, await this.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", id)).ConfigureAwait(true));
+        Assert.Equal((short)3, await _postgres.ScalarAsync<short>("SELECT status FROM storage_object WHERE id = @i", ("i", id)).ConfigureAwait(true));
     }
 
     private Task AddExportObjectAsync(Seed seed, Guid id)
@@ -394,7 +394,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
 
     private async Task AssertColumnsAsync(string table, JsonElement row, Dictionary<string, string> exported, string[] leftOut)
     {
-        string columns = await this.ScalarAsync<string>(
+        string columns = await _postgres.ScalarAsync<string>(
             "SELECT string_agg(column_name, ',' ORDER BY column_name) FROM information_schema.columns WHERE table_schema = 'public' AND table_name = @t",
             ("t", table)).ConfigureAwait(false);
 
@@ -416,18 +416,14 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Guid merged = Guid.CreateVersion7();
         Guid stranger = Guid.CreateVersion7();
         Guid page = Guid.CreateVersion7();
-        await _postgres.ExecAsync(
-            "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES (@o, @a, 2, 'Page', 2, @m)",
-            ("o", organization),
-            ("a", page),
-            ("m", seed.Member.Value)).ConfigureAwait(false);
+        await PostgresSeed.ChannelAccountAsync(_postgres.Admin, organization, page, ChannelKind.FacebookPage, "Page", ChannelAccountState.Active, seed.Member.Value).ConfigureAwait(false);
         await _postgres.ExecAsync(
             "INSERT INTO omni_contact (organization_id, id, display_name, display_name_override, provider_display_name, phone, phone_source, merged_into_id) VALUES (@o, @c, 'Customer', 'Given', 'Channel', '0900000000', 2, @r)",
             ("o", organization),
             ("c", merged),
             ("r", seed.Contact)).ConfigureAwait(false);
         await _postgres.ExecAsync("UPDATE omni_contact SET avatar_object_id = gen_random_uuid() WHERE id = @c", ("c", merged)).ConfigureAwait(false);
-        await _postgres.ExecAsync("INSERT INTO omni_contact (organization_id, id, display_name) VALUES (@o, @c, 'somebody else')", ("o", organization), ("c", stranger)).ConfigureAwait(false);
+        await PostgresSeed.ContactAsync(_postgres.Admin, organization, stranger, "somebody else").ConfigureAwait(false);
         foreach ((Guid contact, Guid account, string name) in new[] { (seed.Contact, seed.Account, "Zalo name"), (merged, page, "Page name") })
         {
             await _postgres.ExecAsync(
@@ -493,17 +489,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         await store.Roles.EnsureSystemRolesSeededAsync(organization, roles).ConfigureAwait(false);
         await store.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = $"{slug}@x.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization, member, "Member", $"{slug}@x.vn", s_now) with { PasswordHash = "hash" },
             [new MemberRoleAssignment(roles[2].Id, null)],
             new AuditLogEntry
             {
@@ -517,18 +503,14 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
 
         Guid account = await this.AddAccountAsync(organization, member).ConfigureAwait(false);
         Guid contact = Guid.CreateVersion7();
-        await _postgres.ExecAsync("INSERT INTO omni_contact (organization_id, id, display_name) VALUES (@o, @c, 'Placeholder')", ("o", organization.Value), ("c", contact)).ConfigureAwait(false);
+        await PostgresSeed.ContactAsync(_postgres.Admin, organization.Value, contact, "Placeholder").ConfigureAwait(false);
         return new Seed(store, organization, member, account, contact);
     }
 
     private async Task<Guid> AddAccountAsync(OrganizationId organization, MemberId member)
     {
         Guid account = Guid.CreateVersion7();
-        await _postgres.ExecAsync(
-            "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES (@o, @a, 1, 'Zalo', 2, @m)",
-            ("o", organization.Value),
-            ("a", account),
-            ("m", member.Value)).ConfigureAwait(false);
+        await PostgresSeed.ChannelAccountAsync(_postgres.Admin, organization.Value, account, ChannelKind.ZaloPersonal, "Zalo", ChannelAccountState.Active, member.Value).ConfigureAwait(false);
         return account;
     }
 
@@ -555,22 +537,6 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
             ("d", direction),
             ("b", body),
             ("m", direction == 1 ? DBNull.Value : seed.Member.Value));
-
-    private async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] args)
-    {
-        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            foreach ((string name, object value) in args)
-            {
-                _ = cmd.Parameters.AddWithValue(name, value);
-            }
-
-            object? result = await cmd.ExecuteScalarAsync().ConfigureAwait(false);
-            return (T)result!;
-        }
-    }
 
     private sealed record Customer(Guid Merged);
 

@@ -22,18 +22,17 @@ using Nx.Application.Identity.Sessions;
 using Nx.Application.Tests.Identity.Organizations;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Push;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
 using Nx.Domain.Push;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Storage;
@@ -555,17 +554,7 @@ public sealed class SignInRulesIntegrationTests : IAsyncLifetime
         MemberId member = MemberId.NewVersion7();
         await _stores.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = email,
-                PasswordHash = Pbkdf2.Encoded.Hash(Password),
-                Role = role,
-                Status = MemberStatus.Active,
-                CreatedAt = _time.GetUtcNow(),
-            },
+            TestMembers.Record(organization, member, "Member", email, _time.GetUtcNow(), role) with { PasswordHash = Pbkdf2.Encoded.Hash(Password) },
             [new MemberRoleAssignment(roles.Single(r => r.Slug == roleSlug).Id, null)],
             AuditLogEntry.Create(organization, member, AuditAction.MemberProvisioned, _time.GetUtcNow(), targetMemberId: member)).ConfigureAwait(false);
         return member;

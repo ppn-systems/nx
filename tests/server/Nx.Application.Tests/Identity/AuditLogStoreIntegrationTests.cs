@@ -7,14 +7,12 @@ using System.Threading.Tasks;
 using Npgsql;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -152,17 +150,7 @@ public sealed class AuditLogStoreIntegrationTests : IAsyncLifetime
             AuditAction action = plan[i].Action;
             await store.Credentials.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = plan[i].Id,
-                    DisplayName = plan[i].Name,
-                    EmailNormalized = $"{slug}-{i}@x.vn",
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "hash",
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(organization, plan[i].Id, plan[i].Name, $"{slug}-{i}@x.vn", s_now) with { PasswordHash = "hash" },
                 [new MemberRoleAssignment(memberRole, null)],
                 new AuditLogEntry
                 {

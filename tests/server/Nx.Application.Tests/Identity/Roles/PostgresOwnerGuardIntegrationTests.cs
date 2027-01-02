@@ -13,10 +13,9 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.DataSubjects;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -27,6 +26,7 @@ using Nx.Domain.Identity.Roles;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Roles;
@@ -274,17 +274,7 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
         MemberId id = MemberId.NewVersion7();
         await this.Store.Credentials.CreateProvisionedMemberAsync(
             organization.Id,
-            new MemberRecord
-            {
-                OrganizationId = organization.Id,
-                Id = id,
-                DisplayName = name,
-                EmailNormalized = $"{name}-{id.Value:N}@x.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization.Id, id, name, $"{name}-{id.Value:N}@x.vn", s_now) with { PasswordHash = "hash" },
             [new MemberRoleAssignment(organization.Role(roleSlug), expiresAt)],
             Audit(organization, id, id, AuditAction.MemberProvisioned)).ConfigureAwait(false);
         return id;
@@ -321,7 +311,7 @@ public sealed class PostgresOwnerGuardIntegrationTests : IAsyncLifetime
     private async Task AddMessageWithAttachmentAsync(Organization organization, MemberId sender, Guid attachment)
     {
         Guid room = Guid.CreateVersion7();
-        await _postgres.ExecAsync("INSERT INTO room (organization_id, id, kind, name, created_by) VALUES (@o, @r, 2, 'general', @m)", ("o", organization.Id.Value), ("r", room), ("m", sender.Value)).ConfigureAwait(false);
+        await PostgresSeed.RoomAsync(_postgres.Admin, organization.Id.Value, room, RoomKind.PublicChannel, "general", sender.Value).ConfigureAwait(false);
         await _postgres.ExecAsync(
             "INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body, attachment_count, attachment_object_id, attachment_file_name, attachment_content_type, attachment_size_bytes, created_at) VALUES (@o, @i, @r, 1, 1, @m, 0, 'see', 1, @a, 'a.png', 'image/png', 5, now())",
             ("o", organization.Id.Value),

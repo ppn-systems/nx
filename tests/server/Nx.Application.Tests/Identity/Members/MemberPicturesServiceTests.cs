@@ -11,9 +11,9 @@ using Nx.Abstractions.Persistence;
 using Nx.Application.Identity.Members;
 using Nx.Application.Tests.Identity.Roles;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using NSubstitute;
 using Nx.Server.TestDoubles.Identity;
@@ -36,8 +36,7 @@ public sealed class MemberPicturesServiceTests
     }
 
     private static RequestContext Caller(OrganizationId organization, MemberId member)
-        => new(organization, member, DeviceSessionId.NewVersion7(), Guid.NewGuid(), OrganizationRole.Member,
-            OrganizationCapabilities.None, EffectivePermissionSet.Empty, 1, 101, default);
+        => TestRequests.Context(organization, member, EffectivePermissionSet.Empty, connectionKey: 101);
 
     [Theory]
     [InlineData(0, OpStatus.Invalid, false)]

@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -17,11 +16,11 @@ using Nx.Application.Identity.Members;
 using Nx.Application.Identity.StaffRecords;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.StaffRecords;
@@ -213,17 +212,10 @@ public sealed class StaffRecordEditorTests
             Permissions = [.. nodes.Split(',').Select(static n => "staff.record." + n)],
             CreatedAt = DateTimeOffset.UnixEpoch,
         };
-        return new RequestContext(
+        return TestRequests.Context(
             organization,
             MemberId.NewVersion7(),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            default,
-            EffectivePermissionSet.FromDefinitions(new List<OrganizationRoleDefinition> { role }),
-            0,
-            1,
-            CancellationToken.None);
+            EffectivePermissionSet.FromDefinitions(new List<OrganizationRoleDefinition> { role }));
     }
 
     // Keeps the value readable in the blob, so that a sentinel can be looked for; no cryptography is under test here.

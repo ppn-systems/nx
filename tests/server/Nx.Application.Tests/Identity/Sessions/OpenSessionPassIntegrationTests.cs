@@ -13,9 +13,11 @@ using Nx.Abstractions.Persistence.DataSubjects;
 using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.Sessions;
 using Nx.Application.Tests.Push;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Push;
+using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
@@ -31,6 +33,7 @@ using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Sessions;
@@ -277,11 +280,8 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
     private async Task<OpenSession> SeedSessionAsync(string slug, int idleDays, Guid? sessionId = null, Guid? deviceId = null)
     {
         OpenSession session = new(OrganizationId.NewVersion7(), MemberId.NewVersion7(), new DeviceSessionId(sessionId ?? Guid.CreateVersion7()));
-        await _postgres.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{session.OrganizationId.Value}', '{slug}-{session.OrganizationId.Value:N}', 'Organization {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{session.OrganizationId.Value}', '{session.MemberId.Value}', 'Member', 1, 1);
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, session.OrganizationId.Value, $"{slug}-{session.OrganizationId.Value:N}", $"Organization {slug}").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, session.OrganizationId.Value, session.MemberId.Value, "Member", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
         await this.InsertSessionAsync(session, idleDays, deviceId ?? Guid.NewGuid()).ConfigureAwait(false);
         return session;
     }
@@ -334,10 +334,10 @@ public sealed class OpenSessionPassIntegrationTests : IAsyncLifetime
             Token = session.SessionId.Value.ToString("N"),
         }).ConfigureAwait(false);
         Guid room = Guid.CreateVersion7();
+        await PostgresSeed.RoomAsync(_postgres.Admin, session.OrganizationId.Value, room, RoomKind.PublicChannel, "general", session.MemberId.Value).ConfigureAwait(false);
+        await PostgresSeed.RoomMemberAsync(_postgres.Admin, session.OrganizationId.Value, room, session.MemberId.Value).ConfigureAwait(false);
         await _postgres.ExecAsync(
             $"""
-            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{session.OrganizationId.Value}', '{room}', 2, 'general', '{session.MemberId.Value}');
-            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{session.OrganizationId.Value}', '{room}', '{session.MemberId.Value}');
             INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at)
             VALUES ('{session.OrganizationId.Value}', '{Guid.CreateVersion7()}', '{session.MemberId.Value}', '{room}', 1, 1, now() - interval '1 second');
             """).ConfigureAwait(false);

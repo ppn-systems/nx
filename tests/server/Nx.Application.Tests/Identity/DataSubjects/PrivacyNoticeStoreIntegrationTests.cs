@@ -6,16 +6,14 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.DataSubjects;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -137,17 +135,7 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
 
         await store.Credentials.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = $"{slug}@x.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization, member, "Member", $"{slug}@x.vn", s_now) with { PasswordHash = "hash" },
             [new MemberRoleAssignment(roles[2].Id, null)],
             new AuditLogEntry
             {

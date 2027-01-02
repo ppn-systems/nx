@@ -16,19 +16,20 @@ using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.DataSubjects;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.DataSubjects;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Tests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.DataSubjects;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -153,11 +154,11 @@ public sealed class PostgresErasureReplayIntegrationTests : IAsyncLifetime
         Guid contact = Guid.CreateVersion7();
         Guid conversation = Guid.CreateVersion7();
         Guid group = Guid.CreateVersion7();
-        await this.ExecAsync("INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES (@o, @a, 1, 'Zalo', 2, @m)", ("o", organization.Value), ("a", account), ("m", admin.Value)).ConfigureAwait(true);
-        await this.ExecAsync("INSERT INTO omni_contact (organization_id, id, display_name) VALUES (@o, @c, 'Synthetic Contact')", ("o", organization.Value), ("c", contact)).ConfigureAwait(true);
+        await PostgresSeed.ChannelAccountAsync(_dataSource!, organization.Value, account, ChannelKind.ZaloPersonal, "Zalo", ChannelAccountState.Active, admin.Value).ConfigureAwait(true);
+        await PostgresSeed.ContactAsync(_dataSource!, organization.Value, contact, "Synthetic Contact").ConfigureAwait(true);
         foreach ((Guid id, string thread, short kind) in new[] { (conversation, "direct", (short)0), (group, "group", (short)1) })
         {
-            await this.ExecAsync("INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind) VALUES (@o, @v, @a, @c, @t, 1, @k)", ("o", organization.Value), ("v", id), ("a", account), ("c", contact), ("t", thread), ("k", kind)).ConfigureAwait(true);
+            await PostgresSeed.ConversationAsync(_dataSource!, organization.Value, id, account, contact, thread, ConversationState.Open, kind).ConfigureAwait(true);
         }
 
         await this.AddMessageAsync(organization, conversation, 1, "contact-provider-id", "Synthetic Contact", "contact text").ConfigureAwait(true);
@@ -277,17 +278,7 @@ public sealed class PostgresErasureReplayIntegrationTests : IAsyncLifetime
             MemberId member = members[i];
             await stores.Credentials.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = member,
-                    DisplayName = "Synthetic Member",
-                    EmailNormalized = $"{slug}-{i}@example.invalid",
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "hash",
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(organization, member, "Synthetic Member", $"{slug}-{i}@example.invalid", s_now) with { PasswordHash = "hash" },
                 [new MemberRoleAssignment(new RoleId(role), null)],
                 new AuditLogEntry
                 {

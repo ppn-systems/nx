@@ -15,18 +15,17 @@ using Nx.Application.Identity.Organizations;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Tests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Organizations;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -778,17 +777,15 @@ public sealed class OrganizationUnitStoreIntegrationTests : IAsyncLifetime
 
             await this._identity.Credentials.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = id,
-                    DisplayName = $"Member {i}",
-                    EmailNormalized = $"{slug}-{i}@x.vn",
-                    Role = i == 0 ? OrganizationRole.Admin : OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "hash",
-                    CreatedAt = s_now,
-                },
+                TestMembers.Record(
+                    organization,
+                    id,
+                    $"Member {i}",
+                    $"{slug}-{i}@x.vn",
+                    s_now,
+                    i == 0 ? OrganizationRole.Admin : OrganizationRole.Member)
+                with
+                { PasswordHash = "hash" },
                 [new MemberRoleAssignment(memberRole, null)],
                 new AuditLogEntry
                 {

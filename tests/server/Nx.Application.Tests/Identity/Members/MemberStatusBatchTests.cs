@@ -20,7 +20,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
@@ -36,6 +35,7 @@ using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.Members;
@@ -248,17 +248,7 @@ public sealed class MemberStatusBatchTests
         {
             IReadOnlyList<OrganizationRoleDefinition> roles = SystemRoleCatalog.CreateSystemRoles(s_organization, DateTimeOffset.UtcNow);
             OrganizationRoleDefinition[] member = [.. roles.Where(static r => string.Equals(r.Slug, SystemRoleCatalog.MemberSlug, StringComparison.Ordinal))];
-            return new RequestContext(
-                s_organization,
-                s_caller,
-                DeviceSessionId.NewVersion7(),
-                Guid.NewGuid(),
-                OrganizationRole.Member,
-                OrganizationCapabilities.None,
-                EffectivePermissionSet.FromDefinitions(member),
-                1,
-                77,
-                CancellationToken.None);
+            return TestRequests.Context(s_organization, s_caller, EffectivePermissionSet.FromDefinitions(member), connectionKey: 77);
         }
 
         public static RequestContext OmniCtx(params string[] permissions)
@@ -360,17 +350,7 @@ public sealed class MemberStatusBatchTests
         private Task SeedMemberAsync(OrganizationId organization, MemberId member)
             => _identity.CreateProvisionedMemberAsync(
                 organization,
-                new MemberRecord
-                {
-                    OrganizationId = organization,
-                    Id = member,
-                    DisplayName = "Member",
-                    EmailNormalized = $"{member.Value:N}@example.test",
-                    PasswordHash = "unused",
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    CreatedAt = _time.GetUtcNow(),
-                },
+                TestMembers.Record(organization, member, "Member", $"{member.Value:N}@example.test", _time.GetUtcNow()) with { PasswordHash = "unused" },
                 [],
                 new AuditLogEntry
                 {

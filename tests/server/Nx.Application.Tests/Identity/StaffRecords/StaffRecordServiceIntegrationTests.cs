@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -33,6 +32,7 @@ using Nx.Infrastructure.Persistence.Identity.StaffRecords;
 using Nx.Infrastructure.Security;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity.StaffRecords;
@@ -425,17 +425,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
             }
         }
 
-        return new RequestContext(
-            organization.Id,
-            new MemberId(organization.Actor),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            default,
-            EffectivePermissionSet.FromDefinitions(held),
-            0,
-            1,
-            CancellationToken.None);
+        return TestRequests.Context(organization.Id, new MemberId(organization.Actor), EffectivePermissionSet.FromDefinitions(held));
     }
 
     private readonly List<ChaChaStaffValueProtector> _protectors = [];
@@ -546,12 +536,9 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
     {
         OrganizationId id = OrganizationId.NewVersion7();
         Organization organization = new(id, Guid.CreateVersion7(), Guid.CreateVersion7());
-        await _postgres.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', 'o-{id.Value:N}', 'Organization', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{organization.Actor}', 'Actor', 1, 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{organization.Member}', 'Member', 1, 1);
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, id.Value, $"o-{id.Value:N}", "Organization").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, id.Value, organization.Actor, "Actor", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, id.Value, organization.Member, "Member", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
         return organization;
     }
 

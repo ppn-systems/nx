@@ -25,7 +25,6 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
@@ -40,6 +39,7 @@ using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -725,29 +725,16 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
             }
             : system.Single(r => r.Slug.Equals(who, StringComparison.OrdinalIgnoreCase));
 
-        return new RequestContext(
-            organization.Id,
-            new MemberId(member ?? organization.Actor),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            default,
-            EffectivePermissionSet.FromDefinitions([held]),
-            0,
-            1,
-            CancellationToken.None);
+        return TestRequests.Context(organization.Id, new MemberId(member ?? organization.Actor), EffectivePermissionSet.FromDefinitions([held]));
     }
 
     private async Task<Organization> SeedAsync()
     {
         OrganizationId id = OrganizationId.NewVersion7();
         Organization organization = new(id, Guid.CreateVersion7(), Guid.CreateVersion7());
-        await _postgres.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', 'o-{id.Value:N}', 'Organization', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{organization.Actor}', 'Actor', 1, 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{organization.Member}', 'Member', 1, 1);
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, id.Value, $"o-{id.Value:N}", "Organization").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, id.Value, organization.Actor, "Actor", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, id.Value, organization.Member, "Member", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
         await _identity.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = id,
@@ -760,17 +747,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         {
             await _identity.CreateProvisionedMemberAsync(
                 id,
-                new MemberRecord
-                {
-                    OrganizationId = id,
-                    Id = new MemberId(member),
-                    DisplayName = "Member",
-                    EmailNormalized = $"{member:N}@example.com",
-                    Role = OrganizationRole.Member,
-                    Status = MemberStatus.Active,
-                    PasswordHash = "test-hash",
-                    CreatedAt = _time.GetUtcNow(),
-                },
+                TestMembers.Record(id, new MemberId(member), "Member", $"{member:N}@example.com", _time.GetUtcNow()),
                 [new MemberRoleAssignment(RoleId.NewVersion7(), null)],
                 AuditLogEntry.Create(id, new MemberId(member), AuditAction.MemberProvisioned, _time.GetUtcNow())).ConfigureAwait(false);
         }

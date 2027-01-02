@@ -15,14 +15,13 @@ using Nx.Abstractions.Realtime;
 using Nx.Application.Identity.Roles;
 using Nx.Application.Identity.Sessions;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Sessions;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Xunit;
@@ -114,17 +113,7 @@ public sealed class SignInRefusedWriteTests
         }).ConfigureAwait(false);
         await _store.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = member,
-                DisplayName = "Member",
-                EmailNormalized = "member@x.vn",
-                PasswordHash = Pbkdf2.Encoded.Hash(Password),
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                CreatedAt = time.GetUtcNow(),
-            },
+            TestMembers.Record(organization, member, "Member", "member@x.vn", time.GetUtcNow()) with { PasswordHash = Pbkdf2.Encoded.Hash(Password) },
             [],
             AuditLogEntry.Create(organization, member, AuditAction.MemberProvisioned, time.GetUtcNow(), targetMemberId: member)).ConfigureAwait(false);
 

@@ -7,14 +7,13 @@ using System.Linq;
 using System.Threading.Tasks;
 using Npgsql;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -276,17 +275,7 @@ public sealed class PostgresRoleWriteConflictIntegrationTests : IAsyncLifetime
         MemberId id = MemberId.NewVersion7();
         await this.Store.Credentials.CreateProvisionedMemberAsync(
             organization.Id,
-            new MemberRecord
-            {
-                OrganizationId = organization.Id,
-                Id = id,
-                DisplayName = "Target",
-                EmailNormalized = $"{id.Value:N}@x.vn",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                PasswordHash = "hash",
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization.Id, id, "Target", $"{id.Value:N}@x.vn", s_now) with { PasswordHash = "hash" },
             [new MemberRoleAssignment(organization.Role(SystemRoleCatalog.MemberSlug), null)],
             AuditLogEntry.Create(organization.Id, id, AuditAction.MemberProvisioned, s_now, targetMemberId: id)).ConfigureAwait(false);
         return id;

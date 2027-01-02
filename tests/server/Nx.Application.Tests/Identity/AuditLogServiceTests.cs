@@ -10,11 +10,11 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Roles;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Identity;
@@ -91,17 +91,7 @@ public sealed class AuditLogServiceTests
         }
 
         Assert.NotNull(role);
-        return new RequestContext(
-            organizationId,
-            MemberId.NewVersion7(),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions([role]),
-            1,
-            1UL,
-            CancellationToken.None);
+        return TestRequests.Context(organizationId, MemberId.NewVersion7(), EffectivePermissionSet.FromDefinitions([role]));
     }
 
     private sealed class StubReader : IAuditLogReader

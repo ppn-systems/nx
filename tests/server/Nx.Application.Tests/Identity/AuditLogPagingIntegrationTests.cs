@@ -4,20 +4,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Common;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Infrastructure.Persistence.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -229,16 +228,6 @@ public sealed class AuditLogPagingIntegrationTests : IAsyncLifetime
             AuthorityTier = PermissionLevel.USER,
             Permissions = nodes,
         };
-        return new RequestContext(
-            organization,
-            MemberId.NewVersion7(),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
-            EffectivePermissionSet.FromDefinitions([role]),
-            1,
-            1UL,
-            CancellationToken.None);
+        return TestRequests.Context(organization, MemberId.NewVersion7(), EffectivePermissionSet.FromDefinitions([role]));
     }
 }
