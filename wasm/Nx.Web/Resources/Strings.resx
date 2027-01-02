@@ -1017,7 +1017,6 @@
   <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Đã lưu thẻ; thẻ này đang được lưu trữ</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Đã lưu trữ thẻ</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Đã đưa thẻ vào dùng lại</value></data>
-  <data name="QuickReplies_Intro" xml:space="preserve"><value>Câu trả lời soạn sẵn cho cả đội ({0}/{1}).</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>Thêm câu trả lời</value></data>
   <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Sửa câu trả lời</value></data>
   <data name="QuickReplies_Search" xml:space="preserve"><value>Tìm theo gõ tắt, tiêu đề hoặc nội dung</value></data>
@@ -2473,6 +2472,7 @@
   <data name="Roles_DeleteTitle" xml:space="preserve"><value>Xóa vai trò</value></data>
   <data name="Roles_Total" xml:space="preserve"><value>{0} vai trò</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Xóa câu trả lời nhanh</value></data>
+  <data name="QuickReplies_Total" xml:space="preserve"><value>{0}/{1} câu trả lời cho cả đội</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Ngắt kết nối kênh</value></data>
   <data name="Channels_Total" xml:space="preserve"><value>{0} tài khoản</value></data>
   <data name="Channels_TotalAttention" xml:space="preserve"><value>{0} tài khoản, {1} cần xử lý</value></data>

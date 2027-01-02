@@ -9,6 +9,10 @@
 
 <div class="page-header">
     <h1>@L["Nav_QuickReplies"]</h1>
+    @if (_screen.IsLoaded)
+    {
+        <span class="page-header__count" role="status">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Total"].Value, _screen.All.Count, QuickRepliesScreen.MaxShared)</span>
+    }
     @if (_screen.CanManage)
     {
         <div class="page-header__actions">
@@ -16,8 +20,6 @@
         </div>
     }
 </div>
-
-<p class="muted">@string.Format(CultureInfo.CurrentCulture, L["QuickReplies_Intro"].Value, _screen.All.Count, QuickRepliesScreen.MaxShared)</p>
 
 <ListToolbar>
     <Search>

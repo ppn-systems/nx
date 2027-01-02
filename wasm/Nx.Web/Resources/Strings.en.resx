@@ -1017,7 +1017,6 @@
   <data name="Toast_TagSavedArchived" xml:space="preserve"><value>Tag saved; it is archived</value></data>
   <data name="Toast_TagArchived" xml:space="preserve"><value>Tag archived</value></data>
   <data name="Toast_TagRestored" xml:space="preserve"><value>Tag restored</value></data>
-  <data name="QuickReplies_Intro" xml:space="preserve"><value>Ready-made replies for the whole team ({0}/{1}).</value></data>
   <data name="QuickReplies_New" xml:space="preserve"><value>New quick reply</value></data>
   <data name="QuickReplies_EditTitle" xml:space="preserve"><value>Edit quick reply</value></data>
   <data name="QuickReplies_Search" xml:space="preserve"><value>Search by short code, title or text</value></data>
@@ -2473,6 +2472,7 @@
   <data name="Roles_DeleteTitle" xml:space="preserve"><value>Delete the role</value></data>
   <data name="Roles_Total" xml:space="preserve"><value>Roles: {0}</value></data>
   <data name="QuickReplies_DeleteTitle" xml:space="preserve"><value>Delete the quick reply</value></data>
+  <data name="QuickReplies_Total" xml:space="preserve"><value>{0}/{1} replies for the team</value></data>
   <data name="Channels_Disconnect_Title" xml:space="preserve"><value>Disconnect the channel</value></data>
   <data name="Channels_Total" xml:space="preserve"><value>Accounts: {0}</value></data>
   <data name="Channels_TotalAttention" xml:space="preserve"><value>Accounts: {0}, needing attention: {1}</value></data>
