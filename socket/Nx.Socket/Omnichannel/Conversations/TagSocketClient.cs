@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Omnichannel.Tags.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -27,7 +28,8 @@ internal sealed class TagSocketClient : ITagSocketClient
         => _channel.RequestPooledAsync<ListTags, ListTagsReply, ListTagsOutcome>(
             req => PopulateListTags(req, includeArchived),
             static reply => new ListTagsOutcome(reply.Status, CopyTags(reply.Tags)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<UpsertTagOutcome> UpsertTagAsync(Guid tagId, string name, uint colorArgb, CancellationToken ct = default)

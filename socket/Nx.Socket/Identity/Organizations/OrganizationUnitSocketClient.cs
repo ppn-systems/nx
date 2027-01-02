@@ -37,7 +37,7 @@ internal sealed class OrganizationUnitSocketClient : IOrganizationUnitSocketClie
                     MemberCount = src.MemberCount,
                 })]),
             ct,
-            RequestRetryMode.None);
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, Guid UnitId, Guid RoomId)> UpsertOrganizationUnitAsync(
@@ -68,7 +68,7 @@ internal sealed class OrganizationUnitSocketClient : IOrganizationUnitSocketClie
             packet => packet.UnitId = unitId,
             static reply => (reply.Status, reply.MemberIds is null ? [] : [.. reply.MemberIds]),
             ct,
-            RequestRetryMode.None);
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<(OpStatus Status, int Added, int Removed)> ChangeOrganizationUnitMembersAsync(

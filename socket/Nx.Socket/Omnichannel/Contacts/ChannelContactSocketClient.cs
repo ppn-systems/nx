@@ -10,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Contacts;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
 using Nx.Contracts.Omnichannel.Contacts.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -29,7 +30,8 @@ internal sealed class ChannelContactSocketClient : IChannelContactSocketClient
             static reply => new GetChannelContactOutcome(
                 reply.Status,
                 reply.Status == OpStatus.Ok && reply.Contact is not null ? CopyChannelContact(reply.Contact) : null),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<ListPhoneDuplicatesOutcome> ListPhoneDuplicatesAsync(Guid contactId, CancellationToken ct = default)
@@ -38,7 +40,8 @@ internal sealed class ChannelContactSocketClient : IChannelContactSocketClient
             static reply => new ListPhoneDuplicatesOutcome(
                 reply.Status,
                 reply.Status == OpStatus.Ok ? CopyPhoneDuplicates(reply.Duplicates) : []),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> UpdateChannelContactAsync(Guid contactId, string displayName, string phone, CancellationToken ct = default)

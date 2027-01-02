@@ -117,10 +117,6 @@ public sealed class LocalDataKeyShareSocketClientTests
                 ? ValueTask.FromException<TResponse>(failure)
                 : ValueTask.FromResult((TResponse)answer);
 
-        public ValueTask<TResponse> RequestIdempotentAsync<TResponse>(IPacket request, int timeoutMs, CancellationToken ct)
-            where TResponse : class, IPacket, IPacketStaticOpcode
-            => throw new NotSupportedException();
-
         public Task<OpStatus> SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
             Action<TRequest> populate,
             CancellationToken ct,

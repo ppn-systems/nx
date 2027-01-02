@@ -185,7 +185,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             packet => packet.RoomId = roomId,
             static reply => (reply.Status, CopyRoomMembers(reply.Members)),
             ct,
-            RequestRetryMode.None);
+            RequestRetryMode.Idempotent);
 
     internal static RoomMemberSnapshot[] CopyRoomMembers(RoomMemberWire[]? wires)
         => wires is null
@@ -330,7 +330,8 @@ internal sealed class RoomSocketClient : IRoomSocketClient
         => _channel.RequestPooledAsync<ListMutualGroups, ListMutualGroupsReply, (OpStatus, IReadOnlyList<MutualGroupSnapshot>)>(
             packet => packet.PeerMemberId = peerMemberId,
             static reply => (reply.Status, CopyMutualGroups(reply.Rooms)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     private static MutualGroupSnapshot[] CopyMutualGroups(MutualGroupWire[]? wires)
         => wires is null
@@ -345,7 +346,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             packet => packet.RoomId = roomId,
             static reply => (reply.Status, reply.Items is null ? [] : [.. reply.Items.Select(CopyBoardItem)]),
             ct,
-            RequestRetryMode.None);
+            RequestRetryMode.Idempotent);
 
     /// <summary>Creates or updates a note or reminder on a room's board.</summary>
     public Task<(OpStatus Status, RoomBoardItemSnapshot? Item)> UpsertRoomBoardItemAsync(
