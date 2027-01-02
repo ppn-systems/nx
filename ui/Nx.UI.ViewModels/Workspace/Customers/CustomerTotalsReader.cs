@@ -108,8 +108,10 @@ public sealed class CustomerTotalsReader : IDisposable
     /// <summary>Pushes were not listened to: every conversation is new again.</summary>
     public void UnhearAll() => _heard.Clear();
 
-    // New totals at most once in two seconds: what is pushed within that time is answered by one read after it.
-    /// <summary>Reads the totals again, now or once the gap since the last read has passed.</summary>
+    /// <summary>
+    /// Reads the totals again, now or once the gap since the last read has passed: at most once in two seconds, and what
+    /// is pushed within that time is answered by one read after it.
+    /// </summary>
     public void Ask()
     {
         if (!_isOpen() || _totalsCall.IsWaiting)
@@ -140,8 +142,10 @@ public sealed class CustomerTotalsReader : IDisposable
         _ = this.ReadTotalsAsync();
     }
 
-    // Otherwise the first customer of today is read, at most once in two seconds like the totals.
-    /// <summary>Reads when the next task of today passes, unless the rows say it.</summary>
+    /// <summary>
+    /// Reads when the next task of today passes, unless the rows say it: the first customer of today is read, at most once
+    /// in two seconds like the totals.
+    /// </summary>
     public void AskNextDue()
     {
         if (!_isOpen() || _dueCall.IsWaiting || _rowsGiveNextDue())
@@ -168,8 +172,7 @@ public sealed class CustomerTotalsReader : IDisposable
         }
     }
 
-    // The next moment that changes what the list says: a task passing its time, or midnight.
-    /// <summary>Sets the clock to the next moment that changes what the rows say.</summary>
+    /// <summary>Sets the clock to the next moment that changes what the rows say: a task passing its time, or midnight.</summary>
     public void ArmClock()
     {
         if (!_isOpen())
@@ -195,8 +198,10 @@ public sealed class CustomerTotalsReader : IDisposable
         _clock.Rearm();
     }
 
-    // The timer also ticks in between, so that a sleeping computer is not missed: only a passed moment reads again.
-    /// <summary>Acts on a moment that has passed, as after a sleep in which the timer did not run.</summary>
+    /// <summary>
+    /// Acts on a moment that has passed, as after a sleep in which the timer did not run. The timer also ticks in between,
+    /// so that a sleeping computer is not missed: only a passed moment does anything.
+    /// </summary>
     public void OnClock()
     {
         if (!_isOpen() || _time.GetUtcNow() < _boundary)
