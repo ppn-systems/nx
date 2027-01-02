@@ -24,6 +24,7 @@ using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
 using Nx.UI.ViewModels.Workspace.Customers;
+using Nx.UI.ViewModels.Workspace.Filters;
 using Xunit;
 
 namespace Nx.UI.Tests.Omnichannel.Customers;
@@ -227,9 +228,9 @@ public sealed partial class CustomerBookViewModelTests
         Choose(book.TagChoices, "VIP");
         Assert.Empty(this.Asked.TagIds);
         Choose(book.TagChoices, "VIP");
-        Choose(book.ChargeChoices, "Tôi");
+        Choose(book.Assignee.Choices, "Tôi");
         Assert.Equal(ChannelSessionFixture.Me, this.Asked.AssigneeMemberId);
-        Choose(book.ChargeChoices, "Chưa ai");
+        Choose(book.Assignee.Choices, "Chưa ai");
         Assert.Equal((Guid.Empty, true), (this.Asked.AssigneeMemberId, this.Asked.Unassigned));
         Choose(book.PhoneChoices, "Có số");
         Assert.Equal(InboxPhoneFilter.WithPhone, this.Asked.Phone);
@@ -243,19 +244,19 @@ public sealed partial class CustomerBookViewModelTests
         Assert.Equal([s_account], this.Asked.ChannelAccountIds);
 
         // Seven things narrow the question: step, tag, nobody, phone, bought, account, and then the dates.
-        Choose(book.DateChoices, "Hôm nay");
+        Choose(book.Dates.Choices, "Hôm nay");
         Assert.Equal(7, book.ChoiceCount);
         Assert.Equal("Lọc, đang chọn 7", book.FilterName);
         DateTimeOffset midnight = Midnight(this._time, 0);
         Assert.Equal((midnight.ToUnixTimeMilliseconds(), Midnight(this._time, 1).ToUnixTimeMilliseconds()), (this.Asked.AddedFromUnixMs, this.Asked.AddedToUnixMs));
-        Choose(book.DateChoices, "7 ngày");
+        Choose(book.Dates.Choices, "7 ngày");
         Assert.Equal(Midnight(this._time, -6).ToUnixTimeMilliseconds(), this.Asked.AddedFromUnixMs);
-        Choose(book.DateChoices, "30 ngày");
+        Choose(book.Dates.Choices, "30 ngày");
         Assert.Equal(Midnight(this._time, -29).ToUnixTimeMilliseconds(), this.Asked.AddedFromUnixMs);
-        Choose(book.DateChoices, "Chọn ngày");
-        Assert.True(book.IsRange);
-        book.FromDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Unspecified);
-        book.ToDate = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Unspecified);
+        Choose(book.Dates.Choices, "Chọn ngày");
+        Assert.True(book.Dates.IsRange);
+        book.Dates.FromDate = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Unspecified);
+        book.Dates.ToDate = new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Unspecified);
         Assert.Equal(
             TimeSpan.FromDays(2),
             TimeSpan.FromMilliseconds(this.Asked.AddedToUnixMs - this.Asked.AddedFromUnixMs));
@@ -270,25 +271,25 @@ public sealed partial class CustomerBookViewModelTests
     });
 
     [Fact]
-    public Task AColleagueIsFoundAndChosen_OnlyBySomebodyWhoAssigns() => this.RunAsync(
+    public Task AMemberIsFoundAndChosen_OnlyBySomebodyWhoAssigns() => this.RunAsync(
         async vm =>
         {
             this.Show(vm);
-            Choose(vm.CustomerBook.ChargeChoices, "Đồng nghiệp");
-            Assert.True(vm.CustomerBook.IsPickingColleague);
-            await vm.CustomerBook.Search.Settled.ConfigureAwait(true);
+            Choose(vm.CustomerBook.Assignee.Choices, "Đồng nghiệp");
+            Assert.True(vm.CustomerBook.Assignee.IsPickingMember);
+            await vm.CustomerBook.Assignee.Search.Settled.ConfigureAwait(true);
 
-            Choose(vm.CustomerBook.Colleagues, "Anh Tuấn");
+            Choose(vm.CustomerBook.Assignee.Members, "Anh Tuấn");
 
             Assert.Equal(s_colleague, this.Asked.AssigneeMemberId);
-            Assert.False(vm.CustomerBook.IsPickingColleague);
-            Assert.Contains(vm.CustomerBook.ChargeChoices, c => c.IsSelected && c.Text == "Anh Tuấn");
+            Assert.False(vm.CustomerBook.Assignee.IsPickingMember);
+            Assert.Contains(vm.CustomerBook.Assignee.Choices, c => c.IsSelected && c.Text == "Anh Tuấn");
 
-            // The right goes: the colleague cannot narrow any more.
+            // The right goes: the member cannot narrow any more.
             this.Grant(OmnichannelPermissions.Read, OmnichannelPermissions.Handle);
 
             Assert.Equal(Guid.Empty, this.Asked.AssigneeMemberId);
-            Assert.DoesNotContain(vm.CustomerBook.ChargeChoices, c => c.Text == "Đồng nghiệp");
+            Assert.DoesNotContain(vm.CustomerBook.Assignee.Choices, c => c.Text == "Đồng nghiệp");
         },
         permissions: [OmnichannelPermissions.Read, OmnichannelPermissions.Handle, OmnichannelPermissions.Assign]);
 
@@ -688,11 +689,11 @@ public sealed partial class CustomerBookViewModelTests
     public Task ARangeThatRunsBackwards_IsSaidAndNotAsked() => this.RunAsync(vm =>
     {
         this.Show(vm);
-        Choose(vm.CustomerBook.DateChoices, "Chọn ngày");
-        vm.CustomerBook.FromDate = new DateTime(2026, 12, 10);
+        Choose(vm.CustomerBook.Dates.Choices, "Chọn ngày");
+        vm.CustomerBook.Dates.FromDate = new DateTime(2026, 12, 10);
         this._book.Requests.Clear();
 
-        vm.CustomerBook.ToDate = new DateTime(2026, 12, 5);
+        vm.CustomerBook.Dates.ToDate = new DateTime(2026, 12, 5);
 
         Assert.Empty(this._book.Requests);
         Assert.Equal("Ngày cuối trước ngày đầu", vm.CustomerBook.RangeNotice);
@@ -702,7 +703,7 @@ public sealed partial class CustomerBookViewModelTests
         Assert.Equal(0, this.Asked.AddedToUnixMs);
         Assert.NotEqual(0, this.Asked.AddedFromUnixMs);
 
-        vm.CustomerBook.ToDate = new DateTime(2026, 12, 15);
+        vm.CustomerBook.Dates.ToDate = new DateTime(2026, 12, 15);
 
         Assert.False(vm.CustomerBook.HasRangeNotice);
         Assert.NotEqual(0, this.Asked.AddedToUnixMs);
@@ -1175,7 +1176,7 @@ public sealed partial class CustomerBookViewModelTests
         return new DateTimeOffset(day, time.LocalTimeZone.GetUtcOffset(day));
     }
 
-    private static void Choose(IEnumerable<CustomerBookChoiceViewModel> choices, string text)
+    private static void Choose(IEnumerable<FilterChoiceViewModel> choices, string text)
         => choices.Single(c => c.Text == text).SelectCommand.Execute(null);
 
     private static string[] Names(WorkspaceViewModel vm) => [.. vm.CustomerBook.Rows.Select(static r => r.Name)];
