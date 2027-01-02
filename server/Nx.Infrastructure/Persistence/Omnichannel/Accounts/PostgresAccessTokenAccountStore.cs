@@ -51,23 +51,23 @@ public sealed class PostgresAccessTokenAccountStore : IAccessTokenAccountStore
             {
                 using (NpgsqlCommand registry = new(ChannelRegistrySql.InsertRegistryRow, session.Connection, session.Transaction))
                 {
-                    Add(registry, account.Id);
-                    Add(registry, account.OrganizationId.Value);
-                    Add(registry, (short)account.Kind);
+                    registry.AddValue(account.Id);
+                    registry.AddValue(account.OrganizationId.Value);
+                    registry.AddValue((short)account.Kind);
                     _ = await registry.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
                 object? id;
                 using (NpgsqlCommand upsert = new(AccessTokenAccountSql.UpsertAccessTokenAccount, session.Connection, session.Transaction))
                 {
-                    Add(upsert, account.OrganizationId.Value);
-                    Add(upsert, account.Id);
-                    Add(upsert, account.DisplayName);
-                    Add(upsert, account.ExternalAccountUid);
-                    Add(upsert, encryptedToken);
-                    Add(upsert, account.CreatedByMemberId.Value);
-                    Add(upsert, nowUtc);
-                    Add(upsert, (short)account.Kind);
+                    upsert.AddValue(account.OrganizationId.Value);
+                    upsert.AddValue(account.Id);
+                    upsert.AddValue(account.DisplayName);
+                    upsert.AddValue(account.ExternalAccountUid);
+                    upsert.AddValue(encryptedToken);
+                    upsert.AddValue(account.CreatedByMemberId.Value);
+                    upsert.AddValue(nowUtc);
+                    upsert.AddValue((short)account.Kind);
                     id = await upsert.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 }
 
@@ -107,19 +107,19 @@ public sealed class PostgresAccessTokenAccountStore : IAccessTokenAccountStore
             object? updated;
             using (NpgsqlCommand cmd = new(AccessTokenAccountSql.DisconnectAccessTokenAccount, session.Connection, session.Transaction))
             {
-                Add(cmd, organizationId.Value);
-                Add(cmd, channelAccountId);
-                Add(cmd, nowUtc);
-                Add(cmd, (short)kind);
+                cmd.AddValue(organizationId.Value);
+                cmd.AddValue(channelAccountId);
+                cmd.AddValue(nowUtc);
+                cmd.AddValue((short)kind);
                 updated = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
             }
 
             if (updated is null)
             {
                 using NpgsqlCommand exists = new(AccessTokenAccountSql.ExistsAccessTokenAccount, session.Connection, session.Transaction);
-                Add(exists, organizationId.Value);
-                Add(exists, channelAccountId);
-                Add(exists, (short)kind);
+                exists.AddValue(organizationId.Value);
+                exists.AddValue(channelAccountId);
+                exists.AddValue((short)kind);
                 object? row = await exists.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 return row is null ? AccessTokenAccountChange.NotFound : AccessTokenAccountChange.Unchanged;
             }
@@ -150,7 +150,4 @@ public sealed class PostgresAccessTokenAccountStore : IAccessTokenAccountStore
             targetId: channelAccountId);
         return AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct);
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

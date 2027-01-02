@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -13,6 +14,7 @@ using Nx.Contracts.Omnichannel.Messages.C2S;
 using Nx.Contracts.Omnichannel.Messages.S2C;
 using Nx.Contracts.Omnichannel.Polls.C2S;
 using Nx.Contracts.Omnichannel.Polls.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Contacts;
@@ -72,7 +74,8 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
                 reply.HasMore,
                 reply.Cursor,
                 CopyChannelMessages(reply.Messages)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<SendChannelMessageOutcome> SendChannelMessageAsync(
@@ -147,20 +150,7 @@ internal sealed class ChannelMessageSocketClient : IChannelMessageSocketClient
     }
 
     private static ChannelMessageSnapshot[] CopyChannelMessages(ChannelMessageWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        ChannelMessageSnapshot[] result = new ChannelMessageSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            result[i] = CopyChannelMessage(wire[i]);
-        }
-
-        return result;
-    }
+        => wire is null ? [] : [.. wire.Select(CopyChannelMessage)];
 
     private static ChannelMessageSnapshot CopyChannelMessage(ChannelMessageWire w)
         => new(

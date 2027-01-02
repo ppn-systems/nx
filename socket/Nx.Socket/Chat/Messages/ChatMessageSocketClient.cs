@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat.Messages.C2S;
 using Nx.Contracts.Chat.Messages.S2C;
 using Nx.Contracts.Common;
@@ -23,7 +22,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
     public ChatMessageSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <summary>Sends a message (or inline quote-reply) idempotently to a room.</summary>
-    public async Task<SendMessageOutcome> SendMessageAsync(
+    public Task<SendMessageOutcome> SendMessageAsync(
         Guid roomId,
         Guid clientMessageId,
         string body,
@@ -32,29 +31,20 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         bool mentionAll = false,
         Guid? attachmentObjectId = null,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<SendMessage> lease = PacketFactory<SendMessage>.Acquire();
-        SendMessage packet = lease.Value;
-        packet.RoomId = roomId;
-        packet.ClientMessageId = clientMessageId;
-        packet.ReplyToMessageId = replyToMessageId ?? Guid.Empty;
-        packet.Body = body ?? string.Empty;
-        packet.MentionIds = mentionIds ?? [];
-        packet.MentionAll = mentionAll;
-        packet.AttachmentObjectId = attachmentObjectId ?? Guid.Empty;
-
-        using SendMessageReply reply = await _channel
-            .RequestIdempotentAsync<SendMessageReply>(packet, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new SendMessageOutcome(
-            reply.Status,
-            reply.MessageId,
-            reply.RoomSeq,
-            reply.CreatedAtUnixMs);
-    }
+        => _channel.RequestPooledAsync<SendMessage, SendMessageReply, SendMessageOutcome>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.ClientMessageId = clientMessageId;
+                packet.ReplyToMessageId = replyToMessageId ?? Guid.Empty;
+                packet.Body = body ?? string.Empty;
+                packet.MentionIds = mentionIds ?? [];
+                packet.MentionAll = mentionAll;
+                packet.AttachmentObjectId = attachmentObjectId ?? Guid.Empty;
+            },
+            static reply => new SendMessageOutcome(reply.Status, reply.MessageId, reply.RoomSeq, reply.CreatedAtUnixMs),
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <summary>Advances the member's monotonic read cursor in a room.</summary>
     public Task<OpStatus> MarkRoomReadAsync(
@@ -72,34 +62,27 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
             RequestRetryMode.Idempotent);
 
     /// <summary>Synchronizes state-based timeline deltas (<c>mod_seq &gt; sinceModSeq</c>) for a room.</summary>
-    public async Task<SyncRoomOutcome> SyncRoomAsync(
+    public Task<SyncRoomOutcome> SyncRoomAsync(
         Guid roomId,
         long sinceModSeq,
         int limit = 200,
         long lowestHeldSeq = 0,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<SyncRoom> lease = PacketFactory<SyncRoom>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.SinceModSeq = sinceModSeq;
-        lease.Value.Limit = limit;
-        lease.Value.LowestHeldSeq = lowestHeldSeq;
-
-        using SyncRoomReply reply = await _channel
-            .RequestIdempotentAsync<SyncRoomReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new SyncRoomOutcome(
-            reply.Status,
-            reply.HasMore,
-            ChatMessageMapper.CopyMessages(reply.Messages))
-        {
-            ClearedUpToSeq = reply.ClearedUpToSeq,
-            HiddenMessageIds = [.. reply.HiddenMessageIds],
-        };
-    }
+        => _channel.RequestPooledAsync<SyncRoom, SyncRoomReply, SyncRoomOutcome>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.SinceModSeq = sinceModSeq;
+                packet.Limit = limit;
+                packet.LowestHeldSeq = lowestHeldSeq;
+            },
+            static reply => new SyncRoomOutcome(reply.Status, reply.HasMore, ChatMessageMapper.CopyMessages(reply.Messages))
+            {
+                ClearedUpToSeq = reply.ClearedUpToSeq,
+                HiddenMessageIds = [.. reply.HiddenMessageIds],
+            },
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <summary>Fetches older messages in a room strictly before <paramref name="beforeRoomSeq"/>.</summary>
     public Task<RoomHistoryOutcome> GetRoomHistoryAsync(
@@ -117,28 +100,21 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         CancellationToken ct = default)
         => this.ReadHistoryAsync(roomId, 0, messageId, limit, ct);
 
-    private async Task<RoomHistoryOutcome> ReadHistoryAsync(Guid roomId, long beforeRoomSeq, Guid aroundMessageId, int limit, CancellationToken ct)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<GetRoomHistory> lease = PacketFactory<GetRoomHistory>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.BeforeRoomSeq = beforeRoomSeq;
-        lease.Value.Limit = limit;
-        lease.Value.AroundMessageId = aroundMessageId;
-
-        using GetRoomHistoryReply reply = await _channel
-            .RequestIdempotentAsync<GetRoomHistoryReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new RoomHistoryOutcome(
-            reply.Status,
-            reply.HasMore,
-            ChatMessageMapper.CopyMessages(reply.Messages))
-        {
-            BeforeRoomSeq = reply.BeforeRoomSeq,
-        };
-    }
+    private Task<RoomHistoryOutcome> ReadHistoryAsync(Guid roomId, long beforeRoomSeq, Guid aroundMessageId, int limit, CancellationToken ct)
+        => _channel.RequestPooledAsync<GetRoomHistory, GetRoomHistoryReply, RoomHistoryOutcome>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.BeforeRoomSeq = beforeRoomSeq;
+                packet.Limit = limit;
+                packet.AroundMessageId = aroundMessageId;
+            },
+            static reply => new RoomHistoryOutcome(reply.Status, reply.HasMore, ChatMessageMapper.CopyMessages(reply.Messages))
+            {
+                BeforeRoomSeq = reply.BeforeRoomSeq,
+            },
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <summary>
     /// Subscribes to unsolicited room timeline pushes, copying pooled wire payloads into immutable
@@ -184,7 +160,7 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
             ct);
 
     /// <summary>Searches messages inside a room.</summary>
-    public async Task<(OpStatus Status, IReadOnlyList<ChatMessageSnapshot> Messages)> SearchRoomMessagesAsync(
+    public Task<(OpStatus Status, IReadOnlyList<ChatMessageSnapshot> Messages)> SearchRoomMessagesAsync(
         Guid roomId,
         string query,
         Guid senderMemberId = default,
@@ -194,25 +170,21 @@ internal sealed class ChatMessageSocketClient : IChatMessageSocketClient
         long beforeUnixMs = 0,
         Guid beforeMessageId = default,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<SearchRoomMessages> lease = PacketFactory<SearchRoomMessages>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.Query = query ?? string.Empty;
-        lease.Value.SenderMemberId = senderMemberId;
-        lease.Value.FromUnixMs = fromUnixMs;
-        lease.Value.ToUnixMs = toUnixMs;
-        lease.Value.Limit = limit;
-        lease.Value.BeforeUnixMs = beforeUnixMs;
-        lease.Value.BeforeMessageId = beforeMessageId;
-
-        using SearchRoomMessagesReply reply = await _channel
-            .RequestAsync<SearchRoomMessagesReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, ChatMessageMapper.CopyMessages(reply.Messages));
-    }
+        => _channel.RequestPooledAsync<SearchRoomMessages, SearchRoomMessagesReply, (OpStatus, IReadOnlyList<ChatMessageSnapshot>)>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.Query = query ?? string.Empty;
+                packet.SenderMemberId = senderMemberId;
+                packet.FromUnixMs = fromUnixMs;
+                packet.ToUnixMs = toUnixMs;
+                packet.Limit = limit;
+                packet.BeforeUnixMs = beforeUnixMs;
+                packet.BeforeMessageId = beforeMessageId;
+            },
+            static reply => (reply.Status, ChatMessageMapper.CopyMessages(reply.Messages)),
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> EditMessageAsync(Guid roomId, Guid messageId, string body, CancellationToken ct = default)

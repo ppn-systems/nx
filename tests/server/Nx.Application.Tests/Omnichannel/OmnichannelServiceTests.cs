@@ -15,7 +15,6 @@ using Nx.Abstractions.Omnichannel.Accounts;
 using Nx.Abstractions.Omnichannel.Commands;
 using Nx.Abstractions.Omnichannel.Conversations;
 using Nx.Abstractions.Omnichannel.Messaging;
-using Nx.Application.Omnichannel;
 using Nx.Application.Omnichannel.Accounts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
@@ -36,6 +35,7 @@ using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
 using Nx.Domain.Storage;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -61,28 +61,28 @@ public sealed class OmnichannelServiceTests
     private readonly InMemoryRoutingStore _routing;
     private readonly RecordingOmnichannelRealtimeNotifier _realtime = new();
 
-    private OmnichannelService? _service;
+    private OmnichannelServices? _service;
 
     public OmnichannelServiceTests() => _routing = new InMemoryRoutingStore(_store, _time);
 
     [Fact]
     public async Task EveryOperation_CallerWithoutOmnichannelPermissions_IsForbidden()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext none = Ctx(s_agent);
         Guid client = Guid.CreateVersion7();
 
-        Assert.Equal(OpStatus.Forbidden, (await service.StartQrLoginAsync(none, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, await service.CancelQrLoginAsync(none, Guid.CreateVersion7()).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, (await service.ListChannelAccountsAsync(none).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, await service.DisconnectChannelAccountAsync(none, s_accountId).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await service.ReconnectChannelAccountAsync(none, s_accountId).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, (await service.SyncConversationsAsync(none, 10).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.SyncConversationAsync(none, s_conversationId, 0, 10).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.SendChannelMessageAsync(none, new SendChannelMessageCommand(s_conversationId, client, "hi", Guid.Empty, Guid.Empty, [])).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, (await service.AddInternalNoteAsync(none, s_conversationId, client, "note").ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Forbidden, await service.SetAssigneesAsync(none, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Forbidden, await service.MarkReadAsync(none, s_conversationId, 1).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, (await service.Accounts.StartQrLoginAsync(none, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, await service.Accounts.CancelQrLoginAsync(none, Guid.CreateVersion7()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, (await service.Accounts.ListChannelAccountsAsync(none).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, await service.Accounts.DisconnectChannelAccountAsync(none, s_accountId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.Accounts.ReconnectChannelAccountAsync(none, s_accountId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, (await service.Sync.SyncConversationsAsync(none, 10).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await service.Sync.SyncConversationAsync(none, s_conversationId, 0, 10).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await service.Outbound.SendChannelMessageAsync(none, new SendChannelMessageCommand(s_conversationId, client, "hi", Guid.Empty, Guid.Empty, [])).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, (await service.Outbound.AddInternalNoteAsync(none, s_conversationId, client, "note").ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Forbidden, await service.Assignment.SetAssigneesAsync(none, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.MessageActions.MarkReadAsync(none, s_conversationId, 1).ConfigureAwait(true));
 
         Assert.Empty(_store.Commands);
         Assert.Empty(_store.OutboundJobs);
@@ -92,11 +92,11 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task ComplianceOversee_DoesNotGrantOmnichannelWrites()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext oversee = Ctx(s_agent, Permissions.ComplianceOverseeRead);
 
         AppendMessageResult reply = await service
-            .SendChannelMessageAsync(oversee, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(oversee, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, reply.Status);
@@ -106,20 +106,20 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task EveryOperation_InactiveCaller_IsUnauthorized()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext ctx = Ctx(s_inactive, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage);
 
-        Assert.Equal(OpStatus.Unauthorized, (await service.SyncConversationsAsync(ctx, 10).ConfigureAwait(true)).Status);
-        Assert.Equal(OpStatus.Unauthorized, (await service.StartQrLoginAsync(ctx, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Unauthorized, (await service.Sync.SyncConversationsAsync(ctx, 10).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Unauthorized, (await service.Accounts.StartQrLoginAsync(ctx, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true)).Status);
     }
 
     [Fact]
     public async Task StartQrLogin_Admin_CreatesPendingCommandForCallerWithTosVersion()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty)
+            .Accounts.StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -157,16 +157,16 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task CancelQrLogin_OnlyTheRequesterOfAStartCommand_QueuesCancel()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext admin = Ctx(s_admin, Permissions.OmnichannelChannelAccountManage);
         RequestContext otherAdmin = Ctx(s_otherAgent, Permissions.OmnichannelChannelAccountManage);
-        StartQrLoginResult started = await service.StartQrLoginAsync(admin, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true);
+        StartQrLoginResult started = await service.Accounts.StartQrLoginAsync(admin, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.NotFound, await service.CancelQrLoginAsync(otherAdmin, started.LoginId).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await service.CancelQrLoginAsync(admin, Guid.CreateVersion7()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.Accounts.CancelQrLoginAsync(otherAdmin, started.LoginId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.Accounts.CancelQrLoginAsync(admin, Guid.CreateVersion7()).ConfigureAwait(true));
         _ = Assert.Single(_store.Commands);
 
-        Assert.Equal(OpStatus.Ok, await service.CancelQrLoginAsync(admin, started.LoginId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Accounts.CancelQrLoginAsync(admin, started.LoginId).ConfigureAwait(true));
 
         Assert.Equal(2, _store.Commands.Count);
         Assert.Contains(_store.Commands, static c => c.Kind == ConnectorCommandKind.CancelLogin && c.RequestedByMemberId == s_admin);
@@ -176,11 +176,11 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task CancelQrLogin_CopiesTheKindOfTheStartCommand()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext admin = Ctx(s_admin, Permissions.OmnichannelChannelAccountManage);
-        StartQrLoginResult started = await service.StartQrLoginAsync(admin, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true);
+        StartQrLoginResult started = await service.Accounts.StartQrLoginAsync(admin, ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Ok, await service.CancelQrLoginAsync(admin, started.LoginId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Accounts.CancelQrLoginAsync(admin, started.LoginId).ConfigureAwait(true));
 
         ConnectorCommandRecord start = _store.Commands.Single(static c => c.Kind == ConnectorCommandKind.BeginLogin);
         ConnectorCommandRecord cancel = _store.Commands.Single(static c => c.Kind == ConnectorCommandKind.CancelLogin);
@@ -190,10 +190,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task ListChannelAccounts_Admin_ReturnsOnlyOwnOrganization()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         ListChannelAccountsResult result = await service
-            .ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage))
+            .Accounts.ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -204,10 +204,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task StartQrLogin_WithChannelAccountId_QueuesACommandTargetingThatAccount()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, s_accountId, Guid.Empty)
+            .Accounts.StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, s_accountId, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -220,10 +220,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task StartQrLogin_WithoutChannelAccountId_QueuesAnUntargetedCommand()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         _ = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty)
+            .Accounts.StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, Guid.Empty, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Null(Assert.Single(_store.Commands).ChannelAccountId);
@@ -232,11 +232,11 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task StartQrLogin_UnknownAccount_IsNotFound_AndQueuesNothing()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid target = Guid.CreateVersion7();
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target, Guid.Empty)
+            .Accounts.StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -251,10 +251,10 @@ public sealed class OmnichannelServiceTests
     [InlineData((ChannelKind)200)]
     public async Task StartQrLogin_KindWithoutQrLinking_ReturnsInvalid(ChannelKind kind)
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), kind, Guid.Empty, Guid.Empty)
+            .Accounts.StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), kind, Guid.Empty, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -267,12 +267,12 @@ public sealed class OmnichannelServiceTests
     [InlineData(ChannelKind.FacebookPage, ChannelKind.ZaloPersonal)]
     public async Task StartQrLogin_AccountOfAnotherKind_ReturnsNotFound(ChannelKind stored, ChannelKind requested)
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid target = Guid.CreateVersion7();
         _store.SeedAccount(this.Account(s_organizationA, target, "Shop A2") with { Kind = stored });
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), requested, target, Guid.Empty)
+            .Accounts.StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), requested, target, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -283,12 +283,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task StartQrLogin_AccountOfAnotherOrganization_ReturnsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid target = Guid.CreateVersion7();
         _store.SeedAccount(this.Account(s_organizationB, target, "Shop B2"));
 
         StartQrLoginResult result = await service
-            .StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target, Guid.Empty)
+            .Accounts.StartQrLoginAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage), ChannelKind.ZaloPersonal, target, Guid.Empty)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -299,7 +299,7 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task ListChannelAccounts_Agent_GetsStatesWithoutReasonOrLastConnected_AndCannotManage()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         _store.SeedAccount(this.Account(s_organizationA, s_accountId, "Shop A") with
         {
             State = ChannelAccountState.NeedsRelogin,
@@ -308,7 +308,7 @@ public sealed class OmnichannelServiceTests
         });
 
         ListChannelAccountsResult result = await service
-            .ListChannelAccountsAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead))
+            .Accounts.ListChannelAccountsAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -322,7 +322,7 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task ListChannelAccounts_Manager_GetsTheReason_AndCanManage()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         DateTimeOffset connected = _time.GetUtcNow();
         _store.SeedAccount(this.Account(s_organizationA, s_accountId, "Shop A") with
         {
@@ -332,7 +332,7 @@ public sealed class OmnichannelServiceTests
         });
 
         ListChannelAccountsResult result = await service
-            .ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage))
+            .Accounts.ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelConversationRead, Permissions.OmnichannelChannelAccountManage))
             .ConfigureAwait(true);
 
         ChannelAccountRecord account = Assert.Single(result.Accounts);
@@ -344,10 +344,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task ListChannelAccounts_WithoutConversationRead_IsForbidden()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         ListChannelAccountsResult onlyManage = await service
-            .ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage))
+            .Accounts.ListChannelAccountsAsync(Ctx(s_admin, Permissions.OmnichannelChannelAccountManage))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, onlyManage.Status);
@@ -358,12 +358,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task DisconnectAndReconnect_ExistingAccount_QueueCommands_UnknownAccountNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext admin = Ctx(s_admin, Permissions.OmnichannelChannelAccountManage);
 
-        Assert.Equal(OpStatus.NotFound, await service.DisconnectChannelAccountAsync(admin, Guid.CreateVersion7()).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.DisconnectChannelAccountAsync(admin, s_accountId).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.ReconnectChannelAccountAsync(admin, s_accountId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.Accounts.DisconnectChannelAccountAsync(admin, Guid.CreateVersion7()).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Accounts.DisconnectChannelAccountAsync(admin, s_accountId).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Accounts.ReconnectChannelAccountAsync(admin, s_accountId).ConfigureAwait(true));
 
         Assert.Equal(2, _store.Commands.Count);
         Assert.Contains(_store.Commands, static c => c.Kind == ConnectorCommandKind.DisconnectAccount && c.ChannelAccountId == s_accountId);
@@ -373,10 +373,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SyncConversations_Reader_SeesUnreadAndOtherOrganizationInvisible()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext reader = Ctx(s_agent, Permissions.OmnichannelConversationRead);
 
-        SyncConversationsResult result = await service.SyncConversationsAsync(reader, 50).ConfigureAwait(true);
+        SyncConversationsResult result = await service.Sync.SyncConversationsAsync(reader, 50).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         ConversationSummary summary = Assert.Single(result.Conversations);
@@ -388,13 +388,13 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SyncConversation_PagesAndRejectsOtherOrganizationConversation()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext reader = Ctx(s_agent, Permissions.OmnichannelConversationRead);
 
-        SyncConversationResult newest = await service.SyncConversationAsync(reader, s_conversationId, 0, 5).ConfigureAwait(true);
-        SyncConversationResult firstPage = await service.SyncConversationAsync(reader, s_conversationId, 1, 1).ConfigureAwait(true);
-        SyncConversationResult secondPage = await service.SyncConversationAsync(reader, s_conversationId, firstPage.Cursor, 5).ConfigureAwait(true);
-        SyncConversationResult foreign = await service.SyncConversationAsync(reader, s_foreignConversationId, 0, 5).ConfigureAwait(true);
+        SyncConversationResult newest = await service.Sync.SyncConversationAsync(reader, s_conversationId, 0, 5).ConfigureAwait(true);
+        SyncConversationResult firstPage = await service.Sync.SyncConversationAsync(reader, s_conversationId, 1, 1).ConfigureAwait(true);
+        SyncConversationResult secondPage = await service.Sync.SyncConversationAsync(reader, s_conversationId, firstPage.Cursor, 5).ConfigureAwait(true);
+        SyncConversationResult foreign = await service.Sync.SyncConversationAsync(reader, s_foreignConversationId, 0, 5).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, firstPage.Status);
         Assert.False(newest.HasMore);
@@ -411,12 +411,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_AssigneeWithHandle_QueuesOneOutboundJobAndPublishesOnce()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
         SendChannelMessageCommand command = new(s_conversationId, Guid.CreateVersion7(), "  hello  ", Guid.Empty, Guid.Empty, []);
 
-        AppendMessageResult first = await service.SendChannelMessageAsync(agent, command).ConfigureAwait(true);
-        AppendMessageResult retry = await service.SendChannelMessageAsync(agent, command).ConfigureAwait(true);
+        AppendMessageResult first = await service.Outbound.SendChannelMessageAsync(agent, command).ConfigureAwait(true);
+        AppendMessageResult retry = await service.Outbound.SendChannelMessageAsync(agent, command).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, first.Status);
         Assert.Equal(OpStatus.Ok, retry.Status);
@@ -433,15 +433,15 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_NonAssigneeWithoutAssign_IsForbidden_ButAssignHolderMayReply()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext stranger = Ctx(s_otherAgent, Permissions.OmnichannelConversationHandle);
         RequestContext supervisor = Ctx(s_admin, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign);
 
         AppendMessageResult denied = await service
-            .SendChannelMessageAsync(stranger, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(stranger, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
         AppendMessageResult allowed = await service
-            .SendChannelMessageAsync(supervisor, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(supervisor, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, denied.Status);
@@ -452,15 +452,15 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_InvalidInput_IsRejectedWithoutSideEffects()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
 
         OpStatus[] statuses =
         [
-            (await service.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "   ", Guid.Empty, Guid.Empty, [])).ConfigureAwait(true)).Status,
-            (await service.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), new string('x', 4001), Guid.Empty, Guid.Empty, [])).ConfigureAwait(true)).Status,
-            (await service.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.Empty, "hi", Guid.Empty, Guid.Empty, [])).ConfigureAwait(true)).Status,
-            (await service.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.CreateVersion7(), Guid.Empty, [])).ConfigureAwait(true)).Status,
+            (await service.Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "   ", Guid.Empty, Guid.Empty, [])).ConfigureAwait(true)).Status,
+            (await service.Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), new string('x', 4001), Guid.Empty, Guid.Empty, [])).ConfigureAwait(true)).Status,
+            (await service.Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.Empty, "hi", Guid.Empty, Guid.Empty, [])).ConfigureAwait(true)).Status,
+            (await service.Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.CreateVersion7(), Guid.Empty, [])).ConfigureAwait(true)).Status,
         ];
 
         Assert.All(statuses, static s => Assert.Equal(OpStatus.Invalid, s));
@@ -473,7 +473,7 @@ public sealed class OmnichannelServiceTests
     [InlineData(StorageObjectPurpose.ChatAttachment)]
     public async Task SendReply_ImageAttachment_IsAcceptedWithoutBody_AndQueuedWithTheObject(StorageObjectPurpose purpose)
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead);
         StorageObjectId media = this.SeedMedia(s_organizationA, purpose, "image/png");
         if (purpose == StorageObjectPurpose.OmniMedia)
@@ -482,7 +482,7 @@ public sealed class OmnichannelServiceTests
         }
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "   ", media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "   ", media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -496,12 +496,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_ImageWithCaption_KeepsTheCaptionAsBody()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
         StorageObjectId media = this.SeedMedia(s_organizationA, StorageObjectPurpose.ChatAttachment, "image/jpeg");
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "bảng giá", media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "bảng giá", media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -513,7 +513,7 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_UnusableAttachment_IsInvalidWithoutSideEffects()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
         StorageObjectId foreign = this.SeedMedia(s_organizationB, StorageObjectPurpose.OmniMedia, "image/png");
         StorageObjectId notImage = this.SeedMedia(s_organizationA, StorageObjectPurpose.ChatAttachment, "text/html");
@@ -523,7 +523,7 @@ public sealed class OmnichannelServiceTests
         OpStatus[] statuses =
         [
             .. new[] { foreign, notImage, roomScoped, pending }.Select(id => service
-                .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", id.Value, Guid.Empty, []))
+                .Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", id.Value, Guid.Empty, []))
                 .GetAwaiter().GetResult().Status),
         ];
 
@@ -535,12 +535,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendChannelMessage_PdfAttachmentOfTheCaller_IsAccepted()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
         StorageObjectId media = this.SeedMedia(s_organizationA, StorageObjectPurpose.ChatAttachment, "application/pdf");
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -551,12 +551,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendChannelMessage_VideoAttachment_ReturnsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle);
         StorageObjectId media = this.SeedMedia(s_organizationA, StorageObjectPurpose.ChatAttachment, "video/mp4");
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -567,11 +567,11 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_RoomlessAttachmentUploadedByCaller_IsAccepted()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId media = this.SeedRoomlessAttachment(s_organizationA, s_agent);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -581,12 +581,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_RoomlessAttachmentUploadedByOtherMemberOfSameOrganization_IsInvalidWithoutSideEffects()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId media = this.SeedRoomlessAttachment(s_organizationA, MemberId.NewVersion7());
         ConversationRecord before = (await _store.GetConversationAsync(s_organizationA, s_conversationId).ConfigureAwait(true))!;
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -599,11 +599,11 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_RoomlessAttachmentOfOtherOrganization_IsInvalidWithoutSideEffects()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId media = this.SeedRoomlessAttachment(s_organizationB, s_agent);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, result.Status);
@@ -614,12 +614,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_OmniMediaWithoutUploader_StillAccepted()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId media = this.SeedMedia(s_organizationA, StorageObjectPurpose.OmniMedia, "image/png");
         _ = _store.SeedInboundMessage(s_organizationA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -628,10 +628,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task InternalNote_NeverCarriesMedia()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelNoteWrite, Permissions.OmnichannelConversationRead);
 
-        AppendMessageResult note = await service.AddInternalNoteAsync(agent, s_conversationId, Guid.CreateVersion7(), "ghi chú").ConfigureAwait(true);
+        AppendMessageResult note = await service.Outbound.AddInternalNoteAsync(agent, s_conversationId, Guid.CreateVersion7(), "ghi chú").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, note.Status);
         (_, ChannelMessageRecord published) = Assert.Single(_realtime.Messages);
@@ -646,11 +646,11 @@ public sealed class OmnichannelServiceTests
     [InlineData(ChannelAccountState.Disabled)]
     public async Task SendReply_ChannelAccountNotActive_IsUnavailable(ChannelAccountState state)
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         await _store.SetChannelAccountStateAsync(s_organizationA, s_accountId, state, "session_expired").ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unavailable, result.Status);
@@ -660,11 +660,11 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task AddInternalNote_WhileAccountNeedsRelogin_Succeeds_AndCreatesNoOutboundJob()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         await _store.SetChannelAccountStateAsync(s_organizationA, s_accountId, ChannelAccountState.NeedsRelogin, "session_expired").ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .AddInternalNoteAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead, Permissions.OmnichannelNoteWrite), s_conversationId, Guid.CreateVersion7(), "ghi chú")
+            .Outbound.AddInternalNoteAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead, Permissions.OmnichannelNoteWrite), s_conversationId, Guid.CreateVersion7(), "ghi chú")
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -674,10 +674,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_ConversationOfOtherOrganization_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign), new SendChannelMessageCommand(s_foreignConversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationAssign), new SendChannelMessageCommand(s_foreignConversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -687,11 +687,11 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task AddInternalNote_Writer_NeverCreatesOutboundJob_AndPublishesToAgents()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext writer = Ctx(s_agent, Permissions.OmnichannelConversationRead, Permissions.OmnichannelNoteWrite);
 
         AppendMessageResult result = await service
-            .AddInternalNoteAsync(writer, s_conversationId, Guid.CreateVersion7(), "customer is VIP")
+            .Outbound.AddInternalNoteAsync(writer, s_conversationId, Guid.CreateVersion7(), "customer is VIP")
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
@@ -703,10 +703,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task AddInternalNote_WithoutNoteWrite_IsForbidden()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
 
         AppendMessageResult result = await service
-            .AddInternalNoteAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle), s_conversationId, Guid.CreateVersion7(), "note")
+            .Outbound.AddInternalNoteAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle), s_conversationId, Guid.CreateVersion7(), "note")
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, result.Status);
@@ -716,12 +716,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_Supervisor_ReplacesAssigneesAndRejectsForeignOrInactiveMembers()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext supervisor = Ctx(s_admin, Permissions.OmnichannelConversationAssign);
 
-        Assert.Equal(OpStatus.NotFound, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_outsider.Value]).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value]).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_otherAgent.Value, s_otherAgent.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_outsider.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_otherAgent.Value, s_otherAgent.Value]).ConfigureAwait(true));
 
         ConversationRecord? stored = await _store.GetConversationAsync(s_organizationA, s_conversationId).ConfigureAwait(true);
         Assert.Equal([s_otherAgent.Value], stored!.AssigneeMemberIds);
@@ -731,15 +731,15 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_TellsWhoWasReplaced_OnlyWhenTheAssigneesChange()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext supervisor = Ctx(s_admin, Permissions.OmnichannelConversationAssign);
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
         int before = _realtime.Removals.Count;
 
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_agent.Value]).ConfigureAwait(true));
         Assert.Equal(before, _realtime.Removals.Count);
 
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_otherAgent.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_otherAgent.Value]).ConfigureAwait(true));
         Assert.Equal(before + 1, _realtime.Removals.Count);
         Assert.Equal(s_organizationA, _realtime.Removals[^1].OrganizationId);
         Assert.Equal(s_conversationId, _realtime.Removals[^1].ConversationId);
@@ -752,10 +752,10 @@ public sealed class OmnichannelServiceTests
         IConversationRealtimeNotifier failing = Substitute.For<IConversationRealtimeNotifier>();
         _ = failing.PublishConversationRemovedAsync(default, default, default!, default).ThrowsAsyncForAnyArgs(new InvalidOperationException("boom"));
         _ = await this.CreateAsync().ConfigureAwait(true);
-        OmnichannelService service = OmnichannelServiceComposer.Create(_store, _identity, failing, _time, new InMemoryRoutingStore(_store, _time));
+        OmnichannelServices service = OmnichannelServiceComposer.Create(_store, _identity, failing, _time, new InMemoryRoutingStore(_store, _time));
 
         OpStatus status = await service
-            .SetAssigneesAsync(Ctx(s_admin, Permissions.OmnichannelConversationAssign), s_conversationId, [s_otherAgent.Value])
+            .Assignment.SetAssigneesAsync(Ctx(s_admin, Permissions.OmnichannelConversationAssign), s_conversationId, [s_otherAgent.Value])
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
@@ -771,9 +771,9 @@ public sealed class OmnichannelServiceTests
     public async Task SetAssignees_PresentInactiveAssignee_IsDroppedAndTheAdditionIsStored(MemberStatus status)
     {
         MemberId stale = status == MemberStatus.Invited ? s_invited : s_inactive;
-        OmnichannelService service = await this.CreateWithAssigneesAsync(s_agent, stale).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithAssigneesAsync(s_agent, stale).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(Supervisor(), s_conversationId, [s_agent.Value, stale.Value, s_otherAgent.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(Supervisor(), s_conversationId, [s_agent.Value, stale.Value, s_otherAgent.Value]).ConfigureAwait(true));
 
         Assert.Equal([s_agent.Value, s_otherAgent.Value], await this.AssigneesAsync().ConfigureAwait(true));
         _ = Assert.Single(_realtime.Conversations);
@@ -782,9 +782,9 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_TwoInactiveAssigneesWithOneRemoved_StoresNeither()
     {
-        OmnichannelService service = await this.CreateWithAssigneesAsync(s_agent, s_inactive, s_inactiveToo).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithAssigneesAsync(s_agent, s_inactive, s_inactiveToo).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(Supervisor(), s_conversationId, [s_agent.Value, s_inactive.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(Supervisor(), s_conversationId, [s_agent.Value, s_inactive.Value]).ConfigureAwait(true));
 
         Assert.Equal([s_agent.Value], await this.AssigneesAsync().ConfigureAwait(true));
     }
@@ -792,9 +792,9 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_OnlyPresentInactiveAssignees_LeavesTheConversationUnassigned()
     {
-        OmnichannelService service = await this.CreateWithAssigneesAsync(s_inactive, s_inactiveToo).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithAssigneesAsync(s_inactive, s_inactiveToo).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(Supervisor(), s_conversationId, [s_inactive.Value, s_inactiveToo.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(Supervisor(), s_conversationId, [s_inactive.Value, s_inactiveToo.Value]).ConfigureAwait(true));
 
         Assert.Empty(await this.AssigneesAsync().ConfigureAwait(true));
     }
@@ -802,14 +802,14 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_BesideAPresentInactiveAssignee_StillRefusesEveryOtherTarget()
     {
-        OmnichannelService service = await this.CreateWithAssigneesAsync(s_inactive).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithAssigneesAsync(s_inactive).ConfigureAwait(true);
         _store.SeedConversation(this.Conversation(s_organizationA, s_otherAccountConversationId, s_accountId, [s_inactiveToo.Value]), "Khách A2");
         RequestContext supervisor = Supervisor();
 
         // Present on another conversation only, so new to this one.
-        Assert.Equal(OpStatus.Invalid, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, s_inactiveToo.Value]).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, Guid.CreateVersion7()]).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await service.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, s_outsider.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, s_inactiveToo.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, Guid.CreateVersion7()]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.Assignment.SetAssigneesAsync(supervisor, s_conversationId, [s_inactive.Value, s_outsider.Value]).ConfigureAwait(true));
 
         Assert.Equal([s_inactive.Value], await this.AssigneesAsync().ConfigureAwait(true));
         Assert.Empty(_realtime.Conversations);
@@ -817,9 +817,9 @@ public sealed class OmnichannelServiceTests
 
     private static RequestContext Supervisor() => Ctx(s_admin, Permissions.OmnichannelConversationAssign);
 
-    private async Task<OmnichannelService> CreateWithAssigneesAsync(params MemberId[] assignees)
+    private async Task<OmnichannelServices> CreateWithAssigneesAsync(params MemberId[] assignees)
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(false);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(false);
         await this.SeedMemberAsync(s_organizationA, s_invited, MemberStatus.Invited).ConfigureAwait(false);
         await this.SeedMemberAsync(s_organizationA, s_inactiveToo, MemberStatus.Disabled).ConfigureAwait(false);
         _store.SeedConversation(this.Conversation(s_organizationA, s_conversationId, s_accountId, [.. assignees.Select(static a => a.Value)]), "Khách A");
@@ -835,9 +835,9 @@ public sealed class OmnichannelServiceTests
     private static RequestContext ManagerCtx(MemberId member)
         => Ctx(member, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationHandle);
 
-    private async Task<OmnichannelService> CreateWithManagerAsync(MemberId? manager)
+    private async Task<OmnichannelServices> CreateWithManagerAsync(MemberId? manager)
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(false);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(false);
         _store.SeedAccount(this.Account(s_organizationA, s_accountId, "Shop A") with { ManagerMemberId = manager });
         _store.SeedAccount(this.Account(s_organizationA, s_otherAccountId, "Shop A2"));
         _store.SeedConversation(this.Conversation(s_organizationA, s_otherAccountConversationId, s_otherAccountId, []), "Khách A2");
@@ -847,9 +847,9 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_ManagerOfTheConversationsAccount_WithoutAssign_ReplacesAssignees()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
 
-        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
+        OpStatus status = await service.Assignment.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         ConversationRecord? stored = await _store.GetConversationAsync(s_organizationA, s_conversationId).ConfigureAwait(true);
@@ -860,9 +860,9 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_PassesTheCallerAsTheActingMember()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true));
 
         Assert.Equal(s_otherAgent, _store.LastAssigningMemberId);
     }
@@ -870,9 +870,9 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_ManagerOfAnotherAccount_ReturnsForbidden()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
 
-        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_otherAccountConversationId, [s_admin.Value]).ConfigureAwait(true);
+        OpStatus status = await service.Assignment.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_otherAccountConversationId, [s_admin.Value]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
         Assert.Empty(_realtime.Conversations);
@@ -881,9 +881,9 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_AgentWhoIsNotManager_ReturnsForbidden()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
 
-        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_agent), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
+        OpStatus status = await service.Assignment.SetAssigneesAsync(ManagerCtx(s_agent), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
     }
@@ -891,9 +891,9 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_UnknownConversationByNonAssigner_ReturnsForbiddenNotNotFound()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
 
-        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_agent), Guid.CreateVersion7(), [s_admin.Value]).ConfigureAwait(true);
+        OpStatus status = await service.Assignment.SetAssigneesAsync(ManagerCtx(s_agent), Guid.CreateVersion7(), [s_admin.Value]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
     }
@@ -901,10 +901,10 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_ManagerWithoutConversationRead_ReturnsForbidden()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
 
         OpStatus status = await service
-            .SetAssigneesAsync(Ctx(s_otherAgent, Permissions.OmnichannelConversationHandle), s_conversationId, [s_admin.Value])
+            .Assignment.SetAssigneesAsync(Ctx(s_otherAgent, Permissions.OmnichannelConversationHandle), s_conversationId, [s_admin.Value])
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, status);
@@ -913,9 +913,9 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_ManagerNoLongerActive_ReturnsUnauthorized()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_inactive).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_inactive).ConfigureAwait(true);
 
-        OpStatus status = await service.SetAssigneesAsync(ManagerCtx(s_inactive), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
+        OpStatus status = await service.Assignment.SetAssigneesAsync(ManagerCtx(s_inactive), s_conversationId, [s_admin.Value]).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Unauthorized, status);
     }
@@ -923,32 +923,32 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SetAssignees_AfterManagerCleared_ReturnsForbidden()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
-        Assert.Equal(OpStatus.Ok, await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true));
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        Assert.Equal(OpStatus.Ok, await service.Assignment.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_admin.Value]).ConfigureAwait(true));
 
         _ = await _store
             .SetChannelAccountManagerAsync(s_organizationA, s_accountId, null, s_admin, _time.GetUtcNow())
             .ConfigureAwait(true);
 
-        Assert.Equal(OpStatus.Forbidden, await service.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_agent.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Forbidden, await service.Assignment.SetAssigneesAsync(ManagerCtx(s_otherAgent), s_conversationId, [s_agent.Value]).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task SetAssignees_ManagerStillCannotAssignInactiveOrForeignMembers()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
         RequestContext manager = ManagerCtx(s_otherAgent);
 
-        Assert.Equal(OpStatus.Invalid, await service.SetAssigneesAsync(manager, s_conversationId, [s_inactive.Value]).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await service.SetAssigneesAsync(manager, s_conversationId, [s_outsider.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.Assignment.SetAssigneesAsync(manager, s_conversationId, [s_inactive.Value]).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.Assignment.SetAssigneesAsync(manager, s_conversationId, [s_outsider.Value]).ConfigureAwait(true));
     }
 
     [Fact]
     public async Task StartQrLogin_AccountManagerWithoutManage_ReturnsForbidden()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
 
-        StartQrLoginResult result = await service.StartQrLoginAsync(ManagerCtx(s_otherAgent), ChannelKind.ZaloPersonal, s_accountId, Guid.Empty).ConfigureAwait(true);
+        StartQrLoginResult result = await service.Accounts.StartQrLoginAsync(ManagerCtx(s_otherAgent), ChannelKind.ZaloPersonal, s_accountId, Guid.Empty).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Forbidden, result.Status);
         Assert.Empty(_store.Commands);
@@ -957,7 +957,7 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task ListChannelAccounts_AccountManagerWithoutManage_StillRedactsStateReason()
     {
-        OmnichannelService service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateWithManagerAsync(s_otherAgent).ConfigureAwait(true);
         _store.SeedAccount(this.Account(s_organizationA, s_accountId, "Shop A") with
         {
             ManagerMemberId = s_otherAgent,
@@ -966,7 +966,7 @@ public sealed class OmnichannelServiceTests
             LastConnectedAt = _time.GetUtcNow(),
         });
 
-        ListChannelAccountsResult result = await service.ListChannelAccountsAsync(ManagerCtx(s_otherAgent)).ConfigureAwait(true);
+        ListChannelAccountsResult result = await service.Accounts.ListChannelAccountsAsync(ManagerCtx(s_otherAgent)).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, result.Status);
         ChannelAccountRecord account = result.Accounts.Single(a => a.Id == s_accountId);
@@ -979,16 +979,16 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task MarkRead_IsMonotonicAndClampedToHead()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RequestContext reader = Ctx(s_agent, Permissions.OmnichannelConversationRead);
 
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(reader, s_conversationId, 2).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(reader, s_conversationId, 1).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Ok, await service.MarkReadAsync(reader, s_conversationId, 999).ConfigureAwait(true));
-        Assert.Equal(OpStatus.Invalid, await service.MarkReadAsync(reader, s_conversationId, -1).ConfigureAwait(true));
-        Assert.Equal(OpStatus.NotFound, await service.MarkReadAsync(reader, s_foreignConversationId, 1).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.MarkReadAsync(reader, s_conversationId, 2).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.MarkReadAsync(reader, s_conversationId, 1).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Ok, await service.MessageActions.MarkReadAsync(reader, s_conversationId, 999).ConfigureAwait(true));
+        Assert.Equal(OpStatus.Invalid, await service.MessageActions.MarkReadAsync(reader, s_conversationId, -1).ConfigureAwait(true));
+        Assert.Equal(OpStatus.NotFound, await service.MessageActions.MarkReadAsync(reader, s_foreignConversationId, 1).ConfigureAwait(true));
 
-        SyncConversationsResult synced = await service.SyncConversationsAsync(reader, 10).ConfigureAwait(true);
+        SyncConversationsResult synced = await service.Sync.SyncConversationsAsync(reader, 10).ConfigureAwait(true);
         ConversationSummary summary = Assert.Single(synced.Conversations);
         Assert.Equal(2, summary.LastReadSeq);
         Assert.Equal(0, summary.UnreadCount);
@@ -1032,7 +1032,7 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_OmniMediaReferencedOnlyByAHiddenConversation_AssignedOnly_IsInvalidWithoutSideEffects()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
         Guid hidden = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(s_organizationA, hidden, s_accountId, [s_otherAgent.Value]), "Khách ẩn");
@@ -1041,10 +1041,10 @@ public sealed class OmnichannelServiceTests
         RequestContext agent = Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead);
 
         AppendMessageResult denied = await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
         AppendMessageResult unknown = await service
-            .SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, Guid.CreateVersion7(), Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(agent, new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, Guid.CreateVersion7(), Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Invalid, denied.Status);
@@ -1057,13 +1057,13 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_OmniMediaReferencedByAVisibleConversation_AssignedOnly_IsAccepted()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
         StorageObjectId media = this.SeedMedia(s_organizationA, StorageObjectPurpose.OmniMedia, "image/png");
         _ = _store.SeedInboundMessage(s_organizationA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(
+            .Outbound.SendChannelMessageAsync(
                 Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead),
                 new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
@@ -1075,7 +1075,7 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_OmniMediaReferencedOnlyByAHiddenConversation_WithAssignPermission_IsAccepted()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
         Guid hidden = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(s_organizationA, hidden, s_accountId, [s_otherAgent.Value]), "Khách ẩn");
@@ -1083,7 +1083,7 @@ public sealed class OmnichannelServiceTests
         _ = _store.SeedInboundMessage(s_organizationA, hidden, "photo", _time.GetUtcNow(), media.Value);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(
+            .Outbound.SendChannelMessageAsync(
                 Ctx(s_admin, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign),
                 new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
@@ -1094,7 +1094,7 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_OmniMediaReferencedOnlyByAHiddenConversation_AccountManagerWithoutAssign_IsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid accountB = Guid.CreateVersion7();
         _store.SeedAccount(this.Account(s_organizationA, accountB, "Shop A2") with { ManagerMemberId = s_otherAgent });
         Guid managed = Guid.CreateVersion7();
@@ -1105,7 +1105,7 @@ public sealed class OmnichannelServiceTests
         _ = _store.SeedInboundMessage(s_organizationA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(
+            .Outbound.SendChannelMessageAsync(
                 Ctx(s_otherAgent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead),
                 new SendChannelMessageCommand(managed, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
@@ -1117,11 +1117,11 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_UnreferencedOmniMedia_IsInvalid_EvenForTheAssigner()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId media = this.SeedMedia(s_organizationA, StorageObjectPurpose.OmniMedia, "image/png");
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(
+            .Outbound.SendChannelMessageAsync(
                 Ctx(s_admin, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign),
                 new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
@@ -1133,12 +1133,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_OmniMediaWithoutReadPermission_IsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId media = this.SeedMedia(s_organizationA, StorageObjectPurpose.OmniMedia, "image/png");
         _ = _store.SeedInboundMessage(s_organizationA, s_conversationId, "photo", _time.GetUtcNow(), media.Value);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(
+            .Outbound.SendChannelMessageAsync(
                 Ctx(s_agent, Permissions.OmnichannelConversationHandle),
                 new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
@@ -1150,12 +1150,12 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_OmniMediaOfAnotherOrganization_IsInvalid()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         StorageObjectId media = this.SeedMedia(s_organizationB, StorageObjectPurpose.OmniMedia, "image/png");
         _ = _store.SeedInboundMessage(s_organizationB, s_foreignConversationId, "photo", _time.GetUtcNow(), media.Value);
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(
+            .Outbound.SendChannelMessageAsync(
                 Ctx(s_agent, Permissions.OmnichannelConversationHandle, Permissions.OmnichannelConversationRead, Permissions.OmnichannelConversationAssign),
                 new SendChannelMessageCommand(s_conversationId, Guid.CreateVersion7(), string.Empty, media.Value, Guid.Empty, []))
             .ConfigureAwait(true);
@@ -1167,13 +1167,13 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SendReply_AssignedOnly_ConversationOfSomeoneElse_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
         Guid others = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(s_organizationA, others, s_accountId, [s_otherAgent.Value]), "Khách khác");
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(others, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(others, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -1183,13 +1183,13 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task SyncConversation_AssignedOnly_ConversationOfSomeoneElse_IsNotFound()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
         Guid others = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(s_organizationA, others, s_accountId, [s_otherAgent.Value]), "Khách khác");
 
         SyncConversationResult result = await service
-            .SyncConversationAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), others, 0, 10)
+            .Sync.SyncConversationAsync(Ctx(s_agent, Permissions.OmnichannelConversationRead), others, 0, 10)
             .ConfigureAwait(true);
 
         Assert.Equal(OpStatus.NotFound, result.Status);
@@ -1198,7 +1198,7 @@ public sealed class OmnichannelServiceTests
     [Fact]
     public async Task EveryConversationPath_RefusesAHiddenConversation_AndAnotherOrganization()
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         Guid others = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(s_organizationA, others, s_accountId, [s_otherAgent.Value]), "Khách khác");
         _ = _store.SeedInboundMessage(s_organizationA, others, "hidden", _time.GetUtcNow());
@@ -1207,7 +1207,7 @@ public sealed class OmnichannelServiceTests
         RequestContext agent = Ctx(s_agent, handle);
 
         // An account without a settings row shows every conversation to every agent.
-        Assert.Equal(OpStatus.Ok, (await service.SyncConversationAsync(agent, others, 0, 10).ConfigureAwait(true)).Status);
+        Assert.Equal(OpStatus.Ok, (await service.Sync.SyncConversationAsync(agent, others, 0, 10).ConfigureAwait(true)).Status);
 
         await this.RestrictVisibilityAsync(s_accountId).ConfigureAwait(true);
 
@@ -1224,17 +1224,17 @@ public sealed class OmnichannelServiceTests
             static status => Assert.NotEqual(OpStatus.NotFound, status));
     }
 
-    private async Task<OpStatus[]> StatusesAsync(OmnichannelService service, RequestContext context, Guid conversationId, Guid messageId)
+    private async Task<OpStatus[]> StatusesAsync(OmnichannelServices service, RequestContext context, Guid conversationId, Guid messageId)
         =>
         [
-            (await service.SyncConversationAsync(context, conversationId, 0, 10).ConfigureAwait(false)).Status,
-            (await service.GetGroupParticipantsAsync(context, conversationId).ConfigureAwait(false)).Status,
-            (await service.LoadOlderHistoryAsync(context, conversationId, long.MaxValue, 10, default).ConfigureAwait(false)).Status,
-            await service.ReactMessageAsync(context, conversationId, messageId, Reaction.Like).ConfigureAwait(false),
-            await service.RecallMessageAsync(context, conversationId, messageId).ConfigureAwait(false),
-            await service.MarkReadAsync(context, conversationId, 1).ConfigureAwait(false),
-            (await service.SendChannelMessageAsync(context, new SendChannelMessageCommand(conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, [])).ConfigureAwait(false)).Status,
-            (await service.AddInternalNoteAsync(context, conversationId, Guid.CreateVersion7(), "note").ConfigureAwait(false)).Status,
+            (await service.Sync.SyncConversationAsync(context, conversationId, 0, 10).ConfigureAwait(false)).Status,
+            (await service.Sync.GetGroupParticipantsAsync(context, conversationId).ConfigureAwait(false)).Status,
+            (await service.History.LoadOlderAsync(context, conversationId, long.MaxValue, 10, default).ConfigureAwait(false)).Status,
+            await service.MessageActions.ReactMessageAsync(context, conversationId, messageId, Reaction.Like).ConfigureAwait(false),
+            await service.MessageActions.RecallMessageAsync(context, conversationId, messageId).ConfigureAwait(false),
+            await service.MessageActions.MarkReadAsync(context, conversationId, 1).ConfigureAwait(false),
+            (await service.Outbound.SendChannelMessageAsync(context, new SendChannelMessageCommand(conversationId, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, [])).ConfigureAwait(false)).Status,
+            (await service.Outbound.AddInternalNoteAsync(context, conversationId, Guid.CreateVersion7(), "note").ConfigureAwait(false)).Status,
         ];
 
     [Theory]
@@ -1243,14 +1243,14 @@ public sealed class OmnichannelServiceTests
     [InlineData(RoutingMode.Manual, true, OpStatus.Forbidden)]
     public async Task SendReply_UnassignedConversation_IsClaimedOnlyWhenTheAccountSaysSo(RoutingMode mode, bool claimsOnReply, OpStatus expected)
     {
-        OmnichannelService service = await this.CreateAsync().ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync().ConfigureAwait(true);
         RoutingSettings settings = RoutingSettings.CreateDefault(s_accountId) with { Mode = mode, AutoAssignFirstReplier = claimsOnReply };
         _ = await _routing.SaveSettingsAsync(s_organizationA, settings, [], false, s_admin).ConfigureAwait(true);
         Guid unassigned = Guid.CreateVersion7();
         _store.SeedConversation(this.Conversation(s_organizationA, unassigned, s_accountId, []), "Khách mới");
 
         AppendMessageResult result = await service
-            .SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(unassigned, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
+            .Outbound.SendChannelMessageAsync(Ctx(s_agent, Permissions.OmnichannelConversationHandle), new SendChannelMessageCommand(unassigned, Guid.CreateVersion7(), "hi", Guid.Empty, Guid.Empty, []))
             .ConfigureAwait(true);
 
         Assert.Equal(expected, result.Status);
@@ -1262,7 +1262,7 @@ public sealed class OmnichannelServiceTests
         _ = await _routing.SaveSettingsAsync(s_organizationA, settings, [], false, s_admin).ConfigureAwait(false);
     }
 
-    private async Task<OmnichannelService> CreateAsync()
+    private async Task<OmnichannelServices> CreateAsync()
     {
         if (_service is not null)
         {

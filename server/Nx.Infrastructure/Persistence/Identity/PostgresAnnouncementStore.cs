@@ -37,7 +37,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using NpgsqlCommand command = Command(db, AnnouncementSql.ListActive, organizationId.Value, memberId.Value, now.ToUniversalTime());
+            using NpgsqlCommand command = db.CreateCommand(AnnouncementSql.ListActive, organizationId.Value, memberId.Value, now.ToUniversalTime());
             List<MemberAnnouncement> rows = [];
             NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -104,8 +104,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
                 return OpStatus.Conflict;
             }
 
-            using (NpgsqlCommand insert = Command(
-                db,
+            using (NpgsqlCommand insert = db.CreateCommand(
                 AnnouncementSql.Insert,
                 organizationId.Value,
                 id,
@@ -152,8 +151,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
                 return OpStatus.Conflict;
             }
 
-            using (NpgsqlCommand update = Command(
-                db,
+            using (NpgsqlCommand update = db.CreateCommand(
                 AnnouncementSql.UpdatePlanned,
                 organizationId.Value,
                 announcementId,
@@ -187,7 +185,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
         OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct).ConfigureAwait(false);
         await using (db.ConfigureAwait(false))
         {
-            using (NpgsqlCommand active = Command(db, AnnouncementSql.IsActive, organizationId.Value, announcementId, now.ToUniversalTime()))
+            using (NpgsqlCommand active = db.CreateCommand(AnnouncementSql.IsActive, organizationId.Value, announcementId, now.ToUniversalTime()))
             {
                 if (await active.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                 {
@@ -196,7 +194,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             }
 
             int recorded;
-            using (NpgsqlCommand receipt = Command(db, AnnouncementSql.InsertReceipt, organizationId.Value, announcementId, memberId.Value, now.ToUniversalTime()))
+            using (NpgsqlCommand receipt = db.CreateCommand(AnnouncementSql.InsertReceipt, organizationId.Value, announcementId, memberId.Value, now.ToUniversalTime()))
             {
                 recorded = await receipt.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -213,7 +211,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
         await using (db.ConfigureAwait(false))
         {
             List<(Guid Id, AnnouncementLevel Level)> started = [];
-            using (NpgsqlCommand mark = Command(db, AnnouncementSql.MarkStarted, organizationId.Value, now.ToUniversalTime()))
+            using (NpgsqlCommand mark = db.CreateCommand(AnnouncementSql.MarkStarted, organizationId.Value, now.ToUniversalTime()))
             {
                 NpgsqlDataReader reader = await mark.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -226,7 +224,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             }
 
             List<Guid> finished = [];
-            using (NpgsqlCommand mark = Command(db, AnnouncementSql.MarkFinished, organizationId.Value, now.ToUniversalTime()))
+            using (NpgsqlCommand mark = db.CreateCommand(AnnouncementSql.MarkFinished, organizationId.Value, now.ToUniversalTime()))
             {
                 NpgsqlDataReader reader = await mark.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -241,7 +239,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             // What is not sent by the end is not sent at all.
             foreach (Guid id in finished)
             {
-                using NpgsqlCommand push = Command(db, AnnouncementSql.DeletePendingPush, organizationId.Value, id);
+                using NpgsqlCommand push = db.CreateCommand(AnnouncementSql.DeletePendingPush, organizationId.Value, id);
                 _ = await push.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -275,12 +273,12 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
                 return OpStatus.Stale;
             }
 
-            using (NpgsqlCommand close = Command(db, withdraw ? AnnouncementSql.Withdraw : AnnouncementSql.End, organizationId.Value, announcementId, now.ToUniversalTime()))
+            using (NpgsqlCommand close = db.CreateCommand(withdraw ? AnnouncementSql.Withdraw : AnnouncementSql.End, organizationId.Value, announcementId, now.ToUniversalTime()))
             {
                 _ = await close.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            using (NpgsqlCommand push = Command(db, AnnouncementSql.DeletePendingPush, organizationId.Value, announcementId))
+            using (NpgsqlCommand push = db.CreateCommand(AnnouncementSql.DeletePendingPush, organizationId.Value, announcementId))
             {
                 _ = await push.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -294,7 +292,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
     private static async Task QueuePushAsync(OrganizationDbSession db, OrganizationId organizationId, Guid announcementId, DateTimeOffset now, CancellationToken ct)
     {
         List<Guid> members = [];
-        using (NpgsqlCommand list = Command(db, AnnouncementSql.ListPushRecipients, organizationId.Value))
+        using (NpgsqlCommand list = db.CreateCommand(AnnouncementSql.ListPushRecipients, organizationId.Value))
         {
             NpgsqlDataReader reader = await list.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -317,8 +315,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             ids[i] = Guid.CreateVersion7();
         }
 
-        using NpgsqlCommand insert = Command(
-            db,
+        using NpgsqlCommand insert = db.CreateCommand(
             AnnouncementSql.InsertPush,
             organizationId.Value,
             announcementId,
@@ -331,14 +328,13 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
 
     private static async Task LockAsync(OrganizationDbSession db, OrganizationId organizationId, CancellationToken ct)
     {
-        using NpgsqlCommand command = Command(db, AnnouncementSql.LockOrganization, organizationId.Value);
+        using NpgsqlCommand command = db.CreateCommand(AnnouncementSql.LockOrganization, organizationId.Value);
         _ = await command.ExecuteScalarAsync(ct).ConfigureAwait(false);
     }
 
     private static async Task<bool> ExceedsLimitAsync(OrganizationDbSession db, OrganizationId organizationId, Guid announcementId, AnnouncementDraft draft, CancellationToken ct)
     {
-        using NpgsqlCommand command = Command(
-            db,
+        using NpgsqlCommand command = db.CreateCommand(
             AnnouncementSql.ListOverlapping,
             organizationId.Value,
             draft.StartsAt.ToUniversalTime(),
@@ -362,7 +358,7 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
     private static async Task<(DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool Withdrawn, bool Started, DateTimeOffset UpdatedAt)?> ReadTimesAsync(
         OrganizationDbSession db, OrganizationId organizationId, Guid announcementId, CancellationToken ct)
     {
-        using NpgsqlCommand command = Command(db, AnnouncementSql.GetTimes, organizationId.Value, announcementId);
+        using NpgsqlCommand command = db.CreateCommand(AnnouncementSql.GetTimes, organizationId.Value, announcementId);
         NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
         {
@@ -396,15 +392,4 @@ public sealed class PostgresAnnouncementStore : IAnnouncementStore
             (AnnouncementLevel)reader.GetInt16(3),
             await reader.GetFieldValueAsync<DateTimeOffset>(4, ct).ConfigureAwait(false),
             await reader.GetFieldValueAsync<DateTimeOffset>(5, ct).ConfigureAwait(false));
-
-    private static NpgsqlCommand Command(OrganizationDbSession db, string sql, params object[] values)
-    {
-        NpgsqlCommand command = new(sql, db.Connection, db.Transaction);
-        foreach (object value in values)
-        {
-            _ = command.Parameters.AddWithValue(value);
-        }
-
-        return command;
-    }
 }

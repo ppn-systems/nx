@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat.Contacts;
 using Nx.Contracts.Chat.Contacts.C2S;
 using Nx.Contracts.Chat.Contacts.S2C;
@@ -26,49 +26,35 @@ internal sealed class ContactSocketClient : IContactSocketClient
     public ContactSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <inheritdoc />
-    public async Task<SyncContactsOutcome> SyncContactsAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<SyncContacts> lease = PacketFactory<SyncContacts>.Acquire();
-        using SyncContactsReply reply = await _channel
-            .RequestAsync<SyncContactsReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        FriendContactSnapshot[] friends = MapFriendContacts(reply.Friends);
-        FriendRequestSnapshot[] incoming = MapFriendRequests(reply.IncomingRequests);
-        FriendRequestSnapshot[] outgoing = MapFriendRequests(reply.OutgoingRequests);
-        RoomInvitationSnapshot[] invitations = MapRoomInvitations(reply.RoomInvitations);
-
-        return new SyncContactsOutcome(
-            reply.Status,
-            reply.AllowStrangerMessages,
-            friends,
-            incoming,
-            outgoing,
-            invitations);
-    }
+    public Task<SyncContactsOutcome> SyncContactsAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<SyncContacts, SyncContactsReply, SyncContactsOutcome>(
+            static _ => { },
+            static reply => new SyncContactsOutcome(
+                reply.Status,
+                reply.AllowStrangerMessages,
+                MapFriendContacts(reply.Friends),
+                MapFriendRequests(reply.IncomingRequests),
+                MapFriendRequests(reply.OutgoingRequests),
+                MapRoomInvitations(reply.RoomInvitations)),
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
-    public async Task<SendFriendRequestOutcome> SendFriendRequestAsync(
+    public Task<SendFriendRequestOutcome> SendFriendRequestAsync(
         Guid targetMemberId,
         string greeting = "",
         string source = "",
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<SendFriendRequest> lease = PacketFactory<SendFriendRequest>.Acquire();
-        lease.Value.TargetMemberId = targetMemberId;
-        lease.Value.Greeting = greeting ?? string.Empty;
-        lease.Value.Source = FriendRequestSourceNames.Parse(source);
-
-        using SendFriendRequestReply reply = await _channel
-            .RequestAsync<SendFriendRequestReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new SendFriendRequestOutcome(reply.Status, reply.RequestId, reply.AutoAccepted);
-    }
+        => _channel.RequestPooledAsync<SendFriendRequest, SendFriendRequestReply, SendFriendRequestOutcome>(
+            packet =>
+            {
+                packet.TargetMemberId = targetMemberId;
+                packet.Greeting = greeting ?? string.Empty;
+                packet.Source = FriendRequestSourceNames.Parse(source);
+            },
+            static reply => new SendFriendRequestOutcome(reply.Status, reply.RequestId, reply.AutoAccepted),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
     public Task<OpStatus> RespondFriendRequestAsync(Guid requestId, bool accept, CancellationToken ct = default)
@@ -120,38 +106,14 @@ internal sealed class ContactSocketClient : IContactSocketClient
     }
 
     private static FriendContactSnapshot[] MapFriendContacts(FriendContactWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        FriendContactSnapshot[] result = new FriendContactSnapshot[wires.Length];
-        for (int i = 0; i < result.Length; i++)
-        {
-            FriendContactWire w = wires[i];
-            result[i] = new FriendContactSnapshot(
-                w.MemberId,
-                w.DisplayName ?? string.Empty,
-                w.Email ?? string.Empty,
-                w.AvatarObjectId);
-        }
-
-        return result;
-    }
+        => wires is null
+            ? []
+            : [.. wires.Select(static w => new FriendContactSnapshot(w.MemberId, w.DisplayName ?? string.Empty, w.Email ?? string.Empty, w.AvatarObjectId))];
 
     private static FriendRequestSnapshot[] MapFriendRequests(FriendRequestWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        FriendRequestSnapshot[] result = new FriendRequestSnapshot[wires.Length];
-        for (int i = 0; i < result.Length; i++)
-        {
-            FriendRequestWire w = wires[i];
-            result[i] = new FriendRequestSnapshot(
+        => wires is null
+            ? []
+            : [.. wires.Select(static w => new FriendRequestSnapshot(
                 w.RequestId,
                 w.PeerMemberId,
                 w.PeerDisplayName ?? string.Empty,
@@ -159,33 +121,17 @@ internal sealed class ContactSocketClient : IContactSocketClient
                 w.PeerAvatarObjectId,
                 w.Greeting ?? string.Empty,
                 FriendRequestSourceNames.ToName(w.Source),
-                w.CreatedAtUnixMs);
-        }
-
-        return result;
-    }
+                w.CreatedAtUnixMs))];
 
     private static RoomInvitationSnapshot[] MapRoomInvitations(RoomInvitationWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        RoomInvitationSnapshot[] result = new RoomInvitationSnapshot[wires.Length];
-        for (int i = 0; i < result.Length; i++)
-        {
-            RoomInvitationWire w = wires[i];
-            result[i] = new RoomInvitationSnapshot(
+        => wires is null
+            ? []
+            : [.. wires.Select(static w => new RoomInvitationSnapshot(
                 w.InvitationId,
                 w.RoomId,
                 w.RoomName ?? string.Empty,
                 w.MemberCount,
                 w.InviterMemberId,
                 w.InviterDisplayName ?? string.Empty,
-                w.CreatedAtUnixMs);
-        }
-
-        return result;
-    }
+                w.CreatedAtUnixMs))];
 }

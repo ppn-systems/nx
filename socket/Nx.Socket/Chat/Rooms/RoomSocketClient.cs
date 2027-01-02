@@ -3,9 +3,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Board.C2S;
 using Nx.Contracts.Chat.Board.S2C;
@@ -28,53 +28,35 @@ internal sealed class RoomSocketClient : IRoomSocketClient
     public RoomSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <summary>Opens or lazily creates a 1-1 direct message room with <paramref name="peerMemberId"/>.</summary>
-    public async Task<OpenRoomOutcome> OpenDirectRoomAsync(
+    public Task<OpenRoomOutcome> OpenDirectRoomAsync(
         Guid peerMemberId,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<OpenDirectRoom> lease = PacketFactory<OpenDirectRoom>.Acquire();
-        lease.Value.PeerMemberId = peerMemberId;
-
-        using OpenRoomReply reply = await _channel
-            .RequestAsync<OpenRoomReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new OpenRoomOutcome(
-            reply.Status,
-            reply.RoomId,
-            reply.LastSeq);
-    }
+        => _channel.RequestPooledAsync<OpenDirectRoom, OpenRoomReply, OpenRoomOutcome>(
+            packet => packet.PeerMemberId = peerMemberId,
+            static reply => new OpenRoomOutcome(reply.Status, reply.RoomId, reply.LastSeq),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Creates a public or private channel in the authenticated member's organization.</summary>
-    public async Task<OpenRoomOutcome> CreateChannelAsync(
+    public Task<OpenRoomOutcome> CreateChannelAsync(
         RoomKind kind,
         string name,
         string topic = "",
         RoomPostPolicy postPolicy = RoomPostPolicy.AllMembers,
         Guid[]? initialMemberIds = null,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<CreateChannel> lease = PacketFactory<CreateChannel>.Acquire();
-        CreateChannel packet = lease.Value;
-        packet.Kind = kind;
-        packet.Name = name ?? string.Empty;
-        packet.Topic = topic ?? string.Empty;
-        packet.PostPolicy = postPolicy;
-        packet.InitialMemberIds = initialMemberIds ?? [];
-
-        using OpenRoomReply reply = await _channel
-            .RequestAsync<OpenRoomReply>(packet, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new OpenRoomOutcome(
-            reply.Status,
-            reply.RoomId,
-            reply.LastSeq);
-    }
+        => _channel.RequestPooledAsync<CreateChannel, OpenRoomReply, OpenRoomOutcome>(
+            packet =>
+            {
+                packet.Kind = kind;
+                packet.Name = name ?? string.Empty;
+                packet.Topic = topic ?? string.Empty;
+                packet.PostPolicy = postPolicy;
+                packet.InitialMemberIds = initialMemberIds ?? [];
+            },
+            static reply => new OpenRoomOutcome(reply.Status, reply.RoomId, reply.LastSeq),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Lists one page of the public channels that can be joined.</summary>
     public Task<PublicChannelsOutcome> ListPublicChannelsAsync(
@@ -94,21 +76,9 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             RequestRetryMode.Idempotent);
 
     private static PublicChannelSnapshot[] CopyPublicChannels(PublicChannelWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        PublicChannelSnapshot[] channels = new PublicChannelSnapshot[wires.Length];
-        for (int i = 0; i < wires.Length; i++)
-        {
-            PublicChannelWire w = wires[i];
-            channels[i] = new PublicChannelSnapshot(w.RoomId, w.Name ?? string.Empty, w.Topic ?? string.Empty, w.MemberCount, w.IsJoined);
-        }
-
-        return channels;
-    }
+        => wires is null
+            ? []
+            : [.. wires.Select(static w => new PublicChannelSnapshot(w.RoomId, w.Name ?? string.Empty, w.Topic ?? string.Empty, w.MemberCount, w.IsJoined))];
 
     /// <summary>Joins a public channel in the authenticated member's organization.</summary>
     public Task<OpStatus> JoinPublicChannelAsync(Guid roomId, CancellationToken ct = default)
@@ -144,20 +114,7 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             RequestRetryMode.Idempotent);
 
     private static ChatRoomSummarySnapshot[] CopyRoomSummaries(RoomSummaryWire[]? wireRooms)
-    {
-        if (wireRooms is null || wireRooms.Length == 0)
-        {
-            return [];
-        }
-
-        ChatRoomSummarySnapshot[] rooms = new ChatRoomSummarySnapshot[wireRooms.Length];
-        for (int i = 0; i < rooms.Length; i++)
-        {
-            rooms[i] = CopyRoomSummary(wireRooms[i]);
-        }
-
-        return rooms;
-    }
+        => wireRooms is null ? [] : [.. wireRooms.Select(CopyRoomSummary)];
 
     /// <summary>
     /// Subscribes to unsolicited room-list and read-state pushes, copying pooled wire payloads into immutable
@@ -221,37 +178,19 @@ internal sealed class RoomSocketClient : IRoomSocketClient
             w.IsClosed);
 
     /// <summary>Lists members of a room.</summary>
-    public async Task<(OpStatus Status, IReadOnlyList<RoomMemberSnapshot> Members)> ListRoomMembersAsync(
+    public Task<(OpStatus Status, IReadOnlyList<RoomMemberSnapshot> Members)> ListRoomMembersAsync(
         Guid roomId,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
+        => _channel.RequestPooledAsync<ListRoomMembers, ListRoomMembersReply, (OpStatus, IReadOnlyList<RoomMemberSnapshot>)>(
+            packet => packet.RoomId = roomId,
+            static reply => (reply.Status, CopyRoomMembers(reply.Members)),
+            ct,
+            RequestRetryMode.Idempotent);
 
-        using PacketScope<ListRoomMembers> lease = PacketFactory<ListRoomMembers>.Acquire();
-        lease.Value.RoomId = roomId;
-
-        using ListRoomMembersReply reply = await _channel
-            .RequestAsync<ListRoomMembersReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        if (reply.Members is null || reply.Members.Length == 0)
-        {
-            return (reply.Status, []);
-        }
-
-        RoomMemberSnapshot[] snapshots = new RoomMemberSnapshot[reply.Members.Length];
-        for (int i = 0; i < snapshots.Length; i++)
-        {
-            RoomMemberWire w = reply.Members[i];
-            snapshots[i] = new RoomMemberSnapshot(
-                w.MemberId,
-                w.DisplayName ?? string.Empty,
-                w.Role,
-                w.AvatarObjectId);
-        }
-
-        return (reply.Status, snapshots);
-    }
+    internal static RoomMemberSnapshot[] CopyRoomMembers(RoomMemberWire[]? wires)
+        => wires is null
+            ? []
+            : [.. wires.Select(static w => new RoomMemberSnapshot(w.MemberId, w.DisplayName ?? string.Empty, w.Role, w.AvatarObjectId))];
 
     /// <summary>Removes a member from a group or channel.</summary>
     public Task<OpStatus> RemoveRoomMemberAsync(
@@ -391,55 +330,26 @@ internal sealed class RoomSocketClient : IRoomSocketClient
         => _channel.RequestPooledAsync<ListMutualGroups, ListMutualGroupsReply, (OpStatus, IReadOnlyList<MutualGroupSnapshot>)>(
             packet => packet.PeerMemberId = peerMemberId,
             static reply => (reply.Status, CopyMutualGroups(reply.Rooms)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     private static MutualGroupSnapshot[] CopyMutualGroups(MutualGroupWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        MutualGroupSnapshot[] groups = new MutualGroupSnapshot[wires.Length];
-        for (int i = 0; i < wires.Length; i++)
-        {
-            MutualGroupWire w = wires[i];
-            groups[i] = new MutualGroupSnapshot(w.RoomId, w.Kind, w.Name ?? string.Empty, w.AvatarObjectId, w.MemberCount);
-        }
-
-        return groups;
-    }
+        => wires is null
+            ? []
+            : [.. wires.Select(static w => new MutualGroupSnapshot(w.RoomId, w.Kind, w.Name ?? string.Empty, w.AvatarObjectId, w.MemberCount))];
 
     /// <summary>Lists notes and reminders on a room's board.</summary>
-    public async Task<(OpStatus Status, IReadOnlyList<RoomBoardItemSnapshot> Items)> ListRoomBoardItemsAsync(
+    public Task<(OpStatus Status, IReadOnlyList<RoomBoardItemSnapshot> Items)> ListRoomBoardItemsAsync(
         Guid roomId,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListRoomBoardItems> lease = PacketFactory<ListRoomBoardItems>.Acquire();
-        lease.Value.RoomId = roomId;
-
-        using ListRoomBoardItemsReply reply = await _channel
-            .RequestAsync<ListRoomBoardItemsReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        if (reply.Items is null || reply.Items.Length == 0)
-        {
-            return (reply.Status, []);
-        }
-
-        RoomBoardItemSnapshot[] snapshots = new RoomBoardItemSnapshot[reply.Items.Length];
-        for (int i = 0; i < snapshots.Length; i++)
-        {
-            snapshots[i] = CopyBoardItem(reply.Items[i]);
-        }
-
-        return (reply.Status, snapshots);
-    }
+        => _channel.RequestPooledAsync<ListRoomBoardItems, ListRoomBoardItemsReply, (OpStatus, IReadOnlyList<RoomBoardItemSnapshot>)>(
+            packet => packet.RoomId = roomId,
+            static reply => (reply.Status, reply.Items is null ? [] : [.. reply.Items.Select(CopyBoardItem)]),
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <summary>Creates or updates a note or reminder on a room's board.</summary>
-    public async Task<(OpStatus Status, RoomBoardItemSnapshot? Item)> UpsertRoomBoardItemAsync(
+    public Task<(OpStatus Status, RoomBoardItemSnapshot? Item)> UpsertRoomBoardItemAsync(
         Guid itemId,
         Guid roomId,
         RoomBoardItemKind kind,
@@ -448,24 +358,20 @@ internal sealed class RoomSocketClient : IRoomSocketClient
         long dueAtUnixMs = 0,
         bool isPinned = false,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<UpsertRoomBoardItem> lease = PacketFactory<UpsertRoomBoardItem>.Acquire();
-        lease.Value.ItemId = itemId;
-        lease.Value.RoomId = roomId;
-        lease.Value.Kind = kind;
-        lease.Value.Title = title ?? string.Empty;
-        lease.Value.Content = content ?? string.Empty;
-        lease.Value.DueAtUnixMs = dueAtUnixMs;
-        lease.Value.IsPinned = isPinned;
-
-        using UpsertRoomBoardItemReply reply = await _channel
-            .RequestAsync<UpsertRoomBoardItemReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.Status == OpStatus.Ok ? CopyBoardItem(reply.Item) : null);
-    }
+        => _channel.RequestPooledAsync<UpsertRoomBoardItem, UpsertRoomBoardItemReply, (OpStatus, RoomBoardItemSnapshot?)>(
+            packet =>
+            {
+                packet.ItemId = itemId;
+                packet.RoomId = roomId;
+                packet.Kind = kind;
+                packet.Title = title ?? string.Empty;
+                packet.Content = content ?? string.Empty;
+                packet.DueAtUnixMs = dueAtUnixMs;
+                packet.IsPinned = isPinned;
+            },
+            static reply => (reply.Status, reply.Status == OpStatus.Ok ? CopyBoardItem(reply.Item) : null),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Deletes a note or reminder from a room's board.</summary>
     public Task<OpStatus> DeleteRoomBoardItemAsync(

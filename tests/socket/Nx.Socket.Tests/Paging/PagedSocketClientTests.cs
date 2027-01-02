@@ -141,10 +141,6 @@ public sealed class PagedSocketClientTests
             return ValueTask.FromResult((TResponse)reply);
         }
 
-        public ValueTask<TResponse> RequestIdempotentAsync<TResponse>(IPacket request, int timeoutMs, CancellationToken ct)
-            where TResponse : class, IPacket, IPacketStaticOpcode
-            => this.RequestAsync<TResponse>(request, timeoutMs, ct);
-
         public Task<OpStatus> SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
             Action<TRequest> populate,
             CancellationToken ct,

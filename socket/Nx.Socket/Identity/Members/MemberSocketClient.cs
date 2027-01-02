@@ -51,24 +51,9 @@ internal sealed class MemberSocketClient : IMemberSocketClient
     }
 
     private static OrganizationMemberSnapshot[] CopyMembers(OrganizationMemberWire[]? members)
-    {
-        if (members is null || members.Length == 0)
-        {
-            return [];
-        }
-
-        OrganizationMemberSnapshot[] snapshots = new OrganizationMemberSnapshot[members.Length];
-        for (int i = 0; i < snapshots.Length; i++)
-        {
-            OrganizationMemberWire wire = members[i];
-            snapshots[i] = new OrganizationMemberSnapshot(
-                wire.MemberId,
-                wire.DisplayName ?? string.Empty,
-                wire.Email ?? string.Empty);
-        }
-
-        return snapshots;
-    }
+        => members is null
+            ? []
+            : [.. members.Select(static wire => new OrganizationMemberSnapshot(wire.MemberId, wire.DisplayName ?? string.Empty, wire.Email ?? string.Empty))];
 
     /// <inheritdoc />
     public async Task<MemberSearchSnapshot> SearchOrganizationMembersAsync(
@@ -80,24 +65,22 @@ internal sealed class MemberSocketClient : IMemberSocketClient
     {
         ArgumentNullException.ThrowIfNull(query);
         ArgumentNullException.ThrowIfNull(afterSortName);
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<SearchOrganizationMembers> lease = PacketFactory<SearchOrganizationMembers>.Acquire();
-        lease.Value.Query = query;
-        lease.Value.PageSize = pageSize;
-        lease.Value.AfterSortName = afterSortName;
-        lease.Value.AfterMemberId = afterMemberId;
-
-        using SearchOrganizationMembersReply reply = await _channel
-            .RequestAsync<SearchOrganizationMembersReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return new MemberSearchSnapshot(
-            reply.Status,
-            CopyMembers(reply.Members),
-            reply.HasMore,
-            reply.NextSortName ?? string.Empty,
-            reply.NextMemberId);
+        return await _channel.RequestPooledAsync<SearchOrganizationMembers, SearchOrganizationMembersReply, MemberSearchSnapshot>(
+            packet =>
+            {
+                packet.Query = query;
+                packet.PageSize = pageSize;
+                packet.AfterSortName = afterSortName;
+                packet.AfterMemberId = afterMemberId;
+            },
+            static reply => new MemberSearchSnapshot(
+                reply.Status,
+                CopyMembers(reply.Members),
+                reply.HasMore,
+                reply.NextSortName ?? string.Empty,
+                reply.NextMemberId),
+            ct,
+            RequestRetryMode.Idempotent).ConfigureAwait(false);
     }
 
     /// <summary>Lists every member (any status) with roles, last seen and active device count.</summary>
@@ -106,7 +89,8 @@ internal sealed class MemberSocketClient : IMemberSocketClient
         => _channel.RequestPooledAsync<ListMembersForAdmin, ListMembersForAdminReply, (OpStatus, IReadOnlyList<AdminMemberSnapshot>)>(
             static _ => { },
             static reply => (reply.Status, CopyAdminMembers(reply.Members)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <summary>Disables or re-enables a member account (disabling signs out all of its devices).</summary>
     public Task<OpStatus> SetMemberDisabledAsync(Guid memberId, bool disabled, CancellationToken ct = default)
@@ -149,17 +133,9 @@ internal sealed class MemberSocketClient : IMemberSocketClient
     }
 
     internal static AdminMemberSnapshot[] CopyAdminMembers(AdminMemberWire[]? wires)
-    {
-        if (wires is null || wires.Length == 0)
-        {
-            return [];
-        }
-
-        AdminMemberSnapshot[] result = new AdminMemberSnapshot[wires.Length];
-        for (int i = 0; i < result.Length; i++)
-        {
-            AdminMemberWire wire = wires[i];
-            result[i] = new AdminMemberSnapshot(
+        => wires is null
+            ? []
+            : [.. wires.Select(static wire => new AdminMemberSnapshot(
                 wire.MemberId,
                 wire.DisplayName ?? string.Empty,
                 wire.Email ?? string.Empty,
@@ -170,28 +146,17 @@ internal sealed class MemberSocketClient : IMemberSocketClient
                     : [.. wire.RoleGrants.Select(static g => new RoleGrantWire { Slug = g.Slug, ExpiresAtUnixMs = g.ExpiresAtUnixMs })],
                 wire.LastSeenAtUnixMs,
                 wire.CreatedAtUnixMs,
-                wire.ActiveSessionCount);
-        }
-
-        return result;
-    }
+                wire.ActiveSessionCount))];
 
     /// <summary>Gets a member's profile inside the caller's organization.</summary>
-    public async Task<(OpStatus Status, MemberProfileSnapshot? Profile)> GetMemberProfileAsync(
+    public Task<(OpStatus Status, MemberProfileSnapshot? Profile)> GetMemberProfileAsync(
         Guid targetMemberId = default,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<GetMemberProfile> lease = PacketFactory<GetMemberProfile>.Acquire();
-        lease.Value.TargetMemberId = targetMemberId;
-
-        using GetMemberProfileReply reply = await _channel
-            .RequestAsync<GetMemberProfileReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.Status == OpStatus.Ok ? CopyProfile(reply.Profile) : null);
-    }
+        => _channel.RequestPooledAsync<GetMemberProfile, GetMemberProfileReply, (OpStatus, MemberProfileSnapshot?)>(
+            packet => packet.TargetMemberId = targetMemberId,
+            static reply => (reply.Status, reply.Status == OpStatus.Ok ? CopyProfile(reply.Profile) : null),
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, IReadOnlyDictionary<Guid, Guid> Pictures)> GetMemberPicturesAsync(
@@ -199,22 +164,17 @@ internal sealed class MemberSocketClient : IMemberSocketClient
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(memberIds);
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<GetMemberPictures> lease = PacketFactory<GetMemberPictures>.Acquire();
-        lease.Value.MemberIds = [.. memberIds];
-
-        using GetMemberPicturesReply reply = await _channel
-            .RequestAsync<GetMemberPicturesReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.Status == OpStatus.Ok
-            ? reply.Pictures.ToDictionary(static p => p.MemberId, static p => p.AvatarObjectId)
-            : new Dictionary<Guid, Guid>());
+        return await _channel.RequestPooledAsync<GetMemberPictures, GetMemberPicturesReply, (OpStatus, IReadOnlyDictionary<Guid, Guid>)>(
+            packet => packet.MemberIds = [.. memberIds],
+            static reply => (reply.Status, reply.Status == OpStatus.Ok
+                ? reply.Pictures.ToDictionary(static p => p.MemberId, static p => p.AvatarObjectId)
+                : new Dictionary<Guid, Guid>()),
+            ct,
+            RequestRetryMode.Idempotent).ConfigureAwait(false);
     }
 
     /// <summary>Updates the caller's own profile details and S3 avatar/cover references.</summary>
-    public async Task<(OpStatus Status, MemberProfileSnapshot? Profile)> UpdateOwnProfileAsync(
+    public Task<(OpStatus Status, MemberProfileSnapshot? Profile)> UpdateOwnProfileAsync(
         string displayName,
         string bioDescription,
         MemberGender gender,
@@ -225,27 +185,22 @@ internal sealed class MemberSocketClient : IMemberSocketClient
         Guid avatarObjectId,
         Guid coverObjectId,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<UpdateOwnProfile> lease = PacketFactory<UpdateOwnProfile>.Acquire();
-        UpdateOwnProfile packet = lease.Value;
-        packet.DisplayName = displayName ?? string.Empty;
-        packet.BioDescription = bioDescription ?? string.Empty;
-        packet.Gender = gender;
-        packet.BirthDay = birthDay;
-        packet.BirthMonth = birthMonth;
-        packet.BirthYear = birthYear;
-        packet.PhoneNumber = phoneNumber ?? string.Empty;
-        packet.AvatarObjectId = avatarObjectId;
-        packet.CoverObjectId = coverObjectId;
-
-        using UpdateOwnProfileReply reply = await _channel
-            .RequestAsync<UpdateOwnProfileReply>(packet, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return (reply.Status, reply.Status == OpStatus.Ok ? CopyProfile(reply.Profile) : null);
-    }
+        => _channel.RequestPooledAsync<UpdateOwnProfile, UpdateOwnProfileReply, (OpStatus, MemberProfileSnapshot?)>(
+            packet =>
+            {
+                packet.DisplayName = displayName ?? string.Empty;
+                packet.BioDescription = bioDescription ?? string.Empty;
+                packet.Gender = gender;
+                packet.BirthDay = birthDay;
+                packet.BirthMonth = birthMonth;
+                packet.BirthYear = birthYear;
+                packet.PhoneNumber = phoneNumber ?? string.Empty;
+                packet.AvatarObjectId = avatarObjectId;
+                packet.CoverObjectId = coverObjectId;
+            },
+            static reply => (reply.Status, reply.Status == OpStatus.Ok ? CopyProfile(reply.Profile) : null),
+            ct,
+            RequestRetryMode.None);
 
     private static MemberProfileSnapshot CopyProfile(MemberProfileWire wire)
         => new(

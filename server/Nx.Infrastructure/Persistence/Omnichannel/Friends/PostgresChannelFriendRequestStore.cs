@@ -47,15 +47,15 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
         {
             using (NpgsqlCommand lockCmd = new(ChannelFriendRequestSql.AccountLock, session.Connection, session.Transaction))
             {
-                Add(lockCmd, row.OrganizationId.Value);
-                Add(lockCmd, row.ChannelAccountId);
+                lockCmd.AddValue(row.OrganizationId.Value);
+                lockCmd.AddValue(row.ChannelAccountId);
                 _ = await lockCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
             }
 
             using (NpgsqlCommand exists = new(ChannelFriendRequestSql.AccountExists, session.Connection, session.Transaction))
             {
-                Add(exists, row.OrganizationId.Value);
-                Add(exists, row.ChannelAccountId);
+                exists.AddValue(row.OrganizationId.Value);
+                exists.AddValue(row.ChannelAccountId);
                 if (await exists.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                 {
                     return ChannelFriendReservation.AccountNotFound;
@@ -70,11 +70,11 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
                 }
 
                 using NpgsqlCommand cooldown = new(ChannelFriendRequestSql.CooldownActive, session.Connection, session.Transaction);
-                Add(cooldown, row.OrganizationId.Value);
-                Add(cooldown, row.ChannelAccountId);
-                Add(cooldown, row.ProviderUserId);
-                Add(cooldown, nowUtc - ChannelFriendRequestPolicy.Cooldown);
-                Add(cooldown, (short)ChannelFriendRequestKind.Send);
+                cooldown.AddValue(row.OrganizationId.Value);
+                cooldown.AddValue(row.ChannelAccountId);
+                cooldown.AddValue(row.ProviderUserId);
+                cooldown.AddValue(nowUtc - ChannelFriendRequestPolicy.Cooldown);
+                cooldown.AddValue((short)ChannelFriendRequestKind.Send);
                 if (await cooldown.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null)
                 {
                     return ChannelFriendReservation.CooldownActive;
@@ -83,10 +83,10 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
 
             using (NpgsqlCommand count = new(ChannelFriendRequestSql.CountInWindow, session.Connection, session.Transaction))
             {
-                Add(count, row.OrganizationId.Value);
-                Add(count, row.ChannelAccountId);
-                Add(count, (short)row.Kind);
-                Add(count, nowUtc - ChannelFriendRequestPolicy.Window);
+                count.AddValue(row.OrganizationId.Value);
+                count.AddValue(row.ChannelAccountId);
+                count.AddValue((short)row.Kind);
+                count.AddValue(nowUtc - ChannelFriendRequestPolicy.Window);
                 object? scalar = await count.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 if (scalar is not long used || used >= dailyCap)
                 {
@@ -97,17 +97,17 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
             try
             {
                 using NpgsqlCommand insert = new(ChannelFriendRequestSql.Insert, session.Connection, session.Transaction);
-                Add(insert, row.OrganizationId.Value);
-                Add(insert, row.Id);
-                Add(insert, row.ChannelAccountId);
-                Add(insert, (short)row.Kind);
-                Add(insert, (short)row.Status);
-                Add(insert, row.ProviderUserId);
-                Add(insert, row.RelatedRequestId);
-                Add(insert, row.RequestedByMemberId.Value);
-                Add(insert, row.ErrorCode);
-                Add(insert, row.CreatedAt);
-                Add(insert, row.UpdatedAt);
+                insert.AddValue(row.OrganizationId.Value);
+                insert.AddValue(row.Id);
+                insert.AddValue(row.ChannelAccountId);
+                insert.AddValue((short)row.Kind);
+                insert.AddValue((short)row.Status);
+                insert.AddValue(row.ProviderUserId);
+                insert.AddValue(row.RelatedRequestId);
+                insert.AddValue(row.RequestedByMemberId.Value);
+                insert.AddValue(row.ErrorCode);
+                insert.AddValue(row.CreatedAt);
+                insert.AddValue(row.UpdatedAt);
                 _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -138,15 +138,15 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
         {
             using (NpgsqlCommand lockCmd = new(ChannelFriendRequestSql.AccountLock, session.Connection, session.Transaction))
             {
-                Add(lockCmd, undoRow.OrganizationId.Value);
-                Add(lockCmd, undoRow.ChannelAccountId);
+                lockCmd.AddValue(undoRow.OrganizationId.Value);
+                lockCmd.AddValue(undoRow.ChannelAccountId);
                 _ = await lockCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
             }
 
             using (NpgsqlCommand exists = new(ChannelFriendRequestSql.AccountExists, session.Connection, session.Transaction))
             {
-                Add(exists, undoRow.OrganizationId.Value);
-                Add(exists, undoRow.ChannelAccountId);
+                exists.AddValue(undoRow.OrganizationId.Value);
+                exists.AddValue(undoRow.ChannelAccountId);
                 if (await exists.ExecuteScalarAsync(ct).ConfigureAwait(false) is null)
                 {
                     return ChannelFriendReservation.AccountNotFound;
@@ -155,11 +155,11 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
 
             using (NpgsqlCommand target = new(ChannelFriendRequestSql.UndoTarget, session.Connection, session.Transaction))
             {
-                Add(target, undoRow.OrganizationId.Value);
-                Add(target, targetId);
-                Add(target, undoRow.ChannelAccountId);
-                Add(target, (short)ChannelFriendRequestKind.Send);
-                Add(target, (short)ChannelFriendRequestStatus.Sent);
+                target.AddValue(undoRow.OrganizationId.Value);
+                target.AddValue(targetId);
+                target.AddValue(undoRow.ChannelAccountId);
+                target.AddValue((short)ChannelFriendRequestKind.Send);
+                target.AddValue((short)ChannelFriendRequestStatus.Sent);
                 object? stored = await target.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 if (stored is not string providerUserId || !string.Equals(providerUserId, undoRow.ProviderUserId, StringComparison.Ordinal))
                 {
@@ -169,11 +169,11 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
 
             using (NpgsqlCommand inFlight = new(ChannelFriendRequestSql.UndoInFlight, session.Connection, session.Transaction))
             {
-                Add(inFlight, undoRow.OrganizationId.Value);
-                Add(inFlight, undoRow.ChannelAccountId);
-                Add(inFlight, (short)ChannelFriendRequestKind.Undo);
-                Add(inFlight, targetId);
-                Add(inFlight, (short)ChannelFriendRequestStatus.Pending);
+                inFlight.AddValue(undoRow.OrganizationId.Value);
+                inFlight.AddValue(undoRow.ChannelAccountId);
+                inFlight.AddValue((short)ChannelFriendRequestKind.Undo);
+                inFlight.AddValue(targetId);
+                inFlight.AddValue((short)ChannelFriendRequestStatus.Pending);
                 if (await inFlight.ExecuteScalarAsync(ct).ConfigureAwait(false) is not null)
                 {
                     return ChannelFriendReservation.TargetNotUndoable;
@@ -183,17 +183,17 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
             try
             {
                 using NpgsqlCommand insert = new(ChannelFriendRequestSql.Insert, session.Connection, session.Transaction);
-                Add(insert, undoRow.OrganizationId.Value);
-                Add(insert, undoRow.Id);
-                Add(insert, undoRow.ChannelAccountId);
-                Add(insert, (short)undoRow.Kind);
-                Add(insert, (short)undoRow.Status);
-                Add(insert, undoRow.ProviderUserId);
-                Add(insert, undoRow.RelatedRequestId);
-                Add(insert, undoRow.RequestedByMemberId.Value);
-                Add(insert, undoRow.ErrorCode);
-                Add(insert, undoRow.CreatedAt);
-                Add(insert, undoRow.UpdatedAt);
+                insert.AddValue(undoRow.OrganizationId.Value);
+                insert.AddValue(undoRow.Id);
+                insert.AddValue(undoRow.ChannelAccountId);
+                insert.AddValue((short)undoRow.Kind);
+                insert.AddValue((short)undoRow.Status);
+                insert.AddValue(undoRow.ProviderUserId);
+                insert.AddValue(undoRow.RelatedRequestId);
+                insert.AddValue(undoRow.RequestedByMemberId.Value);
+                insert.AddValue(undoRow.ErrorCode);
+                insert.AddValue(undoRow.CreatedAt);
+                insert.AddValue(undoRow.UpdatedAt);
                 _ = await insert.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -216,15 +216,15 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ChannelFriendRequestSql.CompleteUndo, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, undoRequestId);
-            Add(cmd, (short)ChannelFriendRequestStatus.Withdrawn);
-            Add(cmd, nowUtc);
-            Add(cmd, (short)ChannelFriendRequestKind.Undo);
-            Add(cmd, (short)ChannelFriendRequestStatus.Pending);
-            Add(cmd, (short)ChannelFriendRequestKind.Send);
-            Add(cmd, (short)ChannelFriendRequestStatus.Sent);
-            Add(cmd, (short)ChannelFriendRequestStatus.Failed);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(undoRequestId);
+            cmd.AddValue((short)ChannelFriendRequestStatus.Withdrawn);
+            cmd.AddValue(nowUtc);
+            cmd.AddValue((short)ChannelFriendRequestKind.Undo);
+            cmd.AddValue((short)ChannelFriendRequestStatus.Pending);
+            cmd.AddValue((short)ChannelFriendRequestKind.Send);
+            cmd.AddValue((short)ChannelFriendRequestStatus.Sent);
+            cmd.AddValue((short)ChannelFriendRequestStatus.Failed);
             int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed > 0;
@@ -240,8 +240,8 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ChannelFriendRequestSql.Get, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, id);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(id);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -279,10 +279,10 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ChannelFriendRequestSql.BlockStreak, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
-            Add(cmd, sinceUtc);
-            Add(cmd, (short)ChannelFriendRequestStatus.Blocked);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(channelAccountId);
+            cmd.AddValue(sinceUtc);
+            cmd.AddValue((short)ChannelFriendRequestStatus.Blocked);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -316,13 +316,13 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ChannelFriendRequestSql.SetOutcome, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, id);
-            Add(cmd, (short)status);
-            Add(cmd, providerUserId);
-            Add(cmd, errorCode);
-            Add(cmd, nowUtc);
-            Add(cmd, (short)ChannelFriendRequestStatus.Pending);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(id);
+            cmd.AddValue((short)status);
+            cmd.AddValue(providerUserId);
+            cmd.AddValue(errorCode);
+            cmd.AddValue(nowUtc);
+            cmd.AddValue((short)ChannelFriendRequestStatus.Pending);
             int changed = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed > 0;
@@ -338,28 +338,25 @@ public sealed class PostgresChannelFriendRequestStore : IChannelFriendRequestSto
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(ChannelFriendRequestSql.ExpireStale, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, channelAccountId);
-            Add(cmd, (short)ConnectorCommandKind.FindUserByPhone);
-            Add(cmd, (short)ConnectorCommandKind.SendFriendRequest);
-            Add(cmd, (short)ConnectorCommandState.Expired);
-            Add(cmd, (short)ConnectorCommandState.Pending);
-            Add(cmd, (short)ConnectorCommandState.Running);
-            Add(cmd, nowUtc);
-            Add(cmd, nowUtc - grace);
-            Add(cmd, (short)ChannelFriendRequestStatus.Failed);
-            Add(cmd, ChannelFriendRequestPolicy.ExpiredErrorCode);
-            Add(cmd, (short)ChannelFriendRequestStatus.Pending);
-            Add(cmd, nowUtc - commandLifetime - grace);
-            Add(cmd, (short)ConnectorCommandKind.UndoFriendRequest);
-            Add(cmd, (short)ConnectorCommandKind.AcceptFriendRequest);
-            Add(cmd, (short)ConnectorCommandKind.DeclineFriendRequest);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(channelAccountId);
+            cmd.AddValue((short)ConnectorCommandKind.FindUserByPhone);
+            cmd.AddValue((short)ConnectorCommandKind.SendFriendRequest);
+            cmd.AddValue((short)ConnectorCommandState.Expired);
+            cmd.AddValue((short)ConnectorCommandState.Pending);
+            cmd.AddValue((short)ConnectorCommandState.Running);
+            cmd.AddValue(nowUtc);
+            cmd.AddValue(nowUtc - grace);
+            cmd.AddValue((short)ChannelFriendRequestStatus.Failed);
+            cmd.AddValue(ChannelFriendRequestPolicy.ExpiredErrorCode);
+            cmd.AddValue((short)ChannelFriendRequestStatus.Pending);
+            cmd.AddValue(nowUtc - commandLifetime - grace);
+            cmd.AddValue((short)ConnectorCommandKind.UndoFriendRequest);
+            cmd.AddValue((short)ConnectorCommandKind.AcceptFriendRequest);
+            cmd.AddValue((short)ConnectorCommandKind.DeclineFriendRequest);
             int changed = (int)(long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false))!;
             await session.CommitAsync(ct).ConfigureAwait(false);
             return changed;
         }
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

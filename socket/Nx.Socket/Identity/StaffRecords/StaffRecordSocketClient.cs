@@ -27,18 +27,13 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
     /// <inheritdoc />
     public async Task<(OpStatus Status, StaffRecordSnapshot? Record)> GetAsync(Guid recordId, CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<GetStaffRecord, GetStaffRecordReply, (OpStatus, StaffRecordSnapshot?)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<GetStaffRecord, GetStaffRecordReply, (OpStatus, StaffRecordSnapshot?)>(
                 req => req.RecordId = recordId,
                 ToRecord,
                 ct,
-                RequestRetryMode.Idempotent).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), null);
-        }
+                RequestRetryMode.Idempotent),
+            status => (status, null)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -57,38 +52,28 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        try
-        {
-            return await _channel.RequestPooledAsync<ListPeople, ListPeopleReply, (OpStatus, PeoplePage?)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<ListPeople, ListPeopleReply, (OpStatus, PeoplePage?)>(
                 req => Populate(req, query),
                 ToPeople,
                 ct,
-                RequestRetryMode.Idempotent).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), null);
-        }
+                RequestRetryMode.Idempotent),
+            status => (status, null)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, Guid RecordId)> EnsureRecordAsync(Guid accountMemberId, Guid recordId, CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<EnsureStaffRecord, EnsureStaffRecordReply, (OpStatus, Guid)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<EnsureStaffRecord, EnsureStaffRecordReply, (OpStatus, Guid)>(
                 req =>
                 {
                     req.AccountMemberId = accountMemberId;
                     req.RecordId = recordId;
                 },
                 static reply => (reply.Status, reply.RecordId),
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), Guid.Empty);
-        }
+                ct),
+            status => (status, Guid.Empty)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -96,18 +81,13 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
     {
         ArgumentNullException.ThrowIfNull(grant);
 
-        try
-        {
-            // No retry: a second try would meet the account the first one made.
-            return await _channel.RequestPooledAsync<GiveSignIn, GiveSignInReply, GiveSignInOutcome>(
+        // No retry: a second try would meet the account the first one made.
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<GiveSignIn, GiveSignInReply, GiveSignInOutcome>(
                 req => Populate(req, recordId, version, grant),
                 static reply => new GiveSignInOutcome(reply.Status, reply.MemberId, reply.MinPasswordLength),
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return new GiveSignInOutcome(RequestRejectionMapper.ToStatus(ex), Guid.Empty, 0);
-        }
+                ct),
+            status => new GiveSignInOutcome(status, Guid.Empty, 0)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -118,9 +98,8 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
         long secondVersion,
         CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<MergeStaffRecords, MergeStaffRecordsReply, (OpStatus, Guid)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<MergeStaffRecords, MergeStaffRecordsReply, (OpStatus, Guid)>(
                 req =>
                 {
                     req.FirstRecordId = firstRecordId;
@@ -129,12 +108,8 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                     req.SecondVersion = secondVersion;
                 },
                 static reply => (reply.Status, reply.RecordId),
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), Guid.Empty);
-        }
+                ct),
+            status => (status, Guid.Empty)).ConfigureAwait(false);
     }
 
     internal static void Populate(ListPeople req, PeopleQuery query)
@@ -351,22 +326,17 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
     /// <inheritdoc />
     public async Task<StaffRevealOutcome> RevealAsync(Guid recordId, StaffProtectedField field, CancellationToken ct = default)
     {
-        try
-        {
-            // No retry: every request the server takes is an audited opening.
-            return await _channel.RequestPooledAsync<RevealStaffValue, RevealStaffValueReply, StaffRevealOutcome>(
+        // No retry: every request the server takes is an audited opening.
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<RevealStaffValue, RevealStaffValueReply, StaffRevealOutcome>(
                 req =>
                 {
                     req.RecordId = recordId;
                     req.Field = field;
                 },
                 ToReveal,
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return new StaffRevealOutcome(RequestRejectionMapper.ToStatus(ex), string.Empty, []);
-        }
+                ct),
+            status => new StaffRevealOutcome(status, string.Empty, [])).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -382,18 +352,13 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
     /// <inheritdoc />
     public async Task<(OpStatus Status, int Months)> GetRetentionAsync(CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<GetStaffRetention, GetStaffRetentionReply, (OpStatus, int)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<GetStaffRetention, GetStaffRetentionReply, (OpStatus, int)>(
                 static _ => { },
                 static reply => (reply.Status, reply.Months),
                 ct,
-                RequestRetryMode.Idempotent).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), 0);
-        }
+                RequestRetryMode.Idempotent),
+            status => (status, 0)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -403,26 +368,20 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
     /// <inheritdoc />
     public async Task<(OpStatus Status, StaffFileList? List)> ListFilesAsync(Guid recordId, CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<ListStaffFiles, ListStaffFilesReply, (OpStatus, StaffFileList?)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<ListStaffFiles, ListStaffFilesReply, (OpStatus, StaffFileList?)>(
                 req => req.RecordId = recordId,
                 ToFiles,
                 ct,
-                RequestRetryMode.Idempotent).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), null);
-        }
+                RequestRetryMode.Idempotent),
+            status => (status, null)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<StaffFileUpload> RequestFileUploadAsync(Guid recordId, string contentType, long sizeBytes, CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<RequestStaffFileUpload, RequestStaffFileUploadReply, StaffFileUpload>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<RequestStaffFileUpload, RequestStaffFileUploadReply, StaffFileUpload>(
                 req =>
                 {
                     req.RecordId = recordId;
@@ -435,21 +394,16 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                     reply.Url ?? string.Empty,
                     reply.ContentType ?? string.Empty,
                     reply.Headers.ToDictionary(static h => h.Name, static h => h.Value, StringComparer.Ordinal)),
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return new StaffFileUpload(RequestRejectionMapper.ToStatus(ex), Guid.Empty, string.Empty, string.Empty, new Dictionary<string, string>(StringComparer.Ordinal));
-        }
+                ct),
+            status => new StaffFileUpload(status, Guid.Empty, string.Empty, string.Empty, new Dictionary<string, string>(StringComparer.Ordinal))).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<(OpStatus Status, Guid FileId)> CompleteFileUploadAsync(Guid recordId, Guid objectId, StaffFileEdit file, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(file);
-        try
-        {
-            return await _channel.RequestPooledAsync<CompleteStaffFileUpload, CompleteStaffFileUploadReply, (OpStatus, Guid)>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<CompleteStaffFileUpload, CompleteStaffFileUploadReply, (OpStatus, Guid)>(
                 req =>
                 {
                     req.RecordId = recordId;
@@ -460,44 +414,30 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
                     req.EventRowId = file.EventRowId;
                 },
                 static reply => (reply.Status, reply.FileId),
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return (RequestRejectionMapper.ToStatus(ex), Guid.Empty);
-        }
+                ct),
+            status => (status, Guid.Empty)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<StaffFileLink> OpenFileAsync(Guid fileId, CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<OpenStaffFile, OpenStaffFileReply, StaffFileLink>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<OpenStaffFile, OpenStaffFileReply, StaffFileLink>(
                 req => req.FileId = fileId,
                 static reply => new StaffFileLink(reply.Status, reply.Url ?? string.Empty),
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return new StaffFileLink(RequestRejectionMapper.ToStatus(ex), string.Empty);
-        }
+                ct),
+            status => new StaffFileLink(status, string.Empty)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<StaffFileLink> DownloadFileAsync(Guid fileId, CancellationToken ct = default)
     {
-        try
-        {
-            return await _channel.RequestPooledAsync<DownloadStaffFile, DownloadStaffFileReply, StaffFileLink>(
+        return await RequestRefusal.AsAnswerAsync(
+            () => _channel.RequestPooledAsync<DownloadStaffFile, DownloadStaffFileReply, StaffFileLink>(
                 req => req.FileId = fileId,
                 static reply => new StaffFileLink(reply.Status, reply.Url ?? string.Empty),
-                ct).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (IsRefusal(ex))
-        {
-            return new StaffFileLink(RequestRejectionMapper.ToStatus(ex), string.Empty);
-        }
+                ct),
+            status => new StaffFileLink(status, string.Empty)).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -646,9 +586,6 @@ internal sealed partial class StaffRecordSocketClient : IStaffRecordSocketClient
             reply.Status,
             reply.Value,
             [.. reply.Salaries.Select(static s => new StaffSalary(s.RowId, s.Amount, s.Readable))]);
-
-    private static bool IsRefusal(Exception ex)
-        => RequestRejectionMapper.ToStatus(ex) is OpStatus.Unauthorized or OpStatus.Forbidden or OpStatus.RateLimited;
 
     private static string Text(string? value) => value?.Trim() ?? string.Empty;
 }

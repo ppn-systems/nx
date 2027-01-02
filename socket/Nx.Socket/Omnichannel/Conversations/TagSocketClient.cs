@@ -3,12 +3,14 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Tags;
 using Nx.Contracts.Omnichannel.Tags.C2S;
 using Nx.Contracts.Omnichannel.Tags.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -26,7 +28,8 @@ internal sealed class TagSocketClient : ITagSocketClient
         => _channel.RequestPooledAsync<ListTags, ListTagsReply, ListTagsOutcome>(
             req => PopulateListTags(req, includeArchived),
             static reply => new ListTagsOutcome(reply.Status, CopyTags(reply.Tags)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<UpsertTagOutcome> UpsertTagAsync(Guid tagId, string name, uint colorArgb, CancellationToken ct = default)
@@ -102,19 +105,7 @@ internal sealed class TagSocketClient : ITagSocketClient
     }
 
     internal static TagSnapshot[] CopyTags(TagWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        TagSnapshot[] result = new TagSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            TagWire w = wire[i];
-            result[i] = new TagSnapshot(w.TagId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived);
-        }
-
-        return result;
-    }
+        => wire is null
+            ? []
+            : [.. wire.Select(static w => new TagSnapshot(w.TagId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived))];
 }

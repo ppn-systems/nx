@@ -2,10 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat.Oversee;
 using Nx.Contracts.Chat.Oversee.C2S;
 using Nx.Contracts.Chat.Oversee.S2C;
@@ -25,44 +24,36 @@ internal sealed class OverseeSocketClient : IOverseeSocketClient
     public OverseeSocketClient(ISocketRequestChannel channel) => _channel = channel;
 
     /// <summary>Lists a keyset page of non-member channels reviewable in oversee mode (audited server-side).</summary>
-    public async Task<OverseeRoomsOutcome> ListOverseeRoomsAsync(
+    public Task<OverseeRoomsOutcome> ListOverseeRoomsAsync(
         Guid afterRoomId,
         int limit = 50,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListOverseeRooms> lease = PacketFactory<ListOverseeRooms>.Acquire();
-        lease.Value.AfterRoomId = afterRoomId;
-        lease.Value.Limit = limit;
-
-        using ListOverseeRoomsReply reply = await _channel
-            .RequestAsync<ListOverseeRoomsReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return ToOverseeRoomsOutcome(reply);
-    }
+        => _channel.RequestPooledAsync<ListOverseeRooms, ListOverseeRoomsReply, OverseeRoomsOutcome>(
+            packet =>
+            {
+                packet.AfterRoomId = afterRoomId;
+                packet.Limit = limit;
+            },
+            static reply => ToOverseeRoomsOutcome(reply),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Reads a page of a non-member channel's history in oversee mode (audited server-side, in-memory only here).</summary>
-    public async Task<OverseeHistoryOutcome> ReadOverseeRoomHistoryAsync(
+    public Task<OverseeHistoryOutcome> ReadOverseeRoomHistoryAsync(
         Guid roomId,
         long beforeRoomSeq,
         int limit = 50,
         CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ReadOverseeRoomHistory> lease = PacketFactory<ReadOverseeRoomHistory>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.BeforeRoomSeq = beforeRoomSeq;
-        lease.Value.Limit = limit;
-
-        using ReadOverseeRoomHistoryReply reply = await _channel
-            .RequestAsync<ReadOverseeRoomHistoryReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return ToOverseeHistoryOutcome(reply);
-    }
+        => _channel.RequestPooledAsync<ReadOverseeRoomHistory, ReadOverseeRoomHistoryReply, OverseeHistoryOutcome>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.BeforeRoomSeq = beforeRoomSeq;
+                packet.Limit = limit;
+            },
+            static reply => ToOverseeHistoryOutcome(reply),
+            ct,
+            RequestRetryMode.None);
 
     /// <summary>Maps a pooled reply to an immutable outcome; any non-<c>Ok</c> status is surfaced as-is with no data.</summary>
     internal static OverseeRoomsOutcome ToOverseeRoomsOutcome(ListOverseeRoomsReply reply)
@@ -82,27 +73,15 @@ internal sealed class OverseeSocketClient : IOverseeSocketClient
             : new OverseeHistoryOutcome(reply.Status, false, []);
     }
 
-    private static IReadOnlyList<OverseeRoomSnapshot> CopyOverseeRooms(OverseeRoomWire[]? rooms)
-    {
-        if (rooms is null || rooms.Length == 0)
-        {
-            return [];
-        }
-
-        OverseeRoomSnapshot[] snapshots = new OverseeRoomSnapshot[rooms.Length];
-        for (int i = 0; i < rooms.Length; i++)
-        {
-            OverseeRoomWire wire = rooms[i];
-            snapshots[i] = new OverseeRoomSnapshot(
+    private static OverseeRoomSnapshot[] CopyOverseeRooms(OverseeRoomWire[]? rooms)
+        => rooms is null
+            ? []
+            : [.. rooms.Select(static wire => new OverseeRoomSnapshot(
                 wire.RoomId,
                 wire.Kind,
                 wire.Name ?? string.Empty,
                 wire.Topic ?? string.Empty,
                 wire.LastSeq,
                 wire.MemberCount,
-                wire.IsDeleted);
-        }
-
-        return snapshots;
-    }
+                wire.IsDeleted))];
 }

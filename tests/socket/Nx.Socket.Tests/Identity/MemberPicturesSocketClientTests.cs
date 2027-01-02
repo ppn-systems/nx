@@ -50,13 +50,6 @@ public sealed class MemberPicturesSocketClientTests
 
         public ValueTask<TResponse> RequestAsync<TResponse>(IPacket request, int timeoutMs, CancellationToken ct)
             where TResponse : class, IPacket, IPacketStaticOpcode
-        {
-            this.Asked = [.. ((GetMemberPictures)request).MemberIds];
-            return ValueTask.FromResult((TResponse)answer);
-        }
-
-        public ValueTask<TResponse> RequestIdempotentAsync<TResponse>(IPacket request, int timeoutMs, CancellationToken ct)
-            where TResponse : class, IPacket, IPacketStaticOpcode
             => throw new NotSupportedException();
 
         public Task<OpStatus> SendMutationAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] TRequest>(
@@ -76,7 +69,12 @@ public sealed class MemberPicturesSocketClientTests
             RequestRetryMode retry = RequestRetryMode.None)
             where TRequest : PacketBase<TRequest>, IPacketStaticOpcode, new()
             where TReply : class, IPacket, IPacketStaticOpcode, IDisposable
-            => throw new NotSupportedException();
+        {
+            TRequest request = new();
+            populate(request);
+            this.Asked = [.. ((GetMemberPictures)(object)request).MemberIds];
+            return Task.FromResult(map((TReply)answer));
+        }
 
         public IDisposable Subscribe<TPacket>(Action<TPacket> callback)
             where TPacket : class, IPacket, IPacketStaticOpcode

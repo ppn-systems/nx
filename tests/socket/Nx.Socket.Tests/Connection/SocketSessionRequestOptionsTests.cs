@@ -58,6 +58,7 @@ public sealed class SocketSessionRequestOptionsTests
             s => s.Messages.SendMessageAsync(id, Guid.CreateVersion7(), "x"),
             s => s.Messages.MarkRoomReadAsync(id, 1),
             s => s.Conversations.MarkConversationReadAsync(id, 1),
+            s => s.Rooms.ListRoomMembersAsync(id),
         ];
 
         foreach (Func<SocketSession, Task> call in calls)
@@ -92,6 +93,8 @@ public sealed class SocketSessionRequestOptionsTests
         Func<SocketSession, Task>[] calls =
         [
             s => s.Rooms.OpenDirectRoomAsync(id),
+            // A read that the server audits: a second send would be a second row.
+            s => s.Oversee.ReadOverseeRoomHistoryAsync(id, 0, 10),
             s => s.Rooms.CreateChannelAsync(RoomKind.PublicChannel, "n"),
             s => s.Rooms.JoinPublicChannelAsync(id),
             s => s.Rooms.LeaveRoomAsync(id),

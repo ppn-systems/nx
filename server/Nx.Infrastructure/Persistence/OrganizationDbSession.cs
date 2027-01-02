@@ -58,6 +58,21 @@ internal sealed class OrganizationDbSession : IAsyncDisposable
 
     public NpgsqlTransaction Transaction => this.RequireTransaction();
 
+    /// <summary>
+    /// Creates a command in this session's transaction, with <paramref name="values"/> as its positional parameters in order;
+    /// null is sent as SQL NULL.
+    /// </summary>
+    public NpgsqlCommand CreateCommand(string commandText, params ReadOnlySpan<object?> values)
+    {
+        NpgsqlCommand command = new(commandText, this.Connection, this.Transaction);
+        foreach (object? value in values)
+        {
+            command.AddValue(value);
+        }
+
+        return command;
+    }
+
     public static async Task<OrganizationDbSession> OpenAsync(
         NpgsqlDataSource dataSource,
         OrganizationId organizationId,

@@ -474,13 +474,12 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         ArgumentNullException.ThrowIfNull(request);
 
         RequestOptions reqOptions = BuildRequestOptions(timeoutMs, retry);
-        _options.RequestOptionsObserver?.Invoke(reqOptions);
-
-        // Nothing of the app is written to a server that has not proved its key and answered the hello.
-        WebSocketSession connection = _negotiated ?? throw new NetworkException("The connection is not negotiated.");
-
         try
         {
+            _options.RequestOptionsObserver?.Invoke(reqOptions);
+
+            // Nothing of the app is written to a server that has not proved its key and answered the hello.
+            WebSocketSession connection = _negotiated ?? throw new NetworkException("The connection is not negotiated.");
             return await connection
                 .RequestAsync<TResponse>(request, reqOptions, predicate: null, ct)
                 .ConfigureAwait(false);
@@ -575,12 +574,6 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
         return map(reply);
     }
-
-    ValueTask<TResponse> ISocketRequestChannel.RequestIdempotentAsync<TResponse>(
-        IPacket request,
-        int timeoutMs,
-        CancellationToken ct)
-        => this.SendAsync<TResponse>(request, timeoutMs, RequestRetryMode.Idempotent, ct);
 
     void ISocketRequestChannel.ThrowIfDisposed() => ObjectDisposedException.ThrowIf(this.IsDisposed, this);
 

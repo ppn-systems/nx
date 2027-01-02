@@ -40,9 +40,9 @@ public sealed class PostgresRoutingQueueStore : IRoutingQueueStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ListQueuedConversations);
-            RoutingSessionQueries.Add(first, organizationId.Value);
-            RoutingSessionQueries.Add(first, channelAccountId);
-            RoutingSessionQueries.Add(first, limit);
+            first.AddValue(organizationId.Value);
+            first.AddValue(channelAccountId);
+            first.AddValue(limit);
 
             List<QueuedConversation> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
@@ -68,7 +68,7 @@ public sealed class PostgresRoutingQueueStore : IRoutingQueueStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(RoutingSql.ListAutoRoutedAccounts);
-            RoutingSessionQueries.Add(first, organizationId.Value);
+            first.AddValue(organizationId.Value);
 
             List<Guid> rows = [];
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);

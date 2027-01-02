@@ -9,7 +9,6 @@ using Microsoft.Extensions.Time.Testing;
 using Nalix.Abstractions.Security;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Omnichannel.Messaging;
-using Nx.Application.Omnichannel;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
@@ -26,6 +25,7 @@ using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Conversations;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.Routing;
+using Nx.Host.Composition;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
 using Xunit;
@@ -52,7 +52,7 @@ public sealed class OmnichannelTextLimitTests
     [InlineData(ChannelKind.ZaloPersonal, 4000)]
     public async Task Reply_WithinThePlatformsLimit_IsQueued(ChannelKind kind, int length)
     {
-        OmnichannelService service = await this.CreateAsync(kind, s_customerWrote, []).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync(kind, s_customerWrote, []).ConfigureAwait(true);
 
         // The white space around the text does not leave, so it is not counted.
         AppendMessageResult result = await this.ReplyAsync(service, Guid.CreateVersion7(), "  " + new string('a', length) + "\n").ConfigureAwait(true);
@@ -67,7 +67,7 @@ public sealed class OmnichannelTextLimitTests
     public async Task Reply_LongerThanThePlatformTakes_IsRefusedWithoutAnySideEffect(string character, int count)
     {
         // Unassigned: an accepted reply would claim the conversation first. The emoji is two UTF-16 units, as the connector counts.
-        OmnichannelService service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, []).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, []).ConfigureAwait(true);
 
         AppendMessageResult result = await this.ReplyAsync(service, Guid.CreateVersion7(), string.Concat(Enumerable.Repeat(character, count))).ConfigureAwait(true);
 
@@ -83,7 +83,7 @@ public sealed class OmnichannelTextLimitTests
     [Fact]
     public async Task RepeatOfAnAcceptedReply_LongerThanThePlatformTakes_IsAnsweredAsStored()
     {
-        OmnichannelService service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, [s_agent.Value]).ConfigureAwait(true);
+        OmnichannelServices service = await this.CreateAsync(ChannelKind.FacebookPage, s_customerWrote, [s_agent.Value]).ConfigureAwait(true);
         Guid clientMessageId = Guid.CreateVersion7();
         string body = new('a', 2001);
 
@@ -99,8 +99,8 @@ public sealed class OmnichannelTextLimitTests
         _ = Assert.Single(_store.OutboundJobs);
     }
 
-    private Task<AppendMessageResult> ReplyAsync(OmnichannelService service, Guid clientMessageId, string body)
-        => service.SendChannelMessageAsync(Agent(), new SendChannelMessageCommand(s_conversationId, clientMessageId, body, Guid.Empty, Guid.Empty, []));
+    private Task<AppendMessageResult> ReplyAsync(OmnichannelServices service, Guid clientMessageId, string body)
+        => service.Outbound.SendChannelMessageAsync(Agent(), new SendChannelMessageCommand(s_conversationId, clientMessageId, body, Guid.Empty, Guid.Empty, []));
 
     private static RequestContext Agent()
         => new()
@@ -128,7 +128,7 @@ public sealed class OmnichannelTextLimitTests
             ]),
         };
 
-    private async Task<OmnichannelService> CreateAsync(ChannelKind kind, DateTimeOffset? customerWrote, IReadOnlyList<Guid> assignees)
+    private async Task<OmnichannelServices> CreateAsync(ChannelKind kind, DateTimeOffset? customerWrote, IReadOnlyList<Guid> assignees)
     {
         InMemoryRoutingStore routing = new(_store, _time);
         await _identity.CreateProvisionedMemberAsync(

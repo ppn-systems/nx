@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -27,7 +28,8 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
         => _channel.RequestPooledAsync<SyncConversations, SyncConversationsReply, SyncConversationsOutcome>(
             req => req.Limit = limit,
             static reply => new SyncConversationsOutcome(reply.Status, CopyConversations(reply.Conversations)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<InboxListOutcome> ListInboxAsync(InboxListQuery query, InboxPageKey? after, CancellationToken ct = default)
@@ -83,7 +85,8 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
         => _channel.RequestPooledAsync<GetConversation, GetConversationReply, GetConversationOutcome>(
             req => req.ConversationId = conversationId,
             static reply => CopyOutcome(reply),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     internal static GetConversationOutcome CopyOutcome(GetConversationReply reply)
         => new(reply.Status, reply.Status == OpStatus.Ok ? CopyConversation(reply.Conversation) : null);
@@ -95,11 +98,7 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
         CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(assigneeMemberIds);
-        Guid[] ids = new Guid[assigneeMemberIds.Count];
-        for (int i = 0; i < ids.Length; i++)
-        {
-            ids[i] = assigneeMemberIds[i];
-        }
+        Guid[] ids = [.. assigneeMemberIds];
 
         return _channel.SendMutationAsync<SetConversationAssignees>(
             req =>
@@ -173,20 +172,7 @@ internal sealed class ConversationSocketClient : IConversationSocketClient
         => new(pkt.ConversationId, pkt.Pinned, pkt.MutedUntilUnixMs, pkt.ManualUnread);
 
     private static ConversationSnapshot[] CopyConversations(ConversationWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        ConversationSnapshot[] result = new ConversationSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            result[i] = CopyConversation(wire[i]);
-        }
-
-        return result;
-    }
+        => wire is null ? [] : [.. wire.Select(CopyConversation)];
 
     internal static ConversationSnapshot CopyConversation(ConversationWire w)
         => new(

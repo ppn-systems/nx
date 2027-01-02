@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +10,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Routing;
 using Nx.Contracts.Omnichannel.Routing.C2S;
 using Nx.Contracts.Omnichannel.Routing.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -26,7 +28,8 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
         => _channel.RequestPooledAsync<ListAgentAvailability, ListAgentAvailabilityReply, ListAgentAvailabilityOutcome>(
             static _ => { },
             static reply => new ListAgentAvailabilityOutcome(reply.Status, CopyAgentAvailability(reply.Agents)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> SetAgentAvailabilityAsync(Guid memberId, AgentAvailability availability, CancellationToken ct = default)
@@ -72,7 +75,8 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
         => _channel.RequestPooledAsync<GetRoutingSettings, GetRoutingSettingsReply, GetRoutingSettingsOutcome>(
             req => PopulateChannelAccountId(req, channelAccountId),
             static reply => new GetRoutingSettingsOutcome(reply.Status, CopyRoutingSettings(reply.Settings)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoutingSettingsAsync(
@@ -113,16 +117,9 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             AutoAssignFirstReplier = settings.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent,
             KeepReturningCustomerAgent = settings.KeepReturningCustomerAgent,
+            Agents = [.. settings.Agents.Select(static a => new RoutingAgentWire { MemberId = a.MemberId, Weight = a.Weight, SortOrder = a.SortOrder })],
         };
 
-        RoutingAgentWire[] agents = new RoutingAgentWire[settings.Agents.Count];
-        for (int i = 0; i < agents.Length; i++)
-        {
-            RoutingAgentSnapshot a = settings.Agents[i];
-            agents[i] = new RoutingAgentWire { MemberId = a.MemberId, Weight = a.Weight, SortOrder = a.SortOrder };
-        }
-
-        wire.Agents = agents;
         req.Settings = wire;
         req.ApplyNewWeightsNow = applyNewWeightsNow;
     }
@@ -134,16 +131,9 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             return new RoutingSettingsSnapshot();
         }
 
-        RoutingAgentSnapshot[] agents = [];
-        if (wire.Agents is { Length: > 0 })
-        {
-            agents = new RoutingAgentSnapshot[wire.Agents.Length];
-            for (int i = 0; i < agents.Length; i++)
-            {
-                RoutingAgentWire a = wire.Agents[i];
-                agents[i] = new RoutingAgentSnapshot(a.MemberId, a.Weight, a.SortOrder);
-            }
-        }
+        RoutingAgentSnapshot[] agents = wire.Agents is null
+            ? []
+            : [.. wire.Agents.Select(static a => new RoutingAgentSnapshot(a.MemberId, a.Weight, a.SortOrder))];
 
         return new RoutingSettingsSnapshot
         {

@@ -66,16 +66,16 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         {
             DateTimeOffset now = _timeProvider.GetUtcNow();
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConnectorCommandSql.InsertConnectorCommand);
-            Add(first, command.OrganizationId.Value);
-            Add(first, command.Id);
-            Add(first, (short)command.ChannelKind);
-            Add(first, command.ChannelAccountId);
-            Add(first, (short)command.Kind);
-            Add(first, (short)command.State);
-            Add(first, command.RequestedByMemberId.Value);
-            Add(first, command.PayloadJson);
-            Add(first, now);
-            Add(first, command.ExpiresAt.ToUniversalTime());
+            first.AddValue(command.OrganizationId.Value);
+            first.AddValue(command.Id);
+            first.AddValue((short)command.ChannelKind);
+            first.AddValue(command.ChannelAccountId);
+            first.AddValue((short)command.Kind);
+            first.AddValue((short)command.State);
+            first.AddValue(command.RequestedByMemberId.Value);
+            first.AddValue(command.PayloadJson);
+            first.AddValue(now);
+            first.AddValue(command.ExpiresAt.ToUniversalTime());
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             if (audit is not null)
             {
@@ -107,9 +107,9 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
             int expired = 0;
             using (NpgsqlCommand expire = new(ConnectorCommandSql.ExpireStaleConnectorCommands, session.Connection, session.Transaction))
             {
-                Add(expire, organizationId.Value);
-                Add(expire, (short)kind);
-                Add(expire, expireGrace.TotalSeconds);
+                expire.AddValue(organizationId.Value);
+                expire.AddValue((short)kind);
+                expire.AddValue(expireGrace.TotalSeconds);
 
                 NpgsqlDataReader expiredReader = await expire.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (expiredReader.ConfigureAwait(false))
@@ -124,9 +124,9 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
             List<ConnectorCommandRecord> rows = [];
             using (NpgsqlCommand claim = new(ConnectorCommandSql.ClaimConnectorCommands, session.Connection, session.Transaction))
             {
-                Add(claim, organizationId.Value);
-                Add(claim, (short)kind);
-                Add(claim, limit);
+                claim.AddValue(organizationId.Value);
+                claim.AddValue((short)kind);
+                claim.AddValue(limit);
 
                 NpgsqlDataReader reader = await claim.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -159,10 +159,10 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConnectorCommandSql.UpdateConnectorCommand);
-            Add(first, organizationId.Value);
-            Add(first, commandId);
-            Add(first, (short)state);
-            Add(first, resultJson);
+            first.AddValue(organizationId.Value);
+            first.AddValue(commandId);
+            first.AddValue((short)state);
+            first.AddValue(resultJson);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
@@ -180,8 +180,8 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConnectorCommandSql.ReleaseConnectorCommand);
-            Add(first, organizationId.Value);
-            Add(first, commandId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(commandId);
             _ = await session.ExecuteFirstNonQueryAsync(ct).ConfigureAwait(false);
             await session.CommitAsync(ct).ConfigureAwait(false);
         }
@@ -199,8 +199,8 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
         await using (session.ConfigureAwait(false))
         {
             NpgsqlBatchCommand first = session.CreateFirstCommand(ConnectorCommandSql.GetConnectorCommand);
-            Add(first, organizationId.Value);
-            Add(first, commandId);
+            first.AddValue(organizationId.Value);
+            first.AddValue(commandId);
 
             NpgsqlDataReader reader = await session.ExecuteFirstReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -211,9 +211,4 @@ public sealed class PostgresConnectorCommandStore : IConnectorCommandStore
             }
         }
     }
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }

@@ -5,7 +5,7 @@ using System;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Networking.Packets;
 using Nalix.Abstractions.Security;
-using Nx.Abstractions.Omnichannel.Inbox;
+using Nx.Abstractions.Omnichannel.Contacts;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Contacts.C2S;
@@ -23,7 +23,7 @@ namespace Nx.Handlers.Omnichannel;
 /// service enforces <c>omnichannel.conversation.read</c> and replies with the typed packet carrying <c>Forbidden</c>.
 /// Search text and phone numbers are never logged.
 /// </summary>
-[PacketHandler("Nx.OmnichannelInbox")]
+[PacketHandler("Nx.OmnichannelContacts")]
 public sealed class OmnichannelContactHandlers
 {
     private readonly IContactService _service;

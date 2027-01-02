@@ -43,8 +43,8 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(QuickReplySql.ListVisible, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, caller.Value);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(caller.Value);
             return await ReadQuickRepliesAsync(cmd, ct).ConfigureAwait(false);
         }
     }
@@ -97,18 +97,18 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                     }
 
                     using NpgsqlCommand insert = new(QuickReplySql.InsertQuickReply, session.Connection, session.Transaction);
-                    Add(insert, organizationId.Value);
-                    Add(insert, Guid.CreateVersion7());
-                    Add(insert, (short)quickReply.Scope);
-                    AddNullable(insert, quickReply.OwnerMemberId, NpgsqlDbType.Uuid);
-                    Add(insert, quickReply.Shortcut);
-                    Add(insert, quickReply.Title);
-                    Add(insert, quickReply.Body);
-                    Add(insert, ToArray(quickReply.AttachmentObjectIds));
-                    Add(insert, quickReply.SendImmediately);
-                    Add(insert, quickReply.SortOrder);
-                    Add(insert, now);
-                    Add(insert, by.Value);
+                    insert.AddValue(organizationId.Value);
+                    insert.AddValue(Guid.CreateVersion7());
+                    insert.AddValue((short)quickReply.Scope);
+                    insert.AddNullable(quickReply.OwnerMemberId, NpgsqlDbType.Uuid);
+                    insert.AddValue(quickReply.Shortcut);
+                    insert.AddValue(quickReply.Title);
+                    insert.AddValue(quickReply.Body);
+                    insert.AddValue(ToArray(quickReply.AttachmentObjectIds));
+                    insert.AddValue(quickReply.SendImmediately);
+                    insert.AddValue(quickReply.SortOrder);
+                    insert.AddValue(now);
+                    insert.AddValue(by.Value);
                     stored = (await ReadQuickRepliesAsync(insert, ct).ConfigureAwait(false))[0];
 
                     // After the insert: a save that waits for a shortcut being deleted must hold no file.
@@ -122,16 +122,16 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
                     changed = !HasSameContent(current, quickReply);
                     Guid[] dropped = [.. current.AttachmentObjectIds.Except(quickReply.AttachmentObjectIds)];
                     using NpgsqlCommand update = new(QuickReplySql.UpdateQuickReply, session.Connection, session.Transaction);
-                    Add(update, organizationId.Value);
-                    Add(update, quickReply.Id);
-                    Add(update, quickReply.Shortcut);
-                    Add(update, quickReply.Title);
-                    Add(update, quickReply.Body);
-                    Add(update, ToArray(quickReply.AttachmentObjectIds));
-                    Add(update, quickReply.SendImmediately);
-                    Add(update, quickReply.SortOrder);
-                    Add(update, now);
-                    Add(update, by.Value);
+                    update.AddValue(organizationId.Value);
+                    update.AddValue(quickReply.Id);
+                    update.AddValue(quickReply.Shortcut);
+                    update.AddValue(quickReply.Title);
+                    update.AddValue(quickReply.Body);
+                    update.AddValue(ToArray(quickReply.AttachmentObjectIds));
+                    update.AddValue(quickReply.SendImmediately);
+                    update.AddValue(quickReply.SortOrder);
+                    update.AddValue(now);
+                    update.AddValue(by.Value);
                     stored = (await ReadQuickRepliesAsync(update, ct).ConfigureAwait(false))[0];
 
                     // After the update, for the same reason as after the insert.
@@ -174,8 +174,8 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         await using (session.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(QuickReplySql.DeleteQuickReply, session.Connection, session.Transaction);
-            Add(cmd, organizationId.Value);
-            Add(cmd, quickReplyId);
+            cmd.AddValue(organizationId.Value);
+            cmd.AddValue(quickReplyId);
 
             // Null when no row was deleted.
             if (await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is not Guid[] files)
@@ -213,8 +213,8 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         }
 
         using NpgsqlCommand cmd = new(StorageSql.LockCommittedObjects, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, ToArray(ids));
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(ToArray(ids));
         int locked = 0;
         using NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         while (await reader.ReadAsync(ct).ConfigureAwait(false))
@@ -228,8 +228,8 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
     private static async Task LockForRemovalAsync(OrganizationDbSession session, OrganizationId organizationId, Guid[] ids, CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(StorageSql.LockObjectsForRemoval, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, ids);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(ids);
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 
@@ -242,17 +242,11 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(StorageSql.QueueUnreferencedQuickReplyAttachments, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, ids);
-        Add(cmd, now.ToUniversalTime());
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(ids);
+        cmd.AddValue(now.ToUniversalTime());
         _ = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
-
-    private static void Add(NpgsqlCommand cmd, object value)
-        => _ = cmd.Parameters.AddWithValue(value);
-
-    private static void AddNullable(NpgsqlCommand cmd, Guid? value, NpgsqlDbType type)
-        => _ = cmd.Parameters.Add(new NpgsqlParameter { NpgsqlDbType = type, Value = value.HasValue ? value.Value : DBNull.Value });
 
     private static Guid[] ToArray(IReadOnlyList<Guid> ids)
     {
@@ -281,9 +275,9 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(QuickReplySql.CountScope, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, (short)scope);
-        AddNullable(cmd, scope == QuickReplyScope.Personal ? owner : null, NpgsqlDbType.Uuid);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue((short)scope);
+        cmd.AddNullable(scope == QuickReplyScope.Personal ? owner : null, NpgsqlDbType.Uuid);
         return (long)(await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) ?? 0L);
     }
 
@@ -294,8 +288,8 @@ public sealed class PostgresQuickReplyStore : IQuickReplyStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(QuickReplySql.GetQuickReply, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, quickReplyId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(quickReplyId);
         IReadOnlyList<QuickReplyRecord> rows = await ReadQuickRepliesAsync(cmd, ct).ConfigureAwait(false);
         return rows.Count == 0 ? null : rows[0];
     }

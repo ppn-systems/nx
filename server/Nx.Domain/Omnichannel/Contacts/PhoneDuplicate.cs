@@ -4,7 +4,7 @@
 using System;
 using Nx.Contracts.Omnichannel;
 
-namespace Nx.Domain.Omnichannel.Inbox;
+namespace Nx.Domain.Omnichannel.Contacts;
 
 /// <summary>
 /// Another contact with the same phone number, and the newest conversation of it that the caller may see. A contact

@@ -2,9 +2,9 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Chat.Administration;
 using Nx.Contracts.Chat.Administration.C2S;
 using Nx.Contracts.Chat.Administration.S2C;
@@ -57,32 +57,33 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        _channel.ThrowIfDisposed();
+        return await _channel.RequestPooledAsync<ListAdministeredRooms, ListAdministeredRoomsReply, AdministeredRoomsOutcome>(
+            packet =>
+            {
+                packet.Query = query;
+                packet.Kind = kind;
+                packet.Filter = filter;
+                packet.AfterRoomId = afterRoomId;
+                packet.Limit = limit;
+                packet.Page = page;
+                packet.Sort = sort;
+                packet.Descending = descending;
+            },
+            static reply => ToRooms(reply),
+            ct,
+            RequestRetryMode.Idempotent).ConfigureAwait(false);
+    }
 
-        using PacketScope<ListAdministeredRooms> lease = PacketFactory<ListAdministeredRooms>.Acquire();
-        lease.Value.Query = query;
-        lease.Value.Kind = kind;
-        lease.Value.Filter = filter;
-        lease.Value.AfterRoomId = afterRoomId;
-        lease.Value.Limit = limit;
-        lease.Value.Page = page;
-        lease.Value.Sort = sort;
-        lease.Value.Descending = descending;
-
-        using ListAdministeredRoomsReply reply = await _channel
-            .RequestAsync<ListAdministeredRoomsReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
+    private static AdministeredRoomsOutcome ToRooms(ListAdministeredRoomsReply reply)
+    {
         if (reply.Status != OpStatus.Ok || reply.Rooms is null)
         {
             return new AdministeredRoomsOutcome(reply.Status, [], false);
         }
 
-        AdministeredRoomSnapshot[] rooms = new AdministeredRoomSnapshot[reply.Rooms.Length];
-        for (int i = 0; i < rooms.Length; i++)
-        {
-            AdministeredRoomWire wire = reply.Rooms[i];
-            rooms[i] = new AdministeredRoomSnapshot(
+        AdministeredRoomSnapshot[] rooms =
+        [
+            .. reply.Rooms.Select(static wire => new AdministeredRoomSnapshot(
                 wire.RoomId,
                 wire.Kind,
                 wire.Name ?? string.Empty,
@@ -93,9 +94,8 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
                 wire.CreatedAtUnixMs,
                 wire.IsClosed,
                 wire.IsManaged,
-                wire.HasLegalHold);
-        }
-
+                wire.HasLegalHold)),
+        ];
         return new AdministeredRoomsOutcome(reply.Status, rooms, reply.HasMore)
         {
             Total = new PagedTotal(reply.Total, reply.TotalIsMore),
@@ -129,37 +129,28 @@ internal sealed class RoomAdministrationSocketClient : IRoomAdministrationSocket
         CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<ListAdministeredRoomMembers> lease = PacketFactory<ListAdministeredRoomMembers>.Acquire();
-        lease.Value.RoomId = roomId;
-        lease.Value.Query = query;
-        lease.Value.AfterMemberId = afterMemberId;
-        lease.Value.AfterRole = afterRole;
-        lease.Value.Limit = limit;
-        lease.Value.Page = page;
-
-        using ListAdministeredRoomMembersReply reply = await _channel
-            .RequestAsync<ListAdministeredRoomMembersReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        if (reply.Status != OpStatus.Ok || reply.Members is null)
-        {
-            return new AdministeredRoomMembersOutcome(reply.Status, [], false);
-        }
-
-        RoomMemberSnapshot[] members = new RoomMemberSnapshot[reply.Members.Length];
-        for (int i = 0; i < members.Length; i++)
-        {
-            RoomMemberWire wire = reply.Members[i];
-            members[i] = new RoomMemberSnapshot(wire.MemberId, wire.DisplayName ?? string.Empty, wire.Role, wire.AvatarObjectId);
-        }
-
-        return new AdministeredRoomMembersOutcome(reply.Status, members, reply.HasMore)
-        {
-            Total = new PagedTotal(reply.Total, reply.TotalIsMore),
-        };
+        return await _channel.RequestPooledAsync<ListAdministeredRoomMembers, ListAdministeredRoomMembersReply, AdministeredRoomMembersOutcome>(
+            packet =>
+            {
+                packet.RoomId = roomId;
+                packet.Query = query;
+                packet.AfterMemberId = afterMemberId;
+                packet.AfterRole = afterRole;
+                packet.Limit = limit;
+                packet.Page = page;
+            },
+            static reply => ToMembers(reply),
+            ct,
+            RequestRetryMode.None).ConfigureAwait(false);
     }
+
+    private static AdministeredRoomMembersOutcome ToMembers(ListAdministeredRoomMembersReply reply)
+        => reply.Status != OpStatus.Ok || reply.Members is null
+            ? new AdministeredRoomMembersOutcome(reply.Status, [], false)
+            : new AdministeredRoomMembersOutcome(reply.Status, RoomSocketClient.CopyRoomMembers(reply.Members), reply.HasMore)
+            {
+                Total = new PagedTotal(reply.Total, reply.TotalIsMore),
+            };
 
     public Task<OpStatus> SetRoleAsync(Guid roomId, Guid memberId, RoomMemberRole role, CancellationToken ct = default)
         => _channel.SendMutationAsync<SetAdministeredRoomRole>(

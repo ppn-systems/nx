@@ -35,7 +35,7 @@ public sealed class SocketSessionIdentityTests
     }
 
     [Fact]
-    public void ReadPrincipal_CopiesAllSevenFields_AndNullYieldsEmpty()
+    public void ReadPrincipal_CopiesEveryField_AndNullYieldsEmpty()
     {
         Guid organization = Guid.NewGuid();
         Guid member = Guid.NewGuid();
@@ -53,28 +53,20 @@ public sealed class SocketSessionIdentityTests
             OrganizationLogoObjectId = logoObject,
         };
 
-        (Guid o, Guid m, Guid d, string name, string[] perms, bool isAdmin, string organizationName, Guid logo) = DeviceSessionSocketClient.ReadPrincipal(wire);
-        Assert.True(isAdmin);
-        Assert.Equal("Trường An", organizationName);
-        Assert.Equal(logoObject, logo);
-        Assert.Equal(organization, o);
-        Assert.Equal(member, m);
-        Assert.Equal(device, d);
-        Assert.Equal("An", name);
-        Assert.Equal(["a.b"], perms);
-
+        SessionPrincipalSnapshot read = DeviceSessionSocketClient.ReadPrincipal(wire);
         wire.EffectivePermissions[0] = "changed";
-        Assert.Equal(["a.b"], perms);
 
-        (Guid o2, Guid m2, Guid d2, string name2, string[] perms2, bool isAdmin2, string organizationName2, Guid logo2) = DeviceSessionSocketClient.ReadPrincipal(null);
-        Assert.False(isAdmin2);
-        Assert.Equal(string.Empty, organizationName2);
-        Assert.Equal(Guid.Empty, logo2);
-        Assert.Equal(Guid.Empty, o2);
-        Assert.Equal(Guid.Empty, m2);
-        Assert.Equal(Guid.Empty, d2);
-        Assert.Equal(string.Empty, name2);
-        Assert.Empty(perms2);
+        Assert.Equal(
+            (organization, member, device, "An", true, "Trường An", logoObject),
+            (read.OrganizationId, read.MemberId, read.DeviceSessionId, read.DisplayName, read.IsOrganizationAdmin, read.OrganizationName, read.OrganizationLogoObjectId));
+        Assert.Equal(["a.b"], read.EffectivePermissions);
+
+        SessionPrincipalSnapshot empty = DeviceSessionSocketClient.ReadPrincipal(null);
+
+        Assert.Equal(
+            (Guid.Empty, Guid.Empty, Guid.Empty, string.Empty, false, string.Empty, Guid.Empty),
+            (empty.OrganizationId, empty.MemberId, empty.DeviceSessionId, empty.DisplayName, empty.IsOrganizationAdmin, empty.OrganizationName, empty.OrganizationLogoObjectId));
+        Assert.Empty(empty.EffectivePermissions);
     }
 
     [Fact]

@@ -34,16 +34,16 @@ internal static class StorageComposition
         HmacKeccakStorageTicketSigner? storageSigner = string.IsNullOrWhiteSpace(storageSecret)
             ? null
             : new HmacKeccakStorageTicketSigner(storageSecret);
-        Nx.Abstractions.Storage.IStoredObjectClient? storageInspector = storageSigner is null
+        Nx.Abstractions.Storage.IStoredObjectClient? storageObjectClient = storageSigner is null
             ? null
             : !string.IsNullOrWhiteSpace(options.SidecarInternalUrl)
                 ? new SidecarStoredObjectClient(sidecarHttp, options.SidecarInternalUrl, storageSigner, TimeProvider.System)
                 : PostgresRuntimeRoleGuard.IsDevelopment(options.EnvironmentName) ? null : new UnavailableStoredObjectClient();
-        if (storageInspector is UnavailableStoredObjectClient || storageSigner is null)
+        if (storageObjectClient is UnavailableStoredObjectClient || storageSigner is null)
         {
             logger.StorageVerificationUnconfigured();
         }
-        else if (storageInspector is null)
+        else if (storageObjectClient is null)
         {
             s_storageVerificationOff(logger, null);
         }
@@ -63,12 +63,12 @@ internal static class StorageComposition
                 TimeProvider.System,
                 options.SidecarPublicUrl,
                 OmnichannelComposition.CreateMediaAccess(stores.Omnichannel, stores.Routing),
-                storageInspector,
+                storageObjectClient,
                 quota,
                 sidecarWriter);
         Nx.Abstractions.Storage.IStaffFileTransfer staffFiles = storageSigner is null
             ? new UnavailableStaffFileTransfer()
-            : new StaffFileTransfer(stores.StorageObjects, stores.Members, TimeProvider.System, storageInspector, quota, sidecarWriter);
+            : new StaffFileTransfer(stores.StorageObjects, stores.Members, TimeProvider.System, storageObjectClient, quota, sidecarWriter);
         Nx.Abstractions.Storage.IStoredObjectWriter storageWriter = sidecarWriter is null
             ? new UnavailableStoredObjectWriter()
             : sidecarWriter;
@@ -76,7 +76,7 @@ internal static class StorageComposition
         FileLibraryService library = new(stores.Library, sidecarWriter, TimeProvider.System);
         return new StorageServices
         {
-            Inspector = storageInspector,
+            ObjectClient = storageObjectClient,
             Service = storageService,
             StaffFiles = staffFiles,
             Usage = usage,

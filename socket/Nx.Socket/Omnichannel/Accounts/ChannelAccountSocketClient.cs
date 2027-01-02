@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
@@ -14,6 +15,7 @@ using Nx.Contracts.Omnichannel.Linking.S2C;
 using Nx.Contracts.Omnichannel.Proxies;
 using Nx.Contracts.Omnichannel.Proxies.C2S;
 using Nx.Contracts.Omnichannel.Proxies.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -69,7 +71,8 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
         => _channel.RequestPooledAsync<ListEgressProxies, ListEgressProxiesReply, ListEgressProxiesOutcome>(
             static _ => { },
             static reply => new ListEgressProxiesOutcome(reply.Status, CopyEgressProxies(reply.Proxies), reply.CanStoreCredentials, reply.ServerCountry),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<UpsertEgressProxyOutcome> UpsertEgressProxyAsync(EgressProxyDraft proxy, CancellationToken ct = default)
@@ -118,17 +121,9 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
     }
 
     internal static EgressProxySnapshot[] CopyEgressProxies(EgressProxyWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        EgressProxySnapshot[] result = new EgressProxySnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            EgressProxyWire w = wire[i];
-            result[i] = new EgressProxySnapshot(
+        => wire is null
+            ? []
+            : [.. wire.Select(static w => new EgressProxySnapshot(
                 w.ProxyId,
                 w.Name ?? string.Empty,
                 w.Kind,
@@ -137,11 +132,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
                 w.HasCredentials,
                 w.LastCheckedAtUnixMs,
                 w.LastCheckOutcome,
-                w.AccountCount);
-        }
-
-        return result;
-    }
+                w.AccountCount))];
 
     internal static void PopulateStartQrLogin(StartQrLogin req, ChannelKind kind, Guid channelAccountId, Guid proxyId)
     {
@@ -188,7 +179,8 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
         => _channel.RequestPooledAsync<ListChannelAccounts, ListChannelAccountsReply, ListChannelAccountsOutcome>(
             static _ => { },
             static reply => new ListChannelAccountsOutcome(reply.Status, CopyChannelAccounts(reply.Accounts), reply.CallerCanManage, reply.PollFeatures, reply.FriendAnswersEnabled),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public IDisposable SubscribeChannelAccountStatusChanged(Action<ChannelAccountSnapshot> callback)
@@ -198,20 +190,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
     }
 
     internal static ChannelAccountSnapshot[] CopyChannelAccounts(ChannelAccountWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        ChannelAccountSnapshot[] result = new ChannelAccountSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            result[i] = CopyChannelAccount(wire[i]);
-        }
-
-        return result;
-    }
+        => wire is null ? [] : [.. wire.Select(CopyChannelAccount)];
 
     internal static ChannelAccountSnapshot CopyChannelAccount(ChannelAccountWire w)
         => new(

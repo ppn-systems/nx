@@ -34,7 +34,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
         OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = Command(session, EgressProxySql.ListEgressProxies, organizationId.Value);
+            using NpgsqlCommand cmd = session.CreateCommand(EgressProxySql.ListEgressProxies, organizationId.Value);
             List<EgressProxyUsage> rows = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -56,7 +56,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
         OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = Command(session, EgressProxySql.GetEgressProxy, organizationId.Value, proxyId);
+            using NpgsqlCommand cmd = session.CreateCommand(EgressProxySql.GetEgressProxy, organizationId.Value, proxyId);
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
             {
@@ -73,12 +73,12 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
         OrganizationDbSession session = await this.OpenAsync(proxy.OrganizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using (NpgsqlCommand guard = Command(session, EgressProxySql.LockEgressProxyCreation, organization))
+            using (NpgsqlCommand guard = session.CreateCommand(EgressProxySql.LockEgressProxyCreation, organization))
             {
                 _ = await guard.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
-            using (NpgsqlCommand count = Command(session, EgressProxySql.CountEgressProxies, organization))
+            using (NpgsqlCommand count = session.CreateCommand(EgressProxySql.CountEgressProxies, organization))
             {
                 if (await count.ExecuteScalarAsync(ct).ConfigureAwait(false) is int held && held >= EgressProxyRules.MaxPerOrganization)
                 {
@@ -86,8 +86,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
                 }
             }
 
-            using (NpgsqlCommand insert = Command(
-                session,
+            using (NpgsqlCommand insert = session.CreateCommand(
                 EgressProxySql.InsertEgressProxy,
                 organization,
                 proxy.Id,
@@ -120,8 +119,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
         OrganizationDbSession session = await this.OpenAsync(proxy.OrganizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using (NpgsqlCommand update = Command(
-                session,
+            using (NpgsqlCommand update = session.CreateCommand(
                 EgressProxySql.UpdateEgressProxy,
                 proxy.OrganizationId.Value,
                 proxy.Id,
@@ -163,7 +161,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
                 return EgressProxyChange.NotFound;
             }
 
-            using (NpgsqlCommand used = Command(session, EgressProxySql.IsEgressProxyUsed, organizationId.Value, proxyId))
+            using (NpgsqlCommand used = session.CreateCommand(EgressProxySql.IsEgressProxyUsed, organizationId.Value, proxyId))
             {
                 if (await used.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
                 {
@@ -171,7 +169,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
                 }
             }
 
-            using (NpgsqlCommand delete = Command(session, EgressProxySql.DeleteEgressProxy, organizationId.Value, proxyId))
+            using (NpgsqlCommand delete = session.CreateCommand(EgressProxySql.DeleteEgressProxy, organizationId.Value, proxyId))
             {
                 _ = await delete.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -195,7 +193,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
         await using (session.ConfigureAwait(false))
         {
             Guid? previous;
-            using (NpgsqlCommand lockAccount = Command(session, EgressProxySql.LockChannelAccountProxy, organizationId.Value, channelAccountId))
+            using (NpgsqlCommand lockAccount = session.CreateCommand(EgressProxySql.LockChannelAccountProxy, organizationId.Value, channelAccountId))
             {
                 NpgsqlDataReader reader = await lockAccount.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (reader.ConfigureAwait(false))
@@ -216,7 +214,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
 
             try
             {
-                using NpgsqlCommand update = Command(session, EgressProxySql.SetChannelAccountProxy, organizationId.Value, channelAccountId, proxyId);
+                using NpgsqlCommand update = session.CreateCommand(EgressProxySql.SetChannelAccountProxy, organizationId.Value, channelAccountId, proxyId);
                 _ = await update.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
             catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
@@ -250,7 +248,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
         OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using NpgsqlCommand cmd = Command(session, EgressProxySql.ListProxyBindings, organizationId.Value);
+            using NpgsqlCommand cmd = session.CreateCommand(EgressProxySql.ListProxyBindings, organizationId.Value);
             Dictionary<Guid, EgressProxyBinding> bindings = [];
             NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
             await using (reader.ConfigureAwait(false))
@@ -279,7 +277,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
                 return EgressProxyChange.NotFound;
             }
 
-            using (NpgsqlCommand live = Command(session, EgressProxySql.IsProxyCheckLive, command.OrganizationId.Value, proxyId))
+            using (NpgsqlCommand live = session.CreateCommand(EgressProxySql.IsProxyCheckLive, command.OrganizationId.Value, proxyId))
             {
                 if (await live.ExecuteScalarAsync(ct).ConfigureAwait(false) is true)
                 {
@@ -287,8 +285,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
                 }
             }
 
-            using (NpgsqlCommand insert = Command(
-                session,
+            using (NpgsqlCommand insert = session.CreateCommand(
                 ConnectorCommandSql.InsertConnectorCommand,
                 command.OrganizationId.Value,
                 command.Id,
@@ -321,7 +318,7 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
         OrganizationDbSession session = await this.OpenAsync(organizationId, ct).ConfigureAwait(false);
         await using (session.ConfigureAwait(false))
         {
-            using (NpgsqlCommand save = Command(session, EgressProxySql.SaveProxyCheck, organizationId.Value, proxyId, revision, nowUtc, (short)outcome))
+            using (NpgsqlCommand save = session.CreateCommand(EgressProxySql.SaveProxyCheck, organizationId.Value, proxyId, revision, nowUtc, (short)outcome))
             {
                 _ = await save.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -333,20 +330,9 @@ public sealed class PostgresEgressProxyStore : IEgressProxyStore
     private Task<OrganizationDbSession> OpenAsync(OrganizationId organizationId, CancellationToken ct)
         => OrganizationDbSession.OpenAsync(_dataSource, organizationId, ct);
 
-    private static NpgsqlCommand Command(OrganizationDbSession session, string sql, params object?[] values)
-    {
-        NpgsqlCommand command = new(sql, session.Connection, session.Transaction);
-        foreach (object? value in values)
-        {
-            _ = command.Parameters.AddWithValue(value ?? DBNull.Value);
-        }
-
-        return command;
-    }
-
     private static async Task<int?> LockProxyAsync(OrganizationDbSession session, OrganizationId organizationId, Guid proxyId, CancellationToken ct)
     {
-        using NpgsqlCommand cmd = Command(session, EgressProxySql.LockEgressProxy, organizationId.Value, proxyId);
+        using NpgsqlCommand cmd = session.CreateCommand(EgressProxySql.LockEgressProxy, organizationId.Value, proxyId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is int revision ? revision : null;
     }
 

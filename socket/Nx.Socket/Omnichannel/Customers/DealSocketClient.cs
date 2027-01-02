@@ -13,6 +13,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Deals.C2S;
 using Nx.Contracts.Omnichannel.Deals.S2C;
+using Nx.Socket.Connection;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Omnichannel.Abstractions;
 
@@ -90,7 +91,8 @@ internal sealed class DealSocketClient : IDealSocketClient
         => _channel.RequestPooledAsync<GetContactDeals, GetContactDealsReply, ContactDealsOutcome>(
             req => PopulateGetContactDeals(req, contactId),
             static reply => new ContactDealsOutcome(reply.Status, CopyDeals(reply.Deals)),
-            ct);
+            ct,
+            RequestRetryMode.Idempotent);
 
     /// <inheritdoc />
     public Task<DealWriteOutcome> OpenDealAsync(Guid contactId, Guid conversationId, Guid pipelineId = default, CancellationToken ct = default)
@@ -227,34 +229,14 @@ internal sealed class DealSocketClient : IDealSocketClient
     }
 
     internal static DealStageSnapshot[] CopyStages(DealStageWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        DealStageSnapshot[] result = new DealStageSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            DealStageWire w = wire[i];
-            result[i] = new DealStageSnapshot(w.StageId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived, w.PipelineId);
-        }
-
-        return result;
-    }
+        => wire is null
+            ? []
+            : [.. wire.Select(static w => new DealStageSnapshot(w.StageId, w.Name ?? string.Empty, w.ColorArgb, w.SortOrder, w.IsArchived, w.PipelineId))];
 
     internal static DealPipelineSnapshot[] CopyPipelines(DealPipelineWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        DealPipelineSnapshot[] result = new DealPipelineSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            DealPipelineWire w = wire[i];
-            result[i] = new DealPipelineSnapshot(
+        => wire is null
+            ? []
+            : [.. wire.Select(static w => new DealPipelineSnapshot(
                 w.PipelineId,
                 w.Name ?? string.Empty,
                 w.SortOrder,
@@ -265,27 +247,10 @@ internal sealed class DealSocketClient : IDealSocketClient
                 w.IsDefault,
                 w.CanUse,
                 w.CanChange,
-                CopyStages(w.Stages));
-        }
-
-        return result;
-    }
+                CopyStages(w.Stages)))];
 
     internal static DealSnapshot[] CopyDeals(DealWire[]? wire)
-    {
-        if (wire is null || wire.Length == 0)
-        {
-            return [];
-        }
-
-        DealSnapshot[] result = new DealSnapshot[wire.Length];
-        for (int i = 0; i < wire.Length; i++)
-        {
-            result[i] = CopyDeal(wire[i]);
-        }
-
-        return result;
-    }
+        => wire is null ? [] : [.. wire.Select(CopyDeal)];
 
     internal static DealSnapshot CopyDeal(DealWire w)
         => new(

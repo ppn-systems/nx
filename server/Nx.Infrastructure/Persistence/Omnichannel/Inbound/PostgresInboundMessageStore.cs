@@ -9,9 +9,9 @@ using Nx.Abstractions.Persistence.Omnichannel.Inbound;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.Messages;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Omnichannel.Contacts;
 using Nx.Domain.Omnichannel.Deals;
 using Nx.Domain.Omnichannel.Inbound;
-using Nx.Domain.Omnichannel.Inbox;
 using Nx.Domain.Omnichannel.Polls;
 using Nx.Infrastructure.Persistence.Omnichannel.Deals;
 using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
@@ -124,23 +124,23 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
             bool created;
             using (NpgsqlCommand insert = new(InboundMessageSql.InsertProviderMessage, session.Connection, session.Transaction))
             {
-                Add(insert, organizationId.Value);
-                Add(insert, conversationId);
-                Add(insert, seq);
-                Add(insert, messageId);
-                Add(insert, direction);
-                Add(insert, input.ProviderMessageId);
-                Add(insert, input.Body);
-                Add(insert, input.AttachmentObjectId);
-                Add(insert, input.AttachmentFileName);
-                Add(insert, input.AttachmentContentType);
-                Add(insert, input.AttachmentSizeBytes);
-                Add(insert, delivery);
-                Add(insert, sentAt);
-                Add(insert, string.IsNullOrEmpty(input.ProviderCliMessageId) ? null : input.ProviderCliMessageId);
-                Add(insert, string.IsNullOrEmpty(input.QuotedProviderMessageId) ? null : input.QuotedProviderMessageId);
-                Add(insert, string.IsNullOrEmpty(input.SenderProviderUserId) ? null : input.SenderProviderUserId);
-                Add(insert, string.IsNullOrEmpty(input.SenderDisplayName) ? null : input.SenderDisplayName);
+                insert.AddValue(organizationId.Value);
+                insert.AddValue(conversationId);
+                insert.AddValue(seq);
+                insert.AddValue(messageId);
+                insert.AddValue(direction);
+                insert.AddValue(input.ProviderMessageId);
+                insert.AddValue(input.Body);
+                insert.AddValue(input.AttachmentObjectId);
+                insert.AddValue(input.AttachmentFileName);
+                insert.AddValue(input.AttachmentContentType);
+                insert.AddValue(input.AttachmentSizeBytes);
+                insert.AddValue(delivery);
+                insert.AddValue(sentAt);
+                insert.AddValue(string.IsNullOrEmpty(input.ProviderCliMessageId) ? null : input.ProviderCliMessageId);
+                insert.AddValue(string.IsNullOrEmpty(input.QuotedProviderMessageId) ? null : input.QuotedProviderMessageId);
+                insert.AddValue(string.IsNullOrEmpty(input.SenderProviderUserId) ? null : input.SenderProviderUserId);
+                insert.AddValue(string.IsNullOrEmpty(input.SenderDisplayName) ? null : input.SenderDisplayName);
 
                 object? inserted = await insert.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 created = inserted is not null;
@@ -152,17 +152,17 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
                 if (!string.IsNullOrEmpty(input.ProviderCliMessageId))
                 {
                     using NpgsqlCommand fill = new(InboundMessageSql.FillProviderCliMessageId, session.Connection, session.Transaction);
-                    Add(fill, organizationId.Value);
-                    Add(fill, conversationId);
-                    Add(fill, input.ProviderMessageId);
-                    Add(fill, input.ProviderCliMessageId);
+                    fill.AddValue(organizationId.Value);
+                    fill.AddValue(conversationId);
+                    fill.AddValue(input.ProviderMessageId);
+                    fill.AddValue(input.ProviderCliMessageId);
                     _ = await fill.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
                 using NpgsqlCommand find = new(InboundMessageSql.FindMessageByProviderId, session.Connection, session.Transaction);
-                Add(find, organizationId.Value);
-                Add(find, conversationId);
-                Add(find, input.ProviderMessageId);
+                find.AddValue(organizationId.Value);
+                find.AddValue(conversationId);
+                find.AddValue(input.ProviderMessageId);
 
                 long replaySeq;
                 Guid replayId;
@@ -181,11 +181,11 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
             if (input.Poll is { } poll)
             {
                 using NpgsqlCommand mirror = new(ChannelPollSql.Insert, session.Connection, session.Transaction);
-                Add(mirror, organizationId.Value);
-                Add(mirror, conversationId);
-                Add(mirror, seq);
-                Add(mirror, poll.ProviderPollId);
-                Add(mirror, sentAt);
+                mirror.AddValue(organizationId.Value);
+                mirror.AddValue(conversationId);
+                mirror.AddValue(seq);
+                mirror.AddValue(poll.ProviderPollId);
+                mirror.AddValue(sentAt);
                 _ = await mirror.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
@@ -196,10 +196,10 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
                 if (customerWrote)
                 {
                     using NpgsqlCommand window = new(InboundMessageSql.RaiseLastInbound, session.Connection, session.Transaction);
-                    Add(window, organizationId.Value);
-                    Add(window, conversationId);
-                    Add(window, sentAt);
-                    Add(window, now);
+                    window.AddValue(organizationId.Value);
+                    window.AddValue(conversationId);
+                    window.AddValue(sentAt);
+                    window.AddValue(now);
                     _ = await window.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
 
@@ -215,19 +215,19 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
                 if (hasName)
                 {
                     using NpgsqlCommand title = new(InboundMessageSql.UpdateContactProviderName, session.Connection, session.Transaction);
-                    Add(title, organizationId.Value);
-                    Add(title, contactId);
-                    Add(title, input.DisplayName);
-                    Add(title, now);
+                    title.AddValue(organizationId.Value);
+                    title.AddValue(contactId);
+                    title.AddValue(input.DisplayName);
+                    title.AddValue(now);
                     contactChanged = await title.ExecuteNonQueryAsync(ct).ConfigureAwait(false) > 0 && seq > 1;
                 }
 
                 if (input.GroupMemberCount > 0)
                 {
                     using NpgsqlCommand members = new(InboundMessageSql.UpdateGroupMemberCount, session.Connection, session.Transaction);
-                    Add(members, organizationId.Value);
-                    Add(members, conversationId);
-                    Add(members, input.GroupMemberCount);
+                    members.AddValue(organizationId.Value);
+                    members.AddValue(conversationId);
+                    members.AddValue(input.GroupMemberCount);
                     _ = await members.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
             }
@@ -236,20 +236,20 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
                 // One round trip while the conversation is locked: the identity, then the contact's name and phone.
                 using NpgsqlBatch batch = new(session.Connection, session.Transaction);
                 NpgsqlBatchCommand profile = AddTo(batch, InboundMessageSql.UpdateIdentityProfile);
-                Add(profile, organizationId.Value);
-                Add(profile, input.ChannelAccountId);
-                Add(profile, input.ProviderUserId);
-                Add(profile, hasName ? input.DisplayName : string.Empty);
-                Add(profile, input.AvatarUrl);
+                profile.AddValue(organizationId.Value);
+                profile.AddValue(input.ChannelAccountId);
+                profile.AddValue(input.ProviderUserId);
+                profile.AddValue(hasName ? input.DisplayName : string.Empty);
+                profile.AddValue(input.AvatarUrl);
 
                 NpgsqlBatchCommand? providerName = null;
                 if (hasName)
                 {
                     providerName = AddTo(batch, InboundMessageSql.UpdateContactCustomerName);
-                    Add(providerName, organizationId.Value);
-                    Add(providerName, contactId);
-                    Add(providerName, input.DisplayName);
-                    Add(providerName, now);
+                    providerName.AddValue(organizationId.Value);
+                    providerName.AddValue(contactId);
+                    providerName.AddValue(input.DisplayName);
+                    providerName.AddValue(now);
                 }
 
                 // Customer text only (never is_self: that would store the shop's own hotline); the number is never logged.
@@ -257,10 +257,10 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
                 if (VietnamesePhoneDetector.TryDetect(input.Body, out string detectedPhone))
                 {
                     phone = AddTo(batch, InboundMessageSql.SetDetectedPhone);
-                    Add(phone, organizationId.Value);
-                    Add(phone, contactId);
-                    Add(phone, detectedPhone);
-                    Add(phone, now);
+                    phone.AddValue(organizationId.Value);
+                    phone.AddValue(contactId);
+                    phone.AddValue(detectedPhone);
+                    phone.AddValue(now);
                 }
 
                 _ = await batch.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
@@ -274,18 +274,18 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
             using (NpgsqlBatch append = new(session.Connection, session.Transaction))
             {
                 NpgsqlBatchCommand hold = AddTo(append, MessageAppendSql.LockConversationContact);
-                Add(hold, organizationId.Value);
-                Add(hold, conversationId);
+                hold.AddValue(organizationId.Value);
+                hold.AddValue(conversationId);
                 NpgsqlBatchCommand update = AddTo(append, MessageAppendSql.UpdateConversationAfterMessage);
-                Add(update, organizationId.Value);
-                Add(update, conversationId);
-                Add(update, seq);
-                Add(update, sentAt);
-                Add(update, customerWrote);
-                Add(update, now);
-                Add(update, input.IsSelf);
-                Add(update, messageId);
-                Add(update, null);
+                update.AddValue(organizationId.Value);
+                update.AddValue(conversationId);
+                update.AddValue(seq);
+                update.AddValue(sentAt);
+                update.AddValue(customerWrote);
+                update.AddValue(now);
+                update.AddValue(input.IsSelf);
+                update.AddValue(messageId);
+                update.AddValue(null);
 
                 NpgsqlDataReader after = await append.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 await using (after.ConfigureAwait(false))
@@ -333,9 +333,9 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand find = new(ChannelPollSql.FindByProviderPollId, session.Connection, session.Transaction);
-        Add(find, organizationId.Value);
-        Add(find, conversationId);
-        Add(find, poll.ProviderPollId);
+        find.AddValue(organizationId.Value);
+        find.AddValue(conversationId);
+        find.AddValue(poll.ProviderPollId);
 
         long seq;
         Guid messageId;
@@ -353,10 +353,10 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         }
 
         using NpgsqlCommand mark = new(ChannelPollSql.MarkOutdated, session.Connection, session.Transaction);
-        Add(mark, organizationId.Value);
-        Add(mark, conversationId);
-        Add(mark, seq);
-        Add(mark, at);
+        mark.AddValue(organizationId.Value);
+        mark.AddValue(conversationId);
+        mark.AddValue(seq);
+        mark.AddValue(at);
         _ = await mark.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         return (seq, messageId);
     }
@@ -400,8 +400,8 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboundMessageSql.GetFirstStoredMessageEdge, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, conversationId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(conversationId);
 
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -427,9 +427,9 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboundMessageSql.LockConversationByThread, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, channelAccountId);
-        Add(cmd, providerThreadId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(channelAccountId);
+        cmd.AddValue(providerThreadId);
 
         NpgsqlDataReader reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
         await using (reader.ConfigureAwait(false))
@@ -447,8 +447,8 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboundMessageSql.LockContactForNewConversation, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, contactId);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(contactId);
         return await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is false;
     }
 
@@ -461,9 +461,9 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         bool unnamed = false)
     {
         NpgsqlBatchCommand first = session.CreateFirstCommand(InboundMessageSql.FindIdentityContact);
-        Add(first, organizationId.Value);
-        Add(first, input.ChannelAccountId);
-        Add(first, input.ProviderUserId);
+        first.AddValue(organizationId.Value);
+        first.AddValue(input.ChannelAccountId);
+        first.AddValue(input.ProviderUserId);
         if (await session.ExecuteFirstScalarAsync(ct).ConfigureAwait(false) is Guid known)
         {
             return known;
@@ -476,24 +476,24 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         Guid contactId = Guid.CreateVersion7();
         using (NpgsqlCommand contact = new(InboundMessageSql.InsertContact, session.Connection, session.Transaction))
         {
-            Add(contact, organizationId.Value);
-            Add(contact, contactId);
-            Add(contact, firstName);
-            Add(contact, now);
+            contact.AddValue(organizationId.Value);
+            contact.AddValue(contactId);
+            contact.AddValue(firstName);
+            contact.AddValue(now);
             _ = await contact.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
         int identityRows;
         using (NpgsqlCommand identity = new(InboundMessageSql.InsertIdentity, session.Connection, session.Transaction))
         {
-            Add(identity, organizationId.Value);
-            Add(identity, Guid.CreateVersion7());
-            Add(identity, contactId);
-            Add(identity, input.ChannelAccountId);
-            Add(identity, input.ProviderUserId);
-            Add(identity, firstName);
-            Add(identity, input.AvatarUrl);
-            Add(identity, now);
+            identity.AddValue(organizationId.Value);
+            identity.AddValue(Guid.CreateVersion7());
+            identity.AddValue(contactId);
+            identity.AddValue(input.ChannelAccountId);
+            identity.AddValue(input.ProviderUserId);
+            identity.AddValue(firstName);
+            identity.AddValue(input.AvatarUrl);
+            identity.AddValue(now);
             identityRows = await identity.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
@@ -505,15 +505,15 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         // Lost a race against a concurrent first message from the same provider user: drop the orphan contact.
         using (NpgsqlCommand orphan = new(InboundMessageSql.DeleteContact, session.Connection, session.Transaction))
         {
-            Add(orphan, organizationId.Value);
-            Add(orphan, contactId);
+            orphan.AddValue(organizationId.Value);
+            orphan.AddValue(contactId);
             _ = await orphan.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
 
         using NpgsqlCommand winner = new(InboundMessageSql.FindIdentityContact, session.Connection, session.Transaction);
-        Add(winner, organizationId.Value);
-        Add(winner, input.ChannelAccountId);
-        Add(winner, input.ProviderUserId);
+        winner.AddValue(organizationId.Value);
+        winner.AddValue(input.ChannelAccountId);
+        winner.AddValue(input.ProviderUserId);
         return await winner.ExecuteScalarAsync(ct).ConfigureAwait(false) is Guid theirs
             ? theirs
             : throw new InvalidOperationException("Channel identity vanished during inbound message apply.");
@@ -528,13 +528,13 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         CancellationToken ct)
     {
         using NpgsqlCommand cmd = new(InboundMessageSql.InsertConversation, session.Connection, session.Transaction);
-        Add(cmd, organizationId.Value);
-        Add(cmd, Guid.CreateVersion7());
-        Add(cmd, input.ChannelAccountId);
-        Add(cmd, contactId);
-        Add(cmd, input.ProviderThreadId);
-        Add(cmd, now);
-        Add(cmd, (short)input.Kind);
+        cmd.AddValue(organizationId.Value);
+        cmd.AddValue(Guid.CreateVersion7());
+        cmd.AddValue(input.ChannelAccountId);
+        cmd.AddValue(contactId);
+        cmd.AddValue(input.ProviderThreadId);
+        cmd.AddValue(now);
+        cmd.AddValue((short)input.Kind);
         return await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false) == 1;
     }
 
@@ -546,10 +546,4 @@ public sealed partial class PostgresInboundMessageStore : IInboundMessageStore
         batch.BatchCommands.Add(command);
         return command;
     }
-
-    private static void Add(NpgsqlCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
-
-    private static void Add(NpgsqlBatchCommand cmd, object? value)
-        => _ = cmd.Parameters.AddWithValue(value ?? DBNull.Value);
 }
