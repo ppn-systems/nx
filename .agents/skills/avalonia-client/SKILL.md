@@ -29,7 +29,7 @@ A feature that talks to the server passes through these, and the build breaks if
 
 ## Dialogs
 
-A dialog with a title row and a close button is a `DialogFrame` (`ui/Nx.UI.Components/Controls`), not a scrim and card written again: it takes `Title`, `Close`, `CloseName`, `CardMaxWidth`, `CloseOnTapBeside`, the content and `Footer`. `DialogBehavior.Confirm` goes on the part of the content that holds the inputs. Its scrim is a template part, so a test that looks for dialogs walks the visual tree too (`Tree.Below`). Older dialogs that draw their own still use `DialogBehavior` directly.
+A dialog with a title row and a close button is a `DialogFrame` (`ui/Nx.UI.Components/Controls`), not a scrim and card written again: it takes `Title`, `Close`, `CloseName`, `CardMaxWidth`, `CloseOnTapBeside`, the content and `Footer`. `Title` is the words, or a control where something stands beside them; give its `TextBlock` no font of its own, it takes that of the title row. `DialogBehavior.Confirm` goes on the part of the content that holds the inputs. Its scrim is a template part, so a test that looks for dialogs walks the visual tree too (`Tree.Below`). Older dialogs that draw their own still use `DialogBehavior` directly.
 
 ## Strings
 

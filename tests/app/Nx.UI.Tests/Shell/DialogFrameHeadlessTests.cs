@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Media;
 using Avalonia.VisualTree;
 using CommunityToolkit.Mvvm.Input;
 using Nx.UI.Components.Controls;
@@ -67,6 +68,23 @@ public sealed class DialogFrameHeadlessTests
             Assert.Equal(1, Lines());
             Assert.Same(data, footer.DataContext);
             Assert.True(footer.IsEffectivelyVisible);
+        }).ConfigureAwait(true);
+    }
+
+    [Fact]
+    public async Task ATitleThatIsAControl_IsDrawnInTheTitleRow_AndHasTheDataOfTheView()
+    {
+        object data = new();
+        await RunAsync(600, frame => frame.DataContext = data, (frame, _) =>
+        {
+            TextBlock title = new() { Text = "Title with an icon" };
+            frame.Title = title;
+            HeadlessPump.Run(4);
+
+            Assert.Same(data, title.DataContext);
+            Assert.True(title.IsEffectivelyVisible);
+            Assert.Equal(15, title.FontSize);
+            Assert.Equal(FontWeight.SemiBold, title.FontWeight);
         }).ConfigureAwait(true);
     }
 
