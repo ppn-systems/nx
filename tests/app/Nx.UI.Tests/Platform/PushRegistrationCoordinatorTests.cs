@@ -36,9 +36,9 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
 
         Assert.True(await coordinator.RegisterNowAsync());
 
-        (PushDeviceProvider provider, PushDevicePlatform platform, string token, string appId, string locale) = Assert.Single(_client.RegisteredSnapshot());
-        Assert.Equal(PushDeviceProvider.Fcm, provider);
-        Assert.Equal(PushDevicePlatform.Android, platform);
+        (PushProvider provider, PushPlatform platform, string token, string appId, string locale) = Assert.Single(_client.RegisteredSnapshot());
+        Assert.Equal(PushProvider.Fcm, provider);
+        Assert.Equal(PushPlatform.Android, platform);
         Assert.Equal("fcm-1", token);
         Assert.Equal("com.nx.chat", appId);
         Assert.Equal("vi-VN", locale);
@@ -317,9 +317,9 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
             return Task.CompletedTask;
         }
 
-        public PushDeviceProvider Provider => PushDeviceProvider.Fcm;
+        public PushProvider Provider => PushProvider.Fcm;
 
-        public PushDevicePlatform Platform => PushDevicePlatform.Android;
+        public PushPlatform Platform => PushPlatform.Android;
 
         private EventHandler<string>? _tokenChanged;
         private int _subscribers;
@@ -357,10 +357,10 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         private readonly CountSignal _registeredSignal = new();
         private readonly CountSignal _unregisteredSignal = new();
 
-        private readonly List<(PushDeviceProvider Provider, PushDevicePlatform Platform, string Token, string AppId, string Locale)> _registered = [];
+        private readonly List<(PushProvider Provider, PushPlatform Platform, string Token, string AppId, string Locale)> _registered = [];
         private readonly List<Guid> _unregistered = [];
 
-        public IReadOnlyList<(PushDeviceProvider Provider, PushDevicePlatform Platform, string Token, string AppId, string Locale)> RegisteredSnapshot()
+        public IReadOnlyList<(PushProvider Provider, PushPlatform Platform, string Token, string AppId, string Locale)> RegisteredSnapshot()
         {
             lock (_gate)
             {
@@ -393,8 +393,8 @@ public sealed class PushRegistrationCoordinatorTests : IAsyncLifetime
         public int Attempts => Volatile.Read(ref _attempts);
 
         public Task<(OpStatus Status, Guid DeviceId)> RegisterPushDeviceAsync(
-            PushDeviceProvider provider,
-            PushDevicePlatform platform,
+            PushProvider provider,
+            PushPlatform platform,
             string token,
             string appId,
             string locale,

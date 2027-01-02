@@ -11,7 +11,7 @@ description: >-
 
 # Testing
 
-Commands and the no-Docker filter are in `AGENTS.md`. xUnit with `Xunit.Assert` only. Fakes are hand-written doubles from `tests/server/Nx.Server.TestDoubles` and `tests/satellites/Nx.Satellites.TestDoubles` first; NSubstitute for incidental collaborators.
+Commands and the no-Docker filter are in `AGENTS.md`. xUnit with `Xunit.Assert` only. Fakes are hand-written doubles from `tests/server/Nx.Server.TestDoubles` and `tests/satellites/Nx.Satellites.TestDoubles` first; NSubstitute for incidental collaborators; a client session is substituted with `TestSessions.Substitute()` in `tests/app/Nx.UI.Tests`, which answers as an open, connected session does.
 
 ## Which project
 

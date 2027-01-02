@@ -20,7 +20,7 @@
 0x101D Nx.Contracts.Identity.Members.S2C.UpdateOwnProfileReply | 0:Status:OpStatus | 1:Profile:MemberProfileWire
 0x101E Nx.Contracts.Identity.Members.C2S.GetMemberPictures | 0:MemberIds:Guid[]
 0x101F Nx.Contracts.Identity.Members.S2C.GetMemberPicturesReply | 0:Status:OpStatus | 1:Pictures:MemberPictureWire[]
-0x1020 Nx.Contracts.Identity.Push.C2S.RegisterPushDevice | 0:Provider:PushDeviceProvider | 1:Platform:PushDevicePlatform | 2:Token:String | 3:AppId:String | 4:Locale:String
+0x1020 Nx.Contracts.Identity.Push.C2S.RegisterPushDevice | 0:Provider:PushProvider | 1:Platform:PushPlatform | 2:Token:String | 3:AppId:String | 4:Locale:String
 0x1021 Nx.Contracts.Identity.Push.S2C.RegisterPushDeviceReply | 0:Status:OpStatus | 1:PushDeviceId:Guid
 0x1022 Nx.Contracts.Identity.Push.C2S.UnregisterPushDevice | 0:PushDeviceId:Guid
 0x1030 Nx.Contracts.Identity.Audit.C2S.ListAuditLog | 0:ActorMemberId:Guid | 1:Actions:AuditAction[] | 2:TargetMemberId:Guid | 3:FromUnixMs:Int64 | 4:ToUnixMs:Int64 | 5:BeforeId:Guid | 6:Limit:Int32 | 7:AfterId:Guid

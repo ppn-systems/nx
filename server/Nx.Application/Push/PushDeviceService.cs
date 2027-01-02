@@ -8,6 +8,7 @@ using Nx.Abstractions.Context;
 using Nx.Abstractions.Persistence.Push;
 using Nx.Abstractions.Push;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Push;
 
 namespace Nx.Application.Push;

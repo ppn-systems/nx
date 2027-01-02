@@ -3,11 +3,15 @@
 @inject ChannelAccountsScreen Screen
 @inject TimeProvider Time
 @inject ToastService Toasts
+@inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
 @using Nx.Contracts.Omnichannel
 @using Nx.Contracts.Omnichannel.Accounts
 @using Nx.Contracts.Omnichannel.Capabilities
+@using Microsoft.AspNetCore.Components.Routing
+@using Nx.Web.ViewModels.Screens
 @using Nx.Web.ViewModels.Text
+@using System.Globalization
 
 <div class="page-header">
     <h1>@L["Nav_Channels"]</h1>
@@ -42,26 +46,60 @@
     <div class="notice notice--warning" role="alert">@L[Screen.ErrorKey]</div>
 }
 
+@{
+    // The accounts stand with those in trouble first; a deletion can leave the page past the end.
+    int page = Screen.HasLoaded ? _pages.Fit(Screen.Rows.Count) : _pages.Page;
+}
+
 <div class="table-wrap">
-    <table class="grid" id="channels-table">
+    <table class="grid grid--brief" id="channels-table">
         <thead>
             <tr>
                 <th>@L["Channels_Col_Name"]</th>
                 <th>@L["Channels_Col_State"]</th>
+                <th>@L["Channels_Col_Manager"]</th>
+                @if (Screen.CanManage)
+                {
+                    <th class="channel-proxy">@L["Channels_Col_Proxy"]</th>
+                }
+                <th>@L["Channels_Col_Connection"]</th>
                 <th><span class="visually-hidden">@L["Common_Actions"]</span></th>
             </tr>
         </thead>
         <tbody>
-            @foreach (ChannelAccountSnapshot row in Screen.Rows)
+            @foreach (ChannelAccountSnapshot row in Screen.Rows.Skip(_pages.Skip).Take(_pages.Size))
             {
                 (string modifier, string labelKey) = ChannelAccountsScreen.RowBadge(row);
                 (string lineKey, long lineAtUnixMs) = ChannelAccountsScreen.ConnectionLine(row);
                 string? reasonKey = ChannelAccountsScreen.ReasonKey(row.StateReason);
                 AccessTokenTextKeys? tokenTexts = ChannelPresentationTable.For(row.Kind).AccessToken;
+                string routing = "channels/" + row.ChannelAccountId.ToString("D") + "/routing";
                 <tr @key="row.ChannelAccountId">
                     <td class="channel-name cell-name">
-                        @row.DisplayName
-                        <p class="field__help">@L[ChannelPresentationTable.For(row.Kind).KindLabelKey]</p>
+                        <a class="channel-open" href="@routing">@row.DisplayName</a>
+                        <p class="cell-sub">@L[ChannelPresentationTable.For(row.Kind).KindLabelKey]</p>
+                    </td>
+                    <td class="channel-state" data-label="@L["Channels_Col_State"]">
+                        <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
+                        @* One line of reason: the one that says what to do. *@
+                        @if (row.IsUnserved)
+                        {
+                            <p class="field__help">@L["Channels_Unserved_Help"]</p>
+                        }
+                        else if (ChannelAccountsScreen.ShowsTokenRejectedHint(row) && tokenTexts is not null)
+                        {
+                            <p class="field__help">@L[tokenTexts.TokenRejectedHint]</p>
+                        }
+                        else if (reasonKey is not null)
+                        {
+                            <p class="field__help">@L[reasonKey]</p>
+                        }
+                        @if (Screen.CanManage && ChannelAccountsScreen.BlamesProxy(row))
+                        {
+                            <p class="field__help"><a class="act-proxy-page" href="proxies">@L["Channels_Proxy_OpenPage"]</a></p>
+                        }
+                    </td>
+                    <td data-label="@L["Channels_Col_Manager"]">
                         @{
                             string? managerName = _picker.NameOf(row.ManagerMemberId);
                         }
@@ -84,32 +122,18 @@
                                 <span class="manager-chip__name manager-chip__name--muted">@L["Channels_Manager_None"]</span>
                             }
                         </div>
-                        @if (Screen.CanManage && AccountProxyFlow.Supports(row))
-                        {
-                            <div class="manager-chip channel-proxy">
-                                <span class="manager-chip__name manager-chip__name--muted">@ProxyText(row)</span>
-                            </div>
-                        }
                     </td>
-                    <td data-label="@L["Channels_Col_State"]">
-                        <span class="@("badge badge--" + modifier)">@L[labelKey]</span>
-                        @if (row.IsUnserved)
-                        {
-                            <p class="field__help">@L["Channels_Unserved_Help"]</p>
-                        }
-                        @if (reasonKey is not null)
-                        {
-                            <p class="field__help">@L[reasonKey]</p>
-                        }
-                        @if (Screen.CanManage && ChannelAccountsScreen.BlamesProxy(row))
-                        {
-                            <p class="field__help"><a class="act-proxy-page" href="proxies">@L["Channels_Proxy_OpenPage"]</a></p>
-                        }
-                        @if (ChannelAccountsScreen.ShowsTokenRejectedHint(row) && tokenTexts is not null)
-                        {
-                            <p class="field__help">@L[tokenTexts.TokenRejectedHint]</p>
-                        }
-                        <p class="field__help">@(lineAtUnixMs == 0 ? L[lineKey].Value : string.Format(System.Globalization.CultureInfo.CurrentCulture, L[lineKey].Value, TimeText.Format(lineAtUnixMs, TimeZoneInfo.Local)))</p>
+                    @if (Screen.CanManage)
+                    {
+                        <td class="channel-proxy cell-fix" data-label="@L["Channels_Col_Proxy"]">
+                            @if (AccountProxyFlow.Supports(row))
+                            {
+                                <span class="@(row.EgressProxyId == Guid.Empty ? "muted" : null)">@ProxyText(row)</span>
+                            }
+                        </td>
+                    }
+                    <td class="channel-since" data-label="@L["Channels_Col_Connection"]">
+                        @(lineAtUnixMs == 0 ? L[lineKey].Value : string.Format(CultureInfo.CurrentCulture, L[lineKey].Value, TimeText.Format(lineAtUnixMs, TimeZoneInfo.Local)))
                     </td>
                     <td class="actions">
                         @{
@@ -121,14 +145,14 @@
                         }
                         @if (Screen.CanManage && ChannelAccountsScreen.CanRelogin(row))
                         {
-                            <button type="button" class="btn btn--primary btn--sm act-relogin" disabled="@Screen.IsBusy" @onclick="() => OpenRelogin(row)">@L["Channels_Relogin"]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-relogin" disabled="@Screen.IsBusy" @onclick="() => OpenRelogin(row)">@L["Channels_Relogin"]</button>
                         }
                         @if (tokenIsUrgent)
                         {
-                            <button type="button" class="btn btn--primary btn--sm act-token" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts!.UpdateTokenAction]</button>
+                            <button type="button" class="btn btn--secondary btn--sm act-token" disabled="@Screen.IsBusy" @onclick="() => OpenUpdateToken(row)">@L[tokenTexts!.UpdateTokenAction]</button>
                         }
-                        <ActionMenu Id="@("channel-menu-" + row.ChannelAccountId.ToString("N"))" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, row.DisplayName)">
-                            <a class="menu__item act-routing" href="@("channels/" + row.ChannelAccountId.ToString("D") + "/routing")">@L["Channels_Routing"]</a>
+                        <ActionMenu Id="@("channel-menu-" + row.ChannelAccountId.ToString("N"))" Label="@string.Format(CultureInfo.CurrentCulture, L["Action_More"].Value, row.DisplayName)">
+                            <a class="menu__item act-routing" href="@routing">@L["Channels_Routing"]</a>
                             @if (Screen.CanManage)
                             {
                                 <button type="button" class="menu__item act-manager" @onclick="() => OpenManager(row)">@L[row.ManagerMemberId == Guid.Empty ? "Channels_Manager_Appoint" : "Channels_Manager_Change"]</button>
@@ -155,33 +179,20 @@
             }
         </tbody>
     </table>
-    @if (Screen.IsLoading && Screen.Rows.Count == 0)
-    {
-        <div class="state state--loading" role="status" aria-label="@L["State_Loading"]">
-            <span class="skeleton skeleton--row"></span>
-            <span class="skeleton skeleton--row"></span>
-        </div>
-    }
-    else if (Screen.IsForbidden)
+    @if (Screen.IsForbidden)
     {
         <div class="state state--error" role="alert">
             <p class="state__title">@L["Error_Forbidden"]</p>
         </div>
     }
-    else if (Screen.ErrorKey is not null && Screen.Rows.Count == 0)
+    else
     {
-        <div class="state state--error" role="alert">
-            <p class="state__title">@L[Screen.ErrorKey]</p>
-            <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
-        </div>
+        <ListState IsLoading="Screen.IsLoading && Screen.Rows.Count == 0" SkeletonRows="2" ErrorKey="@(Screen.Rows.Count == 0 ? Screen.ErrorKey : null)" OnRetry="ReloadAsync"
+                   IsEmpty="!Screen.IsLoading && Screen.Rows.Count == 0" EmptyText="@L["Channels_Empty"]" Hint="@L["Channels_Empty_Hint"]" />
     }
-    else if (!Screen.IsLoading && Screen.Rows.Count == 0)
-    {
-        <div class="state state--empty">
-            <p class="state__title">@L["Channels_Empty"]</p>
-            <p>@L["Channels_Empty_Hint"]</p>
-        </div>
-    }
+    <Pager Form="Pager.Kind.Numbers" ListId="channels-table" Page="page" Size="_pages.Size" Total="Screen.Rows.Count"
+           One="@L["Channels_Noun_Account"]" Many="@L["Channels_Noun_Accounts"]" Href="@(page => _pages.Write(Address, page: page))"
+           PageChanged="Turn" SizeChanged="_pages.Resize" />
 </div>
 
 @if (_pendingDisconnect is { } pending)
@@ -202,6 +213,7 @@
         ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_TotalAttention"].Value, Screen.Rows.Count, Screen.AttentionCount)
         : string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Channels_Total"].Value, Screen.Rows.Count);
 
+    private readonly PageState _pages = new();
     private ChannelAccountSnapshot? _pendingDisconnect;
     private ChannelManagerPicker _picker = default!;
 
@@ -210,6 +222,8 @@
         _picker = new ChannelManagerPicker(() => Session.ChannelAccounts, () => Session.Members, () => Screen.LoadAsync(), Time);
         _picker.Changed += OnChanged;
         Screen.Changed += OnAccountsChanged;
+        _pages.Read(Address);
+        Nav.LocationChanged += OnLocationChanged;
         // A proxy may have been renamed since the page was last open.
         Screen.Proxies.Clear();
         // The shell already attached; a direct load makes the page current when it is opened.
@@ -224,6 +238,37 @@
         {
             await Screen.LoadAsync();
         }
+    }
+
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The address follows a page that moved because rows went away.
+        if (Screen.HasLoaded && IsHere(Address) && _pages.Write(Address) is { } wanted && wanted != Address)
+        {
+            Nav.NavigateTo(wanted, replace: true);
+        }
+
+        return base.OnAfterRenderAsync(firstRender);
+    }
+
+    private string Address => Nav.ToBaseRelativePath(Nav.Uri);
+
+    private static bool IsHere(string address) => address.Split('?', '#')[0].TrimEnd('/') == "channels";
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        string address = Nav.ToBaseRelativePath(e.Location);
+        if (IsHere(address))
+        {
+            _pages.Read(address);
+            _ = InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private void Turn(int page)
+    {
+        _pages.Turn(page);
+        Nav.NavigateTo(_pages.Write(Address));
     }
 
     protected override string BusyKey => "channels";
@@ -304,6 +349,7 @@
     protected override void Dispose(bool disposing)
     {
         Screen.Changed -= OnAccountsChanged;
+        Nav.LocationChanged -= OnLocationChanged;
         _picker.Changed -= OnChanged;
         _picker.Close();
         _picker.Dispose();

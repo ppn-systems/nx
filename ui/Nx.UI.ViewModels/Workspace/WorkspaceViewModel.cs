@@ -9,7 +9,6 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
-using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
@@ -52,7 +51,6 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly IWorkspaceSession _session;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
-    private readonly IRateLimitWorkspaceSession? _rateLimited;
     private readonly TimeProvider _time;
     private readonly Action? _onBadgeCountsChanged;
     private readonly IFilePickerService _filePickerService;
@@ -75,7 +73,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
     private readonly ContactConversations _contactConversations;
     private readonly CustomerSection _customerSection;
     private readonly CustomerListMarks _customerMarks;
-    private readonly IDisposable? _dueTasks;
+    private readonly IDisposable _dueTasks;
     private readonly RoomSessionEvents _roomEvents;
     private readonly OmnichannelSessionEvents _omnichannelEvents;
     private readonly CatalogSessionEvents _catalogEvents;
@@ -124,11 +122,8 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
         _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);
         _cache.Time = _time;
-        if (_session is IMemberNameWorkspaceSession names)
-        {
-            _cache.Name = names.WithMemberName;
-            _cache.RoomList.Name = names.WithMemberName;
-        }
+        _cache.Name = _session.WithMemberName;
+        _cache.RoomList.Name = _session.WithMemberName;
 
         _labels = new(
             _session,
@@ -285,7 +280,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             customerCare,
             record,
             customerWrites);
-        _dueTasks = _session.CustomerCareClient?.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
+        _dueTasks = _session.CustomerCareClient.SubscribeTaskDue(task => _dispatcher.Post(() => this.OnTaskDue(task, onDueTaskCandidate)));
         this.ConversationList.ConversationPicked += roomId =>
         {
             _wishes++;
@@ -461,8 +456,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
                 this.ConversationList.Inbox.OnReconnected();
                 return _loader.LoadNetworkAsync(true, ct);
             });
-        _rateLimited = session as IRateLimitWorkspaceSession;
-        _rateLimited?.RateLimited += this.OnRateLimited;
+        _session.RateLimited += this.OnRateLimited;
         _session.OrganizationProfileChanged += this.OnOrganizationProfileChanged;
         this.ApplyOrganizationProfile();
         this.Announcements = new AnnouncementsViewModel(_session, _dispatcher, _loc, _time);
@@ -640,7 +634,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _connection.Dispose();
         _roomList.Dispose();
         _opener.Dispose();
-        _rateLimited?.RateLimited -= this.OnRateLimited;
+        _session.RateLimited -= this.OnRateLimited;
         this.RateLimit.Dispose();
         this.RemovedRoomNotice.Dispose();
         _roomEvents.Dispose();
@@ -655,7 +649,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         _muteCoordinator.Dispose();
         this.CustomerInfo.Dispose();
         _omnichannel.Dispose();
-        _dueTasks?.Dispose();
+        _dueTasks.Dispose();
         await _customerSection.DisposeAsync().ConfigureAwait(true);
         this.ConversationList.Inbox.Dispose();
         _customerMarks.Dispose();

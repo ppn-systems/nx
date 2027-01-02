@@ -127,10 +127,7 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
 
         _listening = true;
         _session.OmnichannelPermissionsChanged += this.OnPermissionsChanged;
-        if (_session is ISessionConnectionWorkspaceSession connection)
-        {
-            connection.ConnectionStateChanged += this.OnConnectionStateChanged;
-        }
+        _session.ConnectionStateChanged += this.OnConnectionStateChanged;
 
         _lastCanViewTeam = this.CanViewTeam;
         if (this.CanUse)
@@ -235,10 +232,7 @@ public sealed partial class AgentAvailabilityViewModel : ObservableObject, IDisp
         if (_listening)
         {
             _session.OmnichannelPermissionsChanged -= this.OnPermissionsChanged;
-            if (_session is ISessionConnectionWorkspaceSession connection)
-            {
-                connection.ConnectionStateChanged -= this.OnConnectionStateChanged;
-            }
+            _session.ConnectionStateChanged -= this.OnConnectionStateChanged;
         }
     }
 

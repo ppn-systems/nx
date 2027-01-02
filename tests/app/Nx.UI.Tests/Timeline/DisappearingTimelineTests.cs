@@ -741,7 +741,7 @@ public sealed class DisappearingTimelineTests
         public static async Task<Scene> OpenAsync(IReadOnlyList<ChatMessageItem> rows, int disappearingSeconds = 0, ChatMessageItem? pinned = null,
             int secondDisappearingSeconds = 0, IVideoPlaybackService? player = null)
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             SessionStub.SignIn(session, s_me);
             ConversationRoomItem first = new()
             {

@@ -6,12 +6,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 
 namespace Nx.Shell.Services.Session;
 
 /// <summary>What losing and getting back the right to read customer conversations does to what the session holds.</summary>
-public sealed partial class SocketWorkspaceSession : ICustomerAccessWorkspaceSession
+public sealed partial class SocketWorkspaceSession
 {
     private readonly Lock _customerAccessLock = new();
 

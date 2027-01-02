@@ -424,7 +424,7 @@ public sealed class SearchFailureTests
 
         public Double()
         {
-            this.Session = Substitute.For<IWorkspaceSession>();
+            this.Session = TestSessions.Substitute();
             _ = this.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(call =>
                 {

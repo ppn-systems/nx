@@ -332,7 +332,7 @@ public sealed partial class AppShellViewModel
         try
         {
             // The server may have ended it while it waited.
-            if (session is ISessionConnectionWorkspaceSession { ConnectionState: WorkspaceConnectionState.SignedOut })
+            if (session.ConnectionState == WorkspaceConnectionState.SignedOut)
             {
                 await _privacyGate.ReleaseAsync(session).ConfigureAwait(true);
                 this.OnHeldSessionEnded(session.Account);

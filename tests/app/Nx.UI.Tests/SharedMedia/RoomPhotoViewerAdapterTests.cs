@@ -15,6 +15,7 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.ViewModels.Workspace;
@@ -39,7 +40,7 @@ public sealed class RoomPhotoViewerAdapterTests
 
     private sealed class Harness
     {
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public IFilePickerService Picker { get; } = Substitute.For<IFilePickerService>();
 

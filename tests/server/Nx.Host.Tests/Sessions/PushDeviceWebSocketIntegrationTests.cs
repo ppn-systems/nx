@@ -142,7 +142,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
 
             PushDeviceSocketClient client = new(session);
             (OpStatus status, Guid deviceId) = await client
-                .RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-1", "com.nx.chat", "en-US")
+                .RegisterPushDeviceAsync(PushProvider.Fcm, PushPlatform.Android, "fcm-token-1", "com.nx.chat", "en-US")
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -159,7 +159,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
 
             // A refused combination surfaces as Invalid and stores nothing.
             (OpStatus bad, Guid badId) = await client
-                .RegisterPushDeviceAsync(PushDeviceProvider.Wns, PushDevicePlatform.Android, "x", "com.nx.chat", "vi-VN")
+                .RegisterPushDeviceAsync(PushProvider.Wns, PushPlatform.Android, "x", "com.nx.chat", "vi-VN")
                 .ConfigureAwait(true);
             Assert.Equal(OpStatus.Invalid, bad);
             Assert.Equal(Guid.Empty, badId);
@@ -170,7 +170,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
 
             // Re-registering the same token revives the row, then sign-out of the session invalidates it.
             (_, Guid again) = await client
-                .RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-1", "com.nx.chat", "vi-VN")
+                .RegisterPushDeviceAsync(PushProvider.Fcm, PushPlatform.Android, "fcm-token-1", "com.nx.chat", "vi-VN")
                 .ConfigureAwait(true);
             Assert.Equal(deviceId, again);
             Assert.True(_devices.IsActive(Assert.Single(_devices.Rows).Id));
@@ -204,7 +204,7 @@ public sealed class PushDeviceWebSocketIntegrationTests : IAsyncLifetime
             Assert.True((await session.ConnectAndNegotiateAsync().ConfigureAwait(true)).IsOk);
 
             _ = await Assert.ThrowsAnyAsync<Exception>(
-                () => session.PushDevices.RegisterPushDeviceAsync(PushDeviceProvider.Fcm, PushDevicePlatform.Android, "fcm-token-x", "com.nx.chat", "vi-VN")).ConfigureAwait(true);
+                () => session.PushDevices.RegisterPushDeviceAsync(PushProvider.Fcm, PushPlatform.Android, "fcm-token-x", "com.nx.chat", "vi-VN")).ConfigureAwait(true);
 
             Assert.Empty(_devices.Rows);
         }

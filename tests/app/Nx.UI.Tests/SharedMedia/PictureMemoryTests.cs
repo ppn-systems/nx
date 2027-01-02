@@ -14,7 +14,6 @@ using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -59,7 +58,7 @@ public sealed class PictureMemoryTests
         Assert.Equal(2000, scene.HeldBytesOf([.. b]));
 
         // Offline as well: the device has them.
-        _ = ((ISessionConnectionWorkspaceSession)scene.Session).ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
+        _ = scene.Session.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
         await ShowAsync(scene, s_c, c).ConfigureAwait(true);
         await scene.ArrivedAsync(() => scene.HeldBytesOf([.. a]) == 0).ConfigureAwait(true);
 

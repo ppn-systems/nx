@@ -278,7 +278,7 @@ public sealed class UnansweredContactsTests
     private WorkspaceViewModel Workspace()
     {
         ContactSessionService contacts = new(_socket, _store);
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(new ServerAccountDescriptor
         {
             ScopeKey = "0123456789abcdef",

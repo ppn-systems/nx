@@ -240,7 +240,7 @@ public sealed class CustomerListHeadHeadlessTests
             stage.Press(stage.Button("AddCustomerFriendButton"));
             stage.Dialog.PhoneInput = "0901234567";
 
-            ((ICustomerAccessWorkspaceSession)stage.Server.Session).CustomerAccessChanged += Raise.Event<Action<bool>>(true);
+            stage.Server.Session.CustomerAccessChanged += Raise.Event<Action<bool>>(true);
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(stage.Dialog.IsOpen);

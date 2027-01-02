@@ -200,7 +200,7 @@ public sealed class EndedSessionNoticeTests
     public async Task AnAccountThatEndsAgainBeforeItWasShown_IsNamedOnce()
     {
         DesktopAccount again = Account("scope-alpha", "Alpha", 1);
-        _ = ((ISessionConnectionWorkspaceSession)again.Session).ConnectionState.Returns(WorkspaceConnectionState.SignedOut);
+        _ = again.Session.ConnectionState.Returns(WorkspaceConnectionState.SignedOut);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
@@ -689,7 +689,7 @@ public sealed class EndedSessionNoticeTests
     public async Task TheOtherAccountEndingWhileTheUserSignsOut_IsSaidOnTheSignInScreen()
     {
         TaskCompletionSource signingOut = new();
-        _ = ((ISessionConnectionWorkspaceSession)_alpha.Session).SignOutAsync(Arg.Any<CancellationToken>()).Returns(signingOut.Task);
+        _ = _alpha.Session.SignOutAsync(Arg.Any<CancellationToken>()).Returns(signingOut.Task);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
         {
@@ -802,7 +802,7 @@ public sealed class EndedSessionNoticeTests
     }
 
     private static void End(IWorkspaceSession session)
-        => ((ISessionConnectionWorkspaceSession)session).SessionEnded += Raise.Event<Action>();
+        => session.SessionEnded += Raise.Event<Action>();
 
     private static void AssertNotice(AppShellViewModel shell, string organizations)
     {

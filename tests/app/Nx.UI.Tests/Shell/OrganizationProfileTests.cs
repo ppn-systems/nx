@@ -118,7 +118,7 @@ public sealed class OrganizationProfileTests
         FakeFilePickerService picker = new();
         picker.NextImages.Add(Image(s_first));
         FakeWorkspaceSession inner = new(_time);
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(inner.Account);
         _ = session.UploadOrganizationLogoAsync(Arg.Any<PickedMediaFile>(), Arg.Any<CancellationToken>()).Returns((refusal, Guid.Empty));
         WorkspaceViewModel workspace = new(session, new FakeSynchronousUIDispatcher(), loc, picker, _time);

@@ -199,7 +199,7 @@ public sealed class ReactionJobStoreIntegrationTests : IAsyncLifetime
         IReadOnlyList<OutboundJobRecord> claimed = await _stores.OutboundJobs.ClaimOutboundJobsAsync(s.Organization, s.AccountId, 10).ConfigureAwait(true);
         _ = Assert.Single(claimed, j => j.Id == reaction.JobId);
 
-        await _stores.OutboundJobs.FailOutboundJobAsync(s.Organization, reaction.JobId, "zalo_api_error", null).ConfigureAwait(true);
+        await _stores.OutboundJobs.FailOutboundJobAsync(s.Organization, reaction.JobId, OutboundFailureCodes.ProviderApiError, null).ConfigureAwait(true);
 
         Assert.Equal(4, await this.ScalarAsync<short>($"SELECT state FROM omni_outbound_job WHERE id = '{reaction.JobId}';").ConfigureAwait(true));
 

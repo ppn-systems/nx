@@ -8,8 +8,8 @@ using Nx.UI.Core.Workspace.Abstractions;
 namespace Nx.UI.Core.Storage.Abstractions;
 
 /// <summary>
-/// Optional capability of an <see cref="IWorkspaceSession"/> whose stored data opens only with a value the server gives a
-/// member who is signed in. Probed with <c>is</c>; sessions without it are always open.
+/// The part of an <see cref="IWorkspaceSession"/> about its stored data, which opens only with a value the server gives a
+/// member who is signed in.
 /// </summary>
 public interface ILocalDataWorkspaceSession
 {

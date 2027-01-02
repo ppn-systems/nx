@@ -50,7 +50,7 @@ public sealed class ZaloOutboundDeliveryTests : ZaloOutboundFixture
         await _sender.ProcessAccountAsync(_organization, _account, default).ConfigureAwait(true);
 
         DateTimeOffset? expected = seconds is null ? null : _time.GetUtcNow().AddSeconds(seconds.Value);
-        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, "zalo_api_error", expected, Arg.Any<CancellationToken>());
+        _ = _jobs.Received(1).FailOutboundJobAsync(_organization, job.Id, OutboundFailureCodes.ProviderApiError, expected, Arg.Any<CancellationToken>());
     }
 
     [Fact]

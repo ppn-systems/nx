@@ -57,7 +57,7 @@ public sealed class ReplacedHeldSessionGateTests
         ConnectedSessionProbe newer = this.Probe(NewScope, _newClient, connected);
 
         // A sign-out waiting for the network: the replaced session and its client are still there.
-        _ = ((ISessionConnectionWorkspaceSession)older.Session).SignOutAsync(Arg.Any<CancellationToken>())
+        _ = older.Session.SignOutAsync(Arg.Any<CancellationToken>())
             .Returns(new TaskCompletionSource().Task);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))

@@ -13,6 +13,7 @@ using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.ViewModels.Workspace.Rooms.RoomSettings;
 using Xunit;
@@ -30,7 +31,7 @@ public sealed class MuteConversationDialogViewModelTests
 
     private sealed class Harness
     {
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public FakeTimeProvider Time { get; } = new(s_now);
 

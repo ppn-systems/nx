@@ -328,7 +328,7 @@ public sealed class RoomListMembershipTests
 
     private static IWorkspaceSession CreateSession()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.Account.Returns(TestAccounts.Descriptor(Guid.Parse("01930000-0000-7000-8000-000000000002")));
         IReadOnlyList<ConversationRoomItem> rooms = [First(), Second()];
         _ = session.LoadCachedRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([]));

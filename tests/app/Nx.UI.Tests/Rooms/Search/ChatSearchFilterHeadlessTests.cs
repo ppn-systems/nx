@@ -108,7 +108,7 @@ public sealed class ChatSearchFilterHeadlessTests
                     Attachment = ChatAttachmentPreview.Create(Guid.CreateVersion7(), "so-do.png", "image/png", 3),
                     CreatedAtUtc = now.AddMinutes(-1),
                 };
-                IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+                IWorkspaceSession session = TestSessions.Substitute();
                 _ = session.Account.Returns(new ServerAccountDescriptor
                 {
                     ScopeKey = "0123456789abcdef",

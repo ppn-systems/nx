@@ -409,7 +409,7 @@ public sealed class DialogConversationTests
             await vm.SelectRoomAsync(s_groupA).ConfigureAwait(true);
             Task selecting = vm.SelectRoomAsync(s_groupB);
 
-            IMemberNameWorkspaceSession names = (IMemberNameWorkspaceSession)session;
+            IMemberNameWorkspaceSession names = session;
             _ = names.WithMemberName(Arg.Any<ConversationMemberItem>())
                 .Returns(static call => call.Arg<ConversationMemberItem>() with { DisplayName = "Đã xoá" });
             names.MemberNamesChanged += Raise.Event<Action>();

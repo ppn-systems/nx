@@ -8,7 +8,6 @@ using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.ViewModels.Workspace.Timeline.FriendInvites;
 
 namespace Nx.UI.ViewModels.Workspace.Timeline;
@@ -21,21 +20,15 @@ public sealed partial class MessageTimelineViewModel
 
     private void WatchFriendInvites()
     {
-        if (_session is IChannelFriendInviteWorkspaceSession invites)
-        {
-            invites.ChannelFriendInviteChanged += this.OnFriendInviteChanged;
-            // The account list says whether answering is on.
-            _session.ChannelAccountNoticesChanged += this.OnAccountsListed;
-        }
+        _session.ChannelFriendInviteChanged += this.OnFriendInviteChanged;
+        // The account list says whether answering is on.
+        _session.ChannelAccountNoticesChanged += this.OnAccountsListed;
     }
 
     private void UnwatchFriendInvites()
     {
-        if (_session is IChannelFriendInviteWorkspaceSession invites)
-        {
-            invites.ChannelFriendInviteChanged -= this.OnFriendInviteChanged;
-            _session.ChannelAccountNoticesChanged -= this.OnAccountsListed;
-        }
+        _session.ChannelFriendInviteChanged -= this.OnFriendInviteChanged;
+        _session.ChannelAccountNoticesChanged -= this.OnAccountsListed;
     }
 
     private void OnAccountsListed(IReadOnlyList<ChannelAccountNoticeItem> notices)
@@ -74,11 +67,6 @@ public sealed partial class MessageTimelineViewModel
     // Sent once. Nothing sends it again: the card says what came of it and the agent decides.
     private async Task AnswerFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteItem held, ChannelFriendInviteAnswer answer)
     {
-        if (_session is not IChannelFriendInviteWorkspaceSession invites)
-        {
-            return;
-        }
-
         if (!_friendInviteActs.TryGetValue(messageId, out FriendInviteActState? state))
         {
             state = new FriendInviteActState();
@@ -94,7 +82,7 @@ public sealed partial class MessageTimelineViewModel
         ChannelFriendInviteReply reply = new(OpStatus.Fault, ChannelFriendRequestRefusal.None, null);
         try
         {
-            reply = await invites.AnswerChannelFriendInviteAsync(roomId, messageId, answer).ConfigureAwait(true);
+            reply = await _session.AnswerChannelFriendInviteAsync(roomId, messageId, answer).ConfigureAwait(true);
         }
         finally
         {

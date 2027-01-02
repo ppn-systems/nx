@@ -21,6 +21,7 @@ using Nx.UI.Core.Platform;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Scenes;
 using Nx.UI.Tests.Fixtures.Threading;
 using Nx.UI.ViewModels.Workspace;
@@ -68,8 +69,8 @@ public sealed class PollCardLookHeadlessTests
 
     private static IWorkspaceSession Session()
     {
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession, ISessionConnectionWorkspaceSession>();
-        _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Connected);
+        IWorkspaceSession session = TestSessions.Substitute();
+        _ = session.ConnectionState.Returns(WorkspaceConnectionState.Connected);
         _ = session.VotePollAsync(default, default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.ClosePollAsync(default, default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         _ = session.RefreshPollsAsync(default, default!, default).ReturnsForAnyArgs(Task.CompletedTask);
@@ -257,8 +258,8 @@ public sealed class PollCardLookHeadlessTests
         {
             if (why == "offline")
             {
-                _ = ((ISessionConnectionWorkspaceSession)session).ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
-                ((ISessionConnectionWorkspaceSession)session).ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
+                _ = session.ConnectionState.Returns(WorkspaceConnectionState.Reconnecting);
+                session.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
             }
 
             Assert.False(Card(vm).CanOpenVoters);

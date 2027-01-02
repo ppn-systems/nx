@@ -1,4 +1,4 @@
-/* Setting things up: roles and permissions, tags, quick replies and the organization's settings. */
+/* Setting things up: roles and permissions and the organization's settings. */
 
 .settings-logo { width: 96px; height: 96px; object-fit: contain; }
 
@@ -35,17 +35,6 @@ table.compare .compare__group th { position: static; max-width: none; background
 .audit-values dt { color: var(--text-secondary); }
 .audit-values dd { margin: 0; }
 
-/* Tags and quick replies (channels area). A swatch never stands alone: the colour's name is beside it. */
-.swatch { display: inline-block; flex: none; width: 14px; height: 14px; margin-right: var(--space-2); border-radius: 50%; vertical-align: -2px; border: 1px solid var(--control-border); }
-.swatch--red { background: #e53935; }
-.swatch--purple { background: #8e24aa; }
-.swatch--teal { background: #00bfa5; }
-.swatch--blue { background: #1e88e5; }
-.swatch--orange { background: #fb8c00; }
-.swatch--green { background: #43a047; }
-.swatch--pink { background: #d81b60; }
-.swatch--indigo { background: #3949ab; }
-
 @media (min-width: 900px) {
     table.compare tbody th { min-width: 260px; }
 }
@@ -53,13 +42,8 @@ table.compare .compare__group th { position: static; max-width: none; background
 @media (max-width: 899.98px) {
     .shell--tabbed .save-bar { bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + var(--space-2)); }
     html:has(.shell--tabbed .save-bar) { scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 12rem); }
-    /* The reply text stands first in its card, so it keeps clear of the card's "…" button. */
-    table.grid td.quick-text { padding-right: 52px; }
     /* A few columns of numbers share the width of a phone. */
     table.compare.compare--fit th, table.compare.compare--fit td { min-width: 0; padding-inline: var(--space-1); }
     .compare--fit .btn { min-width: 44px; padding-inline: 0; text-align: inherit; }
 }
 
-@media (forced-colors: active) {
-    .swatch { forced-color-adjust: none; }
-}

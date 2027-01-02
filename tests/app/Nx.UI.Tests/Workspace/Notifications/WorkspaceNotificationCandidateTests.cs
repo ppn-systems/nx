@@ -101,7 +101,7 @@ internal sealed class NotifyLevelWorkspaceHarness
 
     internal static IWorkspaceSession CreateSession(IReadOnlyList<ConversationRoomItem> rooms, IWorkspaceSession? substitute = null)
     {
-        IWorkspaceSession session = substitute ?? Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = substitute ?? TestSessions.Substitute();
         if (session is ISessionConnectionWorkspaceSession connection)
         {
             _ = connection.ConnectionState.Returns(WorkspaceConnectionState.Connected);

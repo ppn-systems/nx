@@ -11,6 +11,7 @@ using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.SignIn;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.Fakes;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Omnichannel;
@@ -22,7 +23,7 @@ namespace Nx.UI.Tests.Profile;
 [SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "NSubstitute doubles hold no unmanaged resources.")]
 internal sealed class ProfileServer
 {
-    private readonly IWorkspaceSession _session = Substitute.For<IWorkspaceSession>();
+    private readonly IWorkspaceSession _session = TestSessions.Substitute();
     private readonly ServerAccountDescriptor _account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
 
     public ProfileServer((byte Day, byte Month, short Year) birthday = default)

@@ -11,7 +11,6 @@ using NSubstitute;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.Tests.Fixtures;
 using Nx.UI.Tests.Fixtures.FakeWorkspace;
 using Nx.UI.Tests.Fixtures.Threading;
@@ -214,7 +213,7 @@ public sealed class AttachSessionRaceTests
             Assert.False(shell.ChooseServer.HasError);
             Assert.Equal(1, broken.Disposals);
             Assert.Equal(0, broken.Subscriptions);
-            _ = ((ISessionConnectionWorkspaceSession)broken.Session).DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
+            _ = broken.Session.DidNotReceive().SignOutAsync(Arg.Any<CancellationToken>());
         }
     }
 

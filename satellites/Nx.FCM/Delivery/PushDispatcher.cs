@@ -7,6 +7,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Chat.Messages;
 using Nx.Domain.Push;
 using Nx.FCM.Internal;

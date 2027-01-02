@@ -48,7 +48,7 @@ public sealed class OutboundFailureReasonsTests
     [InlineData("reaction_not_supported", DeliveryFailureReason.Other)]
     [InlineData("text_too_long", DeliveryFailureReason.Other)]
     [InlineData("transport_error", DeliveryFailureReason.Other)]
-    [InlineData("zalo_api_error", DeliveryFailureReason.Other)]
+    [InlineData(OutboundFailureCodes.ProviderApiError, DeliveryFailureReason.Other)]
     [InlineData("a_code_from_an_older_row", DeliveryFailureReason.Other)]
     [InlineData("", DeliveryFailureReason.Other)]
     public void Of_GivesTheReason(string code, DeliveryFailureReason expected)

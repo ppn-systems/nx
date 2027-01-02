@@ -15,7 +15,6 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Omnichannel;
-using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
@@ -568,13 +567,12 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
         return new TimelineProjectionContext
         {
             NowUtc = _time.GetUtcNow(),
-            IsOnline = _session is not ISessionConnectionWorkspaceSession connection
-                || connection.ConnectionState == WorkspaceConnectionState.Connected,
+            IsOnline = _session.ConnectionState == WorkspaceConnectionState.Connected,
             IsComposingNote = _isComposingNote,
             IsOrganizationAdmin = _session.Account.IsOrganizationAdmin,
             CanReadChannelPolls = _session.CanReadChannelPolls,
             CanActOnChannelPolls = _session.CanActOnChannelPolls,
-            CanAnswerFriendInvites = (_session as IChannelFriendInviteWorkspaceSession)?.CanAnswerChannelFriendInvites,
+            CanAnswerFriendInvites = _session.CanAnswerChannelFriendInvites,
             FriendInviteAct = this.FindFriendInviteAct,
             AnswerFriendInvite = this.AnswerFriendInvite,
             ChannelPollMemberName = _session.ChannelPollMemberName,

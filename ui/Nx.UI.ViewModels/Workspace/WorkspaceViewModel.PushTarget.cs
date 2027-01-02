@@ -4,6 +4,7 @@
 using System;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
+using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Workspace;
 
@@ -90,11 +91,7 @@ public sealed partial class WorkspaceViewModel
         await _sections.SwitchAsync(WorkspaceSection.Crm).ConfigureAwait(true);
         if (name is null)
         {
-            if (_session.CustomerCareClient is not { } client)
-            {
-                return;
-            }
-
+            ICustomerCareClient client = _session.CustomerCareClient;
             (OpStatus status, string found) = await SessionCallGuard
                 .RunAsync(() => client.LoadCustomerNameAsync(contactId), (OpStatus.Unavailable, string.Empty))
                 .ConfigureAwait(true);

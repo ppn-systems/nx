@@ -11,6 +11,7 @@ using Nx.Application.Tests.Chat.Messages.Sending;
 using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Identity.Audit;
+using Nx.Contracts.Identity.Push;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Sessions;

@@ -591,7 +591,7 @@ public sealed class InboxFilterViewModelTests
 
             // The list's own reload never answers: only the reconnect can ask.
             _ = scene.Session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(new TaskCompletionSource<IReadOnlyList<ConversationRoomItem>>().Task);
-            ISessionConnectionWorkspaceSession connection = (ISessionConnectionWorkspaceSession)scene.Session;
+            ISessionConnectionWorkspaceSession connection = scene.Session;
             connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Reconnecting);
             connection.ConnectionStateChanged += Raise.Event<Action<WorkspaceConnectionState>>(WorkspaceConnectionState.Connected);
 
@@ -1021,7 +1021,7 @@ public sealed class InboxFilterViewModelTests
         {
             _inbox.Answer = static (_, _) => FakeInboxClient.Page(Room(7));
             Assignee(scene, 1);
-            ICustomerAccessWorkspaceSession access = (ICustomerAccessWorkspaceSession)scene.Session;
+            ICustomerAccessWorkspaceSession access = scene.Session;
             _ = access.IsCustomerAccessWithheld.Returns(true);
 
             access.CustomerAccessChanged += Raise.Event<Action<bool>>(true);

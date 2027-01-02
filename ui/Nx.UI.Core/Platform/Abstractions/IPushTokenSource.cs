@@ -15,10 +15,10 @@ namespace Nx.UI.Core.Platform.Abstractions;
 public interface IPushTokenSource
 {
     /// <summary>Delivery provider the token belongs to.</summary>
-    PushDeviceProvider Provider { get; }
+    PushProvider Provider { get; }
 
     /// <summary>Client platform of this device.</summary>
-    PushDevicePlatform Platform { get; }
+    PushPlatform Platform { get; }
 
     /// <summary>Gets the current token, or <see langword="null"/> when none is available (unsupported, denied, or offline).</summary>
     ValueTask<string?> GetTokenAsync(CancellationToken ct = default);
@@ -38,10 +38,10 @@ public interface IPushTokenSource
 public sealed class NullPushTokenSource : IPushTokenSource
 {
     /// <inheritdoc />
-    public PushDeviceProvider Provider => PushDeviceProvider.Fcm;
+    public PushProvider Provider => PushProvider.Fcm;
 
     /// <inheritdoc />
-    public PushDevicePlatform Platform => PushDevicePlatform.Windows;
+    public PushPlatform Platform => PushPlatform.Windows;
 
     /// <inheritdoc />
     public event EventHandler<string>? TokenChanged

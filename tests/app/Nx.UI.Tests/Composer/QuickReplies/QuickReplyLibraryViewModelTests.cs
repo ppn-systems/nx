@@ -11,6 +11,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Workspace.Abstractions;
+using Nx.UI.Tests.Fixtures;
 using Nx.UI.ViewModels.Workspace.Composer.Panels;
 using Xunit;
 
@@ -27,7 +28,7 @@ public sealed class QuickReplyLibraryViewModelTests
 
     private sealed class Harness
     {
-        public IWorkspaceSession Session { get; } = Substitute.For<IWorkspaceSession>();
+        public IWorkspaceSession Session { get; } = TestSessions.Substitute();
 
         public List<QuickReplyTemplate> Cache { get; } = [];
 

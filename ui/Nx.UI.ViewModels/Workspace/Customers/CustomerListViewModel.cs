@@ -39,7 +39,7 @@ namespace Nx.UI.ViewModels.Workspace.Customers;
 public sealed partial class CustomerListViewModel : ObservableObject, IDisposable
 {
     private readonly IWorkspaceSession _session;
-    private readonly ICustomerCareClient? _client;
+    private readonly ICustomerCareClient _client;
     private readonly IUIDispatcher _dispatcher;
     private readonly LocalizationService _loc;
     private readonly TimeProvider _time;
@@ -201,7 +201,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     public ObservableRangeList<CustomerStageOptionViewModel> Steps { get; } = [];
 
     /// <summary>True when the member may read customer conversations, so that the section is there.</summary>
-    public bool IsAvailable => _client is not null && _permissions().CanRead;
+    public bool IsAvailable => _permissions().CanRead;
 
     /// <summary>True while the section is on screen.</summary>
     public bool IsShown => this.IsAvailable && _navigation.IsCrmSection;
@@ -788,7 +788,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         CustomerDeal moved = deal with { StageId = stageId };
         CustomerDealWriteOutcome? answer = await _writes
-            .TryDealAsync(row.ContactId, () => _client!.MoveDealAsync(deal.DealId, deal.Version, stageId), () =>
+            .TryDealAsync(row.ContactId, () => _client.MoveDealAsync(deal.DealId, deal.Version, stageId), () =>
             {
                 this.DismissNotice();
                 _buckets.StartMove(row, moved);
@@ -890,14 +890,14 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
                 card.ContactId,
                 async () =>
                 {
-                    CustomerDealWriteOutcome reopened = await _client!.ReopenDealAsync(closed.DealId, closed.Version).ConfigureAwait(true);
+                    CustomerDealWriteOutcome reopened = await _client.ReopenDealAsync(closed.DealId, closed.Version).ConfigureAwait(true);
                     if (!_disposed && reopened is { Status: OpStatus.Ok, Deal: { } open } && _stages.PipelineOf(open.StageId) == pipeline
                         && reopen.StageId != Guid.Empty && reopen.StageId != open.StageId)
                     {
                         this.OnOwnDeal(open);
                         moved = await SessionCallGuard
                             .RunAsync(
-                                () => _client!.MoveDealAsync(open.DealId, open.Version, reopen.StageId),
+                                () => _client.MoveDealAsync(open.DealId, open.Version, reopen.StageId),
                                 new CustomerDealWriteOutcome(OpStatus.Unavailable, null))
                             .ConfigureAwait(true);
                     }
@@ -989,7 +989,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
 
         long since = _buckets.Sequence;
         CustomerTaskWriteOutcome? answer = await _writes
-            .TryTaskAsync(row.ContactId, () => _client!.FinishTaskAsync(task), this.DismissNotice)
+            .TryTaskAsync(row.ContactId, () => _client.FinishTaskAsync(task), this.DismissNotice)
             .ConfigureAwait(true);
         if (answer is null)
         {
@@ -1035,8 +1035,8 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
             .TryTaskAsync(
                 held.ContactId,
                 () => held.Task.ConversationId == Guid.Empty
-                    ? _client!.SetContactTaskAsync(held.ContactId, draft)
-                    : _client!.SetTaskAsync(held.Task.ConversationId, draft),
+                    ? _client.SetContactTaskAsync(held.ContactId, draft)
+                    : _client.SetTaskAsync(held.Task.ConversationId, draft),
                 this.DismissNotice)
             .ConfigureAwait(true);
         if (answer is null)
@@ -1087,7 +1087,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         int generation = _generation;
         long since = _buckets.Sequence;
         CustomerTasks tasks = await SessionCallGuard
-            .RunAsync(() => _client!.LoadTasksAsync(contactId), new CustomerTasks(OpStatus.Unavailable, null, []))
+            .RunAsync(() => _client.LoadTasksAsync(contactId), new CustomerTasks(OpStatus.Unavailable, null, []))
             .ConfigureAwait(true);
         if (generation == _generation && tasks.Status == OpStatus.Ok && !_buckets.IsTaskNewerThan(contactId, since))
         {
@@ -1226,7 +1226,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         _open = true;
         _reader.UnhearAll();
-        _subscriptions.Add(_client!.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
+        _subscriptions.Add(_client.SubscribeDealChanged(deal => _dispatcher.Post(() => this.OnDealPush(deal))));
         _subscriptions.Add(_client.SubscribeTaskChanged((contact, task) => _dispatcher.Post(() => this.OnTaskPush(contact, task))));
         _session.OmnichannelConversationChanged += this.OnConversationPushedOffThread;
         _stages.EnsureLoaded();
@@ -1341,7 +1341,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
     {
         CustomerListRequest request = this.Request(stageId);
         return SessionCallGuard.RunAsync(
-            () => _client!.LoadCustomersAsync(request, after),
+            () => _client.LoadCustomersAsync(request, after),
             new CustomerListPage(OpStatus.Unavailable, [], null));
     }
 

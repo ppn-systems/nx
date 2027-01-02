@@ -247,7 +247,7 @@ public sealed class RefusedActionTests
     public async Task BoardItemStoredAfterARoomSwitch_LeavesNoDraftBehind()
     {
         TaskCompletionSource<OpStatus> answer = new();
-        IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+        IWorkspaceSession session = TestSessions.Substitute();
         _ = session.UpsertRoomBoardItemAsync(default, default, default, default!, default!, default, default).ReturnsForAnyArgs(
             async _ => (await answer.Task.ConfigureAwait(true), (RoomBoardEntryItem?)new RoomBoardEntryItem { ItemId = s_item, RoomId = s_roomId, AuthorId = s_self, Title = "Draft", Content = string.Empty, AuthorName = "Me" }));
         FakeActiveRoomContext context = new() { ActiveRoomId = s_roomId, ActiveRoom = Room() };
@@ -400,7 +400,7 @@ public sealed class RefusedActionTests
 
         public static async Task<Scene> BuildAsync(Act act, Task<OpStatus> answer, LocalizationService loc)
         {
-            IWorkspaceSession session = Substitute.For<IWorkspaceSession>();
+            IWorkspaceSession session = TestSessions.Substitute();
             ServerAccountDescriptor account = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions).Account;
             _ = session.Account.Returns(account);
             FakeActiveRoomContext context = new() { ActiveRoomId = s_roomId, ActiveRoom = Room() };
