@@ -2,6 +2,7 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -113,16 +114,9 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             AutoAssignFirstReplier = settings.AutoAssignFirstReplier,
             MaxUnrepliedPerAgent = settings.MaxUnrepliedPerAgent,
             KeepReturningCustomerAgent = settings.KeepReturningCustomerAgent,
+            Agents = [.. settings.Agents.Select(static a => new RoutingAgentWire { MemberId = a.MemberId, Weight = a.Weight, SortOrder = a.SortOrder })],
         };
 
-        RoutingAgentWire[] agents = new RoutingAgentWire[settings.Agents.Count];
-        for (int i = 0; i < agents.Length; i++)
-        {
-            RoutingAgentSnapshot a = settings.Agents[i];
-            agents[i] = new RoutingAgentWire { MemberId = a.MemberId, Weight = a.Weight, SortOrder = a.SortOrder };
-        }
-
-        wire.Agents = agents;
         req.Settings = wire;
         req.ApplyNewWeightsNow = applyNewWeightsNow;
     }
@@ -134,16 +128,9 @@ internal sealed class RoutingSocketClient : IRoutingSocketClient
             return new RoutingSettingsSnapshot();
         }
 
-        RoutingAgentSnapshot[] agents = [];
-        if (wire.Agents is { Length: > 0 })
-        {
-            agents = new RoutingAgentSnapshot[wire.Agents.Length];
-            for (int i = 0; i < agents.Length; i++)
-            {
-                RoutingAgentWire a = wire.Agents[i];
-                agents[i] = new RoutingAgentSnapshot(a.MemberId, a.Weight, a.SortOrder);
-            }
-        }
+        RoutingAgentSnapshot[] agents = wire.Agents is null
+            ? []
+            : [.. wire.Agents.Select(static a => new RoutingAgentSnapshot(a.MemberId, a.Weight, a.SortOrder))];
 
         return new RoutingSettingsSnapshot
         {
