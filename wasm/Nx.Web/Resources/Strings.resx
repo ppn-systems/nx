@@ -1992,8 +1992,6 @@
   <data name="Announcements_End_Week" xml:space="preserve"><value>1 tuần</value></data>
   <data name="Announcements_End_Own" xml:space="preserve"><value>Chọn ngày</value></data>
   <data name="Announcements_Ends" xml:space="preserve"><value>Sẽ kết thúc lúc {0}.</value></data>
-  <data name="Staff_Tab_Contracts" xml:space="preserve"><value>Hợp đồng</value></data>
-  <data name="Staff_Tab_Pay" xml:space="preserve"><value>Lương và bảo hiểm</value></data>
   <data name="Staff_Tab_History" xml:space="preserve"><value>Quá trình</value></data>
   <data name="Staff_Papers" xml:space="preserve"><value>Giấy tờ</value></data>
   <data name="Staff_PaperKind" xml:space="preserve"><value>Loại giấy tờ</value></data>
@@ -2033,7 +2031,6 @@
   <data name="Staff_ContractExpiry" xml:space="preserve"><value>Ngày hết hạn</value></data>
   <data name="Staff_Contracts_Empty" xml:space="preserve"><value>Chưa có hợp đồng nào.</value></data>
   <data name="Staff_PayRows" xml:space="preserve"><value>Các mức lương</value></data>
-  <data name="Staff_PayRow" xml:space="preserve"><value>Mức lương</value></data>
   <data name="Staff_Pay_Add" xml:space="preserve"><value>Thêm mức lương</value></data>
   <data name="Staff_EffectiveDate" xml:space="preserve"><value>Áp dụng từ</value></data>
   <data name="Staff_Salary" xml:space="preserve"><value>Lương</value></data>
@@ -2060,7 +2057,6 @@
   <data name="Staff_EventText" xml:space="preserve"><value>Nội dung</value></data>
   <data name="Staff_Events_Empty" xml:space="preserve"><value>Chưa có mục nào.</value></data>
   <data name="Staff_Years" xml:space="preserve"><value>Ngày nghỉ và giờ làm thêm</value></data>
-  <data name="Staff_YearRow" xml:space="preserve"><value>Số liệu của một năm</value></data>
   <data name="Staff_Year_Add" xml:space="preserve"><value>Thêm năm</value></data>
   <data name="Staff_Year" xml:space="preserve"><value>Năm</value></data>
   <data name="Staff_DaysOff" xml:space="preserve"><value>Số ngày nghỉ</value></data>
@@ -2106,7 +2102,6 @@
   <data name="Staff_Error_RowRefused" xml:space="preserve"><value>Không lưu được: đã đủ số dòng, đang có lệnh tạm giữ pháp lý, hoặc thông tin vừa thay đổi.</value></data>
   <data name="Staff_Error_HoldDelete" xml:space="preserve"><value>Đang có lệnh tạm giữ pháp lý nên không xóa được.</value></data>
   <data name="Staff_Delete_Title" xml:space="preserve"><value>Xóa thông tin nhân viên</value></data>
-  <data name="Staff_Delete_Button" xml:space="preserve"><value>Xóa thông tin…</value></data>
   <data name="Staff_Delete_Question" xml:space="preserve"><value>Xóa thông tin của {0}, cùng mọi tệp giấy tờ? Không hoàn tác được.</value></data>
   <data name="Staff_Delete_StaysSignIn" xml:space="preserve"><value>Chỉ thông tin bị xóa; người này vẫn ở trong danh sách và vẫn đăng nhập được.</value></data>
   <data name="Staff_Delete_Stays" xml:space="preserve"><value>Chỉ thông tin bị xóa; người này vẫn ở trong danh sách.</value></data>

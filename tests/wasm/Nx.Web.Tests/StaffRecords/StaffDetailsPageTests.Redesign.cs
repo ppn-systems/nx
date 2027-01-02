@@ -57,7 +57,7 @@ public sealed partial class StaffDetailsPageTests
     {
         List<string> order = [];
         DomRenderer page = await this.OpenLeavingAsync(s_locker, OpStatus.Ok, order).ConfigureAwait(true);
-        Assert.NotNull((await page.ByIdAsync("staff-lock-account").ConfigureAwait(true)).Attribute("checked"));
+        Assert.False(await IsTickedAsync(page).ConfigureAwait(true));
 
         await this.SaveLeavingAsync(page).ConfigureAwait(true);
 
@@ -96,6 +96,55 @@ public sealed partial class StaffDetailsPageTests
         Assert.Equal(["date"], order);
         _ = this.Session.Members.DidNotReceiveWithAnyArgs().SetMemberDisabledAsync(default, default, default);
         Assert.True(await HasAsync(page, "staff-leaving-form").ConfigureAwait(true));
+    }
+
+    // The clock of the page says the date; "today" stands for it.
+    [Theory]
+    [InlineData("today", true)]
+    [InlineData("2020-01-31", true)]
+    [InlineData("2999-01-31", false)]
+    public async Task TheBox_IsTickedByItself_OnlyForADateThatHasCome(string date, bool ticked)
+    {
+        DomRenderer page = await this.OpenLeavingAsync(s_locker, OpStatus.Ok, []).ConfigureAwait(true);
+
+        await this.PickLeavingDateAsync(page, date).ConfigureAwait(true);
+
+        Assert.Equal(ticked, await IsTickedAsync(page).ConfigureAwait(true));
+    }
+
+    [Fact]
+    public async Task TheBox_FollowsTheDate_FromThePastToTheFutureAndBack()
+    {
+        List<string> order = [];
+        DomRenderer page = await this.OpenLeavingAsync(s_locker, OpStatus.Ok, order).ConfigureAwait(true);
+
+        foreach ((string date, bool ticked) in new[] { ("2020-01-31", true), ("2999-01-31", false), ("2020-01-31", true), ("2999-01-31", false) })
+        {
+            await this.PickLeavingDateAsync(page, date).ConfigureAwait(true);
+            Assert.Equal(ticked, await IsTickedAsync(page).ConfigureAwait(true));
+        }
+
+        await SubmitAsync(page, "staff-leaving-form").ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
+
+        Assert.Equal(["date"], order);
+    }
+
+    [Theory]
+    [InlineData(true, "2999-01-31", new[] { "date", "lock" })]
+    [InlineData(false, "2020-01-31", new[] { "date" })]
+    public async Task ATickSetByHand_StaysWhenTheDateChanges(bool hand, string date, string[] sent)
+    {
+        List<string> order = [];
+        DomRenderer page = await this.OpenLeavingAsync(s_locker, OpStatus.Ok, order).ConfigureAwait(true);
+        await page.RaiseAsync(await page.ByIdAsync("staff-lock-account").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = hand }).ConfigureAwait(true);
+
+        await this.PickLeavingDateAsync(page, date).ConfigureAwait(true);
+        Assert.Equal(hand, await IsTickedAsync(page).ConfigureAwait(true));
+
+        await SubmitAsync(page, "staff-leaving-form").ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(static () => Task.Delay(1)).ConfigureAwait(true);
+        Assert.Equal(sent, order);
     }
 
     [Fact]
@@ -203,6 +252,15 @@ public sealed partial class StaffDetailsPageTests
         });
         await page.ClickAsync(await page.ByIdAsync("staff-leaving-edit").ConfigureAwait(true)).ConfigureAwait(true);
         return page;
+    }
+
+    private static async Task<bool> IsTickedAsync(DomRenderer page)
+        => (await page.ByIdAsync("staff-lock-account").ConfigureAwait(true)).Has("checked");
+
+    private async Task PickLeavingDateAsync(DomRenderer page, string date)
+    {
+        string value = date == "today" ? StaffDates.ToInput(StaffDates.Today(this.Time)) : date;
+        await page.RaiseAsync(await page.ByIdAsync("sl-date").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = value }).ConfigureAwait(true);
     }
 
     private async Task SaveLeavingAsync(DomRenderer page)

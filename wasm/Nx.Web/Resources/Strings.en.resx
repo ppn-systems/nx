@@ -1992,8 +1992,6 @@
   <data name="Announcements_End_Week" xml:space="preserve"><value>1 week</value></data>
   <data name="Announcements_End_Own" xml:space="preserve"><value>Pick a date</value></data>
   <data name="Announcements_Ends" xml:space="preserve"><value>It will end at {0}.</value></data>
-  <data name="Staff_Tab_Contracts" xml:space="preserve"><value>Contracts</value></data>
-  <data name="Staff_Tab_Pay" xml:space="preserve"><value>Pay and insurance</value></data>
   <data name="Staff_Tab_History" xml:space="preserve"><value>History</value></data>
   <data name="Staff_Papers" xml:space="preserve"><value>Identity papers</value></data>
   <data name="Staff_PaperKind" xml:space="preserve"><value>Type of paper</value></data>
@@ -2033,7 +2031,6 @@
   <data name="Staff_ContractExpiry" xml:space="preserve"><value>Ends on</value></data>
   <data name="Staff_Contracts_Empty" xml:space="preserve"><value>No contract yet.</value></data>
   <data name="Staff_PayRows" xml:space="preserve"><value>Salaries over time</value></data>
-  <data name="Staff_PayRow" xml:space="preserve"><value>Salary entry</value></data>
   <data name="Staff_Pay_Add" xml:space="preserve"><value>Add salary entry</value></data>
   <data name="Staff_EffectiveDate" xml:space="preserve"><value>Applies from</value></data>
   <data name="Staff_Salary" xml:space="preserve"><value>Salary</value></data>
@@ -2060,7 +2057,6 @@
   <data name="Staff_EventText" xml:space="preserve"><value>What happened</value></data>
   <data name="Staff_Events_Empty" xml:space="preserve"><value>Nothing yet.</value></data>
   <data name="Staff_Years" xml:space="preserve"><value>Days off and overtime</value></data>
-  <data name="Staff_YearRow" xml:space="preserve"><value>Figures of a year</value></data>
   <data name="Staff_Year_Add" xml:space="preserve"><value>Add year</value></data>
   <data name="Staff_Year" xml:space="preserve"><value>Year</value></data>
   <data name="Staff_DaysOff" xml:space="preserve"><value>Days off</value></data>
@@ -2106,7 +2102,6 @@
   <data name="Staff_Error_RowRefused" xml:space="preserve"><value>Not saved: there is no room for more, a legal hold is in force, or the details have changed.</value></data>
   <data name="Staff_Error_HoldDelete" xml:space="preserve"><value>A legal hold is in force, so it cannot be deleted.</value></data>
   <data name="Staff_Delete_Title" xml:space="preserve"><value>Delete the details</value></data>
-  <data name="Staff_Delete_Button" xml:space="preserve"><value>Delete details…</value></data>
   <data name="Staff_Delete_Question" xml:space="preserve"><value>Delete the information about {0}, with all of their files? This cannot be undone.</value></data>
   <data name="Staff_Delete_StaysSignIn" xml:space="preserve"><value>Only the details are deleted; the person stays in the list and can still sign in.</value></data>
   <data name="Staff_Delete_Stays" xml:space="preserve"><value>Only the details are deleted; the person stays in the list.</value></data>

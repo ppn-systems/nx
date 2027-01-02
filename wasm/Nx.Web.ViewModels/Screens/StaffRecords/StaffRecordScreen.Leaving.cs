@@ -34,8 +34,18 @@ public sealed partial class StaffRecordScreen
     /// <summary>Gets or sets the accessor of the caller's own account, which is never locked from here.</summary>
     public Func<Guid>? SelfId { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether saving the leaving date locks the account too.</summary>
-    public bool LockChoice { get; set; } = true;
+    // The tick as the reader set it by hand; null while it follows the date.
+    private bool? _lockByHand;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether saving the leaving date locks the account too. Until the reader sets it,
+    /// it is ticked only for a date that has come: the lock works at once, and somebody with a later date still works.
+    /// </summary>
+    public bool LockChoice
+    {
+        get => _lockByHand ?? StaffMarks.HasLeft(this.Leaving?.Draft.Date ?? 0, StaffDates.Today(_time));
+        set => _lockByHand = value;
+    }
 
     /// <summary>Gets the localization key of why the account could not be locked after the date was saved, or null.</summary>
     public string? LockErrorKey { get; private set; }

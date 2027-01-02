@@ -73,7 +73,7 @@ public sealed partial class StaffRecordScreen
         {
             this.Open();
             this.Leaving = new StaffSectionForm<StaffLeaving>(record.Leaving, record.Version);
-            this.LockChoice = true;
+            _lockByHand = null;
             this.Changed?.Invoke();
         }
     }
