@@ -62,7 +62,7 @@ public sealed partial class NewDirectChatDialogViewModel : ObservableObject
         _sendFriendRequest = sendFriendRequest;
         _refreshContacts = refreshContacts;
         this.Notice = new ActionNotice(localization);
-        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.Refresh);
+        this.Search = new MemberSearch(session.MemberDirectory, localization, time ?? TimeProvider.System, this.Refresh);
     }
 
     /// <summary>Why the chat was not opened or a friend request was not sent, answered or cancelled.</summary>

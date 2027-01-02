@@ -76,7 +76,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
         _clearError = clearError;
         _reportFailure = reportFailure;
         _reportThrown = reportThrown;
-        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.OnSearchResults);
+        this.Search = new MemberSearch(session.MemberDirectory, localization, time ?? TimeProvider.System, this.OnSearchResults);
     }
 
     /// <summary>The colleague search behind the assignee picker.</summary>

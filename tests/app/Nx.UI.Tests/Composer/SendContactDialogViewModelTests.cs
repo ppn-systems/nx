@@ -41,7 +41,7 @@ public sealed class SendContactDialogViewModelTests
         {
             DirectoryStub.Answers(this.Session, directory);
             this.Vm = new SendContactDialogViewModel(
-                this.Session,
+                this.Session.MemberDirectory,
                 this.Loc,
                 () => this.ComposerVisible,
                 () => this.Log.Add("tools"),

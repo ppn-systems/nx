@@ -377,7 +377,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.Room.HistoryCleared += room => _refresher!.ApplyRoomHistoryCleared(room);
         this.Room.RoomLeft += this.RemoveActiveRoomFromListAsync;
         this.CreateGroupDialog = new CreateGroupDialogViewModel(_session, _loc, () => this.Account.MemberId, ct => _filePickerService.PickImageAsync(ct), created => _cache.InsertRoom(0, created), (created, ct) => _contactConversations!.OpenCreatedGroupAsync(created, ct), _ => _loader!.ReloadFromPushAsync(), _time);
-        this.BrowseGroupsDialog = new BrowseGroupsDialogViewModel(_session, _loc, _ => _loader!.ReloadFromPushAsync(), this.OpenBrowsedGroupAsync, _time);
+        this.BrowseGroupsDialog = new BrowseGroupsDialogViewModel(_session.RoomDirectory, _loc, _ => _loader!.ReloadFromPushAsync(), this.OpenBrowsedGroupAsync, _time);
         this.NewDirectChatDialog = new NewDirectChatDialogViewModel(_session, _loc, () => this.Account, (id, stillWanted) => _contactConversations!.StartDirectAsync(id, stillWanted), id => this.Contacts.GetRelationship(id), (id, greeting) => this.Room.Relationship.SendFriendRequestToPeerAsync(this.NewDirectChatDialog!.Notice, id, greeting, "directory"), () => this.Contacts.RefreshAsync(), _time);
         this.ForwardLateNotices();
         _closer = new RoomCloser(_cache, this.Navigation, this.Room, this.MessageTimeline, this.MessageComposer, this.ConversationList, this.RemovedRoomNotice, this.CustomerInfo);
@@ -404,7 +404,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
             this.StrangerMessages.LoadAsync);
         _omnichannel.RightsChanged += this.CustomerInfo.NotifyCardRights;
         _contactConversations = new ContactConversations(
-            _session,
+            _session.RoomDirectory,
             _cache,
             this.Navigation,
             this.Contacts,

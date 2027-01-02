@@ -6,8 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace.Conversations;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.Rooms.Details;
@@ -18,7 +18,7 @@ namespace Nx.UI.ViewModels.Workspace.Contacts;
 /// <summary>The conversations that the contacts lead to: direct chats, groups, and which direct chats are with strangers.</summary>
 internal sealed class ContactConversations
 {
-    private readonly IWorkspaceSession _session;
+    private readonly IRoomDirectoryWorkspaceSession _directory;
     private readonly RoomStateCache _cache;
     private readonly WorkspaceNavigationViewModel _navigation;
     private readonly ContactsViewModel _contacts;
@@ -29,7 +29,7 @@ internal sealed class ContactConversations
     private readonly Action _dialogDone;
 
     public ContactConversations(
-        IWorkspaceSession session,
+        IRoomDirectoryWorkspaceSession directory,
         RoomStateCache cache,
         WorkspaceNavigationViewModel navigation,
         ContactsViewModel contacts,
@@ -39,7 +39,7 @@ internal sealed class ContactConversations
         RoomActionsViewModel roomActions,
         Action dialogDone)
     {
-        _session = session;
+        _directory = directory;
         _cache = cache;
         _navigation = navigation;
         _contacts = contacts;
@@ -120,7 +120,7 @@ internal sealed class ContactConversations
 
     public async Task<bool> StartDirectAsync(Guid peerMemberId, Func<bool>? stillWanted = null)
     {
-        ConversationRoomItem? room = await _session.RoomDirectory.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
+        ConversationRoomItem? room = await _directory.OpenDirectConversationAsync(peerMemberId).ConfigureAwait(true);
         if (room is null)
         {
             return false;

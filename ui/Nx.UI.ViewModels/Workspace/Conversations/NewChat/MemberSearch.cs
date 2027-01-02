@@ -9,9 +9,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Contacts;
+using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Rooms;
-using Nx.UI.Core.Workspace.Abstractions;
 
 namespace Nx.UI.ViewModels.Workspace.Conversations.NewChat;
 
@@ -27,7 +27,7 @@ public sealed partial class MemberSearch : ObservableObject
     /// <summary>How long typing has to pause before a search is sent.</summary>
     public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
 
-    private readonly IWorkspaceSession _session;
+    private readonly IMemberDirectoryWorkspaceSession _directory;
     private readonly TimeProvider _time;
     private readonly Action _changed;
     private readonly List<ConversationMemberItem> _results = [];
@@ -38,13 +38,13 @@ public sealed partial class MemberSearch : ObservableObject
     private string _query = string.Empty;
     private bool _open;
 
-    internal MemberSearch(IWorkspaceSession session, LocalizationService localization, TimeProvider time, Action changed)
+    internal MemberSearch(IMemberDirectoryWorkspaceSession directory, LocalizationService localization, TimeProvider time, Action changed)
     {
-        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(directory);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(changed);
-        _session = session;
+        _directory = directory;
         _time = time;
         _changed = changed;
         this.L = localization;
@@ -150,8 +150,8 @@ public sealed partial class MemberSearch : ObservableObject
                 await Task.Delay(Debounce, _time, current.Token).ConfigureAwait(true);
             }
 
-            MemberSearchPage page = await _session
-                .MemberDirectory.SearchOrganizationMembersAsync(query, cursor, current.Token)
+            MemberSearchPage page = await _directory
+                .SearchOrganizationMembersAsync(query, cursor, current.Token)
                 .ConfigureAwait(true);
             if (!ReferenceEquals(_inFlight, current))
             {

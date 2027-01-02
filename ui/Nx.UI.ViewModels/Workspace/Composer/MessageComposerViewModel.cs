@@ -151,7 +151,7 @@ public sealed partial class MessageComposerViewModel : ObservableObject, IDispos
             roomId => _room.Board.ReloadAsync(roomId),
             () => this.BindDialogSend(tellRefusal: false));
         this.SendContactDialog = new SendContactDialogViewModel(
-            _session,
+            _session.MemberDirectory,
             _loc,
             () => this.IsComposerVisible && this.OffersContactCard,
             () => this.Panels.IsMobileToolsOpen = false,

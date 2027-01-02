@@ -189,7 +189,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _cache.IsOver,
             _cache.RemovedFileOf);
         this.PhotoViewer = _photoViewer.Viewer;
-        this.Intake = new TimelineRowIntake(_session, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.ShowRows, this.ShowStaleRows, this.KeepPlace,
+        this.Intake = new TimelineRowIntake(_session.Search, _cache, _room, _loc, _arrivals, this.ReadMarker, _photoViewer, _forwarder, this.TimelineEntries, this.ShowRows, this.ShowStaleRows, this.KeepPlace,
             entry => this.ScrollToEntryRequested?.Invoke(entry), this.RequestScrollToBottom, this.InvalidateList, onIncomingNotificationCandidate, this.DropEnded, this.WatchJump, this.LeaveEndForJump, onDueReminderCandidate, this.RemoveRecalledFromSearches);
         _operations = new MessageOperations(_session, _cache, _room, _loc, _time, actionBanner, clipboardTextWriter, _photoViewer, this.SharedMedia, this.Intake, this.RebuildTimeline,
             () => this.ListInvalidated?.Invoke(), this.RemoveFromSearches);

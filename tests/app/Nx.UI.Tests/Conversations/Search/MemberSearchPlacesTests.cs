@@ -136,7 +136,7 @@ public sealed class MemberSearchPlacesTests
                     break;
                 case PlaceKind.SendContact:
                     SendContactDialogViewModel contact = new(
-                        this.Session,
+                        this.Session.MemberDirectory,
                         loc,
                         static () => true,
                         static () => { },

@@ -117,7 +117,7 @@ public sealed partial class CustomerListViewModel : ObservableObject, IDisposabl
         _reader.BoundaryPassed += this.OnBoundaryPassed;
         _columnsWait = new LoadingPlaceholder(time, dispatcher.Post);
         _columnsWait.PropertyChanged += (_, _) => this.ShowState();
-        this.TaskForm = new CustomerTaskFormViewModel(session, localization, time, this.RescheduleToAsync, this.IsReplyClosedAt);
+        this.TaskForm = new CustomerTaskFormViewModel(session.MemberDirectory, localization, time, this.RescheduleToAsync, this.IsReplyClosedAt);
         this.Chips =
         [
             new(CustomerListFilter.All),

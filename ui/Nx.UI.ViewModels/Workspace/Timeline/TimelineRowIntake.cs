@@ -9,9 +9,9 @@ using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Messages.Abstractions;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.SharedMedia;
 using Nx.UI.ViewModels.Workspace.State;
@@ -26,7 +26,7 @@ namespace Nx.UI.ViewModels.Workspace.Timeline;
 /// loaded window.
 /// </summary>
 internal sealed class TimelineRowIntake(
-    IWorkspaceSession session,
+    IMessageSearchWorkspaceSession search,
     RoomStateCache cache,
     ActiveRoomViewModel activeRoom,
     LocalizationService loc,
@@ -68,7 +68,7 @@ internal sealed class TimelineRowIntake(
         Func<bool> stays = watchJump();
         using RoomLoad load = cache.BeginLoad(roomId);
         long before = roomSeq + WindowLookahead;
-        RoomHistoryPage page = await session.Search.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
+        RoomHistoryPage page = await search.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
         if (page.Status != OpStatus.Ok)
         {
             return (page.Status, page.Status == OpStatus.NotFound);
@@ -90,7 +90,7 @@ internal sealed class TimelineRowIntake(
     internal async Task<(OpStatus Status, bool Gone)> LoadAroundAsync(Guid roomId, Guid messageId, Func<bool> stays, Func<bool> show)
     {
         using RoomLoad load = cache.BeginLoad(roomId);
-        RoomHistoryPage page = await session.Search.LoadRoomHistoryAroundAsync(roomId, messageId, WindowSize).ConfigureAwait(true);
+        RoomHistoryPage page = await search.LoadRoomHistoryAroundAsync(roomId, messageId, WindowSize).ConfigureAwait(true);
         if (!stays())
         {
             return (OpStatus.Ok, false);

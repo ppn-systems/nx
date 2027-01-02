@@ -71,7 +71,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         _insertRoom = insertRoom;
         _openCreatedRoom = openCreatedRoom;
         _members = new MemberCandidates(localization, this.UpdateSelectedCount);
-        this.Search = new MemberSearch(session, localization, time ?? TimeProvider.System, this.ShowCandidates);
+        this.Search = new MemberSearch(session.MemberDirectory, localization, time ?? TimeProvider.System, this.ShowCandidates);
     }
 
     /// <summary>The colleague search behind the checklist.</summary>

@@ -45,7 +45,7 @@ public sealed class BrowseGroupsDialogViewModelTests
             this.Answers(string.Empty, Page(Row(s_news, "news"), Row(s_club, "club", joined: true)));
             _ = this.Session.RoomDirectory.JoinPublicChannelAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
             this.Vm = new BrowseGroupsDialogViewModel(
-                this.Session,
+                this.Session.RoomDirectory,
                 this.Loc,
                 _ =>
                 {
