@@ -76,7 +76,7 @@ public sealed class MemberNameTests
         ChatMessageSnapshot line = Snapshot(1, s_lan) with { Kind = MessageKind.System, Body = RoomSystemEventCodes.HistoryCleared };
         _ = h.Socket.Messages.SyncRoomAsync(s_room, Arg.Any<long>(), Arg.Any<int>(), Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(new SyncRoomOutcome(OpStatus.Ok, false, [line]));
-        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
 
         ChatMessageItem shown = Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true));
 
@@ -122,7 +122,7 @@ public sealed class MemberNameTests
         await using (earlier.ConfigureAwait(true))
         {
             Directory(earlier);
-            _ = await earlier.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+            _ = await earlier.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         }
 
         // The next run: the member has left and the server cannot be reached.
@@ -193,7 +193,7 @@ public sealed class MemberNameTests
         WorkspaceViewModel vm = ViewModel(h.Session, ui, notified);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         await vm.InitializeAsync().ConfigureAwait(true);
-        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
 
         ui.RunAll();
         h.PushTimeline(Push(Snapshot(5, s_lan) with { MentionAll = true }));
@@ -348,7 +348,7 @@ public sealed class MemberNameTests
         SessionHarness h = new([]);
         await using ConfiguredAsyncDisposable scope = h.ConfigureAwait(true);
         Directory(h);
-        _ = await h.Session.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.SearchOrganizationMembersAsync(string.Empty).ConfigureAwait(true);
         ConversationRoomItem withdrawn = Previewing(s_lan) with { LastMessageSenderId = Guid.Empty, LastMessageSenderPrefix = string.Empty, LastMessagePreview = string.Empty };
         string erased = new LocalizationService().Get("ErasedMemberName") + ": ";
 

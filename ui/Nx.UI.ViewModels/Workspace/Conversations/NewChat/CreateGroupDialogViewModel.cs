@@ -182,7 +182,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         {
             IReadOnlyDictionary<Guid, string> names = await SessionCallGuard
                 .RunAsync(
-                    () => _session.ResolveMemberNamesAsync([selected], ct),
+                    () => _session.MemberDirectory.ResolveMemberNamesAsync([selected], ct),
                     new Dictionary<Guid, string>())
                 .ConfigureAwait(true);
             if (dialog == _dialog && names.TryGetValue(selected, out string? name))
@@ -242,7 +242,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         MemberSearchPage? page = await SessionCallGuard
             .RunAsync<MemberSearchPage?>(
                 async () => await _session
-                    .SearchOrganizationMembersAsync(profile.Email[..Math.Min(profile.Email.Length, MemberSearch.MaxQueryLength)], null, ct)
+                    .MemberDirectory.SearchOrganizationMembersAsync(profile.Email[..Math.Min(profile.Email.Length, MemberSearch.MaxQueryLength)], null, ct)
                     .ConfigureAwait(true),
                 null)
             .ConfigureAwait(true);

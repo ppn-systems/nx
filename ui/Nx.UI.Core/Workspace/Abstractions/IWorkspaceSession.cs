@@ -59,6 +59,9 @@ public interface IWorkspaceSession
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
 
+    /// <summary>The colleagues of the organization, found and named.</summary>
+    IMemberDirectoryWorkspaceSession MemberDirectory { get; }
+
     /// <summary>Creating, finding and opening internal rooms.</summary>
     IRoomDirectoryWorkspaceSession RoomDirectory { get; }
 

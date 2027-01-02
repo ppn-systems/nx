@@ -150,7 +150,7 @@ public sealed class MemberNameErasureTests
         // Seven of them can be asked per round, so six rounds would do in turn; drawn at random it takes many more.
         for (int round = 0; round < 80 && asked.Count < ids.Length; round++)
         {
-            MemberDirectoryService started = new(socket.Members, new FakeWorkspaceSessionState(), store, random);
+            MemberDirectoryService started = new(socket.Members, new FakeWorkspaceSessionState(), new LocalizationService(), store, random);
             await started.HydrateAsync().ConfigureAwait(true);
             started.Refresh();
             await started.IdleAsync().ConfigureAwait(true);
@@ -391,7 +391,7 @@ public sealed class MemberNameErasureTests
         public Fixture(int remembered)
         {
             this.Socket = Substitute.For<ISocketSession>();
-            this.Service = new MemberDirectoryService(this.Socket.Members, new FakeWorkspaceSessionState());
+            this.Service = new MemberDirectoryService(this.Socket.Members, new FakeWorkspaceSessionState(), new LocalizationService());
             this.Ids = [.. Enumerable.Range(1, remembered).Select(static i => Guid.Parse($"01930000-0000-7000-8000-0000000001{i:x2}"))];
             this.Service.Learn([.. this.Ids.Select(id => Member(id, "Ten " + ++_names))]);
             _ = this.Socket.Members.DirectoryPageAsync()

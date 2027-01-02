@@ -143,7 +143,7 @@ public sealed class CustomerConversationToolsTests
             Assert.False(composer.PollDialog.IsOpen);
             Assert.False(composer.QuickBoardDialog.IsOpen);
             Assert.False(composer.SendContactDialog.IsOpen);
-            _ = await session.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
+            _ = await session.MemberDirectory.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
 
             composer.SetInternalNoteModeCommand.Execute(null);
             await OpenAllAsync(composer).ConfigureAwait(true);

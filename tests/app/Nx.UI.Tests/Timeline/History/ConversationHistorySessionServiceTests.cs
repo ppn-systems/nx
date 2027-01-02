@@ -271,7 +271,7 @@ public sealed class ConversationHistorySessionServiceTests
             ISocketSession socket = Substitute.For<ISocketSession>();
             FakeWorkspaceSessionState state = new();
             FakeTimeProvider time = new(new DateTimeOffset(2026, 12, 21, 9, 0, 0, TimeSpan.Zero));
-            MemberDirectoryService directory = new(socket.Members, state);
+            MemberDirectoryService directory = new(socket.Members, state, new LocalizationService());
             return new Fixture(socket, time, store, new ConversationHistorySessionService(socket.ChannelMessages, rooms, directory, store, new LocalizationService(), state, time));
         }
 

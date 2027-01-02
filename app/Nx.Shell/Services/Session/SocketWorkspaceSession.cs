@@ -22,7 +22,6 @@ using Nx.Socket.Chat.Messages;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.Socket.Sessions;
-using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
@@ -131,7 +130,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             () => _channelAccounts.CanReadPolls,
             () => _channelAccounts.CanActOnPolls,
             this.ColleagueName);
-        _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
+        _memberDirectory = new MemberDirectoryService(socket.Members, this, _loc, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
         _oversee = new OverseeSessionService(socket.Oversee, this, _loc, _time, this.WithMemberNamesAsync);
         _deviceSessions = new DeviceSessionService(socket.DeviceSessions);
@@ -319,6 +318,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IRoomDirectoryWorkspaceSession RoomDirectory => _roomSync;
 
+    /// <inheritdoc />
+    public IMemberDirectoryWorkspaceSession MemberDirectory => _memberDirectory;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;
@@ -483,27 +485,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default)
         => this.Presence.SendTypingAsync(roomId, isTyping, ct);
-
-    /// <inheritdoc />
-    public Task<MemberSearchPage> SearchOrganizationMembersAsync(
-        string query,
-        MemberSearchCursor? after = null,
-        CancellationToken ct = default)
-        => _memberDirectory.SearchAsync(query, after, ct);
-
-    /// <inheritdoc />
-    public async Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
-        IReadOnlyList<Guid> memberIds,
-        CancellationToken ct = default)
-    {
-        ArgumentNullException.ThrowIfNull(memberIds);
-        IReadOnlyDictionary<Guid, string> names = await _memberDirectory.ResolveNamesAsync(memberIds, ct).ConfigureAwait(false);
-
-        // An erased member comes back with an empty name and is shown by the placeholder everywhere.
-        return names.ToDictionary(
-            static pair => pair.Key,
-            pair => pair.Value.Length == 0 ? _loc.ErasedMemberName : pair.Value);
-    }
 
     /// <inheritdoc />
     public Task UnregisterPushAsync(CancellationToken ct = default)

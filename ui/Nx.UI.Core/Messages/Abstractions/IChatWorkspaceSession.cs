@@ -7,7 +7,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
 using Nx.Contracts.Omnichannel.Messages;
-using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.SignIn;
@@ -88,21 +87,4 @@ public interface IChatWorkspaceSession : IAsyncDisposable
 
     /// <summary>Notifies the room whether the local user is currently typing.</summary>
     Task SendTypingAsync(Guid roomId, bool isTyping, CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns one page of active colleagues whose name or email matches <paramref name="query"/>, ignoring case and
-    /// accents; an empty query matches everyone, and no cursor asks for the first page.
-    /// </summary>
-    Task<MemberSearchPage> SearchOrganizationMembersAsync(
-        string query,
-        MemberSearchCursor? after = null,
-        CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns the names of <paramref name="memberIds"/>, asking the server for the ones not known yet. A member that
-    /// could not be named is absent from the result.
-    /// </summary>
-    Task<IReadOnlyDictionary<Guid, string>> ResolveMemberNamesAsync(
-        IReadOnlyList<Guid> memberIds,
-        CancellationToken ct = default);
 }

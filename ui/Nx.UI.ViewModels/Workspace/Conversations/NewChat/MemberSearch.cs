@@ -151,7 +151,7 @@ public sealed partial class MemberSearch : ObservableObject
             }
 
             MemberSearchPage page = await _session
-                .SearchOrganizationMembersAsync(query, cursor, current.Token)
+                .MemberDirectory.SearchOrganizationMembersAsync(query, cursor, current.Token)
                 .ConfigureAwait(true);
             if (!ReferenceEquals(_inFlight, current))
             {

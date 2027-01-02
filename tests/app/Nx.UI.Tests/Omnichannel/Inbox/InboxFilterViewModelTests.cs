@@ -165,7 +165,7 @@ public sealed class InboxFilterViewModelTests
     {
         SectionScene scene = await this.StartAsync(
             permissions: [OmnichannelPermissions.Read, OmnichannelPermissions.Assign],
-            arrange: static s => _ = s.Session.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>())
+            arrange: static s => _ = s.Session.MemberDirectory.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(new MemberSearchPage(
                     OpStatus.Ok,
                     [new ConversationMemberItem { MemberId = s_me, DisplayName = "Tôi" }, new ConversationMemberItem { MemberId = s_colleague, DisplayName = "Minh Anh" }],

@@ -239,7 +239,7 @@ public sealed partial class OmnichannelAssignmentViewModel : ObservableObject
     {
         IReadOnlyDictionary<Guid, string> names = await SessionCallGuard
             .RunAsync(
-                () => _session.ResolveMemberNamesAsync(memberIds),
+                () => _session.MemberDirectory.ResolveMemberNamesAsync(memberIds),
                 new Dictionary<Guid, string>())
             .ConfigureAwait(true);
         if (names.Count == 0)

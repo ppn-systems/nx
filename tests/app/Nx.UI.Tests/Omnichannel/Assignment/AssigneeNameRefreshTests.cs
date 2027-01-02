@@ -62,7 +62,7 @@ public sealed class AssigneeNameRefreshTests
     {
         IWorkspaceSession session = ChannelVmFixture.CreateSession(FakeWorkspaceData.AllPermissions, assignees: [s_agent]);
         string name = "Old Name";
-        _ = session.ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.MemberDirectory.ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<IReadOnlyDictionary<Guid, string>>(
                 call.Arg<IReadOnlyList<Guid>>().ToDictionary(static id => id, _ => name)));
         return (session, next => name = next);

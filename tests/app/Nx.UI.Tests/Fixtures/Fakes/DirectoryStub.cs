@@ -21,7 +21,7 @@ internal static class DirectoryStub
     /// <summary>One page holds every match; <paramref name="self"/> is left out, as the real session does.</summary>
     public static void Answers(IWorkspaceSession session, IReadOnlyList<ConversationMemberItem> directory, Guid self = default)
     {
-        _ = session.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>())
+        _ = session.MemberDirectory.SearchOrganizationMembersAsync(Arg.Any<string>(), Arg.Any<MemberSearchCursor?>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 FoldedQuery folded = FoldedQuery.Create(call.Arg<string>());
@@ -30,7 +30,7 @@ internal static class DirectoryStub
                     [.. directory.Where(m => m.MemberId != self && (folded.Matches(m.DisplayName) || folded.Matches(m.Email)))],
                     null));
             });
-        _ = session.ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.MemberDirectory.ResolveMemberNamesAsync(Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult<IReadOnlyDictionary<Guid, string>>(directory
                 .Where(m => call.Arg<IReadOnlyList<Guid>>().Contains(m.MemberId))
                 .ToDictionary(static m => m.MemberId, static m => m.DisplayName)));

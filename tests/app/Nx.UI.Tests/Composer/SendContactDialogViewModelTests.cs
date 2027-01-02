@@ -64,7 +64,7 @@ public sealed class SendContactDialogViewModelTests
         await h.Vm.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
 
         Assert.False(h.Vm.IsOpen);
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
+        _ = await h.Session.MemberDirectory.DidNotReceiveWithAnyArgs().SearchOrganizationMembersAsync(default!, default, default).ConfigureAwait(true);
     }
 
     [Fact]
