@@ -112,12 +112,12 @@ public sealed class CustomerRecordPageTests : CrmHarness
 
         await TypeAsync(page, "record-amount", "mười triệu").ConfigureAwait(true);
         await SubmitAsync(page, "record-need-form").ConfigureAwait(true);
-        Assert.Equal("Crm_Error_Amount", (await page.ByIdAsync("record-error").ConfigureAwait(true)).Text.Trim());
+        Assert.Equal("Crm_Error_Amount", (await page.ByIdAsync("record-amount-error").ConfigureAwait(true)).Text.Trim());
 
         await TypeAsync(page, "record-amount", "1.500.000").ConfigureAwait(true);
         await TypeAsync(page, "record-need", new string('a', CrmText.MaxNeedLength + 1)).ConfigureAwait(true);
         await SubmitAsync(page, "record-need-form").ConfigureAwait(true);
-        Assert.Equal("Crm_Error_Need", (await page.ByIdAsync("record-error").ConfigureAwait(true)).Text.Trim());
+        Assert.Equal("Crm_Error_Need", (await page.ByIdAsync("record-need-error").ConfigureAwait(true)).Text.Trim());
         _ = await this.Data.Deals.DidNotReceiveWithAnyArgs().UpdateDealAsync(default, default, default!, default, default).ConfigureAwait(true);
 
         await TypeAsync(page, "record-need", "  Khóa tối  ").ConfigureAwait(true);
@@ -137,7 +137,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
 
         await page.RaiseAsync(await page.ByIdAsync("close-amount").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = string.Empty }).ConfigureAwait(true);
         await SubmitFirstAsync(page).ConfigureAwait(true);
-        Assert.Contains("Crm_Error_Amount", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.Equal("Crm_Error_Amount", (await page.ByIdAsync("close-amount-error").ConfigureAwait(true)).Text.Trim());
         _ = await this.Data.Deals.DidNotReceiveWithAnyArgs().CloseDealAsWonAsync(default, default, default, default).ConfigureAwait(true);
 
         await page.RaiseAsync(await page.ByIdAsync("close-amount").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "3000000" }).ConfigureAwait(true);
@@ -255,7 +255,7 @@ public sealed class CustomerRecordPageTests : CrmHarness
 
         await page.RaiseAsync(await page.ByIdAsync("task-due").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = "2026-03-10T11:00" }).ConfigureAwait(true);
         await SubmitFirstAsync(page).ConfigureAwait(true);
-        Assert.Contains("Crm_Error_Due", await TextAsync(page).ConfigureAwait(true), StringComparison.Ordinal);
+        Assert.Equal("Crm_Error_Due", (await page.ByIdAsync("task-due-error").ConfigureAwait(true)).Text.Trim());
         _ = await this.Data.FollowUps.DidNotReceiveWithAnyArgs().SetFollowUpAsync(default, default!, default).ConfigureAwait(true);
 
         await page.RaiseAsync(await page.ByIdAsync("task-due").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = "2026-03-12T15:30" }).ConfigureAwait(true);

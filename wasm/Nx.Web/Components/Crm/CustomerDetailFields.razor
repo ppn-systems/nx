@@ -3,10 +3,11 @@
 
 <fieldset class="birthday">
     <legend>@L["Crm_Birthday"]</legend>
+    <FieldError For="@(Prefix + "-day")" Error="@BirthdayError" Context="wrong">
     <div class="birthday__fields">
         <div class="field">
             <label class="field__label" for="@(Prefix + "-day")">@L["Crm_Day"]</label>
-            <input id="@(Prefix + "-day")" type="text" inputmode="numeric" maxlength="2" @bind="Form.Day" />
+            <input id="@(Prefix + "-day")" type="text" inputmode="numeric" maxlength="2" @attributes="wrong" @bind="Form.Day" />
         </div>
         <div class="field">
             <label class="field__label" for="@(Prefix + "-month")">@L["Crm_Month"]</label>
@@ -17,6 +18,7 @@
             <input id="@(Prefix + "-year")" type="text" inputmode="numeric" maxlength="4" @bind="Form.Year" />
         </div>
     </div>
+    </FieldError>
 </fieldset>
 <div class="field">
     <label class="field__label" for="@(Prefix + "-email")">@L["Crm_Email"]</label>
@@ -36,6 +38,9 @@
     [Parameter, EditorRequired] public string Prefix { get; set; } = string.Empty;
 
     [Parameter, EditorRequired] public CustomerDetailsForm Form { get; set; } = default!;
+
+    /// <summary>What is wrong with the birthday, in the reader's words.</summary>
+    [Parameter] public string? BirthdayError { get; set; }
 
     internal static string GenderKey(MemberGender gender)
         => gender switch

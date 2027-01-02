@@ -14,8 +14,8 @@
                 <dl class="facts">@Lead</dl>
             }
             <form id="record-details-form" class="stack stack--sm" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off" novalidate>
-                <CustomerDetailFields Prefix="record-details" Form="form" />
-                @if (_screen.ActionErrorKey is not null)
+                <CustomerDetailFields Prefix="record-details" Form="form" BirthdayError="@(_screen.ActionErrorKey == BirthdayKey ? L[BirthdayKey].Value : null)" />
+                @if (_screen.ActionErrorKey is not null && _screen.ActionErrorKey != BirthdayKey)
                 {
                     <p id="record-details-error" class="error" role="alert">@L[_screen.ActionErrorKey]</p>
                 }
@@ -49,6 +49,8 @@ else
 }
 
 @code {
+    private const string BirthdayKey = "Crm_Error_Birthday";
+
     private CustomerDetailsScreen _screen = default!;
 
     [Parameter, EditorRequired] public Guid ContactId { get; set; }

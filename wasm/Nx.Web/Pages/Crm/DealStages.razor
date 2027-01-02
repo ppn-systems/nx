@@ -216,7 +216,9 @@
                 }
                 <div class="field">
                     <label class="field__label" for="stage-name">@L["DealStages_Name"]</label>
-                    <input id="stage-name" type="text" maxlength="@DealStagesScreen.MaxNameLength" aria-describedby="stage-name-help" @bind="draft.Name" @bind:event="oninput" />
+                    <FieldError For="stage-name" Error="@(IsNameError(_screen.EditorErrorKey) ? L[_screen.EditorErrorKey!].Value : null)" Context="wrong">
+                        <input id="stage-name" type="text" maxlength="@DealStagesScreen.MaxNameLength" aria-describedby="stage-name-help" @attributes="wrong" @bind="draft.Name" @bind:event="oninput" />
+                    </FieldError>
                     <p id="stage-name-help" class="field__help">@string.Format(CultureInfo.CurrentCulture, L["DealStages_Name_Help"].Value, DealStagesScreen.MaxNameLength)</p>
                 </div>
                 <fieldset>
@@ -232,7 +234,7 @@
                         }
                     </div>
                 </fieldset>
-                @if (_screen.EditorErrorKey is not null)
+                @if (_screen.EditorErrorKey is not null && !IsNameError(_screen.EditorErrorKey))
                 {
                     <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
                 }
@@ -300,7 +302,9 @@
                 }
                 <div class="field">
                     <label class="field__label" for="pipeline-name">@L["Pipelines_Name"]</label>
-                    <input id="pipeline-name" type="text" maxlength="@DealStagesScreen.MaxNameLength" @bind="form.Name" @bind:event="oninput" />
+                    <FieldError For="pipeline-name" Error="@(IsNameError(_screen.PipelineErrorKey) ? L[_screen.PipelineErrorKey!].Value : null)" Context="wrong">
+                        <input id="pipeline-name" type="text" maxlength="@DealStagesScreen.MaxNameLength" @attributes="wrong" @bind="form.Name" @bind:event="oninput" />
+                    </FieldError>
                 </div>
                 @if (!form.IsOwn)
                 {
@@ -354,7 +358,7 @@
                         }
                     }
                 }
-                @if (_screen.PipelineErrorKey is not null)
+                @if (_screen.PipelineErrorKey is not null && !IsNameError(_screen.PipelineErrorKey))
                 {
                     <p id="pipeline-error" class="error" role="alert">@L[_screen.PipelineErrorKey]</p>
                 }
@@ -451,6 +455,10 @@
             0 => L["Crm_ArchiveNone"].Value,
             { } count => string.Format(CultureInfo.CurrentCulture, L["Crm_ArchiveStanding"].Value, count),
         };
+
+    // The refusals about a name stand under its field.
+    private static bool IsNameError(string? key)
+        => key is "DealStages_Error_Name" or "DealStages_Error_Duplicate" or "Pipelines_Error_Name" or "Pipelines_Error_Duplicate";
 
     private string Named(string key, DealStageSnapshot stage) => string.Format(CultureInfo.CurrentCulture, L[key].Value, stage.Name);
 
