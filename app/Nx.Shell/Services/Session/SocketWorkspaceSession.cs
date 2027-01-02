@@ -105,7 +105,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => _roomManagement!.RaiseReadState(id, seq, mentions));
         _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo), _roomList, _contacts.OnRoomListStale);
         _attachments = new AttachmentSessionService(socket.Messages, socket.ChannelMessages, _objectTransfer, _channelRoomStore, _store, this, _time);
-        _search = new MessageSearchSessionService(socket.Messages, _loc, this);
+        _search = new MessageSearchSessionService(socket.Messages, _loc, this, this.WithMemberNamesAsync, (room, messages) => _roomSync!.NoteHistory(room, messages));
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
         _channelContacts = new ChannelContactSessionService(socket.ChannelContacts, this, _channelRoomStore);
         _reactions = new ReactionSessionService(new ChannelReactionSessionService(socket.ChannelMessages, _channelRoomStore, _store, RoomSyncSessionService.CachedMessageLimit), new ChatReactionSessionService(socket.Messages, _store, RoomSyncSessionService.CachedMessageLimit), _channelRoomStore);
@@ -266,6 +266,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IRoomPreferenceWorkspaceSession RoomPreferences => _roomManagement;
+
+    /// <inheritdoc />
+    public IMessageSearchWorkspaceSession Search => _search;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {

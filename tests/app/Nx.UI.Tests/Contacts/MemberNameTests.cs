@@ -61,9 +61,9 @@ public sealed class MemberNameTests
             .ReturnsForAnyArgs(new OverseeHistoryOutcome(OpStatus.Ok, false, [sent]));
 
         // Search does not follow later renames, so it waits for the names; after it they are known.
-        Assert.Equal("Lan", Assert.Single((await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.Search.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true)).Messages).SenderName);
         Assert.Equal("Lan", Assert.Single(await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true)).SenderName);
-        Assert.Equal("Lan", Assert.Single((await h.Session.LoadRoomHistoryAsync(s_room, 21, 40).ConfigureAwait(true)).Messages).SenderName);
+        Assert.Equal("Lan", Assert.Single((await h.Session.Search.LoadRoomHistoryAsync(s_room, 21, 40).ConfigureAwait(true)).Messages).SenderName);
         Assert.Equal("Lan", Assert.Single((await h.Session.ReadOverseeRoomHistoryAsync(s_room, 0).ConfigureAwait(true)).Messages).SenderName);
     }
 
@@ -267,12 +267,12 @@ public sealed class MemberNameTests
             .ReturnsForAnyArgs((OpStatus.Ok, (IReadOnlyList<ChatMessageSnapshot>)[sent]));
 
         // The search waits for the request, so the failure is known afterwards.
-        _ = await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
+        _ = await h.Session.Search.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
         _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         _ = await h.Session.LoadMessagesAsync(s_room).ConfigureAwait(true);
         h.PushTimeline(Push(Snapshot(2, s_minh)));
         h.PushTimeline(Push(Snapshot(3, s_stranger)));
-        _ = await h.Session.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
+        _ = await h.Session.Search.SearchRoomMessagesAsync(s_room, "noi").ConfigureAwait(true);
         _ = await h.Socket.Members.Received(1).DirectoryPageAsync().ConfigureAwait(true);
 
         Directory(h);

@@ -68,7 +68,7 @@ internal sealed class TimelineRowIntake(
         Func<bool> stays = watchJump();
         using RoomLoad load = cache.BeginLoad(roomId);
         long before = roomSeq + WindowLookahead;
-        RoomHistoryPage page = await session.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
+        RoomHistoryPage page = await session.Search.LoadRoomHistoryAsync(roomId, before, WindowSize).ConfigureAwait(true);
         if (page.Status != OpStatus.Ok)
         {
             return (page.Status, page.Status == OpStatus.NotFound);
@@ -90,7 +90,7 @@ internal sealed class TimelineRowIntake(
     internal async Task<(OpStatus Status, bool Gone)> LoadAroundAsync(Guid roomId, Guid messageId, Func<bool> stays, Func<bool> show)
     {
         using RoomLoad load = cache.BeginLoad(roomId);
-        RoomHistoryPage page = await session.LoadRoomHistoryAroundAsync(roomId, messageId, WindowSize).ConfigureAwait(true);
+        RoomHistoryPage page = await session.Search.LoadRoomHistoryAroundAsync(roomId, messageId, WindowSize).ConfigureAwait(true);
         if (!stays())
         {
             return (OpStatus.Ok, false);

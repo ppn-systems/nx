@@ -24,11 +24,28 @@ internal sealed class MessageSearchSessionService : IMessageSearchWorkspaceSessi
     private readonly LocalizationService _loc;
     private readonly IWorkspaceSessionState _state;
 
-    public MessageSearchSessionService(IChatMessageSocketClient socket, LocalizationService localization, IWorkspaceSessionState state)
+    private readonly Func<IReadOnlyList<ChatMessageItem>, bool, CancellationToken, Task<IReadOnlyList<ChatMessageItem>>> _named;
+    private readonly Action<Guid, IReadOnlyList<ChatMessageItem>> _noteHistory;
+
+    /// <param name="socket">The chat messages of the connection.</param>
+    /// <param name="localization">The texts.</param>
+    /// <param name="state">The account.</param>
+    /// <param name="named">Names the senders of messages that were just read; the flag waits a moment for them.</param>
+    /// <param name="noteHistory">Learns of an older page of a room that was read.</param>
+    public MessageSearchSessionService(
+        IChatMessageSocketClient socket,
+        LocalizationService localization,
+        IWorkspaceSessionState state,
+        Func<IReadOnlyList<ChatMessageItem>, bool, CancellationToken, Task<IReadOnlyList<ChatMessageItem>>> named,
+        Action<Guid, IReadOnlyList<ChatMessageItem>> noteHistory)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(named);
+        ArgumentNullException.ThrowIfNull(noteHistory);
+        _named = named;
+        _noteHistory = noteHistory;
         _socket = socket;
         _loc = localization;
         _state = state;
@@ -75,18 +92,26 @@ internal sealed class MessageSearchSessionService : IMessageSearchWorkspaceSessi
                 _loc));
         }
 
-        return new MessageSearchPage(OpStatus.Ok, items);
+        // A result is not followed by later renames, so a name still on its way is given a moment.
+        return new MessageSearchPage(OpStatus.Ok, await _named(items, true, ct).ConfigureAwait(false));
     }
 
     public async Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
-        => this.ToHistoryPage(await _socket
+        => await this.TakePageAsync(roomId, await _socket
             .GetRoomHistoryAsync(roomId, beforeRoomSeq, limit, ct)
-            .ConfigureAwait(false));
+            .ConfigureAwait(false), ct).ConfigureAwait(false);
 
     public async Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
-        => this.ToHistoryPage(await _socket
+        => await this.TakePageAsync(roomId, await _socket
             .GetRoomHistoryAroundAsync(roomId, messageId, limit, ct)
-            .ConfigureAwait(false));
+            .ConfigureAwait(false), ct).ConfigureAwait(false);
+
+    private async Task<RoomHistoryPage> TakePageAsync(Guid roomId, RoomHistoryOutcome outcome, CancellationToken ct)
+    {
+        RoomHistoryPage page = this.ToHistoryPage(outcome);
+        _noteHistory(roomId, page.Messages);
+        return page with { Messages = await _named(page.Messages, false, ct).ConfigureAwait(false) };
+    }
 
     private RoomHistoryPage ToHistoryPage(RoomHistoryOutcome outcome)
     {

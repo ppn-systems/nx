@@ -250,7 +250,7 @@ public sealed class SidebarSearchLoadMoreTests
         public void Answers(params Task<MessageSearchPage>[] pages)
         {
             Queue<Task<MessageSearchPage>> next = new(pages);
-            _ = this.Server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            _ = this.Server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(call =>
                 {
                     this.Asked.Add((MessageSearchCursor?)call[6]);

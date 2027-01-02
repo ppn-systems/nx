@@ -82,7 +82,7 @@ public sealed class RoomMessageSearchFilterTests
                 MemberId = s_selfId,
                 DisplayName = "Lê Minh",
             });
-            _ = session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            _ = session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(call =>
                 {
                     this.Calls.Add(new Sent(

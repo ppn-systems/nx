@@ -84,7 +84,7 @@ public sealed class RoomMessageSearchViewModelTests
         };
 
     private static void Returns(Harness h, Guid roomId, string query, params ChatMessageItem[] hits)
-        => _ = h.Session.SearchRoomMessagesAsync(roomId, query, null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
+        => _ = h.Session.Search.SearchRoomMessagesAsync(roomId, query, null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, hits)));
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class RoomMessageSearchViewModelTests
 
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.Search.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
         Assert.Empty(h.Vm.Results);
     }
 
@@ -126,7 +126,7 @@ public sealed class RoomMessageSearchViewModelTests
 
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
+        _ = await h.Session.Search.DidNotReceiveWithAnyArgs().SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default).ConfigureAwait(true);
         Assert.True(h.Vm.ShowHint);
     }
 
@@ -139,7 +139,7 @@ public sealed class RoomMessageSearchViewModelTests
 
         await h.Vm.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = await h.Session.Received(1).SearchRoomMessagesAsync(s_roomId, new string('a', 200), null, null, null, RoomMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await h.Session.Search.Received(1).SearchRoomMessagesAsync(s_roomId, new string('a', 200), null, null, null, RoomMessageSearchViewModel.PageSize, null, Arg.Any<CancellationToken>()).ConfigureAwait(true);
         Assert.True(h.Vm.HasNoResults);
     }
 
@@ -156,7 +156,7 @@ public sealed class RoomMessageSearchViewModelTests
         ChatMessageItem last = first[^1];
         ChatMessageItem tail = Hit("tail", roomSeq: 1, at: s_now.AddHours(-1));
         MessageSearchCursor expected = new(last.CreatedAtUtc, last.MessageId);
-        _ = h.Session.SearchRoomMessagesAsync(s_roomId, "mm", null, null, null, Arg.Any<int>(), expected, Arg.Any<CancellationToken>())
+        _ = h.Session.Search.SearchRoomMessagesAsync(s_roomId, "mm", null, null, null, Arg.Any<int>(), expected, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [tail])));
 
         await h.Vm.LoadMoreCommand.ExecuteAsync(null).ConfigureAwait(true);
@@ -171,7 +171,7 @@ public sealed class RoomMessageSearchViewModelTests
     {
         Harness h = new();
         TaskCompletionSource<MessageSearchPage> slow = new();
-        _ = h.Session.SearchRoomMessagesAsync(s_roomId, "old", null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
+        _ = h.Session.Search.SearchRoomMessagesAsync(s_roomId, "old", null, null, null, Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
             .Returns(slow.Task);
         Returns(h, s_roomId, "new", Hit("new hit"));
         h.Vm.Query = "old";

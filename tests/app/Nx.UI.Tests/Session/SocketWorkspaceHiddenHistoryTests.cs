@@ -341,7 +341,7 @@ public sealed class SocketWorkspaceHiddenHistoryTests
 
         await using SocketWorkspaceSession session = CreateSession(socket, store, time);
         _ = await session.LoadMessagesAsync(s_room).ConfigureAwait(true);
-        _ = await session.LoadRoomHistoryAsync(s_room, 3, 50).ConfigureAwait(true);
+        _ = await session.Search.LoadRoomHistoryAsync(s_room, 3, 50).ConfigureAwait(true);
         List<RoomHistoryRemoval> raised = [];
         session.HistoryRemoved += raised.Add;
 

@@ -128,7 +128,7 @@ public sealed partial class MessageTimelineViewModel : ObservableObject, IDispos
             _time,
             _cache.OldestSeq,
             (roomId, rows, from, before, anchor) => this.Intake!.ApplyHistory(roomId, rows, from, before, anchor),
-            _session.LoadRoomHistoryAsync,
+            _session.Search.LoadRoomHistoryAsync,
             roomId => this.Intake!.ReachStart(roomId),
             _cache.BeginLoad,
             _cache.FindCoverage);

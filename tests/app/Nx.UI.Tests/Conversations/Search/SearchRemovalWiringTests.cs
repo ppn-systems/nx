@@ -109,7 +109,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
         TaskCompletionSource<MessageSearchPage> page = new();
-        _ = scene.Server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = scene.Server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(page.Task);
         scene.Sidebar.SetQuery("newer");
         scene.InRoom.Query = "newer";
@@ -261,7 +261,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         TaskCompletionSource<MessageSearchPage> sidebar = new();
         TaskCompletionSource<MessageSearchPage> inRoom = new();
-        _ = scene.Server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = scene.Server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(call => (Guid)call[0] == Guid.Empty ? sidebar.Task : inRoom.Task);
         scene.Sidebar.SetQuery("older");
         scene.Server.Time.Advance(SidebarMessageSearchViewModel.Debounce);
@@ -316,7 +316,7 @@ public sealed class SearchRemovalWiringTests
         {
             ChatMessageItem old = this.Server.All[Old];
             ChatMessageItem shown = this.Server.All[Shown];
-            _ = this.Server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+            _ = this.Server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
                 .ReturnsForAnyArgs(call => Task.FromResult(new MessageSearchPage(
                     OpStatus.Ok,
                     (Guid)call[0] == Guid.Empty ? [old, shown, this.Elsewhere] : [old, shown])));

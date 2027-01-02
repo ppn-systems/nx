@@ -145,7 +145,7 @@ public sealed class RemovedMessageFileTests
         {
             ChatMessageItem file = Map(Snapshot(fileName, contentType, body, modSeq: 2, RemovedFileKind.None));
             ChatMessageItem words = NotifyLevelWorkspaceHarness.Incoming(NotifyLevelWorkspaceHarness.ActiveRoom, 3) with { Body = Caption };
-            _ = h.Session.SearchRoomMessagesAsync(Arg.Any<Guid>(), "gia", Arg.Any<Guid?>(), Arg.Any<DateTimeOffset?>(), Arg.Any<DateTimeOffset?>(), Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
+            _ = h.Session.Search.SearchRoomMessagesAsync(Arg.Any<Guid>(), "gia", Arg.Any<Guid?>(), Arg.Any<DateTimeOffset?>(), Arg.Any<DateTimeOffset?>(), Arg.Any<int>(), Arg.Any<MessageSearchCursor?>(), Arg.Any<CancellationToken>())
                 .Returns(Task.FromResult(new MessageSearchPage(OpStatus.Ok, [file, words])));
             h.Vm.MessageTimeline.InChatSearch.Query = "gia";
             await h.Vm.MessageTimeline.InChatSearch.ExecuteCommand.ExecuteAsync(null).ConfigureAwait(true);

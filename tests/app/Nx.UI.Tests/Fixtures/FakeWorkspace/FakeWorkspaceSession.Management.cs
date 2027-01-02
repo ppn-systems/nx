@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Chat.Board;
@@ -16,7 +15,6 @@ using Nx.UI.Core.Contacts.Abstractions;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Rooms.Abstractions;
-using Nx.UI.Core.Text.Search;
 using Nx.UI.Core.Workspace;
 
 namespace Nx.UI.Tests.Fixtures.FakeWorkspace;
@@ -365,86 +363,6 @@ public sealed partial class FakeWorkspaceSession
         Guid messageId,
         bool isPinned,
         CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<MessageSearchPage> SearchRoomMessagesAsync(
-        Guid roomId,
-        string query,
-        Guid? senderMemberId = null,
-        DateTimeOffset? fromUtc = null,
-        DateTimeOffset? toUtc = null,
-        int limit = 30,
-        MessageSearchCursor? before = null,
-        CancellationToken ct = default)
-    {
-        _ = ct;
-        List<ChatMessageItem> source = [];
-        if (roomId == Guid.Empty)
-        {
-            foreach (List<ChatMessageItem> roomMessages in _messages.Values)
-            {
-                source.AddRange(roomMessages);
-            }
-        }
-        else if (_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
-        {
-            source.AddRange(list);
-        }
-
-        List<ChatMessageItem> matches = [];
-        foreach (ChatMessageItem msg in source.OrderByDescending(static m => m.CreatedAtUtc).ThenByDescending(static m => m.MessageId))
-        {
-            if (msg.IsSystem || msg.IsRecalled)
-            {
-                continue;
-            }
-
-            if (before is { } cursor
-                && (msg.CreatedAtUtc > cursor.CreatedAtUtc
-                    || (msg.CreatedAtUtc == cursor.CreatedAtUtc && msg.MessageId.CompareTo(cursor.MessageId) >= 0)))
-            {
-                continue;
-            }
-
-            if (senderMemberId is { } s && s != Guid.Empty && msg.SenderId != s)
-            {
-                continue;
-            }
-
-            if (fromUtc is { } from && msg.CreatedAtUtc < from)
-            {
-                continue;
-            }
-
-            if (toUtc is { } to && msg.CreatedAtUtc > to)
-            {
-                continue;
-            }
-
-            if (!string.IsNullOrWhiteSpace(query)
-                && !VietnameseTextFolder.ContainsFolded(msg.Body, query)
-                && (roomId == Guid.Empty || !VietnameseTextFolder.ContainsFolded(msg.Attachment?.FileName ?? string.Empty, query)))
-            {
-                continue;
-            }
-
-            matches.Add(msg);
-            if (matches.Count >= Math.Clamp(limit, 1, 100))
-            {
-                break;
-            }
-        }
-
-        return Task.FromResult(new MessageSearchPage(OpStatus.Ok, matches));
-    }
-
-    /// <inheritdoc />
-    public Task<RoomHistoryPage> LoadRoomHistoryAsync(Guid roomId, long beforeRoomSeq, int limit, CancellationToken ct = default)
-        => throw new NotSupportedException();
-
-    /// <inheritdoc />
-    public Task<RoomHistoryPage> LoadRoomHistoryAroundAsync(Guid roomId, Guid messageId, int limit, CancellationToken ct = default)
         => throw new NotSupportedException();
 
     /// <inheritdoc />

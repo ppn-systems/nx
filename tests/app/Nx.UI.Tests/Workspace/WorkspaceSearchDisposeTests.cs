@@ -26,7 +26,7 @@ public sealed class WorkspaceSearchDisposeTests
         CancellationToken running = default;
         int asked = 0;
         TaskCompletionSource<MessageSearchPage> never = new();
-        _ = server.Session.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
+        _ = server.Session.Search.SearchRoomMessagesAsync(default, default!, default, default, default, default, default, default)
             .ReturnsForAnyArgs(call =>
             {
                 asked++;
