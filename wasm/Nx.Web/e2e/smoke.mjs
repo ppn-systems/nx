@@ -1479,8 +1479,35 @@ function measureRepairs() {
         if ([...lines.values()].some(count => count !== (narrow ? 2 : 5))) { faults.push(`the facts of a room stand ${[...lines.values()].join(' and ')} in a line`); }
     }
     const rules = document.querySelector('.routing-rules > .choices:first-child > legend');
-    const pool = document.querySelector('.routing-rules ~ * h2, .routing-rules + * h2');
-    if (!narrow && rules && pool && Math.abs(middle(rules) - middle(pool)) > 2) { faults.push(`the heads of the two cards are ${Math.round(Math.abs(middle(rules) - middle(pool)))}px apart`); }
+    const pool = document.getElementById('routing-pool')?.closest('section')?.querySelector('h2');
+    if (!narrow && rules && pool && Math.abs(middle(rules) - middle(pool)) > 1.5) { faults.push(`the heads of the two cards are ${Math.round(Math.abs(middle(rules) - middle(pool)))}px apart`); }
+    // "Hiện giá trị" starts where its label does.
+    const amount = document.getElementById('record-show-amount');
+    const label = amount?.closest('dd')?.previousElementSibling;
+    if (label) {
+        const left = element => { const range = document.createRange(); range.selectNodeContents(element); return range.getBoundingClientRect().left; };
+        if (Math.abs(left(amount) - left(label)) > 0.5) { faults.push(`"${amount.textContent.trim()}" stands ${Math.round(left(amount) - left(label))}px off its label`); }
+    }
+    // On a phone the head over the boxes spans its card.
+    for (const cell of narrow ? all('table.grid:not(.people-grid) thead th.cell-check') : []) {
+        if (box(cell.parentElement).width < box(cell.closest('table')).width - 2) { faults.push('the head of the boxes does not span the card'); }
+    }
+    // The gap of the page alone stands above and below "Thành viên".
+    const members = document.querySelector('#room-panel ~ .section-title');
+    if (members) {
+        const above = box(members).top - box(members.previousElementSibling).bottom;
+        const under = box(members.nextElementSibling).top - box(members).bottom;
+        if (above > 17 || under > 17) { faults.push(`${Math.round(above)}px above the members' heading and ${Math.round(under)}px under it`); }
+    }
+    // An import: its acts stand clear of the table, and on a phone a line of the file begins with the name.
+    for (const acts of all('.dialog__body > .cluster + .table-wrap')) {
+        const gap = box(acts).top - box(acts.previousElementSibling).bottom;
+        if (gap < 11) { faults.push(`the buttons over the passwords are ${Math.round(gap)}px from the table`); }
+    }
+    for (const row of narrow ? all('#import-preview tbody tr') : []) {
+        const name = row.querySelector('td.cell-name');
+        if (name && [...row.children].filter(shown).some(cell => box(cell).top < box(name).top - 1)) { faults.push('a line of the file does not begin with the name'); break; }
+    }
     for (const group of all('.perm-group > .fold:not([open])').slice(0, 3)) {
         const head = group.querySelector(':scope > .card__head') ?? group.querySelector(':scope > summary');
         if (!head) { continue; }
@@ -3139,11 +3166,15 @@ async function bulkShots(page, dir, name) {
     await page.waitForSelector('#import-preview');
     await sleep(500);
     await page.screenshot({ path: join(dir, `${name}-import-preview.png`) });
+    const previewFaults = await page.evaluate(measureRepairs);
+    check(`${name} import: the file reads name first`, previewFaults.length === 0, previewFaults.join('; '));
     await page.click('#import-confirm');
     await page.waitForSelector('#import-result', { timeout: 30000 });
     await sleep(500);
     await page.screenshot({ path: join(dir, `${name}-import-result.png`) });
     check(`${name} import: no horizontal page overflow`, (await overflow()) <= 0);
+    const resultFaults = await page.evaluate(measureRepairs);
+    check(`${name} import: the buttons stand clear of the passwords`, resultFaults.length === 0, resultFaults.join('; '));
     await page.click('#import-close');
     await page.click('#import-discard');
 }
@@ -6238,6 +6269,8 @@ async function main() {
             await page.click('#routing-more > summary');
             await page.fill('#routing-max-unreplied', '7');
             await page.locator('#routing-pool .agent-weight').first().fill('3');
+            const sharingFaults = await page.evaluate(measureRepairs);
+            check('the heads of the two cards of sharing stand level', sharingFaults.length === 0, sharingFaults.join('; '));
             await awaitOwnToast(page, () => page.click('#routing-save'));
             check('saving the routing settings shows the success toast', true);
             await page.reload();
