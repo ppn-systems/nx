@@ -428,6 +428,52 @@ public sealed class OmnichannelInboundWorkerIsolationTests
         await running.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
     }
 
+    [Theory]
+    [InlineData(true, nameof(InvalidOperationException))]
+    [InlineData(false, "none")]
+    public async Task Run_ListenerEndsBeforeTheStop_IsLoggedOnceAtOnce_AndTheSweepStillAppliesPendingEvents(bool fails, string exceptionType)
+    {
+        InboundEventRecord pending = Event();
+        TaskCompletionSource processed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _ = this._organizations.ListOrganizationIdsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<OrganizationId>>([this._organizationA]));
+        _ = this._events.ClaimInboundEventsAsync(this._organizationA, Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult<IReadOnlyList<InboundEventRecord>>([pending]), Task.FromResult(s_empty));
+        _ = this._events.DeadLetterInboundEventAsync(this._organizationA, pending.Id, Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                _ = processed.TrySetResult();
+                return Task.CompletedTask;
+            });
+        IPostgresNotificationListener listener = Substitute.For<IPostgresNotificationListener>();
+        _ = listener.RunAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<Func<string, string, CancellationToken, Task>>(), Arg.Any<Func<CancellationToken, Task>>(), Arg.Any<CancellationToken>())
+            .Returns(listening.Task);
+        using CancellationTokenSource cts = new();
+        using OmnichannelInboundWorker worker = this.CreateWorker(listener);
+        Task running = worker.RunAsync(cts.Token);
+
+        if (fails)
+        {
+            listening.SetException(new InvalidOperationException("secret customer text"));
+        }
+        else
+        {
+            listening.SetResult();
+        }
+
+        await WaitForLogAsync(this._logger, 3115).ConfigureAwait(true);
+        this._time.Advance(TimeSpan.FromMinutes(30));
+        await processed.Task.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        Assert.False(running.IsCompleted);
+
+        await cts.CancelAsync().ConfigureAwait(true);
+        await running.WaitAsync(TimeSpan.FromSeconds(10)).ConfigureAwait(true);
+        LogEntry entry = Assert.Single(this._logger.Entries, e => e.EventId.Id == 3115);
+        Assert.Contains($"ExceptionType={exceptionType}.", entry.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain("secret", entry.Message, StringComparison.Ordinal);
+        Assert.Null(entry.Exception);
+    }
+
     private static async Task WaitForLogAsync(RecordingLogger logger, int eventId)
     {
         // Failure guard only: the entry is written by the scheduled run right after the claim fault.

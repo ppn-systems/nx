@@ -84,7 +84,7 @@ internal sealed class OmnichannelInboundWorker : IDisposable
     {
         try
         {
-            await Task.WhenAll(_listener.RunAsync([NotificationChannels.Inbound], this.OnNotificationAsync, this.ScheduleSweepAsync, ct), this.PeriodicSweepAsync(ct)).ConfigureAwait(false);
+            await Task.WhenAll(this.ListenAsync(ct), this.PeriodicSweepAsync(ct)).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -162,6 +162,24 @@ internal sealed class OmnichannelInboundWorker : IDisposable
         catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
         {
             _logger.InboundOrganizationFailed(organizationId.Value, ex.GetType().Name);
+        }
+    }
+
+    // The sweep goes on without the listener, so a listener that is gone is told here and not at the stop.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "The error is logged here and the periodic sweep goes on.")]
+    private async Task ListenAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _listener.RunAsync([NotificationChannels.Inbound], this.OnNotificationAsync, this.ScheduleSweepAsync, ct).ConfigureAwait(false);
+            if (!ct.IsCancellationRequested)
+            {
+                _logger.InboundListenerEnded("none");
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException && !(ex is OperationCanceledException && ct.IsCancellationRequested))
+        {
+            _logger.InboundListenerEnded(ex.GetType().Name);
         }
     }
 

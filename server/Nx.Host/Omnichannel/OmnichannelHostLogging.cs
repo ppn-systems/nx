@@ -83,6 +83,14 @@ internal static class OmnichannelHostLogging
         new EventId(3114, nameof(ConnectorActionExpiryFailed)),
         "Omnichannel connector action expiry failed OrganizationId={OrganizationId}, Action={Action}, ExceptionType={ExceptionType}.");
 
+    private static readonly Action<ILogger, string, Exception?> s_inboundListenerEnded = LoggerMessage.Define<string>(
+        LogLevel.Error,
+        new EventId(3115, nameof(InboundListenerEnded)),
+        "Omnichannel inbound listener ended before the host stopped ExceptionType={ExceptionType}. Only the periodic sweep applies new events until the host restarts.");
+
+    public static void InboundListenerEnded(this ILogger logger, string exceptionType)
+        => s_inboundListenerEnded(logger, exceptionType, null);
+
     public static void ConnectorActionExpiryFailed(this ILogger logger, Guid organizationId, string action, string exceptionType)
         => s_connectorActionExpiryFailed(logger, organizationId, action, exceptionType, null);
 
