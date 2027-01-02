@@ -3,6 +3,7 @@
 @inject ToastService Toasts
 @inject NavigationManager Nav
 @inject IStringLocalizer<Strings> L
+@using Nx.Contracts.Identity.Roles
 
 <div class="page-header">
     <h1>@L["Nav_Roles"]</h1>
@@ -18,7 +19,7 @@
     }
 </div>
 
-<div class="tabs" role="group" aria-label="@L["Roles_ViewMode"]">
+<div class="tabs role-views" role="group" aria-label="@L["Roles_ViewMode"]">
     <button id="roles-tab-list" type="button" aria-pressed="@(_screen.IsComparing ? "false" : "true")" @onclick="() => _screen.IsComparing = false">@L["Roles_Tab_List"]</button>
     <button id="roles-tab-compare" type="button" aria-pressed="@(_screen.IsComparing ? "true" : "false")" @onclick="() => _screen.IsComparing = true">@L["Roles_Tab_Compare"]</button>
 </div>
@@ -45,11 +46,30 @@
 }
 else
 {
+    var listed = _screen.Listed(Describe);
+    <ListToolbar OnClear="_screen.ClearFilters">
+        <Search>
+            <div class="field field--search">
+                <label class="field__label visually-hidden" for="roles-search">@L["Roles_SearchList"]</label>
+                <div class="search">
+                    <input id="roles-search" type="search" placeholder="@L["Roles_SearchList"]" @bind="_screen.Search" @bind:event="oninput" />
+                </div>
+            </div>
+        </Search>
+        <Quick Context="place">
+            <select id="@("roles-kind-filter" + place)" class="@(_screen.BuiltInOnly is null ? null : "is-set")" aria-label="@L["Roles_Kind"]" value="@Kind" @onchange="OnKind">
+                <option value="">@L["Roles_KindAll"]</option>
+                <option value="system">@L["Roles_System"]</option>
+                <option value="custom">@L["Roles_Kind_Custom"]</option>
+            </select>
+        </Quick>
+    </ListToolbar>
+
     <div class="table-wrap">
         <table class="grid" id="roles-table">
             <thead>
                 <tr>
-                    <th>@L["Roles_DisplayName"]</th><th>@L["Roles_Col_Purpose"]</th>
+                    <th>@L["Roles_DisplayName"]</th><th>@L["Roles_Col_Purpose"]</th><th>@L["Roles_Kind"]</th>
                     @if (_screen.HasMemberCounts)
                     {
                         <th class="cell-num">@L["Roles_Members"]</th>
@@ -58,16 +78,17 @@ else
                 </tr>
             </thead>
             <tbody>
-                @foreach (var role in _screen.Roles)
+                @foreach (var role in listed)
                 {
                     <tr @key="role.Slug" data-role="@role.Slug">
-                        <td class="role-name cell-name"><a class="act-view" href="@RoleRoutes.Of(role.Slug)">@RoleText.Name(L, role)</a> @if (role.IsSystem) { <span class="badge badge--neutral">@L["Roles_System"]</span> }
+                        <td class="role-name cell-name"><a class="act-view" href="@RoleRoutes.Of(role.Slug)">@RoleText.Name(L, role)</a>
                             @if (_screen.LockedReasonKey(role) is { } locked)
                             {
                                 <span class="cell-sub">@L[locked]</span>
                             }
                         </td>
                         <td class="role-purpose" data-label="@L["Roles_Col_Purpose"]">@RoleText.Purpose(L, role, _screen.Roles)</td>
+                        <td class="role-kind muted" data-label="@L["Roles_Kind"]">@L[role.IsSystem ? "Roles_System" : "Roles_Kind_Custom"]</td>
                         @if (_screen.MemberCount(role.Slug) is { } count)
                         {
                             <td class="cell-num role-members" data-label="@L["Roles_Members"]">@count</td>
@@ -93,14 +114,15 @@ else
             </tbody>
         </table>
         <ListState IsLoading="_screen.IsLoading && _screen.Roles.Count == 0" SkeletonRows="3" ErrorKey="@_screen.ListErrorKey" OnRetry="ReloadAsync"
-                   IsEmpty="!_screen.IsLoading && _screen.Roles.Count == 0" EmptyText="@L["Roles_Empty"]" />
+                   IsEmpty="!_screen.IsLoading && listed.Count == 0" EmptyText="@L[_screen.IsFiltered ? "Roles_NoneFound" : "Roles_Empty"]"
+                   IsFiltered="_screen.IsFiltered" OnClear="_screen.ClearFilters" />
     </div>
 }
 
 @if (_screen.PendingDeleteRole is { } pending)
 {
-    <ConfirmDialog Title="@L["Roles_DeleteTitle"]" Danger MessageId="role-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, RoleText.Name(L, pending))"
-                   ErrorKey="@_screen.DeleteErrorKey" ConfirmText="@L["Common_Delete"]" IsBusy="_screen.IsBusy"
+    <ConfirmDialog Title="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteTitle"].Value, RoleText.Name(L, pending))" Danger MessageId="role-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Roles_DeleteConfirm"].Value, RoleText.Name(L, pending))"
+                   ErrorKey="@_screen.DeleteErrorKey" ConfirmText="@L["Roles_DeleteButton"]" IsBusy="_screen.IsBusy"
                    OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete"
                    ReloadText="@(_screen.DeleteNeedsLoad ? L["Action_LoadPresent"].Value : null)" OnReload="() => _screen.LoadPresentForDeleteAsync()" />
 }
@@ -117,6 +139,15 @@ else
     }
 
     protected override string BusyKey => "roles";
+
+    private string Kind => _screen.BuiltInOnly switch { true => "system", false => "custom", null => string.Empty };
+
+    private void OnKind(ChangeEventArgs e)
+        => _screen.BuiltInOnly = e.Value?.ToString() switch { "system" => true, "custom" => false, _ => null };
+
+    // What the search is asked of: the name of the role and the names of what it may do.
+    private string Describe(OrganizationRoleDefinitionWire role)
+        => RoleText.Name(L, role) + " " + string.Join(' ', RoleCompiler.Effective(role, _screen.Roles).Keys.Select(node => PermissionText.Name(L, node)));
 
     protected override bool HasUnfinishedWork => _screen.IsBusy || _screen.PendingDeleteSlug is not null;
 

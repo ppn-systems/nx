@@ -94,6 +94,28 @@ public sealed class StaffReminderPortalTests : CrmHarness
     }
 
     [Fact]
+    public async Task ThePage_GroupsByTheOrganizationsDay_NotByTheBrowsersClock()
+    {
+        DomRenderer page = await this.OpenAsync<StaffReminders>([Read], "staff-reminders", static staff =>
+        {
+            staff.Remind(Guid.CreateVersion7(), "Later", StaffReminderKind.Contract, 20270301);
+            staff.Remind(Guid.CreateVersion7(), "Month", StaffReminderKind.Contract, 20270110);
+            staff.Remind(Guid.CreateVersion7(), "Week", StaffReminderKind.Contract, 20261226);
+            staff.Remind(Guid.CreateVersion7(), "Over", StaffReminderKind.Paper, 20261220);
+        }).ConfigureAwait(true);
+
+        List<string> lines =
+        [
+            .. (await page.ByIdAsync("reminders-table").ConfigureAwait(true)).All()
+                .Where(static n => n.Attribute("data-age") is not null || n.HasClass("act-open"))
+                .Select(static n => n.Attribute("data-age") ?? n.Text.Trim()),
+        ];
+
+        // The server says it is 2026-12-23; by the browser's clock all four would be far ahead.
+        Assert.Equal(["Over", "Over", "Week", "Week", "Month", "Month", "Later", "Later"], lines);
+    }
+
+    [Fact]
     public async Task ThePage_CountsDaysFromTheServersDate_AndLeadsToTheTabThatSettlesTheItem()
     {
         CultureInfo culture = CultureInfo.GetCultureInfo("vi-VN");
