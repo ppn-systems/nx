@@ -607,6 +607,7 @@ public sealed class AdminSessionTests : AdminSessionFixture
 
         Assert.False(ok);
         Assert.Equal(("Error_PasswordTooShort", 16), (screen.ErrorKey, screen.MinPasswordLength));
+        Assert.Equal(FormField.Password, screen.FieldInError);
     }
 
     [Fact]

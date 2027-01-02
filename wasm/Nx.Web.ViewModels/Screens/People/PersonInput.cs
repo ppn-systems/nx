@@ -20,12 +20,12 @@ public static class PersonInput
     }
 
     // What a sign-in needs, or why it cannot be asked for. The password is never trimmed.
-    internal static string? RefusalOfSignIn(string name, string email, string password)
-        => name.Length == 0 ? "Staff_Error_Name"
-            : password.Length == 0 ? "Person_Error_NoPassword"
-            : string.IsNullOrWhiteSpace(password) ? "Person_Error_BlankPassword"
-            : email.Length == 0 ? "Person_Error_EmailNeeded"
-            : !IsEmail(email) ? "Person_Error_Email"
-            : name.Length > MaxAccountName ? "Person_Error_NameLong"
-            : null;
+    internal static (string? Key, FormField Field) RefusalOfSignIn(string name, string email, string password)
+        => name.Length == 0 ? ("Staff_Error_Name", FormField.Name)
+            : password.Length == 0 ? ("Person_Error_NoPassword", FormField.Password)
+            : string.IsNullOrWhiteSpace(password) ? ("Person_Error_BlankPassword", FormField.Password)
+            : email.Length == 0 ? ("Person_Error_EmailNeeded", FormField.Email)
+            : !IsEmail(email) ? ("Person_Error_Email", FormField.Email)
+            : name.Length > MaxAccountName ? ("Person_Error_NameLong", FormField.Name)
+            : (null, FormField.None);
 }

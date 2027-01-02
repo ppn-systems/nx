@@ -100,8 +100,12 @@ public sealed class SignInRulesScreen
     /// </summary>
     public string? MaxFaultKey
         => this.SessionMaxDays is < 1 or > HighestMaxDays ? "SignInRules_Error_Between"
-            : !this.IsIdleFaulty && this.SessionMaxDays < this.SessionIdleDays ? "SignInRules_Error_MaxBelowIdle"
+            : this.IsMaxBelowIdle ? "SignInRules_Error_MaxBelowIdle"
             : null;
+
+    /// <summary>Gets a value indicating whether the latest session end is allowed by itself but comes before the idle time.</summary>
+    public bool IsMaxBelowIdle
+        => this.SessionMaxDays is >= 1 and <= HighestMaxDays && !this.IsIdleFaulty && this.SessionMaxDays < this.SessionIdleDays;
 
     private SignInRulesSnapshot Typed => new(this.MinPasswordLength, this.SessionIdleDays, this.SessionMaxDays, this.MaxDevices);
 

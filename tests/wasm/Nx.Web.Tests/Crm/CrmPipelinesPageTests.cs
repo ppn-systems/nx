@@ -531,6 +531,42 @@ public sealed class CrmPipelinesPageTests : CrmHarness
     }
 
     [Theory]
+    [InlineData(OpStatus.NotFound, true)]
+    [InlineData(OpStatus.Unavailable, false)]
+    public async Task Record_AStartRefusedForItsPipeline_ReadsThePipelinesAgain(OpStatus status, bool readAgain)
+    {
+        DomRenderer page = await this.RecordAsync(Handler, data =>
+        {
+            this.Two(data);
+            data.ContactDeals = [];
+        }).ConfigureAwait(true);
+        _ = this.Data.Deals.OpenDealAsync(default, default, default, default).ReturnsForAnyArgs(
+            Task.FromResult(new DealWriteOutcome(status, null)));
+        await page.ClickAsync(await page.ByIdAsync("record-start").ConfigureAwait(true)).ConfigureAwait(true);
+        this.Data.Stages.Client.ClearReceivedCalls();
+
+        await page.RaiseAsync((await page.FindAsync(static n => n.Tag == "form" && n.All().Any(c => c.Attribute("id") == "start-pipeline")).ConfigureAwait(true))!, "onsubmit", EventArgs.Empty).ConfigureAwait(true);
+
+        _ = await this.Data.Stages.Client.Received(readAgain ? 1 : 0).ListDealPipelinesAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.NotFound, true)]
+    [InlineData(OpStatus.Unavailable, false)]
+    public async Task AMoveRefusedForItsPipeline_ReadsThePipelinesAgain(OpStatus status, bool readAgain)
+    {
+        DomRenderer page = await this.ShowAsync<Customers>(Handler, arrange: this.Two).ConfigureAwait(true);
+        _ = this.Data.Deals.MoveDealStageAsync(default, default, default, default).ReturnsForAnyArgs(
+            Task.FromResult(new DealWriteOutcome(status, null)));
+        await page.ClickAsync((await CardAsync(page, "Khách An").ConfigureAwait(true)).All().Single(static n => n.HasClass("act-move-pipeline"))).ConfigureAwait(true);
+        this.Data.Stages.Client.ClearReceivedCalls();
+
+        await page.RaiseAsync((await page.FindAsync(static n => n.Tag == "form").ConfigureAwait(true))!, "onsubmit", EventArgs.Empty).ConfigureAwait(true);
+
+        _ = await this.Data.Stages.Client.Received(readAgain ? 1 : 0).ListDealPipelinesAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task TheStartDialog_WhosePipelineLeftUse_SaysSo_AndStandsOnAnotherOrCloses(bool anotherLeft)

@@ -16,6 +16,7 @@ using Nx.Contracts.Omnichannel.Customers;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Socket.Omnichannel.Customers;
 using Nx.Web.Pages.Crm;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Crm;
 using Xunit;
 using static Nx.Web.Tests.Crm.FakeDealStages;
@@ -434,7 +435,7 @@ public sealed class CustomersPageTests : CrmHarness
         await page.Dispatcher.InvokeAsync(() => this.Data.PushDeal!(this.Data.DealOf(Guid.CreateVersion7(), Quote.StageId))).ConfigureAwait(true);
         await Task.Run(() => more.SetResult(new CustomerListOutcome(OpStatus.Ok, [this.Data.Binh], null))).ConfigureAwait(true);
         await click.ConfigureAwait(true);
-        await page.Dispatcher.InvokeAsync(() => this.Time.Advance(CustomerListScreen.Gather)).ConfigureAwait(true);
+        await page.Dispatcher.InvokeAsync(() => this.Time.Advance(BurstTimer.Delay)).ConfigureAwait(true);
         await page.Dispatcher.InvokeAsync(static () => { }).ConfigureAwait(true);
 
         Assert.True(reads > CustomerListScreen.PagesRead + 1, "Read " + reads);

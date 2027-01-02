@@ -41,7 +41,7 @@ public abstract class StaffRowForm
     internal virtual bool WritesProtected => false;
 
     // What the server would refuse, said before anything is sent.
-    internal abstract string? Refusal(StaffRecordSnapshot record);
+    internal abstract (string? Key, Func<string?>? Field) Refusal(StaffRecordSnapshot record);
 
     internal abstract Task<OpStatus> SendAsync(IStaffRecordSocketClient client, Guid recordId, long version, CancellationToken ct);
 
@@ -57,7 +57,7 @@ public abstract class StaffRowForm
     internal abstract void Rebase(StaffRecordSnapshot record);
 
     // What a refusal with "conflict" means for this row.
-    internal abstract string ConflictKey();
+    internal abstract (string Key, Func<string?>? Field) ConflictRefusal();
 }
 
 /// <summary>A contract, or an annex of one.</summary>
@@ -105,12 +105,12 @@ public sealed class StaffContractForm : StaffRowForm
         this.SigningDate,
         this.IsAnnex ? 0 : this.Expiry);
 
-    internal override string? Refusal(StaffRecordSnapshot record)
-        => !this.IsAnnex && this.Type is null ? "Staff_Error_ContractType"
-            : this.SigningDate == 0 ? "Staff_Error_SigningDate"
-            : !StaffFigures.IsAllowedDate(this.SigningDate) || !StaffFigures.IsAllowedDate(this.Expiry) ? "Staff_Error_Date"
-            : this.IsNew && record.Contracts.Count >= StaffLimits.MaxContracts ? "Staff_Limit_Contracts"
-            : null;
+    internal override (string? Key, Func<string?>? Field) Refusal(StaffRecordSnapshot record)
+        => !this.IsAnnex && this.Type is null ? ("Staff_Error_ContractType", static () => "sr-type")
+            : this.SigningDate == 0 ? ("Staff_Error_SigningDate", static () => "sr-signed")
+            : !StaffFigures.IsAllowedDate(this.SigningDate) || !StaffFigures.IsAllowedDate(this.Expiry)
+                ? ("Staff_Error_Date", () => StaffFigures.IsAllowedDate(this.SigningDate) ? "sr-expiry" : "sr-signed")
+            : (this.IsNew && record.Contracts.Count >= StaffLimits.MaxContracts ? "Staff_Limit_Contracts" : null, null);
 
     internal override Task<OpStatus> SendAsync(IStaffRecordSocketClient client, Guid recordId, long version, CancellationToken ct)
         => client.SaveContractAsync(recordId, version, this.Typed, ct);
@@ -127,11 +127,11 @@ public sealed class StaffContractForm : StaffRowForm
         this.Opened = this.Present;
     }
 
-    internal override string ConflictKey()
-        => this.IsNew ? "Staff_Error_RowRefused"
+    internal override (string Key, Func<string?>? Field) ConflictRefusal()
+        => (this.IsNew ? "Staff_Error_RowRefused"
             : this.Opened is { } was && ((was.Number.Length > 0 && this.Number.Trim().Length == 0) || (was.Expiry != 0 && this.Expiry == 0))
                 ? "Staff_Error_Hold"
-                : "Staff_Error_RowRefused";
+                : "Staff_Error_RowRefused", null);
 
     private StaffContract? Find(StaffRecordSnapshot record) => record.Contracts.FirstOrDefault(r => r.RowId == this.RowId);
 }
@@ -164,26 +164,25 @@ public sealed class StaffPayForm : StaffRowForm
 
     internal override bool WritesProtected => this.Salary.Chosen != StaffValueAction.Keep;
 
-    internal override string? Refusal(StaffRecordSnapshot record)
+    internal override (string? Key, Func<string?>? Field) Refusal(StaffRecordSnapshot record)
     {
         if (this.EffectiveDate == 0)
         {
-            return "Staff_Error_EffectiveDate";
+            return ("Staff_Error_EffectiveDate", static () => "sr-effective");
         }
 
         if (!StaffFigures.IsAllowedDate(this.EffectiveDate))
         {
-            return "Staff_Error_Date";
+            return ("Staff_Error_Date", static () => "sr-effective");
         }
 
         if (this.Salary.Chosen == StaffValueAction.Set && !StaffFigures.TryReadSalary(this.Salary.Text, out _))
         {
-            return "Staff_Error_Salary";
+            return ("Staff_Error_Salary", static () => "sr-salary");
         }
 
-        return !this.Salary.IsStoredAfterSave && this.PayGrade.Trim().Length == 0 ? "Staff_Error_PayNeeds"
-            : this.IsNew && record.Pay.Count >= StaffLimits.MaxPayRows ? "Staff_Limit_Pay"
-            : null;
+        return !this.Salary.IsStoredAfterSave && this.PayGrade.Trim().Length == 0 ? ("Staff_Error_PayNeeds", static () => "sr-grade")
+            : (this.IsNew && record.Pay.Count >= StaffLimits.MaxPayRows ? "Staff_Limit_Pay" : null, null);
     }
 
     internal override Task<OpStatus> SendAsync(IStaffRecordSocketClient client, Guid recordId, long version, CancellationToken ct)
@@ -217,12 +216,12 @@ public sealed class StaffPayForm : StaffRowForm
         }
     }
 
-    internal override string ConflictKey()
-        => this.IsNew ? "Staff_Error_RowRefused"
+    internal override (string Key, Func<string?>? Field) ConflictRefusal()
+        => (this.IsNew ? "Staff_Error_RowRefused"
             : this.Opened is { } was
                 && ((was.HasSalary && this.Salary.Chosen == StaffValueAction.Clear) || (was.PayGrade.Length > 0 && this.PayGrade.Trim().Length == 0))
                 ? "Staff_Error_Hold"
-                : "Staff_Error_RowRefused";
+                : "Staff_Error_RowRefused", null);
 
     private StaffPayRow? Find(StaffRecordSnapshot record) => record.Pay.FirstOrDefault(r => r.RowId == this.RowId);
 }
@@ -255,13 +254,12 @@ public sealed class StaffEventForm : StaffRowForm
 
     private StaffEvent Typed => new(this.RowId, this.Kind ?? StaffEventKind.NotGiven, this.Date, this.Text.Trim());
 
-    internal override string? Refusal(StaffRecordSnapshot record)
-        => this.Kind is null ? "Staff_Error_EventKind"
-            : this.Date == 0 ? "Staff_Error_EventDate"
-            : !StaffFigures.IsAllowedDate(this.Date) ? "Staff_Error_Date"
-            : this.Text.Trim().Length == 0 ? "Staff_Error_EventText"
-            : this.IsNew && record.Events.Count >= StaffLimits.MaxEvents ? "Staff_Limit_Events"
-            : null;
+    internal override (string? Key, Func<string?>? Field) Refusal(StaffRecordSnapshot record)
+        => this.Kind is null ? ("Staff_Error_EventKind", static () => "sr-kind")
+            : this.Date == 0 ? ("Staff_Error_EventDate", static () => "sr-date")
+            : !StaffFigures.IsAllowedDate(this.Date) ? ("Staff_Error_Date", static () => "sr-date")
+            : this.Text.Trim().Length == 0 ? ("Staff_Error_EventText", static () => "sr-text")
+            : (this.IsNew && record.Events.Count >= StaffLimits.MaxEvents ? "Staff_Limit_Events" : null, null);
 
     internal override Task<OpStatus> SendAsync(IStaffRecordSocketClient client, Guid recordId, long version, CancellationToken ct)
         => client.SaveEventAsync(recordId, version, this.Typed, ct);
@@ -278,7 +276,7 @@ public sealed class StaffEventForm : StaffRowForm
         this.Opened = this.Present;
     }
 
-    internal override string ConflictKey() => "Staff_Error_RowRefused";
+    internal override (string Key, Func<string?>? Field) ConflictRefusal() => ("Staff_Error_RowRefused", null);
 
     private StaffEvent? Find(StaffRecordSnapshot record) => record.Events.FirstOrDefault(r => r.RowId == this.RowId);
 }
@@ -309,18 +307,18 @@ public sealed class StaffYearForm : StaffRowForm
 
     private StaffYear? Opened { get; set; }
 
-    internal override string? Refusal(StaffRecordSnapshot record)
+    internal override (string? Key, Func<string?>? Field) Refusal(StaffRecordSnapshot record)
     {
         if (this.Read() is not { } typed)
         {
-            return !int.TryParse(this.Year.Trim(), out int year) || year is < StaffLimits.MinYear or > StaffLimits.MaxYear ? "Staff_Error_Year"
-                : this.DaysOff.Trim().Length == 0 || this.Overtime.Trim().Length == 0 ? "Staff_Error_FiguresNeeded"
-                : "Staff_Error_Figures";
+            return !int.TryParse(this.Year.Trim(), out int year) || year is < StaffLimits.MinYear or > StaffLimits.MaxYear
+                ? ("Staff_Error_Year", static () => "sr-year")
+                : (this.DaysOff.Trim().Length == 0 || this.Overtime.Trim().Length == 0 ? "Staff_Error_FiguresNeeded" : "Staff_Error_Figures",
+                    () => StaffFigures.TryReadTenths(this.DaysOff, StaffLimits.MaxDaysOffTenths, out _) ? "sr-hours" : "sr-days");
         }
 
-        return record.Years.Any(r => r.Year == typed.Year && r.RowId != this.RowId) ? "Staff_Error_YearThere"
-            : this.IsNew && record.Years.Count >= StaffLimits.MaxYears ? "Staff_Limit_Years"
-            : null;
+        return record.Years.Any(r => r.Year == typed.Year && r.RowId != this.RowId) ? this.ConflictRefusal()
+            : (this.IsNew && record.Years.Count >= StaffLimits.MaxYears ? "Staff_Limit_Years" : null, null);
     }
 
     internal override Task<OpStatus> SendAsync(IStaffRecordSocketClient client, Guid recordId, long version, CancellationToken ct)
@@ -338,7 +336,7 @@ public sealed class StaffYearForm : StaffRowForm
         this.Opened = this.Present;
     }
 
-    internal override string ConflictKey() => "Staff_Error_YearThere";
+    internal override (string Key, Func<string?>? Field) ConflictRefusal() => ("Staff_Error_YearThere", static () => "sr-year");
 
     private StaffYear? Read()
         => int.TryParse(this.Year.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int year)

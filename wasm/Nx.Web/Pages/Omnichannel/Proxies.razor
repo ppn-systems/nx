@@ -211,17 +211,17 @@ else
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
     // What is wrong with one field stands under it; anything else stands above the buttons.
-    private string? NameError => ErrorFor("Proxy_Error_Name", "Proxy_Error_NameTaken");
+    private string? NameError => ErrorFor(FormField.Name);
 
-    private string? HostError => ErrorFor("Proxy_Error_Host");
+    private string? HostError => ErrorFor(FormField.Host);
 
-    private string? PortError => ErrorFor("Proxy_Error_Port");
+    private string? PortError => ErrorFor(FormField.Port);
 
-    private string? UserError => ErrorFor("Proxy_Error_Retype", "Proxy_Error_Credentials");
+    private string? UserError => ErrorFor(FormField.Credentials);
 
     private static string Marked(string? error) => error is null ? "field" : "field field--invalid";
 
-    private string? ErrorFor(params string[] keys) => _screen.EditorErrorKey is { } key && keys.Contains(key) ? L[key].Value : null;
+    private string? ErrorFor(FormField field) => _screen.FieldInError == field ? L[_screen.EditorErrorKey!].Value : null;
 
     protected override async Task OnInitializedAsync()
     {

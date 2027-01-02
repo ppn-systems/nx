@@ -19,6 +19,9 @@ public sealed class MemberDialogGate
     /// <summary>Gets a value indicating whether a dialog request is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
+    // What the server answered to the last request, or null; a dialog places its refusal by it.
+    internal OpStatus? LastStatus => _command.LastStatus;
+
     /// <summary>Gets a value indicating whether a client exists and no dialog request is in flight.</summary>
     /// <param name="client">Accessor of the live feature client (changes after a reconnect).</param>
     public bool IsAvailable<TClient>(Func<TClient?> client)

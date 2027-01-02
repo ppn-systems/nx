@@ -102,7 +102,22 @@ public sealed class AnnouncementsScreen : IDisposable
     public AnnouncementText? Preview { get; private set; }
 
     /// <summary>Gets the localization key of the last editor error, or null.</summary>
-    public string? EditorErrorKey { get; private set; }
+    public string? EditorErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+            this.IsChangedElsewhere = false;
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the refusal is that somebody else corrected the announcement being edited.</summary>
+    public bool IsChangedElsewhere { get; private set; }
+
+    /// <summary>Gets the field <see cref="EditorErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets the announcement about to be ended or withdrawn, or null.</summary>
     public ManagedAnnouncementSnapshot? Pending { get; private set; }
@@ -232,8 +247,9 @@ public sealed class AnnouncementsScreen : IDisposable
             return false;
         }
 
-        this.Preview = this.Check(draft, out string? error);
+        this.Preview = this.Check(draft, out string? error, out FormField faulty);
         this.EditorErrorKey = error;
+        this.FieldInError = faulty;
         return this.Preview is not null;
     }
 
@@ -255,11 +271,12 @@ public sealed class AnnouncementsScreen : IDisposable
         }
 
         // Time has passed since the preview was opened.
-        AnnouncementText? text = this.Check(draft, out string? error);
+        AnnouncementText? text = this.Check(draft, out string? error, out FormField faulty);
         if (text is null)
         {
             this.Preview = null;
             this.EditorErrorKey = error;
+            this.FieldInError = faulty;
             return false;
         }
 
@@ -350,6 +367,7 @@ public sealed class AnnouncementsScreen : IDisposable
         {
             draft.Original = now;
             this.EditorErrorKey = "Announcements_Error_Changed";
+            this.IsChangedElsewhere = true;
         }
     }
 
@@ -371,19 +389,19 @@ public sealed class AnnouncementsScreen : IDisposable
         this.PendingErrorKey = null;
     }
 
-    private AnnouncementText? Check(AnnouncementDraft draft, out string? errorKey)
+    private AnnouncementText? Check(AnnouncementDraft draft, out string? errorKey, out FormField faulty)
     {
         string title = draft.Title.Trim();
         string body = draft.Body.Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
         if (title.Length is < 1 or > MaxTitleLength)
         {
-            errorKey = "Announcements_Error_Title";
+            (errorKey, faulty) = ("Announcements_Error_Title", FormField.Title);
             return null;
         }
 
         if (body.Length > MaxBodyLength)
         {
-            errorKey = "Announcements_Error_Body";
+            (errorKey, faulty) = ("Announcements_Error_Body", FormField.Body);
             return null;
         }
 
@@ -394,14 +412,14 @@ public sealed class AnnouncementsScreen : IDisposable
             start = this.FromInput(draft.StartText);
             if (start is null)
             {
-                errorKey = "Announcements_Error_Start";
+                (errorKey, faulty) = ("Announcements_Error_Start", FormField.Start);
                 return null;
             }
         }
 
         if (this.EndOf(draft) is not { } end)
         {
-            errorKey = "Announcements_Error_End";
+            (errorKey, faulty) = ("Announcements_Error_End", FormField.End);
             return null;
         }
 
@@ -409,17 +427,17 @@ public sealed class AnnouncementsScreen : IDisposable
         DateTimeOffset from = start is { } planned && planned > now ? planned : now;
         if (end <= from)
         {
-            errorKey = "Announcements_Error_EndBeforeStart";
+            (errorKey, faulty) = ("Announcements_Error_EndBeforeStart", FormField.End);
             return null;
         }
 
         if (end - from > TimeSpan.FromDays(MaxDurationDays))
         {
-            errorKey = "Announcements_Error_TooLong";
+            (errorKey, faulty) = ("Announcements_Error_TooLong", FormField.End);
             return null;
         }
 
-        errorKey = null;
+        (errorKey, faulty) = (null, FormField.None);
         return new AnnouncementText(title, body, draft.Level, start, end);
     }
 

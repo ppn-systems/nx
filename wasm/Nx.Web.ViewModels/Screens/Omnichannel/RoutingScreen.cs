@@ -105,7 +105,22 @@ public sealed class RoutingScreen : IDisposable
     public bool IsBusy => _command.IsBusy;
 
     /// <summary>Gets the localization key of the last error, or null.</summary>
-    public string? ErrorKey { get; private set; }
+    public string? ErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+            this.CanRetryLoad = true;
+        }
+    }
+
+    /// <summary>Gets a value indicating whether asking again can help after a failed load: not for a refused right or a removed account.</summary>
+    public bool CanRetryLoad { get; private set; } = true;
+
+    /// <summary>Gets the field <see cref="ErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether another session changed the settings since they were loaded.</summary>
     public bool HasRemoteChange { get; private set; }
@@ -356,6 +371,7 @@ public sealed class RoutingScreen : IDisposable
             else
             {
                 this.ErrorKey = outcome.Status == OpStatus.NotFound ? "Routing_Error_AccountGone" : ScreenErrors.ForStatus(outcome.Status);
+                this.CanRetryLoad = outcome.Status is not (OpStatus.NotFound or OpStatus.Forbidden);
             }
 
             await this.LoadMembersAsync(ct).ConfigureAwait(false);
@@ -364,6 +380,7 @@ public sealed class RoutingScreen : IDisposable
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
             this.ErrorKey = ScreenErrors.ForException(ex);
+            this.CanRetryLoad = !ScreenErrors.IsForbidden(ex);
         }
         finally
         {
@@ -432,10 +449,11 @@ public sealed class RoutingScreen : IDisposable
         }
 
         RoutingSettingsSnapshot edited = this.Edited(loaded);
-        string? invalid = Validate(edited);
+        (string? invalid, FormField faulty) = Validate(edited);
         if (invalid is not null)
         {
             this.ErrorKey = invalid;
+            this.FieldInError = faulty;
             this.RaiseChanged();
             return false;
         }
@@ -530,24 +548,24 @@ public sealed class RoutingScreen : IDisposable
         ];
     }
 
-    private static string? Validate(RoutingSettingsSnapshot edited)
+    private static (string? Key, FormField Field) Validate(RoutingSettingsSnapshot edited)
     {
         if (edited.MaxUnrepliedPerAgent is < 0 or > MaxUnrepliedLimit)
         {
-            return "Routing_Error_MaxUnreplied";
+            return ("Routing_Error_MaxUnreplied", FormField.MaxUnreplied);
         }
 
         if (edited.Agents.Count > MaxAgents)
         {
-            return "Routing_Error_TooManyAgents";
+            return ("Routing_Error_TooManyAgents", FormField.None);
         }
 
         if (edited.Agents.Any(static a => a.Weight is < 1 or > MaxWeight))
         {
-            return "Routing_Error_Weight";
+            return ("Routing_Error_Weight", FormField.Weight);
         }
 
-        return edited.Agents.Select(static a => a.MemberId).Distinct().Count() != edited.Agents.Count ? "Routing_Error_Duplicate" : null;
+        return (edited.Agents.Select(static a => a.MemberId).Distinct().Count() != edited.Agents.Count ? "Routing_Error_Duplicate" : null, FormField.None);
     }
 
     private void Swap(int a, int b)

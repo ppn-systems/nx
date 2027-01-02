@@ -7,6 +7,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
+using Nalix.Abstractions.Networking.Protocols;
+using Nalix.SDK.Options;
 using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
@@ -203,6 +205,34 @@ public sealed class RoutingScreenTests
             .Returns(Task.FromResult(OpStatus.NotFound));
         Assert.False(await screen.SaveAsync());
         Assert.Equal("Routing_Error_AccountGone", screen.ErrorKey);
+    }
+
+    [Theory]
+    [InlineData(OpStatus.Forbidden, false)]
+    [InlineData(OpStatus.NotFound, false)]
+    [InlineData(OpStatus.Unavailable, true)]
+    public async Task ARefusedLoad_OffersARetry_OnlyWhereAskingAgainCanHelp(OpStatus status, bool retry)
+    {
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
+        _ = omni.GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new GetRoutingSettingsOutcome(status, s_loaded)));
+
+        await screen.LoadAsync();
+
+        Assert.Equal(retry, screen.CanRetryLoad);
+    }
+
+    [Fact]
+    public async Task ALoadTheServerRejectsForLackOfTheRight_OffersNoRetry()
+    {
+        (RoutingScreen screen, IRoutingSocketClient omni, _) = Create();
+        _ = omni.GetRoutingSettingsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<GetRoutingSettingsOutcome>(
+                new RequestRejectedException(ProtocolReason.FORBIDDEN, ProtocolAdvice.NONE, 0x1010, 1, TimeSpan.Zero, 0)));
+
+        await screen.LoadAsync();
+
+        Assert.False(screen.CanRetryLoad);
     }
 
     [Fact]

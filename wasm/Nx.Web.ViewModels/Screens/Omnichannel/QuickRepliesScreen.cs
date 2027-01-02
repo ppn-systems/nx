@@ -171,7 +171,18 @@ public sealed partial class QuickRepliesScreen : IDisposable
     public QuickReplyDraft? Draft { get; private set; }
 
     /// <summary>Gets the localization key of the last editor error, or null.</summary>
-    public string? EditorErrorKey { get; private set; }
+    public string? EditorErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="EditorErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether somebody else changed the reply being edited.</summary>
     public bool ChangedElsewhere
@@ -270,7 +281,8 @@ public sealed partial class QuickRepliesScreen : IDisposable
 
         string shortcut = FoldShortcut(draft.Shortcut);
         string title = draft.Title.Trim();
-        this.EditorErrorKey = this.Problem(draft, shortcut, title);
+        (this.EditorErrorKey, FormField faulty) = this.Problem(draft, shortcut, title);
+        this.FieldInError = faulty;
         if (this.EditorErrorKey is not null)
         {
             return false;
@@ -297,6 +309,7 @@ public sealed partial class QuickRepliesScreen : IDisposable
                 : ScreenErrors.ForStatus(status)).ConfigureAwait(false);
         if (!saved)
         {
+            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Shortcut : FormField.None;
             return false;
         }
 
@@ -349,29 +362,29 @@ public sealed partial class QuickRepliesScreen : IDisposable
         return (value.StartsWith('/') ? value[1..] : value).ToLowerInvariant();
     }
 
-    private string? Problem(QuickReplyDraft draft, string shortcut, string title)
+    private (string? Key, FormField Field) Problem(QuickReplyDraft draft, string shortcut, string title)
     {
         if (!Shortcut().IsMatch(shortcut))
         {
-            return "QuickReplies_Error_Shortcut";
+            return ("QuickReplies_Error_Shortcut", FormField.Shortcut);
         }
 
         if (title.Length is < 1 or > MaxTitleLength)
         {
-            return "QuickReplies_Error_Title";
+            return ("QuickReplies_Error_Title", FormField.Title);
         }
 
         if (draft.Body.Length > MaxBodyLength || (draft.Body.Trim().Length == 0 && draft.AttachmentCount == 0))
         {
-            return "QuickReplies_Error_Body";
+            return ("QuickReplies_Error_Body", FormField.Body);
         }
 
         if (Token().Matches(draft.Body).Any(m => !s_placeholders.Contains(m.Value, StringComparer.Ordinal)))
         {
-            return "QuickReplies_Error_Placeholder";
+            return ("QuickReplies_Error_Placeholder", FormField.Body);
         }
 
-        return draft.Original is null && _replies.Count >= MaxShared ? "QuickReplies_Error_Limit" : null;
+        return (draft.Original is null && _replies.Count >= MaxShared ? "QuickReplies_Error_Limit" : null, FormField.None);
     }
 
     private QuickReplySnapshot? Find(Guid id) => _replies.FirstOrDefault(r => r.Id == id);

@@ -9,7 +9,7 @@
             {
                 <div class="field">
                     <label class="field__label" for="close-amount">@L["Crm_WonAmount"]</label>
-                    <FieldError For="close-amount" Error="@Under(AmountKey)" Context="wrong">
+                    <FieldError For="close-amount" Error="@Under(FormField.Amount)" Context="wrong">
                         <input id="close-amount" type="text" inputmode="numeric" @attributes="wrong" value="@Draft.AmountInput" @oninput="e => Draft.AmountInput = e.Value as string ?? string.Empty" />
                     </FieldError>
                 </div>
@@ -18,7 +18,7 @@
             {
                 <fieldset>
                     <legend>@L["Crm_LostWhy"]</legend>
-                    <FieldError For="close-reason" Error="@Under(ReasonKey)" Context="wrong">
+                    <FieldError For="close-reason" Error="@Under(FormField.Reason)" Context="wrong">
                         @foreach (DealLostReason reason in Reasons)
                         {
                             <label @key="reason" class="check">
@@ -29,7 +29,7 @@
                     </FieldError>
                 </fieldset>
             }
-            @if (ErrorKey is not null && ErrorKey != AmountKey && ErrorKey != ReasonKey)
+            @if (ErrorKey is not null && FieldInError == FormField.None)
             {
                 <p id="close-error" class="error" role="alert">@L[ErrorKey]</p>
             }
@@ -42,15 +42,14 @@
 </div>
 
 @code {
-    private const string AmountKey = "Crm_Error_Amount";
-    private const string ReasonKey = "Crm_Error_Reason";
-
     private static readonly DealLostReason[] Reasons =
         [DealLostReason.Price, DealLostReason.NotNow, DealLostReason.BoughtElsewhere, DealLostReason.NoAnswer, DealLostReason.Other];
 
     [Parameter, EditorRequired] public DealCloseDraft Draft { get; set; } = default!;
 
     [Parameter] public string? ErrorKey { get; set; }
+
+    [Parameter] public FormField FieldInError { get; set; }
 
     [Parameter] public bool IsBusy { get; set; }
 
@@ -59,5 +58,5 @@
     [Parameter] public EventCallback OnCancel { get; set; }
 
     // The words of a refusal that is about one field, which stand under it.
-    private string? Under(string key) => ErrorKey == key ? L[key].Value : null;
+    private string? Under(FormField field) => FieldInError == field && ErrorKey is { } key ? L[key].Value : null;
 }

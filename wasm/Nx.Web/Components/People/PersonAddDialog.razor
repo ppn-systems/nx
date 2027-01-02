@@ -24,7 +24,7 @@
                 }
                 <div class="field">
                     <label class="field__label" for="pa-name">@L["Staff_Name"]</label>
-                    <FieldError For="pa-name" Error="@ErrorFor("pa-name")">
+                    <FieldError For="pa-name" Error="@ErrorFor(FormField.Name)">
                         <ChildContent Context="field">
                             <input id="pa-name" @attributes="field" type="text" maxlength="128" disabled="@Flow.IsBusy" value="@Flow.Name" @oninput="e => Flow.Name = Text(e)" />
                         </ChildContent>
@@ -34,7 +34,7 @@
                 {
                     <div class="field">
                         <label class="field__label" for="pa-email">@L["Members_Email"]</label>
-                        <FieldError For="pa-email" Error="@ErrorFor("pa-email")">
+                        <FieldError For="pa-email" Error="@ErrorFor(FormField.Email)">
                             <ChildContent Context="field">
                                 <input id="pa-email" @attributes="field" type="email" maxlength="@MemberProvisionDraft.MaxEmailLength" disabled="@Flow.IsBusy" value="@Flow.Email" @oninput="e => Flow.Email = Text(e)" />
                             </ChildContent>
@@ -42,7 +42,7 @@
                     </div>
                     <div class="field">
                         <label class="field__label" for="pa-password">@L["Provision_Password"]</label>
-                        <FieldError For="pa-password" Error="@ErrorFor("pa-password")">
+                        <FieldError For="pa-password" Error="@ErrorFor(FormField.Password)">
                             <ChildContent Context="field">
                                 <input id="pa-password" @attributes="field" type="password" maxlength="@MemberProvisionDraft.MaxPasswordLength" autocomplete="new-password" disabled="@Flow.IsBusy" value="@Flow.Password" @oninput="e => Flow.Password = Text(e)" />
                             </ChildContent>
@@ -96,7 +96,7 @@
                     </div>
                     <PortraitWatch For="pa-matches" />
                 }
-                @if (Flow.ErrorKey is not null && (FieldOf(Flow.ErrorKey) is not { } at || (at != "pa-name" && !(Flow.CanSignIn && Flow.ChoseSignIn))))
+                @if (Flow.ErrorKey is not null && (Flow.FieldInError == FormField.None || (Flow.FieldInError != FormField.Name && !(Flow.CanSignIn && Flow.ChoseSignIn))))
                 {
                     <p class="error" role="alert">@ErrorText</p>
                 }
@@ -129,17 +129,8 @@
 
     private string ErrorText => string.Format(System.Globalization.CultureInfo.CurrentCulture, L[Flow.ErrorKey!].Value, Flow.MinPasswordLength);
 
-    // The words of a refusal stand under the field they are about, where there is one.
-    private static string? FieldOf(string key) => key switch
-    {
-        "Staff_Error_Name" or "Person_Error_NameLong" => "pa-name",
-        "Person_Error_EmailNeeded" or "Person_Error_Email" or "Person_Error_EmailTaken" => "pa-email",
-        "Person_Error_NoPassword" or "Person_Error_BlankPassword" or "Person_Error_PasswordAgain" or ScreenErrors.PasswordTooShort => "pa-password",
-        _ => null,
-    };
-
     // A field that is not drawn cannot carry words; they then stand in the body.
-    private string? ErrorFor(string field) => Flow.ErrorKey is not null && FieldOf(Flow.ErrorKey) == field ? ErrorText : null;
+    private string? ErrorFor(FormField field) => Flow.FieldInError == field ? ErrorText : null;
 
     private static string Text(ChangeEventArgs e) => e.Value?.ToString() ?? string.Empty;
 

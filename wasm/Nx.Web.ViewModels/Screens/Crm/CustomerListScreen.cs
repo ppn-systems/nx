@@ -25,9 +25,6 @@ public sealed class CustomerListScreen : IDisposable
     /// <summary>Most pages read before the rest waits for <see cref="LoadMoreAsync"/>.</summary>
     public const int PagesRead = 10;
 
-    /// <summary>How long changes are gathered before the list is read again.</summary>
-    public static readonly TimeSpan Gather = TimeSpan.FromSeconds(1);
-
     private readonly Func<ICustomerSocketClient?> _customersClient;
     private readonly Func<IDealSocketClient?> _dealsClient;
     private readonly Func<IFollowUpSocketClient?> _followUpsClient;
@@ -38,7 +35,7 @@ public sealed class CustomerListScreen : IDisposable
     private readonly ClientSubscription<IDealSocketClient> _dealPush;
     private readonly ClientSubscription<IDealSocketClient> _stagePush;
     private readonly ClientSubscription<IFollowUpSocketClient> _followUpPush;
-    private readonly ITimer _gather;
+    private readonly BurstTimer _burst;
     private readonly Dictionary<DealOutcome, (List<CustomerSnapshot> Rows, ClosedDealPageKey? Next)> _closed = [];
     // The deals reopened since the last further page of a closing column was asked for.
     private readonly HashSet<Guid> _reopened = [];
@@ -46,7 +43,6 @@ public sealed class CustomerListScreen : IDisposable
     private CrmQuery _wanted = new();
     private CustomerPageKey? _next;
     private CustomerTotalsOutcome? _every;
-    private bool _gathering;
     private bool _changed;
     private bool _disposed;
 
@@ -77,7 +73,7 @@ public sealed class CustomerListScreen : IDisposable
         _dealPush = new(client => client.SubscribeDealChanged(this.OnDealChanged));
         _stagePush = new(client => client.SubscribeDealStagesChanged(this.OnStagesChanged));
         _followUpPush = new(client => client.SubscribeFollowUpChanged(this.OnFollowUpChanged));
-        _gather = time.CreateTimer(_ => _ = this.FlushAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _burst = new(time, this.FlushAsync);
     }
 
     /// <summary>Raised after a change that did not come from a call of the page.</summary>
@@ -126,6 +122,9 @@ public sealed class CustomerListScreen : IDisposable
     /// <summary>Gets a value indicating whether a change is in flight.</summary>
     public bool IsBusy => _command.IsBusy;
 
+    // A move refused for its target: the pipelines on the screen are no longer the ones to choose from.
+    private bool NeedsReload => CrmText.IsTargetGone(_command.LastStatus);
+
     /// <summary>Gets the card waiting for its order value or reason, or null.</summary>
     public DealCloseDraft? Closing { get; private set; }
 
@@ -133,7 +132,18 @@ public sealed class CustomerListScreen : IDisposable
     public DealMoveDraft? Moving { get; private set; }
 
     /// <summary>Gets the localization key of why the open dialog was refused, or null.</summary>
-    public string? DialogErrorKey { get; private set; }
+    public string? DialogErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.DialogFieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="DialogErrorKey"/> is about.</summary>
+    public FormField DialogFieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether a dialog of this screen is open.</summary>
     public bool HasDialog => this.Closing is not null || this.Moving is not null;
@@ -368,7 +378,7 @@ public sealed class CustomerListScreen : IDisposable
         // A change arrived while this read was under way.
         if (_changed)
         {
-            this.Gathered();
+            _burst.Signal();
         }
     }
 
@@ -415,7 +425,7 @@ public sealed class CustomerListScreen : IDisposable
 
         if (_changed)
         {
-            this.Gathered();
+            _burst.Signal();
         }
     }
 
@@ -456,7 +466,7 @@ public sealed class CustomerListScreen : IDisposable
         // A change arrived while this read was under way.
         if (_changed)
         {
-            this.Gathered();
+            _burst.Signal();
         }
     }
 
@@ -541,6 +551,7 @@ public sealed class CustomerListScreen : IDisposable
             if (!CrmText.TryReadAmount(draft.AmountInput, out long? amount) || amount is not { } won)
             {
                 this.DialogErrorKey = "Crm_Error_Amount";
+                this.DialogFieldInError = FormField.Amount;
                 return false;
             }
 
@@ -551,6 +562,7 @@ public sealed class CustomerListScreen : IDisposable
             if (draft.Reason == DealLostReason.None)
             {
                 this.DialogErrorKey = "Crm_Error_Reason";
+                this.DialogFieldInError = FormField.Reason;
                 return false;
             }
 
@@ -585,7 +597,7 @@ public sealed class CustomerListScreen : IDisposable
             ct).ConfigureAwait(false);
 
         // A target that was archived or taken away: the pipelines are read again.
-        if (!moved && this.DialogErrorKey == CrmText.TargetError)
+        if (!moved && this.NeedsReload)
         {
             await this.ReloadAsync(ct).ConfigureAwait(false);
         }
@@ -644,7 +656,7 @@ public sealed class CustomerListScreen : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        _gather.Dispose();
+        _burst.Dispose();
         _dealPush.Dispose();
         _stagePush.Dispose();
         _followUpPush.Dispose();
@@ -734,7 +746,7 @@ public sealed class CustomerListScreen : IDisposable
                 }
             }
         }
-        else if (status is OpStatus.Stale or OpStatus.Conflict)
+        else if (CrmText.IsStale(status))
         {
             if (answered is { Outcome: DealOutcome.Open })
             {
@@ -837,23 +849,12 @@ public sealed class CustomerListScreen : IDisposable
         _changed = true;
         if (!this.IsLoading)
         {
-            this.Gathered();
-        }
-    }
-
-    // One timer for a burst of changes: it is not pushed back by the next one, so a busy inbox cannot starve the page.
-    private void Gathered()
-    {
-        if (!_gathering && !_disposed)
-        {
-            _gathering = true;
-            _ = _gather.Change(Gather, Timeout.InfiniteTimeSpan);
+            _burst.Signal();
         }
     }
 
     private async Task FlushAsync()
     {
-        _gathering = false;
         if (_disposed || this.IsLoading || !_changed)
         {
             return;

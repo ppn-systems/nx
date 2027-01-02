@@ -183,7 +183,18 @@ public sealed class RolesScreen
     public RoleDraft? Draft { get; private set; }
 
     /// <summary>Gets the localization key of the last editor error, or null.</summary>
-    public string? EditorErrorKey { get; private set; }
+    public string? EditorErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.EditorFieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="EditorErrorKey"/> is about.</summary>
+    public FormField EditorFieldInError { get; private set; }
 
     /// <summary>Gets the slug awaiting delete confirmation, or null.</summary>
     public string? PendingDeleteSlug { get; private set; }
@@ -522,25 +533,37 @@ public sealed class RolesScreen
         }
 
         this.FillCode(draft);
-        if (this.Problem(draft) is { } problem)
+        if (this.Problem(draft) is { Key: { } problem, Field: var faulty })
         {
             this.EditorErrorKey = problem;
+            this.EditorFieldInError = faulty;
             draft.IsReviewing = false;
             return false;
         }
 
+        Reread read = Reread.Fresh;
         string? refusal = null;
         this.EditorNeedsLoad = false;
         draft.IsReviewing = await _command.RunAsync(
             async () =>
             {
-                refusal = await this.RereadAsync(client, draft, ct).ConfigureAwait(false);
+                read = await this.RereadAsync(client, draft, ct).ConfigureAwait(false);
+                refusal = read switch
+                {
+                    Reread.Unreadable => "Roles_Error_Reload",
+                    Reread.Gone => "Roles_Error_Gone",
+                    Reread.Changed => "Roles_Error_Changed",
+                    Reread.Faulty => this.Problem(draft).Key,
+                    Reread.Fresh => null,
+                    _ => null,
+                };
                 return refusal is null ? OpStatus.Ok : OpStatus.Conflict;
             },
             k => this.EditorErrorKey = k,
             ct,
             _ => refusal!).ConfigureAwait(false);
-        this.EditorNeedsLoad = refusal is "Roles_Error_Changed" or "Roles_Error_Gone";
+        this.EditorFieldInError = read == Reread.Faulty ? this.Problem(draft).Field : FormField.None;
+        this.EditorNeedsLoad = read is Reread.Changed or Reread.Gone;
         return draft.IsReviewing;
     }
 
@@ -640,9 +663,10 @@ public sealed class RolesScreen
         }
 
         this.FillCode(draft);
-        if (this.Problem(draft) is { } problem)
+        if (this.Problem(draft) is { Key: { } problem, Field: var faulty })
         {
             this.EditorErrorKey = problem;
+            this.EditorFieldInError = faulty;
             draft.IsReviewing = false;
             return false;
         }
@@ -676,6 +700,7 @@ public sealed class RolesScreen
         if (!saved)
         {
             draft.ShowsCode |= answer == OpStatus.Stale && !draft.IsEdit;
+            this.EditorFieldInError = answer == OpStatus.Stale && !draft.IsEdit ? FormField.Slug : FormField.None;
 
             // Back to the form, with what was typed.
             if (answer == OpStatus.Stale || (answer == OpStatus.NotFound && draft.IsEdit))
@@ -819,66 +844,68 @@ public sealed class RolesScreen
         return status;
     }
 
-    // Reads the roles again and returns why the draft must not be sent over them, or null.
-    private async Task<string?> RereadAsync(IRoleSocketClient client, RoleDraft draft, CancellationToken ct)
+    // What reading the roles again says about sending the draft over them.
+    private async Task<Reread> RereadAsync(IRoleSocketClient client, RoleDraft draft, CancellationToken ct)
     {
         try
         {
             (OpStatus status, OrganizationRoleDefinitionWire[] roles) = await client.ListOrganizationRolesAsync(ct).ConfigureAwait(false);
             if (status != OpStatus.Ok)
             {
-                return "Roles_Error_Reload";
+                return Reread.Unreadable;
             }
 
             _roles = [.. roles];
         }
         catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
         {
-            return "Roles_Error_Reload";
+            return Reread.Unreadable;
         }
 
         this.RebuildCatalog();
         if (draft.Original is not { } opened)
         {
             this.FillCode(draft);
-            return this.Problem(draft);
+            return this.Problem(draft).Key is null ? Reread.Fresh : Reread.Faulty;
         }
 
         OrganizationRoleDefinitionWire? now = this.Find(opened.Slug);
-        return now is null ? "Roles_Error_Gone"
-            : now.Revision != opened.Revision ? "Roles_Error_Changed"
-            : null;
+        return now is null ? Reread.Gone
+            : now.Revision != opened.Revision ? Reread.Changed
+            : Reread.Fresh;
     }
 
     private OrganizationRoleDefinitionWire? Find(string slug)
         => _roles.Find(r => string.Equals(r.Slug, slug, StringComparison.Ordinal));
 
-    private string? Problem(RoleDraft draft)
+    private (string? Key, FormField Field) Problem(RoleDraft draft)
     {
         if (!draft.IsWithinLimits)
         {
-            return ScreenErrors.ForStatus(OpStatus.Invalid);
+            return (ScreenErrors.ForStatus(OpStatus.Invalid), FormField.None);
         }
 
         if (string.IsNullOrWhiteSpace(draft.Slug) || string.IsNullOrWhiteSpace(draft.DisplayName))
         {
-            return "Roles_Error_Name";
+            return ("Roles_Error_Name", FormField.Name);
         }
 
         // A rank the member types stays below their own; a rank the role already has is left to the server.
         if (draft.Priority != draft.Original?.Priority && !this.Authority.Outranks(draft.Priority))
         {
-            return "Roles_Error_Rank";
+            return ("Roles_Error_Rank", FormField.None);
         }
 
         // Such a role could not be told from the system one anywhere roles are listed.
         if (RoleNaming.IsSystemName(draft.DisplayName))
         {
-            return "Roles_Error_SystemName";
+            return ("Roles_Error_SystemName", FormField.Name);
         }
 
         // Saving a new role under a taken code would replace that role on the server.
-        return !draft.IsEdit && this.Find(draft.Slug.Trim().ToLowerInvariant()) is not null ? "Roles_Error_SlugTaken" : null;
+        return !draft.IsEdit && this.Find(draft.Slug.Trim().ToLowerInvariant()) is not null
+            ? ("Roles_Error_SlugTaken", FormField.Slug)
+            : (null, FormField.None);
     }
 
     private int? CountHolders(IReadOnlySet<string> slugs)
@@ -929,5 +956,14 @@ public sealed class RolesScreen
     {
         IEnumerable<string> held = _roles.SelectMany(static r => r.Permissions).Concat(this.Draft?.Permissions ?? Enumerable.Empty<string>());
         this.EditorCatalog = PermissionGroup.Arrange(PermissionCatalog.All.Select(static p => p.Node).Concat(held));
+    }
+
+    private enum Reread
+    {
+        Fresh,
+        Unreadable,
+        Gone,
+        Changed,
+        Faulty,
     }
 }

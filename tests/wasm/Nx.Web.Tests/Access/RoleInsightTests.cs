@@ -254,6 +254,7 @@ public sealed class RoleInsightTests
 
         Assert.False(await screen.ReviewAsync());
         Assert.Equal("Roles_Error_SlugTaken", screen.EditorErrorKey);
+        Assert.Equal(FormField.Slug, screen.EditorFieldInError);
     }
 
     [Fact]
@@ -430,6 +431,7 @@ public sealed class RoleInsightTests
         Assert.False(await screen.ReviewAsync());
 
         Assert.Equal("Roles_Error_SlugTaken", screen.EditorErrorKey);
+        Assert.Equal(FormField.Slug, screen.EditorFieldInError);
         AssertNothingSent(roles);
     }
 
@@ -493,6 +495,7 @@ public sealed class RoleInsightTests
         Assert.False(await screen.SaveAsync());
 
         Assert.Equal("Roles_Error_SlugTaken", screen.EditorErrorKey);
+        Assert.Equal(FormField.Slug, screen.EditorFieldInError);
         Assert.Equal("Mine", screen.Draft.DisplayName);
         Assert.Equal("taken", screen.Draft.Slug);
         _ = await roles.Received(1).UpsertOrganizationRoleAsync(
