@@ -29,7 +29,7 @@ internal sealed class CustomerSocketClient : ICustomerSocketClient
             req => PopulateList(req, query, after),
             static reply => CopyList(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
     }
 
     /// <inheritdoc />
@@ -38,7 +38,7 @@ internal sealed class CustomerSocketClient : ICustomerSocketClient
             req => PopulateTotals(req, mine, endOfDayAtUnixMs, pipelineId),
             static reply => CopyTotals(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<ClosedDealListOutcome> ListClosedDealsAsync(ClosedDealQuery query, ClosedDealPageKey? after, CancellationToken ct = default)
@@ -48,7 +48,7 @@ internal sealed class CustomerSocketClient : ICustomerSocketClient
             req => PopulateClosed(req, query, after),
             static reply => CopyClosed(reply),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
     }
 
     internal static void PopulateClosed(ListClosedDeals req, ClosedDealQuery query, ClosedDealPageKey? after)

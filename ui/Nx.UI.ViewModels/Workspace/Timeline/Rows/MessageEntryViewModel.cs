@@ -435,7 +435,7 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
         this.MenuListsBuilt++;
         TimelineLabels labels = this.Model.Labels;
         List<MessageMenuAction> actions = [];
-        if (this.HasCopyableText)
+        if (this.HasCopyableText && this.CopyTextCommand is not null)
         {
             actions.Add(new(MessageMenuActionKind.Copy, labels.CopyText, this.CopyTextCommand));
         }

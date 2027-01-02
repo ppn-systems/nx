@@ -12,7 +12,6 @@ using Nx.Abstractions.Omnichannel.Friends;
 using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
-using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -231,7 +230,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
             context.MemberId,
             action,
             now,
-            detailJson: AuditDetail.FriendRequest(channelAccountId, requestId),
+            detailJson: ChannelAuditDetail.FriendRequest(channelAccountId, requestId),
             targetKind: AuditTargetKind.ChannelAccount,
             targetId: channelAccountId);
 
@@ -251,7 +250,7 @@ public sealed class ChannelFriendRequestService : IChannelFriendRequestService
                     context.MemberId,
                     AuditAction.FriendAttemptRefused,
                     now,
-                    detailJson: AuditDetail.FriendAttemptRefused(channelAccountId, (int)refusal),
+                    detailJson: ChannelAuditDetail.FriendAttemptRefused(channelAccountId, (int)refusal),
                     targetKind: AuditTargetKind.ChannelAccount,
                     targetId: channelAccountId),
                 ct)

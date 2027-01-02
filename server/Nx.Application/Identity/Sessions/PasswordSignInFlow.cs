@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -297,21 +296,19 @@ internal sealed class PasswordSignInFlow
     {
         try
         {
-            string failedDetail = string.Create(CultureInfo.InvariantCulture, $"{{\"failure\":{(int)failure}}}");
             await _auditWriter
                 .AppendAsync(
                     organizationId,
-                    AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInFailed, now, targetMemberId: memberId, detailJson: failedDetail),
+                    AuditLogEntry.Create(organizationId, memberId, AuditAction.PasswordSignInFailed, now, targetMemberId: memberId, detailJson: AuditDetail.SignInFailed(failure)),
                     ct)
                 .ConfigureAwait(false);
 
             if (lockout > TimeSpan.Zero)
             {
-                string lockedDetail = string.Create(CultureInfo.InvariantCulture, $"{{\"lockoutSeconds\":{(int)lockout.TotalSeconds}}}");
                 await _auditWriter
                     .AppendAsync(
                         organizationId,
-                        AuditLogEntry.Create(organizationId, memberId, AuditAction.SignInLockedOut, now, targetMemberId: memberId, detailJson: lockedDetail),
+                        AuditLogEntry.Create(organizationId, memberId, AuditAction.SignInLockedOut, now, targetMemberId: memberId, detailJson: AuditDetail.SignInLockedOut(lockout)),
                         ct)
                     .ConfigureAwait(false);
             }

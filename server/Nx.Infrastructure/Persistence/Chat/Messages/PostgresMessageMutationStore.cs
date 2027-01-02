@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
@@ -259,17 +258,13 @@ public sealed class PostgresMessageMutationStore : IMessageMutationStore
 
             if (moderatorRemoval)
             {
-                // Ids and a reason code only; the message body is never written to the audit log.
-                string detail = string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{{\"reason\":\"moderator_remove\",\"roomId\":\"{roomId.Value}\",\"messageId\":\"{messageId.Value}\"}}");
                 AuditLogEntry audit = AuditLogEntry.Create(
                     organizationId,
                     actorId,
                     AuditAction.ChatMessageRemovedByModerator,
                     nowUtc,
                     targetMemberId: new MemberId(locked.SenderId),
-                    detailJson: detail,
+                    detailJson: StoreAuditDetail.MessageRemovedByModerator(roomId, messageId),
                     targetKind: AuditTargetKind.Message,
                     targetId: messageId.Value);
                 await AuditLogWriter.InsertAuditLogAsync(session, organizationId, audit, ct).ConfigureAwait(false);
