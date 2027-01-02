@@ -92,13 +92,11 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
     [ObservableProperty]
     public partial bool MayAlreadyExist { get; set; }
 
-    /// <summary>Text shown after the dialog was closed before the server said the group was not created.</summary>
-    [ObservableProperty]
-    public partial string LateFailureText { get; set; } = string.Empty;
-
-    /// <summary>True when <see cref="LateFailureText"/> has something to show.</summary>
-    [ObservableProperty]
-    public partial bool IsLateFailureVisible { get; set; }
+    /// <summary>
+    /// Raised with what to say when the group was not created and the dialog that asked for it was closed before that
+    /// was known; an empty sentence takes back what was said before.
+    /// </summary>
+    internal event Action<string>? Late;
 
     /// <summary>True after a group was created whose picture was not set; stays until dismissed.</summary>
     [ObservableProperty]
@@ -166,7 +164,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         this.MemberSearchQuery = string.Empty;
         this.SaveFailed = false;
         this.MayAlreadyExist = false;
-        this.IsLateFailureVisible = false;
+        this.Late?.Invoke(string.Empty);
         this.IsAvatarNotSetNoticeVisible = false;
         int dialog = ++_dialog;
         this.IsOpen = true;
@@ -295,9 +293,6 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
         this.Search.Close();
     }
 
-    [RelayCommand]
-    private void DismissLateFailure() => this.IsLateFailureVisible = false;
-
     [RelayCommand(AllowConcurrentExecutions = false)]
     private async Task ConfirmAsync(CancellationToken ct)
     {
@@ -312,7 +307,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
 
         this.SaveFailed = false;
         this.MayAlreadyExist = false;
-        this.IsLateFailureVisible = false;
+        this.Late?.Invoke(string.Empty);
         int dialog = _dialog;
         PickedMediaFile? avatar = _avatarFile;
         ConversationRoomItem? created;
@@ -383,8 +378,7 @@ public sealed partial class CreateGroupDialogViewModel : ObservableObject
             return;
         }
 
-        this.LateFailureText = mayExist ? _loc.GroupMayExistNotice : _loc.SaveFailedNotice;
-        this.IsLateFailureVisible = true;
+        this.Late?.Invoke(mayExist ? _loc.GroupMayExistNotice : _loc.SaveFailedNotice);
     }
 
     [RelayCommand]
