@@ -5,6 +5,10 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Nalix.Abstractions.Networking.Packets;
+using Nalix.Hosting;
+using Nalix.Network.Connections;
+using NSubstitute;
+using Nx.Abstractions.Omnichannel;
 using Nx.Contracts.Omnichannel;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Contracts.Omnichannel.Deals.S2C;
@@ -13,6 +17,8 @@ using Nx.Domain.Omnichannel.Deals;
 using Nx.Handlers.Internal;
 using Nx.Handlers.Omnichannel;
 using Nx.Handlers.Security;
+using Nx.Handlers.Session;
+using Nx.Host.Composition;
 using Xunit;
 
 namespace Nx.Host.Tests.Omnichannel.Customers;
@@ -42,6 +48,29 @@ public sealed class OmnichannelDealHandlerTests
             typeof(OmnichannelDealHandlers).GetMethods(BindingFlags.Instance | BindingFlags.Public),
             m => m.GetCustomAttribute<PacketOpcodeAttribute>()?.OpCode == opcode);
         Assert.Equal(permission, handler.GetCustomAttribute<RequirePermissionAttribute>()?.Permission);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void ThePacketsOfDeals_AreAnsweredOnlyWithBothServices(bool deals, bool pipelines, bool mapped)
+    {
+        INetworkApplicationBuilder builder = Substitute.For<INetworkApplicationBuilder>();
+        HostServices services = new()
+        {
+            OmnichannelDeals = deals ? Substitute.For<IDealService>() : null,
+            OmnichannelDealPipelines = pipelines ? Substitute.For<IDealPipelineService>() : null,
+        };
+
+        using ConnectionHub hub = new();
+        using ConnectionRegistry registry = new(hub);
+
+        HandlerRegistration.Register(builder, registry, services, realtimePublisher: null);
+
+        Assert.Equal(
+            mapped,
+            builder.ReceivedCalls().Any(static c => c.GetMethodInfo().GetGenericArguments().Contains(typeof(OmnichannelDealHandlers))));
     }
 
     [Fact]
