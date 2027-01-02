@@ -11,6 +11,7 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Conversations;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.Omnichannel;
 using Nx.Web.ViewModels.Session;
 using Xunit;
@@ -146,6 +147,7 @@ public sealed class TagsScreenTests
         Assert.False(await screen.SaveAsync());
 
         Assert.Equal(key, screen.EditorErrorKey);
+        Assert.Equal(status == OpStatus.Conflict ? FormField.Name : FormField.None, screen.FieldInError);
         Assert.Equal("Khách quen", screen.Draft?.Name);
     }
 

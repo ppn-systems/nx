@@ -180,7 +180,7 @@ public sealed class InboxErrorTests
     {
         Task failing = h.FailLate(Writer.TagSave);
         await h.Vm.SelectRoomAsync(s_other).ConfigureAwait(true);
-        _ = h.Session.SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = h.Session.Tags.SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         await h.Vm.Room.QuickLabels.Items[0].ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -408,7 +408,7 @@ public sealed class InboxErrorTests
             _ = this.Session.LoadMessagesAsync(ChannelVmFixture.Room, Arg.Any<CancellationToken>()).Returns(Task.FromResult(messages));
             if (failingLoad)
             {
-                _ = this.Session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
+                _ = this.Session.QuickReplies.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
                     .Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Fault, [])));
             }
         }
@@ -474,7 +474,7 @@ public sealed class InboxErrorTests
             switch (writer)
             {
                 case Writer.TagSave:
-                    _ = this.Session.SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.Tags.SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(_late.Task);
                     return this.Vm.Room.QuickLabels.Items[0].ToggleCommand.ExecuteAsync(null);
                 case Writer.Contact:
@@ -538,7 +538,7 @@ public sealed class InboxErrorTests
                     Attach(this.Vm.MessageComposer.Attachments.PrepareScreenshotAttachment(), status == OpStatus.Ok ? "image/png" : "image/webp");
                     break;
                 case Writer.QuickReplySave:
-                    _ = this.Session.UpsertQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.QuickReplies.UpsertQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((status, [s_reply])));
                     this.Vm.MessageComposer.QuickReplyLibrary.OpenNewQuickReplyEditorCommand.Execute(null);
                     this.Vm.MessageComposer.QuickReplyLibrary.QuickReplyShortcutInput = "/gia";
@@ -547,7 +547,7 @@ public sealed class InboxErrorTests
                     if (status == OpStatus.Ok)
                     {
                         // Opening the editor already drops the old error; fail once more so that the save is what clears it.
-                        _ = this.Session.UpsertQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+                        _ = this.Session.QuickReplies.UpsertQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<QuickReplyScope>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
                             .Returns(
                                 Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((OpStatus.Fault, [])),
                                 Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((status, [s_reply])));
@@ -557,12 +557,12 @@ public sealed class InboxErrorTests
                     await this.Vm.MessageComposer.QuickReplyLibrary.SaveQuickReplyCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;
                 case Writer.QuickReplyDelete:
-                    _ = this.Session.DeleteQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.QuickReplies.DeleteQuickReplyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromResult<(OpStatus, IReadOnlyList<QuickReplyTemplate>)>((status, [s_reply])));
                     await this.Vm.MessageComposer.QuickReplyLibrary.QuickReplyEntries[0].DeleteCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;
                 case Writer.TagSave:
-                    _ = this.Session.SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+                    _ = this.Session.Tags.SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
                         .Returns(Task.FromResult(status));
                     await this.Vm.Room.QuickLabels.Items[0].ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
                     break;
@@ -592,7 +592,7 @@ public sealed class InboxErrorTests
                     // The load ran while the workspace opened; a later one that works ends its error.
                     if (status == OpStatus.Ok)
                     {
-                        _ = this.Session.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
+                        _ = this.Session.QuickReplies.LoadQuickRepliesAsync(Arg.Any<CancellationToken>())
                             .Returns(Task.FromResult(new LoadQuickRepliesResult(OpStatus.Ok, [s_reply])));
                         await this.Vm.SyncWorkspaceAsync().ConfigureAwait(true);
                     }

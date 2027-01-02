@@ -19,13 +19,6 @@ namespace Nx.Shell.Services.Session;
 public sealed partial class SocketWorkspaceSession
 {
     /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelTagsChanged
-    {
-        add => _tags.OmnichannelTagsChanged += value;
-        remove => _tags.OmnichannelTagsChanged -= value;
-    }
-
-    /// <inheritdoc />
     public event Action<Guid>? OmnichannelConversationGone
     {
         add => _omnichannelRooms.ConversationGone += value;

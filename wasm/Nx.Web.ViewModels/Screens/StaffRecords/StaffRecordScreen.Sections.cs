@@ -155,7 +155,7 @@ public sealed partial class StaffRecordScreen
         StaffPapers draft = form.Draft;
         if (!StaffFigures.IsAllowedDate(draft.IssueDate) || !StaffFigures.IsAllowedDate(draft.Expiry))
         {
-            this.ActionErrorKey = "Staff_Error_Date";
+            this.Refuse("Staff_Error_Date", this.BadDateField);
             return;
         }
 
@@ -176,7 +176,7 @@ public sealed partial class StaffRecordScreen
             typed,
             !removes,
             (client, id, version, token) => client.SavePapersAsync(id, version, papers, token),
-            (status, stored, _) => status == OpStatus.Stale && removes ? "Staff_Error_StaleProtected"
+            (status, stored, _) => status == OpStatus.Stale && removes ? ("Staff_Error_StaleProtected", null)
                 : Refusal(
                     status,
                     codeChanged: false,
@@ -201,13 +201,13 @@ public sealed partial class StaffRecordScreen
         int since = pays ? draft.SocialInsuranceSince : 0;
         if (pays && since == 0)
         {
-            this.ActionErrorKey = "Staff_Error_InsuranceSince";
+            this.Refuse("Staff_Error_InsuranceSince", static () => "si-since");
             return Task.CompletedTask;
         }
 
         if (!StaffFigures.IsAllowedDate(since))
         {
-            this.ActionErrorKey = "Staff_Error_Date";
+            this.Refuse("Staff_Error_Date", this.BadDateField);
             return Task.CompletedTask;
         }
 
@@ -234,7 +234,7 @@ public sealed partial class StaffRecordScreen
             typed,
             !removes,
             (client, id, version, token) => client.SavePayInsuranceAsync(id, version, saved, token),
-            (status, stored, _) => status == OpStatus.Stale && removes ? "Staff_Error_StaleProtected"
+            (status, stored, _) => status == OpStatus.Stale && removes ? ("Staff_Error_StaleProtected", null)
                 : Refusal(
                     status,
                     codeChanged: false,
@@ -255,13 +255,13 @@ public sealed partial class StaffRecordScreen
         StaffLeaving typed = Clean(form.Draft);
         if (typed.Date == 0 && typed.Reason.Length > 0)
         {
-            this.ActionErrorKey = "Staff_Error_LeavingDate";
+            this.Refuse("Staff_Error_LeavingDate", static () => "sl-date");
             return false;
         }
 
         if (!StaffFigures.IsAllowedDate(typed.Date))
         {
-            this.ActionErrorKey = "Staff_Error_Date";
+            this.Refuse("Staff_Error_Date", this.BadDateField);
             return false;
         }
 
@@ -274,7 +274,7 @@ public sealed partial class StaffRecordScreen
             typed,
             !removes,
             (client, id, version, token) => client.SaveLeavingAsync(id, version, typed, token),
-            (status, stored, _) => status == OpStatus.Stale && removes ? "Staff_Error_StaleRemoval"
+            (status, stored, _) => status == OpStatus.Stale && removes ? ("Staff_Error_StaleRemoval", null)
                 : Refusal(status, codeChanged: false, emptied: (stored.Date != 0 && typed.Date == 0) || Emptied(stored.Reason, typed.Reason)),
             ct).ConfigureAwait(false);
         _written?.Invoke();

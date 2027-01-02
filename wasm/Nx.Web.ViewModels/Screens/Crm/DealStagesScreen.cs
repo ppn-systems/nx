@@ -35,8 +35,7 @@ public sealed partial class DealStagesScreen : IDisposable
     private readonly ClientSubscription<IDealSocketClient> _push;
     private readonly Func<IMemberSocketClient?> _members;
     private readonly TimeProvider _time;
-    private readonly ITimer _gather;
-    private bool _gathering;
+    private readonly BurstTimer _burst;
     private readonly Func<ICustomerSocketClient?>? _customers;
     private bool _disposed;
 
@@ -70,7 +69,7 @@ public sealed partial class DealStagesScreen : IDisposable
         _customers = customers;
         this.Names = names;
         this.Pipelines = new DealPipelineCatalog(me);
-        _gather = time.CreateTimer(_ => _ = this.FlushAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _burst = new(time, this.FlushAsync);
         _push = new(pushing => pushing.SubscribeDealStagesChanged(this.OnStagesChanged));
     }
 
@@ -114,7 +113,18 @@ public sealed partial class DealStagesScreen : IDisposable
     public DealStageDraft? Draft { get; private set; }
 
     /// <summary>Gets the localization key of the last editor error, or null.</summary>
-    public string? EditorErrorKey { get; private set; }
+    public string? EditorErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="EditorErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether somebody else changed the step being edited since the editor opened.</summary>
     public bool ChangedElsewhere
@@ -270,6 +280,7 @@ public sealed partial class DealStagesScreen : IDisposable
         if (name.Length is < 1 or > MaxNameLength)
         {
             this.EditorErrorKey = "DealStages_Error_Name";
+            this.FieldInError = FormField.Name;
             return false;
         }
 
@@ -283,6 +294,7 @@ public sealed partial class DealStagesScreen : IDisposable
         if (this.Find(draft.StageId) is not { IsArchived: true } && this.NameInUse(name, draft.PipelineId, draft.StageId))
         {
             this.EditorErrorKey = "DealStages_Error_Duplicate";
+            this.FieldInError = FormField.Name;
             return false;
         }
 
@@ -292,6 +304,7 @@ public sealed partial class DealStagesScreen : IDisposable
             ct,
             static status => Explain(status, "DealStages_Error_Duplicate", "DealStages_Error_Invalid")).ConfigureAwait(false))
         {
+            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Name : FormField.None;
             return false;
         }
 
@@ -493,7 +506,7 @@ public sealed partial class DealStagesScreen : IDisposable
     {
         _disposed = true;
         _push.Dispose();
-        _gather.Dispose();
+        _burst.Dispose();
         this.CancelPipeline();
     }
 
@@ -514,18 +527,10 @@ public sealed partial class DealStagesScreen : IDisposable
     private DealStageSnapshot? Find(Guid stageId) => this.Pipelines.FindStage(stageId);
 
     // The event is only a signal: one read for a burst, and one more for a signal that comes during it.
-    private void OnStagesChanged(IReadOnlyList<DealStageSnapshot> stages)
-    {
-        if (!_gathering && !_disposed)
-        {
-            _gathering = true;
-            _ = _gather.Change(CustomerListScreen.Gather, Timeout.InfiniteTimeSpan);
-        }
-    }
+    private void OnStagesChanged(IReadOnlyList<DealStageSnapshot> stages) => _burst.Signal();
 
     private async Task FlushAsync()
     {
-        _gathering = false;
         if (!_disposed)
         {
             await this.LoadAsync().ConfigureAwait(false);

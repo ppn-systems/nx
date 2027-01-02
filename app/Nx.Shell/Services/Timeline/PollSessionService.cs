@@ -13,6 +13,7 @@ using Nx.Socket.Chat.Messages;
 using Nx.Socket.Chat.Polls;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Messages.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Text;
 using Nx.Shell.Services.Abstractions;
@@ -20,7 +21,7 @@ using Nx.Shell.Services.Abstractions;
 namespace Nx.Shell.Services.Timeline;
 
 /// <summary>Creates, votes and closes polls, and keeps the states that arrive in the local copy of their messages.</summary>
-internal sealed class PollSessionService : IDisposable
+internal sealed class PollSessionService : IPollWorkspaceSession, IDisposable
 {
     // The server's bound of one request.
     private const int MaxIdsPerRead = 50;
@@ -30,7 +31,6 @@ internal sealed class PollSessionService : IDisposable
     private readonly LocalizationService _loc;
     private readonly IWorkspaceSessionState _state;
     private readonly Action<ChatMessageItem> _messageReceived;
-    private readonly Action<Guid, Guid, PollItem> _pollChanged;
     private readonly IDisposable _subscription;
 
     public PollSessionService(
@@ -38,27 +38,28 @@ internal sealed class PollSessionService : IDisposable
         ILocalWorkspaceStore store,
         LocalizationService loc,
         IWorkspaceSessionState state,
-        Action<ChatMessageItem> messageReceived,
-        Action<Guid, Guid, PollItem> pollChanged)
+        Action<ChatMessageItem> messageReceived)
     {
         ArgumentNullException.ThrowIfNull(socket);
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(loc);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(messageReceived);
-        ArgumentNullException.ThrowIfNull(pollChanged);
         _socket = socket;
         _store = store;
         _loc = loc;
         _state = state;
         _messageReceived = messageReceived;
-        _pollChanged = pollChanged;
         _subscription = socket.SubscribePollChanged(push => _ = this.ApplyAsync(push.RoomId, push.MessageId, push.Poll));
     }
 
+    /// <inheritdoc />
+    public event Action<Guid, Guid, PollItem>? PollChanged;
+
     public void Dispose() => _subscription.Dispose();
 
-    public async Task<OpStatus> CreateAsync(Guid roomId, Guid clientMessageId, NewPoll poll, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<OpStatus> CreatePollAsync(Guid roomId, Guid clientMessageId, NewPoll poll, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(poll);
         (OpStatus status, ChatMessageSnapshot? message) = await SocketCallGuard
@@ -84,7 +85,8 @@ internal sealed class PollSessionService : IDisposable
         return status;
     }
 
-    public async Task<OpStatus> VoteAsync(Guid roomId, Guid messageId, int optionMask, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<OpStatus> VotePollAsync(Guid roomId, Guid messageId, int optionMask, CancellationToken ct = default)
     {
         (OpStatus status, ChatPollSnapshot? poll) = await SocketCallGuard
             .RefusableAsync(
@@ -99,10 +101,12 @@ internal sealed class PollSessionService : IDisposable
         return status;
     }
 
-    public Task<OpStatus> CloseAsync(Guid roomId, Guid messageId, CancellationToken ct)
+    /// <inheritdoc />
+    public Task<OpStatus> ClosePollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
         => SocketCallGuard.RefusableAsync(() => _socket.CloseAsync(roomId, messageId, ct), static status => status);
 
-    public async Task RefreshAsync(Guid roomId, IReadOnlyList<Guid> messageIds, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task RefreshPollsAsync(Guid roomId, IReadOnlyList<Guid> messageIds, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(messageIds);
         foreach (Guid[] ids in messageIds.Chunk(MaxIdsPerRead))
@@ -124,12 +128,13 @@ internal sealed class PollSessionService : IDisposable
         }
     }
 
-    public async Task<(OpStatus Status, IReadOnlyList<PollVoterItem> Voters, bool HasMore)> ListVotersAsync(
+    /// <inheritdoc />
+    public async Task<(OpStatus Status, IReadOnlyList<PollVoterItem> Voters, bool HasMore)> ListPollVotersAsync(
         Guid roomId,
         Guid messageId,
         int optionIndex,
         Guid afterMemberId,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
         (OpStatus status, IReadOnlyList<ChatPollVoterSnapshot> voters, bool hasMore) = await SocketCallGuard
             .RefusableAsync(
@@ -143,7 +148,7 @@ internal sealed class PollSessionService : IDisposable
     {
         PollItem poll = WorkspaceModelMapper.MapPoll(snapshot);
         await this.KeepAsync(() => _store.UpdatePollAsync(roomId, messageId, poll, CancellationToken.None)).ConfigureAwait(false);
-        _pollChanged(roomId, messageId, poll);
+        this.PollChanged?.Invoke(roomId, messageId, poll);
     }
 
     // The local copy is best effort: a failed write never fails what the server already did.

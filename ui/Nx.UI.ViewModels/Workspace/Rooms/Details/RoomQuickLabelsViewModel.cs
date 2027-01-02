@@ -164,13 +164,13 @@ public sealed partial class RoomQuickLabelsViewModel : ObservableObject
             _ = await this.Notice
                 .RunAsync(async () =>
                 {
-                    status = await _session.SetOmnichannelRoomTagsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
+                    status = await _session.Tags.SetRoomLabelsAsync(room.RoomId, assignedIds).ConfigureAwait(true);
                     return OpStatus.Ok;
                 })
                 .ConfigureAwait(true);
             if (status == OpStatus.Ok)
             {
-                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadOmnichannelTagsAsync().ConfigureAwait(true);
+                IReadOnlyList<ConversationLabelItem> refreshed = await _session.Tags.LoadLabelsAsync().ConfigureAwait(true);
                 _omnichannelLabels.ApplyLabels(refreshed);
             }
             else
@@ -186,12 +186,12 @@ public sealed partial class RoomQuickLabelsViewModel : ObservableObject
         {
             bool saved = await this.Notice
                 .RunAsync(() => ComposerLimits.SelectionFits(assignedIds.Count, ComposerLimits.MaxLabelsPerRoom)
-                    ? _session.SetRoomLabelsAsync(room.RoomId, assignedIds)
+                    ? _session.Labels.SetRoomLabelsAsync(room.RoomId, assignedIds)
                     : Task.FromResult(OpStatus.Invalid))
                 .ConfigureAwait(true);
             if (saved)
             {
-                IReadOnlyList<ConversationLabelItem> refreshed = await _session.LoadLabelsAsync().ConfigureAwait(true);
+                IReadOnlyList<ConversationLabelItem> refreshed = await _session.Labels.LoadLabelsAsync().ConfigureAwait(true);
                 _labels.ApplyLabels(refreshed);
             }
             else

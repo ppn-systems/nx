@@ -185,6 +185,28 @@ public sealed partial class SocketWorkspaceSession
         return read;
     }
 
+    // The name of a colleague that something other than a message names; null while it is not known.
+    private string? ColleagueName(Guid memberId)
+    {
+        if (memberId == this.Account.MemberId)
+        {
+            return this.Account.DisplayName;
+        }
+
+        (string? name, bool erased) = _memberDirectory.Find(memberId);
+        if (erased)
+        {
+            return _loc.Get("ErasedMemberName");
+        }
+
+        if (name is null)
+        {
+            _memberDirectory.RequestName(memberId);
+        }
+
+        return name;
+    }
+
     private void RaiseMemberNamesChanged() => this.MemberNamesChanged?.Invoke();
 
     // How long a result that is not renamed afterwards waits for a directory still in flight.

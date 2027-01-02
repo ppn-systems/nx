@@ -49,7 +49,7 @@ public sealed class SocketWorkspacePollTests
             {
                 // Every change the session reports, in order.
                 System.Threading.Channels.Channel<PollItem> changes = System.Threading.Channels.Channel.CreateUnbounded<PollItem>();
-                session.PollChanged += (_, _, poll) => _ = changes.Writer.TryWrite(poll);
+                session.Polls.PollChanged += (_, _, poll) => _ = changes.Writer.TryWrite(poll);
                 TaskCompletionSource received = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 session.MessageReceived += _ => received.TrySetResult();
 
@@ -96,24 +96,24 @@ public sealed class SocketWorkspacePollTests
         await using (session.ConfigureAwait(true))
         {
             List<PollItem> changes = [];
-            session.PollChanged += (room, message, poll) =>
+            session.Polls.PollChanged += (room, message, poll) =>
             {
                 Assert.Equal((s_room, s_message), (room, message));
                 changes.Add(poll);
             };
 
-            Assert.Equal(OpStatus.Ok, await session.VotePollAsync(s_room, s_message, 2).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Ok, await session.Polls.VotePollAsync(s_room, s_message, 2).ConfigureAwait(true));
             Assert.Equal(2, Assert.Single(changes).ViewerMask);
-            Assert.Equal(OpStatus.Conflict, await session.ClosePollAsync(s_room, s_message).ConfigureAwait(true));
+            Assert.Equal(OpStatus.Conflict, await session.Polls.ClosePollAsync(s_room, s_message).ConfigureAwait(true));
 
             // Asked in requests the server accepts.
             Guid[] ids = [.. Enumerable.Range(0, 70).Select(static _ => Guid.CreateVersion7())];
-            await session.RefreshPollsAsync(s_room, ids).ConfigureAwait(true);
+            await session.Polls.RefreshPollsAsync(s_room, ids).ConfigureAwait(true);
             _ = await socket.Polls.Received(1).GetPollsAsync(s_room, Arg.Is<Guid[]>(a => a.Length == 50), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             _ = await socket.Polls.Received(1).GetPollsAsync(s_room, Arg.Is<Guid[]>(a => a.Length == 20), Arg.Any<CancellationToken>()).ConfigureAwait(true);
             Assert.Equal(6, changes[^1].Version);
 
-            (OpStatus status, IReadOnlyList<PollVoterItem> voters, bool hasMore) = await session.ListPollVotersAsync(s_room, s_message, 1, after).ConfigureAwait(true);
+            (OpStatus status, IReadOnlyList<PollVoterItem> voters, bool hasMore) = await session.Polls.ListPollVotersAsync(s_room, s_message, 1, after).ConfigureAwait(true);
             Assert.Equal((OpStatus.Ok, true), (status, hasMore));
             Assert.Equal(new PollVoterItem(voter, "Lan"), Assert.Single(voters));
         }
@@ -144,7 +144,7 @@ public sealed class SocketWorkspacePollTests
             session.MessageReceived += received.Add;
 
             OpStatus status = await session
-                .CreatePollAsync(s_room, clientMessageId, new NewPoll("Ăn gì?", ["Phở", "Cơm"], true, true, end))
+                .Polls.CreatePollAsync(s_room, clientMessageId, new NewPoll("Ăn gì?", ["Phở", "Cơm"], true, true, end))
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);

@@ -10,7 +10,8 @@ using Nx.Contracts.Common;
 namespace Nx.UI.Core.Rooms.Abstractions;
 
 /// <summary>
-/// Segregated workspace session port for personal conversation label management and sync.
+/// Conversation labels: the member's own, and the organization's tags on customer conversations. The summaries below
+/// speak of the member's own; the tags answer the same calls for the organization.
 /// </summary>
 public interface IConversationLabelWorkspaceSession
 {

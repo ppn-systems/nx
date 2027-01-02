@@ -170,15 +170,15 @@
     protected override Task ReloadAsync() => _screen.LoadAsync();
 
     // What is wrong with one field stands under it; anything else stands above the buttons.
-    private string? TitleError => ErrorFor("QuickReplies_Error_Title");
+    private string? TitleError => ErrorFor(FormField.Title);
 
-    private string? ShortcutError => ErrorFor("QuickReplies_Error_Shortcut", "QuickReplies_Error_Duplicate");
+    private string? ShortcutError => ErrorFor(FormField.Shortcut);
 
-    private string? BodyError => ErrorFor("QuickReplies_Error_Body", "QuickReplies_Error_Placeholder");
+    private string? BodyError => ErrorFor(FormField.Body);
 
     private static string Marked(string? error) => error is null ? "field" : "field field--invalid";
 
-    private string? ErrorFor(params string[] keys) => _screen.EditorErrorKey is { } key && keys.Contains(key) ? L[key].Value : null;
+    private string? ErrorFor(FormField field) => _screen.FieldInError == field ? L[_screen.EditorErrorKey!].Value : null;
 
     // The list shows what stands for a name in brackets, the preview an invented one; neither shows the raw mark.
     private string ListText(string body) => QuickRepliesScreen.Fill(body, p => "[" + L[p.LabelKey].Value + "]");

@@ -29,7 +29,7 @@ else if (_screen is { Loaded: null })
     {
         <div class="state state--error" role="alert">
             <p class="state__title">@L[_screen.ErrorKey ?? "Error_Generic"]</p>
-            @if (_screen.ErrorKey != "Error_Forbidden" && _screen.ErrorKey != "Routing_Error_AccountGone")
+            @if (_screen.CanRetryLoad)
             {
                 <button type="button" class="btn btn--secondary btn--sm" @onclick="ReloadAsync">@L["State_Retry"]</button>
             }
@@ -338,12 +338,12 @@ else if (_screen is not null)
     }
 
     private string? MaxUnrepliedError
-        => _screen?.ErrorKey == "Routing_Error_MaxUnreplied" && _screen.MaxUnrepliedPerAgent is < 0 or > RoutingScreen.MaxUnrepliedLimit
+        => _screen?.FieldInError == FormField.MaxUnreplied && _screen.MaxUnrepliedPerAgent is < 0 or > RoutingScreen.MaxUnrepliedLimit
             ? L["Routing_Error_MaxUnreplied"].Value
             : null;
 
     private string? WeightError(RoutingAgentRow agent)
-        => _screen?.ErrorKey == "Routing_Error_Weight" && agent.Weight is < 1 or > RoutingScreen.MaxWeight ? L["Routing_Error_Weight"].Value : null;
+        => _screen?.FieldInError == FormField.Weight && agent.Weight is < 1 or > RoutingScreen.MaxWeight ? L["Routing_Error_Weight"].Value : null;
 
     // A page left with changes asks first; the browser's own question covers a closed tab.
     private void ConfirmLeave(LocationChangingContext context)

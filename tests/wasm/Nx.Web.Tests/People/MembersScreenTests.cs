@@ -10,6 +10,7 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
+using Nx.Web.ViewModels.Screens;
 using Nx.Web.ViewModels.Screens.People;
 using Nx.Contracts.Common;
 using NSubstitute;
@@ -61,6 +62,23 @@ public sealed class MembersScreenTests
         Assert.Equal("Error_Forbidden", screen.Provision.ErrorKey);
         Assert.Equal(string.Empty, screen.Provision.Draft.InitialPassword);
         Assert.True(screen.Provision.Draft.MustChangePassword);
+    }
+
+    [Fact]
+    public async Task Provision_TooShortForTheOrganization_StandsUnderThePassword()
+    {
+        ISocketSession client = Substitute.For<ISocketSession>();
+        _ = client.Members.ProvisionMemberAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<RoleGrantWire[]>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult((OpStatus.Invalid, Guid.Empty, 16)));
+        MembersScreen screen = new(() => client.Members, () => client.Roles, () => client.Compliance, static _ => true);
+        screen.Provision.Open();
+        screen.Provision.Draft.Email = "new@acme.vn";
+        screen.Provision.Draft.DisplayName = "New";
+        screen.Provision.Draft.InitialPassword = "Temp-Pass-1";
+
+        Assert.False(await screen.Provision.SubmitAsync());
+
+        Assert.Equal(("Error_PasswordTooShort", FormField.Password), (screen.Provision.ErrorKey, screen.Provision.FieldInError));
     }
 
     [Fact]

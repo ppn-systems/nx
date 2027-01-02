@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Nx.Contracts.Common;
-using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.UI.Core.Messages.Abstractions;
 using Nx.UI.Core.Rooms;
 
@@ -17,12 +16,6 @@ namespace Nx.UI.Core.Omnichannel.Abstractions;
 /// </summary>
 public interface IOmnichannelWorkspaceSession
 {
-    /// <summary>Raised when the organization's tags are updated.</summary>
-    event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelTagsChanged;
-
-    /// <summary>Raised when the quick-reply catalog changed on the server and was re-listed.</summary>
-    event Action<IReadOnlyList<QuickReplyTemplate>>? QuickRepliesChanged;
-
     /// <summary>
     /// Raised after the granted omnichannel permissions changed (permission push or re-authentication with a different set).
     /// It is not raised when a reconnect re-confirms the same grants and never carries an initial value:
@@ -113,9 +106,6 @@ public interface IOmnichannelWorkspaceSession
     /// </summary>
     string? FindChannelAccountName(Guid channelAccountId);
 
-    /// <summary>Loads omnichannel quick replies triggered by <c>/</c>.</summary>
-    Task<LoadQuickRepliesResult> LoadQuickRepliesAsync(CancellationToken ct = default);
-
     /// <summary>Replaces the list of organization agents assigned to an omnichannel customer conversation.</summary>
     Task<(OpStatus Status, IReadOnlyList<Guid> AssigneeIds, string AssigneeSummary)> SetOmnichannelAssigneesAsync(
         Guid roomId,
@@ -143,42 +133,4 @@ public interface IOmnichannelWorkspaceSession
 
     /// <summary>Loads the agent-visible phone number of the contact of an omnichannel conversation.</summary>
     Task<(OpStatus Status, string Phone)> LoadCustomerPhoneAsync(Guid roomId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Creates (<see cref="Guid.Empty"/> id) or updates a canned omnichannel quick reply. Returns the re-fetched
-    /// list on success and the unchanged list otherwise.
-    /// </summary>
-    Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> UpsertQuickReplyAsync(
-        Guid id,
-        QuickReplyScope scope,
-        string shortcut,
-        string title,
-        string content,
-        CancellationToken ct = default);
-
-    /// <summary>Deletes a canned omnichannel quick reply template by id.</summary>
-    Task<(OpStatus Status, IReadOnlyList<QuickReplyTemplate> Templates)> DeleteQuickReplyAsync(
-        Guid id,
-        CancellationToken ct = default);
-
-    /// <summary>Loads the organization's tags.</summary>
-    Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelTagsAsync(CancellationToken ct = default);
-
-    /// <summary>Creates or updates a tag of the organization and the conversations that carry it.</summary>
-    Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelTagAsync(
-        Guid labelId,
-        string name,
-        byte colorIndex,
-        int sortOrder,
-        IReadOnlyList<Guid> roomIds,
-        CancellationToken ct = default);
-
-    /// <summary>Deletes a tag of the organization.</summary>
-    Task<OpStatus> DeleteOmnichannelTagAsync(Guid labelId, CancellationToken ct = default);
-
-    /// <summary>Replaces the organization's tags on <paramref name="roomId"/>.</summary>
-    Task<OpStatus> SetOmnichannelRoomTagsAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> labelIds,
-        CancellationToken ct = default);
 }

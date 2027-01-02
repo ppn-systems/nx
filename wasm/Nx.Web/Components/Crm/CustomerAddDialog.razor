@@ -6,27 +6,27 @@
         <div class="dialog__body">
             <div class="field">
                 <label class="field__label" for="book-add-name">@L["Book_Name"]</label>
-                <FieldError For="book-add-name" Error="@(Screen.ErrorKey == NameKey ? L[NameKey].Value : null)" Context="wrong">
+                <FieldError For="book-add-name" Error="@(Screen.FieldInError == FormField.Name ? L[Screen.ErrorKey!].Value : null)" Context="wrong">
                     <input id="book-add-name" type="text" maxlength="100" @attributes="wrong" @bind="Screen.Name" />
                 </FieldError>
             </div>
             <div class="field">
                 <label class="field__label" for="book-add-phone">@L["Crm_Phone"] <span class="field__optional">@L["Crm_Optional"]</span></label>
-                <input id="book-add-phone" type="tel" maxlength="20" aria-invalid="@(Screen.ErrorKey == PhoneKey ? "true" : null)" aria-describedby="@(Screen.ErrorKey == PhoneKey ? "book-add-error" : null)" @bind="Screen.Phone" />
-                @if (Screen.ErrorKey == PhoneKey)
+                <input id="book-add-phone" type="tel" maxlength="20" aria-invalid="@(Screen.FieldInError == FormField.Phone ? "true" : null)" aria-describedby="@(Screen.FieldInError == FormField.Phone ? "book-add-error" : null)" @bind="Screen.Phone" />
+                @if (Screen.FieldInError == FormField.Phone)
                 {
                     @Refusal
                 }
             </div>
             @if (Screen.ShowsMore)
             {
-                <CustomerDetailFields Prefix="book-add" Form="Screen.Details" BirthdayError="@(Screen.ErrorKey == BirthdayKey ? L[BirthdayKey].Value : null)" />
+                <CustomerDetailFields Prefix="book-add" Form="Screen.Details" BirthdayError="@(Screen.FieldInError == FormField.Birthday ? L[Screen.ErrorKey!].Value : null)" />
             }
             else
             {
                 <button id="book-add-more" type="button" class="btn btn--link" @onclick="() => Screen.ShowsMore = true">@L["Book_More"]</button>
             }
-            @if (Screen.ErrorKey is not null && Screen.ErrorKey is not (NameKey or PhoneKey or BirthdayKey))
+            @if (Screen.ErrorKey is not null && Screen.FieldInError is not (FormField.Name or FormField.Phone or FormField.Birthday))
             {
                 @Refusal
             }
@@ -39,10 +39,6 @@
 </div>
 
 @code {
-    private const string NameKey = "Crm_Error_Name";
-    private const string PhoneKey = "Crm_Error_PhoneInUse";
-    private const string BirthdayKey = "Crm_Error_Birthday";
-
     // A number in use names where its customer is, when the member may see them.
     private RenderFragment Refusal => @<p id="book-add-error" class="error" role="alert">
         @L[Screen.ErrorKey!]

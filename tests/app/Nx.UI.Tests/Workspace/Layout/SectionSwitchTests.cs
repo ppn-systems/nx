@@ -71,7 +71,7 @@ public sealed class SectionSwitchTests
         Hold(scene, Customer(2), r => r with { IsGroup = true, ExternalChannel = ChannelKind.FacebookPage });
         _ = scene.Session.LoadCustomerPhoneAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<(OpStatus, string)>((OpStatus.Ok, Handle)));
-        _ = scene.Session.LoadOmnichannelTagsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
+        _ = scene.Session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>(
             [new ConversationLabelItem { LabelId = Guid.CreateVersion7(), Name = "thẻ", RoomIds = [] }]));
     }
 

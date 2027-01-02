@@ -1002,7 +1002,7 @@ public sealed partial class SocketWorkspaceOmnichannelTests
         {
             pushConversation(Conv(s_omni, lastSeq: 3) with { TagIds = [tag] });
 
-            ConversationLabelItem label = Assert.Single(await session.LoadOmnichannelTagsAsync().ConfigureAwait(true));
+            ConversationLabelItem label = Assert.Single(await session.Tags.LoadLabelsAsync().ConfigureAwait(true));
 
             Assert.Equal(tag, label.LabelId);
             Assert.Equal(s_omni, Assert.Single(label.RoomIds));
@@ -1243,6 +1243,29 @@ public sealed partial class SocketWorkspaceOmnichannelTests
             Assert.NotNull(raised);
             Assert.Equal("Khách", raised.Title);
             Assert.Equal(string.Empty, raised.ContactName);
+        }
+    }
+
+    [Theory]
+    [InlineData(ChannelPollFeatures.Read, true, false)]
+    [InlineData(ChannelPollFeatures.Act, false, true)]
+    public async Task ChannelPolls_OfferWhatTheServerSaid_AndNameTheMember(ChannelPollFeatures features, bool reads, bool acts)
+    {
+        ISocketSession socket = CreateSocket(out _, out _);
+        ArrangeChatRooms(socket);
+        ArrangeChannelRooms(socket, Conv(s_omni, 3, account: s_accountA));
+        _ = socket.ChannelAccounts.ListChannelAccountsAsync(Arg.Any<CancellationToken>())
+            .Returns(new ListChannelAccountsOutcome(OpStatus.Ok, [Account(s_accountA, "A", ChannelAccountState.Active)], false, features));
+
+        SocketWorkspaceSession session = CreateSession(socket, MemoryStore.Open(ScopeKey));
+        await using (session.ConfigureAwait(true))
+        {
+            Assert.False(session.ChannelPolls.CanReadChannelPolls);
+            _ = await session.LoadRoomsAsync().ConfigureAwait(true);
+
+            Assert.Equal(reads, session.ChannelPolls.CanReadChannelPolls);
+            Assert.Equal(acts, session.ChannelPolls.CanActOnChannelPolls);
+            Assert.Equal(session.Account.DisplayName, session.ChannelPolls.ChannelPollMemberName(session.Account.MemberId));
         }
     }
 

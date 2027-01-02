@@ -186,7 +186,7 @@
 
 @if (_screen.Closing is { } closing && _screen.CanHandle)
 {
-    <CustomerCloseDialog Draft="closing" ErrorKey="@_screen.DialogErrorKey" IsBusy="_screen.IsBusy" OnConfirm="CloseAsync" OnCancel="_screen.CancelDialog" />
+    <CustomerCloseDialog Draft="closing" ErrorKey="@_screen.DialogErrorKey" FieldInError="_screen.DialogFieldInError" IsBusy="_screen.IsBusy" OnConfirm="CloseAsync" OnCancel="_screen.CancelDialog" />
 }
 @if (_screen.Moving is { } moving && _screen.CanHandle)
 {

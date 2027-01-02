@@ -10,15 +10,19 @@ using Nx.Shell.Services.Session;
 using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Chat.Labels;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Conversations;
 
 /// <summary>Loads and edits conversation labels, with a local cache fallback.</summary>
-internal sealed class ConversationLabelSessionService(IConversationLabelSocketClient socket, ILocalWorkspaceStore store)
+internal sealed class ConversationLabelSessionService(IConversationLabelSocketClient socket, ILocalWorkspaceStore store) : IConversationLabelWorkspaceSession
 {
+    /// <inheritdoc />
+    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
+
     /// <summary>Syncs the labels and replaces the cached copy; falls back to the cache on failure.</summary>
-    public async Task<IReadOnlyList<ConversationLabelItem>> LoadAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
     {
         try
         {
@@ -38,14 +42,14 @@ internal sealed class ConversationLabelSessionService(IConversationLabelSocketCl
         }
     }
 
-    /// <summary>Creates or updates a label.</summary>
-    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertAsync(
+    /// <inheritdoc />
+    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
         Guid labelId,
         string name,
         byte colorIndex,
         int sortOrder,
         IReadOnlyList<Guid> roomIds,
-        CancellationToken ct)
+        CancellationToken ct = default)
         => SocketCallGuard.RefusableAsync(
             () => this.SendUpsertAsync(labelId, name, colorIndex, sortOrder, roomIds, ct),
             static status => (status, (ConversationLabelItem?)null));
@@ -67,15 +71,19 @@ internal sealed class ConversationLabelSessionService(IConversationLabelSocketCl
         return (outcome.Status, outcome.Label is null ? null : WorkspaceModelMapper.MapLabel(outcome.Label));
     }
 
-    /// <summary>Deletes a label.</summary>
-    public Task<OpStatus> DeleteAsync(Guid labelId, CancellationToken ct)
+    /// <inheritdoc />
+    public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
         => SocketCallGuard.RefusableAsync(() => socket.DeleteConversationLabelAsync(labelId, ct), static status => status);
 
-    /// <summary>Replaces the labels of a room.</summary>
-    public Task<OpStatus> SetRoomLabelsAsync(Guid roomId, IReadOnlyList<Guid> labelIds, CancellationToken ct)
+    /// <inheritdoc />
+    public Task<OpStatus> SetRoomLabelsAsync(Guid roomId, IReadOnlyList<Guid> labelIds, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(labelIds);
         Guid[] rawLabelIds = labelIds.Count == 0 ? [] : [.. labelIds];
         return SocketCallGuard.RefusableAsync(() => socket.SetRoomConversationLabelsAsync(roomId, rawLabelIds, ct), static status => status);
     }
+
+    /// <summary>Raises <see cref="LabelsChanged"/> with the labels another device left.</summary>
+    internal void OnPush(IReadOnlyList<ConversationLabelSnapshot> labels)
+        => this.LabelsChanged?.Invoke(WorkspaceModelMapper.MapLabels(labels));
 }

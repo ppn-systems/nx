@@ -14,11 +14,12 @@ using Nx.Socket.Omnichannel.Abstractions;
 using Nx.Socket.Omnichannel.Conversations;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Rooms;
+using Nx.UI.Core.Rooms.Abstractions;
 
 namespace Nx.Shell.Services.Omnichannel;
 
 /// <summary>The omnichannel tag catalog and the tags of the rooms: load, upsert, delete, assign and apply pushes.</summary>
-internal sealed class TagSessionService
+internal sealed class TagSessionService : IConversationLabelWorkspaceSession
 {
     private const int BulkTagChunkSize = BulkTagConversations.MaxConversationIds;
 
@@ -41,13 +42,13 @@ internal sealed class TagSessionService
     }
 
     /// <summary>Raised with the rebuilt tag list whenever the tag catalog or a room's tags changed.</summary>
-    internal event Action<IReadOnlyList<ConversationLabelItem>>? OmnichannelTagsChanged;
+    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
 
-    /// <summary>Raises <see cref="OmnichannelTagsChanged"/>; the tag list is built only when somebody subscribed.</summary>
-    internal void RaiseLabelsChanged() => this.OmnichannelTagsChanged?.Invoke(this.BuildLabels());
+    /// <summary>Raises <see cref="LabelsChanged"/>; the tag list is built only when somebody subscribed.</summary>
+    internal void RaiseLabelsChanged() => this.LabelsChanged?.Invoke(this.BuildLabels());
 
     /// <summary>Loads the organization's tags.</summary>
-    public async Task<IReadOnlyList<ConversationLabelItem>> LoadOmnichannelTagsAsync(CancellationToken ct = default)
+    public async Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
     {
         if (!_state.OmnichannelPermissions.CanRead)
         {
@@ -80,7 +81,7 @@ internal sealed class TagSessionService
     }
 
     /// <summary>Creates or updates a tag of the organization and the conversations that carry it.</summary>
-    public async Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertOmnichannelTagAsync(
+    public async Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
         Guid labelId,
         string name,
         byte colorIndex,
@@ -143,7 +144,7 @@ internal sealed class TagSessionService
         {
             // The tag exists on the server: return it with the failure so a retry updates it instead of re-creating.
             IReadOnlyList<ConversationLabelItem> partial = this.BuildLabels();
-            this.OmnichannelTagsChanged?.Invoke(partial);
+            this.LabelsChanged?.Invoke(partial);
             return (bulk, partial.FirstOrDefault(l => l.LabelId == tagId));
         }
 
@@ -158,13 +159,13 @@ internal sealed class TagSessionService
         }
 
         IReadOnlyList<ConversationLabelItem> labels = this.BuildLabels();
-        this.OmnichannelTagsChanged?.Invoke(labels);
+        this.LabelsChanged?.Invoke(labels);
         ConversationLabelItem? item = labels.FirstOrDefault(l => l.LabelId == tagId);
         return (OpStatus.Ok, item);
     }
 
     /// <summary>Archives a tag. Rooms keep its id, as the server does; an archived tag is not listed.</summary>
-    public async Task<OpStatus> DeleteOmnichannelTagAsync(Guid labelId, CancellationToken ct = default)
+    public async Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
     {
         if (!_state.OmnichannelPermissions.CanAssign)
         {
@@ -183,12 +184,12 @@ internal sealed class TagSessionService
             _ = _archived.Add(labelId);
         }
 
-        this.OmnichannelTagsChanged?.Invoke(this.BuildLabels());
+        this.LabelsChanged?.Invoke(this.BuildLabels());
         return OpStatus.Ok;
     }
 
     /// <summary>Replaces the tags of one conversation.</summary>
-    public async Task<OpStatus> SetOmnichannelRoomTagsAsync(
+    public async Task<OpStatus> SetRoomLabelsAsync(
         Guid roomId,
         IReadOnlyList<Guid> labelIds,
         CancellationToken ct = default)
@@ -207,7 +208,7 @@ internal sealed class TagSessionService
         }
 
         _rooms.ApplyTags(roomId, tags => this.WithKeptArchived(tags, distinct));
-        this.OmnichannelTagsChanged?.Invoke(this.BuildLabels());
+        this.LabelsChanged?.Invoke(this.BuildLabels());
         return OpStatus.Ok;
     }
 
@@ -283,6 +284,6 @@ internal sealed class TagSessionService
             }
         }
 
-        this.OmnichannelTagsChanged?.Invoke(this.BuildLabels());
+        this.LabelsChanged?.Invoke(this.BuildLabels());
     }
 }

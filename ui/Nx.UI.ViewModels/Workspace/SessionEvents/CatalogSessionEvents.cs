@@ -44,10 +44,10 @@ internal sealed class CatalogSessionEvents : IDisposable
         _omnichannel = omnichannel;
         _reloadFromPush = reloadFromPush;
 
-        _session.LabelsChanged += this.OnSessionLabelsChanged;
-        _session.OmnichannelTagsChanged += this.OnSessionOmnichannelLabelsChanged;
+        _session.Labels.LabelsChanged += this.OnSessionLabelsChanged;
+        _session.Tags.LabelsChanged += this.OnSessionOmnichannelLabelsChanged;
         _session.ChannelAccountNoticesChanged += this.OnSessionChannelAccountNoticesChanged;
-        _session.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
+        _session.QuickReplies.QuickRepliesChanged += this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged += this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged += this.OnSessionContactsChanged;
     }
@@ -55,10 +55,10 @@ internal sealed class CatalogSessionEvents : IDisposable
     public void Dispose()
     {
         _disposed = true;
-        _session.LabelsChanged -= this.OnSessionLabelsChanged;
-        _session.OmnichannelTagsChanged -= this.OnSessionOmnichannelLabelsChanged;
+        _session.Labels.LabelsChanged -= this.OnSessionLabelsChanged;
+        _session.Tags.LabelsChanged -= this.OnSessionOmnichannelLabelsChanged;
         _session.ChannelAccountNoticesChanged -= this.OnSessionChannelAccountNoticesChanged;
-        _session.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
+        _session.QuickReplies.QuickRepliesChanged -= this.OnSessionQuickRepliesChanged;
         _session.OmnichannelPermissionsChanged -= this.OnSessionOmnichannelPermissionsChanged;
         _session.ContactsChanged -= this.OnSessionContactsChanged;
     }

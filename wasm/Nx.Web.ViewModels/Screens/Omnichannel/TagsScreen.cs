@@ -70,7 +70,18 @@ public sealed class TagsScreen : IDisposable
     public TagDraft? Draft { get; private set; }
 
     /// <summary>Gets the localization key of the last editor error, or null.</summary>
-    public string? EditorErrorKey { get; private set; }
+    public string? EditorErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="EditorErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets a value indicating whether somebody else changed the tag being edited since the editor opened.</summary>
     public bool ChangedElsewhere
@@ -172,6 +183,7 @@ public sealed class TagsScreen : IDisposable
         if (name.Length is < 1 or > MaxNameLength)
         {
             this.EditorErrorKey = "Tags_Error_Name";
+            this.FieldInError = FormField.Name;
             return false;
         }
 
@@ -188,6 +200,7 @@ public sealed class TagsScreen : IDisposable
             static status => Explain(status, "Tags_Error_Duplicate", "Tags_Error_Invalid")).ConfigureAwait(false);
         if (!saved)
         {
+            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Name : FormField.None;
             return false;
         }
 

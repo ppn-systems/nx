@@ -47,7 +47,18 @@ public sealed class CustomerAddScreen
     public CustomerDetailsForm Details { get; private set; } = new();
 
     /// <summary>Gets the localization key of why the customer was not added, or null.</summary>
-    public string? ErrorKey { get; private set; }
+    public string? ErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            this.FieldInError = FormField.None;
+        }
+    }
+
+    /// <summary>Gets the field <see cref="ErrorKey"/> is about.</summary>
+    public FormField FieldInError { get; private set; }
 
     /// <summary>Gets the customer that holds the number typed, when the member may see them; otherwise empty.</summary>
     public Guid HolderId { get; private set; }
@@ -92,6 +103,7 @@ public sealed class CustomerAddScreen
         if (name.Length == 0)
         {
             this.ErrorKey = "Crm_Error_Name";
+            this.FieldInError = FormField.Name;
             return Guid.Empty;
         }
 
@@ -99,6 +111,7 @@ public sealed class CustomerAddScreen
         {
             this.ShowsMore = true;
             this.ErrorKey = "Crm_Error_Birthday";
+            this.FieldInError = FormField.Birthday;
             return Guid.Empty;
         }
 
@@ -121,6 +134,7 @@ public sealed class CustomerAddScreen
 
         if (!added)
         {
+            this.FieldInError = _command.LastStatus == OpStatus.Conflict ? FormField.Phone : FormField.None;
             this.HolderId = answer?.Status == OpStatus.Conflict ? answer.ContactId : Guid.Empty;
             return Guid.Empty;
         }

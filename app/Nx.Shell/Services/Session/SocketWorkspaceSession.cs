@@ -17,7 +17,6 @@ using Nx.Shell.Services.Omnichannel;
 using Nx.Shell.Services.Rooms;
 using Nx.Shell.Services.Storage;
 using Nx.Shell.Services.Timeline;
-using Nx.Socket.Chat.Labels;
 using Nx.Socket.Chat.Messages;
 using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
@@ -25,6 +24,7 @@ using Nx.Socket.Sessions;
 using Nx.UI.Core.Contacts;
 using Nx.UI.Core.Localization;
 using Nx.UI.Core.Messages;
+using Nx.UI.Core.Messages.Abstractions;
 using Nx.UI.Core.Omnichannel;
 using Nx.UI.Core.Omnichannel.Abstractions;
 using Nx.UI.Core.Rooms;
@@ -112,19 +112,20 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             _store,
             _loc,
             this,
-            message => this.MessageReceived?.Invoke(message),
-            (roomId, messageId, poll) => this.PollChanged?.Invoke(roomId, messageId, poll));
+            message => this.MessageReceived?.Invoke(message));
         _channelRecall = new ChannelRecallSessionService(socket.ChannelMessages, _channelRoomStore, _time);
-        _channelPolls = new ChannelPollSessionService(
-            socket.ChannelMessages,
-            _store,
-            _time,
-            (roomId, messageId, poll) => this.ChannelPollChanged?.Invoke(roomId, messageId, poll));
         _friendInvites = new ChannelFriendInviteSessionService(
             socket.ChannelFriends,
             _store,
             (roomId, messageId, invite) => this.ChannelFriendInviteChanged?.Invoke(roomId, messageId, invite));
         _channelAccounts = new ChannelAccountRegistry(socket.ChannelAccounts, this, _channelRoomStore);
+        _channelPolls = new ChannelPollSessionService(
+            socket.ChannelMessages,
+            _store,
+            _time,
+            () => _channelAccounts.CanReadPolls,
+            () => _channelAccounts.CanActOnPolls,
+            this.ColleagueName);
         _memberDirectory = new MemberDirectoryService(socket.Members, this, _store);
         _memberDirectory.Changed += this.RaiseMemberNamesChanged;
         _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
@@ -151,7 +152,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
             _roomList.OnPush(push);
         }).OnPush));
         _subscriptions.Add(_socket.Rooms.SubscribeRoomMembersChanged(roomId => this.RoomMembersChanged?.Invoke(roomId)));
-        _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(this.OnLabelsPush));
+        _subscriptions.Add(_socket.Labels.SubscribeConversationLabelsChanged(_labels.OnPush));
         _subscriptions.Add(_socket.Contacts.SubscribeContactsChanged(_contacts.OnContactsChanged));
         _subscriptions.Add(_socket.ChannelMessages.SubscribeChannelMessages(this.OnChannelMessagePush));
         _subscriptions.Add(_socket.Conversations.SubscribeConversationChanged(this.OnConversationPush));
@@ -232,6 +233,21 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IInboxClient InboxClient { get; }
 
+    /// <inheritdoc />
+    public IConversationLabelWorkspaceSession Labels => _labels;
+
+    /// <inheritdoc />
+    public IConversationLabelWorkspaceSession Tags => _tags;
+
+    /// <inheritdoc />
+    public IQuickReplyWorkspaceSession QuickReplies => _quickReplies;
+
+    /// <inheritdoc />
+    public IPollWorkspaceSession Polls => _polls;
+
+    /// <inheritdoc />
+    public IChannelPollWorkspaceSession ChannelPolls => _channelPolls;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;
@@ -250,9 +266,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public event Action<Guid>? RoomMembersChanged;
-
-    /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationLabelItem>>? LabelsChanged;
 
     /// <inheritdoc />
     public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
@@ -415,12 +428,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         => _reactions.ToggleAsync(roomId, messageId, emoji, ct);
 
     /// <inheritdoc />
-    public event Action<Guid, Guid, PollItem>? PollChanged;
-
-    /// <inheritdoc />
-    public event Action<Guid, Guid, ChannelPollItem>? ChannelPollChanged;
-
-    /// <inheritdoc />
     public event Action<Guid, Guid, ChannelFriendInviteItem>? ChannelFriendInviteChanged;
 
     /// <inheritdoc />
@@ -429,75 +436,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public Task<ChannelFriendInviteReply> AnswerChannelFriendInviteAsync(Guid roomId, Guid messageId, ChannelFriendInviteAnswer answer, CancellationToken ct = default)
         => _friendInvites.AnswerAsync(roomId, messageId, answer, ct);
-
-    /// <inheritdoc />
-    public bool CanReadChannelPolls => _channelAccounts.CanReadPolls;
-
-    /// <inheritdoc />
-    public Task<ChannelPollRefresh> RefreshChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => _channelPolls.RefreshAsync(roomId, messageId, ct);
-
-    /// <inheritdoc />
-    public bool CanActOnChannelPolls => _channelAccounts.CanActOnPolls;
-
-    /// <inheritdoc />
-    public Task<ChannelPollActResult> VoteChannelPollAsync(Guid roomId, Guid messageId, int version, IReadOnlyList<int> positions, CancellationToken ct = default)
-        => _channelPolls.VoteAsync(roomId, messageId, version, positions, ct);
-
-    /// <inheritdoc />
-    public Task<ChannelPollActResult> EndChannelPollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => _channelPolls.EndAsync(roomId, messageId, ct);
-
-    /// <inheritdoc />
-    public Task<ChannelPollActResult> CreateChannelPollAsync(Guid roomId, NewChannelPoll poll, CancellationToken ct = default)
-        => _channelPolls.CreateAsync(roomId, poll, ct);
-
-    /// <inheritdoc />
-    public string? ChannelPollMemberName(Guid memberId)
-    {
-        if (memberId == this.Account.MemberId)
-        {
-            return this.Account.DisplayName;
-        }
-
-        (string? name, bool erased) = _memberDirectory.Find(memberId);
-        if (erased)
-        {
-            return _loc.Get("ErasedMemberName");
-        }
-
-        if (name is null)
-        {
-            _memberDirectory.RequestName(memberId);
-        }
-
-        return name;
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> CreatePollAsync(Guid roomId, Guid clientMessageId, NewPoll poll, CancellationToken ct = default)
-        => _polls.CreateAsync(roomId, clientMessageId, poll, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> VotePollAsync(Guid roomId, Guid messageId, int optionMask, CancellationToken ct = default)
-        => _polls.VoteAsync(roomId, messageId, optionMask, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> ClosePollAsync(Guid roomId, Guid messageId, CancellationToken ct = default)
-        => _polls.CloseAsync(roomId, messageId, ct);
-
-    /// <inheritdoc />
-    public Task RefreshPollsAsync(Guid roomId, IReadOnlyList<Guid> messageIds, CancellationToken ct = default)
-        => _polls.RefreshAsync(roomId, messageIds, ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, IReadOnlyList<PollVoterItem> Voters, bool HasMore)> ListPollVotersAsync(
-        Guid roomId,
-        Guid messageId,
-        int optionIndex,
-        Guid afterMemberId,
-        CancellationToken ct = default)
-        => _polls.ListVotersAsync(roomId, messageId, optionIndex, afterMemberId, ct);
 
     /// <inheritdoc />
     public Task<OpStatus> MarkReadAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
@@ -550,31 +488,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public Task<ConversationRoomItem?> OpenDirectConversationAsync(Guid peerMemberId, CancellationToken ct = default)
         => _roomSync.OpenDirectAsync(peerMemberId, ct);
-
-    /// <inheritdoc />
-    public Task<IReadOnlyList<ConversationLabelItem>> LoadLabelsAsync(CancellationToken ct = default)
-        => _labels.LoadAsync(ct);
-
-    /// <inheritdoc />
-    public Task<(OpStatus Status, ConversationLabelItem? Label)> UpsertLabelAsync(
-        Guid labelId,
-        string name,
-        byte colorIndex,
-        int sortOrder,
-        IReadOnlyList<Guid> roomIds,
-        CancellationToken ct = default)
-        => _labels.UpsertAsync(labelId, name, colorIndex, sortOrder, roomIds, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> DeleteLabelAsync(Guid labelId, CancellationToken ct = default)
-        => _labels.DeleteAsync(labelId, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomLabelsAsync(
-        Guid roomId,
-        IReadOnlyList<Guid> labelIds,
-        CancellationToken ct = default)
-        => _labels.SetRoomLabelsAsync(roomId, labelIds, ct);
 
     /// <inheritdoc />
     public Task UnregisterPushAsync(CancellationToken ct = default)
@@ -630,9 +543,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         // After the last write: the server's value leaves memory, and with it the way to the key.
         this.ReleaseKeyShare();
     }
-
-    private void OnLabelsPush(IReadOnlyList<ConversationLabelSnapshot> labels)
-        => this.LabelsChanged?.Invoke(WorkspaceModelMapper.MapLabels(labels));
 
     private void OnTimelinePush(ChatTimelinePush push)
     {

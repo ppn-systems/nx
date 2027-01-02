@@ -24,7 +24,7 @@ public sealed class ConversationLabelSessionServiceTests
         _ = socket.SetRoomConversationLabelsAsync(default, default!, default).ReturnsForAnyArgs(Task.FromException<OpStatus>(new TimeoutException()));
         ConversationLabelSessionService service = new(socket, Substitute.For<ILocalWorkspaceStore>());
 
-        _ = await Assert.ThrowsAsync<TimeoutException>(() => service.DeleteAsync(Guid.CreateVersion7(), CancellationToken.None)).ConfigureAwait(true);
+        _ = await Assert.ThrowsAsync<TimeoutException>(() => service.DeleteLabelAsync(Guid.CreateVersion7(), CancellationToken.None)).ConfigureAwait(true);
         _ = await Assert.ThrowsAsync<TimeoutException>(() => service.SetRoomLabelsAsync(Guid.CreateVersion7(), [], CancellationToken.None)).ConfigureAwait(true);
     }
 }

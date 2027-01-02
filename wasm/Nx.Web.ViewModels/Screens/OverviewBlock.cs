@@ -18,6 +18,7 @@ public sealed class OverviewBlock<T>
     where T : class
 {
     private readonly LoadSequence _loads = new();
+    private bool _answerRefused;
     private readonly Func<bool> _canView;
     private readonly Func<CancellationToken, Task<(OpStatus Status, T? Data)>?> _request;
 
@@ -62,6 +63,7 @@ public sealed class OverviewBlock<T>
             k => this.ErrorKey = k,
             async ticket =>
             {
+                _answerRefused = false;
                 Task<(OpStatus Status, T? Data)>? request = _request(ct);
                 if (request is null)
                 {
@@ -69,12 +71,24 @@ public sealed class OverviewBlock<T>
                     return;
                 }
 
-                (OpStatus status, T? data) = await request.ConfigureAwait(false);
+                OpStatus status;
+                T? data;
+                try
+                {
+                    (status, data) = await request.ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ScreenErrors.IsForbidden(ex) && _loads.IsCurrent(ticket))
+                {
+                    _answerRefused = true;
+                    throw;
+                }
+
                 if (!_loads.IsCurrent(ticket))
                 {
                     return;
                 }
 
+                _answerRefused = status == OpStatus.Forbidden;
                 if (status != OpStatus.Ok)
                 {
                     this.ErrorKey = ScreenErrors.ForStatus(status);
@@ -88,7 +102,7 @@ public sealed class OverviewBlock<T>
         // While a newer load runs, its answer decides.
         if (!this.IsLoading)
         {
-            this.IsRefused = this.ErrorKey == ScreenErrors.ForStatus(OpStatus.Forbidden);
+            this.IsRefused = _answerRefused;
             if (this.IsRefused)
             {
                 this.Data = null;

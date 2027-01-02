@@ -36,9 +36,6 @@ public sealed class CustomerBookScreen : IDisposable
     /// <summary>How long typing has to pause before a search is sent.</summary>
     public static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(300);
 
-    /// <summary>How long changes are gathered before the rows are read again.</summary>
-    public static readonly TimeSpan Gather = TimeSpan.FromSeconds(1);
-
     private readonly Func<CustomerBookClients?> _clients;
     private readonly Func<string, bool> _can;
     private readonly TimeProvider _time;
@@ -50,7 +47,7 @@ public sealed class CustomerBookScreen : IDisposable
     private readonly ClientSubscription<IConversationSocketClient> _conversationPush;
     private readonly ClientSubscription<IConversationSocketClient> _removalPush;
     private readonly ITimer _typing;
-    private readonly ITimer _gather;
+    private readonly BurstTimer _burst;
     private readonly HashSet<Guid> _removed = [];
     private List<CustomerBookEntry> _rows = [];
     private bool _signalled;
@@ -58,7 +55,6 @@ public sealed class CustomerBookScreen : IDisposable
     private IReadOnlyList<ChannelAccountSnapshot> _accounts = [];
     private CustomerBookFilter _asked = new();
     private int _generation;
-    private bool _gathering;
     private bool _changed;
     private bool _disposed;
 
@@ -83,7 +79,7 @@ public sealed class CustomerBookScreen : IDisposable
         _conversationPush = new(client => client.SubscribeConversationChanged(this.OnConversationChanged));
         _removalPush = new(client => client.SubscribeConversationRemoved(this.OnConversationRemoved));
         _typing = time.CreateTimer(_ => _ = this.SearchAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        _gather = time.CreateTimer(_ => _ = this.RefreshAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _burst = new(time, this.RefreshAsync);
     }
 
     /// <summary>Raised after a change that did not come from a call of the page.</summary>
@@ -243,7 +239,7 @@ public sealed class CustomerBookScreen : IDisposable
         // A change arrived while this read was under way.
         if (_changed)
         {
-            this.Gathered();
+            _burst.Signal();
         }
     }
 
@@ -295,7 +291,7 @@ public sealed class CustomerBookScreen : IDisposable
         this.Clear();
         _disposed = true;
         _typing.Dispose();
-        _gather.Dispose();
+        _burst.Dispose();
         _dealPush.Dispose();
         _stagePush.Dispose();
         _tagPush.Dispose();
@@ -391,26 +387,15 @@ public sealed class CustomerBookScreen : IDisposable
         _changed = true;
         if (!this.IsLoading)
         {
-            this.Gathered();
+            _burst.Signal();
         }
 
         this.RaiseChanged();
     }
 
-    // One timer for a burst of changes: it is not pushed back by the next one, so a busy inbox cannot starve the page.
-    private void Gathered()
-    {
-        if (!_gathering && !_disposed)
-        {
-            _gathering = true;
-            _ = _gather.Change(Gather, Timeout.InfiniteTimeSpan);
-        }
-    }
-
     // The page shown is read again and each of its rows is replaced where it stands.
     private async Task RefreshAsync()
     {
-        _gathering = false;
         CustomerBookClients? clients = _clients();
         if (_disposed || clients is null || this.IsLoading || !this.IsLoaded || !_changed)
         {

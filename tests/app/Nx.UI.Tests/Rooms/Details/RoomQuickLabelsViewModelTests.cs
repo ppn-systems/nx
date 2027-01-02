@@ -60,8 +60,8 @@ public sealed class RoomQuickLabelsViewModelTests
             return items;
         }
 
-        _ = session.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(Snapshot()));
-        _ = session.SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
+        _ = session.Labels.LoadLabelsAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult(Snapshot()));
+        _ = session.Labels.SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 assigned.Clear();
@@ -86,16 +86,16 @@ public sealed class RoomQuickLabelsViewModelTests
         Assert.False(item.IsAssigned);
         await item.ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = session.DidNotReceive().SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = session.Labels.DidNotReceive().SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
         Assert.False(Find(quickLabels, overflow).IsAssigned);
 
         // Dropping one and adding it back ends at exactly the maximum, which is sent.
         Guid first = labelIds[0];
         await Find(quickLabels, first).ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
-        session.ClearReceivedCalls();
+        session.Labels.ClearReceivedCalls();
         await Find(quickLabels, first).ToggleCommand.ExecuteAsync(null).ConfigureAwait(true);
 
-        _ = session.Received(1).SetRoomLabelsAsync(
+        _ = session.Labels.Received(1).SetRoomLabelsAsync(
             s_room,
             Arg.Is<IReadOnlyList<Guid>>(ids => ids.Count == ComposerLimits.MaxLabelsPerRoom),
             Arg.Any<CancellationToken>());
@@ -119,7 +119,7 @@ public sealed class RoomQuickLabelsViewModelTests
 
         Assert.Equal(1, refusals);
         Assert.False(Find(quickLabels, tag).IsAssigned);
-        _ = session.DidNotReceive().SetOmnichannelRoomTagsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
+        _ = session.Tags.DidNotReceive().SetRoomLabelsAsync(Arg.Any<Guid>(), Arg.Any<IReadOnlyList<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     private static ConversationRoomItem Room(WorkspaceSection section)
@@ -132,7 +132,7 @@ public sealed class RoomQuickLabelsViewModelTests
         };
 
     private static ConversationLabelManagerViewModel Manager(IWorkspaceSession session)
-        => new(session, new LocalizationService(), static () => [], static () => { });
+        => new(session.Labels, new LocalizationService(), static () => [], static () => { });
 
     private static QuickLabelAssignmentItemViewModel Find(RoomQuickLabelsViewModel quickLabels, Guid labelId)
     {

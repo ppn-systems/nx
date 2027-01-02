@@ -81,7 +81,19 @@ public sealed partial class StaffRecordScreen
     public string? ErrorKey { get; private set; }
 
     /// <summary>Gets the localization key of why the last save or unlinking was refused, or null.</summary>
-    public string? ActionErrorKey { get; private set; }
+    public string? ActionErrorKey
+    {
+        get;
+        private set
+        {
+            field = value;
+            _faultyField = null;
+            this.IsSignInWithdrawn = false;
+        }
+    }
+
+    /// <summary>Gets a value indicating whether the refusal is that the sign-in form went because the right to give one did.</summary>
+    public bool IsSignInWithdrawn { get; private set; }
 
     /// <summary>Gets the form of the personal section, or null.</summary>
     public StaffSectionForm<StaffPersonal>? Personal { get; private set; }
@@ -339,7 +351,10 @@ public sealed partial class StaffRecordScreen
         string name = form.Name.Trim();
         string email = form.Email.Trim();
         string password = form.Password;
-        form.ErrorKey = !this.CanGiveSignIn ? "Person_Error_NeedsAdmin" : PersonInput.RefusalOfSignIn(name, email, password);
+        (form.ErrorKey, FormField faulty) = !this.CanGiveSignIn
+            ? ("Person_Error_NeedsAdmin", FormField.None)
+            : PersonInput.RefusalOfSignIn(name, email, password);
+        form.FieldInError = faulty;
         if (form.ErrorKey is not null)
         {
             if (!this.CanGiveSignIn)
@@ -383,6 +398,7 @@ public sealed partial class StaffRecordScreen
             else
             {
                 form.ErrorKey = given.ErrorKey;
+                form.FieldInError = given.Field;
                 form.MinPasswordLength = given.MinPasswordLength;
             }
 
@@ -434,6 +450,7 @@ public sealed partial class StaffRecordScreen
             // The form and its password go, and the tab says why.
             this.Close();
             this.ActionErrorKey = "Person_Error_NeedsAdmin";
+            this.IsSignInWithdrawn = true;
             this.Changed?.Invoke();
         }
         else if (this.SignIn is null && !this.CanManage && (this.IsEditing || this.IsAsking))
@@ -521,14 +538,14 @@ public sealed partial class StaffRecordScreen
         {
             if (personal.Draft.Name.Trim().Length == 0)
             {
-                this.ActionErrorKey = "Staff_Error_Name";
+                this.Refuse("Staff_Error_Name", static () => "sp-name");
                 return Task.CompletedTask;
             }
 
             string contact = personal.Draft.Email.Trim();
             if (contact.Length > 0 && !PersonInput.IsEmail(contact))
             {
-                this.ActionErrorKey = "Person_Error_Email";
+                this.Refuse("Person_Error_Email", static () => "sp-email");
                 return Task.CompletedTask;
             }
 
@@ -707,7 +724,7 @@ public sealed partial class StaffRecordScreen
         T? typed,
         bool repeats,
         Func<IStaffRecordSocketClient, Guid, long, CancellationToken, Task<OpStatus>> send,
-        Func<OpStatus, T, T, string> refusal,
+        Func<OpStatus, T, T, (string Key, string? FieldId)> refusal,
         CancellationToken ct)
         where T : class
     {
@@ -809,7 +826,8 @@ public sealed partial class StaffRecordScreen
 
             if (status != OpStatus.Ok)
             {
-                this.ActionErrorKey = refusal(status, clean(form.Opened), typed);
+                (string key, string? fieldId) = refusal(status, clean(form.Opened), typed);
+                this.Refuse(key, () => fieldId);
                 return false;
             }
 
@@ -967,7 +985,7 @@ public sealed partial class StaffRecordScreen
         ManagerName = string.Empty,
     };
 
-    private static string RefusalOfPersonal(OpStatus status, StaffPersonal stored, StaffPersonal typed)
+    private static (string Key, string? FieldId) RefusalOfPersonal(OpStatus status, StaffPersonal stored, StaffPersonal typed)
     {
         bool emptied = new[]
             {
@@ -980,7 +998,7 @@ public sealed partial class StaffRecordScreen
         return Refusal(status, codeChanged: false, emptied);
     }
 
-    private static string RefusalOfWork(OpStatus status, StaffWork stored, StaffWork typed)
+    private static (string Key, string? FieldId) RefusalOfWork(OpStatus status, StaffWork stored, StaffWork typed)
     {
         bool emptied = new[]
             {
@@ -995,11 +1013,11 @@ public sealed partial class StaffRecordScreen
 
     private static bool Emptied(string stored, string typed) => stored.Length > 0 && typed.Length == 0;
 
-    private static string Refusal(OpStatus status, bool codeChanged, bool emptied)
-        => status == OpStatus.Conflict && codeChanged && emptied ? "Staff_Error_CodeOrHold"
-            : status == OpStatus.Conflict && codeChanged ? "Staff_Error_CodeTaken"
-            : status == OpStatus.Conflict && emptied ? "Staff_Error_Hold"
-            : status == OpStatus.Stale ? "Staff_Error_Stale"
-            : status == OpStatus.NotFound ? "Staff_Error_SaveGone"
-            : ScreenErrors.ForStatus(status);
+    private static (string Key, string? FieldId) Refusal(OpStatus status, bool codeChanged, bool emptied)
+        => status == OpStatus.Conflict && codeChanged && emptied ? ("Staff_Error_CodeOrHold", null)
+            : status == OpStatus.Conflict && codeChanged ? ("Staff_Error_CodeTaken", (string?)"sw-code")
+            : status == OpStatus.Conflict && emptied ? ("Staff_Error_Hold", null)
+            : status == OpStatus.Stale ? ("Staff_Error_Stale", null)
+            : status == OpStatus.NotFound ? ("Staff_Error_SaveGone", null)
+            : (ScreenErrors.ForStatus(status), null);
 }
