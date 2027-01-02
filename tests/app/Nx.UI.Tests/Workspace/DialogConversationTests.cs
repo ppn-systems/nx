@@ -250,7 +250,7 @@ public sealed class DialogConversationTests
         {
             CreatePollDialogViewModel poll = FilledPoll(vm);
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
-            session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
+            session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
 
             await poll.ConfirmCreateCommand.ExecuteAsync(null).ConfigureAwait(true);
 
@@ -465,7 +465,7 @@ public sealed class DialogConversationTests
             await vm.MessageComposer.SendContactDialog.OpenCommand.ExecuteAsync(null).ConfigureAwait(true);
             DirectoryMemberItemViewModel card = vm.MessageComposer.SendContactDialog.Candidates.Single();
             await vm.SelectRoomAsync(s_groupB).ConfigureAwait(true);
-            session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
+            session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_groupA, false);
 
             await card.StartChatCommand.ExecuteAsync(null).ConfigureAwait(true);
 

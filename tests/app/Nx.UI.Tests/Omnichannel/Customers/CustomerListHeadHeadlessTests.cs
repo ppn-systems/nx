@@ -172,7 +172,7 @@ public sealed class CustomerListHeadHeadlessTests
             stage.Press(stage.Button("AddCustomerFriendButton"));
             stage.Dialog.PhoneInput = "0901234567";
 
-            stage.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(Customer(s_first).RoomId, false);
+            stage.Server.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(Customer(s_first).RoomId, false);
             Dispatcher.UIThread.RunJobs();
 
             Assert.False(stage.Dialog.IsOpen);
@@ -220,7 +220,7 @@ public sealed class CustomerListHeadHeadlessTests
             stage.Press(stage.Button("AddCustomerFriendButton"));
             stage.Dialog.PhoneInput = "0901234567";
 
-            stage.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(Customer(s_second, 101).RoomId, false);
+            stage.Server.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(Customer(s_second, 101).RoomId, false);
             Dispatcher.UIThread.RunJobs();
 
             TextBlock name = stage.Named<TextBlock>("FriendRequestAccountName");

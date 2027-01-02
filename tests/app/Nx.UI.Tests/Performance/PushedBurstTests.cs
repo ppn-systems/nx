@@ -88,7 +88,7 @@ public sealed class PushedBurstTests
     }
 
     private static void Read(SectionScene scene, Guid room, long upTo)
-        => scene.Session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(room, upTo, 0);
+        => scene.Session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(room, upTo, 0);
 
     private static void Push(SectionScene scene, Guid room, long seq, int second)
         => scene.Session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(new ChatMessageItem

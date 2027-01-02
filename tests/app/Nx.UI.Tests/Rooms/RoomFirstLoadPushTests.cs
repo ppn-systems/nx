@@ -633,7 +633,7 @@ public sealed class RoomFirstLoadPushTests
             .Returns(Task.FromResult<IReadOnlyList<ChannelAccountNoticeItem>>([]));
         _ = session.Tags.LoadLabelsAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ConversationLabelItem>>([]));
-        _ = session.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
+        _ = session.RoomPreferences.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));
         _ = session.HideMessageForMeAsync(s_roomB, Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(OpStatus.Ok));

@@ -73,7 +73,7 @@ public sealed class SaveFailureTests
         _ = session.RoomManagement.SetRoomSharingBlockedAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
         _ = session.SetRoomPreferenceAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<long>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
-        _ = session.SetRoomNotifyLevelAsync(Arg.Any<Guid>(), Arg.Any<NotifyLevel>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
+        _ = session.RoomPreferences.SetRoomNotifyLevelAsync(Arg.Any<Guid>(), Arg.Any<NotifyLevel>(), Arg.Any<CancellationToken>()).Returns(_ => Answer(timesOut));
         _ = session.RoomManagement.UpdateRoomProfileAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(_ => Answer(timesOut));
         return session;

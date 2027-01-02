@@ -161,7 +161,7 @@ public sealed class MuteEndTextTests
             h.Vm.Room.PropertyChanged += (_, e) => raised += e.PropertyName == nameof(h.Vm.Room.ActiveRoomMuteText) ? 1 : 0;
 
             IReadOnlyList<ConversationRoomItem> fresh = [Room(s_now.AddHours(1))];
-            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(fresh);
+            h.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(fresh);
 
             Assert.True(raised >= 1);
             AssertBoth(h, "Tắt thông báo đến 17:00");

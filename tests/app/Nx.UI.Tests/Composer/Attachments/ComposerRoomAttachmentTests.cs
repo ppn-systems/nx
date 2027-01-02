@@ -427,7 +427,7 @@ public sealed class ComposerRoomAttachmentTests
             this.Presence = Substitute.For<IRoomPresenceSource>();
             _ = this.Session.Presence.Returns(this.Presence);
             _ = this.Session.Contacts.LoadContactsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult(ContactsSnapshot.Empty));
-            _ = this.Session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
+            _ = this.Session.RoomPreferences.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
             ChatMessageItem sent = new() { MessageId = Guid.CreateVersion7(), RoomId = s_customer, RoomSeq = 2, SenderId = Guid.CreateVersion7(), SenderName = "Tôi", Body = "Xin chào", CreatedAtUtc = s_now };
             _ = this.Session.SendMessageAsync(
                 Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<string>(), Arg.Any<QuoteReplyPreview?>(), Arg.Any<bool>(),

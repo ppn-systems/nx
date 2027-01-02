@@ -571,7 +571,7 @@ public sealed class CustomerAccessTests
                 DeliveryState = stored ? MessageDeliveryState.Sent : MessageDeliveryState.Failed,
             };
         });
-        _ = h.Session.ClearRoomHistoryAsync(s_internal, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = h.Session.RoomPreferences.ClearRoomHistoryAsync(s_internal, Arg.Any<long>(), Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         await using (h.Vm.ConfigureAwait(true))
         {
             await h.Vm.InitializeAsync().ConfigureAwait(true);
@@ -727,7 +727,7 @@ public sealed class CustomerAccessTests
 
             if (removedByRoomPush)
             {
-                h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(taken, false);
+                h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(taken, false);
             }
             else
             {
@@ -819,7 +819,7 @@ public sealed class CustomerAccessTests
             _ = await answer.Task.ConfigureAwait(true);
             return NotifyLevelWorkspaceHarness.Incoming(s_internal, 2, mine: true) with { ClientMessageId = call.ArgAt<Guid>(1) };
         });
-        _ = h.Session.LeaveRoomAsync(s_internal, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = h.Session.RoomPreferences.LeaveRoomAsync(s_internal, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         await using (h.Vm.ConfigureAwait(true))
         {
             await h.Vm.InitializeAsync().ConfigureAwait(true);

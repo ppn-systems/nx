@@ -107,8 +107,8 @@ public sealed class ContactAndManagementBehaviourTests
             _ = h.Socket.Rooms.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
 
             OpStatus status = forEveryone
-                ? await h.Session.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2).ConfigureAwait(true)
-                : await h.Session.ClearRoomHistoryAsync(SessionHarness.Room, 2).ConfigureAwait(true);
+                ? await h.Session.RoomPreferences.ClearRoomHistoryForEveryoneAsync(SessionHarness.Room, 2).ConfigureAwait(true)
+                : await h.Session.RoomPreferences.ClearRoomHistoryAsync(SessionHarness.Room, 2).ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
             Assert.Equal((1, 0), (raised, removed));

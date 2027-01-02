@@ -513,7 +513,7 @@ public sealed partial class AttachmentSaveTruthTests
         public void BlockSharing(Guid roomId)
         {
             IReadOnlyList<ConversationRoomItem> blocked = [_rooms.Single(r => r.RoomId == roomId) with { IsSharingBlocked = true }];
-            this.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
+            this.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
         }
 
         public void BlockSharingDuringDownload(Guid roomId)

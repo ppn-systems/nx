@@ -116,9 +116,6 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
     public event Action<ChatMessageItem>? MessageReceived;
 
     /// <inheritdoc />
-    public event Action<Guid, long, int>? RoomReadStateUpdated;
-
-    /// <inheritdoc />
     public IConversationLabelWorkspaceSession Labels => _labelCalls ??= new FakeLabels(this);
 
     private sealed class FakeLabels(FakeWorkspaceSession session) : IConversationLabelWorkspaceSession
@@ -414,7 +411,7 @@ public sealed partial class FakeWorkspaceSession : IWorkspaceSession
                 UnreadCount = 0,
                 MentionCount = 0,
             };
-            this.RoomReadStateUpdated?.Invoke(roomId, newLastRead, 0);
+            this.Preferences.RaiseReadState(roomId, newLastRead);
         }
 
         return Task.FromResult(OpStatus.Ok);

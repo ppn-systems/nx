@@ -441,7 +441,7 @@ public sealed class DirectRoomNameTests
                 onIncomingNotificationCandidate: message => this.Notified.Add(message.RoomTitle));
             _vm.Navigation.IsCompactLayout = compact;
             this.Harness.Session.MemberNamesChanged += () => _ = _changed.Release();
-            this.Harness.Session.RoomPreferencesChanged += rooms => _ = _changed.Release();
+            this.Harness.Session.RoomPreferences.RoomPreferencesChanged += rooms => _ = _changed.Release();
             await _vm.InitializeAsync().ConfigureAwait(true);
             this.Ui.RunAll();
         }

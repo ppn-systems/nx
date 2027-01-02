@@ -78,7 +78,7 @@ public sealed class SectionSwitchTests
     private static void TakeAway(SectionScene scene, Guid roomId)
     {
         _ = scene.Rooms.RemoveAll(r => r.RoomId == roomId);
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, true);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, true);
     }
 
     [Fact]
@@ -274,7 +274,7 @@ public sealed class SectionSwitchTests
     }
 
     private static void Sync(SectionScene scene)
-        => scene.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(new List<ConversationRoomItem>(scene.Rooms));
+        => scene.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(new List<ConversationRoomItem>(scene.Rooms));
 
     private static void Change(SectionScene scene, Guid roomId, Func<ConversationRoomItem, ConversationRoomItem> change)
     {
@@ -393,7 +393,7 @@ public sealed class SectionSwitchTests
 
             ConversationRoomItem gone = scene.Rooms.Single(r => r.RoomId == Internal(2));
             _ = scene.Rooms.Remove(gone);
-            scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(gone.RoomId, false);
+            scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(gone.RoomId, false);
             scene.Rooms.Add(gone);
             Sync(scene);
             await ToInternalAsync(scene).ConfigureAwait(true);
@@ -740,7 +740,7 @@ public sealed class SectionSwitchTests
             WeakReference row = await RowLeftOffScreenAsync(scene).ConfigureAwait(true);
 
             _ = scene.Rooms.RemoveAll(static r => r.RoomId == SectionScene.InternalId(2));
-            scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(Internal(2), false);
+            scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(Internal(2), false);
             for (int i = 0; i < 3; i++)
             {
                 GC.Collect();

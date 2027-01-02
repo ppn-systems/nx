@@ -421,7 +421,7 @@ public sealed partial class UnansweredSendTests
             h.Lose(Loss.Timeout);
             await h.TypeAndSendAsync("Xin chào").ConfigureAwait(true);
 
-            h.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
+            h.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_internal, false);
 
             Assert.Empty(await disk.LoadKeptMessagesAsync().ConfigureAwait(true));
         }, disk).ConfigureAwait(true);

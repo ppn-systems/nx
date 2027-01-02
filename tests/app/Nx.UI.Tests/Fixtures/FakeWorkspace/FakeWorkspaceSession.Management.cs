@@ -312,7 +312,7 @@ public sealed partial class FakeWorkspaceSession
         ArgumentNullException.ThrowIfNull(change);
         ConversationRoomItem room = change(_rooms[roomId]);
         _rooms[roomId] = room;
-        this.RoomPreferencesChanged?.Invoke([room]);
+        this.Preferences.RaisePreferencesChanged(room);
     }
 
     /// <summary>Gives or takes the right to manage the members of rooms one leads.</summary>
@@ -323,29 +323,6 @@ public sealed partial class FakeWorkspaceSession
         this.Account = this.Account with { EffectivePermissions = nodes };
         this.OrganizationProfileChanged?.Invoke();
     }
-
-    /// <inheritdoc />
-    public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
-    {
-        _ = ct;
-        return Task.FromResult(_rooms.Remove(roomId) ? OpStatus.Ok : OpStatus.NotFound);
-    }
-
-    /// <inheritdoc />
-    /// <remarks>Raised only by <see cref="ChangeRoomElsewhere"/>: the fake has a single local writer.</remarks>
-    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged;
-
-    /// <inheritdoc />
-    /// <remarks>Never raised: the fake has a single local writer.</remarks>
-    public event Action<Guid, bool>? RoomRemoved
-    {
-        add { }
-        remove { }
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
-        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> SetRoomPreferenceAsync(
@@ -373,34 +350,6 @@ public sealed partial class FakeWorkspaceSession
 
         return Task.FromResult(OpStatus.Ok);
     }
-
-    /// <inheritdoc />
-    public Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-    {
-        _ = ct;
-        if (!_messages.TryGetValue(roomId, out List<ChatMessageItem>? list))
-        {
-            return Task.FromResult(OpStatus.NotFound);
-        }
-
-        _ = list.RemoveAll(m => m.RoomSeq <= upToRoomSeq);
-        if (_rooms.TryGetValue(roomId, out ConversationRoomItem? room))
-        {
-            _rooms[roomId] = room with
-            {
-                LastMessagePreview = string.Empty,
-                LastMessageSenderPrefix = string.Empty,
-                UnreadCount = 0,
-                MentionCount = 0,
-            };
-        }
-
-        return Task.FromResult(OpStatus.Ok);
-    }
-
-    /// <inheritdoc />
-    public Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-        => throw new NotSupportedException();
 
     /// <inheritdoc />
     public Task<OpStatus> HideMessageForMeAsync(Guid roomId, Guid messageId, CancellationToken ct = default)

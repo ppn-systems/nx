@@ -59,7 +59,7 @@ public sealed class FirstChatComposerHeadlessTests
                         HeadlessPump.Run(8);
                         Assert.Equal("xin chào", workspace.MessageComposer.ComposerText);
 
-                        session.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(direct.RoomId, false);
+                        session.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(direct.RoomId, false);
                         HeadlessPump.Run(8);
 
                         Assert.False(workspace.Room.HasSelectedRoom);

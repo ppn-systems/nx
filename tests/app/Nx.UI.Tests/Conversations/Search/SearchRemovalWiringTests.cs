@@ -175,7 +175,7 @@ public sealed class SearchRemovalWiringTests
         Scene scene = await Scene.OpenAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
-        _ = scene.Server.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = scene.Server.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
 
         await scene.Vm.Room.RoomActions.ClearHistoryCommand.ThenConfirmAsync(scene.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
 
@@ -206,12 +206,12 @@ public sealed class SearchRemovalWiringTests
         switch (how)
         {
             case Gone.LeftHere:
-                _ = scene.Server.Session.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+                _ = scene.Server.Session.RoomPreferences.LeaveRoomAsync(default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
                 await scene.Vm.Room.RoomActions.LeaveCommand.ThenConfirmAsync(scene.Vm.Room.RoomActions.Confirmation).ConfigureAwait(true);
                 break;
             case Gone.RemovedByOthers:
             case Gone.Deleted:
-                scene.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.Room, how == Gone.Deleted);
+                scene.Server.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.Room, how == Gone.Deleted);
                 break;
             case Gone.MissingFromTheList:
             default:
@@ -233,7 +233,7 @@ public sealed class SearchRemovalWiringTests
         await using ConfiguredAsyncDisposable scope = scene.ConfigureAwait(true);
         await scene.SearchBothAsync().ConfigureAwait(true);
 
-        scene.Server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.OtherRoom, false);
+        scene.Server.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(FakeHistoryServer.OtherRoom, false);
 
         Assert.Equal([scene.Id(Old), scene.Id(Shown)], scene.SidebarHits);
     }

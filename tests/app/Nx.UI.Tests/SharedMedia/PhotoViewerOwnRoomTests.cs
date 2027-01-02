@@ -272,7 +272,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
 
         Assert.False(Viewer(vm).IsOpen);
     }
@@ -284,7 +284,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
 
         Assert.False(Viewer(vm).IsOpen);
     }
@@ -296,7 +296,7 @@ public sealed class PhotoViewerOwnRoomTests
         WorkspaceViewModel vm = await scene.OpenViewerThenLeaveAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_otherRoom, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_otherRoom, false);
 
         Assert.True(Viewer(vm).IsOpen);
     }
@@ -351,7 +351,7 @@ public sealed class PhotoViewerOwnRoomTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         TaskCompletionSource<byte[]?> download = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = scene.Session.DownloadObjectBytesAsync(default).ReturnsForAnyArgs(_ => download.Task);
-        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = scene.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         Viewer(vm).SelectedPhoto!.ImageBytes = null;
 
         Task running = action == "save"
@@ -371,7 +371,7 @@ public sealed class PhotoViewerOwnRoomTests
         switch (cause)
         {
             case "roomRemoved":
-                scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
+                scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_room, false);
                 break;
             case "deletedForMe":
                 Row(vm, s_first).DeleteForMeCommand.Execute(null);
@@ -399,7 +399,7 @@ public sealed class PhotoViewerOwnRoomTests
         Scene scene = new();
         WorkspaceViewModel vm = await scene.OpenViewerAsync().ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
-        _ = scene.Session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
+        _ = scene.Session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(Task.FromResult(OpStatus.Ok));
         vm.Room.RoomActions.ClearHistoryCommand.Execute(null);
         await vm.SelectRoomAsync(s_otherRoom).ConfigureAwait(true);
         // A catch-up of a room that is not on screen drops its rows.

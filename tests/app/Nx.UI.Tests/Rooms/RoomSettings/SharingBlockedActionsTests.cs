@@ -241,7 +241,7 @@ public sealed class SharingBlockedActionsTests
             Assert.True(h.Entry(1).CanShare);
 
             IReadOnlyList<ConversationRoomItem> pushTrue = [h.Rooms[0] with { IsSharingBlocked = true }];
-            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushTrue);
+            h.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushTrue);
 
             Assert.True(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.Contains(nameof(ActiveRoomViewModel.IsActiveRoomSharingBlocked), changed);
@@ -250,7 +250,7 @@ public sealed class SharingBlockedActionsTests
             Assert.False(h.Entry(2).HasDownloadAttachmentAction);
 
             IReadOnlyList<ConversationRoomItem> pushFalse = [h.Rooms[0] with { IsSharingBlocked = false }];
-            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushFalse);
+            h.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(pushFalse);
 
             Assert.False(h.Vm.Room.IsActiveRoomSharingBlocked);
             Assert.True(h.Entry(1).CanShare);
@@ -271,14 +271,14 @@ public sealed class SharingBlockedActionsTests
             Assert.True(file.CanDownload);
 
             IReadOnlyList<ConversationRoomItem> block = [h.Rooms[0] with { IsSharingBlocked = true }];
-            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(block);
+            h.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(block);
 
             Assert.False(file.CanDownload);
             Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);
 
             raised.Clear();
             IReadOnlyList<ConversationRoomItem> unblock = [h.Rooms[0] with { IsSharingBlocked = false }];
-            h.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(unblock);
+            h.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(unblock);
 
             Assert.True(file.CanDownload);
             Assert.Contains(nameof(SharedMediaEntryViewModel.CanDownload), raised);

@@ -219,8 +219,8 @@ public sealed class SocketWorkspaceHiddenHistoryTests
         store.ThrowOnRemovals = true;
 
         OpStatus status = forEveryone
-            ? await session.ClearRoomHistoryForEveryoneAsync(s_room, 2).ConfigureAwait(true)
-            : await session.ClearRoomHistoryAsync(s_room, 2).ConfigureAwait(true);
+            ? await session.RoomPreferences.ClearRoomHistoryForEveryoneAsync(s_room, 2).ConfigureAwait(true)
+            : await session.RoomPreferences.ClearRoomHistoryAsync(s_room, 2).ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, status);
         Assert.Empty(await session.LoadCachedMessagesAsync(s_room).ConfigureAwait(true));

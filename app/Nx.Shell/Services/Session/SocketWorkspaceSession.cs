@@ -102,7 +102,8 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _profile = new ProfileSessionService(socket.Members, _objectTransfer, this, this.WithProfileNameLearnt);
         _channelRoomStore = new ChannelRoomStore(_store, _time) { AfterRoomChanged = this.ReleaseWaiting };
         _store.IsTaken = _channelRoomStore.IsTaken;
-        _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo), (roomId, removal) => _roomList!.RunOwnRemovalAsync(roomId, removal));
+        _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => _roomManagement!.RaiseReadState(id, seq, mentions));
+        _roomManagement = new RoomManagementSessionService(socket.Rooms, _objectTransfer, _loc, _time, _store, (room, upTo) => _roomSync!.KeepCleared(room, upTo), _roomList, _contacts.OnRoomListStale);
         _attachments = new AttachmentSessionService(socket.Messages, socket.ChannelMessages, _objectTransfer, _channelRoomStore, _store, this, _time);
         _search = new MessageSearchSessionService(socket.Messages, _loc, this);
         _tags = new TagSessionService(socket.Tags, this, _channelRoomStore);
@@ -143,7 +144,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         ConversationHistorySessionService history = new(socket.ChannelMessages, _channelRoomStore, _memberDirectory, _store, _loc, this, _time);
 
         _subscriptions.Add(_socket.Messages.SubscribeRoomTimeline(this.OnTimelinePush));
-        _roomList = new RoomListPushService(socket.Rooms, _loc, _time, () => this.Account.MemberId, (id, seq, mentions) => this.RoomReadStateUpdated?.Invoke(id, seq, mentions));
         _store.RoomRowWritten = roomId => _roomSync.KeepRoomRow(roomId, null);
         _hiddenHistory = new HiddenHistoryPushService(socket.Rooms, _roomSync, _store, _loc, _time, () => this.Account.MemberId);
         _subscriptions.Add(_socket.Rooms.SubscribeRoomListChanged(new RoomCacheEviction(_store, push =>
@@ -264,6 +264,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     /// <inheritdoc />
     public IAttachmentWorkspaceSession Attachments => _attachments;
 
+    /// <inheritdoc />
+    public IRoomPreferenceWorkspaceSession RoomPreferences => _roomManagement;
+
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {
         get => this.Account;
@@ -278,17 +281,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     public event Action<ChatMessageItem>? MessageReceived;
 
     /// <inheritdoc />
-    public event Action<Guid, long, int>? RoomReadStateUpdated;
-
-    /// <inheritdoc />
     public event Action<Guid>? RoomMembersChanged;
-
-    /// <inheritdoc />
-    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
-    {
-        add => _roomList.PreferencesChanged += value;
-        remove => _roomList.PreferencesChanged -= value;
-    }
 
     /// <inheritdoc />
     public event Action<RoomHistoryRemoval>? HistoryRemoved
@@ -308,13 +301,6 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <summary>The pushes of hidden history, for a test to wait on.</summary>
     internal HiddenHistoryPushService HiddenHistory => _hiddenHistory;
-
-    /// <inheritdoc />
-    public event Action<Guid, bool>? RoomRemoved
-    {
-        add => _roomList.RoomRemoved += value;
-        remove => _roomList.RoomRemoved -= value;
-    }
 
     /// <inheritdoc />
     public event Action? RateLimited

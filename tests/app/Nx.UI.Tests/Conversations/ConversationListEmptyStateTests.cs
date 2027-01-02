@@ -354,7 +354,7 @@ public sealed class ConversationListEmptyStateTests
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
 
         _server.Served();
-        _server.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(chat.RoomId, false);
+        _server.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(chat.RoomId, false);
         Assert.Equal(State.NoChats, vm.ConversationList.EmptyState);
 
         _server.Served(EmptyListSession.Chat("kênh hai", 2));

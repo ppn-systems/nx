@@ -9,6 +9,7 @@ using Nx.Contracts.Chat.Board;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Storage;
+using Nx.Shell.Services.Conversations;
 using Nx.Shell.Services.Session;
 using Nx.Shell.Services.Storage;
 using Nx.Socket.Chat.Abstractions;
@@ -21,8 +22,8 @@ using Nx.UI.Core.Storage.Abstractions;
 
 namespace Nx.Shell.Services.Rooms;
 
-/// <summary>Room members, profile, policies, deletion, preferences, clearing of history, mutual groups and the board over the socket.</summary>
-internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession, IRoomBoardWorkspaceSession
+/// <summary>Room members, profile, policies, deletion, the notification level, leaving, clearing of history, mutual groups and the board over the socket.</summary>
+internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSession, IRoomBoardWorkspaceSession, IRoomPreferenceWorkspaceSession
 {
     private readonly IRoomSocketClient _rooms;
     private readonly WorkspaceObjectTransferService _objectTransfer;
@@ -30,7 +31,8 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
     private readonly TimeProvider _time;
     private readonly ILocalWorkspaceStore _store;
     private readonly Action<Guid, long> _keepCleared;
-    private readonly Func<Guid, Func<Task<OpStatus>>, Task<OpStatus>> _runOwnRemoval;
+    private readonly RoomListPushService _roomList;
+    private readonly Action _roomListStale;
 
     public RoomManagementSessionService(
         IRoomSocketClient rooms,
@@ -39,15 +41,18 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         TimeProvider time,
         ILocalWorkspaceStore store,
         Action<Guid, long> keepCleared,
-        Func<Guid, Func<Task<OpStatus>>, Task<OpStatus>> runOwnRemoval)
+        RoomListPushService roomList,
+        Action roomListStale)
     {
         ArgumentNullException.ThrowIfNull(rooms);
         ArgumentNullException.ThrowIfNull(objectTransfer);
         ArgumentNullException.ThrowIfNull(localization);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(keepCleared);
-        ArgumentNullException.ThrowIfNull(runOwnRemoval);
-        _runOwnRemoval = runOwnRemoval;
+        ArgumentNullException.ThrowIfNull(roomList);
+        ArgumentNullException.ThrowIfNull(roomListStale);
+        _roomList = roomList;
+        _roomListStale = roomListStale;
         _keepCleared = keepCleared;
         _rooms = rooms;
         _objectTransfer = objectTransfer;
@@ -105,12 +110,30 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
             disappearingSeconds,
             ct);
 
+    public event Action<IReadOnlyList<ConversationRoomItem>>? RoomPreferencesChanged
+    {
+        add => _roomList.PreferencesChanged += value;
+        remove => _roomList.PreferencesChanged -= value;
+    }
+
+    public event Action<Guid, bool>? RoomRemoved
+    {
+        add => _roomList.RoomRemoved += value;
+        remove => _roomList.RoomRemoved -= value;
+    }
+
+    public event Action<Guid, long, int>? RoomReadStateUpdated;
+
+    public void RaiseReadState(Guid roomId, long lastReadSeq, int mentionCount)
+        => this.RoomReadStateUpdated?.Invoke(roomId, lastReadSeq, mentionCount);
+
+    // Run as this device's own removal, so that the push it causes is not taken for somebody else's.
     public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
-        => RefusableAsync(() => _rooms.LeaveRoomAsync(roomId, ct));
+        => _roomList.RunOwnRemovalAsync(roomId, () => RefusableAsync(() => _rooms.LeaveRoomAsync(roomId, ct)));
 
     // Run as this device's own removal, so that the push it causes is not taken for somebody else's.
     public Task<OpStatus> DeleteRoomAsync(Guid roomId, CancellationToken ct = default)
-        => _runOwnRemoval(roomId, () => RefusableAsync(() => _rooms.DeleteRoomAsync(roomId, ct)));
+        => _roomList.RunOwnRemovalAsync(roomId, () => RefusableAsync(() => _rooms.DeleteRoomAsync(roomId, ct)));
 
     public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
         => _rooms.SetRoomNotifyLevelAsync(roomId, level, ct);
@@ -132,6 +155,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         if (status == OpStatus.Ok)
         {
             await this.RemoveClearedAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+
+            // The room list still previews the cleared history; the list the workspace loads again does not.
+            _roomListStale();
         }
 
         return status;
@@ -143,6 +169,9 @@ internal sealed class RoomManagementSessionService : IRoomManagementWorkspaceSes
         if (status == OpStatus.Ok)
         {
             await this.RemoveClearedAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
+
+            // The room list still previews the cleared history; the list the workspace loads again does not.
+            _roomListStale();
         }
 
         return status;

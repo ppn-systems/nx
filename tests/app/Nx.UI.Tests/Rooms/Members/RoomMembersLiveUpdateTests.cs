@@ -506,7 +506,7 @@ public sealed class RoomMembersLiveUpdateTests
             await scene.Vm.SelectRoomAsync(s_room).ConfigureAwait(true);
             Assert.Equal(refused ? 0 : 3, scene.Vm.Room.RoomMembers.Entries.Count);
             scene.Vm.Room.ReloadJitter = static () => 0d;
-            scene._harness.Session.RoomPreferencesChanged += _ => scene._roomsApplied.TrySetResult();
+            scene._harness.Session.RoomPreferences.RoomPreferencesChanged += _ => scene._roomsApplied.TrySetResult();
             return scene;
         }
 

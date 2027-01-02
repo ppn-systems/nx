@@ -117,7 +117,7 @@ public sealed partial class WorkspaceViewModel : ObservableObject, IAsyncDisposa
         this.RemovedRoomNotice = new(_time);
         this.RateLimit = new(_time);
         this.StrangerMessages = new StrangerMessagesSetting(_session.Contacts);
-        _muteCoordinator = new RoomMuteCoordinator(_session, _cache.RoomList, _time, _dispatcher.Post, () => _refresher!.OnRoomPreferencesApplied());
+        _muteCoordinator = new RoomMuteCoordinator(_session.RoomPreferences, _cache.RoomList, _time, _dispatcher.Post, () => _refresher!.OnRoomPreferencesApplied());
 
         _cache.Held += kept => _ = _session.SaveKeptMessageAsync(kept, CancellationToken.None);
         _cache.Released += kept => _ = _session.RemoveKeptMessageAsync(kept.Message.RoomId, kept.Message.ClientMessageId, CancellationToken.None);

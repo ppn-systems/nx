@@ -289,7 +289,7 @@ public sealed class OneRebuildPerBurstTests
         }
 
         scene.Rooms.Clear();
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(open, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(open, false);
         ui.RunAll();
         // The substitute keeps what it was asked about, each message it was asked to name too.
         scene.Session.ClearReceivedCalls();
@@ -441,11 +441,11 @@ public sealed class OneRebuildPerBurstTests
         WorkspaceViewModel workspace = await OpenAsync(scene, ui).ConfigureAwait(true);
 
         scene.Rooms.Clear();
-        scene.Session.RoomRemoved += Raise.Event<Action<Guid, bool>>(empty, false);
+        scene.Session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(empty, false);
         ui.RunAll();
         Assert.Empty(workspace.MessageTimeline.TimelineEntries);
         IReadOnlyList<ConversationRoomItem> given = [room];
-        scene.Session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(given);
+        scene.Session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(given);
         ui.RunAll();
         await workspace.SelectRoomAsync(empty).ConfigureAwait(true);
 

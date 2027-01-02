@@ -174,7 +174,7 @@ public sealed class RoomListMembershipTests
     public async Task LeavingTheOnlyRoom_LeavesNothingOfItOnScreen()
     {
         _ = this._session.LoadRoomsAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult<IReadOnlyList<ConversationRoomItem>>([First()]));
-        _ = this._session.LeaveRoomAsync(s_first, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
+        _ = this._session.RoomPreferences.LeaveRoomAsync(s_first, Arg.Any<CancellationToken>()).Returns(OpStatus.Ok);
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
@@ -191,9 +191,9 @@ public sealed class RoomListMembershipTests
     [Fact]
     public async Task ALeaveOfThisDeviceWhosePushComesFirst_StillOpensTheNextRoomWithoutANotice()
     {
-        _ = this._session.LeaveRoomAsync(s_first, Arg.Any<CancellationToken>()).Returns(_ =>
+        _ = this._session.RoomPreferences.LeaveRoomAsync(s_first, Arg.Any<CancellationToken>()).Returns(_ =>
         {
-            this._session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_first, true);
+            this._session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_first, true);
             return Task.FromResult(OpStatus.Ok);
         });
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
@@ -298,10 +298,10 @@ public sealed class RoomListMembershipTests
             new PickedMediaFile { FileName = "plan.png", ContentType = "image/png", Data = [1, 2, 3] }));
 
     private void Sync(params ConversationRoomItem[] rooms)
-        => this._session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(new List<ConversationRoomItem>(rooms));
+        => this._session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(new List<ConversationRoomItem>(rooms));
 
     private void Remove(Guid roomId)
-        => this._session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
+        => this._session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
 
     private async Task<WorkspaceViewModel> StartAsync()
     {

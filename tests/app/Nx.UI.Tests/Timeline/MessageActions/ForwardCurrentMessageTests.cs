@@ -631,14 +631,14 @@ public sealed class ForwardCurrentMessageTests
 
         public Task ConfirmAsync(CancellationToken ct) => this.Dialog.ConfirmShareCommand.ExecuteAsync(null).WaitAsync(ct);
 
-        public void Remove(Guid roomId) => _session.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
+        public void Remove(Guid roomId) => _session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(roomId, false);
 
         public void Push(ChatMessageItem message) => _session.MessageReceived += Raise.Event<Action<ChatMessageItem>>(message);
 
         public void BlockSharing()
         {
             IReadOnlyList<ConversationRoomItem> blocked = [Room(s_source, "source") with { IsSharingBlocked = true }];
-            _session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
+            _session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(blocked);
         }
 
         public static async Task<Harness> CreateAsync(

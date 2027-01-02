@@ -25,9 +25,6 @@ public interface IChatWorkspaceSession : IAsyncDisposable
     /// <summary>Raised when a new message or timeline change arrives from the server.</summary>
     event Action<ChatMessageItem>? MessageReceived;
 
-    /// <summary>Raised when the room list or read state changes from another device.</summary>
-    event Action<Guid, long, int>? RoomReadStateUpdated;
-
     /// <summary>
     /// Whether the server has said what kind of room this is, so that a send takes the right route. A room list
     /// read from disk does not say it.

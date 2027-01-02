@@ -71,7 +71,7 @@ public sealed class WorkspaceReloadTests
         await using (vm.ConfigureAwait(true))
         {
             _rooms = [Second()];
-            _session.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_first, false);
+            _session.RoomPreferences.RoomRemoved += Raise.Event<Action<Guid, bool>>(s_first, false);
             _session.ClearReceivedCalls();
 
             this.Reconnect();

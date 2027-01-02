@@ -154,7 +154,7 @@ public sealed class RefusedActionTests
         ConversationRoomItem other = Room() with { RoomId = Guid.CreateVersion7(), Title = "Other" };
         TaskCompletionSource<OpStatus> answer = new();
         WorkspaceViewModel vm = await OpenWorkspaceAsync(
-            session => _ = session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(answer.Task),
+            session => _ = session.RoomPreferences.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(answer.Task),
             Room(),
             other).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
@@ -185,7 +185,7 @@ public sealed class RefusedActionTests
         WorkspaceViewModel vm = await OpenWorkspaceAsync(
             session =>
             {
-                _ = session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(answer.Task);
+                _ = session.RoomPreferences.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(answer.Task);
                 _ = session.Contacts.SendFriendRequestAsync(default, default!, default!).ReturnsForAnyArgs(
                     async _ => (await answer.Task.ConfigureAwait(true), Guid.Empty, false));
                 _ = session.LoadMembersAsync(other.RoomId, Arg.Any<CancellationToken>()).Returns(members.Task);
@@ -267,7 +267,7 @@ public sealed class RefusedActionTests
     public async Task LeaveFromContacts_RefusedOrUnanswered_KeepsTheRoomAndSaysSo(bool timesOut)
     {
         WorkspaceViewModel vm = await OpenWorkspaceAsync(
-            session => _ = session.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => Failing(timesOut))).ConfigureAwait(true);
+            session => _ = session.RoomPreferences.LeaveRoomAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_ => Failing(timesOut))).ConfigureAwait(true);
         await using ConfiguredAsyncDisposable scope = vm.ConfigureAwait(true);
         int rooms = vm.ConversationList.Conversations.Count;
 
@@ -422,8 +422,8 @@ public sealed class RefusedActionTests
 
         private static Scene RoomAction(Act act, IWorkspaceSession session, Task<OpStatus> answer, LocalizationService loc, FakeActiveRoomContext context)
         {
-            _ = session.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(_ => answer);
-            _ = session.LeaveRoomAsync(default).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomPreferences.ClearRoomHistoryAsync(default, default).ReturnsForAnyArgs(_ => answer);
+            _ = session.RoomPreferences.LeaveRoomAsync(default).ReturnsForAnyArgs(_ => answer);
             _ = session.RoomManagement.DeleteRoomAsync(default).ReturnsForAnyArgs(_ => answer);
             // Only an owner is offered "dissolve".
             context.ActiveRoom = context.ActiveRoom! with { MyRole = RoomMemberRole.Owner };

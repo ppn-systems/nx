@@ -27,7 +27,6 @@ public interface IWorkspaceSession
       IOrganizationProfileWorkspaceSession,
       IAnnouncementWorkspaceSession,
       IMessageSearchWorkspaceSession,
-      IRoomPreferenceWorkspaceSession,
       IObjectStorageWorkspaceSession,
       ILocalCacheWorkspaceSession,
       IChatMessageActionWorkspaceSession,
@@ -71,8 +70,19 @@ public interface IWorkspaceSession
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
 
+    /// <summary>The notification level, read state, history clearing and leaving of the member's rooms.</summary>
+    IRoomPreferenceWorkspaceSession RoomPreferences { get; }
+
     /// <summary>The messages that carry a file.</summary>
     IAttachmentWorkspaceSession Attachments { get; }
+
+    /// <summary>Updates personal pin, mute, and hide state for a conversation.</summary>
+    Task<OpStatus> SetRoomPreferenceAsync(
+        Guid roomId,
+        bool isPinned,
+        long mutedUntilUnixMs,
+        bool isHidden,
+        CancellationToken ct = default);
 
     /// <summary>Takes the overseen rooms and their messages out of memory; answers still out are dropped.</summary>
     void CloseOverseeRooms();

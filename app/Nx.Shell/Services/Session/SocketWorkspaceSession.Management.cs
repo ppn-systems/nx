@@ -4,7 +4,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Rooms;
@@ -13,10 +12,6 @@ namespace Nx.Shell.Services.Session;
 
 public sealed partial class SocketWorkspaceSession
 {
-    /// <inheritdoc />
-    public Task<OpStatus> LeaveRoomAsync(Guid roomId, CancellationToken ct = default)
-        => _roomList.RunOwnRemovalAsync(roomId, () => _roomManagement.LeaveRoomAsync(roomId, ct));
-
     /// <inheritdoc />
     public Task<OpStatus> SetRoomPreferenceAsync(
         Guid roomId,
@@ -27,35 +22,6 @@ public sealed partial class SocketWorkspaceSession
         => _channelRoomStore.Contains(roomId) || _inbox.TryGetListed(roomId, out _)
             ? _markers.ApplyPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, ct)
             : _roomManagement.SetRoomPreferenceAsync(roomId, isPinned, mutedUntilUnixMs, isHidden, ct);
-
-    /// <inheritdoc />
-    public Task<OpStatus> SetRoomNotifyLevelAsync(Guid roomId, NotifyLevel level, CancellationToken ct = default)
-        => _roomManagement.SetRoomNotifyLevelAsync(roomId, level, ct);
-
-    /// <inheritdoc />
-    public async Task<OpStatus> ClearRoomHistoryAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-    {
-        OpStatus status = await _roomManagement.ClearRoomHistoryAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
-        if (status == OpStatus.Ok)
-        {
-            // The room list still previews the cleared history; the list the workspace loads again does not.
-            _contacts.OnRoomListStale();
-        }
-
-        return status;
-    }
-
-    /// <inheritdoc />
-    public async Task<OpStatus> ClearRoomHistoryForEveryoneAsync(Guid roomId, long upToRoomSeq, CancellationToken ct = default)
-    {
-        OpStatus status = await _roomManagement.ClearRoomHistoryForEveryoneAsync(roomId, upToRoomSeq, ct).ConfigureAwait(false);
-        if (status == OpStatus.Ok)
-        {
-            _contacts.OnRoomListStale();
-        }
-
-        return status;
-    }
 
     /// <inheritdoc />
     public async Task<MessageSearchPage> SearchRoomMessagesAsync(Guid roomId, string query, Guid? senderMemberId = null, DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, int limit = 30, MessageSearchCursor? before = null, CancellationToken ct = default)

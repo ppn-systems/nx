@@ -110,7 +110,7 @@ public sealed class WorkspaceRoomListReloadTests
         await using (vm.ConfigureAwait(true))
         {
             this.BeginReload();
-            _session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, readSeq, mentions);
+            _session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, readSeq, mentions);
             this.EndReload(First(), unreadRoom);
 
             Assert.Equal((unread, mentions), (Shown(vm, s_second).UnreadCount, Shown(vm, s_second).MentionCount));
@@ -124,7 +124,7 @@ public sealed class WorkspaceRoomListReloadTests
         await using (vm.ConfigureAwait(true))
         {
             this.BeginReload();
-            _session.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(
+            _session.RoomPreferences.RoomPreferencesChanged += Raise.Event<Action<IReadOnlyList<ConversationRoomItem>>>(
                 new List<ConversationRoomItem> { Second() with { IsPinned = true, IsMuted = true, MutedUntilUtc = DateTimeOffset.MaxValue } });
             this.EndReload(First(), Second());
 
@@ -607,7 +607,7 @@ public sealed class WorkspaceRoomListReloadTests
         WorkspaceViewModel vm = await this.StartAsync().ConfigureAwait(true);
         await using (vm.ConfigureAwait(true))
         {
-            _session.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, 3L, 0);
+            _session.RoomPreferences.RoomReadStateUpdated += Raise.Event<Action<Guid, long, int>>(s_second, 3L, 0);
 
             this.BeginReload();
             this.EndReload(First(), unread);

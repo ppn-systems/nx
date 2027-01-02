@@ -215,7 +215,7 @@ public sealed class RoomOpenAfterPushTests
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
         _ = session.LoadMessagesAsync(s_roomB, Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IReadOnlyList<ChatMessageItem>>([]));
-        _ = session.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
+        _ = session.RoomPreferences.ClearRoomHistoryAsync(s_roomB, Arg.Any<long>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Contracts.Common.OpStatus.Ok));
         WorkspaceViewModel vm = this.Create(session);
         await using (vm.ConfigureAwait(true))
