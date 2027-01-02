@@ -11,16 +11,17 @@ using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Members;
+using Nx.Socket.Identity.StaffRecords;
 using Nx.Web.ViewModels.Screens.Access;
 using Nx.Web.ViewModels.Screens.People.Bulk;
 using Nx.Web.ViewModels.Screens.People.Dialogs;
 using Nx.Web.ViewModels.Session;
-using Nx.Web.ViewModels.Text;
 
 namespace Nx.Web.ViewModels.Screens.People;
 
 /// <summary>
-/// State of the <c>/members</c> page: directory with accent-insensitive filter, permission predicates and the member dialogs.
+/// The accounts behind the <c>/members</c> pages: permission predicates, the member dialogs, the bulk actions and the
+/// import. The numbered list hands over the accounts of its page with <see cref="Show"/>; a member page loads its own.
 /// </summary>
 public sealed class MembersScreen
 {
@@ -31,18 +32,10 @@ public sealed class MembersScreen
     private readonly Func<Guid> _selfId;
     private readonly MemberDialogGate _gate;
     private const string OwnerSlug = "owner";
-    private const int RowStep = 100;
-    private static readonly TimeSpan s_typingPause = TimeSpan.FromMilliseconds(150);
-    private readonly TimeProvider _time;
-    private CancellationTokenSource? _typing;
-    private int _rows = RowStep;
-    private AccountCheck _check;
+    private readonly AccountReader? _accounts;
+    private IReadOnlyList<string> _selfRoles = [];
     private IReadOnlyList<MemberRow> _members = [];
-    private string[] _foldedNames = [];
-    private string[] _foldedEmails = [];
     private int _activeOwnerCount;
-    private string _query = string.Empty;
-    private MemberStatus? _statusFilter;
     private MemberRow? _pinned;
 
     /// <summary>Initializes the screen.</summary>
@@ -53,7 +46,11 @@ public sealed class MembersScreen
     /// <param name="selfId">Accessor of the signed-in member id; that member's own row has no lock, edit or reset action.</param>
     /// <param name="isOffline">Whether the session is reconnecting; a run over many accounts waits then.</param>
     /// <param name="delay">Waits between the requests of such a run.</param>
-    /// <param name="time">Time source of the typing pause and of the age limits of <see cref="Check"/>; defaults to the system clock.</param>
+    /// <param name="time">Time source of the member search; defaults to the system clock.</param>
+    /// <param name="people">
+    /// Accessor of the live staff record client, which answers the list of people. With it the screen is the one behind the
+    /// numbered list: it keeps what <see cref="Show"/> gives it and reads accounts by their id.
+    /// </param>
     public MembersScreen(
         Func<IMemberSocketClient?> members,
         Func<IRoleSocketClient?> roles,
@@ -62,7 +59,8 @@ public sealed class MembersScreen
         Func<Guid>? selfId = null,
         Func<bool>? isOffline = null,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Func<IStaffRecordSocketClient?>? people = null)
     {
         ArgumentNullException.ThrowIfNull(members);
         ArgumentNullException.ThrowIfNull(roles);
@@ -71,7 +69,6 @@ public sealed class MembersScreen
         _memberClient = members;
         _roles = roles;
         _can = can;
-        _time = time ?? TimeProvider.System;
         _selfId = selfId ?? (static () => Guid.Empty);
         _gate = new MemberDialogGate();
         this.Provision = new MemberProvisionDialog(_gate, members, this.LoadAsync);
@@ -83,13 +80,14 @@ public sealed class MembersScreen
         this.Erase = new MemberEraseDialog(_gate, compliance);
         Func<bool> offline = isOffline ?? (static () => false);
         Func<TimeSpan, CancellationToken, Task> wait = delay ?? (static (time, ct) => Task.Delay(time, ct));
+        _accounts = people is null ? null : new AccountReader(people, offline, wait);
         this.Bulk = new MemberBulk(this, members, roles, can, new BulkRunner(offline, wait));
         this.Import = new AccountImport(this, members, can, new BulkRunner(offline, wait));
         this.Search = new MemberSearch(members, time, MemberSearchSnapshot.MaxPageSize);
         this.Search.Changed += this.OnSearchChanged;
     }
 
-    /// <summary>Raised when a search or a pause in typing changed what the table shows.</summary>
+    /// <summary>Raised when a search changed the rows.</summary>
     public event Action? Changed;
 
     /// <summary>
@@ -100,107 +98,13 @@ public sealed class MembersScreen
     /// <summary>Gets the roles a member can be given (empty when the caller cannot read roles).</summary>
     public IReadOnlyList<OrganizationRoleDefinitionWire> Roles { get; private set; } = [];
 
-    /// <summary>Gets the filtered members.</summary>
-    public IReadOnlyList<MemberRow> Visible { get; private set; } = [];
-
-    /// <summary>Gets the rows of <see cref="Visible"/> the table draws: a step of them, and a step more on each request.</summary>
-    public IEnumerable<MemberRow> Drawn => this.Visible.Take(_rows);
-
-    /// <summary>Gets a value indicating whether the filter keeps rows the table does not draw yet.</summary>
-    public bool HasUndrawnRows => this.Visible.Skip(_rows).Any();
-
-    /// <summary>Draws one more step of rows.</summary>
-    public void DrawMore() => _rows += RowStep;
-
-    /// <summary>Gets or sets the filter text; accents and case are ignored.</summary>
-    public string Query
-    {
-        get => _query;
-        set
-        {
-            this.StopTyping();
-            _query = value ?? string.Empty;
-            _rows = RowStep;
-            if (this.IsAdminList || !this.Search.IsOpen)
-            {
-                this.ApplyFilter();
-                return;
-            }
-
-            // The rows here are one page of the organization: only the server can say who else matches.
-            this.Search.SetQuery(_query);
-        }
-    }
-
-    /// <summary>
-    /// Takes the text of the filter box. The rows loaded here are filtered once typing pauses; a list the server searches
-    /// has its own pause.
-    /// </summary>
-    public async Task SetFilterAsync(string text)
-    {
-        if (!this.IsAdminList)
-        {
-            this.Query = text;
-            return;
-        }
-
-        this.StopTyping();
-        using CancellationTokenSource typing = new();
-        _typing = typing;
-        try
-        {
-            await Task.Delay(s_typingPause, _time, typing.Token).ConfigureAwait(true);
-        }
-        catch (OperationCanceledException) when (typing.IsCancellationRequested)
-        {
-            return;
-        }
-        finally
-        {
-            if (_typing == typing)
-            {
-                _typing = null;
-            }
-        }
-
-        this.Query = text;
-        this.Changed?.Invoke();
-    }
-
-    private void StopTyping() => _typing?.Cancel();
-
-    /// <summary>Gets or sets the status filter (null shows every status; only meaningful on the administrative list).</summary>
-    public MemberStatus? StatusFilter
-    {
-        get => _statusFilter;
-        set
-        {
-            _statusFilter = value;
-            _rows = RowStep;
-            this.ApplyFilter();
-        }
-    }
-
-    /// <summary>Gets or sets a further filter of the administrative list, or null.</summary>
-    public Func<MemberRow, bool>? RowFilter { get; set; }
-
-    /// <summary>Applies the filters again, after what <see cref="RowFilter"/> reads changed.</summary>
-    public void Refilter() => this.ApplyFilter();
-
     /// <summary>
     /// Gets a value indicating whether a role of the signed-in member allows staff records: true with a session that does
     /// not, when listing the roles brought a stored owner role up to date.
     /// </summary>
     public bool HasStaffRecordRole
-    {
-        get
-        {
-            Guid self = _selfId();
-            IReadOnlyList<string> own = _members.FirstOrDefault(m => m.MemberId == self)?.RoleSlugs ?? [];
-            return own.SelectMany(slug => RoleCompiler.Closure(slug, this.Roles))
-                .Any(static r => r.Permissions.Contains(AdminPermissions.StaffRecordRead));
-        }
-    }
+        => this.OwnRoles().SelectMany(slug => RoleCompiler.Closure(slug, this.Roles))
+            .Any(static r => r.Permissions.Contains(AdminPermissions.StaffRecordRead));
 
     /// <summary>
     /// Returns whether a role dialog offers <paramref name="role"/>: a role with a staff record node only to a standing
@@ -231,32 +135,7 @@ public sealed class MembersScreen
     /// <summary>Returns whether the caller may change an account that holds <paramref name="held"/> at all.</summary>
     public bool CanActOnHolderOf(IReadOnlyList<string> held) => this.Authority().CanActOn(held);
 
-    /// <summary>
-    /// Gets or sets which accounts need a look (only meaningful on the administrative list). The rows are filtered by
-    /// <see cref="AppliedCheck"/>.
-    /// </summary>
-    public AccountCheck Check
-    {
-        get => _check;
-        set
-        {
-            _check = value;
-            _rows = RowStep;
-            this.ApplyFilter();
-        }
-    }
-
-    /// <summary>Gets the choice the table follows: <see cref="Check"/>, unless this page cannot answer it.</summary>
-    public AccountCheck AppliedCheck
-        => !this.IsAdminList || (_check == AccountCheck.Elevated && !this.CanCheckElevated) ? AccountCheck.All : _check;
-
-    /// <summary>Gets a value indicating whether the roles are known, which tells which accounts are elevated.</summary>
-    public bool CanCheckElevated => _can(AdminPermissions.RoleRead) && this.Roles is { Count: > 0 };
-
-    /// <summary>Gets the text of an empty table: a search that found nobody is not an organization without members.</summary>
-    public string EmptyKey => this.Query.Trim().Length > 0 || this.RowFilter is not null || this.StatusFilter is not null || this.AppliedCheck != AccountCheck.All ? "Members_NoMatch" : "Members_Empty";
-
-    /// <summary>Gets a value indicating whether the table has the status, roles, last seen and devices columns.</summary>
+    /// <summary>Gets a value indicating whether the rows carry status, roles and devices, and so the actions on them.</summary>
     public bool IsAdminList { get; private set; }
 
     /// <summary>Gets a value indicating whether the list is loading.</summary>
@@ -307,8 +186,8 @@ public sealed class MembersScreen
     /// <summary>Gets the accounts-from-a-file dialog.</summary>
     public AccountImport Import { get; }
 
-    /// <summary>Gets every loaded member, filtered or not.</summary>
-    internal IReadOnlyList<MemberRow> Members => _members;
+    /// <summary>Gets the accounts here: those of the page shown, or the loaded list of a member page.</summary>
+    public IReadOnlyList<MemberRow> Visible => _members;
 
     /// <summary>Gets a value indicating whether a dialog with typed input is open (defers silent updates).</summary>
     public bool HasOpenDialog => this.Provision.IsOpen
@@ -328,6 +207,12 @@ public sealed class MembersScreen
         IRoleSocketClient? roleClient = _roles();
         if (client is null || roleClient is null)
         {
+            return;
+        }
+
+        if (_accounts is not null)
+        {
+            await this.RefreshAsync(roleClient, ct).ConfigureAwait(false);
             return;
         }
 
@@ -356,13 +241,7 @@ public sealed class MembersScreen
                         {
                             this.IsAdminList = true;
                             this.Search.Close();
-                            this.SetMembers([.. admins.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, m.Status, m.RoleSlugs, m.LastSeenAtUnixMs, m.ActiveSessionCount)
-                            {
-                                RoleGrants = m.RoleGrants,
-                                MustChangePassword = m.MustChangePassword,
-                                CreatedAtUnixMs = m.CreatedAtUnixMs,
-                            })]);
-                            this.ApplyFilter();
+                            this.SetMembers([.. admins.Select(RowOf)]);
                             loaded = true;
                         }
                         else if (adminStatus != OpStatus.Forbidden)
@@ -383,7 +262,7 @@ public sealed class MembersScreen
                 if (!loaded)
                 {
                     this.IsAdminList = false;
-                    await this.Search.OpenAsync(_query).ConfigureAwait(false);
+                    await this.Search.OpenAsync(string.Empty).ConfigureAwait(false);
                     if (!_loads.IsCurrent(ticket))
                     {
                         return;
@@ -392,35 +271,173 @@ public sealed class MembersScreen
                     this.ListErrorKey = this.Search.ErrorKey;
                 }
 
-                if (_can(AdminPermissions.RoleRead))
-                {
-                    try
-                    {
-                        (OpStatus roleStatus, OrganizationRoleDefinitionWire[] roles) = await roleClient
-                            .ListOrganizationRolesAsync(ct).ConfigureAwait(false);
-                        if (!_loads.IsCurrent(ticket))
-                        {
-                            return;
-                        }
-
-                        if (roleStatus == OpStatus.Ok)
-                        {
-                            this.Roles = roles;
-                            // Which accounts are elevated is known only now.
-                            this.ApplyFilter();
-                        }
-                        else if (roleStatus != OpStatus.Forbidden)
-                        {
-                            this.ListErrorKey = ScreenErrors.ForStatus(roleStatus);
-                        }
-                    }
-                    catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
-                    {
-                        // The member list stands; the role names stay as they were.
-                    }
-                }
+                await this.LoadRolesAsync(roleClient, ticket, ct).ConfigureAwait(false);
             },
             ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Takes the accounts of the page of people shown; none for a caller without the administrative list.</summary>
+    public void Show(IReadOnlyList<PersonRow> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        this.IsAdminList = AdminRights.CanListAccounts(_can);
+        this.SetMembers(this.IsAdminList ? [.. rows.Select(static r => r.Account).OfType<AdminMemberSnapshot>().Select(RowOf)] : []);
+    }
+
+    internal static MemberRow RowOf(AdminMemberSnapshot account)
+        => new(account.MemberId, account.DisplayName, account.Email, account.Status, account.RoleSlugs, account.LastSeenAtUnixMs, account.ActiveSessionCount)
+        {
+            RoleGrants = account.RoleGrants,
+            MustChangePassword = account.MustChangePassword,
+            CreatedAtUnixMs = account.CreatedAtUnixMs,
+        };
+
+    // The present rows of these accounts; one that is gone is left out.
+    internal async Task<(string? ErrorKey, IReadOnlyList<MemberRow> Rows)> ReadAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct)
+    {
+        if (_accounts is null)
+        {
+            return (ScreenErrors.Network, []);
+        }
+
+        try
+        {
+            (OpStatus status, IReadOnlyList<MemberRow> rows) = await _accounts.ReadAsync([.. ids, _selfId()], ct).ConfigureAwait(false);
+            if (status != OpStatus.Ok)
+            {
+                return (ScreenErrors.ForStatus(status), []);
+            }
+
+            this.KeepOwnRoles(rows);
+            return (null, [.. rows.Where(r => ids.Contains(r.MemberId))]);
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            return (ScreenErrors.ForException(ex), []);
+        }
+    }
+
+    // Every address an account has, to compare a file with.
+    internal async Task<(string? ErrorKey, IReadOnlyList<string> Emails)> ReadEmailsAsync(CancellationToken ct)
+    {
+        if (_accounts is null)
+        {
+            return (ScreenErrors.Network, []);
+        }
+
+        try
+        {
+            (OpStatus status, IReadOnlyList<string> emails) = await _accounts.ReadEmailsAsync(ct).ConfigureAwait(false);
+            return status == OpStatus.Ok ? (null, emails) : (ScreenErrors.ForStatus(status), []);
+        }
+        catch (Exception ex) when (ScreenErrors.IsTransport(ex, ct))
+        {
+            return (ScreenErrors.ForException(ex), []);
+        }
+    }
+
+    // The roles, the caller's own, the count of owners, and the rows shown read again.
+    private Task RefreshAsync(IRoleSocketClient roleClient, CancellationToken ct)
+        => _loads.RunAsync(
+            v => this.IsLoading = v,
+            k => this.ListErrorKey = k,
+            async ticket =>
+            {
+                await this.LoadRolesAsync(roleClient, ticket, ct).ConfigureAwait(false);
+                bool administers = AdminRights.CanListAccounts(_can);
+                if (!_loads.IsCurrent(ticket) || !administers)
+                {
+                    this.IsAdminList = this.IsAdminList && administers;
+                    this.HasLoaded = _loads.IsCurrent(ticket) || this.HasLoaded;
+                    return;
+                }
+
+                (string? error, IReadOnlyList<MemberRow> rows) = await this.ReadAsync([.. _members.Select(static m => m.MemberId), _selfId()], ct)
+                    .ConfigureAwait(false);
+                if (!_loads.IsCurrent(ticket))
+                {
+                    return;
+                }
+
+                if (error is not null)
+                {
+                    this.ListErrorKey = error;
+                    return;
+                }
+
+                this.IsAdminList = true;
+                Guid self = _selfId();
+                Dictionary<Guid, MemberRow> present = rows.ToDictionary(static r => r.MemberId);
+                // A page may have turned meanwhile: a row not asked for stays as it was given.
+                this.SetMembers([.. _members.Select(m => present.GetValueOrDefault(m.MemberId) ?? m)]);
+                if (present.TryGetValue(self, out MemberRow? me))
+                {
+                    this.KeepOwnRoles([me]);
+                }
+
+                await this.CountOwnersAsync(ticket, ct).ConfigureAwait(false);
+            },
+            ct);
+
+    private async Task CountOwnersAsync(long ticket, CancellationToken ct)
+    {
+        if (_accounts is null || !_can(AdminPermissions.RoleRead)
+            || this.Roles.FirstOrDefault(static r => r.Slug == OwnerSlug) is not { } owner)
+        {
+            return;
+        }
+
+        (OpStatus status, int count) = await _accounts.CountActiveOwnersAsync(owner.RoleId, ct).ConfigureAwait(false);
+        if (_loads.IsCurrent(ticket))
+        {
+            // Unknown counts as the last one: the erase of an owner is then not offered.
+            _activeOwnerCount = status == OpStatus.Ok ? count : 0;
+        }
+    }
+
+    private async Task LoadRolesAsync(IRoleSocketClient roleClient, long ticket, CancellationToken ct)
+    {
+        if (!_can(AdminPermissions.RoleRead))
+        {
+            return;
+        }
+
+        try
+        {
+            (OpStatus status, OrganizationRoleDefinitionWire[] roles) = await roleClient.ListOrganizationRolesAsync(ct).ConfigureAwait(false);
+            if (!_loads.IsCurrent(ticket))
+            {
+                return;
+            }
+
+            if (status == OpStatus.Ok)
+            {
+                this.Roles = roles;
+            }
+            else if (status != OpStatus.Forbidden)
+            {
+                this.ListErrorKey = ScreenErrors.ForStatus(status);
+            }
+        }
+        catch (Exception ex) when (ScreenErrors.IsForbidden(ex))
+        {
+            // The member list stands; the role names stay as they were.
+        }
+    }
+
+    private void KeepOwnRoles(IReadOnlyList<MemberRow> rows)
+    {
+        Guid self = _selfId();
+        if (rows.FirstOrDefault(r => r.MemberId == self) is { } me)
+        {
+            _selfRoles = me.RoleSlugs;
+        }
+    }
+
+    private IReadOnlyList<string> OwnRoles()
+    {
+        Guid self = _selfId();
+        return _members.FirstOrDefault(m => m.MemberId == self)?.RoleSlugs ?? _selfRoles;
     }
 
     // The present row of one member; a list that could not be read again is not the present state.
@@ -433,11 +450,7 @@ public sealed class MembersScreen
     }
 
     /// <summary>What the signed-in member can expect to be allowed, from the loaded roles and its own row.</summary>
-    internal RoleAuthority Authority()
-    {
-        Guid self = _selfId();
-        return new RoleAuthority(this.Roles, _members.FirstOrDefault(m => m.MemberId == self)?.RoleSlugs ?? [], _can);
-    }
+    internal RoleAuthority Authority() => new(this.Roles, this.OwnRoles(), _can);
 
     /// <summary>Returns the loaded member <paramref name="memberId"/>, filtered out or not, or null.</summary>
     public MemberRow? Find(Guid memberId)
@@ -536,7 +549,6 @@ public sealed class MembersScreen
 
                 _pinned = new MemberRow(memberId, profile.DisplayName, profile.Email, null, [], 0, 0);
                 this.SetMembers(_members);
-                this.ApplyFilter();
             }
             else if (status is not (OpStatus.Ok or OpStatus.NotFound))
             {
@@ -561,7 +573,6 @@ public sealed class MembersScreen
         {
             this.ListErrorKey = this.Search.ErrorKey;
             this.SetMembers([.. this.Search.Results.Select(static m => new MemberRow(m.MemberId, m.DisplayName, m.Email, null, [], 0, 0))]);
-            this.ApplyFilter();
         }
 
         this.Changed?.Invoke();
@@ -574,25 +585,14 @@ public sealed class MembersScreen
             rows = [.. rows, pinned];
         }
 
-        string[] names = new string[rows.Count];
-        string[] emails = new string[rows.Count];
-        int owners = 0;
-        for (int i = 0; i < rows.Count; i++)
-        {
-            MemberRow row = rows[i];
-            names[i] = VietnameseText.Fold(row.DisplayName);
-            emails[i] = VietnameseText.Fold(row.Email);
-            if (row.Status != MemberStatus.Disabled && row.RoleSlugs.Contains(OwnerSlug, StringComparer.Ordinal))
-            {
-                owners++;
-            }
-        }
-
         this.HasLoaded = true;
         _members = rows;
-        _foldedNames = names;
-        _foldedEmails = emails;
-        _activeOwnerCount = owners;
+
+        // The numbered list holds one page: its count of owners is the server's.
+        if (_accounts is null)
+        {
+            _activeOwnerCount = rows.Count(static r => r.Status != MemberStatus.Disabled && r.RoleSlugs.Contains(OwnerSlug, StringComparer.Ordinal));
+        }
     }
 
     private void ReplaceRow(MemberRow old, MemberRow replacement)
@@ -603,59 +603,6 @@ public sealed class MembersScreen
         {
             rows[index] = replacement;
             this.SetMembers(rows);
-            this.ApplyFilter();
         }
-    }
-
-    private void ApplyFilter()
-    {
-        string foldedQuery = VietnameseText.FoldQuery(_query);
-        List<MemberRow> result = [];
-        AccountCheck check = this.AppliedCheck;
-        long now = _time.GetUtcNow().ToUnixTimeMilliseconds();
-        HashSet<string> elevated = check == AccountCheck.Elevated
-            ? [.. this.Roles.Where(static r => r.Priority >= PermissionCatalog.AdminPriority).Select(static r => r.Slug)]
-            : [];
-        for (int i = 0; i < _members.Count; i++)
-        {
-            MemberRow member = _members[i];
-            if (!this.IsAdminList)
-            {
-                // Already searched by the server; the pinned row is for the member page only.
-                if (member != _pinned || foldedQuery.Length == 0)
-                {
-                    result.Add(member);
-                }
-
-                continue;
-            }
-
-            if (_statusFilter is not null && member.Status != _statusFilter)
-            {
-                continue;
-            }
-
-            if (this.RowFilter is { } only && !only(member))
-            {
-                continue;
-            }
-
-            if (!AccountCheckRules.Matches(member, check, now, elevated))
-            {
-                continue;
-            }
-
-            if (foldedQuery.Length == 0
-                || VietnameseText.ContainsPrefolded(_foldedNames[i], foldedQuery)
-                || VietnameseText.ContainsPrefolded(_foldedEmails[i], foldedQuery))
-            {
-                result.Add(member);
-            }
-        }
-
-        // The longest unseen comes first; every other choice keeps the order of the list.
-        this.Visible = check is AccountCheck.Unseen30Days or AccountCheck.Unseen90Days
-            ? [.. result.OrderBy(static r => r.LastSeenAtUnixMs)]
-            : result;
     }
 }

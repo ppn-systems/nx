@@ -10,8 +10,11 @@ using NSubstitute;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Identity.StaffRecords;
 using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity.Abstractions;
 using Nx.Socket.Identity.Members;
+using Nx.Socket.Identity.StaffRecords;
 using Nx.Web.ViewModels.Screens.People;
 
 namespace Nx.Web.Tests.People;
@@ -23,22 +26,31 @@ internal sealed class FakeMembers
 
     private readonly List<AdminMemberSnapshot> _members = [];
 
+    private readonly OrganizationRoleDefinitionWire[] _roles =
+    [
+        Role("owner", "Owner", 255, "*"),
+        Role("admin", "Administrator", 200, "organization.*"),
+        Role("auditor", "Compliance Auditor", 155, "compliance.oversee.read"),
+        Role("member", "Member", 100, "chat.message.post"),
+        Role("teacher", "Giáo viên", 90, "chat.message.post"),
+    ];
+
     public FakeMembers()
     {
         _ = this.Add("Admin", "admin@acme.vn", id: Self, roles: ["admin"]);
         _ = this.Client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult((this.ListStatus, (IReadOnlyList<AdminMemberSnapshot>)[.. _members])));
-        _ = this.Client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, new[]
-        {
-            Role("owner", "Owner", 255, "*"),
-            Role("admin", "Administrator", 200, "organization.*"),
-            Role("auditor", "Compliance Auditor", 155, "compliance.oversee.read"),
-            Role("member", "Member", 100, "chat.message.post"),
-            Role("teacher", "Giáo viên", 90, "chat.message.post"),
-        })));
+        _ = this.People.ListPeopleAsync(default!, default).ReturnsForAnyArgs(call => Task.FromResult(this.List(call.ArgAt<PeopleQuery>(0))));
+        _ = this.Client.Roles.ListOrganizationRolesAsync(Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, _roles)));
     }
 
     public ISocketSession Client { get; } = Substitute.For<ISocketSession>();
+
+    /// <summary>The list of people, which answers with the same accounts.</summary>
+    public IStaffRecordSocketClient People { get; } = Substitute.For<IStaffRecordSocketClient>();
+
+    /// <summary>Every question asked of the list of people.</summary>
+    public List<PeopleQuery> Asked { get; } = [];
 
     public OpStatus ListStatus { get; set; } = OpStatus.Ok;
 
@@ -89,6 +101,7 @@ internal sealed class FakeMembers
 
     private static RoleGrantWire[] Grants(string[]? roles) => [.. (roles ?? ["member"]).Select(RoleGrantWire.Permanent)];
 
+    /// <summary>The screen behind the numbered list, with every account on its page.</summary>
     public async Task<MembersScreen> ScreenAsync(Func<bool>? isOffline = null, Action<TimeSpan>? onDelay = null)
     {
         MembersScreen screen = new(
@@ -103,13 +116,42 @@ internal sealed class FakeMembers
                 onDelay?.Invoke(time);
                 return Task.CompletedTask;
             },
-            this.Time);
+            this.Time,
+            () => this.People);
         await screen.LoadAsync().ConfigureAwait(false);
+        screen.Show(this.Rows());
         return screen;
+    }
+
+    /// <summary>The people as the list gives them: every account, each with what the administrative list says.</summary>
+    public IReadOnlyList<PersonRow> Rows() => [.. _members.Select(Person)];
+
+    private static PersonRow Person(AdminMemberSnapshot account)
+        => new(
+            Guid.Empty, account.MemberId, account.DisplayName, account.DisplayName, account.Email, string.Empty,
+            string.Empty, string.Empty, string.Empty, 0, 0, default, account);
+
+    private (OpStatus, PeoplePage?) List(PeopleQuery query)
+    {
+        this.Asked.Add(query);
+        if (this.ListStatus != OpStatus.Ok)
+        {
+            return (this.ListStatus, null);
+        }
+
+        string slug = query.RoleId == Guid.Empty ? string.Empty : _roles.Single(r => r.RoleId == query.RoleId).Slug;
+        PersonRow[] people =
+        [
+            .. _members
+                .Where(m => query.AccountIds.Count == 0 || query.AccountIds.Contains(m.MemberId))
+                .Where(m => slug.Length == 0 || m.RoleSlugs.Contains(slug))
+                .Select(Person),
+        ];
+        return (OpStatus.Ok, new PeoplePage(StaffProtectionState.Unknown, people, null));
     }
 
     public static MemberRow Row(MembersScreen screen, string name) => screen.Visible.Single(m => m.DisplayName == name);
 
     private static OrganizationRoleDefinitionWire Role(string slug, string name, short priority, string permission)
-        => new() { Slug = slug, DisplayName = name, Priority = priority, Permissions = [permission], Inherits = [] };
+        => new() { RoleId = Guid.CreateVersion7(), Slug = slug, DisplayName = name, Priority = priority, Permissions = [permission], Inherits = [] };
 }

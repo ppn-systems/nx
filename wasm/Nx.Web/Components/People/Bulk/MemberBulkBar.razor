@@ -7,7 +7,7 @@
             @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Selected"].Value, Bulk.Selected.Count)
             @if (Bulk.HiddenCount > 0)
             {
-                @string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Hidden"].Value, Bulk.HiddenCount)
+                <span class="wide-words">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Bulk_Hidden"].Value, Bulk.HiddenCount)</span>
             }
         </span>
         @if (LeftOut.Count > 0)
@@ -17,17 +17,34 @@
                     string.Join(", ", LeftOut.Select(o => L[o.ReasonKey].Value + " (" + o.Count.ToString(System.Globalization.CultureInfo.CurrentCulture) + ")")))
             </span>
         }
-        @if (Bulk.CanLock)
-        {
-            <button id="bulk-lock" type="button" class="btn btn--danger btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.Lock)">@L["Members_Lock"]</button>
-            <button id="bulk-unlock" type="button" class="btn btn--secondary btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.Unlock)">@L["Members_Unlock"]</button>
-        }
+        <button id="bulk-clear" type="button" class="btn btn--link btn--sm" @onclick="OnClear">@L["Bulk_Clear"]</button>
+        @* Locking comes last, red and never first: on a phone the bar shows the first act and folds the others. *@
         @if (Bulk.CanChangeRoles)
         {
-            <button id="bulk-add-role" type="button" class="btn btn--secondary btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.AddRole)">@L["Bulk_AddRole"]</button>
-            <button id="bulk-remove-role" type="button" class="btn btn--secondary btn--sm" @onclick="() => OnAction.InvokeAsync(BulkAction.RemoveRole)">@L["Bulk_RemoveRole"]</button>
+            <button id="bulk-add-role" type="button" class="btn btn--secondary btn--sm bulk-bar__first" @onclick="() => Act(BulkAction.AddRole)">@L["Bulk_AddRole"]</button>
+            <button id="bulk-remove-role" type="button" class="btn btn--secondary btn--sm" @onclick="() => Act(BulkAction.RemoveRole)">@L["Bulk_RemoveRole"]</button>
         }
-        <button id="bulk-clear" type="button" class="btn btn--link btn--sm" @onclick="OnClear">@L["Bulk_Clear"]</button>
+        @if (Bulk.CanLock)
+        {
+            <button id="bulk-unlock" type="button" class="@("btn btn--secondary btn--sm" + (Bulk.CanChangeRoles ? string.Empty : " bulk-bar__first"))" @onclick="() => Act(BulkAction.Unlock)">@L["Members_Unlock"]</button>
+            <button id="bulk-lock" type="button" class="btn btn--danger btn--sm" @onclick="() => Act(BulkAction.Lock)">@L["Members_Lock"]</button>
+        }
+        <span class="bulk-bar__menu">
+            <ActionMenu Id="bulk-more" Label="@L["Bulk_More"]">
+                @if (Bulk.CanChangeRoles)
+                {
+                    <button type="button" class="menu__item act-remove-role" @onclick="() => Act(BulkAction.RemoveRole)">@L["Bulk_RemoveRole"]</button>
+                }
+                @if (Bulk.CanLock)
+                {
+                    @if (Bulk.CanChangeRoles)
+                    {
+                        <button type="button" class="menu__item act-unlock" @onclick="() => Act(BulkAction.Unlock)">@L["Members_Unlock"]</button>
+                    }
+                    <button type="button" class="menu__item menu__item--danger act-lock" @onclick="() => Act(BulkAction.Lock)">@L["Members_Lock"]</button>
+                }
+            </ActionMenu>
+        </span>
     </div>
 }
 
@@ -60,4 +77,6 @@
     [Parameter] public EventCallback<BulkAction> OnAction { get; set; }
 
     [Parameter] public EventCallback OnClear { get; set; }
+
+    private Task Act(BulkAction action) => OnAction.InvokeAsync(action);
 }

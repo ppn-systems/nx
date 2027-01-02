@@ -26,24 +26,6 @@ public sealed class MembersScreenCacheTests
         => new(id, name, email, status, false, [RoleGrantWire.Permanent(role)], 1, 1, 1);
 
     [Fact]
-    public async Task Filter_StillMatchesAfterRowReplacedByLock()
-    {
-        ISocketSession client = NewClient(
-            Row(Self, "Me", "me@acme.vn", MemberStatus.Active, "owner"),
-            Row(Other, "Nguyễn Đức Thắng", "thang@acme.vn", MemberStatus.Active, "support"));
-        _ = client.Members.SetMemberDisabledAsync(Other, true, Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
-        MembersScreen screen = await LoadedAsync(client);
-        screen.Lock.Open(Assert.Single(screen.Visible, r => r.MemberId == Other));
-        Assert.True(await screen.Lock.ConfirmAsync());
-
-        screen.Query = "nguyen duc";
-
-        MemberRow row = Assert.Single(screen.Visible);
-        Assert.Equal(Other, row.MemberId);
-        Assert.Equal(MemberStatus.Disabled, row.Status);
-    }
-
-    [Fact]
     public async Task CanErase_TracksActiveOwnerCountAcrossReloadAndLock()
     {
         ISocketSession client = NewClient(
@@ -67,32 +49,5 @@ public sealed class MembersScreenCacheTests
         Assert.True(await screen.Lock.ConfirmAsync());
 
         Assert.False(screen.CanErase(Assert.Single(screen.Visible, r => r.MemberId == s_owner2)));
-    }
-
-    [Fact]
-    public async Task StatusFilter_CombinedWithQuery_ReturnsIntersection()
-    {
-        MembersScreen screen = await LoadedAsync(NewClient(
-            Row(Self, "An Active", "a1@acme.vn", MemberStatus.Active, "support"),
-            Row(Other, "An Disabled", "a2@acme.vn", MemberStatus.Disabled, "support"),
-            Row(s_owner2, "Binh Active", "b@acme.vn", MemberStatus.Active, "support")));
-
-        screen.StatusFilter = MemberStatus.Active;
-        screen.Query = "an";
-
-        MemberRow row = Assert.Single(screen.Visible);
-        Assert.Equal(Self, row.MemberId);
-    }
-
-    [Fact]
-    public async Task WhitespaceQuery_ShowsEveryRow()
-    {
-        MembersScreen screen = await LoadedAsync(NewClient(
-            Row(Self, "Me", "me@acme.vn", MemberStatus.Active, "owner"),
-            Row(Other, "Other", "o@acme.vn", MemberStatus.Active, "support")));
-
-        screen.Query = "   ";
-
-        Assert.Equal(2, screen.Visible.Count);
     }
 }

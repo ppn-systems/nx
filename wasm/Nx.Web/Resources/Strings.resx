@@ -341,7 +341,7 @@
   <data name="MemberAdmin_Error_Mismatch" xml:space="preserve"><value>Hai mật khẩu không khớp.</value></data>
   <data name="Bulk_Bar" xml:space="preserve"><value>Thao tác với các tài khoản đã chọn</value></data>
   <data name="Bulk_Selected" xml:space="preserve"><value>Đã chọn {0} tài khoản.</value></data>
-  <data name="Bulk_Hidden" xml:space="preserve"><value>Trong đó {0} không hiện theo bộ lọc.</value></data>
+  <data name="Bulk_Hidden" xml:space="preserve"><value>({0} ở trang khác)</value></data>
   <data name="Bulk_SelectAll" xml:space="preserve"><value>Chọn tất cả {0} tài khoản đang hiện</value></data>
   <data name="Bulk_Select" xml:space="preserve"><value>Chọn {0}</value></data>
   <data name="Bulk_Column" xml:space="preserve"><value>Chọn</value></data>
@@ -1895,7 +1895,7 @@
   <data name="Toast_PersonAdded" xml:space="preserve"><value>Đã thêm nhân viên.</value></data>
   <data name="Person_Error_BlankPassword" xml:space="preserve"><value>Mật khẩu không được chỉ gồm khoảng trắng.</value></data>
   <data name="Person_Error_NoPassword" xml:space="preserve"><value>Gõ mật khẩu.</value></data>
-  <data name="Person_Error_PasswordAgain" xml:space="preserve"><value>Gõ lại mật khẩu, hoặc bấm "Không đăng nhập".</value></data>
+  <data name="Person_Error_PasswordAgain" xml:space="preserve"><value>Gõ lại mật khẩu, hoặc tắt "Cho đăng nhập vào Nx".</value></data>
   <data name="Person_Error_EmailNeeded" xml:space="preserve"><value>Người đăng nhập cần có email.</value></data>
   <data name="Person_Error_Email" xml:space="preserve"><value>Email chưa đúng dạng.</value></data>
   <data name="Person_Error_NameLong" xml:space="preserve"><value>Tên trong ứng dụng dài tối đa 80 ký tự.</value></data>
@@ -2261,10 +2261,31 @@
   <data name="Members_NotYetInShort" xml:space="preserve"><value>Chưa đăng nhập</value></data>
   <data name="Members_Unseen" xml:space="preserve"><value>Lâu không thấy</value></data>
   <data name="Bulk_LeftOut" xml:space="preserve"><value>Không chọn được {0} người: {1}.</value></data>
+  <data name="Bulk_Everybody" xml:space="preserve"><value>Chọn tất cả trong {0} người khớp bộ lọc</value></data>
+  <data name="Bulk_EverybodyDone" xml:space="preserve"><value>Đã chọn {0} người.</value></data>
+  <data name="Bulk_EverybodyFailed" xml:space="preserve"><value>Không đọc được cả danh sách nên chưa chọn ai. Hãy lọc hẹp hơn hoặc thử lại.</value></data>
+  <data name="Bulk_More" xml:space="preserve"><value>Thao tác khác với các tài khoản đã chọn</value></data>
+  <data name="Bulk_TypeCount" xml:space="preserve"><value>Gõ số {0} để xác nhận</value></data>
+  <data name="Bulk_Error_Count" xml:space="preserve"><value>Số chưa đúng với số tài khoản sẽ bị khóa.</value></data>
   <data name="Staff_SectionEmpty" xml:space="preserve"><value>Chưa nhập gì.</value></data>
   <data name="Staff_NotLeft" xml:space="preserve"><value>Chưa ghi nghỉ việc.</value></data>
   <data name="Member_AccountTitle" xml:space="preserve"><value>Tài khoản</value></data>
   <data name="Members_SignIn" xml:space="preserve"><value>Đăng nhập</value></data>
+  <data name="Members_Portrait" xml:space="preserve"><value>Ảnh</value></data>
+  <data name="Members_StartDate" xml:space="preserve"><value>Ngày vào</value></data>
+  <data name="Members_Department" xml:space="preserve"><value>Bộ phận</value></data>
+  <data name="Members_AllDepartments" xml:space="preserve"><value>Mọi bộ phận</value></data>
+  <data name="Members_AllRoles" xml:space="preserve"><value>Mọi vai trò</value></data>
+  <data name="Members_SortBy" xml:space="preserve"><value>Sắp xếp theo</value></data>
+  <data name="Members_SortReverse" xml:space="preserve"><value>Thứ tự ngược lại</value></data>
+  <data name="Members_Person" xml:space="preserve"><value>người</value></data>
+  <data name="Members_People" xml:space="preserve"><value>người</value></data>
+  <data name="Members_Total" xml:space="preserve"><value>{0} người</value></data>
+  <data name="Members_TotalMore" xml:space="preserve"><value>Hơn {0} người</value></data>
+  <data name="Members_TotalFiltered" xml:space="preserve"><value>{0} người khớp bộ lọc</value></data>
+  <data name="Members_TotalFilteredMore" xml:space="preserve"><value>Hơn {0} người khớp bộ lọc</value></data>
+  <data name="Members_Retention" xml:space="preserve"><value>Thời hạn lưu hồ sơ…</value></data>
+  <data name="Members_AllowSignIn" xml:space="preserve"><value>Cho đăng nhập vào Nx</value></data>
   <data name="Fold_More" xml:space="preserve"><value>Xem thêm {0} mục</value></data>
   <data name="Fold_OpenAll" xml:space="preserve"><value>Mở tất cả</value></data>
   <data name="Fold_CloseAll" xml:space="preserve"><value>Thu gọn tất cả</value></data>

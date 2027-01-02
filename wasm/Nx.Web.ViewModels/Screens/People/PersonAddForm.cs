@@ -37,6 +37,8 @@ public sealed class PersonAddForm
     private int _generation;
     private string _name = string.Empty;
 
+    private bool _passwordSent;
+
     /// <summary>Initializes a closed form.</summary>
     public PersonAddForm(
         Func<IStaffRecordSocketClient?> people,
@@ -90,7 +92,7 @@ public sealed class PersonAddForm
     /// <summary>Gets a value indicating whether the caller may make an account from this form.</summary>
     public bool CanSignIn => _can(AdminPermissions.MemberCreate) && _isAdmin();
 
-    /// <summary>Gets a value indicating whether a password was chosen and the choice still stands.</summary>
+    /// <summary>Gets a value indicating whether the person is to sign in: the switch of the form.</summary>
     public bool ChoseSignIn { get; private set; }
 
     /// <summary>Gets the people of this name who are there already, those who left included.</summary>
@@ -145,6 +147,7 @@ public sealed class PersonAddForm
         _recordId = Guid.Empty;
         _recordSent.Clear();
         _accountSent = null;
+        _passwordSent = false;
     }
 
     /// <summary>Follows the rights: a password that may not be used any more goes, and the choice stays.</summary>
@@ -156,6 +159,19 @@ public sealed class PersonAddForm
             this.ChoseSignIn = true;
             this.ErrorKey = "Person_Error_NeedsAdmin";
         }
+    }
+
+    /// <summary>Turns the sign-in on or off. Off, neither the address nor the password is sent.</summary>
+    public void SetSignIn(bool on)
+    {
+        if (on)
+        {
+            this.ChoseSignIn = this.CanSignIn;
+            return;
+        }
+
+        this.DropSignIn();
+        this.Email = string.Empty;
     }
 
     /// <summary>Drops the choice of a sign-in, on purpose.</summary>
@@ -191,6 +207,7 @@ public sealed class PersonAddForm
 
         int generation = _generation;
         this.IsBusy = true;
+        _passwordSent |= password.Length > 0;
         try
         {
             PersonAdded? added = await this.SendAsync(client, name, email, password, generation, ct).ConfigureAwait(false);
@@ -223,7 +240,7 @@ public sealed class PersonAddForm
 
     private string? Refusal(string name, string email, string password)
         => password.Length > 0 ? PersonInput.RefusalOfSignIn(name, email, password)
-            : this.ChoseSignIn ? this.CanSignIn ? "Person_Error_PasswordAgain" : "Person_Error_NeedsAdmin"
+            : this.ChoseSignIn ? !this.CanSignIn ? "Person_Error_NeedsAdmin" : _passwordSent ? "Person_Error_PasswordAgain" : "Person_Error_NoPassword"
             : name.Length == 0 ? "Staff_Error_Name"
             : email.Length > 0 && !PersonInput.IsEmail(email) ? "Person_Error_Email"
             : null;

@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using NSubstitute;
+using NSubstitute.Extensions;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -56,16 +57,23 @@ public sealed class StaffPageTests : CrmHarness
 
         Assert.Equal(entry, NavItem.For(this.Admin.Can).Any(static i => i.Href == "members"));
 
-        // A reader of records sees the one list of people; everybody else sees today's accounts.
+        // One list for both readers; its ids say which of the two is reading.
         Assert.Equal(people, await page.FindAsync(static n => n.Attribute("id") == "people-table").ConfigureAwait(true) is not null);
         Assert.Equal(!people, await page.FindAsync(static n => n.Attribute("id") == "members-table").ConfigureAwait(true) is not null);
         Assert.Equal(add, await page.FindAsync(static n => n.Attribute("id") == "members-add").ConfigureAwait(true) is not null);
         if (!nodes.Contains(Read))
         {
-            Assert.Empty(this.Session.StaffRecords.ReceivedCalls());
+            // The list of people is the only thing asked, and nothing of the records is asked of it or drawn.
+            Assert.All(this.Session.StaffRecords.ReceivedCalls(), static c =>
+            {
+                Assert.Equal("ListPeopleAsync", c.GetMethodInfo().Name);
+                PeopleQuery query = (PeopleQuery)c.GetArguments()[0]!;
+                Assert.Equal((StaffEmploymentFilter.All, false, 0, false), (query.Employment, query.MissingOnly, query.ContractExpiringDays, query.RetentionOverOnly));
+            });
             string text = await TextsAsync(page).ConfigureAwait(true);
             Assert.DoesNotContain("Staff_", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("People_", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("People_NoSignIn", text, StringComparison.Ordinal);
+            Assert.DoesNotContain("People_Limited", text, StringComparison.Ordinal);
         }
         else
         {
@@ -112,7 +120,7 @@ public sealed class StaffPageTests : CrmHarness
         DomRenderer page = await this.OpenAsync<Members>(
             [Read, Directory, Administer, AdminPermissions.MemberDisable], "members", arrange: () => _ = this._staff.Add("Minh")).ConfigureAwait(true);
 
-        List<DomNode> cells = [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.HasClass("person-sign-in"))];
+        List<DomNode> cells = [.. (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.Tag == "td" && n.HasClass("person-sign-in"))];
 
         Assert.Equal(2, cells.Count);
         _ = Assert.Single(cells, static c => c.Text.Contains("People_NoSignIn", StringComparison.Ordinal));
@@ -138,7 +146,7 @@ public sealed class StaffPageTests : CrmHarness
 
     [Theory]
     [InlineData(new[] { Read, Directory, Administer }, "person-sign-in")]
-    [InlineData(new[] { Directory, Administer }, "member-status")]
+    [InlineData(new[] { Directory, Administer }, "person-sign-in")]
     public async Task AnAccountInOrder_HasNoBadge(string[] nodes, string cell)
     {
         ArgumentNullException.ThrowIfNull(nodes);
@@ -183,9 +191,11 @@ public sealed class StaffPageTests : CrmHarness
             }
         }).ConfigureAwait(true);
 
+        // The panel holds the order of the list for a phone, so both callers have it; the choice by sign-in needs the right.
         Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "members-filter").ConfigureAwait(true));
-        Assert.Equal(administers, await page.FindAsync(static n => n.Attribute("id") == "members-filter-toggle").ConfigureAwait(true) is not null);
-        Assert.Equal(administers, await page.FindAsync(static n => n.Attribute("id") == "members-filter-panel").ConfigureAwait(true) is not null);
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "members-filter-toggle").ConfigureAwait(true));
+        Assert.NotNull(await page.FindAsync(static n => n.Attribute("id") == "members-filter-panel").ConfigureAwait(true));
+        Assert.Equal(administers, await page.FindAsync(static n => n.Attribute("id") == "members-check").ConfigureAwait(true) is not null);
     }
 
     [Fact]
@@ -326,25 +336,27 @@ public sealed class StaffPageTests : CrmHarness
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TheAddDialog_SaysWhatWillHappen_AndTheButtonFollowsThePassword(bool creates)
+    public async Task TheAddDialog_AsksForAnEmailAndAPassword_OnlyOnceSignInIsAllowed(bool creates)
     {
         this.SignsInAsAdmin = true;
         DomRenderer page = await this.OpenAsync<Members>(
             creates ? [Read, Manage, Directory, AdminPermissions.MemberCreate] : [Read, Manage, Directory], "members").ConfigureAwait(true);
         await page.ClickAsync(await page.ByIdAsync("members-add").ConfigureAwait(true)).ConfigureAwait(true);
 
-        Assert.Equal(creates, await page.FindAsync(static n => n.Attribute("id") == "pa-password").ConfigureAwait(true) is not null);
+        Assert.Equal(creates, await page.FindAsync(static n => n.Attribute("id") == "pa-sign-in").ConfigureAwait(true) is not null);
         Assert.Equal(!creates, await page.FindAsync(static n => n.Attribute("id") == "pa-admin-only").ConfigureAwait(true) is not null);
+        Assert.Null(await page.FindAsync(static n => n.Attribute("id") is "pa-email" or "pa-password").ConfigureAwait(true));
+        Assert.Equal("Members_Add", (await page.ByIdAsync("pa-submit").ConfigureAwait(true)).Text.Trim());
         if (!creates)
         {
-            Assert.Equal("Person_Add", (await page.ByIdAsync("pa-submit").ConfigureAwait(true)).Text.Trim());
             return;
         }
 
-        Assert.Equal("Person_AddWithoutSignIn", (await page.ByIdAsync("pa-submit").ConfigureAwait(true)).Text.Trim());
-        await page.RaiseAsync(
-            await page.ByIdAsync("pa-password").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "secret password" }).ConfigureAwait(true);
-        Assert.Equal("Person_AddWithSignIn", (await page.ByIdAsync("pa-submit").ConfigureAwait(true)).Text.Trim());
+        await page.RaiseAsync(await page.ByIdAsync("pa-sign-in").ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = true }).ConfigureAwait(true);
+
+        _ = await page.ByIdAsync("pa-email").ConfigureAwait(true);
+        _ = await page.ByIdAsync("pa-password").ConfigureAwait(true);
+        Assert.Equal("Members_Add", (await page.ByIdAsync("pa-submit").ConfigureAwait(true)).Text.Trim());
     }
 
     [Fact]
@@ -352,6 +364,10 @@ public sealed class StaffPageTests : CrmHarness
     {
         DomRenderer page = await this.OpenAsync<Members>(
             [Read, Directory, Administer], "members", arrange: () => _ = this._staff.Add("Minh")).ConfigureAwait(true);
+
+        // What the server gives a caller without records: the accounts alone.
+        _ = this.Session.StaffRecords.Configure().ListPeopleAsync(default!, default).ReturnsForAnyArgs(Task.FromResult((OpStatus.Ok, (PeoplePage?)new PeoplePage(
+            default, [new PersonRow(Guid.Empty, s_account, "Lan", "Lan", "account@acme.test", "", "", "", "", 0, 0, default, Account(s_account, "Lan"))], null))));
 
         await this.PushAsync(page, [Directory, Administer]).ConfigureAwait(true);
 

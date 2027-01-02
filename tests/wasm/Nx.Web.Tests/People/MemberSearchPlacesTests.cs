@@ -147,33 +147,6 @@ public sealed class MemberSearchPlacesTests
     }
 
     [Fact]
-    public async Task MembersTable_WithoutAdminRights_SearchesTheServer_KeepsTheTextOverAReconnect()
-    {
-        ISocketSession first = Client();
-        ISocketSession current = first;
-        using MemberSearchOwner owner = new(new MembersScreen(
-            () => current.Members, () => current.Roles, () => current.Compliance, static node => node != AdminPermissions.MemberUpdate && node != AdminPermissions.MemberDisable, time: new FakeTimeProvider()));
-        MembersScreen screen = owner.Screen;
-
-        await screen.LoadAsync().ConfigureAwait(true);
-
-        Assert.False(screen.IsAdminList);
-        Assert.Equal(MemberSearchSnapshot.MaxPageSize, screen.Visible.Count);
-        Assert.True(screen.Search.HasMore);
-        Assert.Equal(1, FakeMemberDirectory.Searches(first.Members));
-        Assert.Equal(0, FakeMemberDirectory.Lookups(first.Members));
-        await screen.Search.LoadMoreAsync().ConfigureAwait(true);
-        Assert.Equal(2 * MemberSearchSnapshot.MaxPageSize, screen.Visible.Count);
-
-        screen.Query = "member 0399";
-        current = Client();
-        await screen.LoadAsync().ConfigureAwait(true);
-
-        Assert.Equal("member 0399", screen.Query);
-        Assert.Equal(s_far, Assert.Single(screen.Visible).MemberId);
-    }
-
-    [Fact]
     public async Task MembersTable_WithoutTheDirectoryRight_ShowsTheRefusalAndNoRows()
     {
         ISocketSession client = Client();

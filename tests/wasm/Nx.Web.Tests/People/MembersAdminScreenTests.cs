@@ -202,16 +202,4 @@ public sealed class MembersAdminScreenTests
         Assert.False(screen.CanEdit(row));
         _ = await client.Members.DidNotReceive().ListMembersForAdminAsync(Arg.Any<CancellationToken>());
     }
-
-    [Fact]
-    public async Task StatusFilter_ShowsOnlyThatStatus()
-    {
-        MembersScreen screen = await LoadedAsync(OwnerAndAn());
-
-        screen.StatusFilter = MemberStatus.Disabled;
-        Assert.Empty(screen.Visible);
-
-        screen.StatusFilter = MemberStatus.Active;
-        Assert.Equal(2, screen.Visible.Count);
-    }
 }
