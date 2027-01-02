@@ -19,8 +19,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Push;
 using Nx.Domain.Retention;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
@@ -40,45 +38,9 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     private readonly PostgresTestDatabase _postgres = new();
     private readonly FakeTimeProvider _time = new(s_now);
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Pass_DeletesRegistrationsEndedMoreThanSevenDaysAgo_AndKeepsTheYoungerAndTheActive()
@@ -92,7 +54,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
         // Signed in: the same pass ends the registration of a device without a live session.
         Guid session = await this.SeedSessionAsync(organization, member).ConfigureAwait(true);
         Guid active = await this.SeedDeviceAsync(organization, member, invalidatedAt: null).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE push_device SET device_session_id = '{session}' WHERE id = '{active}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE push_device SET device_session_id = '{session}' WHERE id = '{active}';").ConfigureAwait(true);
         Guid elsewhere = await this.SeedDeviceAsync(other, otherMember, s_cutoff.AddDays(-300)).ConfigureAwait(true);
 
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
@@ -115,7 +77,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
         _ = await this.SeedDeviceAsync(organizationB, memberB, s_cutoff.AddDays(-1), shared).ConfigureAwait(true);
         _ = await this.SeedDeviceAsync(organizationA, memberA, s_cutoff.AddDays(-1), shared).ConfigureAwait(true);
 
-        int deleted = await new PostgresRetentionStore(_admin!)
+        int deleted = await new PostgresRetentionStore(_postgres.Admin)
             .PurgeInvalidatedPushDevicesAsync(organizationA, s_cutoff, 1).ConfigureAwait(true);
 
         Assert.Equal(1, deleted);
@@ -128,7 +90,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId member) = await this.SeedMemberAsync("hold").ConfigureAwait(true);
         Guid old = await this.SeedDeviceAsync(organization, member, s_cutoff.AddDays(-30)).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Value}';").ConfigureAwait(true);
 
         RetentionPassResult result = await this.Service().PurgeOrganizationAsync(organization, default).ConfigureAwait(true);
 
@@ -146,7 +108,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
             _ = await this.SeedDeviceAsync(organization, member, s_cutoff.AddDays(-1)).ConfigureAwait(true);
         }
 
-        int deleted = await new PostgresRetentionStore(_runtime!)
+        int deleted = await new PostgresRetentionStore(_postgres.Runtime)
             .PurgeInvalidatedPushDevicesAsync(organization, s_cutoff, 2).ConfigureAwait(true);
 
         Assert.Equal(2, deleted);
@@ -160,9 +122,9 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
         const string Token = "again-token";
         Guid revived = await this.SeedDeviceAsync(organization, member, s_cutoff.AddDays(-1), token: Token).ConfigureAwait(true);
         _ = await this.SeedDeviceAsync(organization, member, s_cutoff.AddDays(-1)).ConfigureAwait(true);
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
 
-        NpgsqlConnection holder = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection holder = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (holder.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await holder.BeginTransactionAsync().ConfigureAwait(true);
@@ -197,7 +159,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     {
         (OrganizationId organization, MemberId member) = await this.SeedMemberAsync("back").ConfigureAwait(true);
         Guid session = await this.SeedSessionAsync(organization, member).ConfigureAwait(true);
-        PostgresPushDeliveryStore push = new(_runtime!, _time);
+        PostgresPushDeliveryStore push = new(_postgres.Runtime, _time);
         PushDeviceService devices = new(push);
         RequestContext context = new()
         {
@@ -221,7 +183,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, second.Status);
         Assert.NotEqual(first.DeviceId, second.DeviceId);
         Guid room = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room}', 2, 'general', '{member.Value}');
             INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room}', '{member.Value}');
@@ -237,8 +199,8 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
 
     private RetentionPurgeService Service()
         => new(
-            new PostgresRetentionStore(_runtime!),
-            new PostgresStorageObjectDeletionQueue(_runtime!),
+            new PostgresRetentionStore(_postgres.Runtime),
+            new PostgresStorageObjectDeletionQueue(_postgres.Runtime),
             new FakeStoredObjectClient(),
             new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
             _time,
@@ -248,7 +210,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     {
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
             INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
@@ -259,7 +221,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     private async Task<Guid> SeedSessionAsync(OrganizationId organization, MemberId member)
     {
         Guid session = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at)
             VALUES ('{organization.Value}', '{session}', '{member.Value}', '{Guid.CreateVersion7()}', 'Phone', decode('00', 'hex'), '{Iso(s_now.AddDays(90))}', '{Iso(s_now.AddDays(90))}');
@@ -268,7 +230,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     }
 
     private async Task<bool> IsActiveAsync(Guid device)
-        => await this.ScalarAsync<bool>($"SELECT invalidated_at IS NULL FROM push_device WHERE id = '{device}';").ConfigureAwait(false);
+        => await _postgres.ScalarAsync<bool>($"SELECT invalidated_at IS NULL FROM push_device WHERE id = '{device}';").ConfigureAwait(false);
 
     private async Task<Guid> SeedDeviceAsync(
         OrganizationId organization,
@@ -281,7 +243,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
         string invalidated = invalidatedAt is { } at ? $"'{Iso(at)}'" : "NULL";
         // Created long ago, so that only invalidated_at can decide which rows are old.
         string created = Iso(s_now.AddDays(-900));
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO push_device (organization_id, id, member_id, provider, platform, token, created_at, updated_at, invalidated_at)
             VALUES ('{organization.Value}', '{device}', '{member.Value}', {(short)PushProvider.Fcm}, {(short)PushPlatform.Android}, '{token ?? Guid.NewGuid().ToString("N")}', '{created}', '{created}', {invalidated});
@@ -290,27 +252,7 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     }
 
     private async Task<IEnumerable<Guid>> DeviceIdsAsync(OrganizationId organization)
-        => await this.ScalarAsync<object>($"SELECT array_agg(id) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(false) is Guid[] ids
+        => await _postgres.ScalarAsync<object>($"SELECT array_agg(id) FROM push_device WHERE organization_id = '{organization.Value}';").ConfigureAwait(false) is Guid[] ids
             ? ids.Order().ToArray()
             : [];
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
 }

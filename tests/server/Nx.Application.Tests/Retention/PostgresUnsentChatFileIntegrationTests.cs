@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
@@ -20,7 +19,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Messaging;
 using Nx.Domain.Omnichannel.QuickReplies;
 using Nx.Domain.Retention;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Chat.Messages;
 using Nx.Infrastructure.Persistence.DataSubjects;
@@ -50,9 +48,6 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
-
     /// <summary>The runtime role under the application name that <see cref="PauseWritersAsync"/> stops.</summary>
     private NpgsqlDataSource? _paused;
 
@@ -66,25 +61,9 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
 
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        runtimeBuilder.ApplicationName = "paused-writer";
-        _paused = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
+        _paused = PostgresDataSourceFactory.Create(
+            new NpgsqlConnectionStringBuilder(_postgres.GetRuntimeConnectionString()) { ApplicationName = "paused-writer" }.ConnectionString);
     }
 
     public async Task DisposeAsync()
@@ -92,16 +71,6 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         if (_paused is not null)
         {
             await _paused.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
         }
 
         await _postgres.DisposeAsync().ConfigureAwait(false);
@@ -134,8 +103,8 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid inOutbound = await this.SeedFileAsync(s).ConfigureAwait(true);
         Guid inReply = await this.SeedFileAsync(s).ConfigureAwait(true);
         Guid secondOfReply = await this.SeedFileAsync(s).ConfigureAwait(true);
-        Assert.True(await this.WriteAsync(Writer.ChatMessage, s, inMessage, _runtime!).ConfigureAwait(true));
-        Assert.True(await this.WriteAsync(Writer.OutboundMessage, s, inOutbound, _runtime!).ConfigureAwait(true));
+        Assert.True(await this.WriteAsync(Writer.ChatMessage, s, inMessage, _postgres.Runtime).ConfigureAwait(true));
+        Assert.True(await this.WriteAsync(Writer.OutboundMessage, s, inOutbound, _postgres.Runtime).ConfigureAwait(true));
         _ = await this.SaveReplyAsync(s, "one", [inReply, secondOfReply]).ConfigureAwait(true);
 
         Assert.Equal(0, await this.SweepAsync(s).ConfigureAwait(true));
@@ -152,9 +121,9 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid unsentSource = await this.SeedFileAsync(s, room: s.Room).ConfigureAwait(true);
         Guid heldCopy = await this.SeedFileAsync(s, room: s.Room, key: Key(s, unsentSource)).ConfigureAwait(true);
         Guid recalled = await this.SeedFileAsync(s, room: s.Room).ConfigureAwait(true);
-        Assert.True(await this.WriteAsync(Writer.ChatMessage, s, heldSource, _runtime!).ConfigureAwait(true));
-        Assert.True(await this.WriteAsync(Writer.ChatMessage, s, heldCopy, _runtime!).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE storage_object SET status = {Recalled} WHERE id = '{recalled}';").ConfigureAwait(true);
+        Assert.True(await this.WriteAsync(Writer.ChatMessage, s, heldSource, _postgres.Runtime).ConfigureAwait(true));
+        Assert.True(await this.WriteAsync(Writer.ChatMessage, s, heldCopy, _postgres.Runtime).ConfigureAwait(true));
+        await _postgres.ExecAsync($"UPDATE storage_object SET status = {Recalled} WHERE id = '{recalled}';").ConfigureAwait(true);
 
         Assert.Equal(2, await this.SweepAsync(s).ConfigureAwait(true));
 
@@ -172,8 +141,8 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid heldFile = await this.SeedFileAsync(held).ConfigureAwait(true);
         Guid roomFile = await this.SeedFileAsync(roomHeld, room: roomHeld.Room).ConfigureAwait(true);
         Guid roomlessFile = await this.SeedFileAsync(roomHeld).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{held.Organization.Value}';").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE room SET legal_hold = true WHERE organization_id = '{roomHeld.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{held.Organization.Value}';").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE room SET legal_hold = true WHERE organization_id = '{roomHeld.Organization.Value}';").ConfigureAwait(true);
 
         Assert.Equal(0, await this.SweepAsync(held).ConfigureAwait(true));
         Assert.Equal(1, await this.SweepAsync(roomHeld).ConfigureAwait(true));
@@ -204,7 +173,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         for (int i = 0; i < 5; i++)
         {
             Guid used = await this.SeedFileAsync(s, room: s.Room, committedAt: s_uploaded.AddMinutes(-10 + i)).ConfigureAwait(true);
-            Assert.True(await this.WriteAsync(Writer.ChatMessage, s, used, _runtime!).ConfigureAwait(true));
+            Assert.True(await this.WriteAsync(Writer.ChatMessage, s, used, _postgres.Runtime).ConfigureAwait(true));
         }
 
         Guid unsent = await this.SeedFileAsync(s).ConfigureAwait(true);
@@ -222,9 +191,9 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid shared = await this.SeedFileAsync(s).ConfigureAwait(true);
         QuickReplyRecord deleted = await this.SaveReplyAsync(s, "one", [own, sent, shared]).ConfigureAwait(true);
         _ = await this.SaveReplyAsync(s, "two", [shared]).ConfigureAwait(true);
-        Assert.True(await this.WriteAsync(Writer.OutboundMessage, s, sent, _runtime!).ConfigureAwait(true));
+        Assert.True(await this.WriteAsync(Writer.OutboundMessage, s, sent, _postgres.Runtime).ConfigureAwait(true));
 
-        Assert.True(await new PostgresQuickReplyStore(_runtime!).DeleteAsync(s.Organization, deleted.Id).ConfigureAwait(true));
+        Assert.True(await new PostgresQuickReplyStore(_postgres.Runtime).DeleteAsync(s.Organization, deleted.Id).ConfigureAwait(true));
 
         Assert.Equal(PendingDelete, await this.StatusAsync(own).ConfigureAwait(true));
         await this.AssertCommittedAsync(s, [sent, shared]).ConfigureAwait(true);
@@ -242,7 +211,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         QuickReplyRecord first = await this.SaveReplyAsync(s, "one", [kept, dropped]).ConfigureAwait(true);
         QuickReplyRecord second = await this.SaveReplyAsync(s, "two", [droppedButSent, droppedButShared]).ConfigureAwait(true);
         _ = await this.SaveReplyAsync(s, "three", [droppedButShared]).ConfigureAwait(true);
-        Assert.True(await this.WriteAsync(Writer.OutboundMessage, s, droppedButSent, _runtime!).ConfigureAwait(true));
+        Assert.True(await this.WriteAsync(Writer.OutboundMessage, s, droppedButSent, _postgres.Runtime).ConfigureAwait(true));
 
         _ = await this.SaveReplyAsync(s, "one", [kept, added], first.Id).ConfigureAwait(true);
         _ = await this.SaveReplyAsync(s, "two", [], second.Id).ConfigureAwait(true);
@@ -263,9 +232,9 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<bool> send = this.WriteAsync(Writer.OutboundMessage, s, file, _paused!);
-            await this.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
-            Task<bool> delete = new PostgresQuickReplyStore(_runtime!).DeleteAsync(s.Organization, reply.Id);
-            await this.WaitForLockWaitersAsync(2, delete).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
+            Task<bool> delete = new PostgresQuickReplyStore(_postgres.Runtime).DeleteAsync(s.Organization, reply.Id);
+            await _postgres.WaitForLockWaitersAsync(2, delete).ConfigureAwait(true);
 
             await OpenGateAsync(gate).ConfigureAwait(true);
 
@@ -288,9 +257,9 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<bool> send = this.WriteAsync(Writer.OutboundMessage, s, file, _paused!);
-            await this.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
             Task<QuickReplyRecord> edit = this.SaveReplyAsync(s, "one", [], reply.Id);
-            await this.WaitForLockWaitersAsync(2, edit).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(2, edit).ConfigureAwait(true);
 
             await OpenGateAsync(gate).ConfigureAwait(true);
 
@@ -308,16 +277,16 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid file = await this.SeedFileAsync(s).ConfigureAwait(true);
         QuickReplyRecord reply = await this.SaveReplyAsync(s, "one", []).ConfigureAwait(true);
 
-        NpgsqlConnection sweep = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection sweep = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (sweep.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await sweep.BeginTransactionAsync().ConfigureAwait(true);
             using NpgsqlCommand queue = new($"UPDATE storage_object SET status = {PendingDelete} WHERE id = '{file}';", sweep, transaction);
             _ = await queue.ExecuteNonQueryAsync().ConfigureAwait(true);
 
-            Task<QuickReplyWriteResult> edit = new PostgresQuickReplyStore(_runtime!)
+            Task<QuickReplyWriteResult> edit = new PostgresQuickReplyStore(_postgres.Runtime)
                 .UpsertAsync(s.Organization, Reply("one", [file], reply.Id), new MemberId(s.Member), 500, 200, s_uploaded);
-            await this.WaitForLockWaitersAsync(1, edit).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(1, edit).ConfigureAwait(true);
             await transaction.CommitAsync().ConfigureAwait(true);
 
             Assert.Equal(QuickReplyWriteStatus.AttachmentUnavailable, (await edit.ConfigureAwait(true)).Status);
@@ -333,7 +302,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid sent = await this.SeedFileAsync(s).ConfigureAwait(true);
         Guid own = await this.SeedFileAsync(s).ConfigureAwait(true);
         QuickReplyRecord personal = Reply("mine", [sent, own]) with { Scope = QuickReplyScope.Personal, OwnerMemberId = s.Member };
-        QuickReplyWriteResult saved = await new PostgresQuickReplyStore(_runtime!)
+        QuickReplyWriteResult saved = await new PostgresQuickReplyStore(_postgres.Runtime)
             .UpsertAsync(s.Organization, personal, new MemberId(s.Member), 500, 200, s_uploaded)
             .ConfigureAwait(true);
         Assert.Equal(QuickReplyWriteStatus.Ok, saved.Status);
@@ -343,10 +312,10 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<bool> send = this.WriteAsync(Writer.OutboundMessage, s, sent, _paused!);
-            await this.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
-            Task<int> erase = new PostgresDataSubjectErasureStore(_runtime!)
+            await _postgres.WaitForLockWaitersAsync(1, send).ConfigureAwait(true);
+            Task<int> erase = new PostgresDataSubjectErasureStore(_postgres.Runtime)
                 .DeleteMemberQuickRepliesBatchAsync(s.Organization, new MemberId(s.Member), s_uploaded, 10);
-            await this.WaitForLockWaitersAsync(2, erase).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(2, erase).ConfigureAwait(true);
 
             await OpenGateAsync(gate).ConfigureAwait(true);
 
@@ -370,9 +339,9 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<bool> delete = new PostgresQuickReplyStore(_paused!).DeleteAsync(s.Organization, reply.Id);
-            await this.WaitForLockWaitersAsync(1, delete).ConfigureAwait(true);
-            Task<bool> save = this.WriteAsync(Writer.QuickReply, s, file, _runtime!, shortcut: "one");
-            await this.WaitForLockWaitersAsync(2, save).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(1, delete).ConfigureAwait(true);
+            Task<bool> save = this.WriteAsync(Writer.QuickReply, s, file, _postgres.Runtime, shortcut: "one");
+            await _postgres.WaitForLockWaitersAsync(2, save).ConfigureAwait(true);
 
             await OpenGateAsync(gate).ConfigureAwait(true);
 
@@ -388,7 +357,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
     public async Task SweepPick_ReadsTheQuickReplyFilesOnce_EvenWhenTheyDoNotFitInHashMemory()
     {
         Seeded s = await this.SeedAsync("qr-plan").ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO omni_quick_reply (organization_id, id, scope, shortcut, title, body, attachment_object_ids, send_immediately, sort_order, created_at, updated_at, updated_by)
             SELECT '{s.Organization.Value}', gen_random_uuid(), 1, 's' || i, 't', 'b', ARRAY[gen_random_uuid()], false, 0, now(), now(), '{s.Member}'
@@ -396,7 +365,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
             ANALYZE omni_quick_reply;
             """).ConfigureAwait(true);
 
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand memory = new("SET work_mem = '64kB';", conn);
@@ -418,7 +387,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync("qr-stale").ConfigureAwait(true);
         string organization = $"'{s.Organization.Value}'";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             ALTER TABLE omni_quick_reply SET (autovacuum_enabled = off);
             ANALYZE omni_quick_reply;
@@ -432,7 +401,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
             """).ConfigureAwait(true);
 
         await PostgresPlan.AssertReadOnceAsync(
-            _admin!,
+            _postgres.Admin,
             RetentionSql.LockUnsentChatAttachments,
             "omni_quick_reply",
             s.Organization.Value,
@@ -462,15 +431,15 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Seeded s = await this.SeedAsync("sweepfirst").ConfigureAwait(true);
         Guid file = await this.SeedFileAsync(s, room: writer == Writer.ChatMessage ? s.Room : null).ConfigureAwait(true);
 
-        NpgsqlConnection sweep = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection sweep = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (sweep.ConfigureAwait(true))
         {
             NpgsqlTransaction transaction = await sweep.BeginTransactionAsync().ConfigureAwait(true);
             using NpgsqlCommand queue = new($"UPDATE storage_object SET status = {PendingDelete} WHERE id = '{file}';", sweep, transaction);
             _ = await queue.ExecuteNonQueryAsync().ConfigureAwait(true);
 
-            Task<bool> write = this.WriteAsync(writer, s, file, _runtime!);
-            await this.WaitForLockWaitersAsync(1, write).ConfigureAwait(true);
+            Task<bool> write = this.WriteAsync(writer, s, file, _postgres.Runtime);
+            await _postgres.WaitForLockWaitersAsync(1, write).ConfigureAwait(true);
             Assert.False(write.IsCompleted, "The writer finished without waiting for the lock.");
             await transaction.CommitAsync().ConfigureAwait(true);
 
@@ -494,7 +463,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<bool> write = this.WriteAsync(writer, s, file, _paused!);
-            await this.WaitForLockWaitersAsync(1, write).ConfigureAwait(true);
+            await _postgres.WaitForLockWaitersAsync(1, write).ConfigureAwait(true);
 
             int queued = await this.SweepAsync(s).ConfigureAwait(true);
             await OpenGateAsync(gate).ConfigureAwait(true);
@@ -516,7 +485,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid file = await this.SeedFileAsync(s, room: writer == Writer.ChatMessage ? s.Room : null).ConfigureAwait(true);
 
         // Stops the sweep's picking statement after it took its snapshot and before it locked a row.
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             """
             CREATE FUNCTION test_pause_sweep() RETURNS boolean LANGUAGE plpgsql VOLATILE AS $f$
             BEGIN
@@ -533,8 +502,8 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         await using (gate.ConfigureAwait(true))
         {
             Task<int> sweep = this.SweepAsync(s);
-            await this.WaitForLockWaitersAsync(1, sweep).ConfigureAwait(true);
-            Assert.True(await this.WriteAsync(writer, s, file, _runtime!).ConfigureAwait(true));
+            await _postgres.WaitForLockWaitersAsync(1, sweep).ConfigureAwait(true);
+            Assert.True(await this.WriteAsync(writer, s, file, _postgres.Runtime).ConfigureAwait(true));
 
             await OpenGateAsync(gate).ConfigureAwait(true);
 
@@ -553,7 +522,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid file = await this.SeedFileAsync(s, room: writer == Writer.ChatMessage ? s.Room : null).ConfigureAwait(true);
         Guid clientMessageId = Guid.CreateVersion7();
 
-        NpgsqlConnection first = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection first = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (first.ConfigureAwait(true))
         {
             // The first send, holding its room or conversation, stores the message; the file is recalled before the repeat reads it.
@@ -562,8 +531,8 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
             using NpgsqlCommand hold = new($"SELECT 1 FROM {parent} WHERE id = '{parentId}' FOR UPDATE;", first, transaction);
             _ = await hold.ExecuteScalarAsync().ConfigureAwait(true);
 
-            Task<bool> repeat = this.WriteAsync(writer, s, file, _runtime!, clientMessageId);
-            await this.WaitForLockWaitersAsync(1, repeat).ConfigureAwait(true);
+            Task<bool> repeat = this.WriteAsync(writer, s, file, _postgres.Runtime, clientMessageId);
+            await _postgres.WaitForLockWaitersAsync(1, repeat).ConfigureAwait(true);
 
             using NpgsqlCommand store = new(
                 writer == Writer.ChatMessage
@@ -592,7 +561,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
 
     private async Task<NpgsqlConnection> CloseGateAsync()
     {
-        NpgsqlConnection gate = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection gate = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         using NpgsqlCommand close = new("SELECT pg_advisory_lock(530);", gate);
         _ = await close.ExecuteNonQueryAsync().ConfigureAwait(false);
         return gate;
@@ -600,7 +569,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
 
     /// <summary>Stops a writer of <see cref="_paused"/> at the closed gate when the trigger of <paramref name="timing"/> fires.</summary>
     private Task PauseWritersAsync(string timing)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             CREATE FUNCTION test_pause_writer() RETURNS trigger LANGUAGE plpgsql AS $f$
             BEGIN
@@ -676,7 +645,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
 
     private async Task<QuickReplyRecord> SaveReplyAsync(Seeded s, string shortcut, IReadOnlyList<Guid> files, Guid id = default)
     {
-        QuickReplyWriteResult saved = await new PostgresQuickReplyStore(_runtime!)
+        QuickReplyWriteResult saved = await new PostgresQuickReplyStore(_postgres.Runtime)
             .UpsertAsync(s.Organization, Reply(shortcut, files, id), new MemberId(s.Member), 500, 200, s_uploaded)
             .ConfigureAwait(false);
         return Assert.IsType<QuickReplyRecord>(saved.QuickReply);
@@ -684,8 +653,8 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
 
     private Task<RetentionPassResult> PurgeAsync(Seeded s, DateTimeOffset now)
         => new RetentionPurgeService(
-                new PostgresRetentionStore(_runtime!),
-                new PostgresStorageObjectDeletionQueue(_runtime!),
+                new PostgresRetentionStore(_postgres.Runtime),
+                new PostgresStorageObjectDeletionQueue(_postgres.Runtime),
                 new FakeStoredObjectClient(),
                 new GlobalRetentionPolicyProvider(RetentionPolicy.Defaults),
                 new FakeTimeProvider(now),
@@ -693,7 +662,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
             .PurgeOrganizationAsync(s.Organization, default);
 
     private Task<int> SweepAsync(Seeded s, int limit = 10)
-        => new PostgresRetentionStore(_runtime!)
+        => new PostgresRetentionStore(_postgres.Runtime)
             .QueueUnheldFilesAsync(
                 s.Organization,
                 UnheldFileKind.ChatAttachment,
@@ -704,35 +673,23 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
                 default)
             .WaitAsync(TimeSpan.FromSeconds(20));
 
-    /// <summary>Waits until <paramref name="count"/> backends wait for a lock, or <paramref name="operation"/> ends.</summary>
-    private async Task WaitForLockWaitersAsync(long count, Task operation)
-    {
-        Stopwatch waited = Stopwatch.StartNew();
-        while (!operation.IsCompleted
-            && await this.ScalarAsync<long>("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock';").ConfigureAwait(false) < count)
-        {
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(20), "The lock waiters did not appear.");
-            await Task.Delay(TimeSpan.FromMilliseconds(20)).ConfigureAwait(false);
-        }
-    }
-
     private Task<long> HoldersAsync(Guid file)
-        => this.ScalarAsync<long>(
+        => _postgres.ScalarAsync<long>(
             $"""
             SELECT (SELECT count(*) FROM message WHERE attachment_object_id = '{file}')
                  + (SELECT count(*) FROM omni_message WHERE attachment_object_id = '{file}')
                  + (SELECT count(*) FROM omni_quick_reply WHERE '{file}' = ANY(attachment_object_ids));
             """);
 
-    private Task<short> StatusAsync(Guid file) => this.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{file}';");
+    private Task<short> StatusAsync(Guid file) => _postgres.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{file}';");
 
     private Task<Guid[]> ObjectsAsync(Seeded s)
-        => this.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}';");
+        => _postgres.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}';");
 
     /// <summary>Asserts that the committed storage objects of the organization are exactly <paramref name="expected"/>.</summary>
     private async Task AssertCommittedAsync(Seeded s, IReadOnlyList<Guid> expected)
     {
-        Guid[] committed = await this.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}' AND status = {Committed};").ConfigureAwait(false);
+        Guid[] committed = await _postgres.ScalarAsync<Guid[]>($"SELECT COALESCE(array_agg(id), '{{}}') FROM storage_object WHERE organization_id = '{s.Organization.Value}' AND status = {Committed};").ConfigureAwait(false);
         Assert.Equal(expected.Order(), committed.Order());
     }
 
@@ -743,7 +700,7 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid account = Guid.CreateVersion7();
         Guid contact = Guid.CreateVersion7();
         Guid tenant = organization.Value;
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO organization (id, slug, name, status) VALUES ('{tenant}', '{slug}', 'Organization {slug}', 1);
             INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{tenant}', '{s.Member}', 'Member', 1, 2);
@@ -761,32 +718,12 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid id = Guid.CreateVersion7();
         string committed = (committedAt ?? s_uploaded).ToString("O", CultureInfo.InvariantCulture);
         string roomId = room is { } r ? $"'{r}'" : "NULL";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, room_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
             VALUES ('{s.Organization.Value}', '{id}', '{s.Member}', {roomId}, 4, '{key ?? Key(s, id)}', 'f.png', 'image/png', 5, {Committed}, '{committed}', '{committed}');
             """).ConfigureAwait(false);
         return id;
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
     }
 
     private sealed record Seeded(OrganizationId Organization, Guid Member, Guid Room, Guid Conversation);
