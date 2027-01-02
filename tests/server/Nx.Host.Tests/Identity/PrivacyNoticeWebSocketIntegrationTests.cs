@@ -240,8 +240,8 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         SocketSession admin = await this.SignInAsync("pn-organization-a", "admin@pn.vn").ConfigureAwait(true);
         await using (admin.ConfigureAwait(true))
         {
-            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _) = await admin
-                .Compliance.ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.PasswordSignInFailed })
+            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _, _) = await admin
+                .Compliance.ReadAuditLogAsync(new AuditLogFilter { Actions = [AuditAction.PasswordSignInFailed] })
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);
@@ -264,8 +264,8 @@ public sealed class PrivacyNoticeWebSocketIntegrationTests : IAsyncLifetime
         SocketSession adminB = await this.SignInAsync("pn-organization-b", "adminb@pn.vn").ConfigureAwait(true);
         await using (adminB.ConfigureAwait(true))
         {
-            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _) = await adminB
-                .Compliance.ListAuditLogAsync(new AuditLogFilter { Action = AuditAction.PasswordSignInFailed })
+            (OpStatus status, IReadOnlyList<AuditEntrySnapshot> entries, _, _) = await adminB
+                .Compliance.ReadAuditLogAsync(new AuditLogFilter { Actions = [AuditAction.PasswordSignInFailed] })
                 .ConfigureAwait(true);
 
             Assert.Equal(OpStatus.Ok, status);

@@ -121,6 +121,29 @@ public sealed class ClosedDataShellTests : IDisposable
         }
     }
 
+    // A read that waits for the next connection ends with the disposal of its socket session (RepeatedReadWebSocketTests,
+    // DisposeWhileTheReadWaits). Closing the account is the lock that has to get there.
+    [SingleThreadFact]
+    public async Task WithoutAConnection_ClosingTheData_DisposesTheSocketSession_AndNotBefore()
+    {
+        _ = await _app.SignInAndLeaveDraftAsync("acme", "bản nháp").ConfigureAwait(true);
+        AppShellViewModel shell = await this.OpenShellAsync().ConfigureAwait(true);
+        await using (shell.ConfigureAwait(true))
+        {
+            await _app.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+            _app.IsOnline = false;
+            _app.Socket.ClearReceivedCalls();
+
+            await _app.AdvanceAsync(AppShellViewModel.OfflineCloseAfter - TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+            await _app.Socket.DidNotReceive().DisposeAsync().ConfigureAwait(true);
+
+            // The session goes after the writes of the store, on other threads: waited for, not looked at once.
+            await _app.AdvanceAsync(TimeSpan.FromSeconds(1)).ConfigureAwait(true);
+            await _app.UntilAsync(() => _app.Socket.ReceivedCalls().Any(static call => call.GetMethodInfo().Name == nameof(IAsyncDisposable.DisposeAsync)))
+                .ConfigureAwait(true);
+        }
+    }
+
     [SingleThreadFact]
     public async Task AConnectionThatStays_NeverCloses()
     {

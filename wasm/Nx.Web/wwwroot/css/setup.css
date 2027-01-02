@@ -1,4 +1,4 @@
-/* Setting things up: roles and permissions, the audit log, tags, quick replies and the organization's settings. */
+/* Setting things up: roles and permissions, tags, quick replies and the organization's settings. */
 
 .settings-logo { width: 96px; height: 96px; object-fit: contain; }
 
@@ -29,12 +29,8 @@ table.compare td { position: relative; min-width: 96px; }
 table.compare .compare__group th { position: static; max-width: none; background: var(--surface-2); font-weight: 600; }
 .compare__group span { position: sticky; left: var(--space-3); }
 
-/* Audit log: one heading per day, people that can be filtered by, and labelled detail. */
-table.grid tr.audit-detail td { background: var(--state-hover); }
+/* People found by a search, and the values an audited act carries (also shown by the data requests). */
 .person-results { max-height: 280px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); }
-table.grid tr.audit-day th { background: var(--surface-2); color: var(--text-primary); font-size: var(--text-label); font-weight: 600; }
-.audit-person { display: inline; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--control-border); text-underline-offset: 3px; overflow-wrap: anywhere; cursor: pointer; }
-.audit-mark { margin-right: var(--space-2); }
 .audit-values { display: grid; grid-template-columns: minmax(96px, max-content) minmax(0, 1fr); gap: var(--space-1) var(--space-4); margin: 0; overflow-wrap: anywhere; }
 .audit-values dt { color: var(--text-secondary); }
 .audit-values dd { margin: 0; }
@@ -59,16 +55,9 @@ table.grid tr.audit-day th { background: var(--surface-2); color: var(--text-pri
     html:has(.shell--tabbed .save-bar) { scroll-padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom) + 12rem); }
     /* The reply text stands first in its card, so it keeps clear of the card's "…" button. */
     table.grid td.quick-text { padding-right: 52px; }
-    table.grid tr.audit-detail { padding-top: 0; }
-    table.grid tbody tr.audit-day { padding: 0; }
-    table.grid tbody tr.audit-day th { display: block; }
     /* A few columns of numbers share the width of a phone. */
     table.compare.compare--fit th, table.compare.compare--fit td { min-width: 0; padding-inline: var(--space-1); }
     .compare--fit .btn { min-width: 44px; padding-inline: 0; text-align: inherit; }
-}
-
-@media (pointer: coarse) {
-    .audit-person { padding-block: 13px; }
 }
 
 @media (forced-colors: active) {

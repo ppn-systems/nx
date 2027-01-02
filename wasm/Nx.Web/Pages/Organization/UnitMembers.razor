@@ -324,7 +324,9 @@ else
         }
     }
 
-    private bool LeavingLosesDraft() => Session.State == AdminState.SignedIn && _screen.CanManage && _screen.IsDirty;
+    // People ticked in the open picker are lost as well: the browser's Back button passes the dialog.
+    private bool LeavingLosesDraft() => Session.State == AdminState.SignedIn && _screen.CanManage
+        && (_screen.IsDirty || (_picking && _picked.Count > 0));
 
     // Another page of the same unit keeps the draft.
     private bool IsThisUnit(string location) => IsHere(Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(location).ToString()));

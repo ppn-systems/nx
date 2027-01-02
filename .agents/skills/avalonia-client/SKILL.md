@@ -27,6 +27,10 @@ A feature that talks to the server passes through these, and the build breaks if
 
 `LayerDependencyTests` pins which client project may reference which; view models never name a storage implementation. The application is composed by hand in `app/Nx.Shell` (no reflection, no service locator); platform heads set their platform services on the static hosts before the shell starts. The palette is installed for the whole application by `ClientTheme` in `app/Nx.Shell/Theme`. Views take every colour and corner radius from the keys of `ThemeResources.axaml`: a colour that must stay fixed is listed with its reason in `ClientColorGuardTests`, and a colour drawn on a new surface adds its pair to `ThemeContrastTests`. The app keeps its own blue palette; the n12d look belongs to the admin portal only (owner, 2026-12-23).
 
+## Dialogs
+
+A dialog with a title row and a close button is a `DialogFrame` (`ui/Nx.UI.Components/Controls`), not a scrim and card written again: it takes `Title`, `Close`, `CloseName`, `CardMaxWidth`, `CloseOnTapBeside`, the content and `Footer`. `DialogBehavior.Confirm` goes on the part of the content that holds the inputs. Its scrim is a template part, so a test that looks for dialogs walks the visual tree too (`Tree.Below`). Older dialogs that draw their own still use `DialogBehavior` directly.
+
 ## Strings
 
 - Add every key to both `ui/Nx.UI.Core/Resources/Strings.resx` (Vietnamese, the default) and `Strings.en.resx`, with the same placeholders. `LocalizationResxTests` checks parity.
@@ -51,7 +55,7 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 - A row of any list needs its own name, or a screen reader says the item's `ToString()`: bind `AutomationProperties.Name` on the template root to an existing text and set `AccessibilityView="Raw"` on the child that shows it. A combo box over items that are not text is a `LabelledComboBox`.
 - No push says that a disappearing message ended. The timeline's one sweep (`MessageTimelineViewModel.DropEnded`) takes ended rows out; a new surface that keeps message text or files joins it.
 - An internal note and a reply to a customer must differ in colour and label. A quick reply expands into the composer; it is never sent automatically.
-- A narrow layout opens `MessageActionSheetView` (hosted by the workspace) where a wide one opens the flyout of `MessageActionsBar`: an action added to one is added to the other. The details panel sets its narrow sizes under the `touch` class of `ConversationDetailsView`; a view that another screen also shows keeps both its base and narrow sizes in its own styles.
+- A narrow layout opens `MessageActionSheetView` (hosted by the workspace) where a wide one opens the flyout of `MessageActionsBar`. Below reply and share both show `MessageEntryViewModel.BuildMenuActions()` through `MessageMenuItemView`: a new action of a message goes into that list and its kind, never into a view. The list is built when a menu opens, never for a row that scrolls by. In the message list `RowListBox` closes every menu of a row that is given back, so a menu never acts on another message; this includes a row replaced by a newer view model of the same message (pinned, read). The details panel sets its narrow sizes under the `touch` class of `ConversationDetailsView`; a view that another screen also shows keeps both its base and narrow sizes in its own styles.
 
 ## Choosing a server and trusting its key (D2)
 
@@ -64,6 +68,12 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 - `Navigation.IsCompactLayout` says the window is narrow, never that the device is a phone. What only a computer has (autostart, the sound, keyboard shortcuts) hides on `SettingsViewModel.IsPhone`, which only the single-view branch of `ShellApplication` sets.
 - Phone sizes are opt-in classes under `.phone` in `ControlStyles.axaml` (`tap`, `primary`, `secondary`, `field`, the text roles). A local attribute on the control beats them. `ControlStyles.axaml` is loaded by the client only, so a headless test that measures sizes adds it to its window.
 - The lock screen, the two rail menus and the settings menu of a phone run `AskSignOutCommand` before signing out. The closed-account, required-password and privacy-notice screens sign out without that question.
+
+## Preferences
+
+- A preference is a property of `UserPreferences`. Every write goes through `PreferencesKeeper`, as a change of the one thing (`Update(p => p with { ... })`); never build a `UserPreferences` from what a screen holds, or what the screen does not know is reset. A change made before the load is laid over the file.
+- An absent field keeps its meaning of today; only a file that is there and cannot be read or parsed gets the closed values. The source-generated reader gives an absent property `default`, not its initializer: choose a new property's name so that `false` or empty is what a file without it should mean (`HideMessageInNotification`, where that is the text shown). A new property also needs its value in the list of `PreferencesKeeperTests`.
+- The closed values are the idle lock on and notification text hidden; a new value that decides on privacy gets its safe answer there too (`JsonFileUserPreferencesStore`).
 
 ## Local data
 

@@ -32,7 +32,7 @@ public sealed class RoleLeaveTests : IAsyncLifetime, IDisposable
     private readonly List<AdminSession> _created = [];
     private readonly List<ServiceProvider> _providers = [];
     private DomRenderer? _page;
-    private HistoryNavigation _navigation = default!;
+    private LockedHistoryNavigation _navigation = default!;
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -99,7 +99,7 @@ public sealed class RoleLeaveTests : IAsyncLifetime, IDisposable
 
         AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, s_self, new FakeTimeProvider()).ConfigureAwait(true);
         this._created.Add(admin);
-        this._navigation = new HistoryNavigation("roles/new");
+        this._navigation = new LockedHistoryNavigation("roles/new");
         RecordingJs js = new();
         ServiceCollection services = PortalPageHarness.Services(admin, new FakeTimeProvider(), this._navigation, js);
         ServiceProvider provider = services.BuildServiceProvider();

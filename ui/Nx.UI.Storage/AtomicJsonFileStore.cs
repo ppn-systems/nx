@@ -13,8 +13,9 @@ namespace Nx.UI.Storage;
 
 /// <summary>
 /// Serialized atomic JSON file reader/writer using <see cref="Lock"/> and Native AOT <see cref="JsonTypeInfo{T}"/>.
-/// A file that cannot be read or parsed gives the default value, unless the store was given what to do with a damaged one:
-/// then a read error reaches the caller, and a damaged file is kept aside and replaced by the rebuilt value.
+/// A file that is missing gives the default value. So does one that cannot be read or parsed, unless the store was told
+/// another value for that, or what to do with a damaged one: then a read error reaches the caller, and a damaged file is
+/// kept aside and replaced by the rebuilt value.
 /// </summary>
 internal sealed class AtomicJsonFileStore<T>
     where T : class
@@ -22,6 +23,7 @@ internal sealed class AtomicJsonFileStore<T>
     private readonly string _filePath;
     private readonly JsonTypeInfo<T> _typeInfo;
     private readonly Func<T> _defaultFactory;
+    private readonly Func<T> _unreadableFactory;
     private readonly Func<CancellationToken, Task<T>>? _rebuild;
     private readonly Func<T, bool>? _isValid;
     private readonly Lock _sync = new();
@@ -32,7 +34,8 @@ internal sealed class AtomicJsonFileStore<T>
         JsonTypeInfo<T> typeInfo,
         Func<T> defaultFactory,
         Func<CancellationToken, Task<T>>? rebuild = null,
-        Func<T, bool>? isValid = null)
+        Func<T, bool>? isValid = null,
+        Func<T>? unreadableFactory = null)
     {
         _rebuild = rebuild;
         _isValid = isValid;
@@ -43,6 +46,7 @@ internal sealed class AtomicJsonFileStore<T>
         _filePath = filePath;
         _typeInfo = typeInfo;
         _defaultFactory = defaultFactory;
+        _unreadableFactory = unreadableFactory ?? defaultFactory;
     }
 
     public Task<T> LoadAsync(CancellationToken ct = default)
@@ -111,18 +115,17 @@ internal sealed class AtomicJsonFileStore<T>
 
         try
         {
-            if (!File.Exists(_filePath))
-            {
-                return _defaultFactory();
-            }
-
             byte[] jsonBytes = await File.ReadAllBytesAsync(_filePath, ct).ConfigureAwait(false);
             T? loaded = JsonSerializer.Deserialize(jsonBytes, _typeInfo);
-            return loaded ?? _defaultFactory();
+            return loaded ?? _unreadableFactory();
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return _defaultFactory();
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
-            return _defaultFactory();
+            return _unreadableFactory();
         }
     }
 

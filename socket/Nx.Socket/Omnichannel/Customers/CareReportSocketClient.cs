@@ -39,7 +39,7 @@ internal sealed class CareReportSocketClient : ICareReportSocketClient
             },
             static reply => new CareReportOutcome(reply.Status, reply.Status == OpStatus.Ok ? Copy(reply) : null),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     internal static CareReportSnapshot Copy(GetCareReportReply reply)
     {

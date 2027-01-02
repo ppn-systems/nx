@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 
 namespace Nx.Web.Tests;
@@ -28,31 +27,7 @@ internal sealed class HistoryNavigation : NavigationManager
         this.NotifyLocationChanged(false);
     }
 
-    private bool _locked;
-
     protected override void NavigateToCore(string uri, NavigationOptions options)
-    {
-        if (this._locked)
-        {
-            _ = this.AskAsync(uri, options);
-            return;
-        }
-
-        this.Go(uri, options);
-    }
-
-    protected override void SetNavigationLockState(bool value) => this._locked = value;
-
-    // A page with a lock is asked before the address changes, as in the browser.
-    private async Task AskAsync(string uri, NavigationOptions options)
-    {
-        if (await this.NotifyLocationChangingAsync(uri, options.HistoryEntryState, isNavigationIntercepted: false).ConfigureAwait(false))
-        {
-            this.Go(uri, options);
-        }
-    }
-
-    private void Go(string uri, NavigationOptions options)
     {
         if (!options.ReplaceHistoryEntry)
         {

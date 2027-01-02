@@ -18,6 +18,8 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Common.Wire;
 using Nx.Contracts.Common.Wire.C2S;
 using Nx.Contracts.Common.Wire.S2C;
+using Nx.Contracts.Identity.Sessions.C2S;
+using Nx.Contracts.Identity.Sessions.S2C;
 using Nx.Socket.Chat.Abstractions;
 using Nx.Socket.Chat.Administration;
 using Nx.Socket.Chat.Contacts;
@@ -82,6 +84,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
     private readonly string _host;
     private readonly ushort _port;
     private bool _isAuthenticated;
+
+    // Who is signed in on which connection, for the pure reads that wait for the next one.
+    private readonly SignInTracker _signIns = new();
 
     /// <summary>Initializes a new <see cref="SocketSession"/>.</summary>
     /// <param name="options">Connection and key-pinning/probe options.</param>
@@ -174,6 +179,9 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         this.Storage = new StorageSocketClient(this);
         this.Library = new FileLibrarySocketClient(this);
         this.PushDevices = new PushDeviceSocketClient(this);
+
+        // A session the server ended sends nothing again.
+        _ = this.Subscribe<SessionRevokedEvent>(_ => _signIns.EndWaits());
     }
 
     /// <inheritdoc />
@@ -277,6 +285,12 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
     /// <summary>Test-only override of how long a connect waits for the answer to its hello.</summary>
     internal int HelloTimeoutMs { get; set; } = DefaultHelloTimeoutMs;
+
+    /// <summary>Test-only override of the deadline within which a pure read is sent again on the next connection.</summary>
+    internal int? RepeatDeadlineMs { get; set; }
+
+    /// <summary>Test-only hook called when a pure read starts to wait for a next connection.</summary>
+    internal Action? ReadWaits { get; set; }
 
     private bool IsDisposed => _closing.IsCancellationRequested;
 
@@ -446,7 +460,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
             .WithEncrypt(true)
             .WithFailOnDirective();
 
-        if (retry == RequestRetryMode.Idempotent)
+        if (retry is RequestRetryMode.Idempotent or RequestRetryMode.PureRead)
         {
             // 2 retries (3 attempts) cover one typical rate-limit window without stacking user-visible latency.
             // RetryAfter is capped at 5 s (SDK default 30 s) so the UI never parks on a hostile or misconfigured hint.
@@ -473,6 +487,12 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         ObjectDisposedException.ThrowIf(this.IsDisposed, this);
         ArgumentNullException.ThrowIfNull(request);
 
+        // A sign-in by hand or a sign-out ends what was under way for the member before it.
+        if (request is SignInWithPassword or SignOutSession)
+        {
+            _signIns.EndWaits();
+        }
+
         RequestOptions reqOptions = BuildRequestOptions(timeoutMs, retry);
         try
         {
@@ -480,9 +500,34 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
 
             // Nothing of the app is written to a server that has not proved its key and answered the hello.
             WebSocketSession connection = _negotiated ?? throw new NetworkException("The connection is not negotiated.");
-            return await connection
-                .RequestAsync<TResponse>(request, reqOptions, predicate: null, ct)
-                .ConfigureAwait(false);
+
+            // Taken before the send: who may be sent the answer of a second one. Only a pinned key can be proved again,
+            // and a read that starts without a connection fails at once.
+            SignInTracker.SignIn? sender = retry == RequestRetryMode.PureRead && !_transportOptions.AllowTofu && connection.IsConnected
+                ? _signIns.On(connection)
+                : null;
+            long startedAt = Environment.TickCount64;
+            TResponse response;
+            try
+            {
+                response = await connection
+                    .RequestAsync<TResponse>(request, reqOptions, predicate: null, ct)
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex) when (sender is not null && !ct.IsCancellationRequested && this.IsLost(connection, ex))
+            {
+                long deadline = startedAt + (this.RepeatDeadlineMs ?? reqOptions.DeadlineMs);
+                if (await this.SendOnNextConnectionAsync<TResponse>(request, timeoutMs, sender, deadline, ct).ConfigureAwait(false)
+                    is not { } repeated)
+                {
+                    throw;
+                }
+
+                response = repeated;
+            }
+
+            this.NoteSignIn(connection, response);
+            return response;
         }
         catch (RequestRejectedException ex) when (ex.Reason == ProtocolReason.RATE_LIMITED)
         {
@@ -498,6 +543,55 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
                 Status = RequestRejectionMapper.ToStatus(ex),
                 RequestOpCode = ex.OpCode,
             };
+        }
+    }
+
+    // What a request ends with when its connection went, as opposed to an answer of the server or a wait that ran out.
+    private bool IsLost(WebSocketSession connection, Exception ex)
+        => ex is NetworkException or OperationCanceledException or ObjectDisposedException
+            && (!connection.IsConnected || !ReferenceEquals(_session, connection));
+
+    // The second and last send of a pure read. Null when it may not be sent, or no connection came in time: the caller
+    // then gets what the first send ended with.
+    private async Task<TResponse?> SendOnNextConnectionAsync<TResponse>(
+        IPacket request,
+        int timeoutMs,
+        SignInTracker.SignIn sender,
+        long deadline,
+        CancellationToken ct)
+        where TResponse : class, IPacket, IPacketStaticOpcode
+    {
+        this.ReadWaits?.Invoke();
+        WebSocketSession? next = await _signIns.NextAsync(sender, deadline, ct).ConfigureAwait(false);
+        int left = (int)(deadline - Environment.TickCount64);
+        if (next is null || left <= 0 || !ReferenceEquals(next, _negotiated) || !next.IsConnected)
+        {
+            return null;
+        }
+
+        RequestOptions once = BuildRequestOptions(Math.Min(timeoutMs, left), RequestRetryMode.None);
+        _options.RequestOptionsObserver?.Invoke(once);
+        return await next.RequestAsync<TResponse>(request, once, predicate: null, ct).ConfigureAwait(false);
+    }
+
+    // Read here and not told by the sign-in client, so that the member is tied to the connection that answered.
+    private void NoteSignIn(WebSocketSession connection, IPacket response)
+    {
+        switch (response)
+        {
+            case SignInWithPasswordReply { Status: OpStatus.Ok, MustChangePassword: false, Principal: { } principal }:
+                _signIns.Note(connection, principal.OrganizationId, principal.MemberId);
+                break;
+            case AuthenticateSessionReply { Status: OpStatus.Ok, MustChangePassword: false, Principal: { } principal }:
+                _signIns.Note(connection, principal.OrganizationId, principal.MemberId);
+                break;
+
+            // Refused for good, or held on its password: nothing waits on. A busy server is asked again.
+            case AuthenticateSessionReply { Status: not (OpStatus.RateLimited or OpStatus.Unavailable or OpStatus.Fault) }:
+                _signIns.EndWaits();
+                break;
+            default:
+                break;
         }
     }
 
@@ -526,6 +620,7 @@ public sealed class SocketSession : ISocketSession, IRateLimitSignal, ISocketReq
         // Ends a running connect and every waiting one, then takes its turn after it: a second dispose does the same,
         // so no caller returns while a connection is still open.
         await _closing.CancelAsync().ConfigureAwait(false);
+        _signIns.EndWaits();
         await _connectGate.WaitAsync().ConfigureAwait(false);
         try
         {

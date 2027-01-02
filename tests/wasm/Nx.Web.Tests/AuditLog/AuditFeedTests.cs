@@ -13,6 +13,7 @@ using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
 using Nx.Socket.Connection.Abstractions;
+using Nx.Socket.Identity;
 using Nx.Socket.Identity.Compliance;
 using Nx.Socket.Identity.Members;
 using Nx.Web.ViewModels.Screens;
@@ -22,7 +23,7 @@ using Xunit;
 
 namespace Nx.Web.Tests.AuditLog;
 
-/// <summary>Merged pages, partial loads, stale answers, member search and reconnect of the audit page.</summary>
+/// <summary>The one request of a view, the walk through its pages, stale answers, member search and reconnect of the audit page.</summary>
 public sealed class AuditFeedTests
 {
     private static readonly TimeZoneInfo s_zone = TimeZoneInfo.CreateCustomTimeZone("utc+7", TimeSpan.FromHours(7), "utc+7", "utc+7");
@@ -51,18 +52,21 @@ public sealed class AuditFeedTests
 
         public IReadOnlyList<AuditEntrySnapshot> All => _entries;
 
-        public Func<AuditLogFilter, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)> Answer => filter =>
+        public Func<AuditLogFilter, AuditLogPage> Answer => filter =>
         {
-            AuditEntrySnapshot[] rows = [.. _entries
-                .Where(e => (filter.Action == AuditAction.None || e.Action == filter.Action)
-                    && (filter.BeforeId == Guid.Empty || e.Id.CompareTo(filter.BeforeId) < 0))
+            AuditEntrySnapshot[] matched = [.. _entries
+                .Where(e => filter.Actions.Count == 0 || filter.Actions.Contains(e.Action))
                 .OrderByDescending(static e => e.Id)];
-            return (OpStatus.Ok, rows.Take(filter.Limit).ToArray(), rows.Length > filter.Limit);
+            AuditEntrySnapshot[] side = filter.AfterId != Guid.Empty
+                ? [.. matched.Where(e => e.Id.CompareTo(filter.AfterId) > 0).Reverse()]
+                : [.. matched.Where(e => filter.BeforeId == Guid.Empty || e.Id.CompareTo(filter.BeforeId) < 0)];
+            AuditEntrySnapshot[] rows = [.. side.Take(filter.Limit).OrderByDescending(static e => e.Id)];
+            return new AuditLogPage(OpStatus.Ok, rows, side.Length > filter.Limit, new PagedTotal(matched.Length, false));
         };
     }
 
     private static (AuditLogScreen Screen, ISocketSession Client, List<AuditLogFilter> Asked) Create(
-        Func<AuditLogFilter, (OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)> answer,
+        Func<AuditLogFilter, AuditLogPage> answer,
         Func<string, bool>? can = null,
         OrganizationMemberSnapshot[]? members = null,
         TimeProvider? time = null)
@@ -72,7 +76,7 @@ public sealed class AuditFeedTests
         _ = client.Members.ListMembersForAdminAsync(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult((OpStatus.Forbidden, (IReadOnlyList<AdminMemberSnapshot>)[])));
         FakeMemberDirectory.Serve(client.Members, members ?? []);
-        _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(call =>
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             AuditLogFilter filter = call.Arg<AuditLogFilter>();
             asked.Add(filter);
@@ -105,59 +109,72 @@ public sealed class AuditFeedTests
         }
     }
 
+    private static AuditLogPage Refused(OpStatus status) => new(status, [], false, default);
+
+    private static Guid[] Ids(IEnumerable<AuditEntrySnapshot> entries) => [.. entries.Select(static e => e.Id)];
+
+    private static Guid[] Ids(AuditLogScreen screen) => [.. screen.Rows.Select(static r => r.Entry.Id)];
+
     [Fact]
-    public async Task Question_MergesItsActions_WithoutGapOrWrongOrderAcrossPages()
+    public async Task Question_IsOneRequestWithAllItsActions()
     {
-        // 70 failures, then 5 lockouts mixed into older failures, then 60 older lockouts: each stream runs dry at its own time.
-        AuditAction[] actions =
-        [
-            .. Enumerable.Repeat(AuditAction.PasswordSignInFailed, 70),
-            .. Enumerable.Range(0, 10).Select(static i => i % 2 == 0 ? AuditAction.SignInLockedOut : AuditAction.PasswordSignInFailed),
-            .. Enumerable.Repeat(AuditAction.SignInLockedOut, 60),
-            AuditAction.MemberDisabled,
-        ];
-        Log log = new(actions);
+        Log log = new(AuditAction.SignInLockedOut, AuditAction.MemberDisabled, AuditAction.PasswordSignInFailed);
         (AuditLogScreen screen, _, List<AuditLogFilter> asked) = Create(log.Answer);
 
         await screen.ShowAsync("audit?question=signins");
-        int pages = 1;
-        while (screen.HasMore)
-        {
-            int requests = asked.Count;
-            await screen.LoadMoreAsync();
-            Assert.InRange(asked.Count - requests, 0, 2);
-            Assert.True(++pages < 20);
-        }
 
-        Assert.Equal(
-            log.All.Where(static e => e.Action != AuditAction.MemberDisabled).Select(static e => e.Id),
-            screen.Rows.Select(static r => r.Entry.Id));
+        Assert.Equal(AuditQuery.ActionsOf(AuditQuestion.SignIns), Assert.Single(asked).Actions);
+        Assert.Equal([log.All[0].Id, log.All[2].Id], Ids(screen));
+        Assert.Equal(new PagedTotal(2, false), screen.Total);
     }
 
     [Fact]
-    public async Task Question_OneStreamFailing_ShowsNoMisorderedRow_AndRetryAsksOnlyForIt()
+    public async Task OlderAndNewer_WalkThePages_WithoutGapOrRepeat()
     {
-        Log log = new(AuditAction.SignInLockedOut, AuditAction.PasswordSignInFailed);
-        bool fail = true;
-        (AuditLogScreen screen, _, List<AuditLogFilter> asked) = Create(
-            f => fail && f.Action == AuditAction.SignInLockedOut ? (OpStatus.RateLimited, [], false) : log.Answer(f));
+        Log log = new([.. Enumerable.Repeat(AuditAction.MemberDisabled, 120)]);
+        (AuditLogScreen screen, _, List<AuditLogFilter> asked) = Create(log.Answer);
+        await screen.ShowAsync("audit");
+        Assert.Equal((false, true), (screen.HasNewer, screen.HasOlder));
 
-        await screen.ShowAsync("audit?question=signins");
+        await screen.ShowAsync(screen.Older.ToAddress(screen.Today));
+        Assert.Equal(Ids(log.All.Skip(50).Take(50)), Ids(screen));
+        Assert.Equal((true, true), (screen.HasNewer, screen.HasOlder));
+        Assert.Equal(new PagedTotal(120, false), screen.Total);
 
-        Assert.Equal("Error_RateLimited", screen.ErrorKey);
-        Assert.Empty(screen.Rows);
+        await screen.ShowAsync(screen.Older.ToAddress(screen.Today));
+        Assert.Equal(Ids(log.All.Skip(100)), Ids(screen));
+        Assert.Equal((true, false), (screen.HasNewer, screen.HasOlder));
 
-        fail = false;
+        await screen.ShowAsync(screen.Newer.ToAddress(screen.Today));
+        Assert.Equal(Ids(log.All.Skip(50).Take(50)), Ids(screen));
         asked.Clear();
-        await screen.RetryAsync();
+        await screen.ShowAsync(screen.Newer.ToAddress(screen.Today));
 
-        Assert.Null(screen.ErrorKey);
-        Assert.Equal(log.All.Select(static e => e.Id), screen.Rows.Select(static r => r.Entry.Id));
-        Assert.Equal(AuditAction.SignInLockedOut, Assert.Single(asked).Action);
+        Assert.Equal(Ids(log.All.Take(50)), Ids(screen));
+        Assert.Equal((false, true), (screen.HasNewer, screen.HasOlder));
+        Assert.False(screen.LeftPlace);
+        _ = Assert.Single(asked);
+    }
+
+    [Theory]
+    [InlineData("after", 30)]
+    [InlineData("after", 0)]
+    [InlineData("before", 59)]
+    public async Task PlaceWithNothingOrAShortNewestPage_BecomesTheNewestPage(string side, int index)
+    {
+        Log log = new([.. Enumerable.Repeat(AuditAction.MemberDisabled, 60)]);
+        (AuditLogScreen screen, _, _) = Create(log.Answer);
+
+        await screen.ShowAsync($"audit?{side}={log.All[index].Id:D}");
+
+        Assert.True(screen.LeftPlace);
+        Assert.Equal("audit", screen.Query.ToAddress(screen.Today));
+        Assert.Equal(Ids(log.All.Take(50)), Ids(screen));
+        Assert.False(screen.HasNewer);
     }
 
     [Fact]
-    public async Task FailedNextPage_KeepsTheShownRows_AndRetryLoadsTheRest()
+    public async Task FailedMove_KeepsTheShownRows_AndReloadAsksForThePlaceAgain()
     {
         Log log = new([.. Enumerable.Repeat(AuditAction.MemberDisabled, 60)]);
         bool fail = false;
@@ -165,40 +182,54 @@ public sealed class AuditFeedTests
         await screen.ShowAsync("audit");
 
         fail = true;
-        await screen.LoadMoreAsync();
+        await screen.ShowAsync(screen.Older.ToAddress(screen.Today));
 
         Assert.Equal(ScreenErrors.Network, screen.ErrorKey);
-        Assert.Equal(50, screen.Rows.Count);
-        Assert.False(screen.HasMore);
+        Assert.Equal(Ids(log.All.Take(50)), Ids(screen));
 
         fail = false;
-        await screen.RetryAsync();
+        await screen.ReloadAsync();
 
         Assert.Null(screen.ErrorKey);
-        Assert.Equal(log.All.Select(static e => e.Id), screen.Rows.Select(static r => r.Entry.Id));
+        Assert.Equal(Ids(log.All.Skip(50)), Ids(screen));
+    }
+
+    [Fact]
+    public async Task ChangeOfFilter_ShowsNoRowOfTheOldOne_EvenWhenItFails()
+    {
+        Log log = new(AuditAction.MemberDisabled);
+        bool fail = false;
+        (AuditLogScreen screen, _, _) = Create(f => fail ? Refused(OpStatus.RateLimited) : log.Answer(f));
+        await screen.ShowAsync("audit");
+
+        fail = true;
+        await screen.ShowAsync("audit?question=signins");
+
+        Assert.Equal("Error_RateLimited", screen.ErrorKey);
+        Assert.Empty(screen.Rows);
+        Assert.Equal(default, screen.Total);
     }
 
     [Theory]
     [InlineData(OpStatus.Ok)]
     [InlineData(OpStatus.Forbidden)]
-    public async Task AnswerForReplacedFilters_ChangesNothing_AndAsksForNothingMore(OpStatus late)
+    public async Task AnswerForReplacedFilters_ChangesNothing(OpStatus late)
     {
         Log log = new(AuditAction.MemberDisabled);
-        TaskCompletionSource<(OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)> slow = new();
+        TaskCompletionSource<AuditLogPage> slow = new();
         (AuditLogScreen screen, ISocketSession client, _) = Create(log.Answer);
-        _ = client.Compliance.ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.Action == AuditAction.PasswordSignInFailed), Arg.Any<CancellationToken>())
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.Actions.Count > 0), Arg.Any<CancellationToken>())
             .Returns(slow.Task);
 
         Task old = screen.ShowAsync("audit?question=signins");
         Assert.True(screen.IsLoading);
         await screen.ShowAsync("audit");
-        slow.SetResult((late, [], false));
+        slow.SetResult(Refused(late));
         await old.ConfigureAwait(true);
 
         Assert.Null(screen.ErrorKey);
         _ = Assert.Single(screen.Rows);
         Assert.False(screen.IsLoading);
-        _ = await client.Compliance.DidNotReceive().ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.Action == AuditAction.SignInLockedOut), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -259,19 +290,19 @@ public sealed class AuditFeedTests
     }
 
     [Fact]
-    public async Task Reload_AsksOnlyForTheFirstPageOfTheShownFilters_AndTheDirectoryOnce()
+    public async Task Reload_AsksOnlyForTheShownPlace_AndTheDirectoryOnce()
     {
         Log log = new([.. Enumerable.Repeat(AuditAction.MemberDisabled, 120)]);
         (AuditLogScreen screen, ISocketSession client, List<AuditLogFilter> asked) = Create(log.Answer);
         await screen.ShowAsync("audit?action=13");
-        await screen.LoadMoreAsync();
+        await screen.ShowAsync(screen.Older.ToAddress(screen.Today));
         asked.Clear();
 
         await screen.ReloadAsync();
 
         AuditLogFilter only = Assert.Single(asked);
-        Assert.Equal(AuditAction.MemberDisabled, only.Action);
-        Assert.Equal(Guid.Empty, only.BeforeId);
+        Assert.Equal([AuditAction.MemberDisabled], only.Actions);
+        Assert.Equal(log.All[49].Id, only.BeforeId);
         Assert.Equal(50, screen.Rows.Count);
         _ = await client.Members.Received(1).ListMembersForAdminAsync(Arg.Any<CancellationToken>());
         Assert.Equal(0, FakeMemberDirectory.Searches(client.Members));

@@ -236,7 +236,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             context.MemberId,
             AuditAction.CustomRoleUpserted,
             now,
-            detailJson: AuditDetail.RoleUpserted(slug, command.Priority, validatedPermissions, normalizedInherits),
+            detailJson: RoleAuditDetail.RoleUpserted(slug, command.Priority, validatedPermissions, normalizedInherits),
             targetKind: AuditTargetKind.Role,
             targetId: candidate.Id.Value);
 
@@ -333,7 +333,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             context.MemberId,
             AuditAction.CustomRoleDeleted,
             now,
-            detailJson: AuditDetail.RoleDeleted(target.Slug),
+            detailJson: RoleAuditDetail.RoleDeleted(target.Slug),
             targetKind: AuditTargetKind.Role,
             targetId: target.Id.Value);
 
@@ -443,7 +443,7 @@ public sealed class OrganizationRbacService : IOrganizationRbacService
             AuditAction.MemberRolesUpdated,
             now,
             targetMemberId: targetMemberId,
-            detailJson: AuditDetail.MemberRoles(roleSlugs));
+            detailJson: RoleAuditDetail.MemberRoles(roleSlugs));
 
         bool keepsPermanentOwnerRole = RoleAuthorizationPolicy.KeepsPermanentOwnerRole(resolution.AssignedRoles);
 

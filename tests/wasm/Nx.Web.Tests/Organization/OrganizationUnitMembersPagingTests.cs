@@ -17,6 +17,7 @@ using Nx.Socket.Connection.Abstractions;
 using Nx.Socket.Identity.Members;
 using Nx.Socket.Identity.Sessions;
 using Nx.Web.Pages.Organization;
+using Nx.Web.Tests.Access;
 using Nx.Web.ViewModels.Session;
 using Xunit;
 
@@ -36,7 +37,7 @@ public sealed class OrganizationUnitMembersPagingTests : IAsyncLifetime, IDispos
     private Guid[] _ids = [];
     private Nx.Socket.Identity.Abstractions.IOrganizationUnitSocketClient _units = default!;
     private DomRenderer? _page;
-    private HistoryNavigation _navigation = default!;
+    private LockedHistoryNavigation _navigation = default!;
 
     public Task InitializeAsync() => Task.CompletedTask;
 
@@ -228,6 +229,21 @@ public sealed class OrganizationUnitMembersPagingTests : IAsyncLifetime, IDispos
         _ = await this._units.DidNotReceiveWithAnyArgs().ChangeOrganizationUnitMembersAsync(default, default!, default!, default).ConfigureAwait(true);
     }
 
+    [Fact]
+    public async Task LeavingWithPeopleTickedInThePicker_Asks()
+    {
+        await this.ShowAsync(assigned: 1, others: 3).ConfigureAwait(true);
+        DomRenderer page = this._page!;
+        await page.ClickAsync(await page.ByIdAsync("unit-members-add").ConfigureAwait(true)).ConfigureAwait(true);
+        DomNode tick = (await page.ByIdAsync("unit-members-candidates").ConfigureAwait(true)).All().First(static n => n.HasClass("act-pick"));
+        await page.RaiseAsync(tick, "onchange", new ChangeEventArgs { Value = true }).ConfigureAwait(true);
+
+        await this.GoAsync(page, "units").ConfigureAwait(true);
+
+        Assert.NotNull(await QuestionAsync(page).ConfigureAwait(true));
+        Assert.StartsWith(s_path, this._navigation.Relative, StringComparison.Ordinal);
+    }
+
     private static Task<DomNode?> QuestionAsync(DomRenderer page) => page.FindAsync(static n => n.Attribute("role") == "alertdialog");
 
     private Task GoAsync(DomRenderer page, string address) => page.Dispatcher.InvokeAsync(() => this._navigation.NavigateTo(address));
@@ -272,7 +288,7 @@ public sealed class OrganizationUnitMembersPagingTests : IAsyncLifetime, IDispos
 
         AdminSession admin = await PortalPageHarness.SignInAsync(this._factory, s_self, new FakeTimeProvider()).ConfigureAwait(true);
         this._created.Add(admin);
-        this._navigation = new HistoryNavigation(s_path + query);
+        this._navigation = new LockedHistoryNavigation(s_path + query);
         RecordingJs js = new();
         ServiceCollection services = PortalPageHarness.Services(admin, new FakeTimeProvider(), this._navigation, js);
         ServiceProvider provider = services.BuildServiceProvider();

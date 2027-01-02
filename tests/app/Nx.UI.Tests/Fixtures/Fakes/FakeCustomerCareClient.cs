@@ -128,6 +128,8 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
 
     public int TaskListeners => _task?.GetInvocationList().Length ?? 0;
 
+    public bool HearsPipelines => _pipelines is not null;
+
     public async Task<CustomerListPage> LoadCustomersAsync(CustomerListRequest request, CustomerListKey? after, CancellationToken ct = default)
     {
         this.Requests.Add((request, after));
@@ -357,7 +359,7 @@ internal sealed class FakeCustomerCareClient : ICustomerCareClient
     public IDisposable SubscribePipelinesChanged(Action onChanged)
     {
         _pipelines = onChanged;
-        return new Subscription(static () => { });
+        return new Subscription(() => _pipelines = null);
     }
 
     public IDisposable SubscribeTaskChanged(Action<Guid, CustomerTask?> onChanged)

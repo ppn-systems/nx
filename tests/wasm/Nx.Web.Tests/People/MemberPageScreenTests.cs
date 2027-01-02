@@ -52,7 +52,7 @@ public sealed class MemberPageScreenTests
         _ = client.DeviceSessions.ListMemberDeviceSessionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, sessions)));
         _ = client.DeviceSessions.RevokeDeviceSessionAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(OpStatus.Ok));
         IReadOnlyList<AuditEntrySnapshot> none = [];
-        _ = client.Compliance.ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult((OpStatus.Ok, none, false)));
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(new AuditLogPage(OpStatus.Ok, none, false, default)));
         return client;
     }
 
@@ -99,7 +99,7 @@ public sealed class MemberPageScreenTests
         Assert.Equal(MemberPageState.NotFound, page.State);
         Assert.False(page.ShowsDevices);
         _ = await client.DeviceSessions.DidNotReceive().ListMemberDeviceSessionsAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
-        _ = await client.Compliance.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await client.Compliance.DidNotReceive().ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public sealed class MemberPageScreenTests
         await page.LoadAsync().ConfigureAwait(true);
 
         Assert.False(page.Activity.CanView);
-        _ = await client.Compliance.DidNotReceive().ListAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
+        _ = await client.Compliance.DidNotReceive().ReadAuditLogAsync(Arg.Any<AuditLogFilter>(), Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
     [Fact]
@@ -233,10 +233,10 @@ public sealed class MemberPageScreenTests
         AuditEntrySnapshot shared = Entry(100);
         IReadOnlyList<AuditEntrySnapshot> byMember = [shared, .. Enumerable.Range(1, 9).Select(static i => Entry(i))];
         IReadOnlyList<AuditEntrySnapshot> aboutMember = [Entry(200), shared];
-        _ = client.Compliance.ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.ActorMemberId == s_other && f.TargetMemberId == Guid.Empty), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, byMember, true)));
-        _ = client.Compliance.ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.TargetMemberId == s_other && f.ActorMemberId == Guid.Empty), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, aboutMember, false)));
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.ActorMemberId == s_other && f.TargetMemberId == Guid.Empty), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AuditLogPage(OpStatus.Ok, byMember, true, default)));
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.TargetMemberId == s_other && f.ActorMemberId == Guid.Empty), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AuditLogPage(OpStatus.Ok, aboutMember, false, default)));
         MemberPageScreen page = Page(client, s_other);
 
         await page.LoadAsync().ConfigureAwait(true);
@@ -249,10 +249,10 @@ public sealed class MemberPageScreenTests
     {
         ISocketSession client = NewClient();
         IReadOnlyList<AuditEntrySnapshot> aboutMember = [Entry(1)];
-        _ = client.Compliance.ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.ActorMemberId == s_other), Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<(OpStatus, IReadOnlyList<AuditEntrySnapshot>, bool)>(new OperationCanceledException()));
-        _ = client.Compliance.ListAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.TargetMemberId == s_other), Arg.Any<CancellationToken>())
-            .Returns(Task.FromResult((OpStatus.Ok, aboutMember, false)));
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.ActorMemberId == s_other), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<AuditLogPage>(new OperationCanceledException()));
+        _ = client.Compliance.ReadAuditLogAsync(Arg.Is<AuditLogFilter>(f => f.TargetMemberId == s_other), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new AuditLogPage(OpStatus.Ok, aboutMember, false, default)));
         MemberPageScreen page = Page(client, s_other);
 
         await page.LoadAsync().ConfigureAwait(true);

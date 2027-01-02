@@ -12,6 +12,7 @@ using Nx.Contracts.Omnichannel.QuickReplies.C2S;
 using Nx.Contracts.Omnichannel.QuickReplies.S2C;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -56,7 +57,7 @@ public sealed class OmnichannelQuickReplyHandlers
                 reply.Status = state.Status;
                 if (state.Status == OpStatus.Ok)
                 {
-                    reply.QuickReplies = OmnichannelWireMapper.ToWire(state.QuickReplies);
+                    reply.QuickReplies = InboxCatalogWireMapper.ToWire(state.QuickReplies);
                 }
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
@@ -72,7 +73,7 @@ public sealed class OmnichannelQuickReplyHandlers
     public ValueTask HandleUpsertQuickReplyTemplateAsync(IPacketContext<UpsertQuickReplyTemplate> context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        UpsertQuickReplyTemplateCommand command = OmnichannelWireMapper.ToCommand(context.Packet.QuickReply);
+        UpsertQuickReplyTemplateCommand command = InboxCatalogWireMapper.ToCommand(context.Packet.QuickReply);
         return PacketReplies.ExecuteAuthenticatedReplyAsync(
             context,
             _registry,

@@ -1,4 +1,5 @@
 @using Nx.Web.Services
+@using Nx.Socket.Trust
 @using Nx.Web.ViewModels.Configuration
 @implements IDisposable
 @inject AdminSession Session
@@ -23,7 +24,7 @@
         <button id="server-submit" class="@("btn btn--primary btn--block" + (_busy ? " is-loading" : string.Empty))" type="submit" disabled="@_busy">@L["Server_Submit"]</button>
         @if (Session.CanCancelChooseServer)
         {
-            <button id="server-cancel" type="button" class="btn btn--secondary btn--block" disabled="@_busy" @onclick="Cancel">@L["Server_Cancel"]</button>
+            <button id="server-cancel" type="button" class="btn btn--link btn--block" disabled="@_busy" @onclick="Cancel">@L["Server_Cancel"]</button>
         }
         @if (Session.Selection.HasConfiguredServer && !Session.Selection.IsConfiguredServer)
         {
@@ -40,8 +41,19 @@
 
     protected override void OnInitialized()
     {
-        _input = Session.Selection.InputText.Length > 0 ? Session.Selection.InputText : Brand.DefaultServerHost;
+        _input = Session.Selection.InputText.Length > 0 ? PlainName(Session.Selection) : Brand.DefaultServerHost;
         Session.Changed += OnChanged;
+    }
+
+    // The server by its name alone, where the name means the same address as what was typed or configured.
+    private static string PlainName(ServerSelection selection)
+    {
+        string name = selection.DisplayHost.EndsWith(":443", StringComparison.Ordinal) ? selection.DisplayHost[..^4] : selection.DisplayHost;
+        return ServerEndpointNormalizer.TryNormalize(name, out NormalizedServerEndpoint plain)
+            && ServerEndpointNormalizer.TryNormalize(selection.InputText, out NormalizedServerEndpoint typed)
+            && plain.WebSocketUri == typed.WebSocketUri
+                ? name
+                : selection.InputText;
     }
 
     private async Task SubmitAsync()

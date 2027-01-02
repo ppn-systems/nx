@@ -62,4 +62,7 @@ internal static partial class RuntimeLog
 
     [LoggerMessage(EventId = 5617, Level = LogLevel.Warning, Message = "Provider call for outbound job {JobId} timed out; the outcome is unknown and the job is not retried.")]
     public static partial void OutboundSendTimedOut(this ILogger logger, Guid jobId);
+
+    [LoggerMessage(EventId = 5618, Level = LogLevel.Error, Message = "Notification listener ended before the stop ({ErrorType}); only the periodic sweep finds new work until the connector restarts.")]
+    public static partial void ListenerEnded(this ILogger logger, string errorType);
 }

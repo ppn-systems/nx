@@ -380,21 +380,12 @@ public sealed class PostgresInboxStore : IInboxStore
                 .MergeAsync(session, organizationId, survivorId, sourceRoots, now, ct)
                 .ConfigureAwait(false);
 
-            // Ids and counts only: never names, phones or provider ids.
-            string detail = string.Concat(
-                "{\"survivorId\":\"",
-                survivorId.ToString("D"),
-                "\",\"mergedIds\":[",
-                string.Join(',', sourceRoots.Select(static id => string.Concat("\"", id.ToString("D"), "\""))),
-                "],\"conversationCount\":",
-                movedConversations.Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                "}");
             AuditLogEntry entry = AuditLogEntry.Create(
                 organizationId,
                 actorMemberId,
                 AuditAction.ContactsMerged,
                 now,
-                detailJson: detail,
+                detailJson: StoreAuditDetail.ContactsMerged(survivorId, sourceRoots, movedConversations.Count),
                 targetKind: AuditTargetKind.None,
                 targetId: survivorId);
             await AuditLogWriter.InsertAuditLogAsync(session, organizationId, entry, ct).ConfigureAwait(false);

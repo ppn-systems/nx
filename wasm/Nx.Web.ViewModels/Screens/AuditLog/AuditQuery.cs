@@ -26,7 +26,8 @@ public enum AuditRange
 
 /// <summary>
 /// The filters of the audit page, and their form in the page address. The address holds dates, numbers, fixed words and
-/// ids only: never a name or an e-mail address.
+/// ids only: never a name or an e-mail address. <c>before</c> and <c>after</c> are the place in the list: the id of the
+/// entry the shown ones are older than, or directly newer than; never both.
 /// </summary>
 public sealed record AuditQuery(
     DateOnly From,
@@ -34,7 +35,9 @@ public sealed record AuditQuery(
     AuditQuestion Question = AuditQuestion.None,
     AuditAction Action = AuditAction.None,
     Guid ActorMemberId = default,
-    Guid TargetMemberId = default)
+    Guid TargetMemberId = default,
+    Guid BeforeId = default,
+    Guid AfterId = default)
 {
     private const string Page = "audit";
     private const string DateFormat = "yyyy-MM-dd";
@@ -47,6 +50,9 @@ public sealed record AuditQuery(
 
     /// <summary>The default view: the last seven days, no other filter.</summary>
     public static AuditQuery Default(DateOnly today) => new AuditQuery(today, today).WithRange(AuditRange.Week, today);
+
+    /// <summary>These filters from the newest entry: the same question without its place in the list.</summary>
+    public AuditQuery Filters => this with { BeforeId = default, AfterId = default };
 
     /// <summary>What was done to one member over the last thirty days: where a member's page links to.</summary>
     public static AuditQuery About(Guid memberId, DateOnly today)
@@ -67,6 +73,7 @@ public sealed record AuditQuery(
             AuditAction.ChannelAccountDisconnected,
             AuditAction.ChannelAccountRelogin,
             AuditAction.ChannelAccountTokenUpdated,
+            AuditAction.ChannelAccountWarningAccepted,
         ],
         AuditQuestion.None => [],
         _ => [],
@@ -128,6 +135,16 @@ public sealed record AuditQuery(
             address += "&target=" + this.TargetMemberId.ToString("D");
         }
 
+        if (this.BeforeId != Guid.Empty)
+        {
+            address += "&before=" + this.BeforeId.ToString("D");
+        }
+
+        if (this.AfterId != Guid.Empty)
+        {
+            address += "&after=" + this.AfterId.ToString("D");
+        }
+
         return address;
     }
 
@@ -154,7 +171,7 @@ public sealed record AuditQuery(
             int equals = pair.IndexOf('=', StringComparison.Ordinal);
             string key = equals < 0 ? pair : pair[..equals];
             string value = equals < 0 ? string.Empty : pair[(equals + 1)..];
-            if (key is not ("from" or "to" or "question" or "action" or "actor" or "target"))
+            if (key is not ("from" or "to" or "question" or "action" or "actor" or "target" or "before" or "after"))
             {
                 continue;
             }
@@ -185,12 +202,19 @@ public sealed record AuditQuery(
                 case "target" when Guid.TryParseExact(value, "D", out Guid target) && target != Guid.Empty:
                     query = query with { TargetMemberId = target };
                     break;
+                case "before" when Guid.TryParseExact(value, "D", out Guid before) && before != Guid.Empty:
+                    query = query with { BeforeId = before };
+                    break;
+                case "after" when Guid.TryParseExact(value, "D", out Guid after) && after != Guid.Empty:
+                    query = query with { AfterId = after };
+                    break;
                 default:
                     return fallback;
             }
         }
 
-        if ((from is null) != (to is null) || (query.Question != AuditQuestion.None && query.Action != AuditAction.None))
+        if ((from is null) != (to is null) || (query.Question != AuditQuestion.None && query.Action != AuditAction.None)
+            || (query.BeforeId != Guid.Empty && query.AfterId != Guid.Empty))
         {
             return fallback;
         }

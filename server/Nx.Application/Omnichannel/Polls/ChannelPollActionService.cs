@@ -13,7 +13,6 @@ using Nx.Abstractions.Persistence.Identity;
 using Nx.Abstractions.Persistence.Omnichannel;
 using Nx.Abstractions.Persistence.Omnichannel.Accounts;
 using Nx.Abstractions.Persistence.Omnichannel.Messaging;
-using Nx.Application.Identity;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Omnichannel.Accounts;
@@ -412,7 +411,7 @@ public sealed class ChannelPollActionService : IChannelPollActionService
             context.MemberId,
             action,
             now,
-            detailJson: AuditDetail.ChannelPollAction((byte)kind, caller.Conversation.Id, requestId, messageId, refusal),
+            detailJson: ChannelAuditDetail.ChannelPollAction((byte)kind, caller.Conversation.Id, requestId, messageId, refusal),
             targetKind: AuditTargetKind.ChannelAccount,
             targetId: caller.Account.Id);
 

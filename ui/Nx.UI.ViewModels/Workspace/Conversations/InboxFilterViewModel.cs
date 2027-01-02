@@ -18,11 +18,10 @@ using Nx.UI.Core.Rooms;
 using Nx.UI.Core.Text;
 using Nx.UI.Core.Workspace;
 using Nx.UI.Core.Workspace.Abstractions;
-using Nx.UI.ViewModels.Collections;
 using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Conversations.Labels;
-using Nx.UI.ViewModels.Workspace.Conversations.NewChat;
+using Nx.UI.ViewModels.Workspace.Filters;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.State;
 
@@ -38,7 +37,6 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     private static readonly TimeSpan s_rereadGap = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan s_totalsGap = TimeSpan.FromSeconds(10);
 
-    private readonly IWorkspaceSession _session;
     private readonly IOmnichannelActions _omnichannel;
     private readonly IInboxClient? _client;
     private readonly IUIDispatcher _dispatcher;
@@ -75,10 +73,6 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     private readonly DelayedCall _totalsCall;
 
     private InboxPhoneFilter _phone;
-    private Charge _charge;
-    private Guid _colleagueId;
-    private string _colleagueName = string.Empty;
-    private Dates _dates;
 
     internal InboxFilterViewModel(
         IWorkspaceSession session,
@@ -93,7 +87,6 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         Action rowsChanged,
         IOmnichannelActions omnichannel)
     {
-        _session = session;
         _omnichannel = omnichannel;
         _client = session.InboxClient;
         _dispatcher = dispatcher;
@@ -113,22 +106,27 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
             new(() => this.ChoosePhone(InboxPhoneFilter.WithPhone)),
             new(() => this.ChoosePhone(InboxPhoneFilter.WithoutPhone)),
         ];
-        this.ChargeChoices =
-        [
-            new(() => this.ChooseCharge(Charge.Anyone)),
-            new(() => this.ChooseCharge(Charge.Me)),
-            new(() => this.ChooseCharge(Charge.Nobody)),
-        ];
-        this.ColleagueChoice = new(() => _ = this.OpenColleaguesAsync());
-        this.DateChoices =
-        [
-            new(() => this.ChooseDates(Dates.Any)),
-            new(() => this.ChooseDates(Dates.Today)),
-            new(() => this.ChooseDates(Dates.Week)),
-            new(() => this.ChooseDates(Dates.Month)),
-            new(() => this.ChooseDates(Dates.Range)),
-        ];
-        this.Search = new MemberSearch(session, localization, time, this.ShowColleagues);
+        this.Assignee = new AssigneeFilterViewModel(
+            session,
+            localization,
+            time,
+            new AssigneeFilterKeys(
+                "InboxChargeTitle",
+                "InboxChargeAnyone",
+                "InboxChargeMe",
+                "InboxChargeNobody",
+                "InboxChargeColleague",
+                "SearchPlaceholder",
+                "InboxChargeTitle"),
+            () => this.Permissions.CanAssign,
+            this.OnFilterChosen);
+        this.Dates = new DateRangeFilter(
+            localization,
+            time,
+            ["InboxDatesAny", "InboxDatesToday", "InboxDatesWeek", "InboxDatesMonth", "InboxDatesRange"],
+            static select => new FilterChoiceViewModel(select),
+            this.OnFilterChosen);
+        this.Dates.DaysPicked += this.OnDaysPicked;
         _client?.RowChanged += this.OnRowChanged;
 
         _tags.MaxCheckedFilters = ComposerLimits.MaxInboxTags;
@@ -146,38 +144,13 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     internal event Action? Closed;
 
     /// <summary>Either, has a phone number, has none.</summary>
-    public IReadOnlyList<InboxChoiceViewModel> PhoneChoices { get; }
+    public IReadOnlyList<FilterChoiceViewModel> PhoneChoices { get; }
 
-    /// <summary>Anyone, me, nobody.</summary>
-    public IReadOnlyList<InboxChoiceViewModel> ChargeChoices { get; }
+    /// <summary>Who is in charge.</summary>
+    public AssigneeFilterViewModel Assignee { get; }
 
-    /// <summary>A colleague; its text is the chosen one's name.</summary>
-    public InboxChoiceViewModel ColleagueChoice { get; }
-
-    /// <summary>Any time, today, 7 days, 30 days, from a day to a day.</summary>
-    public IReadOnlyList<InboxChoiceViewModel> DateChoices { get; }
-
-    /// <summary>The colleague search.</summary>
-    public MemberSearch Search { get; }
-
-    /// <summary>The colleagues to choose from.</summary>
-    public ObservableRangeList<InboxChoiceViewModel> Colleagues { get; } = [];
-
-    /// <summary>True while the colleague picker is open.</summary>
-    [ObservableProperty]
-    public partial bool IsPickingColleague { get; private set; }
-
-    /// <summary>Text of the colleague search.</summary>
-    [ObservableProperty]
-    public partial string ColleagueQuery { get; set; } = string.Empty;
-
-    /// <summary>First day of the chosen range.</summary>
-    [ObservableProperty]
-    public partial DateTime? FromDate { get; set; }
-
-    /// <summary>Last day of the chosen range.</summary>
-    [ObservableProperty]
-    public partial DateTime? ToDate { get; set; }
+    /// <summary>The time of the last activity.</summary>
+    public DateRangeFilter Dates { get; }
 
     /// <summary>The word said when one tag too many was tapped.</summary>
     [ObservableProperty]
@@ -187,22 +160,16 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     /// <summary>True when <see cref="TagNotice"/> is shown.</summary>
     public bool HasTagNotice => this.TagNotice.Length > 0;
 
-    /// <summary>True when the two days of a range are asked for.</summary>
-    public bool IsRange => _dates == Dates.Range;
-
     /// <summary>True where the server can filter, so the filter button stands in the line.</summary>
     public bool IsOffered
         => _client is not null && _navigation.IsOmnichannelSection && this.Permissions.CanRead;
 
-    /// <summary>True when the member may filter by a colleague.</summary>
-    public bool CanChooseColleague => this.Permissions.CanAssign;
-
     /// <summary>How many choices of the panel are set.</summary>
     public int ChoiceCount
         => (_phone == InboxPhoneFilter.Any ? 0 : 1)
-            + (_charge == Charge.Anyone ? 0 : 1)
+            + (this.Assignee.IsSet ? 1 : 0)
             + _tags.CheckedFilterLabelIds.Count
-            + (this.HasDates ? 1 : 0);
+            + (this.Dates.IsSet ? 1 : 0);
 
     /// <summary>True when a choice of the panel is set.</summary>
     public bool HasChoices => this.ChoiceCount > 0;
@@ -227,8 +194,6 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     internal bool HasFailed { get; private set; }
 
     private OmnichannelPermissionSet Permissions => _omnichannel.Permissions;
-
-    private bool HasDates => _dates != Dates.Any && (_dates != Dates.Range || this.FromDate is not null || this.ToDate is not null);
 
     // What the device can tell about a conversation itself; the rest is the server's to say.
     private bool IsDecidable => _phone == InboxPhoneFilter.Any && _tab() != ConversationFilterKind.NotAnswered;
@@ -368,21 +333,15 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         }
         else
         {
-            if (!this.CanChooseColleague && (_charge == Charge.Colleague || this.IsPickingColleague))
+            if (this.Assignee.ApplyRights())
             {
-                this.StopPicking();
-                if (_charge == Charge.Colleague)
-                {
-                    _charge = Charge.Anyone;
-                    this.OnChoiceChanged();
-                }
+                this.OnChoiceChanged();
             }
 
             this.AskTotals();
         }
 
         this.OnPropertyChanged(nameof(this.IsOffered));
-        this.OnPropertyChanged(nameof(this.CanChooseColleague));
     }
 
     /// <summary>Takes every filter and every row away.</summary>
@@ -401,7 +360,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     /// <summary>The panel closed: a picker left open in it closes with it.</summary>
     public void ClosePanel()
     {
-        this.StopPicking();
+        this.Assignee.StopPicking();
         this.TagNotice = string.Empty;
     }
 
@@ -409,7 +368,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void Clear()
     {
-        if (!this.HasChoices && _dates == Dates.Any)
+        if (!this.HasChoices && !this.Dates.IsChosen)
         {
             return;
         }
@@ -439,7 +398,7 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         _totalsGeneration++;
         _rereadCall.Dispose();
         _totalsCall.Dispose();
-        this.Search.Close();
+        this.Assignee.StopPicking();
         _client?.RowChanged -= this.OnRowChanged;
 
         _tags.FilterRefused -= this.OnTagRefused;
@@ -458,44 +417,19 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
 
     private InboxFilter Build()
     {
-        (long from, long to) = this.Bounds();
+        (long from, long to) = this.Dates.Bounds();
         ConversationFilterKind tab = _tab();
         return new InboxFilter
         {
             NotAnswered = tab == ConversationFilterKind.NotAnswered,
             Unread = tab == ConversationFilterKind.Unread,
             Phone = _phone,
-            AssigneeMemberId = _charge switch
-            {
-                Charge.Me => _session.Account.MemberId,
-                Charge.Colleague => _colleagueId,
-                Charge.Anyone or Charge.Nobody => Guid.Empty,
-                _ => Guid.Empty,
-            },
-            Unassigned = _charge == Charge.Nobody,
+            AssigneeMemberId = this.Assignee.AssigneeMemberId,
+            Unassigned = this.Assignee.Unassigned,
             TagIds = [.. _tags.CheckedFilterLabelIds],
             FromUnixMs = from,
             ToUnixMs = to,
         };
-    }
-
-    // Whole days of the device's calendar: from the midnight that begins the first to the one after the last.
-    private (long From, long To) Bounds()
-    {
-        TimeZoneInfo zone = _time.LocalTimeZone;
-        DateTime today = LocalDays.Of(_time.GetUtcNow(), zone);
-        (DateTime? first, DateTime? last) = _dates switch
-        {
-            Dates.Any => (null, null),
-            Dates.Today => (today, today),
-            Dates.Week => (today.AddDays(-6), today),
-            Dates.Month => (today.AddDays(-29), today),
-            Dates.Range => this.FromDate > this.ToDate ? (this.ToDate, this.FromDate) : (this.FromDate, this.ToDate),
-            _ => (null, null),
-        };
-        return (
-            first is { } from ? LocalDays.Start(from, zone).ToUnixTimeMilliseconds() : 0,
-            last is { } to ? LocalDays.Start(to.Date.AddDays(1), zone).ToUnixTimeMilliseconds() : 0);
     }
 
     private void ChoosePhone(InboxPhoneFilter phone)
@@ -507,107 +441,36 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void ChooseCharge(Charge charge)
+    private void OnFilterChosen(bool differs)
     {
-        this.StopPicking();
-        if (_charge != charge)
-        {
-            _charge = charge;
-            this.OnChoiceChanged();
-        }
-    }
-
-    private void ChooseColleague(Guid memberId, string name)
-    {
-        this.StopPicking();
-        if (this.CanChooseColleague && (_charge != Charge.Colleague || _colleagueId != memberId))
-        {
-            _charge = Charge.Colleague;
-            _colleagueId = memberId;
-            _colleagueName = name;
-            this.OnChoiceChanged();
-        }
-    }
-
-    private void ChooseDates(Dates dates)
-    {
-        if (_dates != dates)
-        {
-            _dates = dates;
-            this.OnPropertyChanged(nameof(this.IsRange));
-            this.OnChoiceChanged();
-        }
-    }
-
-    partial void OnFromDateChanged(DateTime? value) => this.OnDayChanged();
-
-    partial void OnToDateChanged(DateTime? value) => this.OnDayChanged();
-
-    private void OnDayChanged()
-    {
-        if (!_resetting && _dates == Dates.Range)
+        if (differs)
         {
             this.OnChoiceChanged();
         }
     }
 
-    partial void OnColleagueQueryChanged(string value) => this.Search.SetQuery(value);
-
-    private Task OpenColleaguesAsync()
+    // A range picked backwards means the same days: they are taken in their order.
+    private void OnDaysPicked()
     {
-        if (!this.CanChooseColleague)
+        (DateTime? first, DateTime? last) = this.Dates.IsBackwards
+            ? (this.Dates.ToDate, this.Dates.FromDate)
+            : (this.Dates.FromDate, this.Dates.ToDate);
+        if (this.Dates.Take(first, last) && !_resetting)
         {
-            return Task.CompletedTask;
+            this.OnChoiceChanged();
         }
-
-        this.ColleagueQuery = string.Empty;
-        this.IsPickingColleague = true;
-        return this.Search.OpenAsync();
-    }
-
-    private void StopPicking()
-    {
-        this.IsPickingColleague = false;
-        this.Search.Close();
-    }
-
-    private void ShowColleagues()
-    {
-        List<InboxChoiceViewModel> choices = [];
-        foreach (ConversationMemberItem member in this.Search.Results)
-        {
-            if (member.MemberId == _session.Account.MemberId)
-            {
-                continue;
-            }
-
-            (Guid id, string name) = (member.MemberId, member.DisplayName);
-            choices.Add(new InboxChoiceViewModel(() => this.ChooseColleague(id, name))
-            {
-                Text = name,
-                IsSelected = _charge == Charge.Colleague && _colleagueId == id,
-            });
-        }
-
-        this.Colleagues.ReplaceAll(choices);
     }
 
     private void ResetChoices()
     {
         _resetting = true;
         _phone = InboxPhoneFilter.Any;
-        _charge = Charge.Anyone;
-        _colleagueId = Guid.Empty;
-        _colleagueName = string.Empty;
-        _dates = Dates.Any;
-        this.FromDate = null;
-        this.ToDate = null;
-        this.StopPicking();
+        this.Assignee.Reset();
+        this.Dates.Reset();
         this.TagNotice = string.Empty;
         _tags.ClearFiltersCommand.Execute(null);
         _tagIds = [];
         _resetting = false;
-        this.OnPropertyChanged(nameof(this.IsRange));
         this.ShowChoices();
     }
 
@@ -620,22 +483,18 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     private void ShowChoices()
     {
         Show(this.PhoneChoices, (int)_phone, "InboxPhoneAny", "InboxPhoneWith", "InboxPhoneWithout");
-        Show(this.ChargeChoices, (int)_charge, "InboxChargeAnyone", "InboxChargeMe", "InboxChargeNobody");
-        Show(this.DateChoices, (int)_dates, "InboxDatesAny", "InboxDatesToday", "InboxDatesWeek", "InboxDatesMonth", "InboxDatesRange");
-        if (_totals is { } totals)
-        {
-            this.ChargeChoices[(int)Charge.Nobody].Text =
-                _loc.Format("InboxChargeNobodyCount", BadgeTextFormatter.FormatUnread(totals.Unassigned) is { Length: > 0 } some ? some : "0");
-        }
+        this.Assignee.NobodyText = _totals is { } totals
+            ? _loc.Format("InboxChargeNobodyCount", BadgeTextFormatter.FormatUnread(totals.Unassigned) is { Length: > 0 } some ? some : "0")
+            : null;
+        this.Assignee.Show();
+        this.Dates.Show();
 
-        this.ColleagueChoice.Text = _charge == Charge.Colleague ? _colleagueName : _loc.Get("InboxChargeColleague");
-        this.ColleagueChoice.IsSelected = _charge == Charge.Colleague;
         this.OnPropertyChanged(nameof(this.ChoiceCount));
         this.OnPropertyChanged(nameof(this.ChoiceCountText));
         this.OnPropertyChanged(nameof(this.HasChoices));
         this.OnPropertyChanged(nameof(this.ButtonName));
 
-        void Show(IReadOnlyList<InboxChoiceViewModel> choices, int selected, params string[] keys)
+        void Show(IReadOnlyList<FilterChoiceViewModel> choices, int selected, params string[] keys)
         {
             for (int i = 0; i < choices.Count; i++)
             {
@@ -938,23 +797,6 @@ public sealed partial class InboxFilterViewModel : ObservableObject, IDisposable
     }
 
     private void OnLocaleChanged() => this.ShowChoices();
-
-    private enum Charge
-    {
-        Anyone,
-        Me,
-        Nobody,
-        Colleague,
-    }
-
-    private enum Dates
-    {
-        Any,
-        Today,
-        Week,
-        Month,
-        Range,
-    }
 
     // The cache instance of when the row was set tells a later change on this device apart.
     private sealed record Entry(ConversationRoomItem Room, ConversationRoomItem? Cached, bool IsPushed);

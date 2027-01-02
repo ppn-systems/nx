@@ -8,17 +8,22 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Identity.People;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Application.Identity.Members;
+using Nx.Application.Identity.People;
 using Nx.Application.Identity.StaffRecords;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.People;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
+using Nx.Domain.Identity.People;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
 using Nx.Infrastructure.Migrations;
@@ -108,7 +113,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         static OpStatus Expected(bool allowed) => allowed ? OpStatus.Ok : OpStatus.Forbidden;
 
         // A system role reads the accounts; a role of staff nodes alone holds neither that right nor, without "read", this one.
-        PeopleOutcome people = await service.ListPeopleAsync(caller, Query()).ConfigureAwait(true);
+        PeopleOutcome people = await this.People().ListPeopleAsync(caller, Query()).ConfigureAwait(true);
         Assert.Equal(Expected(read || !who.StartsWith("hr:", StringComparison.Ordinal)), people.Status);
         if (!read && people.Status == OpStatus.Ok)
         {
@@ -134,7 +139,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Guid record = await this.FillAsync(a, service).ConfigureAwait(true);
         RequestContext other = Caller(b, "owner");
 
-        Assert.DoesNotContain((await service.ListPeopleAsync(other, Query()).ConfigureAwait(true)).Rows, r => r.RecordId == record);
+        Assert.DoesNotContain((await this.People().ListPeopleAsync(other, Query()).ConfigureAwait(true)).Rows, r => r.RecordId == record);
         Assert.Equal(OpStatus.NotFound, (await service.GetAsync(other, record).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, await service.WriteAsync(other, record, 1, Leaving(0)).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, (await service.RevealAsync(other, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
@@ -150,8 +155,8 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         // Asking by account names the record of the caller's organization and nobody of another one.
         await this.ExecAsync($"UPDATE staff_record SET member_id = '{a.Member}' WHERE organization_id = '{a.Id.Value}' AND id = '{record}'").ConfigureAwait(true);
         PeopleQuery byAccount = Query() with { AccountMemberId = a.Member };
-        Assert.Equal(record, Assert.Single((await service.ListPeopleAsync(Caller(a, "owner"), byAccount).ConfigureAwait(true)).Rows).RecordId);
-        PeopleOutcome foreign = await service.ListPeopleAsync(other, byAccount).ConfigureAwait(true);
+        Assert.Equal(record, Assert.Single((await this.People().ListPeopleAsync(Caller(a, "owner"), byAccount).ConfigureAwait(true)).Rows).RecordId);
+        PeopleOutcome foreign = await this.People().ListPeopleAsync(other, byAccount).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, foreign.Status);
         Assert.Empty(foreign.Rows);
     }
@@ -166,13 +171,13 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Guid empty = await this.CreateAsync(organization, first).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, (await first.RevealAsync(owner, empty, StaffProtectedField.TaxCode).ConfigureAwait(true)).Status);
 
-        foreach ((StaffRecordService service, StaffProtectionState state) in new[]
+        foreach ((StaffRecordService service, PeopleService people, StaffProtectionState state) in new[]
         {
-            (this.Service(key: null), StaffProtectionState.NoKey),
-            (this.Service(key: 2), StaffProtectionState.WrongKey),
+            (this.Service(key: null), this.People(key: null), StaffProtectionState.NoKey),
+            (this.Service(key: 2), this.People(key: 2), StaffProtectionState.WrongKey),
         })
         {
-            Assert.Equal(state, (await service.ListPeopleAsync(owner, Query()).ConfigureAwait(true)).Protection);
+            Assert.Equal(state, (await people.ListPeopleAsync(owner, Query()).ConfigureAwait(true)).Protection);
             Assert.Equal(state, (await service.GetAsync(owner, record).ConfigureAwait(true)).Protection);
             Assert.Equal(OpStatus.Unavailable, (await service.RevealAsync(owner, record, StaffProtectedField.IdNumber).ConfigureAwait(true)).Status);
             long version = await this.VersionAsync(empty).ConfigureAwait(true);
@@ -348,7 +353,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         RequestContext owner = Caller(organization, "owner");
         StaffRecordService service = this.Service();
         Guid complete = await this.FillAsync(organization, service).ConfigureAwait(true);
-        Assert.Equal(StaffMissingFields.None, (await this.RowAsync(service, owner, complete).ConfigureAwait(true)).Missing);
+        Assert.Equal(StaffMissingFields.None, (await this.RowAsync(owner, complete).ConfigureAwait(true)).Missing);
 
         (StaffMissingFields Field, string Sql)[] cases =
         [
@@ -369,7 +374,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
             Guid record = await this.FillAsync(organization, service).ConfigureAwait(true);
             string key = sql.Contains("staff_record", StringComparison.Ordinal) ? "id" : "record_id";
             await this.ExecAsync($"{sql} WHERE {key} = '{record}'").ConfigureAwait(true);
-            Assert.Equal(field, (await this.RowAsync(service, owner, record).ConfigureAwait(true)).Missing);
+            Assert.Equal(field, (await this.RowAsync(owner, record).ConfigureAwait(true)).Missing);
             Assert.Equal(field, (await service.GetAsync(owner, record).ConfigureAwait(true)).Aggregate!.Missing);
         }
 
@@ -380,24 +385,24 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         Guid tied = await this.CreateAsync(organization, service).ConfigureAwait(true);
         await this.WriteAsync(owner, service, tied, Contract(Guid.CreateVersion7(), 20260101, expiry: Day(10))).ConfigureAwait(true);
         await this.WriteAsync(owner, service, tied, Contract(Guid.CreateVersion7(), 20260101, expiry: 0)).ConfigureAwait(true);
-        Assert.Null((await this.RowAsync(service, owner, tied).ConfigureAwait(true)).ContractExpiry);
+        Assert.Null((await this.RowAsync(owner, tied).ConfigureAwait(true)).ContractExpiry);
 
         const string left = "leaving_date <= current_date";
         const string latest = "(SELECT c.expiry FROM staff_contract c WHERE c.record_id = r.id AND c.contract_id IS NULL ORDER BY c.signing_date DESC, c.expiry DESC NULLS FIRST LIMIT 1)";
-        await this.AssertPagesAsync(service, owner, Query(), "true").ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query() with { Employment = StaffEmploymentFilter.Left }, left).ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query() with { Employment = StaffEmploymentFilter.Working }, "leaving_date IS NULL OR leaving_date > current_date").ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query() with { ContractExpiringDays = 30 }, $"{latest} <= current_date + 30 AND (leaving_date IS NULL OR leaving_date > current_date)").ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query() with { RetentionOverOnly = true }, "leaving_date + interval '12 months' < current_date").ConfigureAwait(true);
-        await this.AssertPagesAsync(service, owner, Query() with { MissingOnly = true }, $"id <> '{complete}'").ConfigureAwait(true);
+        await this.AssertPagesAsync(owner, Query(), "true").ConfigureAwait(true);
+        await this.AssertPagesAsync(owner, Query() with { Employment = StaffEmploymentFilter.Left }, left).ConfigureAwait(true);
+        await this.AssertPagesAsync(owner, Query() with { Employment = StaffEmploymentFilter.Working }, "leaving_date IS NULL OR leaving_date > current_date").ConfigureAwait(true);
+        await this.AssertPagesAsync(owner, Query() with { ContractExpiringDays = 30 }, $"{latest} <= current_date + 30 AND (leaving_date IS NULL OR leaving_date > current_date)").ConfigureAwait(true);
+        await this.AssertPagesAsync(owner, Query() with { RetentionOverOnly = true }, "leaving_date + interval '12 months' < current_date").ConfigureAwait(true);
+        await this.AssertPagesAsync(owner, Query() with { MissingOnly = true }, $"id <> '{complete}'").ConfigureAwait(true);
 
         // Unaccented search over name, code, position and department; LIKE characters are text.
         foreach (string search in new[] { "nguyen thi dang", "ĐẶNG", "ke toan", "phong a" })
         {
-            Assert.Contains((await service.ListPeopleAsync(owner, Query(search)).ConfigureAwait(true)).Rows, r => r.RecordId == complete);
+            Assert.Contains((await this.People().ListPeopleAsync(owner, Query(search)).ConfigureAwait(true)).Rows, r => r.RecordId == complete);
         }
 
-        Assert.Empty((await service.ListPeopleAsync(owner, Query("%")).ConfigureAwait(true)).Rows);
+        Assert.Empty((await this.People().ListPeopleAsync(owner, Query("%")).ConfigureAwait(true)).Rows);
     }
 
     private static int Day(int fromToday)
@@ -465,6 +470,12 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
     private readonly List<ChaChaStaffValueProtector> _protectors = [];
 
     private StaffRecordService Service(int? key = 1)
+        => new(new PostgresStaffRecordStore(_runtime), this.Protector(key), new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), TimeProvider.System), TimeProvider.System, _log);
+
+    private PeopleService People(int? key = 1)
+        => new(new PostgresPeopleStore(_runtime), this.Protector(key), TimeProvider.System, NullLogger<PeopleService>.Instance);
+
+    private ChaChaStaffValueProtector? Protector(int? key)
     {
         ChaChaStaffValueProtector? protector = null;
         if (key is { } seed)
@@ -475,7 +486,7 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
             _protectors.Add(protector!);
         }
 
-        return new StaffRecordService(new PostgresStaffRecordStore(_runtime), protector, new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), TimeProvider.System), TimeProvider.System, _log);
+        return protector;
     }
 
     private async Task<Guid> CreateAsync(Organization organization, StaffRecordService service)
@@ -509,16 +520,16 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
     private Task<long> AuditCountAsync(AuditAction action)
         => this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)action}");
 
-    private async Task<PeopleRow> RowAsync(StaffRecordService service, RequestContext context, Guid record)
-        => (await this.AllAsync(service, context, Query()).ConfigureAwait(false)).Single(r => r.RecordId == record);
+    private async Task<PeopleRow> RowAsync(RequestContext context, Guid record)
+        => (await this.AllAsync(context, Query()).ConfigureAwait(false)).Single(r => r.RecordId == record);
 
     // Every record of every page; the accounts without one are listed too and are not records.
-    private async Task<List<PeopleRow>> AllAsync(StaffRecordService service, RequestContext context, PeopleQuery query)
+    private async Task<List<PeopleRow>> AllAsync(RequestContext context, PeopleQuery query)
     {
         List<PeopleRow> rows = [];
         while (true)
         {
-            PeopleOutcome page = await service.ListPeopleAsync(context, query).ConfigureAwait(false);
+            PeopleOutcome page = await this.People().ListPeopleAsync(context, query).ConfigureAwait(false);
             Assert.Equal(OpStatus.Ok, page.Status);
             rows.AddRange(page.Rows);
             if (!page.HasMore)
@@ -536,9 +547,9 @@ public sealed class StaffRecordServiceIntegrationTests : IAsyncLifetime
         }
     }
 
-    private async Task AssertPagesAsync(StaffRecordService service, RequestContext context, PeopleQuery query, string where)
+    private async Task AssertPagesAsync(RequestContext context, PeopleQuery query, string where)
     {
-        List<PeopleRow> rows = await this.AllAsync(service, context, query).ConfigureAwait(false);
+        List<PeopleRow> rows = await this.AllAsync(context, query).ConfigureAwait(false);
         long expected = await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record r WHERE {where}").ConfigureAwait(false);
         Assert.NotEqual(0, expected);
         Assert.Equal(expected, rows.Count);

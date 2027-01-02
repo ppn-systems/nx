@@ -110,8 +110,8 @@ public sealed class PhoneMessageTouchHeadlessTests
 
             PathIcon Icon(string name) => sheet.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name)
                 .GetVisualDescendants().OfType<PathIcon>().Single();
-            Assert.NotSame(Icon("SheetRecallButton").Data, Icon("SheetDeleteForMeButton").Data);
-            Assert.NotNull(Icon("SheetRecallButton").Data);
+            Assert.NotSame(Icon("RecallMessageButton").Data, Icon("DeleteForMeButton").Data);
+            Assert.NotNull(Icon("RecallMessageButton").Data);
             Border panel = sheet.GetVisualDescendants().OfType<Border>().Single(static b => b.Name == "ActionSheet");
             Rect place = new(panel.TranslatePoint(default, host.Window)!.Value, panel.Bounds.Size);
             Assert.True(place.Left >= 0 && place.Right <= width && place.Top >= 0, $"{place}");
@@ -290,7 +290,7 @@ public sealed class PhoneMessageTouchHeadlessTests
                 // Deleting takes the row away, and with it what was opened on it.
                 Assert.False(IsOpen(), $"The menu stayed open after {name}");
                 Close();
-                if (!host.View.GetVisualDescendants().Contains(message) || name == "SheetDeleteForMeButton")
+                if (!host.View.GetVisualDescendants().Contains(message) || name == "DeleteForMeButton")
                 {
                     break;
                 }

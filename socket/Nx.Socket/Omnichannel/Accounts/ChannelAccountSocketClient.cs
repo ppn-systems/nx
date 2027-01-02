@@ -72,7 +72,7 @@ internal sealed class ChannelAccountSocketClient : IChannelAccountSocketClient
             static _ => { },
             static reply => new ListEgressProxiesOutcome(reply.Status, CopyEgressProxies(reply.Proxies), reply.CanStoreCredentials, reply.ServerCountry),
             ct,
-            RequestRetryMode.Idempotent);
+            RequestRetryMode.PureRead);
 
     /// <inheritdoc />
     public Task<UpsertEgressProxyOutcome> UpsertEgressProxyAsync(EgressProxyDraft proxy, CancellationToken ct = default)

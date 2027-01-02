@@ -404,27 +404,6 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>Localized more options button tooltip.</summary>
     public string MoreOptionsTooltip => this.Model.Labels.MoreActionsTooltip;
 
-    /// <summary>Localized copy text menu label.</summary>
-    public string CopyActionLabel => this.Model.Labels.CopyText;
-
-    /// <summary>Localized pin/unpin menu label.</summary>
-    public string PinActionLabel => this.IsPinned ? this.Model.Labels.Unpin : this.Model.Labels.Pin;
-
-    /// <summary>Localized star/unstar menu label.</summary>
-    public string StarActionLabel => this.IsStarred ? this.Model.Labels.Unstar : this.Model.Labels.Star;
-
-    /// <summary>Localized view details menu label.</summary>
-    public string ViewDetailsActionLabel => this.Model.Labels.ViewDetails;
-
-    /// <summary>Localized delete for me menu label.</summary>
-    public string DeleteForMeActionLabel => this.Model.Labels.DeleteForMe;
-
-    /// <summary>Localized edit menu label.</summary>
-    public string EditActionLabel => this.Model.Labels.EditAction;
-
-    /// <summary>Localized recall menu label.</summary>
-    public string RecallActionLabel => this.Model.Labels.RecallAction;
-
     /// <summary>Localized tooltip for clicking the image preview.</summary>
     public string OpenImagePreviewTooltip => this.Model.Labels.PhotoViewerOpenTooltip;
 
@@ -446,8 +425,44 @@ public sealed partial class MessageEntryViewModel : TimelineEntryViewModel, ITim
     /// <summary>True when the message has non-empty copyable body text.</summary>
     public bool HasCopyableText => !this.IsSharingBlocked && !this.IsPlaceholderBody && !this.IsRecalled && !string.IsNullOrWhiteSpace(this.Model.Content.ShownBody);
 
-    /// <summary>True when the pin/unpin menu item should be visible.</summary>
-    public bool CanPinMessage => !this.IsRecalled;
+    /// <summary>
+    /// The lines of the menu of this message, in their one order: the hover menu and the phone's sheet show the same.
+    /// Made on each call, when a menu opens: a row that only scrolls by holds no list. A new action is added here and
+    /// to <see cref="MessageMenuActionKind"/>, before the details unless it takes something away.
+    /// </summary>
+    public MessageMenuAction[] BuildMenuActions()
+    {
+        this.MenuListsBuilt++;
+        TimelineLabels labels = this.Model.Labels;
+        List<MessageMenuAction> actions = [];
+        if (this.HasCopyableText && this.CopyTextCommand is not null)
+        {
+            actions.Add(new(MessageMenuActionKind.Copy, labels.CopyText, this.CopyTextCommand));
+        }
+
+        if (!this.IsRecalled)
+        {
+            actions.Add(new(MessageMenuActionKind.Pin, this.IsPinned ? labels.Unpin : labels.Pin, this.TogglePinCommand));
+        }
+
+        if (this.CanEditMessage)
+        {
+            actions.Add(new(MessageMenuActionKind.Edit, labels.EditAction, this.EditMessageCommand));
+        }
+
+        actions.Add(new(MessageMenuActionKind.Star, this.IsStarred ? labels.Unstar : labels.Star, this.ToggleStarCommand));
+        actions.Add(new(MessageMenuActionKind.Details, labels.ViewDetails, this.ViewDetailsCommand));
+        if (this.CanRecallMessage)
+        {
+            actions.Add(new(MessageMenuActionKind.Recall, labels.RecallAction, this.RecallMessageCommand, IsDanger: true));
+        }
+
+        actions.Add(new(MessageMenuActionKind.Delete, labels.DeleteForMe, this.DeleteForMeCommand, IsDanger: true));
+        return [.. actions];
+    }
+
+    /// <summary>How often <see cref="BuildMenuActions"/> ran on this row; a test sees through it that scrolling builds no list.</summary>
+    public int MenuListsBuilt { get; private set; }
 
     /// <summary>True when the Forward/Share button should be shown.</summary>
     public bool CanShare => MessageForwarder.IsOffered(this.Message, this.IsSharingBlocked, this.IsPlaceholderBody);

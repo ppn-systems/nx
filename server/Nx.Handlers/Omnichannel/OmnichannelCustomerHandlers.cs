@@ -14,6 +14,7 @@ using Nx.Contracts.Omnichannel.Customers.S2C;
 using Nx.Contracts.Omnichannel.Deals;
 using Nx.Domain.Identity.Roles;
 using Nx.Handlers.Internal;
+using Nx.Handlers.Mapping;
 using Nx.Handlers.Security;
 using Nx.Handlers.Session;
 
@@ -59,7 +60,7 @@ public sealed class OmnichannelCustomerHandlers
             static (ListCustomersReply reply, CustomerListResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Customers = OmnichannelWireMapper.ToWire(state.Page?.Customers ?? []);
+                reply.Customers = CustomerWireMapper.ToWire(state.Page?.Customers ?? []);
                 reply.HasMore = state.Page?.HasMore ?? false;
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);
@@ -90,7 +91,7 @@ public sealed class OmnichannelCustomerHandlers
                 reply.Overdue = state.Totals?.Overdue ?? 0;
                 reply.Today = state.Totals?.Today ?? 0;
                 reply.WithoutFollowUp = state.Totals?.WithoutFollowUp ?? 0;
-                reply.Stages = OmnichannelWireMapper.ToWire(state.Totals?.Stages ?? []);
+                reply.Stages = CustomerWireMapper.ToWire(state.Totals?.Stages ?? []);
                 reply.WithoutDeal = state.Totals?.WithoutDeal ?? 0;
                 reply.Won = state.Totals?.Won ?? 0;
                 reply.Lost = state.Totals?.Lost ?? 0;
@@ -119,7 +120,7 @@ public sealed class OmnichannelCustomerHandlers
             static (ListClosedDealsReply reply, CustomerListResult state) =>
             {
                 reply.Status = state.Status;
-                reply.Customers = OmnichannelWireMapper.ToWire(state.Page?.Customers ?? []);
+                reply.Customers = CustomerWireMapper.ToWire(state.Page?.Customers ?? []);
                 reply.HasMore = state.Page?.HasMore ?? false;
             },
             static (reply, _) => reply.Status = OpStatus.Unauthorized);

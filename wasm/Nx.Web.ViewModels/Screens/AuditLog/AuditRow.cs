@@ -56,7 +56,4 @@ public sealed class AuditRow
 
     /// <summary>Gets the mark of the entry.</summary>
     public AuditCategory Category { get; }
-
-    /// <summary>Gets or sets a value indicating whether the detail row is expanded.</summary>
-    public bool IsExpanded { get; set; }
 }
