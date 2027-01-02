@@ -3006,7 +3006,7 @@ async function bulkShots(page, dir, name) {
     if (await page.locator('#bulk-lock').isVisible()) {
         await page.click('#bulk-lock');
     } else {
-        await page.click('#bulk-more');
+        await page.click('#bulk-bar .bulk-bar__menu .menu__trigger');
         await page.click('#bulk-bar .act-lock');
     }
     await sleep(500);
