@@ -12,7 +12,7 @@ namespace Nx.UI.Components.Views.Timeline.Rows;
 /// Stacks the parts of a message bubble. The last child is the line with the time: right after text it stands at the end
 /// of the last line of that text when there is room, and has a line of its own otherwise.
 /// </summary>
-public sealed class BubblePanel : Panel
+public class BubblePanel : Panel
 {
     private const double Spacing = 5;
 
