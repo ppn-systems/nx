@@ -29,7 +29,6 @@ using Nx.Contracts.Chat.Messages;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Identity.Sessions;
 using Nx.Contracts.Storage;
 using Nx.Domain.Chat.Labels;
@@ -46,6 +45,7 @@ using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -680,17 +680,7 @@ public sealed partial class FileDeletionIntegrationTests : IAsyncLifetime
                 Permissions = [.. nodes ?? [Permissions.ComplianceFileRead, Permissions.ComplianceFileDelete]],
                 CreatedAt = DateTimeOffset.UnixEpoch,
             };
-        return new RequestContext(
-            organization.Id,
-            organization.Members[0],
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            default,
-            EffectivePermissionSet.FromDefinitions([role]),
-            0,
-            1,
-            CancellationToken.None);
+        return TestRequests.Context(organization.Id, organization.Members[0], EffectivePermissionSet.FromDefinitions([role]));
     }
 
     private FileDeletionService Service(

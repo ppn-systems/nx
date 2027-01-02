@@ -11,10 +11,10 @@ using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Storage;
 using Nx.Contracts.Common;
-using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Storage;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -342,13 +342,9 @@ public sealed class StorageQuotaTests
     private StorageQuota Quota() => new(_store, _time, ceilingBytes: null);
 
     private RequestContext Context(string node)
-        => new(
+        => TestRequests.Context(
             _organization,
             MemberId.NewVersion7(),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            OrganizationCapabilities.None,
             EffectivePermissionSet.FromDefinitions(
             [
                 new OrganizationRoleDefinition
@@ -364,7 +360,5 @@ public sealed class StorageQuotaTests
                     CreatedAt = _time.GetUtcNow(),
                 },
             ]),
-            1,
-            101,
-            default);
+            connectionKey: 101);
 }

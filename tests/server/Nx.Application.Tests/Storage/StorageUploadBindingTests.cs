@@ -13,18 +13,17 @@ using Nx.Application.Storage;
 using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Storage;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -321,17 +320,7 @@ public sealed class StorageUploadBindingTests
 
         _identityStore.CreateProvisionedMemberAsync(
             organizationId,
-            new MemberRecord
-            {
-                OrganizationId = organizationId,
-                Id = memberId,
-                DisplayName = displayName,
-                EmailNormalized = email,
-                Role = role,
-                Status = MemberStatus.Active,
-                PasswordHash = "test-hash",
-                CreatedAt = now,
-            },
+            TestMembers.Record(organizationId, memberId, displayName, email, now, role),
             [new MemberRoleAssignment(roleId, null)],
             new AuditLogEntry
             {
@@ -347,20 +336,8 @@ public sealed class StorageUploadBindingTests
     private static RequestContext CreateContext(OrganizationId organizationId, MemberId memberId, OrganizationRole role, ulong connectionKey)
     {
         string targetSlug = role == OrganizationRole.Owner ? SystemRoleCatalog.OwnerSlug : SystemRoleCatalog.MemberSlug;
-        IReadOnlyList<OrganizationRoleDefinition> systemRoles = SystemRoleCatalog.CreateSystemRoles(organizationId, DateTimeOffset.UtcNow);
-        OrganizationRoleDefinition[] assigned = [.. systemRoles.Where(r => string.Equals(r.Slug, targetSlug, StringComparison.Ordinal))];
-        EffectivePermissionSet permissions = EffectivePermissionSet.FromDefinitions(assigned);
+        EffectivePermissionSet permissions = TestRequests.SystemRolePermissions(organizationId, targetSlug);
 
-        return new RequestContext(
-            organizationId,
-            memberId,
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            role,
-            OrganizationCapabilities.None,
-            permissions,
-            1,
-            connectionKey,
-            CancellationToken.None);
+        return TestRequests.Context(organizationId, memberId, permissions, role, connectionKey);
     }
 }

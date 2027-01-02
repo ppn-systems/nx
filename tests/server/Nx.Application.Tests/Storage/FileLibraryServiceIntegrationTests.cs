@@ -9,15 +9,15 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Npgsql;
-using Nx.Abstractions.Persistence.Storage;
-using Nx.Server.TestDoubles.Identity;
 using Nx.Abstractions.Context;
+using Nx.Abstractions.Persistence.Storage;
 using Nx.Abstractions.Storage;
 using Nx.Application.Storage;
 using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Storage;
 using Nx.Domain.Identifiers;
@@ -27,6 +27,8 @@ using Nx.Domain.Storage;
 using Nx.Infrastructure.Persistence.Identity.Audit;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Xunit;
 
 namespace Nx.Application.Tests.Storage;
@@ -504,12 +506,11 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
         Library b = await this.SeedAsync().ConfigureAwait(true);
         (Guid one, Guid contact) = await this.DirectConversationOfAsync(a).ConfigureAwait(true);
         Guid second = Guid.CreateVersion7();
+        await PostgresSeed.ChannelAccountAsync(_postgres.Admin, a.Id.Value, second, ChannelKind.FacebookPage, "Other page", ChannelAccountState.Connecting, a.Actor).ConfigureAwait(true);
         await _postgres.ExecAsync(
             $"""
-            INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id)
-              VALUES ('{a.Id.Value}', '{second}', 2, 'Other page', 1, '{a.Actor}');
             INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind)
-              VALUES ('{a.Id.Value}', '{second}', '{second}', '{contact}', 'three', 1, {(int)ChannelConversationKind.Direct});
+            VALUES ('{a.Id.Value}', '{second}', '{second}', '{contact}', 'three', 1, {(int)ChannelConversationKind.Direct});
             """).ConfigureAwait(true);
         Guid[] received =
         [
@@ -654,17 +655,7 @@ public sealed class FileLibraryServiceIntegrationTests : IAsyncLifetime
                 });
         }
 
-        return new RequestContext(
-            library.Id,
-            new MemberId(library.Actor),
-            DeviceSessionId.NewVersion7(),
-            Guid.NewGuid(),
-            OrganizationRole.Member,
-            default,
-            EffectivePermissionSet.FromDefinitions(held),
-            0,
-            1,
-            CancellationToken.None);
+        return TestRequests.Context(library.Id, new MemberId(library.Actor), EffectivePermissionSet.FromDefinitions(held));
     }
 
     private FileLibraryService Service()
