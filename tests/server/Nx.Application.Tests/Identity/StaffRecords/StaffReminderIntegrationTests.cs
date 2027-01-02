@@ -23,8 +23,6 @@ using Nx.Contracts.Identity.StaffRecords;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity.Members;
 using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Identity.Roles;
@@ -49,40 +47,11 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
     private readonly Clock _time = new(Noon(s_today));
     private readonly ITestOutputHelper _output;
 
-    private NpgsqlDataSource _admin = null!;
-    private NpgsqlDataSource _runtime = null!;
-
     public StaffReminderIntegrationTests(ITestOutputHelper output) => _output = output;
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnectionString = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnectionString);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        _runtime = PostgresDataSourceFactory.Create(new NpgsqlConnectionStringBuilder(adminConnectionString)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        }.ConnectionString);
-    }
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task DisposeAsync()
-    {
-        await _runtime.DisposeAsync().ConfigureAwait(false);
-        await _admin.DisposeAsync().ConfigureAwait(false);
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     // Signed, expiry, type, and the days before the expiry from which it is told.
     [Theory]
@@ -116,9 +85,9 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
         Guid record = await this.RecordAsync(organization, "Người A").ConfigureAwait(true);
         Guid leaving = await this.RecordAsync(organization, "Người B").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE staff_record SET paper_expiry = date '2026-08-01' WHERE id IN ('{record}', '{leaving}')").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET paper_expiry = date '2026-08-01' WHERE id IN ('{record}', '{leaving}')").ConfigureAwait(true);
         // The last day of work is in July: from that day on the person has left.
-        await this.ExecAsync($"UPDATE staff_record SET leaving_date = date '2026-07-10' WHERE id = '{leaving}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET leaving_date = date '2026-07-10' WHERE id = '{leaving}'").ConfigureAwait(true);
         _ = await this.ContractAsync(organization, leaving, StaffContractType.FixedTerm, "2025-07-10", "2026-07-12").ConfigureAwait(true);
         DateOnly due = new(2026, 8, 1);
 
@@ -148,7 +117,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         _ = await this.ContractAsync(organization, withoutExpiry, StaffContractType.Indefinite, "2025-06-20", null).ConfigureAwait(true);
         Guid annexed = await this.RecordAsync(organization, "Người C").ConfigureAwait(true);
         Guid contract = await this.ContractAsync(organization, annexed, StaffContractType.FixedTerm, "2025-06-18", "2026-06-18").ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO staff_contract (organization_id, record_id, id, contract_id, contract_type, number, signing_date)
             VALUES ('{organization.Id.Value}', '{annexed}', gen_random_uuid(), '{contract}', 0, 'PL', date '2026-01-01')
@@ -185,12 +154,12 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
                 Assert.Equal((StaffReminderKind.Retention, end.AddDays(1)), (due.Single(i => i.Row.RecordId == record).Row.Kind, due[0].Row.Due));
             }
 
-            long version = await this.ScalarAsync<long>($"SELECT version FROM staff_record WHERE id = '{record}'").ConfigureAwait(true);
+            long version = await _postgres.ScalarAsync<long>($"SELECT version FROM staff_record WHERE id = '{record}'").ConfigureAwait(true);
             OpStatus deleted = await this.Service().DeleteAsync(Caller(organization, "owner"), record, version).ConfigureAwait(true);
 
             Assert.Equal(day > end, listed);
             Assert.Equal(listed ? OpStatus.Ok : OpStatus.Conflict, deleted);
-            await this.ExecAsync($"DELETE FROM staff_record WHERE id = '{record}'").ConfigureAwait(true);
+            await _postgres.ExecAsync($"DELETE FROM staff_record WHERE id = '{record}'").ConfigureAwait(true);
         }
     }
 
@@ -214,12 +183,12 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         await this.TermAsync(organization, 6).ConfigureAwait(true);
         _ = Assert.Single(await this.DueAsync(organization, s_today).ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         Assert.Equal(StaffReminderSilence.LegalHold, (await this.CountsAsync(organization).ConfigureAwait(true)).Silence);
         Assert.Empty(await this.DueAsync(organization, s_today).ConfigureAwait(true));
         Assert.Equal(0, (await this.CountAsync(organization, StaffReminderKind.Retention).ConfigureAwait(true)).Due);
 
-        await this.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         _ = Assert.Single(await this.DueAsync(organization, s_today).ConfigureAwait(true));
         StaffReminderCount count = await this.CountAsync(organization, StaffReminderKind.Retention).ConfigureAwait(true);
         Assert.Equal((1, 1), (count.Due, count.Over));
@@ -231,7 +200,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
         Guid record = await this.RecordAsync(organization, "Tên Bí Mật").ConfigureAwait(true);
         DateOnly due = s_today.AddDays(20);
-        await this.ExecAsync($"UPDATE staff_record SET paper_expiry = date '{Iso(due)}' WHERE id = '{record}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET paper_expiry = date '{Iso(due)}' WHERE id = '{record}'").ConfigureAwait(true);
         RequestContext owner = Caller(organization, "owner");
         StaffRecordService service = this.Service();
 
@@ -281,7 +250,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         Assert.Equal(3L, await this.AuditsAsync().ConfigureAwait(true));
 
         // The audit names the record as its target and the kind; no member and no name.
-        string audit = await this.ScalarAsync<string>(
+        string audit = await _postgres.ScalarAsync<string>(
             $"""
             SELECT string_agg(concat_ws('|', target_kind, target_id, target_member_id IS NULL, detail_json::text), ';' ORDER BY id)
             FROM audit_log WHERE action = {(int)AuditAction.StaffReminderChanged}
@@ -291,7 +260,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         Assert.Contains($"\"hiddenUntil\": {StaffRecordPolicy.ToWireDate(due.AddDays(-7))}", audit, StringComparison.Ordinal);
         Assert.Contains("\"change\": \"shown\"", audit, StringComparison.Ordinal);
         Assert.DoesNotContain("Bí Mật", audit, StringComparison.Ordinal);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT version FROM staff_record WHERE id = '{record}'").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT version FROM staff_record WHERE id = '{record}'").ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, (await service.GetAsync(owner, record).ConfigureAwait(true)).Status);
     }
 
@@ -307,13 +276,13 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await this.HideAsync(organization, gone, StaffReminderKind.Retention, new DateOnly(2025, 9, 2)).ConfigureAwait(true));
         Assert.Empty(await this.DueAsync(organization, s_today).ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE staff_contract SET expiry = date '2026-06-26' WHERE record_id = '{worker}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_contract SET expiry = date '2026-06-26' WHERE record_id = '{worker}'").ConfigureAwait(true);
         Assert.Equal(worker, Assert.Single(await this.DueAsync(organization, s_today).ConfigureAwait(true)).Row.RecordId);
 
-        await this.ExecAsync($"UPDATE staff_record SET leaving_date = date '2025-03-02' WHERE id = '{gone}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET leaving_date = date '2025-03-02' WHERE id = '{gone}'").ConfigureAwait(true);
         Assert.Contains(await this.DueAsync(organization, s_today).ConfigureAwait(true), i => i.Row.RecordId == gone);
 
-        await this.ExecAsync($"UPDATE staff_record SET leaving_date = date '2025-03-01' WHERE id = '{gone}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET leaving_date = date '2025-03-01' WHERE id = '{gone}'").ConfigureAwait(true);
         Assert.DoesNotContain(await this.DueAsync(organization, s_today).ConfigureAwait(true), i => i.Row.RecordId == gone);
         await this.TermAsync(organization, 7).ConfigureAwait(true);
         Assert.Contains(await this.DueAsync(organization, s_today).ConfigureAwait(true), i => i.Row.RecordId == gone);
@@ -354,7 +323,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         // Another organization's record is not there to hide.
         StaffReminderItem theirs = (await this.DueAsync(b, s_today).ConfigureAwait(true))[0];
         Assert.Equal(OpStatus.NotFound, await this.HideAsync(a, theirs.Row.RecordId, theirs.Row.Kind, theirs.Row.Due).ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record_reminder WHERE organization_id = '{b.Id.Value}'").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record_reminder WHERE organization_id = '{b.Id.Value}'").ConfigureAwait(true));
     }
 
     [Fact]
@@ -372,16 +341,16 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         DateOnly due = s_today.AddDays(20);
         Guid stays = await this.RecordAsync(organization, "Người B").ConfigureAwait(true);
         Guid empty = await this.RecordAsync(organization, "Người B").ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE staff_record SET paper_expiry = date '{Iso(due)}' WHERE id IN ('{stays}', '{empty}')").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET paper_expiry = date '{Iso(due)}' WHERE id IN ('{stays}', '{empty}')").ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.HideAsync(organization, stays, StaffReminderKind.Paper, due).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await this.HideAsync(organization, empty, StaffReminderKind.Paper, due).ConfigureAwait(true));
         // Emptied, so that it counts as made by mistake with nothing in it.
-        await this.ExecAsync($"UPDATE staff_record SET paper_expiry = NULL WHERE id = '{empty}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET paper_expiry = NULL WHERE id = '{empty}'").ConfigureAwait(true);
 
         (OpStatus merged, Guid kept) = await this.Service().MergeAsync(owner, stays, 1, empty, 1).ConfigureAwait(true);
 
         Assert.Equal((OpStatus.Ok, stays), (merged, kept));
-        Assert.Equal(stays, await this.ScalarAsync<Guid>("SELECT record_id FROM staff_record_reminder").ConfigureAwait(true));
+        Assert.Equal(stays, await _postgres.ScalarAsync<Guid>("SELECT record_id FROM staff_record_reminder").ConfigureAwait(true));
         Assert.Equal(1L, await this.HiddenRowsAsync().ConfigureAwait(true));
     }
 
@@ -399,7 +368,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         await this.TermAsync(organization, 6).ConfigureAwait(true);
         Guid worker = await this.RecordAsync(organization, "Người A").ConfigureAwait(true);
         DateOnly due = s_today.AddDays(20);
-        await this.ExecAsync($"UPDATE staff_record SET paper_expiry = date '{Iso(due)}' WHERE id = '{worker}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET paper_expiry = date '{Iso(due)}' WHERE id = '{worker}'").ConfigureAwait(true);
         Guid gone = await this.LeftAsync(organization, "Người B", "2025-03-01").ConfigureAwait(true);
         ArgumentNullException.ThrowIfNull(who);
         RequestContext caller = Caller(organization, who.Split(' '));
@@ -433,7 +402,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         Organization organization = await this.SeedOrganizationAsync().ConfigureAwait(true);
         await this.BulkAsync(organization, 5_000).ConfigureAwait(true);
         await this.TermAsync(organization, 6).ConfigureAwait(true);
-        await this.ExecAsync("ANALYZE").ConfigureAwait(true);
+        await _postgres.ExecAsync("ANALYZE").ConfigureAwait(true);
 
         foreach ((string name, string sql) in new[]
         {
@@ -442,7 +411,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         })
         {
             StringBuilder plan = new();
-            NpgsqlConnection connection = await _runtime.OpenConnectionAsync().ConfigureAwait(true);
+            NpgsqlConnection connection = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(true);
             await using ConfiguredAsyncDisposable connectionLease = connection.ConfigureAwait(true);
             NpgsqlTransaction transaction = await connection.BeginTransactionAsync().ConfigureAwait(true);
             await using ConfiguredAsyncDisposable transactionLease = transaction.ConfigureAwait(true);
@@ -530,13 +499,13 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
     }
 
     private StaffReminderService Reminders()
-        => new(new PostgresStaffReminderStore(_runtime), _time);
+        => new(new PostgresStaffReminderStore(_postgres.Runtime), _time);
 
     private StaffRecordService Service()
         => new(
-            new PostgresStaffRecordStore(_runtime),
+            new PostgresStaffRecordStore(_postgres.Runtime),
             null,
-            new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), _time),
+            new MemberProvisioning(new PostgresMemberDirectory(_postgres.Runtime), new PostgresOrganizationRoleStore(_postgres.Runtime), new PostgresOrganizationStore(_postgres.Runtime), _time),
             _time,
             NullLogger<StaffRecordService>.Instance);
 
@@ -589,11 +558,11 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
     {
         OrganizationId id = OrganizationId.NewVersion7();
         Organization organization = new(id, Guid.CreateVersion7());
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', 'o-{id.Value:N}', 'Organization', 1)").ConfigureAwait(false);
-        await new PostgresOrganizationRoleStore(_runtime)
+        await _postgres.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', 'o-{id.Value:N}', 'Organization', 1)").ConfigureAwait(false);
+        await new PostgresOrganizationRoleStore(_postgres.Runtime)
             .EnsureSystemRolesSeededAsync(id, SystemRoleCatalog.CreateSystemRoles(id, _time.GetUtcNow()))
             .ConfigureAwait(false);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO member (organization_id, id, display_name, email_normalized, organization_role, status)
             VALUES ('{id.Value}', '{organization.Actor}', 'Quản trị', 'chu@example.test', 1, {(int)MemberStatus.Active})
@@ -604,7 +573,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
     private async Task<Guid> RecordAsync(Organization organization, string name)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO staff_record (organization_id, id, name, created_at, updated_at)
             VALUES ('{organization.Id.Value}', '{id}', '{name}', now(), now())
@@ -615,14 +584,14 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
     private async Task<Guid> LeftAsync(Organization organization, string name, string leaving)
     {
         Guid id = await this.RecordAsync(organization, name).ConfigureAwait(false);
-        await this.ExecAsync($"UPDATE staff_record SET leaving_date = date '{leaving}', removable_as_mistake = false WHERE id = '{id}'").ConfigureAwait(false);
+        await _postgres.ExecAsync($"UPDATE staff_record SET leaving_date = date '{leaving}', removable_as_mistake = false WHERE id = '{id}'").ConfigureAwait(false);
         return id;
     }
 
     private async Task<Guid> ContractAsync(Organization organization, Guid record, StaffContractType type, string signedOn, string? expiry)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO staff_contract (organization_id, record_id, id, contract_type, number, signing_date, expiry)
             VALUES ('{organization.Id.Value}', '{record}', '{id}', {(int)type}, 'HD', date '{signedOn}', {(expiry is null ? "NULL" : "date '" + expiry + "'")})
@@ -631,7 +600,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
     }
 
     private Task TermAsync(Organization organization, int months)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             INSERT INTO staff_retention (organization_id, months) VALUES ('{organization.Id.Value}', {months})
             ON CONFLICT (organization_id) DO UPDATE SET months = EXCLUDED.months
@@ -639,7 +608,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
 
     // A third each: a contract that is due, a paper that is due or over, and somebody who left long ago.
     private Task BulkAsync(Organization organization, int count)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             $"""
             INSERT INTO staff_record (organization_id, id, name, paper_expiry, leaving_date, removable_as_mistake, created_at, updated_at)
             SELECT '{organization.Id.Value}', gen_random_uuid(), 'Person ' || g,
@@ -654,7 +623,7 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
 
     private async Task<HashSet<Guid>> RecordIdsAsync(Organization organization)
     {
-        using NpgsqlCommand command = _admin.CreateCommand($"SELECT id FROM staff_record WHERE organization_id = '{organization.Id.Value}'");
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand($"SELECT id FROM staff_record WHERE organization_id = '{organization.Id.Value}'");
         NpgsqlDataReader reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
         await using ConfiguredAsyncDisposable readerLease = reader.ConfigureAwait(false);
         HashSet<Guid> ids = [];
@@ -666,22 +635,10 @@ public sealed class StaffReminderIntegrationTests : IAsyncLifetime
         return ids;
     }
 
-    private Task<long> HiddenRowsAsync() => this.ScalarAsync<long>("SELECT count(*) FROM staff_record_reminder");
+    private Task<long> HiddenRowsAsync() => _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record_reminder");
 
     private Task<long> AuditsAsync()
-        => this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.StaffReminderChanged}");
-
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
-        return (T)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
-    }
+        => _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)AuditAction.StaffReminderChanged}");
 
     private sealed record Organization(OrganizationId Id, Guid Actor);
 

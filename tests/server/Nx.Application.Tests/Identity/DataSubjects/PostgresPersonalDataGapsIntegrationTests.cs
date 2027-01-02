@@ -16,8 +16,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Omnichannel.Friends;
 using Nx.Domain.Omnichannel.Routing;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Omnichannel.Friends;
 using Nx.Infrastructure.Persistence.Omnichannel.Routing;
@@ -37,48 +35,18 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     private readonly PostgresTestDatabase _postgres = new();
     private readonly Ids _ids = new();
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
     private OrganizationId _organization;
     private OrganizationId _elsewhere;
 
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        NpgsqlConnectionStringBuilder runtime = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
 
         _organization = await this.SeedOrganizationAsync("gaps-a").ConfigureAwait(false);
         _elsewhere = await this.SeedOrganizationAsync("gaps-b").ConfigureAwait(false);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Erasure_DeletesTheMembersOwnState_AndLeavesTheColleagueAndTheOtherOrganization()
@@ -114,15 +82,15 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         Guid first = Guid.CreateVersion7();
         Guid third = Guid.CreateVersion7();
         Guid member = _ids.Member;
-        await this.ExecAsync($"INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES ('{_organization.Value}', '{account}', 1, 'Account', 2, '{first}');").ConfigureAwait(true);
-        PostgresRoutingSettingsStore settings = new(_runtime!);
+        await _postgres.ExecAsync($"INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES ('{_organization.Value}', '{account}', 1, 'Account', 2, '{first}');").ConfigureAwait(true);
+        PostgresRoutingSettingsStore settings = new(_postgres.Runtime);
         _ = await settings.SaveSettingsAsync(
             _organization,
             new RoutingSettings { ChannelAccountId = account, Mode = RoutingMode.RoundRobin },
             [new RoutingAgent(first, 1, 0), new RoutingAgent(member, 1, 1), new RoutingAgent(third, 1, 2)],
             resetCycle: true,
             new MemberId(first)).ConfigureAwait(true);
-        PostgresAutoAssignStore assign = new(_runtime!);
+        PostgresAutoAssignStore assign = new(_postgres.Runtime);
         Assert.Equal(first, (await assign.TryAutoAssignAsync(_organization, await this.SeedConversationAsync(account, "t1").ConfigureAwait(true), Request([first, member, third])).ConfigureAwait(true)).AssignedMemberId);
 
         await this.EraseAsync().ConfigureAwait(true);
@@ -139,7 +107,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task MemberExportReads_HoldTheMembersOwnRows_AndNothingForAnotherMemberOrOrganization()
     {
-        PostgresDataSubjectExportReader reader = new(_runtime!);
+        PostgresDataSubjectExportReader reader = new(_postgres.Runtime);
 
         foreach ((OrganizationId organization, Guid member, int expected) in new[]
         {
@@ -173,7 +141,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task ContactExportReads_HoldStepsMergesAndEarlierRequests_OfThatCustomerOnly()
     {
-        PostgresDataSubjectExportReader reader = new(_runtime!);
+        PostgresDataSubjectExportReader reader = new(_postgres.Runtime);
         Guid[] customer = [_ids.Contact, _ids.Merged];
 
         DataSubjectExportContactDealStep step = Assert.Single(await reader.ListExportContactDealStepsAsync(_organization, customer, Guid.Empty, Guid.Empty, 100).ConfigureAwait(true));
@@ -194,7 +162,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task FriendRequestPeople_AreEmptiedAfterTheTerm_InFinalStatesOnly_OfOneOrganization_AndNotUnderLegalHold()
     {
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
         DateTimeOffset cutoff = s_now.AddDays(-90);
         const string kept = "provider_user_id IS NOT NULL";
 
@@ -208,7 +176,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         // The emptied row still reads, with no provider user id.
         Guid forgotten = await this.ScalarIdAsync(
             $"SELECT id FROM omni_channel_friend_request WHERE organization_id = '{_organization.Value}' AND provider_user_id IS NULL;").ConfigureAwait(true);
-        ChannelFriendRequestRecord? read = await new PostgresChannelFriendRequestStore(_runtime!).GetAsync(_organization, forgotten).ConfigureAwait(true);
+        ChannelFriendRequestRecord? read = await new PostgresChannelFriendRequestStore(_postgres.Runtime).GetAsync(_organization, forgotten).ConfigureAwait(true);
         Assert.Equal(ChannelFriendRequestStatus.Sent, read!.Status);
         Assert.Null(read.ProviderUserId);
 
@@ -221,7 +189,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task MarkerPushes_AreRemovedAfterTheirBound_OfOneOrganization()
     {
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
 
         await this.SetLegalHoldAsync(true).ConfigureAwait(true);
         Assert.Equal(0, await store.PurgeMarkerPushesAsync(_organization, s_now.AddDays(-7), 100).ConfigureAwait(true));
@@ -235,7 +203,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Notifications_LeftInSendingAreRemovedOnlyOnceTheClaimIsAsOldAsTheBound()
     {
-        PostgresRetentionStore store = new(_runtime!);
+        PostgresRetentionStore store = new(_postgres.Runtime);
 
         await this.SetLegalHoldAsync(true).ConfigureAwait(true);
         Assert.Equal(0, await store.PurgeNotificationOutboxAsync(_organization, s_now.AddDays(-7), 100).ConfigureAwait(true));
@@ -250,7 +218,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
 
     private async Task EraseAsync()
     {
-        PostgresDataSubjectStores stores = new(_runtime!);
+        PostgresDataSubjectStores stores = new(_postgres.Runtime);
         _ = await stores.Erasure.ScrubMemberAsync(
             _organization,
             new MemberId(_ids.Member),
@@ -263,7 +231,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     {
         Guid contact = Guid.CreateVersion7();
         Guid conversation = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO omni_contact (organization_id, id, display_name) VALUES ('{_organization.Value}', '{contact}', 'Customer');
             INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state)
@@ -280,13 +248,13 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         Guid x = _ids.Colleague;
         (Guid low, Guid high) = m.CompareTo(x) < 0 ? (m, x) : (x, m);
         string old = At(s_now.AddDays(-91));
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{o}', '{slug}', 'Organization {slug}', 1);").ConfigureAwait(false);
+        await _postgres.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{o}', '{slug}', 'Organization {slug}', 1);").ConfigureAwait(false);
         foreach (Guid who in new[] { m, x })
         {
-            await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{o}', '{who}', 'Member', 1, 1);").ConfigureAwait(false);
+            await _postgres.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{o}', '{who}', 'Member', 1, 1);").ConfigureAwait(false);
         }
 
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{o}', '{_ids.Room}', 2, 'room', '{x}');
             INSERT INTO message (organization_id, id, room_id, seq, mod_seq, sender_id, kind, body) VALUES ('{o}', '{_ids.Message}', '{_ids.Room}', 1, 1, '{x}', 0, 'hello');
@@ -315,7 +283,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
 
         foreach (Guid who in new[] { m, x })
         {
-            await this.ExecAsync(
+            await _postgres.ExecAsync(
                 $"""
                 INSERT INTO room_member (organization_id, room_id, member_id, notify_level, is_pinned, pinned_at, is_hidden, muted_until, last_read_seq, cleared_before_seq)
                 VALUES ('{o}', '{_ids.Room}', '{who}', 1, true, now(), true, now(), 3, 1);
@@ -331,7 +299,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         // Two left in sending: one claimed long ago, one claimed just now.
         foreach (string claimedAt in new[] { old, At(s_now) })
         {
-            await this.ExecAsync(
+            await _postgres.ExecAsync(
                 $"""
                 INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, state, due_at, claimed_at)
                 VALUES ('{o}', '{Guid.CreateVersion7()}', '{x}', '{_ids.Room}', 1, 1, 2, '{old}', '{claimedAt}');
@@ -341,7 +309,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
         // Old and answered, old and still pending, recent and answered.
         foreach ((short status, string createdAt) in new (short, string)[] { (4, old), (1, old), (4, At(s_now.AddDays(-1))) })
         {
-            await this.ExecAsync(
+            await _postgres.ExecAsync(
                 $"""
                 INSERT INTO omni_channel_friend_request (organization_id, id, channel_account_id, kind, status, provider_user_id, requested_by_member_id, created_at, updated_at)
                 VALUES ('{o}', '{Guid.CreateVersion7()}', '{_ids.Account}', 2, {status}, 'provider-2', '{x}', '{createdAt}', '{createdAt}');
@@ -350,7 +318,7 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
 
         foreach ((short kind, string createdAt) in new (short, string)[] { (1, old), (2, At(s_now.AddDays(-1))) })
         {
-            await this.ExecAsync(
+            await _postgres.ExecAsync(
                 $"""
                 INSERT INTO omni_conversation_marker_push (organization_id, conversation_id, kind, channel_account_id, desired_enabled, previous_enabled, owner_provider_uid, requested_by_member_id, created_at)
                 VALUES ('{o}', '{_ids.Conversation}', {kind}, '{_ids.Account}', true, false, 'owner', '{x}', '{createdAt}');
@@ -361,11 +329,11 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
     }
 
     private Task SetLegalHoldAsync(bool held)
-        => this.ExecAsync($"UPDATE organization SET legal_hold = {(held ? "true" : "false")} WHERE id = '{_organization.Value}';");
+        => _postgres.ExecAsync($"UPDATE organization SET legal_hold = {(held ? "true" : "false")} WHERE id = '{_organization.Value}';");
 
     private async Task<Guid> ScalarIdAsync(string sql)
     {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, conn);
@@ -378,21 +346,11 @@ public sealed class PostgresPersonalDataGapsIntegrationTests : IAsyncLifetime
 
     private async Task<long> CountRowsAsync(string table, OrganizationId organization, string condition)
     {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new($"SELECT count(*) FROM {table} WHERE organization_id = '{organization.Value}' AND {condition};", conn);
             return (long)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _admin!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
         }
     }
 

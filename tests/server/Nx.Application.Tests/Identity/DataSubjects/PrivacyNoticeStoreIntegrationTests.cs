@@ -14,7 +14,6 @@ using Nx.Domain.Identity.DataSubjects;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
@@ -29,55 +28,9 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Acknowledge_InsertsRow_AndLatestReturnsHighestVersion()
@@ -112,7 +65,7 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
         (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("pn-immutable").ConfigureAwait(true);
         _ = await store.PrivacyNotices.AcknowledgeAsync(organization, member, 1, s_now).ConfigureAwait(true);
 
-        NpgsqlConnection conn = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand update = new("UPDATE member_privacy_ack SET notice_version = 9;", conn);
@@ -136,7 +89,7 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
         Assert.Null(await store.PrivacyNotices.GetLatestAsync(organizationB, memberA).ConfigureAwait(true));
 
         // A session pinned to organization B cannot insert a row that claims organization A.
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_runtimeDataSource!, organizationB).ConfigureAwait(true);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_postgres.Runtime, organizationB).ConfigureAwait(true);
         await using (db.ConfigureAwait(true))
         {
             using NpgsqlCommand insert = new(PrivacyNoticeSql.InsertPrivacyAck, db.Connection, db.Transaction);
@@ -155,7 +108,7 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
         (PostgresIdentityStores store, OrganizationId organization, MemberId member) = await this.SeedAsync("pn-noctx").ConfigureAwait(true);
         _ = await store.PrivacyNotices.AcknowledgeAsync(organization, member, 1, s_now).ConfigureAwait(true);
 
-        NpgsqlConnection conn = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand count = new("SELECT count(*) FROM member_privacy_ack;", conn);
@@ -166,7 +119,7 @@ public sealed class PrivacyNoticeStoreIntegrationTests : IAsyncLifetime
 
     private async Task<(PostgresIdentityStores Store, OrganizationId Organization, MemberId Member)> SeedAsync(string slug)
     {
-        PostgresIdentityStores store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
 

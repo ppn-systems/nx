@@ -14,8 +14,6 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -30,7 +28,6 @@ public sealed class PostgresRoleWriteConflictIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _dataSource;
     private PostgresIdentityStores? _store;
 
     private PostgresIdentityStores Store => _store!;
@@ -38,20 +35,10 @@ public sealed class PostgresRoleWriteConflictIntegrationTests : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        _dataSource = PostgresDataSourceFactory.Create(_postgres.GetConnectionString());
-        await SqlMigrationRunner.MigrateAsync(_dataSource).ConfigureAwait(false);
-        _store = new PostgresIdentityStores(_dataSource);
+        _store = new PostgresIdentityStores(_postgres.Admin);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_dataSource is not null)
-        {
-            await _dataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task TwoEditsOfOneRole_ExactlyOneIsSaved_AndOneAuditRowIsWritten()
@@ -181,7 +168,7 @@ public sealed class PostgresRoleWriteConflictIntegrationTests : IAsyncLifetime
     /// <summary>Holds the organization's permission-write lock until both writers wait for it, so the two really overlap.</summary>
     private async Task<T[]> RaceAsync<T>(Organization organization, Func<Task<T>> first, Func<Task<T>> second)
     {
-        NpgsqlConnection gate = await _dataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection gate = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (gate.ConfigureAwait(false))
         {
             NpgsqlTransaction transaction = await gate.BeginTransactionAsync().ConfigureAwait(false);
@@ -254,7 +241,7 @@ public sealed class PostgresRoleWriteConflictIntegrationTests : IAsyncLifetime
 
     private async Task<long> ScalarAsync(string sql, params object[] args)
     {
-        NpgsqlConnection connection = await _dataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection connection = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (connection.ConfigureAwait(false))
         {
             using NpgsqlCommand command = new(sql, connection);

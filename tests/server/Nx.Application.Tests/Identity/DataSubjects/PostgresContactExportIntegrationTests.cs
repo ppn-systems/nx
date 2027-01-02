@@ -22,8 +22,6 @@ using Nx.Domain.Identity.DataSubjects;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
@@ -38,55 +36,9 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Export_HoldsTheCustomerWithThoseMergedIn_FromBothChannels_AndNothingElse()
@@ -135,8 +87,8 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
     {
         Seed seed = await this.SeedAsync("cx-by-hand").ConfigureAwait(true);
         Guid stage = Guid.CreateVersion7();
-        await this.ExecAsync("INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES (@o, @s, 'Quoted', now(), now())", ("o", seed.Organization.Value), ("s", stage)).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync("INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES (@o, @s, 'Quoted', now(), now())", ("o", seed.Organization.Value), ("s", stage)).ConfigureAwait(true);
+        await _postgres.ExecAsync(
             "INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, need, outcome, lost_reason, opened_by, opened_at, changed_at) VALUES (@o, gen_random_uuid(), @c, @s, 'a course', 0, 0, @m, now(), now())",
             ("o", seed.Organization.Value),
             ("c", seed.Contact),
@@ -154,12 +106,12 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Seed seed = await this.SeedAsync("cx-pages").ConfigureAwait(true);
         Guid conversation = await this.AddConversationAsync(seed, seed.Account, seed.Contact, isGroup: false, "t-1").ConfigureAwait(true);
         int total = ExportArchive.MessagesPerFile + 1;
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, delivery_state, attachment_file_name, attachment_content_type, attachment_size_bytes) SELECT @o, @v, n, gen_random_uuid(), 1, 'm' || n, 2, 'f' || n, 'text/plain', 1 FROM generate_series(1, @n) n",
             ("o", seed.Organization.Value),
             ("v", conversation),
             ("n", total)).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO omni_follow_up (organization_id, id, contact_id, conversation_id, kind, note, due_at, member_id, created_by_member_id, created_at, cancelled_at) SELECT @o, gen_random_uuid(), @c, @v, 1, '', now(), @m, @m, now(), now() FROM generate_series(1, 2001) n",
             ("o", seed.Organization.Value),
             ("c", seed.Contact),
@@ -167,8 +119,8 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
             ("m", seed.Member.Value)).ConfigureAwait(true);
 
         Guid stage = Guid.CreateVersion7();
-        await this.ExecAsync("INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES (@o, @s, 'Quoted', now(), now())", ("o", seed.Organization.Value), ("s", stage)).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync("INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES (@o, @s, 'Quoted', now(), now())", ("o", seed.Organization.Value), ("s", stage)).ConfigureAwait(true);
+        await _postgres.ExecAsync(
             "INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, need, amount, outcome, lost_reason, opened_by, closed_by, opened_at, changed_at, closed_at) SELECT @o, gen_random_uuid(), @c, @s, @a, '', 1, 1, 0, @m, @m, now(), now(), now() FROM generate_series(1, 2001) n",
             ("o", seed.Organization.Value),
             ("c", seed.Contact),
@@ -301,12 +253,12 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         DataSubjectRequest done = seed.Request() with { SubjectContactId = customer.Merged };
         _ = await ds.Requests.InsertAsync(done, null).ConfigureAwait(true);
         Guid zip = done.Id;
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, committed_at) VALUES (@o, @i, @m, 6, 'k/cx', 'c.zip', 'application/zip', 5, 2, now())",
             ("o", seed.Organization.Value),
             ("i", zip),
             ("m", seed.Member.Value)).ConfigureAwait(true);
-        await this.ExecAsync("UPDATE data_subject_request SET status = 3, result_object_id = @i, expires_at = now() + interval '1 day' WHERE id = @i", ("i", zip)).ConfigureAwait(true);
+        await _postgres.ExecAsync("UPDATE data_subject_request SET status = 3, result_object_id = @i, expires_at = now() + interval '1 day' WHERE id = @i", ("i", zip)).ConfigureAwait(true);
         (Guid untouched, _) = await other.Stores.DataSubjects.Requests.InsertAsync(other.Request(), null).ConfigureAwait(true);
 
         await ds.Erasure.ScrubContactAsync(seed.Organization, seed.Contact, s_now).ConfigureAwait(true);
@@ -329,16 +281,16 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         foreach ((Seed owner, Guid thread) in new[] { (seed, conversation), (other, theirs) })
         {
             await this.AddMessageAsync(owner, thread, 1, 1, "xin ket ban").ConfigureAwait(true);
-            await this.ExecAsync(
+            await _postgres.ExecAsync(
                 "INSERT INTO omni_friend_invite (organization_id, conversation_id, seq, state, control_id, requested_at) VALUES (@o, @v, 1, 1, 'ctl', now())",
                 ("o", owner.Organization.Value),
                 ("v", thread)).ConfigureAwait(true);
             await this.AddMessageAsync(owner, thread, 2, 1, "lan truoc").ConfigureAwait(true);
-            await this.ExecAsync(
+            await _postgres.ExecAsync(
                 "INSERT INTO omni_friend_invite (organization_id, conversation_id, seq, state, control_id, requested_at, closed_at) VALUES (@o, @v, 2, 5, 'ctl-old', now(), now())",
                 ("o", owner.Organization.Value),
                 ("v", thread)).ConfigureAwait(true);
-            await this.ExecAsync("UPDATE omni_conversation SET is_stranger = true WHERE organization_id = @o", ("o", owner.Organization.Value)).ConfigureAwait(true);
+            await _postgres.ExecAsync("UPDATE omni_conversation SET is_stranger = true WHERE organization_id = @o", ("o", owner.Organization.Value)).ConfigureAwait(true);
         }
 
         PostgresDataSubjectStores ds = seed.Stores.DataSubjects;
@@ -364,7 +316,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         PostgresDataSubjectStores ds = seed.Stores.DataSubjects;
         (Guid ofSurvivor, _) = await ds.Requests.InsertAsync(seed.Request(), null).ConfigureAwait(true);
         await this.AddExportObjectAsync(seed, ofSurvivor).ConfigureAwait(true);
-        await this.ExecAsync("UPDATE data_subject_request SET status = 3, result_object_id = @i, expires_at = now() + interval '1 day' WHERE id = @i", ("i", ofSurvivor)).ConfigureAwait(true);
+        await _postgres.ExecAsync("UPDATE data_subject_request SET status = 3, result_object_id = @i, expires_at = now() + interval '1 day' WHERE id = @i", ("i", ofSurvivor)).ConfigureAwait(true);
 
         await ds.Erasure.ScrubContactAsync(seed.Organization, customer.Merged, s_now).ConfigureAwait(true);
 
@@ -394,7 +346,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
     }
 
     private Task AddExportObjectAsync(Seed seed, Guid id)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             "INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, committed_at) VALUES (@o, @i, @m, 6, 'k/' || @i::text, 'c.zip', 'application/zip', 5, 2, now())",
             ("o", seed.Organization.Value),
             ("i", id),
@@ -406,7 +358,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Seed seed = await this.SeedAsync("cx-expire").ConfigureAwait(true);
         PostgresDataSubjectStores ds = seed.Stores.DataSubjects;
         (Guid id, _) = await ds.Requests.InsertAsync(seed.Request(), null).ConfigureAwait(true);
-        await this.ExecAsync("UPDATE data_subject_request SET status = 3, expires_at = @t WHERE id = @i", ("t", s_now.AddDays(-1)), ("i", id)).ConfigureAwait(true);
+        await _postgres.ExecAsync("UPDATE data_subject_request SET status = 3, expires_at = @t WHERE id = @i", ("t", s_now.AddDays(-1)), ("i", id)).ConfigureAwait(true);
 
         Assert.Equal(id, Assert.Single(await ds.Requests.ListExpiredExportsAsync(seed.Organization, s_now, 10).ConfigureAwait(true)).Id);
     }
@@ -464,21 +416,21 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         Guid merged = Guid.CreateVersion7();
         Guid stranger = Guid.CreateVersion7();
         Guid page = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES (@o, @a, 2, 'Page', 2, @m)",
             ("o", organization),
             ("a", page),
             ("m", seed.Member.Value)).ConfigureAwait(false);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO omni_contact (organization_id, id, display_name, display_name_override, provider_display_name, phone, phone_source, merged_into_id) VALUES (@o, @c, 'Customer', 'Given', 'Channel', '0900000000', 2, @r)",
             ("o", organization),
             ("c", merged),
             ("r", seed.Contact)).ConfigureAwait(false);
-        await this.ExecAsync("UPDATE omni_contact SET avatar_object_id = gen_random_uuid() WHERE id = @c", ("c", merged)).ConfigureAwait(false);
-        await this.ExecAsync("INSERT INTO omni_contact (organization_id, id, display_name) VALUES (@o, @c, 'somebody else')", ("o", organization), ("c", stranger)).ConfigureAwait(false);
+        await _postgres.ExecAsync("UPDATE omni_contact SET avatar_object_id = gen_random_uuid() WHERE id = @c", ("c", merged)).ConfigureAwait(false);
+        await _postgres.ExecAsync("INSERT INTO omni_contact (organization_id, id, display_name) VALUES (@o, @c, 'somebody else')", ("o", organization), ("c", stranger)).ConfigureAwait(false);
         foreach ((Guid contact, Guid account, string name) in new[] { (seed.Contact, seed.Account, "Zalo name"), (merged, page, "Page name") })
         {
-            await this.ExecAsync(
+            await _postgres.ExecAsync(
                 "INSERT INTO omni_channel_identity (organization_id, id, contact_id, channel_account_id, provider_user_id, display_name) VALUES (@o, gen_random_uuid(), @c, @a, @p, @n)",
                 ("o", organization),
                 ("c", contact),
@@ -498,22 +450,22 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
         await this.AddMessageAsync(seed, fromPage, 1, 1, "from the page").ConfigureAwait(false);
         await this.AddMessageAsync(seed, group, 1, 1, "in the group").ConfigureAwait(false);
         await this.AddMessageAsync(seed, theirs, 1, 1, "somebody else writes").ConfigureAwait(false);
-        await this.ExecAsync("UPDATE omni_message SET recalled_at = now() WHERE conversation_id = @c AND seq = 3", ("c", zalo)).ConfigureAwait(false);
-        await this.ExecAsync("UPDATE omni_message SET attachment_file_name = 'quote.pdf', attachment_content_type = 'application/pdf', attachment_size_bytes = 9, attachment_removed_at = now() WHERE conversation_id = @c AND seq = 2", ("c", zalo)).ConfigureAwait(false);
+        await _postgres.ExecAsync("UPDATE omni_message SET recalled_at = now() WHERE conversation_id = @c AND seq = 3", ("c", zalo)).ConfigureAwait(false);
+        await _postgres.ExecAsync("UPDATE omni_message SET attachment_file_name = 'quote.pdf', attachment_content_type = 'application/pdf', attachment_size_bytes = 9, attachment_removed_at = now() WHERE conversation_id = @c AND seq = 2", ("c", zalo)).ConfigureAwait(false);
 
         Guid tag = Guid.CreateVersion7();
         Guid stage = Guid.CreateVersion7();
-        await this.ExecAsync("INSERT INTO omni_tag (organization_id, id, name) VALUES (@o, @t, 'Important')", ("o", organization), ("t", tag)).ConfigureAwait(false);
-        await this.ExecAsync("INSERT INTO omni_conversation_tag (organization_id, conversation_id, tag_id) VALUES (@o, @v, @t)", ("o", organization), ("v", zalo), ("t", tag)).ConfigureAwait(false);
-        await this.ExecAsync("INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES (@o, @s, 'Quoted', now(), now())", ("o", organization), ("s", stage)).ConfigureAwait(false);
-        await this.ExecAsync(
+        await _postgres.ExecAsync("INSERT INTO omni_tag (organization_id, id, name) VALUES (@o, @t, 'Important')", ("o", organization), ("t", tag)).ConfigureAwait(false);
+        await _postgres.ExecAsync("INSERT INTO omni_conversation_tag (organization_id, conversation_id, tag_id) VALUES (@o, @v, @t)", ("o", organization), ("v", zalo), ("t", tag)).ConfigureAwait(false);
+        await _postgres.ExecAsync("INSERT INTO omni_deal_stage (organization_id, id, name, created_at, updated_at) VALUES (@o, @s, 'Quoted', now(), now())", ("o", organization), ("s", stage)).ConfigureAwait(false);
+        await _postgres.ExecAsync(
             "INSERT INTO omni_deal (organization_id, id, contact_id, stage_id, channel_account_id, need, amount, outcome, lost_reason, opened_by, closed_by, opened_at, changed_at, closed_at) VALUES (@o, gen_random_uuid(), @c, @s, @a, 'a course', 500000, 2, 1, @m, @m, now(), now(), now())",
             ("o", organization),
             ("c", merged),
             ("s", stage),
             ("a", page),
             ("m", seed.Member.Value)).ConfigureAwait(false);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO omni_follow_up (organization_id, id, contact_id, conversation_id, kind, note, due_at, member_id, created_by_member_id, created_at, fired_at, done_at, done_by_member_id) VALUES (@o, gen_random_uuid(), @c, @v, 2, 'call back', now(), @m, @m, now(), now(), now(), @m)",
             ("o", organization),
             ("c", seed.Contact),
@@ -524,7 +476,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
 
     private async Task<Seed> SeedAsync(string slug)
     {
-        PostgresIdentityStores store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
 
@@ -565,14 +517,14 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
 
         Guid account = await this.AddAccountAsync(organization, member).ConfigureAwait(false);
         Guid contact = Guid.CreateVersion7();
-        await this.ExecAsync("INSERT INTO omni_contact (organization_id, id, display_name) VALUES (@o, @c, 'Placeholder')", ("o", organization.Value), ("c", contact)).ConfigureAwait(false);
+        await _postgres.ExecAsync("INSERT INTO omni_contact (organization_id, id, display_name) VALUES (@o, @c, 'Placeholder')", ("o", organization.Value), ("c", contact)).ConfigureAwait(false);
         return new Seed(store, organization, member, account, contact);
     }
 
     private async Task<Guid> AddAccountAsync(OrganizationId organization, MemberId member)
     {
         Guid account = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES (@o, @a, 1, 'Zalo', 2, @m)",
             ("o", organization.Value),
             ("a", account),
@@ -583,7 +535,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
     private async Task<Guid> AddConversationAsync(Seed seed, Guid account, Guid contact, bool isGroup, string thread)
     {
         Guid conversation = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             "INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind, last_message_at) VALUES (@o, @v, @a, @c, @t, 1, @k, now())",
             ("o", seed.Organization.Value),
             ("v", conversation),
@@ -595,7 +547,7 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
     }
 
     private Task AddMessageAsync(Seed seed, Guid conversation, long seq, short direction, string body)
-        => this.ExecAsync(
+        => _postgres.ExecAsync(
             "INSERT INTO omni_message (organization_id, conversation_id, seq, id, direction, body, delivery_state, sender_member_id) VALUES (@o, @v, @s, gen_random_uuid(), @d, @b, 2, @m)",
             ("o", seed.Organization.Value),
             ("v", conversation),
@@ -604,24 +556,9 @@ public sealed class PostgresContactExportIntegrationTests : IAsyncLifetime
             ("b", body),
             ("m", direction == 1 ? DBNull.Value : seed.Member.Value));
 
-    private async Task ExecAsync(string sql, params (string Name, object Value)[] args)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            foreach ((string name, object value) in args)
-            {
-                _ = cmd.Parameters.AddWithValue(name, value);
-            }
-
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
-
     private async Task<T> ScalarAsync<T>(string sql, params (string Name, object Value)[] args)
     {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(false);
         await using (conn.ConfigureAwait(false))
         {
             using NpgsqlCommand cmd = new(sql, conn);

@@ -15,7 +15,6 @@ using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Sessions;
@@ -33,43 +32,9 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnection = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnection);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        NpgsqlConnectionStringBuilder runtime = new(adminConnection) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task FirstRequest_StoresTheCandidate_AndLaterRequestsKeepIt()
@@ -100,7 +65,7 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
     public async Task ARequestThatWaitsForAnotherFirstRequest_GetsThatValue()
     {
         Caller caller = await this.SeedCallerAsync("share-wait");
-        NpgsqlConnection other = await _admin!.OpenConnectionAsync();
+        NpgsqlConnection other = await _postgres.Admin.OpenConnectionAsync();
         await using (other)
         {
             NpgsqlTransaction transaction = await other.BeginTransactionAsync();
@@ -128,7 +93,7 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
     public async Task ARequestDuringAnErasureInFlight_MakesNoValue()
     {
         Caller caller = await this.SeedCallerAsync("share-erasing");
-        NpgsqlConnection other = await _admin!.OpenConnectionAsync();
+        NpgsqlConnection other = await _postgres.Admin.OpenConnectionAsync();
         await using (other)
         {
             NpgsqlTransaction transaction = await other.BeginTransactionAsync();
@@ -216,7 +181,7 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
         _ = await this.GetAsync(erased, Value(1));
         _ = await this.GetAsync(kept, Value(2));
         _ = await this.GetAsync(elsewhere, Value(3));
-        PostgresIdentityStores store = new(_runtime!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
 
         _ = await store.DataSubjects.Erasure.ScrubMemberAsync(elsewhere.Organization, erased.Member, s_now, (byte)SessionRevokeReason.MemberErased, NoStaffFiles.Deleted);
         Assert.Equal(3L, await this.CountAsync());
@@ -238,7 +203,7 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
         // In the owner's own organization, so that only the missing right can refuse.
         foreach (string sql in new[] { "UPDATE local_data_key_share SET created_at = now()", "TRUNCATE local_data_key_share" })
         {
-            OrganizationDbSession own = await OrganizationDbSession.OpenAsync(_runtime!, caller.Organization);
+            OrganizationDbSession own = await OrganizationDbSession.OpenAsync(_postgres.Runtime, caller.Organization);
             await using (own)
             {
                 using NpgsqlCommand denied = new(sql, own.Connection, own.Transaction);
@@ -247,7 +212,7 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
             }
         }
 
-        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_runtime!, elsewhere.Organization);
+        OrganizationDbSession db = await OrganizationDbSession.OpenAsync(_postgres.Runtime, elsewhere.Organization);
         await using (db)
         {
             using NpgsqlCommand count = new("SELECT count(*) FROM local_data_key_share", db.Connection, db.Transaction);
@@ -268,13 +233,13 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
     private static byte[] Value(byte seed) => [.. Enumerable.Repeat(seed, 32)];
 
     private async Task<byte[]?> GetAsync(Caller caller, byte[] candidate, DateTimeOffset? at = null)
-        => await new PostgresLocalDataKeyShareStore(_runtime!)
+        => await new PostgresLocalDataKeyShareStore(_postgres.Runtime)
             .GetOrCreateAsync(caller.Organization, caller.Member, caller.Session, candidate, at ?? s_now)
             .ConfigureAwait(false);
 
     private async Task ExecAsync(string sql, params object[] parameters)
     {
-        using NpgsqlCommand command = _admin!.CreateCommand(sql);
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand(sql);
         foreach (object parameter in parameters)
         {
             _ = command.Parameters.AddWithValue(parameter);
@@ -285,31 +250,20 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
 
     private async Task<long> CountAsync()
     {
-        using NpgsqlCommand command = _admin!.CreateCommand("SELECT count(*) FROM local_data_key_share");
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand("SELECT count(*) FROM local_data_key_share");
         return (long)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
     }
 
     // Waits until a statement of this database waits for a lock, so the other transaction is known to hold it up.
     private async Task WaitForALockWaiterAsync(Task waiting)
     {
-        using System.Threading.CancellationTokenSource limit = new(TimeSpan.FromSeconds(30));
-        while (true)
-        {
-            Assert.False(waiting.IsCompleted, "the request did not wait");
-            using NpgsqlCommand command = _admin!.CreateCommand(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'");
-            if ((long)(await command.ExecuteScalarAsync(limit.Token).ConfigureAwait(false))! > 0)
-            {
-                return;
-            }
-
-            await Task.Delay(20, limit.Token).ConfigureAwait(false);
-        }
+        await _postgres.WaitForLockWaitersAsync(operation: waiting).ConfigureAwait(false);
+        Assert.False(waiting.IsCompleted, "the request did not wait");
     }
 
     private async Task<Caller> SeedCallerAsync(string slug)
     {
-        PostgresIdentityStores store = new(_runtime!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         OrganizationId organization = OrganizationId.NewVersion7();
         await store.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
@@ -325,7 +279,7 @@ public sealed class LocalDataKeyShareStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Caller> SeedMemberAsync(OrganizationId organization, string name)
     {
-        PostgresIdentityStores store = new(_runtime!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         MemberId member = MemberId.NewVersion7();
         IReadOnlyList<OrganizationRoleDefinition> roles = await store.Roles.ListOrganizationRolesAsync(organization).ConfigureAwait(false);
         await store.Credentials.CreateProvisionedMemberAsync(

@@ -18,9 +18,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence;
 using Nx.Server.TestDoubles;
 using Xunit;
 
@@ -31,62 +29,14 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
 {
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Migrations_VietnameseUnaccentAndFtsConfig_WorkAsExpected()
     {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand unaccentCmd = new("SELECT nx_unaccent('Nguyễn Văn Đạt');", conn);
@@ -104,7 +54,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task RuntimeRole_WithoutOrganizationContext_FailsClosedOnTenantTablesAndBlocksAuditDelete()
     {
-        NpgsqlConnection conn = await _runtimeDataSource!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection conn = await _postgres.Runtime.OpenConnectionAsync().ConfigureAwait(true);
         await using (conn.ConfigureAwait(true))
         {
             using NpgsqlCommand memberCmd = new("SELECT count(*) FROM member;", conn);
@@ -119,7 +69,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task Store_EnforcesTwoOrganizationIsolationAndTokenRotation()
     {
-        PostgresIdentityStores store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         DateTimeOffset now = new(2026, 12, 17, 12, 0, 0, TimeSpan.Zero);
 
         OrganizationId organizationA = OrganizationId.NewVersion7();
@@ -273,7 +223,7 @@ public sealed class PostgresIdentityStoreIntegrationTests : IAsyncLifetime
     [Fact]
     public async Task StandaloneAuthAndRbac_RolesAndMembersAreTenantIsolated()
     {
-        PostgresIdentityStores store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         DateTimeOffset now = new(2026, 12, 17, 13, 0, 0, TimeSpan.Zero);
 
         OrganizationId organizationA = OrganizationId.NewVersion7();

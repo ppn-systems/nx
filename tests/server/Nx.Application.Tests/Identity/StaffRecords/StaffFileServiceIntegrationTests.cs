@@ -9,7 +9,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
-using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Abstractions.Identity.StaffRecords;
 using Nx.Abstractions.Persistence.DataSubjects;
@@ -31,8 +30,6 @@ using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.StaffRecords;
 using Nx.Domain.Storage;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.DataSubjects;
 using Nx.Infrastructure.Persistence.Identity.Members;
 using Nx.Infrastructure.Persistence.Identity.Organizations;
@@ -63,38 +60,9 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     private readonly FakeInspector _inspector = new();
     private readonly CapturingLog _log = new();
 
-    private NpgsqlDataSource _admin = null!;
-    private NpgsqlDataSource _runtime = null!;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnectionString = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnectionString);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        _runtime = PostgresDataSourceFactory.Create(new NpgsqlConnectionStringBuilder(adminConnectionString)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        }.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        await _runtime.DisposeAsync().ConfigureAwait(false);
-        await _admin.DisposeAsync().ConfigureAwait(false);
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Theory]
     [InlineData("owner", true, true, true)]
@@ -172,12 +140,12 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.NotFound, (await service.RequestUploadAsync(owner, Guid.CreateVersion7(), Pdf, 1).ConfigureAwait(true)).Status);
         Assert.Equal(
             0L,
-            await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE original_file_name <> 'staff-record-file' OR object_key NOT LIKE '%/staff-records/%'").ConfigureAwait(true));
+            await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE original_file_name <> 'staff-record-file' OR object_key NOT LIKE '%/staff-records/%'").ConfigureAwait(true));
 
         _usage.Limits[organization.Id] = 5;
-        long rows = await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
+        long rows = await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
         Assert.Equal(OpStatus.Conflict, (await this.Service().RequestUploadAsync(owner, record, Pdf, 10).ConfigureAwait(true)).Status);
-        Assert.Equal(rows, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true));
+        Assert.Equal(rows, await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true));
     }
 
     [Fact]
@@ -202,13 +170,13 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Invalid, (await Complete(StaffFileKind.Degree, "a", foreignContract).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Invalid, (await Complete(StaffFileKind.Degree, "a", Guid.CreateVersion7()).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Invalid, (await Complete(StaffFileKind.Degree, "a", eventRow: contract).ConfigureAwait(true)).Status);
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 1").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 1").ConfigureAwait(true));
 
         // An ID card drops the name that was sent.
         (OpStatus status, Guid file) = await Complete(StaffFileKind.IdCardFront, Sentinel, contract).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, status);
-        Assert.Equal(string.Empty, await this.ScalarAsync<string>($"SELECT name FROM staff_record_file WHERE id = '{file}'").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 2").ConfigureAwait(true));
+        Assert.Equal(string.Empty, await _postgres.ScalarAsync<string>($"SELECT name FROM staff_record_file WHERE id = '{file}'").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 2").ConfigureAwait(true));
 
         // Sent again: the same file, nothing written.
         Assert.Equal((OpStatus.Ok, file), await Complete(StaffFileKind.IdCardFront, Sentinel, contract).ConfigureAwait(true));
@@ -232,8 +200,8 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         upload = await this.UploadAsync(owner, record).ConfigureAwait(true);
         await this.DeleteRecordAsync(owner, record).ConfigureAwait(true);
         Assert.Equal(OpStatus.NotFound, (await Complete(StaffFileKind.Degree, "a").ConfigureAwait(true)).Status);
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 1").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 1").ConfigureAwait(true));
     }
 
     [Theory]
@@ -252,7 +220,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Invalid, status);
         Assert.Equal(1, _inspector.Deleted);
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
     }
 
     [Theory]
@@ -279,9 +247,9 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
 
         Assert.Equal(OpStatus.Unavailable, (await pending.WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(true)).Status);
         Assert.True(StaffFileTransfer.StaffFileCheckLimit < TimeSpan.FromSeconds(4));
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
         Assert.Equal(0L, await this.AuditCountAsync(AuditAction.StaffFileAdded).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 1").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{upload}' AND status = 1").ConfigureAwait(true));
 
         _inspector.Silent = null;
         _inspector.Probe = new StoredObjectProbe(StoredObjectProbeStatus.Found, 10, Pdf);
@@ -296,7 +264,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         RequestContext owner = this.Caller(organization, "owner");
         Guid first = await this.UploadAsync(owner, record).ConfigureAwait(true);
         Guid second = await this.UploadAsync(owner, record).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at, committed_at)
             SELECT '{organization.Id.Value}', ('00000000-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid, '{organization.Actor}', 8, 'bulk/' || g, 'staff-record-file', '{Pdf}', 1, 2, now(), now()
@@ -310,7 +278,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
             new[] { first, second }.Select(upload => Task.Run(() => service.CompleteUploadAsync(owner, new StaffFileCompletion(record, upload, StaffFileKind.Cv, "a", default, default))))).ConfigureAwait(true);
 
         Assert.Equal([OpStatus.Ok, OpStatus.Invalid], answers.Select(static a => a.Status).Order().ToArray());
-        Assert.Equal(100L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
+        Assert.Equal(100L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, (await service.RequestUploadAsync(owner, record, Pdf, 1).ConfigureAwait(true)).Status);
     }
 
@@ -323,12 +291,12 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Guid file = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
         Guid earlier = await this.UploadAsync(owner, record).ConfigureAwait(true);
         StaffFileService off = this.Service(storeEncrypts: false);
-        long rows = await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
+        long rows = await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
         int asked = _links.Asked.Count;
 
         Assert.Equal(OpStatus.Unavailable, (await off.RequestUploadAsync(owner, record, Pdf, 1).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Forbidden, (await off.RequestUploadAsync(this.Caller(organization, "hr:read"), record, Pdf, 1).ConfigureAwait(true)).Status);
-        Assert.Equal(rows, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true));
+        Assert.Equal(rows, await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true));
         Assert.Equal(asked, _links.Asked.Count);
 
         StaffFileListOutcome list = await off.ListAsync(owner, record).ConfigureAwait(true);
@@ -351,10 +319,10 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Guid upload = await this.UploadAsync(owner, record).ConfigureAwait(true);
         StaffFileCompletion completion = new(record, upload, StaffFileKind.Cv, "a", default, default);
 
-        StaffFileService noInspector = new(new PostgresStaffFileStore(_runtime), this.Transfer(inspector: false), true, _time);
+        StaffFileService noInspector = new(new PostgresStaffFileStore(_postgres.Runtime), this.Transfer(inspector: false), true, _time);
         Assert.Equal(OpStatus.Unavailable, (await noInspector.CompleteUploadAsync(owner, completion).ConfigureAwait(true)).Status);
 
-        StaffFileService none = new(new PostgresStaffFileStore(_runtime), new UnavailableStaffFileTransfer(), true, _time);
+        StaffFileService none = new(new PostgresStaffFileStore(_postgres.Runtime), new UnavailableStaffFileTransfer(), true, _time);
         Assert.Equal(OpStatus.Unavailable, (await none.RequestUploadAsync(owner, record, Pdf, 1).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Unavailable, (await none.CompleteUploadAsync(owner, completion).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Unavailable, (await none.OpenAsync(owner, file).ConfigureAwait(true)).Status);
@@ -385,7 +353,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         _links.Answers = true;
 
         // The row cannot be written: no link.
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             """
             CREATE FUNCTION refuse_opened() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN IF NEW.action = 91 THEN RAISE EXCEPTION ''no''; END IF; RETURN NEW; END';
             CREATE TRIGGER refuse_opened BEFORE INSERT ON audit_log FOR EACH ROW EXECUTE FUNCTION refuse_opened();
@@ -406,12 +374,12 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Organization organization = await this.SeedAsync().ConfigureAwait(true);
         Guid record = await this.RecordAsync(organization).ConfigureAwait(true);
         Guid file = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
-        StorageObjectId committed = new(await this.ScalarAsync<Guid>($"SELECT object_id FROM staff_record_file WHERE id = '{file}'").ConfigureAwait(true));
+        StorageObjectId committed = new(await _postgres.ScalarAsync<Guid>($"SELECT object_id FROM staff_record_file WHERE id = '{file}'").ConfigureAwait(true));
         StorageObjectId pending = new(await this.UploadAsync(this.Caller(organization, "owner"), record).ConfigureAwait(true));
         StorageService storage = this.Storage();
         int asked = _links.Asked.Count;
-        long rows = await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
-        long audit = await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true);
+        long rows = await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true);
+        long audit = await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true);
 
         foreach (RequestContext caller in new[] { this.Caller(organization, "owner"), this.Caller(organization, "member"), this.Caller(organization, "member", organization.Member) })
         {
@@ -433,8 +401,8 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         }
 
         Assert.Equal(asked, _links.Asked.Count);
-        Assert.Equal(rows, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true));
-        Assert.Equal(audit, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
+        Assert.Equal(rows, await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object").ConfigureAwait(true));
+        Assert.Equal(audit, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log").ConfigureAwait(true));
     }
 
     [Fact]
@@ -456,7 +424,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.NotFound, (await service.DownloadAsync(other, file).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.NotFound, await service.ChangeAsync(other, new StaffFileChangeCommand(file, 1, StaffFileKind.Cv, "b", default, default)).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.DeleteAsync(other, file).ConfigureAwait(true));
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file WHERE version = 1").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record_file WHERE version = 1").ConfigureAwait(true));
     }
 
     [Fact]
@@ -478,7 +446,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Assert.True(await this.RemovableAsync(record).ConfigureAwait(true));
 
         Guid contract = await this.ContractAsync(organization, record).ConfigureAwait(true);
-        await this.ExecAsync("UPDATE staff_record SET removable_as_mistake = true").ConfigureAwait(true);
+        await _postgres.ExecAsync("UPDATE staff_record SET removable_as_mistake = true").ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 2, StaffFileKind.Contract, "c", contract, default)).ConfigureAwait(true));
         Assert.False(await this.RemovableAsync(record).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 3, StaffFileKind.Contract, "c", Guid.CreateVersion7(), default)).ConfigureAwait(true));
@@ -488,7 +456,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Guid entry = await this.EventAsync(organization, record).ConfigureAwait(true);
         Assert.Equal(OpStatus.Invalid, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 3, StaffFileKind.Contract, "c", foreignContract, default)).ConfigureAwait(true));
         Assert.Equal(OpStatus.Invalid, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 3, StaffFileKind.Contract, "c", contract, entry)).ConfigureAwait(true));
-        Assert.Equal(contract, await this.ScalarAsync<Guid>($"SELECT contract_row_id FROM staff_record_file WHERE id = '{file}'").ConfigureAwait(true));
+        Assert.Equal(contract, await _postgres.ScalarAsync<Guid>($"SELECT contract_row_id FROM staff_record_file WHERE id = '{file}'").ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.DeleteAsync(owner, file).ConfigureAwait(true));
         Assert.False(await this.RemovableAsync(record).ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 3, StaffFileKind.Cv, "c", default, default)).ConfigureAwait(true));
@@ -515,23 +483,23 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         _ = await this.AddAsync(organization, record, StaffFileKind.Cv).ConfigureAwait(true);
 
         // The rows go; their files stay and are untied.
-        await this.ExecAsync($"DELETE FROM staff_contract WHERE id = '{contract}'; DELETE FROM staff_event WHERE id = '{entry}'").ConfigureAwait(true);
-        Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file WHERE contract_row_id IS NULL AND event_row_id IS NULL").ConfigureAwait(true));
+        await _postgres.ExecAsync($"DELETE FROM staff_contract WHERE id = '{contract}'; DELETE FROM staff_event WHERE id = '{entry}'").ConfigureAwait(true);
+        Assert.Equal(3L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record_file WHERE contract_row_id IS NULL AND event_row_id IS NULL").ConfigureAwait(true));
 
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
         StaffFileService service = this.Service();
         Assert.Equal(OpStatus.Conflict, await service.DeleteAsync(owner, onAnnex).ConfigureAwait(true));
         Assert.Equal(OpStatus.Ok, await service.ChangeAsync(owner, new StaffFileChangeCommand(onAnnex, 1, StaffFileKind.Degree, "d", default, default)).ConfigureAwait(true));
         Assert.Equal(OpStatus.Conflict, await this.Records().DeleteAsync(owner, record, await this.RecordVersionAsync(record).ConfigureAwait(true)).ConfigureAwait(true));
-        Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object o JOIN staff_record_file f ON f.object_id = o.id WHERE o.status = 2").ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
+        Assert.Equal(3L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object o JOIN staff_record_file f ON f.object_id = o.id WHERE o.status = 2").ConfigureAwait(true));
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = false WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
 
         Assert.Equal(OpStatus.Ok, await service.DeleteAsync(owner, onEvent).ConfigureAwait(true));
         await this.DeleteRecordAsync(owner, record).ConfigureAwait(true);
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
-        Assert.Equal(3L, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE status = 3").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM staff_record_file").ConfigureAwait(true));
+        Assert.Equal(3L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE status = 3").ConfigureAwait(true));
         Assert.Equal(1L, await this.AuditCountAsync(AuditAction.StaffFileDeleted).ConfigureAwait(true));
-        string detail = await this.ScalarAsync<string>($"SELECT detail_json::text FROM audit_log WHERE action = {(int)AuditAction.StaffRecordDeleted}").ConfigureAwait(true);
+        string detail = await _postgres.ScalarAsync<string>($"SELECT detail_json::text FROM audit_log WHERE action = {(int)AuditAction.StaffRecordDeleted}").ConfigureAwait(true);
         Assert.Contains("\"filesCv\": 1", detail, StringComparison.Ordinal);
         Assert.Contains("\"filesDegree\": 1", detail, StringComparison.Ordinal);
     }
@@ -546,26 +514,26 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         _ = await this.AddAsync(organization, record, StaffFileKind.Cv).ConfigureAwait(true);
         _ = await this.AddAsync(organization, record, StaffFileKind.Cv).ConfigureAwait(true);
         _ = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE staff_record SET member_id = '{organization.Member}', leaving_date = {(left ? "current_date" : "NULL")} WHERE id = '{record}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET member_id = '{organization.Member}', leaving_date = {(left ? "current_date" : "NULL")} WHERE id = '{record}'").ConfigureAwait(true);
 
         // Another organization's leaver with a CV, who is not being erased.
         Organization other = await this.SeedAsync().ConfigureAwait(true);
         Guid foreign = await this.RecordAsync(other).ConfigureAwait(true);
         Guid kept = await this.AddAsync(other, foreign, StaffFileKind.Cv).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE staff_record SET member_id = '{other.Member}', leaving_date = current_date WHERE id = '{foreign}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET member_id = '{other.Member}', leaving_date = current_date WHERE id = '{foreign}'").ConfigureAwait(true);
 
         await this.EraseAsync(organization, organization.Member, record).ConfigureAwait(true);
         await this.EraseAsync(organization, organization.Member, record).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE staff_record SET leaving_date = current_date WHERE id = '{record}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET leaving_date = current_date WHERE id = '{record}'").ConfigureAwait(true);
         await this.EraseAsync(organization, organization.Member, record).ConfigureAwait(true);
         // Erasing who uploaded takes nothing.
         await this.EraseAsync(organization, organization.Actor, record).ConfigureAwait(true);
 
-        Assert.Equal(1L, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record_file f JOIN storage_object o ON o.id = f.object_id WHERE f.id = '{kept}' AND o.status = 2").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record_file f JOIN storage_object o ON o.id = f.object_id WHERE f.id = '{kept}' AND o.status = 2").ConfigureAwait(true));
         long gone = left ? 2 : 0;
-        Assert.Equal(3 - gone, await this.ScalarAsync<long>($"SELECT count(*) FROM staff_record_file WHERE record_id = '{record}'").ConfigureAwait(true));
-        Assert.Equal(gone, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE status = 3").ConfigureAwait(true));
-        Assert.Equal(gone, await this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = 94 AND actor_member_id = '{organization.Actor}' AND target_member_id IS NULL AND target_id = '{record}'").ConfigureAwait(true));
+        Assert.Equal(3 - gone, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM staff_record_file WHERE record_id = '{record}'").ConfigureAwait(true));
+        Assert.Equal(gone, await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE status = 3").ConfigureAwait(true));
+        Assert.Equal(gone, await _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = 94 AND actor_member_id = '{organization.Actor}' AND target_member_id IS NULL AND target_id = '{record}'").ConfigureAwait(true));
         StaffFileListOutcome list = await this.Service().ListAsync(this.Caller(organization, "owner"), record).ConfigureAwait(true);
         Assert.All(list.Files, static f => Assert.Equal(string.Empty, f.UploaderName));
     }
@@ -579,10 +547,10 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         Guid filed = await this.AddAsync(organization, record, StaffFileKind.Degree).ConfigureAwait(true);
         Assert.Equal(OpStatus.Ok, await this.Service().DeleteAsync(owner, filed).ConfigureAwait(true));
         Guid abandoned = await this.UploadAsync(owner, record).ConfigureAwait(true);
-        await this.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
-        PostgresStorageObjectDeletionQueue objects = new(_runtime);
-        StoragePendingObjectSweeper sweeper = new(objects, new PostgresOrganizationDirectory(_runtime), _inspector, _time, StorageDomainPolicy.PendingUploadRetention, 100, _log);
-        Task<long> Rows() => this.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{abandoned}'");
+        await _postgres.ExecAsync($"UPDATE organization SET legal_hold = true WHERE id = '{organization.Id.Value}'").ConfigureAwait(true);
+        PostgresStorageObjectDeletionQueue objects = new(_postgres.Runtime);
+        StoragePendingObjectSweeper sweeper = new(objects, new PostgresOrganizationDirectory(_postgres.Runtime), _inspector, _time, StorageDomainPolicy.PendingUploadRetention, 100, _log);
+        Task<long> Rows() => _postgres.ScalarAsync<long>($"SELECT count(*) FROM storage_object WHERE id = '{abandoned}'");
 
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(1L, await Rows().ConfigureAwait(true));
@@ -591,14 +559,14 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         _inspector.DeleteFails = true;
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(1L, await Rows().ConfigureAwait(true));
-        Assert.Equal((short)3, await this.ScalarAsync<short>($"SELECT status::smallint FROM storage_object WHERE id = '{abandoned}'").ConfigureAwait(true));
+        Assert.Equal((short)3, await _postgres.ScalarAsync<short>($"SELECT status::smallint FROM storage_object WHERE id = '{abandoned}'").ConfigureAwait(true));
 
         _inspector.DeleteFails = false;
         await sweeper.SweepAsync(CancellationToken.None).ConfigureAwait(true);
         Assert.Equal(0L, await Rows().ConfigureAwait(true));
 
         // The file a manager deleted before the hold still waits.
-        Assert.Equal(1L, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE status = 3").ConfigureAwait(true));
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE status = 3").ConfigureAwait(true));
     }
 
     [Fact]
@@ -611,18 +579,18 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
         StaffFileService service = this.Service();
         Assert.Equal(OpStatus.Ok, (await service.OpenAsync(owner, file).ConfigureAwait(true)).Status);
         Assert.Equal(OpStatus.Ok, await service.ChangeAsync(owner, new StaffFileChangeCommand(file, 1, StaffFileKind.HealthCertificate, Sentinel + "2", default, default)).ConfigureAwait(true));
-        await this.ExecAsync($"UPDATE staff_record SET member_id = '{organization.Member}' WHERE id = '{record}'").ConfigureAwait(true);
+        await _postgres.ExecAsync($"UPDATE staff_record SET member_id = '{organization.Member}' WHERE id = '{record}'").ConfigureAwait(true);
 
         // A statement that fails with the name among its values gives away its SQLSTATE only.
-        await this.ExecAsync("ALTER TABLE staff_record_file ADD CONSTRAINT refuse_name CHECK (name NOT LIKE '%FAIL%')").ConfigureAwait(true);
+        await _postgres.ExecAsync("ALTER TABLE staff_record_file ADD CONSTRAINT refuse_name CHECK (name NOT LIKE '%FAIL%')").ConfigureAwait(true);
         InvalidOperationException failure = await Assert.ThrowsAsync<InvalidOperationException>(
             () => service.ChangeAsync(owner, new StaffFileChangeCommand(file, 2, StaffFileKind.Other, "SENTINEL-FAIL", default, default))).ConfigureAwait(true);
         Assert.DoesNotContain("SENTINEL", failure.ToString(), StringComparison.Ordinal);
 
         Assert.DoesNotContain("SENTINEL", _log.Text, StringComparison.Ordinal);
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE detail_json::text LIKE '%SENTINEL%'").ConfigureAwait(true));
-        Assert.Equal(0L, await this.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE original_file_name LIKE '%SENTINEL%' OR object_key LIKE '%SENTINEL%'").ConfigureAwait(true));
-        PostgresDataSubjectExportReader export = new(_runtime);
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM audit_log WHERE detail_json::text LIKE '%SENTINEL%'").ConfigureAwait(true));
+        Assert.Equal(0L, await _postgres.ScalarAsync<long>("SELECT count(*) FROM storage_object WHERE original_file_name LIKE '%SENTINEL%' OR object_key LIKE '%SENTINEL%'").ConfigureAwait(true));
+        PostgresDataSubjectExportReader export = new(_postgres.Runtime);
         Assert.Empty(await export.ListExportAttachmentsAsync(organization.Id, new MemberId(organization.Actor)).ConfigureAwait(true));
         Assert.Empty(await export.ListExportAttachmentsAsync(organization.Id, new MemberId(organization.Member)).ConfigureAwait(true));
     }
@@ -652,7 +620,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     {
         InMemoryChatStore chat = new(_time, _identity, _identity);
         return new StorageService(
-            new PostgresStorageObjectStore(_runtime),
+            new PostgresStorageObjectStore(_postgres.Runtime),
             chat,
             chat,
             _identity,
@@ -666,13 +634,13 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     }
 
     private StaffFileTransfer Transfer(bool inspector = true)
-        => new(new PostgresStorageObjectStore(_runtime), _identity, _time, inspector ? _inspector : null, new StorageQuota(_usage, _time, ceilingBytes: null), _links);
+        => new(new PostgresStorageObjectStore(_postgres.Runtime), _identity, _time, inspector ? _inspector : null, new StorageQuota(_usage, _time, ceilingBytes: null), _links);
 
     private StaffFileService Service(bool storeEncrypts = true)
-        => new(new PostgresStaffFileStore(_runtime), this.Transfer(), storeEncrypts, _time);
+        => new(new PostgresStaffFileStore(_postgres.Runtime), this.Transfer(), storeEncrypts, _time);
 
     private StaffRecordService Records()
-        => new(new PostgresStaffRecordStore(_runtime), null, new MemberProvisioning(new PostgresMemberDirectory(_runtime), new PostgresOrganizationRoleStore(_runtime), new PostgresOrganizationStore(_runtime), _time), _time, _log.For<StaffRecordService>());
+        => new(new PostgresStaffRecordStore(_postgres.Runtime), null, new MemberProvisioning(new PostgresMemberDirectory(_postgres.Runtime), new PostgresOrganizationRoleStore(_postgres.Runtime), new PostgresOrganizationStore(_postgres.Runtime), _time), _time, _log.For<StaffRecordService>());
 
     private async Task<Guid> RecordAsync(Organization organization)
     {
@@ -706,7 +674,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     {
         Guid row = Guid.CreateVersion7();
         string parentValue = parent is { } p ? $"'{p}'" : "NULL";
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"INSERT INTO staff_contract (organization_id, record_id, id, contract_type, contract_id, number, signing_date) VALUES ('{organization.Id.Value}', '{record}', '{row}', 2, {parentValue}, 'C', current_date)").ConfigureAwait(false);
         return row;
     }
@@ -714,14 +682,14 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     private async Task<Guid> EventAsync(Organization organization, Guid record)
     {
         Guid row = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"INSERT INTO staff_event (organization_id, record_id, id, kind, event_date, text) VALUES ('{organization.Id.Value}', '{record}', '{row}', 1, current_date, 't')").ConfigureAwait(false);
         return row;
     }
 
     private async Task EraseAsync(Organization organization, Guid member, Guid record)
     {
-        DataSubjectMemberScrub scrub = await new PostgresDataSubjectErasureStore(_runtime)
+        DataSubjectMemberScrub scrub = await new PostgresDataSubjectErasureStore(_postgres.Runtime)
             .ScrubMemberAsync(
                 organization.Id,
                 new MemberId(member),
@@ -774,7 +742,7 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     {
         OrganizationId id = OrganizationId.NewVersion7();
         Organization organization = new(id, Guid.CreateVersion7(), Guid.CreateVersion7());
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO organization (id, slug, name, status) VALUES ('{id.Value}', 'o-{id.Value:N}', 'Organization', 1);
             INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{id.Value}', '{organization.Actor}', 'Actor', 1, 1);
@@ -811,25 +779,13 @@ public sealed class StaffFileServiceIntegrationTests : IAsyncLifetime
     }
 
     private Task<long> RecordVersionAsync(Guid record)
-        => this.ScalarAsync<long>($"SELECT version FROM staff_record WHERE id = '{record}'");
+        => _postgres.ScalarAsync<long>($"SELECT version FROM staff_record WHERE id = '{record}'");
 
     private Task<bool> RemovableAsync(Guid record)
-        => this.ScalarAsync<bool>($"SELECT removable_as_mistake FROM staff_record WHERE id = '{record}'");
+        => _postgres.ScalarAsync<bool>($"SELECT removable_as_mistake FROM staff_record WHERE id = '{record}'");
 
     private Task<long> AuditCountAsync(AuditAction action)
-        => this.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)action}");
-
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-    }
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        using NpgsqlCommand command = _admin.CreateCommand(sql);
-        return (T)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
-    }
+        => _postgres.ScalarAsync<long>($"SELECT count(*) FROM audit_log WHERE action = {(int)action}");
 
     private sealed record Organization(OrganizationId Id, Guid Actor, Guid Member);
 

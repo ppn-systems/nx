@@ -3,13 +3,10 @@
 
 using System;
 using System.Threading.Tasks;
-using Npgsql;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Organizations;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Server.TestDoubles;
@@ -24,45 +21,15 @@ public sealed class PostgresOrganizationProfileIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
     private PostgresOrganizationStore? _store;
 
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-        _store = new PostgresOrganizationStore(_runtimeDataSource);
+        _store = new PostgresOrganizationStore(_postgres.Runtime);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task Rename_StoresTheName_AndAuditsWithoutIt_OncePerChange()
@@ -78,7 +45,7 @@ public sealed class PostgresOrganizationProfileIntegrationTests : IAsyncLifetime
         Assert.Null(unchanged);
         Assert.Equal("Trường Lê Lợi", (await _store.GetOrganizationAsync(organization).ConfigureAwait(true))!.Name);
         Assert.NotEqual("Trường Lê Lợi", (await _store.GetOrganizationAsync(other).ConfigureAwait(true))!.Name);
-        Assert.Equal(1L, await this.ScalarAsync<long>(
+        Assert.Equal(1L, await _postgres.ScalarAsync<long>(
             $"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}' AND action = {(short)AuditAction.OrganizationRenamed} AND detail_json IS NULL AND target_id IS NULL").ConfigureAwait(true));
         Assert.Equal(OpStatus.NotFound, (await _store.RenameOrganizationAsync(OrganizationId.NewVersion7(), admin, "x", s_now).ConfigureAwait(true)).Status);
     }
@@ -102,7 +69,7 @@ public sealed class PostgresOrganizationProfileIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, (await _store.SetOrganizationLogoAsync(organization, admin, null, s_now).ConfigureAwait(true)).Status);
         Assert.Equal((short)3, await this.StatusOfAsync(second).ConfigureAwait(true));
         Assert.Null((await _store.GetOrganizationAsync(organization).ConfigureAwait(true))!.LogoObjectId);
-        Assert.Equal(3L, await this.ScalarAsync<long>(
+        Assert.Equal(3L, await _postgres.ScalarAsync<long>(
             $"SELECT count(*) FROM audit_log WHERE organization_id = '{organization.Value}' AND action = {(short)AuditAction.OrganizationLogoChanged}").ConfigureAwait(true));
     }
 
@@ -132,7 +99,7 @@ public sealed class PostgresOrganizationProfileIntegrationTests : IAsyncLifetime
         StorageObjectId avatar = await this.InsertObjectAsync(organization, admin, purpose: 1, status: 2).ConfigureAwait(true);
         _ = await _store!.SetOrganizationLogoAsync(organization, admin, logo, s_now).ConfigureAwait(true);
 
-        _ = await new PostgresIdentityStores(_runtimeDataSource!).DataSubjects.Erasure.QueueMemberProfileObjectsAsync(organization, admin, s_now).ConfigureAwait(true);
+        _ = await new PostgresIdentityStores(_postgres.Runtime).DataSubjects.Erasure.QueueMemberProfileObjectsAsync(organization, admin, s_now).ConfigureAwait(true);
 
         Assert.Equal((short)3, await this.StatusOfAsync(avatar).ConfigureAwait(true));
         Assert.Equal((short)2, await this.StatusOfAsync(logo).ConfigureAwait(true));
@@ -142,7 +109,7 @@ public sealed class PostgresOrganizationProfileIntegrationTests : IAsyncLifetime
     {
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
             INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
@@ -153,7 +120,7 @@ public sealed class PostgresOrganizationProfileIntegrationTests : IAsyncLifetime
     private async Task<StorageObjectId> InsertObjectAsync(OrganizationId organization, MemberId member, short purpose, short status)
     {
         Guid id = Guid.CreateVersion7();
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             $"""
             INSERT INTO storage_object (organization_id, id, uploader_id, purpose, object_key, original_file_name, content_type, size_bytes, status, created_at)
             VALUES ('{organization.Value}', '{id}', '{member.Value}', {purpose}, '{organization.Value:N}/x/{id:N}', 'f.png', 'image/png', 5, {status}, now());
@@ -162,25 +129,5 @@ public sealed class PostgresOrganizationProfileIntegrationTests : IAsyncLifetime
     }
 
     private Task<short> StatusOfAsync(StorageObjectId id)
-        => this.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{id.Value}'");
-
-    private async Task<T> ScalarAsync<T>(string sql)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            return (T)(await cmd.ExecuteScalarAsync().ConfigureAwait(false))!;
-        }
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        NpgsqlConnection conn = await _adminDataSource!.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(sql, conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-    }
+        => _postgres.ScalarAsync<short>($"SELECT status FROM storage_object WHERE id = '{id.Value}'");
 }

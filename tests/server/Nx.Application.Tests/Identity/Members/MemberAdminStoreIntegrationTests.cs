@@ -18,9 +18,7 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
-using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Identity;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity.Members;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -34,55 +32,9 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
 
     private readonly PostgresTestDatabase _postgres = new();
 
-    private NpgsqlDataSource? _adminDataSource;
-    private NpgsqlDataSource? _runtimeDataSource;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnStr = _postgres.GetConnectionString();
-        _adminDataSource = PostgresDataSourceFactory.Create(adminConnStr);
-        await SqlMigrationRunner.MigrateAsync(_adminDataSource).ConfigureAwait(false);
-
-        NpgsqlConnection conn = await _adminDataSource.OpenConnectionAsync().ConfigureAwait(false);
-        await using (conn.ConfigureAwait(false))
-        {
-            using NpgsqlCommand cmd = new(
-                """
-                DO $$
-                BEGIN
-                    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                        CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                    END IF;
-                END
-                $$;
-                """,
-                conn);
-            _ = await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
-        }
-
-        NpgsqlConnectionStringBuilder runtimeBuilder = new(adminConnStr)
-        {
-            Username = "nx_runtime",
-            Password = "nx_runtime_test",
-        };
-        _runtimeDataSource = PostgresDataSourceFactory.Create(runtimeBuilder.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtimeDataSource is not null)
-        {
-            await _runtimeDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_adminDataSource is not null)
-        {
-            await _adminDataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task ListMembersForAdmin_ReturnsDisabledMembersWithRoleSlugs()
@@ -150,12 +102,12 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
         Assert.Equal((null, 1), Of(erased));
         Assert.DoesNotContain(rows, r => r.Id == abroad);
         await PostgresPlan.AssertReadOnceAsync(
-            _adminDataSource!, MemberSql.ListMembersForAdmin, "device_session", s.Organization.Value, s_now, 5000, DBNull.Value).ConfigureAwait(true);
+            _postgres.Admin, MemberSql.ListMembersForAdmin, "device_session", s.Organization.Value, s_now, 5000, DBNull.Value).ConfigureAwait(true);
     }
 
     private async Task ExecuteAsync(string sql, params object[] parameters)
     {
-        using NpgsqlCommand command = _adminDataSource!.CreateCommand(sql);
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand(sql);
         foreach (object parameter in parameters)
         {
             _ = command.Parameters.AddWithValue(parameter);
@@ -233,7 +185,7 @@ public sealed class MemberAdminStoreIntegrationTests : IAsyncLifetime
 
     private async Task<Seeded> SeedAsync(string slug)
     {
-        PostgresIdentityStores store = new(_runtimeDataSource!);
+        PostgresIdentityStores store = new(_postgres.Runtime);
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId owner = MemberId.NewVersion7();
 

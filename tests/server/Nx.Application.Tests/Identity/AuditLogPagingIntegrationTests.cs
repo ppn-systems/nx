@@ -7,7 +7,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Nalix.Abstractions.Security;
-using Npgsql;
 using Nx.Abstractions.Context;
 using Nx.Application.Identity;
 using Nx.Contracts.Common;
@@ -18,8 +17,6 @@ using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Xunit;
@@ -43,24 +40,10 @@ public sealed class AuditLogPagingIntegrationTests : IAsyncLifetime
     ];
 
     private readonly PostgresTestDatabase _postgres = new();
-    private NpgsqlDataSource? _dataSource;
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        _dataSource = PostgresDataSourceFactory.Create(_postgres.GetConnectionString());
-        await SqlMigrationRunner.MigrateAsync(_dataSource).ConfigureAwait(false);
-    }
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task DisposeAsync()
-    {
-        if (_dataSource is not null)
-        {
-            await _dataSource.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Theory]
     [InlineData(false, false)]
@@ -177,7 +160,7 @@ public sealed class AuditLogPagingIntegrationTests : IAsyncLifetime
     public async Task Count_StopsOneBehindItsCap()
     {
         OrganizationId organization = await this.SeedAsync("al-cap").ConfigureAwait(true);
-        Nx.Infrastructure.Persistence.Identity.Audit.PostgresAuditLogReader reader = new(_dataSource!);
+        Nx.Infrastructure.Persistence.Identity.Audit.PostgresAuditLogReader reader = new(_postgres.Admin);
 
         AuditLogPage capped = await reader.ListAuditLogAsync(organization, new AuditLogQuery { Limit = 5, CountCap = 124, ShowStaffRecords = true, ShowFileLibrary = true }).ConfigureAwait(true);
         AuditLogPage exact = await reader.ListAuditLogAsync(organization, new AuditLogQuery { Limit = 5, CountCap = 125, ShowStaffRecords = true, ShowFileLibrary = true }).ConfigureAwait(true);
@@ -186,14 +169,14 @@ public sealed class AuditLogPagingIntegrationTests : IAsyncLifetime
         Assert.Equal(new PageTotal(125, false), exact.Total);
     }
 
-    private AuditLogService Service() => new(new Nx.Infrastructure.Persistence.Identity.Audit.PostgresAuditLogReader(_dataSource!));
+    private AuditLogService Service() => new(new Nx.Infrastructure.Persistence.Identity.Audit.PostgresAuditLogReader(_postgres.Admin));
 
     // Twenty rows of each of the six actions and five changes that only tie an account to a staff record; one member is the
     // target of one account row and of one file library row.
     private async Task<OrganizationId> SeedAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        PostgresIdentityStores stores = new(_dataSource!);
+        PostgresIdentityStores stores = new(_postgres.Admin);
         await stores.Organizations.UpsertOrganizationAsync(new OrganizationRecord
         {
             Id = organization,
@@ -203,7 +186,7 @@ public sealed class AuditLogPagingIntegrationTests : IAsyncLifetime
             CreatedAt = s_now,
         }).ConfigureAwait(true);
 
-        Nx.Infrastructure.Persistence.Identity.Audit.PostgresAuditLogWriter writer = new(_dataSource!);
+        Nx.Infrastructure.Persistence.Identity.Audit.PostgresAuditLogWriter writer = new(_postgres.Admin);
         MemberId target = new(organization.Value);
         for (int i = 0; i < 125; i++)
         {

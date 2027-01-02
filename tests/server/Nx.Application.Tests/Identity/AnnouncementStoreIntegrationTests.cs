@@ -14,8 +14,6 @@ using Nx.Domain.Chat.Messages;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity;
 using Nx.Domain.Push;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
@@ -32,43 +30,9 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
     private readonly PostgresTestDatabase _postgres = new();
     private readonly DateTimeOffset _now = DateTimeOffset.FromUnixTimeMilliseconds(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
+    public Task InitializeAsync() => _postgres.StartAsync();
 
-    public async Task InitializeAsync()
-    {
-        await _postgres.StartAsync().ConfigureAwait(false);
-        string connection = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(connection);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        NpgsqlConnectionStringBuilder runtime = new(connection) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-    }
-
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Fact]
     public async Task AnAnnouncement_IsSeenOnlyInItsOrganization_AndClosedPerMember()
@@ -154,7 +118,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, await store.CreateAsync(organization, author, this.Draft(0, 24, AnnouncementLevel.Important), _now).ConfigureAwait(true));
         Assert.True(await store.ProcessDueAsync(organization, _now).ConfigureAwait(true));
 
-        PushJob job = Assert.Single(await new PostgresPushDeliveryStore(_runtime!).ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
+        PushJob job = Assert.Single(await new PostgresPushDeliveryStore(_postgres.Runtime).ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
 
         Assert.Equal(NotificationReason.Announcement, job.Entry.Reason);
         Assert.Equal((RoomId.Empty, 0L), (job.Entry.RoomId, job.Entry.RoomSeq));
@@ -183,7 +147,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
         PostgresAnnouncementStore store = this.Store();
         Assert.Equal(OpStatus.Ok, await store.CreateAsync(organization, author, this.Draft(1, 2), _now).ConfigureAwait(true));
         ManagedAnnouncement planned = Assert.Single(await store.ListAsync(organization, null, Guid.Empty, 10).ConfigureAwait(true));
-        NpgsqlConnection worker = await _admin!.OpenConnectionAsync().ConfigureAwait(true);
+        NpgsqlConnection worker = await _postgres.Admin.OpenConnectionAsync().ConfigureAwait(true);
         await using (worker.ConfigureAwait(true))
         {
             NpgsqlTransaction handling = await worker.BeginTransactionAsync().ConfigureAwait(true);
@@ -230,7 +194,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
         Assert.True(await store.ProcessDueAsync(organization, _now).ConfigureAwait(true));
         Guid id = Assert.Single(await store.ListActiveAsync(organization, author, _now).ConfigureAwait(true)).Id;
         FakeTimeProvider clock = new(_now.AddSeconds(1));
-        PostgresPushDeliveryStore pushes = new(_runtime!, clock);
+        PostgresPushDeliveryStore pushes = new(_postgres.Runtime, clock);
         PushJob claimed = Assert.Single(await pushes.ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
         if (withdraw)
         {
@@ -252,7 +216,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
         PostgresAnnouncementStore store = this.Store();
         Assert.Equal(OpStatus.Ok, await store.CreateAsync(organization, author, this.Draft(0, 1, AnnouncementLevel.Important), _now).ConfigureAwait(true));
         Assert.True(await store.ProcessDueAsync(organization, _now).ConfigureAwait(true));
-        Assert.Empty(await new PostgresPushDeliveryStore(_runtime!, new FakeTimeProvider(_now.AddHours(2))).ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
+        Assert.Empty(await new PostgresPushDeliveryStore(_postgres.Runtime, new FakeTimeProvider(_now.AddHours(2))).ClaimPushJobsAsync(organization, 10).ConfigureAwait(true));
 
         Assert.True(await store.ProcessDueAsync(organization, _now.AddHours(2)).ConfigureAwait(true));
 
@@ -271,7 +235,7 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
             Assert.Equal((OpStatus.Ok, true), await store.DismissAsync(organization, author, announcement.Id, _now).ConfigureAwait(true));
         }
 
-        PostgresRetentionStore retention = new(_runtime!);
+        PostgresRetentionStore retention = new(_postgres.Runtime);
 
         Assert.Equal(0, await retention.PurgeAnnouncementsAsync(organization, _now.AddMinutes(30), 100).ConfigureAwait(true));
         Assert.Equal(1, await retention.PurgeAnnouncementsAsync(organization, _now.AddHours(2), 100).ConfigureAwait(true));
@@ -279,17 +243,12 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
         Assert.Equal(1L, await this.ScalarAsync("SELECT count(*) FROM announcement_receipt").ConfigureAwait(true));
     }
 
-    private PostgresAnnouncementStore Store() => new(_runtime!);
+    private PostgresAnnouncementStore Store() => new(_postgres.Runtime);
 
-    // Asks the server again and again whether the other statement is waiting for a lock; each question is a round trip.
     private async Task UntilBlockedAsync(Task other)
     {
-        System.Diagnostics.Stopwatch waited = System.Diagnostics.Stopwatch.StartNew();
-        while (await this.ScalarAsync("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").ConfigureAwait(false) == 0)
-        {
-            Assert.False(other.IsCompleted);
-            Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "The statement never waited for the row.");
-        }
+        await _postgres.WaitForLockWaitersAsync(operation: other).ConfigureAwait(false);
+        Assert.False(other.IsCompleted);
     }
 
     private AnnouncementDraft Draft(int startHours, int endHours, AnnouncementLevel level = AnnouncementLevel.Normal)
@@ -298,33 +257,27 @@ public sealed class AnnouncementStoreIntegrationTests : IAsyncLifetime
     private async Task<(OrganizationId Organization, MemberId Member)> SeedOrganizationAsync()
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', 'a-{organization.Value:N}', 'School', 1)").ConfigureAwait(false);
+        await _postgres.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', 'a-{organization.Value:N}', 'School', 1)").ConfigureAwait(false);
         return (organization, await this.SeedMemberAsync(organization).ConfigureAwait(false));
     }
 
     private async Task<MemberId> SeedMemberAsync(OrganizationId organization, int devices = 0, int status = 2, bool erased = false)
     {
         MemberId member = MemberId.NewVersion7();
-        await this.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status, erased_at) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, {status}, {(erased ? "now()" : "NULL")})").ConfigureAwait(false);
+        await _postgres.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status, erased_at) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, {status}, {(erased ? "now()" : "NULL")})").ConfigureAwait(false);
         for (int i = 0; i < devices; i++)
         {
             Guid session = Guid.CreateVersion7();
-            await this.ExecAsync($"INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at) VALUES ('{organization.Value}', '{session}', '{member.Value}', gen_random_uuid(), 'Phone', decode(replace('{session}', '-', ''), 'hex'), now() + interval '1 day', now() + interval '30 days')").ConfigureAwait(false);
-            await this.ExecAsync($"INSERT INTO push_device (organization_id, id, member_id, device_session_id, provider, platform, token) VALUES ('{organization.Value}', '{Guid.CreateVersion7()}', '{member.Value}', '{session}', 1, 1, 'tok-{session:N}')").ConfigureAwait(false);
+            await _postgres.ExecAsync($"INSERT INTO device_session (organization_id, id, member_id, device_id, device_name, token_hash, idle_expires_at, absolute_expires_at) VALUES ('{organization.Value}', '{session}', '{member.Value}', gen_random_uuid(), 'Phone', decode(replace('{session}', '-', ''), 'hex'), now() + interval '1 day', now() + interval '30 days')").ConfigureAwait(false);
+            await _postgres.ExecAsync($"INSERT INTO push_device (organization_id, id, member_id, device_session_id, provider, platform, token) VALUES ('{organization.Value}', '{Guid.CreateVersion7()}', '{member.Value}', '{session}', 1, 1, 'tok-{session:N}')").ConfigureAwait(false);
         }
 
         return member;
     }
 
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin!.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
-    }
-
     private async Task<long> ScalarAsync(string sql)
     {
-        using NpgsqlCommand command = _admin!.CreateCommand(sql);
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand(sql);
         return Convert.ToInt64(await command.ExecuteScalarAsync().ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
     }
 }

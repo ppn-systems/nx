@@ -28,8 +28,6 @@ using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Identity.Sessions;
-using Nx.Infrastructure.Migrations;
-using Nx.Infrastructure.Persistence;
 using Nx.Infrastructure.Persistence.Identity;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
@@ -54,46 +52,16 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
     // Whole seconds, so that values survive the microsecond precision of timestamptz.
     private readonly FakeTimeProvider _time = new(DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
 
-    private NpgsqlDataSource? _admin;
-    private NpgsqlDataSource? _runtime;
     private PostgresIdentityStores? _stores;
 
     public async Task InitializeAsync()
     {
         TestPbkdf2Config.EnsureFastIterations();
         await _postgres.StartAsync().ConfigureAwait(false);
-        string adminConnectionString = _postgres.GetConnectionString();
-        _admin = PostgresDataSourceFactory.Create(adminConnectionString);
-        await SqlMigrationRunner.MigrateAsync(_admin).ConfigureAwait(false);
-        await this.ExecAsync(
-            """
-            DO $$
-            BEGIN
-                IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nx_runtime') THEN
-                    CREATE USER nx_runtime WITH PASSWORD 'nx_runtime_test' NOSUPERUSER NOBYPASSRLS IN ROLE nx_app;
-                END IF;
-            END
-            $$;
-            """).ConfigureAwait(false);
-        NpgsqlConnectionStringBuilder runtime = new(adminConnectionString) { Username = "nx_runtime", Password = "nx_runtime_test" };
-        _runtime = PostgresDataSourceFactory.Create(runtime.ConnectionString);
-        _stores = new PostgresIdentityStores(_runtime);
+        _stores = new PostgresIdentityStores(_postgres.Runtime);
     }
 
-    public async Task DisposeAsync()
-    {
-        if (_runtime is not null)
-        {
-            await _runtime.DisposeAsync().ConfigureAwait(false);
-        }
-
-        if (_admin is not null)
-        {
-            await _admin.DisposeAsync().ConfigureAwait(false);
-        }
-
-        await _postgres.DisposeAsync().ConfigureAwait(false);
-    }
+    public async Task DisposeAsync() => await _postgres.DisposeAsync().ConfigureAwait(false);
 
     [Theory]
     [InlineData(Change.Reset, true)]
@@ -187,7 +155,7 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
     {
         Seeded s = await this.SeedAsync(hasPassword: true).ConfigureAwait(true);
         (string? Hash, bool MustChange) before = await this.CredentialAsync(s).ConfigureAwait(true);
-        await this.ExecAsync(
+        await _postgres.ExecAsync(
             """
             CREATE FUNCTION refuse_revocation() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'revocation refused'; END $$;
             CREATE TRIGGER refuse_revocation BEFORE UPDATE OF revoked_at ON device_session FOR EACH ROW EXECUTE FUNCTION refuse_revocation();
@@ -338,15 +306,9 @@ public sealed class OwnPasswordRaceIntegrationTests : IAsyncLifetime
 
     private async Task<long> PasswordChangedRowsAsync(Seeded s)
     {
-        using NpgsqlCommand command = _admin!.CreateCommand(
+        using NpgsqlCommand command = _postgres.Admin.CreateCommand(
             $"SELECT count(*) FROM audit_log WHERE organization_id = '{s.Organization.Value}' AND action = {(int)AuditAction.PasswordChanged};");
         return (long)(await command.ExecuteScalarAsync().ConfigureAwait(false))!;
-    }
-
-    private async Task ExecAsync(string sql)
-    {
-        using NpgsqlCommand command = _admin!.CreateCommand(sql);
-        _ = await command.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
     /// <summary>The change that commits between the check and the write.</summary>
