@@ -4487,6 +4487,8 @@ async function roomsFlow(page, pg) {
     await page.fill('#rooms-query', 'lop 10a');
     await page.click('#rooms-find');
     await row('Tổ Toán').waitFor({ state: 'detached', timeout: 15000 });
+    // The rows go while the answer is on its way: wait for the one it should hold.
+    await row('Lớp 10A').waitFor({ timeout: 15000 });
     check('search ignores accents', (await row('Lớp 10A').count()) === 1);
     await page.fill('#rooms-query', '');
     await page.click('#rooms-find');
@@ -4494,6 +4496,7 @@ async function roomsFlow(page, pg) {
     await page.click('#rooms-filter');
     await page.check('#rooms-no-owner');
     await row('Lớp 10A').waitFor({ state: 'detached', timeout: 15000 });
+    await row('Tổ Toán').waitFor({ timeout: 15000 });
     check('the filter keeps only channels without an owner', (await row('Tổ Toán').count()) === 1);
     await page.uncheck('#rooms-no-owner');
     await row('Lớp 10A').waitFor({ timeout: 15000 });
