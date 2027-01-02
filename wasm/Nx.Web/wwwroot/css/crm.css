@@ -53,12 +53,16 @@ table.tasks td.tasks__note { overflow-wrap: anywhere; color: var(--text-secondar
     table.tasks .tasks__day, table.tasks .tasks__day th { display: block; }
     table.grid.tasks td.tasks__kind, table.grid.tasks td.tasks__due { display: inline; }
     table.grid.tasks td.tasks__kind::after { content: " · "; }
+    /* The day is a band across the list, and the two buttons of a task stand side by side. */
+    table.grid.tasks tbody tr.tasks__day { padding: 0; }
+    table.grid.tasks td.actions { width: auto; }
     table.grid.tasks td.actions .btn { min-height: 44px; }
 }
 
 /* What stands under the steps: one line of help and the pipeline's acts. */
 .pipeline-foot { margin: var(--space-3) 0; }
 .pipeline-foot__help { flex: 1 1 260px; margin: 0; }
+.pipeline-foot__help > span:not(:last-child) { margin-right: var(--space-2); }
 
 /* A field that may be left empty says so; every other one has to be filled. */
 .field__optional { color: var(--text-secondary); font-weight: 400; }
