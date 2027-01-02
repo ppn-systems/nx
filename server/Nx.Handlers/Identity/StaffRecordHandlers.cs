@@ -25,7 +25,7 @@ using Nx.Handlers.Session;
 
 namespace Nx.Handlers.Identity;
 
-/// <summary>Handles staff records (<c>0x1080</c>–<c>0x10AD</c> and the reminders at <c>0x10D0</c>). StaffRecordService decides who may do what.</summary>
+/// <summary>Handles staff records (<c>0x1080</c>–<c>0x10AD</c> and the reminders at <c>0x10D0</c>). The services decide who may do what.</summary>
 [PacketHandler("Nx.Identity.StaffRecords")]
 public sealed partial class StaffRecordHandlers
 {
@@ -33,16 +33,19 @@ public sealed partial class StaffRecordHandlers
 
     private readonly IStaffRecordService _service;
     private readonly IPeopleService _people;
+    private readonly IStaffReminderService _reminders;
     private readonly ConnectionRegistry _registry;
 
-    internal StaffRecordHandlers(IStaffRecordService service, IPeopleService people, ConnectionRegistry registry)
+    internal StaffRecordHandlers(IStaffRecordService service, IPeopleService people, IStaffReminderService reminders, ConnectionRegistry registry)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentNullException.ThrowIfNull(people);
+        ArgumentNullException.ThrowIfNull(reminders);
         ArgumentNullException.ThrowIfNull(registry);
 
         _service = service;
         _people = people;
+        _reminders = reminders;
         _registry = registry;
     }
 

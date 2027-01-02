@@ -107,24 +107,6 @@ public interface IStaffRecordStore
         Func<StaffRecordAggregate, StaffAuditDecision> decide,
         CancellationToken ct = default);
 
-    /// <summary>Counts what is due on <paramref name="today"/>.</summary>
-    Task<StaffReminderCounts> CountRemindersAsync(OrganizationId organizationId, DateOnly today, CancellationToken ct = default);
-
-    /// <summary>Lists one page of what is due, the earliest due date first.</summary>
-    Task<StaffReminderPage> ListRemindersAsync(OrganizationId organizationId, StaffReminderFilter filter, CancellationToken ct = default);
-
-    /// <summary>
-    /// Holds the record, reads the reminder of <paramref name="kind"/> as it is due on <paramref name="today"/> (null when
-    /// none is) and writes what <paramref name="decide"/> says. <see cref="OpStatus.NotFound"/> comes without asking it.
-    /// </summary>
-    Task<OpStatus> ChangeReminderAsync(
-        OrganizationId organizationId,
-        Guid recordId,
-        StaffReminderKind kind,
-        DateOnly today,
-        Func<StaffReminderRow?, StaffReminderDecision> decide,
-        CancellationToken ct = default);
-
     /// <summary>Reads the retention term in months; <c>0</c> is not set.</summary>
     Task<int> GetRetentionMonthsAsync(OrganizationId organizationId, CancellationToken ct = default);
 

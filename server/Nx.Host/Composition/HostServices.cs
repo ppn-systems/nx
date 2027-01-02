@@ -101,6 +101,9 @@ internal sealed record HostServices
     /// <summary>Gets the service of the list of people.</summary>
     public IPeopleService? People { get; init; }
 
+    /// <summary>Gets the staff reminder service.</summary>
+    public IStaffReminderService? StaffReminders { get; init; }
+
     public IStaffFileService? StaffFiles { get; init; }
 
     /// <summary>Gets the privacy notice service.</summary>

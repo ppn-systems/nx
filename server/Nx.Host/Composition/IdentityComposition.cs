@@ -148,6 +148,10 @@ internal static class IdentityComposition
             loggerFactory.CreateLogger<PeopleService>());
     }
 
+    /// <summary>Creates the staff reminder service over PostgreSQL.</summary>
+    internal static IStaffReminderService CreateStaffReminderService(NpgsqlDataSource dataSource)
+        => new StaffReminderService(new PostgresStaffRecordStore(dataSource), TimeProvider.System);
+
     /// <summary>Creates the organization chat privacy settings service.</summary>
     internal static IOrganizationSettingsService CreateOrganizationSettingsService(
         IOrganizationStore store,
