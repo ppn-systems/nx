@@ -6,7 +6,7 @@
 @inject IStringLocalizer<Strings> L
 @using Microsoft.AspNetCore.Components.Routing
 
-<NavigationLock ConfirmExternalNavigation="LeavingLosesDraft" OnBeforeInternalNavigation="ConfirmLeaveAsync" />
+<LeaveQuestion When="LeavingLosesDraft" Title="@L["Roles_LeaveTitle"]" Message="@L["Roles_Leave"]" ConfirmText="@L["Roles_LeaveConfirm"]" OnLeave="_screen.CloseEditor" />
 
 @{
     var draft = _screen.Draft;
@@ -34,12 +34,14 @@ else if (draft is not null)
 {
     @* The search has a form of its own, so that Enter in it does not take the role to its review. *@
     <form id="role-search-form" role="search" @onsubmit="Ignore" @onsubmit:preventDefault></form>
-    <form class="form-column stack" id="role-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
+    <form class="stack" id="role-form" @onsubmit="SubmitAsync" @onsubmit:preventDefault autocomplete="off">
         @if (draft.IsReviewing)
         {
-            <h2>@L["Roles_Review_Title"]</h2>
-            <div id="role-summary" class="card" tabindex="-1" @ref="_summary">
-                <RoleReview Screen="_screen" />
+            <div class="form-column stack">
+                <h2>@L["Roles_Review_Title"]</h2>
+                <div id="role-summary" class="card" tabindex="-1" @ref="_summary">
+                    <RoleReview Screen="_screen" />
+                </div>
             </div>
         }
         else
@@ -47,126 +49,164 @@ else if (draft is not null)
             var held = RoleCompiler.Effective(draft.Permissions, draft.Inherits, _screen.Roles);
             var groups = _screen.EditorGroups(node => PermissionText.Name(L, node) + " " + PermissionText.Text(L, node));
             var searching = draft.Search.Trim().Length > 0;
-            <div class="card">
-                <div class="field">
-                    <label class="field__label" for="role-name">@L["Roles_DisplayName"]</label>
-                    <input id="role-name" type="text" maxlength="@RoleDraft.MaxDisplayNameLength" value="@draft.DisplayName" @oninput="e => _screen.SetName(e.Value?.ToString() ?? string.Empty)" />
-                </div>
-                @if (!draft.IsEdit)
-                {
-                    <div class="field">
-                        <label class="field__label" for="role-start">@L["Roles_Start"]</label>
-                        <select id="role-start" value="@(draft.CopiedFrom?.Slug ?? string.Empty)" @onchange="e => _screen.StartFrom(_screen.Role(e.Value?.ToString() ?? string.Empty))">
-                            <option value="" selected="@(draft.CopiedFrom is null)">@L["Roles_Start_Empty"]</option>
-                            @foreach (var source in _screen.Roles)
-                            {
-                                <option value="@source.Slug" selected="@(draft.CopiedFrom?.Slug == source.Slug)">@RoleText.Name(L, source)</option>
-                            }
-                        </select>
-                        @if (draft.IsCopy)
+            <div class="role-layout">
+                <div class="stack">
+                    <div class="card stack">
+                        <div class="field">
+                            <label class="field__label" for="role-name">@L["Roles_DisplayName"]</label>
+                            <FieldError For="role-name" Error="@NameError" Context="wrong">
+                                <input id="role-name" type="text" maxlength="@RoleDraft.MaxDisplayNameLength" @attributes="wrong" @ref="_name" value="@draft.DisplayName" @oninput="e => _screen.SetName(e.Value?.ToString() ?? string.Empty)" />
+                            </FieldError>
+                        </div>
+                        @if (!draft.IsEdit)
                         {
-                            <p class="field__help" role="status">@Format("Roles_CopyNotice", RoleText.Name(L, draft.CopiedFrom!))</p>
-                        }
-                    </div>
-                    @if (draft.Omitted.Count > 0)
-                    {
-                        <details id="role-omitted" class="perm-group">
-                            <summary>@Format("Roles_Omitted_Title", draft.Omitted.Count)</summary>
-                            <ul class="perm-list">
-                                @foreach (var omitted in draft.Omitted)
+                            <div class="field">
+                                <label class="field__label" for="role-start">@L["Roles_Start"]</label>
+                                <select id="role-start" value="@(draft.CopiedFrom?.Slug ?? string.Empty)" @onchange="e => _screen.StartFrom(_screen.Role(e.Value?.ToString() ?? string.Empty))">
+                                    <option value="" selected="@(draft.CopiedFrom is null)">@L["Roles_Start_Empty"]</option>
+                                    @foreach (var source in _screen.Roles)
+                                    {
+                                        <option value="@source.Slug" selected="@(draft.CopiedFrom?.Slug == source.Slug)">@RoleText.Name(L, source)</option>
+                                    }
+                                </select>
+                                @if (draft.IsCopy)
                                 {
-                                    <li data-node="@omitted.Node">@PermissionText.Name(L, omitted.Node)<span class="perm__risk">@L[omitted.ReasonKey]</span></li>
+                                    <p class="field__help" role="status">@Format("Roles_CopyNotice", RoleText.Name(L, draft.CopiedFrom!))</p>
                                 }
-                            </ul>
-                        </details>
-                    }
-                }
-            </div>
-
-            <div class="card">
-                <fieldset class="choices">
-                    <legend>@L["Roles_ManageQuestion"]</legend>
-                    <div class="choice">
-                        <label class="check"><input id="role-manage-no" type="radio" name="role-manage" checked="@(!draft.ManagesAccounts)" @onchange="() => _screen.SetManagesAccounts(false)" /><span>@L["Roles_Manage_No"]</span></label>
-                        <p class="field__help">@L["Roles_Manage_NoHelp"]</p>
-                    </div>
-                    <div class="choice">
-                        <label class="check"><input id="role-manage-yes" type="radio" name="role-manage" checked="@draft.ManagesAccounts" disabled="@(!_screen.CanManageAccountsAnswer && !draft.ManagesAccounts)" @onchange="() => _screen.SetManagesAccounts(true)" /><span>@L["Roles_Manage_Yes"]</span></label>
-                        <p class="field__help">@L[_screen.CanManageAccountsAnswer ? "Roles_Manage_YesHelp" : "Roles_Manage_Blocked"]</p>
-                    </div>
-                </fieldset>
-                @if (_screen.ManageableRoles() is { Count: > 0 } manageable)
-                {
-                    <p id="role-manageable">@Format("Roles_Manages", RoleText.List(L, manageable.Select(static r => r.Slug), _screen.Roles))</p>
-                }
-                <RoleWarnings Permissions="held.Keys" Priority="draft.Priority" />
-            </div>
-
-            <div class="field">
-                <label class="field__label" for="role-search">@L["Roles_Search"]</label>
-                <input id="role-search" type="search" form="role-search-form" @bind="draft.Search" @bind:event="oninput" />
-            </div>
-            @if (groups.Count == 0)
-            {
-                <p role="status">@L["Roles_SearchEmpty"]</p>
-            }
-            @foreach (var group in groups.Where(static g => !IsTechnical(g)))
-            {
-                @GroupBox(draft, held, group, searching)
-            }
-
-            <details class="card perm-group" id="role-advanced" open="@(draft.ShowsCode || searching && groups.Any(IsTechnical))">
-                <summary>@L["Roles_Advanced"]</summary>
-                <div class="field">
-                    <label class="field__label" for="role-slug">@L["Roles_Slug"]</label>
-                    <input id="role-slug" type="text" maxlength="@RoleDraft.MaxSlugLength" disabled="@draft.IsEdit" @bind="draft.Slug" @bind:event="oninput" />
-                </div>
-                <div class="field">
-                    <label class="field__label" for="role-priority">@L["Roles_Priority"]</label>
-                    <input id="role-priority" type="number" min="0" max="@RankLimit()" aria-describedby="role-priority-help" @bind="draft.Priority" />
-                    <p class="field__help" id="role-priority-help">@PriorityHelp()</p>
-                </div>
-                <fieldset>
-                    <legend>@L["Roles_Inherits"]</legend>
-                    <p class="field__help">@L["Roles_InheritsHelp"]</p>
-                    @foreach (var parent in _screen.Roles)
-                    {
-                        @if (parent.Slug != draft.Slug || !draft.IsEdit)
-                        {
-                            <label class="check" @key="parent.Slug">
-                                <input type="checkbox" class="act-inherit" value="@parent.Slug" disabled="@(!_screen.CanToggleInherit(parent))" checked="@draft.Inherits.Contains(parent.Slug)" @onchange="e => CheckboxSelection.Toggle(draft.Inherits, parent.Slug, e)" />
-                                <span>@RoleText.Name(L, parent)</span>
-                            </label>
+                            </div>
+                            @if (draft.Omitted.Count > 0)
+                            {
+                                <Fold Kind="role.omitted" Id="role-omitted" Plain FoldedAtFirst Title="@Format("Roles_Omitted_Title", draft.Omitted.Count)">
+                                    <ul class="perm-list">
+                                        @foreach (var omitted in draft.Omitted)
+                                        {
+                                            <li data-node="@omitted.Node">@PermissionText.Name(L, omitted.Node)<span class="perm__risk">@L[omitted.ReasonKey]</span></li>
+                                        }
+                                    </ul>
+                                </Fold>
+                            }
                         }
+                    </div>
+
+                    <div class="card">
+                        <fieldset class="choices">
+                            <legend>@L["Roles_ManageQuestion"]</legend>
+                            <div class="choice">
+                                <label class="check"><input id="role-manage-no" type="radio" name="role-manage" checked="@(!draft.ManagesAccounts)" @onchange="() => _screen.SetManagesAccounts(false)" /><span>@L["Roles_Manage_No"]</span></label>
+                                <p class="field__help">@L["Roles_Manage_NoHelp"]</p>
+                            </div>
+                            <div class="choice">
+                                <label class="check"><input id="role-manage-yes" type="radio" name="role-manage" checked="@draft.ManagesAccounts" disabled="@(!_screen.CanManageAccountsAnswer && !draft.ManagesAccounts)" @onchange="() => _screen.SetManagesAccounts(true)" /><span>@L["Roles_Manage_Yes"]</span></label>
+                                <p class="field__help">@L[_screen.CanManageAccountsAnswer ? "Roles_Manage_YesHelp" : "Roles_Manage_Blocked"]</p>
+                            </div>
+                        </fieldset>
+                    </div>
+
+                    <div class="field">
+                        <label class="field__label" for="role-search">@L["Roles_Search"]</label>
+                        <input id="role-search" type="search" form="role-search-form" @bind="draft.Search" @bind:event="oninput" />
+                    </div>
+                    @if (groups.Count == 0)
+                    {
+                        <p role="status">@L["Roles_SearchEmpty"]</p>
                     }
-                </fieldset>
-                @foreach (var group in groups.Where(IsTechnical))
+                    <FoldGroup>
+                        @foreach (var group in groups.Where(static g => !IsTechnical(g)))
+                        {
+                            <div class="perm-group" data-group="@group.Key" @key="group.Key">
+                                <Fold Kind="@("role.group." + group.Key)" Title="@L[group.TitleKey]" Summary="@GroupCount(group.Key, held)" FoldedAtFirst Needs="searching">
+                                    @GroupBox(draft, held, group)
+                                </Fold>
+                            </div>
+                        }
+
+                        <Fold Kind="role.advanced" Id="role-advanced" Title="@L["Roles_Advanced"]" FoldedAtFirst Needs="@(draft.ShowsCode || SlugError is not null || searching && groups.Any(IsTechnical))">
+                            <div class="field">
+                                <label class="field__label" for="role-slug">@L["Roles_Slug"]</label>
+                                <FieldError For="role-slug" Error="@SlugError" Context="wrong">
+                                    <input id="role-slug" type="text" maxlength="@RoleDraft.MaxSlugLength" @attributes="wrong" disabled="@draft.IsEdit" @bind="draft.Slug" @bind:event="oninput" />
+                                </FieldError>
+                            </div>
+                            <div class="field">
+                                <label class="field__label" for="role-priority">@L["Roles_Priority"]</label>
+                                <input id="role-priority" type="number" min="0" max="@RankLimit()" aria-describedby="role-priority-help" @bind="draft.Priority" />
+                                <p class="field__help" id="role-priority-help">@PriorityHelp()</p>
+                            </div>
+                            <fieldset>
+                                <legend>@L["Roles_Inherits"]</legend>
+                                <p class="field__help">@L["Roles_InheritsHelp"]</p>
+                                @foreach (var parent in _screen.Roles)
+                                {
+                                    @if (parent.Slug != draft.Slug || !draft.IsEdit)
+                                    {
+                                        <label class="check" @key="parent.Slug">
+                                            <input type="checkbox" class="act-inherit" value="@parent.Slug" disabled="@(!_screen.CanToggleInherit(parent))" checked="@draft.Inherits.Contains(parent.Slug)" @onchange="e => CheckboxSelection.Toggle(draft.Inherits, parent.Slug, e)" />
+                                            <span>@RoleText.Name(L, parent)</span>
+                                        </label>
+                                    }
+                                }
+                            </fieldset>
+                            @foreach (var group in groups.Where(IsTechnical))
+                            {
+                                <div class="stack stack--sm" data-group="@group.Key" @key="group.Key">
+                                    <h3>@L[group.TitleKey]</h3>
+                                    @GroupBox(draft, held, group)
+                                </div>
+                            }
+                            <PermissionNodes Entries="held.Keys" />
+                        </Fold>
+                    </FoldGroup>
+                </div>
+
+                <aside class="card stack role-overview" id="role-overview" aria-labelledby="role-overview-title">
+                    <h2 id="role-overview-title">@L["Roles_Overview"]</h2>
+                    <p>@Format("Roles_Overview_Count", held.Count)</p>
+                    @if (_screen.ManageableRoles() is { Count: > 0 } manageable)
+                    {
+                        <p id="role-manageable">@Format("Roles_Manages", RoleText.List(L, manageable.Select(static r => r.Slug), _screen.Roles))</p>
+                    }
+                    @* A new role that nothing has been ticked for yet is not wrong, only unfinished. *@
+                    @if (draft.IsEdit || draft.Permissions.Count > 0 || draft.Inherits.Count > 0)
+                    {
+                        <RoleWarnings Permissions="held.Keys" Priority="draft.Priority" />
+                    }
+                </aside>
+            </div>
+        }
+
+        @if (_screen.IsDraftChanged || _screen.EditorNeedsLoad || _screen.EditorErrorKey is not null || _screen.IsBusy)
+        {
+            <div class="save-bar" id="role-save-bar" role="group" aria-label="@L["Roles_Unsaved_Label"]">
+                <div class="save-bar__text" aria-live="polite">
+                    <p>@Unsaved(draft)</p>
+                    @if (_screen.EditorErrorKey is not null && NameError is null && SlugError is null)
+                    {
+                        <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
+                    }
+                    @if (_screen.EditorNeedsLoad && draft.IsEdit)
+                    {
+                        <p class="field__help">@L["Action_LoadPresent_Hint"]</p>
+                    }
+                </div>
+                @if (draft.IsEdit)
                 {
-                    @GroupBox(draft, held, group, searching)
+                    <button id="role-cancel" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="Discard">@L["Roles_Discard"]</button>
                 }
-                <PermissionNodes Entries="held.Keys" />
-            </details>
+                else
+                {
+                    <button id="role-cancel" type="button" class="btn btn--secondary" @onclick='() => Nav.NavigateTo("roles")'>@L["Common_Cancel"]</button>
+                }
+                @if (_screen.EditorNeedsLoad)
+                {
+                    <button type="button" class="btn btn--secondary act-load-present" disabled="@_screen.IsBusy" @onclick="() => _screen.LoadPresentAsync()">@L["Action_LoadPresent"]</button>
+                }
+                @if (draft.IsReviewing)
+                {
+                    <button id="role-back" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="_screen.BackToForm">@L["Roles_Back"]</button>
+                }
+                <button id="role-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L[draft.IsReviewing ? "Common_Save" : "Roles_Review"]</button>
+            </div>
         }
-        @if (_screen.EditorErrorKey is not null)
-        {
-            <p class="error" role="alert">@L[_screen.EditorErrorKey]</p>
-        }
-        @if (_screen.EditorNeedsLoad && draft.IsEdit)
-        {
-            <p class="field__help">@L["Action_LoadPresent_Hint"]</p>
-        }
-        <div class="cluster">
-            <button id="role-cancel" type="button" class="btn btn--secondary" @onclick='() => Nav.NavigateTo("roles")'>@L["Common_Cancel"]</button>
-            @if (_screen.EditorNeedsLoad)
-            {
-                <button type="button" class="btn btn--secondary act-load-present" disabled="@_screen.IsBusy" @onclick="() => _screen.LoadPresentAsync()">@L["Action_LoadPresent"]</button>
-            }
-            @if (draft.IsReviewing)
-            {
-                <button id="role-back" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="_screen.BackToForm">@L["Roles_Back"]</button>
-            }
-            <button id="role-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L[draft.IsReviewing ? "Common_Save" : "Roles_Review"]</button>
-        </div>
     </form>
 }
 else if (role is not null)
@@ -188,6 +228,8 @@ else
     private RolesScreen _screen = default!;
     private ElementReference _summary;
     private bool _focusSummary;
+    private bool _focusName;
+    private ElementReference _name;
     private bool _opened;
 
     /// <summary>The role shown or changed; null when a role is being made.</summary>
@@ -266,21 +308,37 @@ else
         }
     }
 
-    private async Task ConfirmLeaveAsync(LocationChangingContext context)
+    private string? NameError => _screen.EditorErrorKey is "Roles_Error_Name" or "Roles_Error_SystemName" ? L[_screen.EditorErrorKey].Value : null;
+
+    private string? SlugError => _screen.EditorErrorKey is "Roles_Error_SlugTaken" ? L[_screen.EditorErrorKey].Value : null;
+
+    // Drops what was changed and stays on the role; the bar goes with it, so the focus is given a place.
+    private void Discard()
     {
-        if (!LeavingLosesDraft)
+        if (Slug is not null && _screen.Role(Slug) is { } role)
         {
-            return;
+            _screen.OpenEdit(role);
+            _focusName = true;
+        }
+    }
+
+    private string Unsaved(RoleDraft draft)
+    {
+        if (!draft.IsEdit)
+        {
+            return L["Roles_Unsaved_New"];
         }
 
-        if (await Js.InvokeAsync<bool>("confirm", L["Roles_Leave"].Value))
-        {
-            _screen.CloseEditor();
-        }
-        else
-        {
-            context.PreventNavigation();
-        }
+        var changes = _screen.Changes();
+        return changes.Added.Count == 0 && changes.Removed.Count == 0
+            ? L["Roles_Unsaved_Other"].Value
+            : Format("Roles_Unsaved_Permissions", changes.Added.Count, changes.Removed.Count);
+    }
+
+    private string GroupCount(string key, IReadOnlyDictionary<string, PermissionSource> held)
+    {
+        var all = _screen.EditorCatalog.First(g => g.Key == key).Nodes;
+        return Format("Roles_GroupCount", all.Count(held.ContainsKey), all.Count);
     }
 
     // The button just pressed turns into Save: focus goes to the summary, so it is announced and Enter does not save.
@@ -291,6 +349,11 @@ else
         {
             _focusSummary = false;
             await _summary.FocusAsync();
+        }
+        else if (_focusName && _screen.Draft is { IsReviewing: false })
+        {
+            _focusName = false;
+            await _name.FocusAsync();
         }
     }
 
@@ -313,21 +376,18 @@ else
         // Nothing to send: the list follows what is typed.
     }
 
-    private RenderFragment GroupBox(RoleDraft draft, IReadOnlyDictionary<string, PermissionSource> held, PermissionGroup group, bool searching) => @<text>
+    private RenderFragment GroupBox(RoleDraft draft, IReadOnlyDictionary<string, PermissionSource> held, PermissionGroup group) => @<text>
         @{
-            var all = _screen.EditorCatalog.First(g => g.Key == group.Key).Nodes;
             var targets = _screen.GroupTargets(group);
             var covered = targets.Count > 0 && targets.All(n => _screen.CoveredBy(n) is not null);
         }
-        <details class="card perm-group" data-group="@group.Key" open="@searching" @key="group.Key">
-            <summary>@L[group.TitleKey] <span class="perm-group__count">@Format("Roles_GroupCount", all.Count(held.ContainsKey), all.Count)</span></summary>
-            @if (targets.Count > 0)
-            {
-                <label class="check">
-                    <input type="checkbox" class="act-group" disabled="@covered" checked="@targets.All(n => draft.Permissions.Contains(n) || _screen.CoveredBy(n) is not null)" @onchange="e => _screen.SetGroup(group, e.Value is true)" />
-                    <span>@L["Roles_TickGroup"]</span>
-                </label>
-            }
+        @if (targets.Count > 0)
+        {
+            <label class="check">
+                <input type="checkbox" class="act-group" disabled="@covered" checked="@targets.All(n => draft.Permissions.Contains(n) || _screen.CoveredBy(n) is not null)" @onchange="e => _screen.SetGroup(group, e.Value is true)" />
+                <span>@L["Roles_TickGroup"]</span>
+            </label>
+        }
             @foreach (var node in group.Nodes)
             {
                 var via = draft.Permissions.Contains(node) ? null : _screen.CoveredBy(node);
@@ -358,7 +418,6 @@ else
                     </span>
                 </label>
             }
-        </details>
     </text>;
 
     private int RankLimit()

@@ -62,6 +62,7 @@ public sealed class OrganizationUnitMembersPagingTests : IAsyncLifetime, IDispos
         DomRenderer page = this._page!;
 
         Assert.Equal(50, (await RowsAsync(page, "unit-members-assigned").ConfigureAwait(true)).Count);
+        await page.ClickAsync(await page.ByIdAsync("unit-members-add").ConfigureAwait(true)).ConfigureAwait(true);
         Assert.Equal(50, (await RowsAsync(page, "unit-members-candidates").ConfigureAwait(true)).Count);
     }
 
@@ -150,6 +151,7 @@ public sealed class OrganizationUnitMembersPagingTests : IAsyncLifetime, IDispos
         OrganizationMemberSnapshot[] found = [.. Enumerable.Range(0, 60).Select(static i => new OrganizationMemberSnapshot(Guid.CreateVersion7(), Name(i), i + "@x.test"))];
         await this.ShowAsync(assigned: 0, others: 0, found: found).ConfigureAwait(true);
         DomRenderer page = this._page!;
+        await page.ClickAsync(await page.ByIdAsync("unit-members-add").ConfigureAwait(true)).ConfigureAwait(true);
 
         Assert.Equal(50, (await RowsAsync(page, "unit-members-candidates").ConfigureAwait(true)).Count);
         Assert.DoesNotContain(await page.NodesAsync().ConfigureAwait(true), static n => n.HasClass("pager__pages"));
@@ -179,7 +181,7 @@ public sealed class OrganizationUnitMembersPagingTests : IAsyncLifetime, IDispos
             .Where(static n => n.Tag == "td" && n.HasClass("cell-name")).Select(static n => n.Text.Trim())];
 
     private static async Task<DomNode> FirstRemoveAsync(DomRenderer page)
-        => (await page.ByIdAsync("unit-members-assigned").ConfigureAwait(true)).All().First(static n => n.HasClass("btn--danger"));
+        => (await page.ByIdAsync("unit-members-assigned").ConfigureAwait(true)).All().First(static n => n.HasClass("act-remove"));
 
     // A page number is a link: the browser follows it.
     private async Task FollowAsync(DomRenderer page, string number)

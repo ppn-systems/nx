@@ -71,7 +71,7 @@ public sealed class OrganizationUnitMembersPageTests : IAsyncLifetime
 
         Assert.Contains("UnitMembers_Unnamed", html, StringComparison.Ordinal);
         Assert.DoesNotContain("Error_Forbidden", html, StringComparison.Ordinal);
-        Assert.Equal(maySearch, html.Contains("unit-members-candidates", StringComparison.Ordinal));
+        Assert.Equal(maySearch, html.Contains("unit-members-add", StringComparison.Ordinal));
         _ = await client.Members.DidNotReceive().ListMembersForAdminAsync(Arg.Any<CancellationToken>()).ConfigureAwait(true);
     }
 
@@ -122,14 +122,14 @@ public sealed class OrganizationUnitMembersPageTests : IAsyncLifetime
                 }
 
                 // Typing in the filter is what makes the page draw again.
-                screen.Query = "x";
+                screen.PickerQuery = "x";
                 ((IHandleEvent)page).HandleEventAsync(new EventCallbackWorkItem(static () => { }), null).GetAwaiter().GetResult();
                 return root.ToHtmlString();
             }).ConfigureAwait(true);
 
             Assert.Contains("Units_Error_TooManyChanges", html, StringComparison.Ordinal);
             // A search that is still waiting when the page is left must never be sent.
-            await renderer.Dispatcher.InvokeAsync(() => { screen.Query = "left"; }).ConfigureAwait(true);
+            await renderer.Dispatcher.InvokeAsync(() => { screen.PickerQuery = "left"; }).ConfigureAwait(true);
         }
 
         await screen.Search!.Settled.ConfigureAwait(true);

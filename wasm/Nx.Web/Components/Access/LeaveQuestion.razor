@@ -1,0 +1,65 @@
+@implements IDisposable
+@using Microsoft.AspNetCore.Components.Routing
+
+@* Asks before a page with unsaved changes is left. The navigation is held until the question is answered; closing the tab
+   or loading another site is asked by the browser itself. *@
+
+<NavigationLock ConfirmExternalNavigation="When" OnBeforeInternalNavigation="AskAsync" />
+
+@if (_answer is not null)
+{
+    <ConfirmDialog Title="@Title" Message="@Message" MessageId="leave-text" ConfirmId="leave-confirm" ConfirmText="@ConfirmText"
+                   OnConfirm="() => Answer(true)" OnCancel="() => Answer(false)" />
+}
+
+@code {
+    private TaskCompletionSource<bool>? _answer;
+
+    /// <summary>Whether leaving would lose something.</summary>
+    [Parameter, EditorRequired] public bool When { get; set; }
+
+    /// <summary>Addresses that keep what is unsaved, such as another page of the same list.</summary>
+    [Parameter] public Func<string, bool>? Keeps { get; set; }
+
+    [Parameter, EditorRequired] public string Title { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string Message { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string ConfirmText { get; set; } = default!;
+
+    /// <summary>The member chose to leave: what was unsaved is to be dropped.</summary>
+    [Parameter] public EventCallback OnLeave { get; set; }
+
+    private async Task AskAsync(LocationChangingContext context)
+    {
+        if (!When || Keeps?.Invoke(context.TargetLocation) == true)
+        {
+            return;
+        }
+
+        // A second navigation while the first one waits takes its place.
+        _ = _answer?.TrySetResult(false);
+        TaskCompletionSource<bool> answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        _answer = answer;
+        StateHasChanged();
+        bool leave = await answer.Task;
+        if (ReferenceEquals(_answer, answer))
+        {
+            _answer = null;
+            StateHasChanged();
+        }
+
+        if (leave && !context.CancellationToken.IsCancellationRequested)
+        {
+            await OnLeave.InvokeAsync();
+        }
+        else
+        {
+            context.PreventNavigation();
+        }
+    }
+
+    private void Answer(bool leave) => _ = _answer?.TrySetResult(leave);
+
+    public void Dispose() => _ = _answer?.TrySetResult(false);
+}

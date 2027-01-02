@@ -48,13 +48,14 @@
             {
                 <tr @key="unit.UnitId">
                     <td class="unit-name cell-name"><a href="@UnitHref(unit.UnitId)">@unit.Name</a></td>
-                    <td data-label="@L["Units_Kind"]"><span class="badge badge--neutral">@L[unit.KindKey]</span></td>
+                    <td class="unit-kind muted" data-label="@L["Units_Kind"]">@L[unit.KindKey]</td>
                     <td class="cell-num" data-label="@L["Units_Members"]">@unit.MemberCount</td>
                     <td class="actions">
                         @if (_screen.CanManage)
                         {
-                            <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.OpenEdit(unit)">@L["Units_Rename"]</button>
                             <ActionMenu Id="@("unit-menu-" + unit.UnitId.ToString("N"))" Label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Action_More"].Value, unit.Name)">
+                                <button type="button" class="menu__item act-members" @onclick="() => Nav.NavigateTo(UnitHref(unit.UnitId))">@L["Units_OpenMembers"]</button>
+                                <button type="button" class="menu__item act-rename" @onclick="() => _screen.OpenEdit(unit)">@L["Units_Rename"]</button>
                                 <button type="button" class="menu__item menu__item--danger act-delete" @onclick="() => _screen.RequestDelete(unit)">@L["Common_Delete"]</button>
                             </ActionMenu>
                         }
@@ -74,7 +75,7 @@
 {
     <div class="backdrop">
         <form class="dialog" role="dialog" aria-modal="true" aria-labelledby="unit-title" @onsubmit="SaveAsync" @onsubmit:preventDefault autocomplete="off">
-            <div class="dialog__header"><h2 id="unit-title">@L[draft.IsEdit ? "Units_EditTitle" : "Units_NewTitle"]</h2></div>
+            <div class="dialog__header"><h2 id="unit-title">@EditorTitle(draft)</h2></div>
             <div class="dialog__body">
                 <div class="field">
                     <label class="field__label" for="unit-kind">@L["Units_Kind"]</label>
@@ -86,16 +87,18 @@
                 </div>
                 <div class="field">
                     <label class="field__label" for="unit-name">@L["Units_Name"]</label>
-                    <input id="unit-name" type="text" maxlength="@OrganizationUnitMembersScreen.UnitNameMaxLength" @bind="draft.Name" @bind:event="oninput" />
+                    <FieldError For="unit-name" Error="@NameError" Context="wrong">
+                        <input id="unit-name" type="text" maxlength="@OrganizationUnitMembersScreen.UnitNameMaxLength" @attributes="wrong" @bind="draft.Name" @bind:event="oninput" />
+                    </FieldError>
                 </div>
-                @if (_screen.EditorErrorKey is not null)
+                @if (_screen.EditorErrorKey is not null && NameError is null)
                 {
                     <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.EditorErrorKey].Value)</p>
                 }
             </div>
             <div class="dialog__footer">
                 <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="_screen.CloseEditor">@L["Common_Cancel"]</button>
-                <button id="unit-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L["Common_Save"]</button>
+                <button id="unit-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="submit" disabled="@_screen.IsBusy" aria-busy="@(_screen.IsBusy ? "true" : "false")">@L[draft.IsEdit ? "Common_Save" : "Units_NewTitle"]</button>
             </div>
         </form>
     </div>
@@ -103,8 +106,8 @@
 
 @if (_screen.PendingDelete is { } pending)
 {
-    <ConfirmDialog Title="@L["Units_DeleteTitle"]" Danger MessageId="unit-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Units_DeleteConfirm"].Value, pending.Name)"
-                   ErrorKey="@_screen.DeleteErrorKey" ConfirmText="@L["Common_Delete"]" IsBusy="_screen.IsBusy"
+    <ConfirmDialog Title="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Units_DeleteTitle"].Value, pending.Name)" Danger MessageId="unit-delete-text" Message="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Units_DeleteConfirm"].Value, pending.Name)"
+                   ErrorKey="@_screen.DeleteErrorKey" ConfirmText="@L["Units_DeleteButton"]" IsBusy="_screen.IsBusy"
                    OnConfirm="DeleteAsync" OnCancel="_screen.CancelDelete" />
 }
 
@@ -194,6 +197,14 @@
     }
 
     protected override string BusyKey => "units";
+
+    private string? NameError => _screen.EditorErrorKey is "Units_Error_NameRequired" or "Units_Error_NameInUse" ? L[_screen.EditorErrorKey].Value : null;
+
+    // The title says the name the unit has now, not the one being typed.
+    private string EditorTitle(OrganizationUnitDraft draft)
+        => draft.IsEdit
+            ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Units_EditTitle"].Value, _screen.Units.FirstOrDefault(u => u.UnitId == draft.UnitId)?.Name)
+            : L["Units_NewTitle"].Value;
 
     protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _screen.PendingDelete is not null;
 

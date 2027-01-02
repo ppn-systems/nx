@@ -6,13 +6,15 @@
 @using Microsoft.AspNetCore.Components.Routing
 @using System.Text.RegularExpressions
 
+<LeaveQuestion When="LeavingLosesDraft" Keeps="IsThisUnit" Title="@L["Units_LeaveTitle"]" Message="@L["Units_Leave"]" ConfirmText="@L["Units_LeaveConfirm"]" OnLeave="_screen.Discard" />
+
 <a class="back-link" href="@ListHref">@L["UnitMembers_Back"]</a>
 <div class="page-header">
     <h1>@(_screen.UnitName is { } unitName ? string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_TitleNamed"].Value, unitName) : L["UnitMembers_Title"].Value)</h1>
     <div class="page-header__actions">
-        @if (_screen.CanManage)
+        @if (_screen.CanSearch && _screen.HasLoaded && _screen.ListErrorKey is null)
         {
-            <button id="unit-members-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@(!_screen.CanSave || _screen.IsBusy)" @onclick="SaveAsync">@L["Common_Save"]</button>
+            <button id="unit-members-add" class="btn btn--primary btn--add" type="button" disabled="@_screen.IsBusy" @ref="_add" @onclick="OpenPicker">@L["UnitMembers_Add"]</button>
         }
     </div>
 </div>
@@ -22,7 +24,7 @@
         <div class="field field--search">
             <label class="field__label visually-hidden" for="unit-members-filter">@L["Members_Filter"]</label>
             <div class="search">
-                <input id="unit-members-filter" type="search" placeholder="@L["Members_Filter"]" @bind="_screen.Query" @bind:event="oninput" @bind:after="Restart" />
+                <input id="unit-members-filter" type="search" placeholder="@L["Members_Filter"]" @ref="_filter" @bind="_screen.Query" @bind:event="oninput" @bind:after="Restart" />
             </div>
         </div>
     </Search>
@@ -34,14 +36,6 @@
 }
 else
 {
-    @if (_screen.SaveErrorKey is not null)
-    {
-        <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.SaveErrorKey].Value)</p>
-    }
-    @if (_screen.HasTooManyChanges)
-    {
-        <p class="error" role="alert">@L["Units_Error_TooManyChanges"]</p>
-    }
     @if (_screen.LastResult is { } result)
     {
         <p class="notice notice--info" role="status">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_Saved"].Value, result.Added, result.Removed)</p>
@@ -59,12 +53,17 @@ else
                 @foreach (var m in assigned.Skip(_members.Skip).Take(_members.Size))
                 {
                     <tr @key="m.MemberId">
-                        <td class="cell-name">@Name(m)</td>
+                        <td class="cell-name">@Name(m)
+                            @if (_screen.IsAdded(m.MemberId))
+                            {
+                                <span class="badge badge--warning">@L["UnitMembers_Unsaved_New"]</span>
+                            }
+                        </td>
                         <td data-label="@L["Members_Email"]">@m.Email</td>
                         <td class="actions">
                             @if (_screen.CanManage)
                             {
-                                <button type="button" class="btn btn--danger btn--sm" @onclick="() => _screen.Remove(m.MemberId)">@L["UnitMembers_Remove"]</button>
+                                <button type="button" class="btn btn--secondary btn--sm act-remove" aria-label="@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_RemoveNamed"].Value, Name(m))" @onclick="() => Remove(m.MemberId)">@L["UnitMembers_Remove"]</button>
                             }
                         </td>
                     </tr>
@@ -72,7 +71,8 @@ else
             </tbody>
         </table>
         <ListState IsEmpty="assigned.Count == 0" EmptyText="@L[_screen.AssignedEmptyKey]"
-                   IsFiltered="FreeText" OnClear="ClearSearch" />
+                   IsFiltered="FreeText" OnClear="ClearSearch"
+                   ActionText="@(_screen.CanSearch && !FreeText ? L["UnitMembers_Add"].Value : null)" OnAction="OpenPicker" />
         <Pager Form="Pager.Kind.Numbers" ListId="unit-members-assigned" Page="memberPage" Size="_members.Size" Total="assigned.Count"
                One="@L["Noun_Person"]" Many="@L["Noun_People"]" Href="@(FreeText ? null : page => _members.Write(Address, page: page))"
                PageChanged="TurnMembers" SizeChanged="ResizeMembers" />
@@ -82,7 +82,26 @@ else
         <Pager ButtonId="unit-members-names" ButtonClass="btn--sm" MoreText="@L["UnitMembers_LoadNames"]" IsLoading="_screen.IsNaming" OnMore="() => _screen.LoadMoreNamesAsync()" />
     }
 
-    @if (_screen.CanSearch)
+    @if (_screen.CanManage && (_screen.IsDirty || _screen.SaveErrorKey is not null || _screen.IsBusy))
+    {
+        <div class="save-bar" id="unit-members-save-bar" role="group" aria-label="@L["Units_Unsaved_Label"]">
+            <div class="save-bar__text" aria-live="polite">
+                <p>@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Units_Unsaved"].Value, _screen.AddedCount, _screen.RemovedCount)</p>
+                @if (_screen.SaveErrorKey is not null)
+                {
+                    <p class="error" role="alert">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["Common_SaveFailed"].Value, L[_screen.SaveErrorKey].Value)</p>
+                }
+                @if (_screen.HasTooManyChanges)
+                {
+                    <p class="error" role="alert">@L["Units_Error_TooManyChanges"]</p>
+                }
+            </div>
+            <button id="unit-members-discard" type="button" class="btn btn--secondary" disabled="@_screen.IsBusy" @onclick="Discard">@L["Units_Discard"]</button>
+            <button id="unit-members-save" class="@("btn btn--primary" + (_screen.IsBusy ? " is-loading" : string.Empty))" type="button" disabled="@(!_screen.CanSave || _screen.IsBusy)" @onclick="SaveAsync">@L["Common_Save"]</button>
+        </div>
+    }
+
+    @if (_picking && _screen.CanSearch)
     {
         IReadOnlyList<MemberRow> candidates = _screen.Candidates;
         // Numbers only where the browser holds everybody; what a search found is drawn a part at a time.
@@ -90,44 +109,62 @@ else
         int candidatePage = numbered && _screen.HasLoaded ? _candidates.Fit(candidates.Count) : 1;
         IEnumerable<MemberRow> drawn = numbered ? candidates.Skip(_candidates.Skip).Take(_candidates.Size) : candidates.Take(_drawn);
 
-        <h2 class="section-title">@L["UnitMembers_Add"]</h2>
-        <div class="table-wrap">
-            <table class="grid" id="unit-members-candidates">
-                <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th><th><span class="visually-hidden">@L["Common_Actions"]</span></th></tr></thead>
-                <tbody>
-                    @foreach (var m in drawn)
+        <div class="backdrop">
+            <div class="dialog dialog--lg" id="unit-members-picker" role="dialog" aria-modal="true" aria-labelledby="unit-members-picker-title">
+                <div class="dialog__header"><h2 id="unit-members-picker-title">@PickerTitle</h2></div>
+                <div class="dialog__body stack">
+                    <div class="field field--search">
+                        <label class="field__label visually-hidden" for="unit-members-pick">@L["Members_Filter"]</label>
+                        <div class="search">
+                            <input id="unit-members-pick" type="search" placeholder="@L["Members_Filter"]" @bind="_screen.PickerQuery" @bind:event="oninput" @bind:after="RestartPicker" />
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="grid" id="unit-members-candidates">
+                            <thead><tr><th>@L["Members_Name"]</th><th>@L["Members_Email"]</th></tr></thead>
+                            <tbody>
+                                @foreach (var m in drawn)
+                                {
+                                    <tr @key="m.MemberId">
+                                        <td class="cell-name">
+                                            <label class="check">
+                                                <input type="checkbox" class="act-pick" checked="@_picked.Contains(m.MemberId)" @onchange="e => Pick(m.MemberId, e.Value is true)" />
+                                                <span>@Name(m)</span>
+                                            </label>
+                                        </td>
+                                        <td data-label="@L["Members_Email"]">@m.Email</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <ListState IsEmpty="_screen.ShowsCandidatesEmpty" EmptyText="@L[_screen.CandidatesEmptyKey]"
+                                   IsFiltered="PickerFreeText" OnClear="ClearPickerSearch" />
+                        @if (numbered)
+                        {
+                            <Pager Form="Pager.Kind.Numbers" ListId="unit-members-candidates" Page="candidatePage" Size="_candidates.Size" Total="candidates.Count"
+                                   One="@L["Noun_Person"]" Many="@L["Noun_People"]" PageChanged="_candidates.Turn" SizeChanged="_candidates.Resize" />
+                        }
+                    </div>
+                    @if (_screen.Search is { } search)
                     {
-                        <tr @key="m.MemberId">
-                            <td class="cell-name">@Name(m)</td>
-                            <td data-label="@L["Members_Email"]">@m.Email</td>
-                            <td class="actions">
-                                <button type="button" class="btn btn--secondary btn--sm" @onclick="() => _screen.Add(m.MemberId)">@L["UnitMembers_AddButton"]</button>
-                            </td>
-                        </tr>
+                        bool undrawn = candidates.Count > _drawn;
+                        if (undrawn)
+                        {
+                            <Pager ButtonId="unit-members-more" MoreText="@L["Members_ShowMore"]" OnMore="() => _drawn += PageState.DefaultSize" />
+                        }
+                        @* The server's next part waits until what is here is drawn. *@
+                        if (!undrawn || search.IsLoading || search.ErrorKey is not null)
+                        {
+                            <MemberSearchStatus Search="search" />
+                        }
                     }
-                </tbody>
-            </table>
-            <ListState IsEmpty="_screen.ShowsCandidatesEmpty" EmptyText="@L[_screen.CandidatesEmptyKey]"
-                       IsFiltered="FreeText" OnClear="ClearSearch" />
-            @if (numbered)
-            {
-                <Pager Form="Pager.Kind.Numbers" ListId="unit-members-candidates" Page="candidatePage" Size="_candidates.Size" Total="candidates.Count"
-                       One="@L["Noun_Person"]" Many="@L["Noun_People"]" PageChanged="_candidates.Turn" SizeChanged="_candidates.Resize" />
-            }
+                </div>
+                <div class="dialog__footer">
+                    <button type="button" class="btn btn--secondary" data-dialog-cancel @onclick="ClosePicker">@L["Common_Cancel"]</button>
+                    <button id="unit-members-confirm" type="button" class="btn btn--primary" disabled="@(_picked.Count == 0 || _screen.IsBusy)" aria-busy="@(_screen.IsBusy ? "true" : "false")" @onclick="AddPicked">@string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_AddPicked"].Value, _picked.Count)</button>
+                </div>
+            </div>
         </div>
-        @if (_screen.Search is { } search)
-        {
-            bool undrawn = candidates.Count > _drawn;
-            if (undrawn)
-            {
-                <Pager ButtonId="unit-members-more" MoreText="@L["Members_ShowMore"]" OnMore="() => _drawn += PageState.DefaultSize" />
-            }
-            @* The server's next part waits until what is here is drawn. *@
-            if (!undrawn || search.IsLoading || search.ErrorKey is not null)
-            {
-                <MemberSearchStatus Search="search" />
-            }
-        }
     }
 }
 
@@ -141,6 +178,13 @@ else
     private readonly PageState _members = new();
     private readonly PageState _candidates = new();
     private int _drawn = PageState.DefaultSize;
+
+    // Who is ticked in the open picker; kept over searches and pages, added to the draft only when confirmed.
+    private readonly HashSet<Guid> _picked = [];
+    private bool _picking;
+    private ElementReference _add;
+    private ElementReference _filter;
+    private Func<ValueTask>? _focus;
 
     private string Name(MemberRow member) => member.DisplayName.Length > 0 ? member.DisplayName : L["UnitMembers_Unnamed"].Value;
 
@@ -164,6 +208,12 @@ else
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+        if (_focus is { } focus)
+        {
+            _focus = null;
+            await focus();
+        }
+
         // The address says the page shown, also after a page past the end was left. Before the lists are there
         // nothing is known about the end.
         if (_screen.HasLoaded && !_screen.IsLoading && IsHere(Address) && _members.Write(Address, FreeText) is { } wanted && wanted != Address)
@@ -208,12 +258,7 @@ else
 
     private void ResizeMembers(int size) => _members.Resize(size);
 
-    private void Restart()
-    {
-        _members.Restart();
-        _candidates.Restart();
-        _drawn = PageState.DefaultSize;
-    }
+    private void Restart() => _members.Restart();
 
     private void ClearSearch()
     {
@@ -221,9 +266,72 @@ else
         Restart();
     }
 
+    private bool PickerFreeText => _screen.PickerQuery.Trim().Length > 0;
+
+    private string PickerTitle => string.Format(System.Globalization.CultureInfo.CurrentCulture, L["UnitMembers_PickerTitle"].Value, _screen.UnitName);
+
+    private void OpenPicker()
+    {
+        _picked.Clear();
+        ClearPickerSearch();
+        _picking = true;
+    }
+
+    private void ClosePicker() => _picking = false;
+
+    private void RestartPicker()
+    {
+        _candidates.Restart();
+        _drawn = PageState.DefaultSize;
+    }
+
+    private void ClearPickerSearch()
+    {
+        _screen.PickerQuery = string.Empty;
+        RestartPicker();
+    }
+
+    private void Pick(Guid memberId, bool picked) => _ = picked ? _picked.Add(memberId) : _picked.Remove(memberId);
+
+    private void AddPicked()
+    {
+        foreach (Guid memberId in _picked)
+        {
+            _screen.Add(memberId);
+        }
+
+        _picking = false;
+    }
+
+    // The row or the bar that had the focus goes away with the act, so the focus is given a place.
+    private void Remove(Guid memberId)
+    {
+        _screen.Remove(memberId);
+        _focus = () => _filter.FocusAsync();
+    }
+
+    private void Discard()
+    {
+        _screen.Discard();
+        FocusAdd();
+    }
+
+    private void FocusAdd()
+    {
+        if (_screen.CanSearch)
+        {
+            _focus = () => _add.FocusAsync();
+        }
+    }
+
+    private bool LeavingLosesDraft => Session.State == AdminState.SignedIn && _screen.CanManage && _screen.IsDirty;
+
+    // Another page of the same unit keeps the draft.
+    private bool IsThisUnit(string location) => IsHere(Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(location).ToString()));
+
     protected override string BusyKey => "unit-members";
 
-    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy;
+    protected override bool HasUnfinishedWork => _screen.HasOpenDialog || _screen.IsBusy || _picking;
 
     private void OnScreenChanged() => _ = InvokeAsync(StateHasChanged);
 
@@ -233,6 +341,7 @@ else
         if (saved)
         {
             Toasts.Show("Toast_UnitMembersSaved");
+            FocusAdd();
         }
     }
 
