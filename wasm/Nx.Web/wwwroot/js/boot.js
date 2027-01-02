@@ -7,6 +7,7 @@
     var root = document.documentElement;
     var painting = true;
     var broken = false;
+    var started = false;
     var text = null;
 
     function language() {
@@ -97,6 +98,7 @@
             try {
                 window.Blazor.start().then(function () {
                     painting = false;
+                    started = true;
                 }, fail);
             } catch (e) {
                 fail();
@@ -107,7 +109,8 @@
     }
 
     // A runtime that does not start: Blazor.start() never answers then, and Blazor throws this where nobody catches it.
-    // Any other error nobody caught says nothing about the start, and a good one must never show the failure.
+    // Any other error nobody caught says nothing about the start, so a good one never shows the failure; an error that does
+    // not stop the start leaves no face behind, since the app draws over the splash. Once started, both are ignored.
     function platformFailed(reason) {
         if (String((reason && reason.message) || reason).indexOf('Failed to start platform') >= 0) { fail(); }
     }
@@ -115,6 +118,7 @@
     // A script that cannot be fetched says so on its own element only: caught on the way down. Without one of them the app
     // is not started at all.
     window.addEventListener('error', function (event) {
+        if (started) { return; }
         if (event.target && event.target.tagName === 'SCRIPT') {
             broken = true;
             fail();
@@ -122,7 +126,9 @@
             platformFailed(event.error || event.message);
         }
     }, true);
-    window.addEventListener('unhandledrejection', function (event) { platformFailed(event.reason); });
+    window.addEventListener('unhandledrejection', function (event) {
+        if (!started) { platformFailed(event.reason); }
+    });
     document.addEventListener('DOMContentLoaded', start);
 
     // Program.cs calls this when the start throws after Blazor has begun it.

@@ -40,7 +40,7 @@
             // boot.js is not there to choose the words: the same choice as its own.
             var stored = null;
             try { stored = window.localStorage.getItem('nx.admin.lang'); } catch (e) { /* storage blocked */ }
-            var vietnamese = stored ? stored === 'vi' : (navigator.language || '').toLowerCase().indexOf('vi') === 0;
+            var vietnamese = stored === 'vi' || (stored !== 'en' && (navigator.language || '').toLowerCase().indexOf('vi') === 0);
             document.documentElement.lang = vietnamese ? 'vi' : 'en';
             label.textContent = vietnamese ? 'Không tải được ứng dụng' : 'Could not load the app';
             retry.textContent = vietnamese ? 'Tải lại' : 'Reload';
