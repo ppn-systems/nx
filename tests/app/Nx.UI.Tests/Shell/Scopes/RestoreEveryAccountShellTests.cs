@@ -662,7 +662,11 @@ public sealed class RestoreEveryAccountShellTests
         Stored b = this.Add("b");
         await _preferences.SaveAsync(new UserPreferences
         {
-            CustomerBoardChoices = new Dictionary<string, bool> { [a.ScopeKey] = true, [b.ScopeKey] = false },
+            CustomerViewChoices = new Dictionary<string, CustomerViewChoice>
+            {
+                [a.ScopeKey] = new() { Board = true },
+                [b.ScopeKey] = new() { Board = false },
+            },
         }).ConfigureAwait(true);
         AppShellViewModel shell = this.CreateShell();
         await using (shell.ConfigureAwait(true))
@@ -672,7 +676,7 @@ public sealed class RestoreEveryAccountShellTests
 
             b.Probe.EndSession();
 
-            Assert.Equal([a.ScopeKey], shell.Settings.ToPreferences().CustomerBoardChoices.Keys);
+            Assert.Equal([a.ScopeKey], shell.Settings.ToPreferences().CustomerViewChoices.Keys);
         }
     }
 

@@ -2,7 +2,6 @@
 // Licensed under the Business Source License 1.1. See LICENSE in the repository root.
 
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,7 +13,6 @@ using Nx.UI.Core.Platform.Abstractions;
 using Nx.UI.Core.Storage.Abstractions;
 using Nx.UI.Core.Updates.Abstractions;
 using Nx.UI.Core.Workspace;
-using Nx.UI.Core.Workspace.Abstractions;
 using Nx.UI.ViewModels.Performance;
 using Nx.UI.ViewModels.Workspace.Notices;
 
@@ -27,7 +25,6 @@ namespace Nx.UI.ViewModels.Settings;
 public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly LocalizationService _loc;
-    private readonly IUserPreferencesStore _preferencesStore;
     private readonly PreferencesKeeper _keeper;
     private readonly IStartupRegistrationService _startupService;
     private readonly TimeProvider _time;
@@ -45,7 +42,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Initializes a new <see cref="SettingsViewModel"/>.</summary>
     public SettingsViewModel(
         LocalizationService localization,
-        IUserPreferencesStore preferencesStore,
+        PreferencesKeeper keeper,
         IStorageUsageService storageService,
         TimeProvider time,
         Func<Task> onSyncNowRequested,
@@ -59,16 +56,15 @@ public sealed partial class SettingsViewModel : ObservableObject
         IUIDispatcher? dispatcher = null)
     {
         ArgumentNullException.ThrowIfNull(localization);
-        ArgumentNullException.ThrowIfNull(preferencesStore);
+        ArgumentNullException.ThrowIfNull(keeper);
         ArgumentNullException.ThrowIfNull(storageService);
         ArgumentNullException.ThrowIfNull(time);
         ArgumentNullException.ThrowIfNull(startupService);
         ArgumentNullException.ThrowIfNull(onSyncNowRequested);
 
         _loc = localization;
-        _preferencesStore = preferencesStore;
         _startupService = startupService;
-        _keeper = new PreferencesKeeper(preferencesStore, startupService.IsOnByDefault);
+        _keeper = keeper;
         _isApplyingSnapshot = true;
         this.StartOnSystemStartup = startupService.IsOnByDefault;
         _isApplyingSnapshot = false;
@@ -465,7 +461,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
     }
 
-    /// <summary>Loads saved preferences from <see cref="IUserPreferencesStore"/> and applies them.</summary>
+    /// <summary>Has the <see cref="PreferencesKeeper"/> load the saved preferences, and shows them.</summary>
     public async Task LoadAsync()
     {
         await _keeper.LoadAsync().ConfigureAwait(true);
@@ -581,114 +577,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Triggers a sample notification banner and sound preview when notifications are enabled.</summary>
     [RelayCommand]
     private void TestNotification() => _onTestNotificationRequested?.Invoke();
-
-    /// <summary>The scope key of the account shown last, as stored; empty when none.</summary>
-    public async Task<string> ReadShownAccountAsync()
-    {
-        UserPreferences stored = await _preferencesStore.LoadAsync().ConfigureAwait(false);
-        return stored.LastShownScopeKey ?? string.Empty;
-    }
-
-    /// <summary>Stores <paramref name="scopeKey"/> as the account shown last.</summary>
-    public void RememberShownAccount(string scopeKey) => this.StoreShownAccount(scopeKey);
-
-    /// <summary>Removes <paramref name="scopeKey"/> when it is stored as the account shown last.</summary>
-    public void ForgetShownAccount(string scopeKey)
-    {
-        if (!_keeper.IsLoaded)
-        {
-            _keeper.Keep(p => string.Equals(p.LastShownScopeKey, scopeKey, StringComparison.Ordinal)
-                ? p with { LastShownScopeKey = string.Empty }
-                : p);
-        }
-        else if (string.Equals(_keeper.Current.LastShownScopeKey, scopeKey, StringComparison.Ordinal))
-        {
-            this.StoreShownAccount(string.Empty);
-        }
-    }
-
-    /// <summary>Keeps what an account chose in the customers section: the board, the list, or all customers for none.</summary>
-    internal void RememberCustomerView(string scopeKey, bool? board)
-    {
-        if (board is { } shown)
-        {
-            this.NotifyAndSave(p => p with
-            {
-                CustomerBoardChoices = With(p.CustomerBoardChoices, scopeKey, shown),
-                CustomerBookChoices = Without(p.CustomerBookChoices, scopeKey),
-            });
-        }
-        else
-        {
-            this.NotifyAndSave(p => p with { CustomerBookChoices = With(p.CustomerBookChoices, scopeKey, true) });
-        }
-    }
-
-    /// <summary>Keeps the pipeline an account looks at, and whether its list shows that one alone.</summary>
-    internal void RememberCustomerPipeline(string scopeKey, Guid pipelineId, bool onePipelineList)
-    {
-        this.NotifyAndSave(p => p with
-        {
-            CustomerPipelineChoices = pipelineId == Guid.Empty
-                ? Without(p.CustomerPipelineChoices, scopeKey)
-                : With(p.CustomerPipelineChoices, scopeKey, pipelineId),
-            CustomerListOnePipelineChoices = onePipelineList
-                ? With(p.CustomerListOnePipelineChoices, scopeKey, true)
-                : Without(p.CustomerListOnePipelineChoices, scopeKey),
-        });
-    }
-
-    /// <summary>Removes that choice, when the member is no longer signed in.</summary>
-    internal void ForgetCustomerView(string scopeKey)
-    {
-        // Before the load the choices are in the file only, so the removal is kept whether or not one is shown here.
-        UserPreferences kept = _keeper.Current;
-        if (!_keeper.IsLoaded || kept.CustomerBoardChoices.ContainsKey(scopeKey) || kept.CustomerBookChoices.ContainsKey(scopeKey)
-            || kept.CustomerPipelineChoices.ContainsKey(scopeKey) || kept.CustomerListOnePipelineChoices.ContainsKey(scopeKey))
-        {
-            this.NotifyAndSave(p => p with
-            {
-                CustomerBoardChoices = Without(p.CustomerBoardChoices, scopeKey),
-                CustomerBookChoices = Without(p.CustomerBookChoices, scopeKey),
-                CustomerPipelineChoices = Without(p.CustomerPipelineChoices, scopeKey),
-                CustomerListOnePipelineChoices = Without(p.CustomerListOnePipelineChoices, scopeKey),
-            });
-        }
-    }
-
-    /// <summary>Returns <see langword="true"/> the first time ever, when the member is to be told that the app keeps running.</summary>
-    internal bool TakeKeepsRunningHint()
-    {
-        if (_keeper.Current.KnowsItKeepsRunning)
-        {
-            return false;
-        }
-
-        _keeper.Update(static p => p with { KnowsItKeepsRunning = true });
-        return true;
-    }
-
-    // Saved without telling anyone: nothing on screen follows this value.
-    private void StoreShownAccount(string scopeKey)
-    {
-        if (!string.Equals(_keeper.Current.LastShownScopeKey, scopeKey, StringComparison.Ordinal))
-        {
-            _keeper.Update(p => p with { LastShownScopeKey = scopeKey });
-        }
-    }
-
-    /// <summary>Records the most recent sign-in host, organization, and email when remembered sign-in is enabled.</summary>
-    public void RecordLastSignIn(string serverHost, string organizationSlug, string email)
-    {
-        bool remember = this.RememberLastSignIn;
-        string host = remember ? (serverHost ?? string.Empty).Trim() : string.Empty;
-        string slug = remember ? (organizationSlug ?? string.Empty).Trim() : string.Empty;
-        string address = remember ? (email ?? string.Empty).Trim() : string.Empty;
-        // The file may say not to remember when the screen, not loaded yet, still says to.
-        this.NotifyAndSave(p => p.RememberLastSignIn
-            ? p with { LastServerHost = host, LastOrganizationSlug = slug, LastEmail = address }
-            : p with { LastServerHost = string.Empty, LastOrganizationSlug = string.Empty, LastEmail = string.Empty });
-    }
 
     /// <summary>Updates the active account summary displayed in Account &amp; Security.</summary>
     public void UpdateActiveAccount(
@@ -872,15 +760,5 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         _keeper.Update(change);
         this.PreferencesChanged?.Invoke(_keeper.Current);
-    }
-
-    private static Dictionary<string, T> With<T>(IReadOnlyDictionary<string, T> choices, string scopeKey, T choice)
-        => new(choices) { [scopeKey] = choice };
-
-    private static Dictionary<string, T> Without<T>(IReadOnlyDictionary<string, T> choices, string scopeKey)
-    {
-        Dictionary<string, T> rest = new(choices);
-        _ = rest.Remove(scopeKey);
-        return rest;
     }
 }

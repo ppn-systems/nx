@@ -65,6 +65,11 @@ Typing Vietnamese with Telex or VNI is a first-class requirement (D11), and the 
 - Phone sizes are opt-in classes under `.phone` in `ControlStyles.axaml` (`tap`, `primary`, `secondary`, `field`, the text roles). A local attribute on the control beats them. `ControlStyles.axaml` is loaded by the client only, so a headless test that measures sizes adds it to its window.
 - The lock screen, the two rail menus and the settings menu of a phone run `AskSignOutCommand` before signing out. The closed-account, required-password and privacy-notice screens sign out without that question.
 
+## Preferences
+
+- A preference is a property of `UserPreferences`. Every write goes through `PreferencesKeeper`, as a change of the one thing (`Update(p => p with { ... })`); never build a `UserPreferences` from what a screen holds, or what the screen does not know is reset. A change made before the load is laid over the file.
+- The file is read by a source-generated reader, which gives an absent property `default`, not its initializer: choose a new property's name so that `false` or empty is the safe answer (`HideMessageInNotification`). A new property also needs its value in the list of `PreferencesKeeperTests`.
+
 ## Local data
 
 - **Signing out, switching server or removing a server never deletes local data** (owner rule). Only the session token goes. Store, keys and media cache stay. Deleting local data needs an owner decision; do not add a "clean up for privacy" step. The one exception: at start the files of earlier store formats (`workspace.db*`, `store-<smaller number>`) are deleted (`OldStoreSweep`).
