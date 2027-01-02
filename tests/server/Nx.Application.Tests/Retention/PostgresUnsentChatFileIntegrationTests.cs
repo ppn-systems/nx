@@ -14,6 +14,12 @@ using Nx.Abstractions.Persistence.Retention;
 using Nx.Application.Retention;
 using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Chat.Messages;
+using Nx.Contracts.Chat.Rooms;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Contracts.Omnichannel.QuickReplies;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Messaging;
@@ -27,6 +33,7 @@ using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -700,16 +707,16 @@ public sealed class PostgresUnsentChatFileIntegrationTests : IAsyncLifetime
         Guid account = Guid.CreateVersion7();
         Guid contact = Guid.CreateVersion7();
         Guid tenant = organization.Value;
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, tenant, slug, $"Organization {slug}").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, tenant, s.Member, "Member", OrganizationRole.Guest, MemberStatus.Active).ConfigureAwait(false);
+        await PostgresSeed.RoomAsync(_postgres.Admin, tenant, s.Room, RoomKind.PublicChannel, "room", s.Member).ConfigureAwait(false);
         await _postgres.ExecAsync(
             $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{tenant}', '{slug}', 'Organization {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{tenant}', '{s.Member}', 'Member', 1, 2);
-            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{tenant}', '{s.Room}', 2, 'room', '{s.Member}');
             INSERT INTO room_member (organization_id, room_id, member_id, role) VALUES ('{tenant}', '{s.Room}', '{s.Member}', 1);
-            INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES ('{tenant}', '{account}', 1, 'Zalo', 2, '{s.Member}');
-            INSERT INTO omni_contact (organization_id, id, display_name) VALUES ('{tenant}', '{contact}', 'Placeholder');
-            INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind) VALUES ('{tenant}', '{s.Conversation}', '{account}', '{contact}', 'thread', 1, 1);
             """).ConfigureAwait(false);
+        await PostgresSeed.ChannelAccountAsync(_postgres.Admin, tenant, account, ChannelKind.ZaloPersonal, "Zalo", ChannelAccountState.Active, s.Member).ConfigureAwait(false);
+        await PostgresSeed.ContactAsync(_postgres.Admin, tenant, contact, "Placeholder").ConfigureAwait(false);
+        await PostgresSeed.ConversationAsync(_postgres.Admin, tenant, s.Conversation, account, contact, "thread", ConversationState.Open, 1).ConfigureAwait(false);
         return s;
     }
 

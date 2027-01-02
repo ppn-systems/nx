@@ -8,12 +8,15 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Application.Retention;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Retention;
 using Nx.Infrastructure.Migrations;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -687,14 +690,14 @@ public sealed class PostgresRetentionPurgeIntegrationTests : IAsyncLifetime
     private async Task<(OrganizationId Organization, Guid Member)> SeedOrganizationAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await _postgres.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);").ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, $"{slug}-{organization.Value:N}", $"Organization {slug}").ConfigureAwait(false);
         return (organization, await this.SeedMemberAsync(organization, "Member").ConfigureAwait(false));
     }
 
     private async Task<Guid> SeedMemberAsync(OrganizationId organization, string name)
     {
         Guid id = Guid.CreateVersion7();
-        await _postgres.ExecAsync($"INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{id}', '{name}', 1, 1);").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, id, name, OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
         return id;
     }
 

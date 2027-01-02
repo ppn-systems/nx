@@ -13,8 +13,11 @@ using Nx.Abstractions.Push;
 using Nx.Application.Push;
 using Nx.Application.Retention;
 using Nx.Application.Tests.Push;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
+using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Push;
+using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Push;
@@ -23,6 +26,7 @@ using Nx.Infrastructure.Persistence.Push;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -183,10 +187,10 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
         Assert.Equal(OpStatus.Ok, second.Status);
         Assert.NotEqual(first.DeviceId, second.DeviceId);
         Guid room = Guid.CreateVersion7();
+        await PostgresSeed.RoomAsync(_postgres.Admin, organization.Value, room, RoomKind.PublicChannel, "general", member.Value).ConfigureAwait(true);
+        await PostgresSeed.RoomMemberAsync(_postgres.Admin, organization.Value, room, member.Value).ConfigureAwait(true);
         await _postgres.ExecAsync(
             $"""
-            INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room}', 2, 'general', '{member.Value}');
-            INSERT INTO room_member (organization_id, room_id, member_id) VALUES ('{organization.Value}', '{room}', '{member.Value}');
             INSERT INTO notification_outbox (organization_id, id, member_id, room_id, seq, reason, due_at)
             VALUES ('{organization.Value}', '{Guid.CreateVersion7()}', '{member.Value}', '{room}', 1, 1, '{Iso(s_now)}');
             """).ConfigureAwait(true);
@@ -210,11 +214,8 @@ public sealed class PostgresPushDevicePurgeIntegrationTests : IAsyncLifetime
     {
         OrganizationId organization = OrganizationId.NewVersion7();
         MemberId member = MemberId.NewVersion7();
-        await _postgres.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{member.Value}', 'Member', 1, 1);
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, $"{slug}-{organization.Value:N}", $"Organization {slug}").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, member.Value, "Member", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(false);
         return (organization, member);
     }
 

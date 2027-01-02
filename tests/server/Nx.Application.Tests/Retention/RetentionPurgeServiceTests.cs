@@ -19,11 +19,9 @@ using Nx.Application.Storage;
 using Nx.Application.Tests.Fixtures;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Audit;
-using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Organizations;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Retention;
@@ -31,6 +29,7 @@ using Nx.Domain.Storage;
 using Nx.Infrastructure.Storage;
 using Nx.Server.TestDoubles.Chat;
 using Nx.Server.TestDoubles.Identity;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -421,7 +420,7 @@ public sealed class RetentionPurgeServiceTests
         await identity.EnsureSystemRolesSeededAsync(_organizationA, roles).ConfigureAwait(true);
         await identity.CreateProvisionedMemberAsync(
             _organizationA,
-            new MemberRecord { OrganizationId = _organizationA, Id = member, DisplayName = "A", EmailNormalized = "a@example.com", Role = OrganizationRole.Owner, Status = MemberStatus.Active, PasswordHash = "h", CreatedAt = now },
+            TestMembers.Record(_organizationA, member, "A", "a@example.com", now, OrganizationRole.Owner) with { PasswordHash = "h" },
             [new MemberRoleAssignment(roles.First(r => string.Equals(r.Slug, SystemRoleCatalog.OwnerSlug, StringComparison.Ordinal)).Id, null)],
             new AuditLogEntry { OrganizationId = _organizationA, Id = Guid.CreateVersion7(), ActorMemberId = member, TargetMemberId = member, Action = AuditAction.MemberProvisioned, CreatedAt = now }).ConfigureAwait(true);
         StorageObjectId id = this.QueueObject(_organizationA);

@@ -24,7 +24,6 @@ using Nx.Contracts.Omnichannel.Accounts;
 using Nx.Contracts.Omnichannel.FriendRequests;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Identity.Audit;
-using Nx.Domain.Identity.Members;
 using Nx.Domain.Identity.Roles;
 using Nx.Domain.Omnichannel.Accounts;
 using Nx.Domain.Omnichannel.Friends;
@@ -36,6 +35,7 @@ using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
 using Nx.Server.TestDoubles.Identity;
 using Nx.Server.TestDoubles.Omnichannel;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -145,9 +145,9 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
         OrganizationId organization = await this.SeedOrganizationAsync("lookup").ConfigureAwait(true);
         MemberId agent = MemberId.NewVersion7();
         Guid account = Guid.CreateVersion7();
+        await PostgresSeed.MemberAsync(_postgres.Admin, organization.Value, agent.Value, "Agent", OrganizationRole.Guest, MemberStatus.Invited).ConfigureAwait(true);
         await _postgres.ExecAsync(
             $"""
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{organization.Value}', '{agent.Value}', 'Agent', 1, 1);
             INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id)
             VALUES ('{organization.Value}', '{account}', {(short)ChannelKind.ZaloPersonal}, 'Shop', {(short)ChannelAccountState.Active}, '{agent.Value}');
             """).ConfigureAwait(true);
@@ -209,17 +209,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
         InMemoryOmnichannelStore store = new();
         await identity.CreateProvisionedMemberAsync(
             organization,
-            new MemberRecord
-            {
-                OrganizationId = organization,
-                Id = agent,
-                DisplayName = "Agent",
-                EmailNormalized = "agent@example.test",
-                PasswordHash = "unused",
-                Role = OrganizationRole.Member,
-                Status = MemberStatus.Active,
-                CreatedAt = s_now,
-            },
+            TestMembers.Record(organization, agent, "Agent", "agent@example.test", s_now) with { PasswordHash = "unused" },
             [],
             new AuditLogEntry
             {
@@ -245,7 +235,7 @@ public sealed class PostgresConnectorCommandPurgeIntegrationTests : IAsyncLifeti
     private async Task<OrganizationId> SeedOrganizationAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await _postgres.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}-{organization.Value:N}', 'Organization {slug}', 1);").ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, $"{slug}-{organization.Value:N}", $"Organization {slug}").ConfigureAwait(false);
         return organization;
     }
 

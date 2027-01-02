@@ -12,6 +12,11 @@ using Npgsql;
 using Nx.Abstractions.Persistence.Retention;
 using Nx.Application.Retention;
 using Nx.Application.Tests.Fixtures;
+using Nx.Contracts.Identity.Members;
+using Nx.Contracts.Identity.Roles;
+using Nx.Contracts.Omnichannel;
+using Nx.Contracts.Omnichannel.Accounts;
+using Nx.Contracts.Omnichannel.Conversations;
 using Nx.Domain.Identifiers;
 using Nx.Domain.Omnichannel.Inbound;
 using Nx.Domain.Omnichannel.Messaging;
@@ -22,6 +27,7 @@ using Nx.Infrastructure.Persistence.Omnichannel.Messaging;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -537,14 +543,11 @@ public sealed class PostgresUnheldCustomerMediaIntegrationTests : IAsyncLifetime
     {
         Seeded s = new(OrganizationId.NewVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.CreateVersion7());
         Guid tenant = s.Organization.Value;
-        await _postgres.ExecAsync(
-            $"""
-            INSERT INTO organization (id, slug, name, status) VALUES ('{tenant}', '{slug}', 'Organization {slug}', 1);
-            INSERT INTO member (organization_id, id, display_name, organization_role, status) VALUES ('{tenant}', '{s.Member}', 'Member', 1, 2);
-            INSERT INTO omni_channel_account (organization_id, id, channel_kind, display_name, state, created_by_member_id) VALUES ('{tenant}', '{s.Account}', 1, 'Zalo', 2, '{s.Member}');
-            INSERT INTO omni_contact (organization_id, id, display_name) VALUES ('{tenant}', '{s.Contact}', 'Placeholder');
-            INSERT INTO omni_conversation (organization_id, id, channel_account_id, contact_id, provider_thread_id, state, kind) VALUES ('{tenant}', '{s.Conversation}', '{s.Account}', '{s.Contact}', 'other', 1, 1);
-            """).ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, tenant, slug, $"Organization {slug}").ConfigureAwait(false);
+        await PostgresSeed.MemberAsync(_postgres.Admin, tenant, s.Member, "Member", OrganizationRole.Guest, MemberStatus.Active).ConfigureAwait(false);
+        await PostgresSeed.ChannelAccountAsync(_postgres.Admin, tenant, s.Account, ChannelKind.ZaloPersonal, "Zalo", ChannelAccountState.Active, s.Member).ConfigureAwait(false);
+        await PostgresSeed.ContactAsync(_postgres.Admin, tenant, s.Contact, "Placeholder").ConfigureAwait(false);
+        await PostgresSeed.ConversationAsync(_postgres.Admin, tenant, s.Conversation, s.Account, s.Contact, "other", ConversationState.Open, 1).ConfigureAwait(false);
         return s;
     }
 

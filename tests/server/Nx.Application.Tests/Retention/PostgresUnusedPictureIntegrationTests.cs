@@ -11,6 +11,7 @@ using Microsoft.Extensions.Time.Testing;
 using Npgsql;
 using Nx.Application.Retention;
 using Nx.Application.Tests.Fixtures;
+using Nx.Contracts.Chat.Rooms;
 using Nx.Contracts.Common;
 using Nx.Contracts.Identity.Members;
 using Nx.Contracts.Identity.Roles;
@@ -25,6 +26,7 @@ using Nx.Infrastructure.Persistence.Identity.Organizations;
 using Nx.Infrastructure.Persistence.Retention;
 using Nx.Infrastructure.Persistence.Storage;
 using Nx.Server.TestDoubles;
+using Nx.Server.TestDoubles.Seeding;
 using Nx.Server.TestDoubles.Storage;
 using Xunit;
 
@@ -549,10 +551,10 @@ public sealed class PostgresUnusedPictureIntegrationTests : IAsyncLifetime
     private async Task<Seeded> SeedAsync(string slug)
     {
         OrganizationId organization = OrganizationId.NewVersion7();
-        await _postgres.ExecAsync($"INSERT INTO organization (id, slug, name, status) VALUES ('{organization.Value}', '{slug}', 'Organization {slug}', 1);").ConfigureAwait(false);
+        await PostgresSeed.OrganizationAsync(_postgres.Admin, organization.Value, slug, $"Organization {slug}").ConfigureAwait(false);
         Guid member = await this.SeedMemberAsync(organization, null).ConfigureAwait(false);
         Guid room = Guid.CreateVersion7();
-        await _postgres.ExecAsync($"INSERT INTO room (organization_id, id, kind, name, created_by) VALUES ('{organization.Value}', '{room}', 2, 'room', '{member}');").ConfigureAwait(false);
+        await PostgresSeed.RoomAsync(_postgres.Admin, organization.Value, room, RoomKind.PublicChannel, "room", member).ConfigureAwait(false);
         return new Seeded(organization, member, room);
     }
 
