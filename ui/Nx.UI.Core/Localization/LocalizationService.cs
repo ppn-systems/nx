@@ -7,7 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Resources;
 using System.Text.RegularExpressions;
-using Nx.UI.Core.Branding;
+using Nx.Releases.Branding;
 using Nx.UI.Core.Messages;
 using Nx.UI.Core.Platform;
 

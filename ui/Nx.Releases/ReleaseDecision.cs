@@ -5,9 +5,9 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
-namespace Nx.UI.Core.Updates;
+namespace Nx.Releases;
 
-/// <summary>What a verified manifest means for this build: which artifact is its own, and whether to offer it.</summary>
+/// <summary>Which artifact of a verified manifest is the one of this build.</summary>
 public static class ReleaseDecision
 {
     /// <summary>
@@ -43,37 +43,5 @@ public static class ReleaseDecision
         }
 
         return null;
-    }
-
-    /// <summary>
-    /// Offers the manifest's release when it is for this device and newer than <paramref name="currentVersion"/>.
-    /// The offer is mandatory below the minimum supported version or after the server refused this wire version.
-    /// </summary>
-    public static AppUpdateSnapshot Evaluate(
-        ReleaseChannelManifest manifest,
-        bool isForThisDevice,
-        string currentVersion,
-        bool protocolMismatch,
-        bool canAutoInstall)
-    {
-        ArgumentNullException.ThrowIfNull(manifest);
-        bool currentParsed = ReleaseVersion.TryParse(currentVersion, out ReleaseVersion current);
-        bool isNewer = isForThisDevice
-            && currentParsed
-            && ReleaseVersion.TryParse(manifest.Version, out ReleaseVersion remote)
-            && remote > current;
-        bool belowMinimum = currentParsed
-            && ReleaseVersion.TryParse(manifest.MinimumSupportedVersion, out ReleaseVersion minimum)
-            && current < minimum;
-
-        return new AppUpdateSnapshot(
-            isNewer ? AppUpdateStatus.Available : AppUpdateStatus.UpToDate,
-            currentVersion,
-            isNewer ? manifest.Version : null,
-            manifest.ReleaseNotesUrl,
-            0d,
-            IsMandatory: isNewer && (protocolMismatch || belowMinimum),
-            canAutoInstall,
-            ErrorMessage: null);
     }
 }

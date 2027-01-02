@@ -9,7 +9,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Nx.UI.Core.Updates;
+namespace Nx.Releases;
 
 /// <summary>Validates <see cref="ReleaseChannelManifest"/> payloads, HTTPS URLs, SHA-256 digests, and ECDSA signatures.</summary>
 public static class ReleaseManifestVerifier
