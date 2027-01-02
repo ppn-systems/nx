@@ -1,0 +1,62 @@
+/* The channels area: accounts and how their customers are shared out, who is on duty, tags and quick replies. */
+
+/* Accounts. The proxy is the column that goes when the table has no room for it. */
+@media (min-width: 900px) and (max-width: 1279.98px) {
+    table.grid .channel-proxy { display: none; }
+}
+@media (max-width: 899.98px) {
+    /* On a phone a proxy is named only where there is one. */
+    table.grid td.channel-proxy:not(:has(*)), table.grid td.channel-proxy:has(> .muted) { display: none; }
+}
+
+.manager-chip { display: flex; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; font-weight: 400; }
+.manager-chip__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.manager-chip__name--muted { color: var(--text-secondary); font-weight: 400; }
+
+/* A row of short facts: what never wraps keeps to its own width, and on a phone the facts share lines. */
+table.grid .cell-fix { width: 1%; white-space: nowrap; }
+@media (max-width: 899.98px) {
+    table.grid.grid--brief tbody tr { display: flex; flex-wrap: wrap; column-gap: var(--space-4); }
+    table.grid.grid--brief tbody tr > td:not([data-label]) { flex: 1 1 100%; }
+    table.grid.grid--brief tbody tr > td[data-label] { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+    table.grid.grid--brief tbody tr > td.channel-state { flex: 1 1 100%; }
+    table.grid.grid--brief tbody tr > td.cell-check { flex: 0 0 auto; }
+    table.grid.grid--brief tbody tr > td.cell-check + td { flex: 1 1 0; }
+}
+
+/* On duty: small figures that filter. */
+.duty-figures { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.duty-figure { display: inline-flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-2) var(--space-4); border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--surface-1); color: var(--text-primary); font: inherit; text-align: left; cursor: pointer; }
+.duty-figure[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--link); }
+.duty-figure__value { font-size: var(--text-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Sharing: people at the left, rules at the right; one column where two would be narrow. */
+.routing-columns { display: grid; gap: var(--space-4); align-items: start; max-width: 1200px; }
+.routing-columns > * { min-width: 0; }
+@media (min-width: 1100px) {
+    .routing-columns { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
+
+/* Tags: two columns of cards. A swatch never stands alone: the colour's name is beside it. */
+.tags-wrap { max-width: 1200px; }
+@media (min-width: 900px) {
+    table.grid.tags-grid, table.grid.tags-grid tbody tr > td { border: 0; }
+    table.grid.tags-grid { display: block; }
+    table.grid.tags-grid thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    table.grid.tags-grid tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); padding: var(--space-2); }
+    table.grid.tags-grid tbody tr { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius); }
+    table.grid.tags-grid tbody tr > td { min-width: 0; }
+    table.grid.tags-grid tbody tr > td.actions { width: auto; }
+}
+.swatch { display: inline-block; flex: none; width: 14px; height: 14px; margin-right: var(--space-2); border-radius: 50%; vertical-align: -2px; border: 1px solid var(--control-border); }
+.swatch--red { background: #e53935; }
+.swatch--purple { background: #8e24aa; }
+.swatch--teal { background: #00bfa5; }
+.swatch--blue { background: #1e88e5; }
+.swatch--orange { background: #fb8c00; }
+.swatch--green { background: #43a047; }
+.swatch--pink { background: #d81b60; }
+.swatch--indigo { background: #3949ab; }
+@media (forced-colors: active) {
+    .swatch { forced-color-adjust: none; }
+}

@@ -217,7 +217,6 @@ th[aria-sort="ascending"] .grid__sort::after { transform: rotate(-90deg); }
     /* What cannot wait has a line of its own. */
     table.grid td.actions > .btn--primary { flex: 1 1 100%; }
     table.grid td.cell-mono::before { font-family: var(--font-sans); }
-    table.grid td.cell-name .manager-chip { font-size: var(--text-label); }
     /* On a phone the bar is the search and "Lọc"; the quick filters are the first fields of its sheet. */
     .toolbar .field--search { flex: 1 1 0; }
     .toolbar--folds .toolbar__quick { display: none; }

@@ -251,7 +251,7 @@ public sealed class AvailabilityScreenTests
         Fixture f = await LoadedAsync();
 
         Assert.False(await f.Screen.RequestChangeAsync(s_an, AgentAvailability.Away));
-        Assert.Equal(new AvailabilityChange(s_an, AgentAvailability.Away, AvailabilityRisk.Nobody), f.Screen.Pending);
+        Assert.Equivalent(new AvailabilityChange([s_an], AgentAvailability.Away, AvailabilityRisk.Nobody), f.Screen.Pending, strict: true);
         _ = await f.Routing.DidNotReceive().SetAgentAvailabilityAsync(Arg.Any<Guid>(), Arg.Any<AgentAvailability>(), Arg.Any<CancellationToken>());
         f.Screen.CancelPending();
         Assert.False(await f.Screen.ConfirmAsync());
@@ -742,7 +742,7 @@ public sealed class AvailabilityScreenTests
 
         Assert.False(await f.Screen.RequestChangeAsync(s_an, AgentAvailability.Away));
 
-        Assert.Equal(new AvailabilityChange(s_an, AgentAvailability.Away, AvailabilityRisk.ListEmpty, "Kênh"), f.Screen.Pending);
+        Assert.Equivalent(new AvailabilityChange([s_an], AgentAvailability.Away, AvailabilityRisk.ListEmpty, "Kênh"), f.Screen.Pending, strict: true);
     }
 
     [Fact]

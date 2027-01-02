@@ -44,7 +44,7 @@ else
         {
             @foreach (DutyState state in Enum.GetValues<DutyState>().Where(s => s != DutyState.Ready && (_screen.CountOf(s) > 0 || _screen.StateFilter == s)))
             {
-                <button type="button" class="@("duty-figure duty-figure--" + state)" aria-pressed="@Pressed(state)" @onclick="() => Filter(state)">
+                <button type="button" class="duty-figure" aria-pressed="@Pressed(state)" @onclick="() => Filter(state)">
                     <span>@L["Availability_Duty_" + state]</span>
                     <span class="duty-figure__value">@Number(_screen.CountOf(state))</span>
                 </button>
