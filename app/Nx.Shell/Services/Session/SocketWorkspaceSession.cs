@@ -73,6 +73,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
     private readonly ChannelPollSessionService _channelPolls;
     private readonly ChannelFriendInviteSessionService _friendInvites;
     private readonly MemberDirectoryService _memberDirectory;
+    private readonly CustomerExportSessionService _customerExport;
     private readonly AnnouncementSessionService _announcements;
     private readonly OrganizationProfileSessionService _organizationProfile;
     private readonly DeviceSessionService _deviceSessions;
@@ -135,6 +136,7 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
         _oversee = new OverseeSessionService(socket.Oversee, this, _loc, _time, this.WithMemberNamesAsync);
         _deviceSessions = new DeviceSessionService(socket.DeviceSessions);
         _organizationProfile = new OrganizationProfileSessionService(socket.Settings, _objectTransfer, account.EffectivePermissions);
+        _customerExport = new CustomerExportSessionService(socket.Compliance);
         _messageActions = new MessageActionSessionService(socket.Messages, _channelRoomStore, _store);
         _inbox = new InboxSessionService(
             socket.Conversations, this, () => this.IsCustomerAccessWithheld,
@@ -292,6 +294,9 @@ public sealed partial class SocketWorkspaceSession : IWorkspaceSession, IWorkspa
 
     /// <inheritdoc />
     public IAnnouncementWorkspaceSession Announcements => _announcements;
+
+    /// <inheritdoc />
+    public ICustomerExportSource CustomerExport => _customerExport;
 
     ServerAccountDescriptor IWorkspaceSessionState.Account
     {

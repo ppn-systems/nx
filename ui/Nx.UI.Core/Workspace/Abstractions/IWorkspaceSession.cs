@@ -32,8 +32,7 @@ public interface IWorkspaceSession
       IRoomHistoryWorkspaceSession,
       IRoomMembersWorkspaceSession,
       IMemberNameWorkspaceSession,
-      ICustomerAccessWorkspaceSession,
-      ICustomerExportSource
+      ICustomerAccessWorkspaceSession
 {
     /// <summary>The colleagues the member is a friend of, the requests and the invitations.</summary>
     IContactWorkspaceSession Contacts { get; }
@@ -61,6 +60,9 @@ public interface IWorkspaceSession
 
     /// <summary>The polls of a platform's groups.</summary>
     IChannelPollWorkspaceSession ChannelPolls { get; }
+
+    /// <summary>The export of one customer's personal data.</summary>
+    ICustomerExportSource CustomerExport { get; }
 
     /// <summary>The announcements of the organization.</summary>
     IAnnouncementWorkspaceSession Announcements { get; }
