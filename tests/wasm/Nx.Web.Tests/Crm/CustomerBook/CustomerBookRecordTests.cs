@@ -73,7 +73,9 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
 
         await SubmitAsync(page, "book-add-form").ConfigureAwait(true);
 
-        Assert.Equal(error, (await page.ByIdAsync("book-add-error").ConfigureAwait(true)).Text.Trim());
+        // Each stands under the field it is about.
+        string under = error == "Crm_Error_Name" ? "book-add-name-error" : "book-add-day-error";
+        Assert.Equal(error, (await page.ByIdAsync(under).ConfigureAwait(true)).Text.Trim());
         _ = await this.Book.DidNotReceiveWithAnyArgs().CreateAsync(default!, default).ConfigureAwait(true);
     }
 
@@ -185,7 +187,7 @@ public sealed class CustomerBookRecordTests : CustomerBookHarness
 
         await SubmitAsync(page, "record-details-form").ConfigureAwait(true);
 
-        Assert.Equal("Crm_Error_Birthday", (await page.ByIdAsync("record-details-error").ConfigureAwait(true)).Text.Trim());
+        Assert.Equal("Crm_Error_Birthday", (await page.ByIdAsync("record-details-day-error").ConfigureAwait(true)).Text.Trim());
         _ = await this.Book.DidNotReceiveWithAnyArgs().SetDetailsAsync(default, default!, default).ConfigureAwait(true);
     }
 

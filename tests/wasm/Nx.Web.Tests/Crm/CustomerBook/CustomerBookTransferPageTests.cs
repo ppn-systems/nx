@@ -132,7 +132,7 @@ public sealed class CustomerBookTransferPageTests : CustomerBookHarness
         await ClickAsync(page, "book-export-confirm").ConfigureAwait(true);
 
         CustomerBookFilter filter = Assert.Single(_exported);
-        Assert.Equal(this.LastAsked, filter);
+        Assert.Equal(this.LastAsked with { Limit = 0, Page = 0 }, filter);
         Assert.Equal((InboxPhoneFilter.WithPhone, CustomerBookOrder.Name, true), (filter.Phone, filter.Order, filter.Ascending));
         (string identifier, string arguments) = this.Js.Calls[^1];
         Assert.Equal("nxFile.save", identifier);

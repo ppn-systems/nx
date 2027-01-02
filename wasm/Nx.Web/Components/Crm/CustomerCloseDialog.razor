@@ -9,23 +9,27 @@
             {
                 <div class="field">
                     <label class="field__label" for="close-amount">@L["Crm_WonAmount"]</label>
-                    <input id="close-amount" type="text" inputmode="numeric" value="@Draft.AmountInput" @oninput="e => Draft.AmountInput = e.Value as string ?? string.Empty" />
+                    <FieldError For="close-amount" Error="@Under(AmountKey)" Context="wrong">
+                        <input id="close-amount" type="text" inputmode="numeric" @attributes="wrong" value="@Draft.AmountInput" @oninput="e => Draft.AmountInput = e.Value as string ?? string.Empty" />
+                    </FieldError>
                 </div>
             }
             else
             {
                 <fieldset>
                     <legend>@L["Crm_LostWhy"]</legend>
-                    @foreach (DealLostReason reason in Reasons)
-                    {
-                        <label @key="reason" class="check">
-                            <input type="radio" name="close-reason" id="@("close-reason-" + reason)" checked="@(Draft.Reason == reason)" @onchange="() => Draft.Reason = reason" />
-                            <span>@L[CrmText.ReasonKey(reason)]</span>
-                        </label>
-                    }
+                    <FieldError For="close-reason" Error="@Under(ReasonKey)" Context="wrong">
+                        @foreach (DealLostReason reason in Reasons)
+                        {
+                            <label @key="reason" class="check">
+                                <input type="radio" name="close-reason" id="@("close-reason-" + reason)" @attributes="@(reason == Reasons[0] ? wrong : null)" checked="@(Draft.Reason == reason)" @onchange="() => Draft.Reason = reason" />
+                                <span>@L[CrmText.ReasonKey(reason)]</span>
+                            </label>
+                        }
+                    </FieldError>
                 </fieldset>
             }
-            @if (ErrorKey is not null)
+            @if (ErrorKey is not null && ErrorKey != AmountKey && ErrorKey != ReasonKey)
             {
                 <p id="close-error" class="error" role="alert">@L[ErrorKey]</p>
             }
@@ -38,6 +42,9 @@
 </div>
 
 @code {
+    private const string AmountKey = "Crm_Error_Amount";
+    private const string ReasonKey = "Crm_Error_Reason";
+
     private static readonly DealLostReason[] Reasons =
         [DealLostReason.Price, DealLostReason.NotNow, DealLostReason.BoughtElsewhere, DealLostReason.NoAnswer, DealLostReason.Other];
 
@@ -50,4 +57,7 @@
     [Parameter] public EventCallback OnConfirm { get; set; }
 
     [Parameter] public EventCallback OnCancel { get; set; }
+
+    // The words of a refusal that is about one field, which stand under it.
+    private string? Under(string key) => ErrorKey == key ? L[key].Value : null;
 }

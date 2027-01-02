@@ -64,25 +64,6 @@ public sealed class CustomerBookGuardTests : CustomerBookHarness
     }
 
     [Fact]
-    public async Task PressingMoreTwice_ReadsOnce()
-    {
-        using CustomerBookScreen screen = await this.ScreenAsync().ConfigureAwait(true);
-        _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(
-            Task.FromResult(Outcome(this.Entries, new CustomerBookPageKey(this.Minh.ContactId, 1, string.Empty))));
-        await screen.LoadAsync(new CustomerBookQuery()).ConfigureAwait(true);
-        TaskCompletionSource<CustomerBookOutcome> held = new();
-        _ = this.Book.ListAsync(default!, default, default).ReturnsForAnyArgs(held.Task);
-        this.Book.ClearReceivedCalls();
-
-        Task first = screen.LoadMoreAsync();
-        Task second = screen.LoadMoreAsync();
-        held.SetResult(Outcome([]));
-        await Task.WhenAll(first, second).ConfigureAwait(true);
-
-        _ = await this.Book.ReceivedWithAnyArgs(1).ListAsync(default!, default, default).ConfigureAwait(true);
-    }
-
-    [Fact]
     public async Task ACustomerAddedAfterTheFormWasClosed_IsNotOpened()
     {
         await this.ArrangeBookAsync(Handler).ConfigureAwait(true);

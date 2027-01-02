@@ -224,7 +224,7 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         await page.ClickAsync((await page.FindAsync(static n => n.HasClass("act-won")).ConfigureAwait(true))!).ConfigureAwait(true);
         await page.RaiseAsync(await page.ByIdAsync("close-amount").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = string.Empty }).ConfigureAwait(true);
         await ConfirmAsync(page).ConfigureAwait(true);
-        Assert.Contains("Crm_Error_Amount", (await page.ByIdAsync("close-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.Contains("Crm_Error_Amount", (await page.ByIdAsync("close-amount-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
         _ = await this.Data.Deals.DidNotReceiveWithAnyArgs().CloseDealAsWonAsync(default, default, default, default).ConfigureAwait(true);
 
         await page.RaiseAsync(await page.ByIdAsync("close-amount").ConfigureAwait(true), "oninput", new ChangeEventArgs { Value = "0" }).ConfigureAwait(true);
@@ -254,7 +254,7 @@ public sealed class CrmPipelinesPageTests : CrmHarness
 
         await DragToAsync(page, "Khách An", "Lost").ConfigureAwait(true);
         await ConfirmAsync(page).ConfigureAwait(true);
-        Assert.Contains("Crm_Error_Reason", (await page.ByIdAsync("close-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
+        Assert.Contains("Crm_Error_Reason", (await page.ByIdAsync("close-reason-error").ConfigureAwait(true)).Text, StringComparison.Ordinal);
         _ = await this.Data.Deals.DidNotReceiveWithAnyArgs().CloseDealAsLostAsync(default, default, default, default).ConfigureAwait(true);
 
         await page.RaiseAsync(await page.ByIdAsync("close-reason-" + reason).ConfigureAwait(true), "onchange", new ChangeEventArgs { Value = "on" }).ConfigureAwait(true);
@@ -387,7 +387,9 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         }).ConfigureAwait(true);
 
         Assert.Equal("Chăm sóc lại", (await page.ByIdAsync("record-pipeline").ConfigureAwait(true)).Text.Trim());
-        Assert.Equal([.. this._support.Stages.Select(static s => s.StageId.ToString())], Options(await page.ByIdAsync("record-step").ConfigureAwait(true)));
+        Assert.Equal(
+            [.. this._support.Stages.Select(static s => s.StageId.ToString())],
+            (await page.NodesAsync().ConfigureAwait(true)).Where(static n => n.Has("data-stage")).Select(static n => n.Attribute("data-stage")));
     }
 
     [Fact]
@@ -425,7 +427,9 @@ public sealed class CrmPipelinesPageTests : CrmHarness
         }).ConfigureAwait(true);
 
         Assert.Equal("Chăm sóc lại", (await page.ByIdAsync("record-pipeline").ConfigureAwait(true)).Text.Trim());
-        Assert.Equal(this.SupportNew.StageId.ToString(), (await page.ByIdAsync("record-step").ConfigureAwait(true)).Attribute("value"));
+        Assert.Equal(
+            this.SupportNew.StageId.ToString(),
+            (await page.FindAsync(static n => n.Attribute("aria-current") == "step").ConfigureAwait(true))?.Attribute("data-stage"));
     }
 
     [Fact]

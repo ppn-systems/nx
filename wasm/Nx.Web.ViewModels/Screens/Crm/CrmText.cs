@@ -126,6 +126,14 @@ public static class CrmText
         return local.ToString(local.Date == LocalNow(time).Date ? "HH:mm" : "dd/MM HH:mm", CultureInfo.InvariantCulture);
     }
 
+    /// <summary>How many local days ago a due time was; 0 for one earlier today.</summary>
+    public static int DaysLate(long dueAtUnixMs, TimeProvider time)
+    {
+        ArgumentNullException.ThrowIfNull(time);
+        DateTimeOffset local = TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(dueAtUnixMs), time.LocalTimeZone);
+        return Math.Max(0, (LocalNow(time).Date - local.Date).Days);
+    }
+
     /// <summary>A day in the local zone, for the history.</summary>
     public static string Date(long unixMs, TimeProvider time)
     {
