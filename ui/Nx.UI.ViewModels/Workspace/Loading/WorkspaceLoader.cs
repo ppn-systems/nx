@@ -14,6 +14,7 @@ using Nx.UI.ViewModels.Abstractions;
 using Nx.UI.ViewModels.Workspace.Composer;
 using Nx.UI.ViewModels.Workspace.Contacts;
 using Nx.UI.ViewModels.Workspace.Conversations;
+using Nx.UI.ViewModels.Workspace.Omnichannel;
 using Nx.UI.ViewModels.Workspace.Omnichannel.CustomerCare;
 using Nx.UI.ViewModels.Workspace.Rooms;
 using Nx.UI.ViewModels.Workspace.State;
@@ -36,6 +37,7 @@ internal sealed class WorkspaceLoader
     private readonly MessageTimelineViewModel _timeline;
     private readonly MessageComposerViewModel _composer;
     private readonly CustomerInfoViewModel _customerInfo;
+    private readonly OmnichannelActions _omnichannel;
     private readonly ConversationListViewModel _list;
     private readonly ContactsViewModel _contacts;
     private readonly Func<bool> _isOnline;
@@ -54,6 +56,7 @@ internal sealed class WorkspaceLoader
         MessageTimelineViewModel timeline,
         MessageComposerViewModel composer,
         CustomerInfoViewModel customerInfo,
+        OmnichannelActions omnichannel,
         ConversationListViewModel list,
         ContactsViewModel contacts,
         Func<bool> isOnline,
@@ -71,16 +74,15 @@ internal sealed class WorkspaceLoader
         _timeline = timeline;
         _composer = composer;
         _customerInfo = customerInfo;
+        _omnichannel = omnichannel;
         _list = list;
         _contacts = contacts;
         _isOnline = isOnline;
         _loadStrangerSetting = loadStrangerSetting;
         _list.Reload = this.RetryAsync;
-        _customerInfo.PermissionsChanged += _list.RefreshEmptyState;
+        _omnichannel.RightsChanged += _list.RefreshEmptyState;
         _customerInfo.AccountNoticesChanged += _list.RefreshEmptyState;
     }
-
-    private IOmnichannelActions OmnichannelActions => _customerInfo;
 
     /// <summary>The local store first, then the server, which replaces what the store gave.</summary>
     public async Task InitializeAsync(CancellationToken ct)
@@ -190,7 +192,7 @@ internal sealed class WorkspaceLoader
     // needs to show is not held up by a list that is slow or fails.
     private async Task ShowServerWorkspaceAsync(bool renderedFromCache, ConversationRoomItem? openBefore, CancellationToken ct)
     {
-        _customerInfo.ApplyOmnichannelPermissions(_session.OmnichannelPermissions ?? OmnichannelPermissionSet.Empty);
+        _omnichannel.ReadPermissions();
         _room.NotifySharingBlockedChanged();
         if (renderedFromCache)
         {
@@ -268,11 +270,11 @@ internal sealed class WorkspaceLoader
         IReadOnlyList<QuickReplyTemplate> replies = repliesResult?.Templates ?? [];
         if (repliesResult is not null && repliesResult.Status is not (OpStatus.Ok or OpStatus.Forbidden))
         {
-            this.OmnichannelActions.ShowError(OmnichannelAction.Load, Guid.Empty, _loc.OmnichannelLoadFailed);
+            _omnichannel.ShowError(OmnichannelAction.Load, Guid.Empty, _loc.OmnichannelLoadFailed);
         }
         else
         {
-            this.OmnichannelActions.ClearError(OmnichannelAction.Load, Guid.Empty);
+            _omnichannel.ClearError(OmnichannelAction.Load, Guid.Empty);
         }
 
         _customerInfo.ApplyChannelAccountNotices(await noticesRead.ConfigureAwait(true));
