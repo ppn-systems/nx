@@ -30,7 +30,7 @@ public sealed partial class WorkspaceViewModel
             _time,
             this.Navigation,
             _stageCatalog,
-            () => _session.OmnichannelPermissions ?? Core.Omnichannel.OmnichannelPermissionSet.Empty,
+            () => _omnichannel.Permissions,
             this.Customers,
             _cache.FindRoom,
             this.RequestAvatar);
@@ -41,7 +41,7 @@ public sealed partial class WorkspaceViewModel
             _time,
             this.Navigation,
             this.Customers.Record,
-            () => _session.OmnichannelPermissions ?? Core.Omnichannel.OmnichannelPermissionSet.Empty);
+            () => _omnichannel.Permissions);
         return (book, details);
     }
 

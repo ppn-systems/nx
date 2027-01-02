@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Nalix.Codec.Pooling;
 using Nx.Contracts.Storage;
 using Nx.Contracts.Storage.C2S;
 using Nx.Contracts.Storage.S2C;
@@ -51,17 +50,12 @@ internal sealed class FileLibrarySocketClient : IFileLibrarySocketClient
     }
 
     /// <inheritdoc />
-    public async Task<LibraryFiguresSnapshot> GetFiguresAsync(CancellationToken ct = default)
-    {
-        _channel.ThrowIfDisposed();
-
-        using PacketScope<RequestLibraryFigures> lease = PacketFactory<RequestLibraryFigures>.Acquire();
-        using RequestLibraryFiguresReply reply = await _channel
-            .RequestAsync<RequestLibraryFiguresReply>(lease.Value, RequestTimeouts.Default, ct)
-            .ConfigureAwait(false);
-
-        return ToFigures(reply);
-    }
+    public Task<LibraryFiguresSnapshot> GetFiguresAsync(CancellationToken ct = default)
+        => _channel.RequestPooledAsync<RequestLibraryFigures, RequestLibraryFiguresReply, LibraryFiguresSnapshot>(
+            static _ => { },
+            static reply => ToFigures(reply),
+            ct,
+            RequestRetryMode.None);
 
     /// <inheritdoc />
     public Task<LibraryLinksSnapshot> GetLinksAsync(
